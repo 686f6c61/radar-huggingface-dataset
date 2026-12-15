@@ -2,103 +2,105 @@
 
 ## Resumen
 
-ReBF-CUDA es el backend experimental para GPUs NVIDIA del formato y motor de inferencia ReBF, desarrollado por Rin1101. No es un modelo de lenguaje en si, sino un repositorio de codigo que implementa la ejecucion de modelos MoE en precision BF16 completa sobre CUDA, sin cuantizacion, sin destilacion y sin eliminar expertos. El modelo de referencia que demuestra es Qwen3-Next-80B-A3B-Instruct, con 80.000 millones de parametros totales y 3.000 millones activos por token.
+ReBF-CUDA es el backend experimental para GPUs NVIDIA de ReBF (Rethinking BF16), un formato de compresion sin perdida y motor de inferencia desarrollado por el usuario Rin1101. Su proposito es ejecutar modelos MoE en precision BF16 completa (sin cuantizacion, sin destilacion y sin descartar expertos) en GPUs con mucha menos memoria que el tamano original del modelo. El repositorio contiene unicamente codigo fuente y una pequena referencia grabada; no incluye pesos.
 
-La propuesta tecnica central es reinterpretar el almacenamiento de los pesos BF16: en lugar de asumir 16 bits por peso, el formato aprovecha que los valores reales de estos checkpoints ocupan aproximadamente 10,48 bits de entropia, empaquetandolos en un layout de 11,2 a 11,4 bits sin perdida. Combinado con una gestion de memoria que mantiene solo una fraccion de los expertos en VRAM y lee el resto desde disco, permite ejecutar un modelo de 162,68 GB en una GPU de portatil con 12 GB.
+El caso demostrado es Qwen3-Next-80B-A3B-Instruct, un modelo MoE de 162,68 GB en BF16 que se ejecuta completo (48 capas) en una GPU de portatil con 12 GB de VRAM y en una RTX 5090 de 32 GB, manteniendo el 100 % de los pesos originales y la aritmetica de los expertos exacta bit a bit. La idea central es cambiar la pregunta de "cuantos bits se pueden tirar" a "cuanta memoria necesitan los bits originales": los pesos se almacenan comprimidos sin perdida y solo una fraccion de los expertos reside en GPU en cada momento, leyendo el resto de disco.
 
-El repositorio es explicitamente una vista previa: el autor indica que "funciona, pero no esta listo". Incluye codigo fuente y una referencia medida, pero no contiene pesos. La licencia es Apache-2.0 y la fecha de publicacion es diciembre de 2026.
+Es relevante ahora porque propone una via alternativa a la cuantizacion para modelos MoE de gran tamano, aunque el propio autor lo califica como experimental: "funciona, pero no esta listo". Requiere un runtime propio (no es compatible con Ollama, LM Studio ni llama.cpp) y un paquete de modelo de aproximadamente 115 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (modelo de referencia: Qwen3-Next-80B-A3B) |
-| Parametros totales | 80.000 millones (modelo de referencia) |
-| Parametros activos | 3.000 millones por token (modelo de referencia) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Sin cuantizacion; empaquetado lossless BF16 a 11,2-11,4 bits por peso (layout directo en GPU) y codigo de 10,515 bits (decodificacion valor a valor) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Motor de inferencia y formato de compresion sin perdida para modelos MoE (modelo de referencia: Qwen3-Next-80B-A3B) |
+| Parametros totales | No disponible en el repositorio (el modelo de referencia Qwen3-Next-80B-A3B tiene 80B) |
+| Parametros activos | No disponible en el repositorio (el modelo de referencia activa 3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ninguna: BF16 sin perdida (compresion lossless, no cuantizacion) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Paquetes ReBF propietarios (no safetensors ni GGUF); el repositorio no contiene pesos |
+| Formato de pesos | Paquete ReBF propietario (no contiene pesos este repo; el paquete de Qwen3-Next-80B-A3B-Instruct-ReBF ocupa unos 115 GB) |
 
 ## Arquitectura y entrenamiento
 
-ReBF-CUDA no entrena ningun modelo: es un motor de inferencia. La arquitectura subyacente del modelo de referencia es un transformer MoE con 48 capas y 24.576 expertos en total. El motor lee los expertos desde el paquete ReBF, los mantiene empaquetados en slots de memoria de GPU y los computa alli mediante kernels CUDA propios; el resto del modelo (atencion, normalizaciones, routing y capa de salida) pasa por PyTorch y unos pocos kernels auxiliares.
+ReBF-CUDA no es un modelo entrenado, sino un backend de inferencia. Los expertos del modelo MoE se leen del paquete ReBF, se mantienen empaquetados en slots de memoria de GPU y se calculan alli mediante kernels CUDA propios. El resto del modelo (atencion, normalizaciones, enrutamiento y capa de salida) se ejecuta a traves de PyTorch y unos pocos kernels adicionales. El formato almacena los pesos en menos bits sin perdida y explota la dispersion de activacion de los MoE: un token solo toca una parte pequena de los expertos, y el resto puede permanecer en disco.
 
-La innovacion tecnica es doble. Por un lado, el empaquetado lossless: los pesos BF16 se comprimen a 11,2-11,4 bits sin perdida y se decodifican bit a bit, con un codigo alternativo de 10,515 bits que queda un 0,3% por encima de la entropia medida. Por otro, la gestion de memoria por demanda: un token solo activa una fraccion pequena de los expertos, de modo que el resto puede permanecer en disco. No hay datos de entrenamiento, RLHF ni DPO porque no se entrena ningun modelo.
+En el caso medido con Qwen3-Next-80B-A3B-Instruct (48 capas, 24.576 expertos en total), la aritmetica de los expertos es exacta bit a bit: 737.280 de 737.280 filas coinciden con la aritmetica declarada del formato en las capas 0, 12, 24 y 47. Sin embargo, el resto del modelo pasa por productos matriciales de PyTorch, que suman en un orden distinto al de MLX (motor de Apple Silicon), por lo que la salida no es identica bit a bit al motor de Apple: 949 de 960 y 950 de 960 tokens siguientes coinciden en las dos maquinas probadas. No existe modo exacto en este backend.
 
 ## Capacidades
 
-- Ejecucion de inferencia de modelos MoE BF16 completos sin cuantizacion, sin destilacion y sin modificar el router.
-- Preservacion del 100% de los pesos BF16 originales: los mismos ficheros de paquete que en Apple Silicon.
-- Aritmetica de expertos exacta al bit: 737.280 de 737.280 filas coinciden con la aritmetica declarada del formato (capas 0, 12, 24 y 47).
-- Ejecucion de modelos que superan en mas de 12 veces la memoria de GPU disponible.
-- Generacion de texto autoregresiva a traves del modelo de referencia Qwen3-Next-80B-A3B-Instruct.
-- Soporte de conversaciones multi-turno (las mediciones usan seis conversaciones, 966 tokens).
-- No incluye tool calling, vision, audio ni modo thinking propios: esas capacidades dependerian del modelo de referencia, no del motor.
-- No es bit-identico al motor de Apple: el resto del modelo usa productos matriciales de PyTorch con otro orden de suma, por lo que las salidas divergen cuando dos tokens estan casi empatados.
+- Inferencia de modelos MoE en BF16 completo sin cuantizacion ni perdida de pesos.
+- Ejecucion de todas las capas de un modelo de 80B (162,68 GB en BF16) en GPUs de 12 GB o 32 GB de VRAM.
+- Gestion de expertos por slots en memoria de GPU con lectura selectiva desde disco.
+- Aritmetica de expertos exacta bit a bit mediante kernels CUDA.
+- Compatibilidad con los mismos ficheros de paquete que el motor de Apple Silicon.
+- Soporte de conversaciones multi-turno (medido con seis conversaciones y 966 tokens).
+- Ajuste del presupuesto de memoria de GPU para expertos mediante el parametro `--slots`.
+- No dispone de tool calling, vision, audio ni modo de razonamiento documentados; no es un modelo de proposito general sino un runtime.
 
 ## Casos de uso
 
-- Investigacion en compresion lossless de pesos: el repositorio sirve para reproducir y auditar el empaquetado de 11,2-11,4 bits y verificar la igualdad bit a bit de la aritmetica de expertos en GPU.
-- Evaluacion de motores de inferencia out-of-core: util para medir el compromiso entre VRAM asignada a expertos y velocidad (de 10,4 a 15,6 tokens por segundo en una RTX 5090 segun los slots configurados).
-- Prototipado en hardware de consumo: permite probar un modelo de 80B en una GPU de portatil de 12 GB, adecuado para experimentacion, no para produccion.
-- Validacion cruzada de backends: comparar las salidas del motor CUDA con las del motor Apple Silicon alimentando los mismos tokens para detectar divergencias numericas.
-- Docencia y demostracion de arquitecturas MoE: ilustra como un token activa solo una fraccion de los expertos y como el resto puede residir en disco.
-- Desarrollo de kernels CUDA para decodificacion de pesos empaquetados: el codigo sirve como base para optimizar la lectura de expertos desde disco (42 a 66 lecturas por token en las pruebas).
+- Evaluacion de modelos MoE de gran tamano en hardware limitado: permite probar un modelo de 80B en BF16 completo en una GPU de portatil de 12 GB, algo inviable con los runtimes convencionales sin cuantizar.
+- Investigacion sobre formatos de compresion sin perdida: sirve como banco de pruebas para medir el impacto de la compresion lossless y del intercambio de expertos con disco en la calidad de la salida.
+- Reproduccion de resultados del motor de Apple Silicon en GPUs NVIDIA: el backend permite comparar tokens generados frente a la ejecucion en Mac (949-950 de 960 tokens iguales en las pruebas).
+- Validacion de kernels CUDA para aritmetica BF16 exacta: los tests de 737.280 filas frente a la aritmetica declarada del formato son utiles para verificar implementaciones de bajo nivel.
+- Desarrollo de motores de inferencia alternativos: el codigo y el protocolo de slots sirven de base para integrar ReBF en otros backends o para construir el conversor de checkpoints (aun no disponible).
+- Experimentacion con presupuestos de VRAM: el parametro `--slots` permite trazar curvas de velocidad frente a memoria (de 10,4 tok/s con 4 GB a 15,6 tok/s con 26,9 GB en RTX 5090), util para planificar despliegues.
+- Analisis de cuellos de botella de E/S: las metricas de lecturas de disco por token (42 lecturas y 31 ms de 64 ms en RTX 5090; 66 lecturas y 128 ms de 216 ms en RTX 5070 Ti Laptop) permiten estudiar el equilibrio entre VRAM y almacenamiento.
 
 ## Benchmarks y rendimiento
+
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica mediciones de rendimiento del motor de inferencia:
 
 | Metrica | RTX 5090 (32 GB, Linux) | RTX 5070 Ti Laptop (12 GB, Windows) |
 |---|---|---|
 | Velocidad (6 conversaciones, 966 tokens) | 15,6 tokens/s (64 ms/token) | 4,6 tokens/s (216 ms/token) |
-| Expertos en VRAM | 5.811 de 24.576 (24%), en 26,9 GB | 1.104 (4%), en 5,4 GB |
-| Lectura de expertos desde disco | 31 ms de 64, 42 lecturas/token | 128 ms de 216, 66 lecturas/token |
-| Filas de expertos exactas al bit | 737.280 de 737.280 | 737.280 de 737.280 |
-| Siguiente token igual al run de Apple | 949 de 960 | 950 de 960 |
+| Expertos en GPU | 5.811 de 24.576 (24 %), en 26,9 GB | 1.104 (4 %), en 5,4 GB |
+| Lectura de expertos de disco | 31 ms de 64, 42 lecturas/token | 128 ms de 216, 66 lecturas/token |
+| Aritmetica de expertos (capas 0, 12, 24, 47) | 737.280 de 737.280 filas exactas | 737.280 de 737.280 |
+| Siguiente token igual al motor de Apple | 949 de 960 | 950 de 960 |
 | Texto identico palabra por palabra (6 conversaciones) | 2 | 1 |
+| Software | Ubuntu 24.04, PyTorch 2.15.0 + CUDA 13.2, CuPy 14.2.0 | Windows, PyTorch 2.14.1 + CUDA 13, CuPy 14.2 |
 
-Escalado de VRAM para expertos en la RTX 5090:
+Escalado con memoria de GPU para expertos en RTX 5090 (`--slots`):
 
 | GB para expertos | 4 | 8 | 16 | 26,9 |
 |---|---|---|---|---|
-| Tokens por segundo | 10,4 | 12,3 | 13,2 | 15,6 |
-| Expertos movidos a VRAM por token | 224 | 167 | 109 | 67 |
-| Siguiente token igual al de Apple (de 960) | 949 | 949 | 949 | 949 |
+| Tokens/s | 10,4 | 12,3 | 13,2 | 15,6 |
+| Expertos movidos a GPU por token | 224 | 167 | 109 | 67 |
+| Siguiente token igual al motor de Apple (de 960) | 949 | 949 | 949 | 949 |
 
 ## Requisitos de hardware
 
-- VRAM: desde 12 GB en una RTX 5070 Ti Laptop (4% de expertos en GPU) hasta 32 GB en una RTX 5090 (24% de expertos). El consumo de memoria de host es elevado: unos 41 GB con la configuracion empleada.
-- GPU recomendadas: RTX 5090 (32 GB) y RTX 5070 Ti Laptop (12 GB) son las unicas medidas; no hay datos para A100, H100 ni otras RTX.
-- Cabe en GPU de consumo: si, con 12 GB se ejecuta el modelo completo a 4,6 tokens/s.
-- Software probado: Ubuntu 24.04 con PyTorch 2.15.0 + CUDA 13.2 y CuPy 14.2.0; Windows con PyTorch 2.14.1 + CUDA 13 y CuPy 14.2.
-- Opciones de despliegue: solo el motor ReBF-CUDA propietario; no hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 64 ms por token en RTX 5090 y 216 ms por token en RTX 5070 Ti Laptop, con 42 y 66 lecturas de disco por token respectivamente.
+- VRAM: el backend funciona con 12 GB (RTX 5070 Ti Laptop, 4 % de expertos en GPU) y con 32 GB (RTX 5090, 24 % de expertos). Se ha demostrado una relacion de mas de 12 veces el tamano del modelo respecto a la memoria de GPU.
+- Memoria de host: aproximadamente 41 GB con la configuracion por defecto (`--ram 32`); el autor indica que no se probo con menos.
+- Almacenamiento: el paquete del modelo ocupa unos 115 GB y se lee desde disco durante la inferencia.
+- GPU recomendadas: RTX 5090 (32 GB) y RTX 5070 Ti Laptop (12 GB) son las unicas medidas. No hay datos para A100, H100 ni otras.
+- Cabe en GPU de consumo: si, en las dos GPUs de consumo citadas.
+- Opciones de despliegue: runtime propio con CUDA y PyTorch; no es compatible con vLLM, llama.cpp, Ollama, LM Studio ni TGI.
+- Latencia y throughput: 64 ms/token (15,6 tok/s) en RTX 5090 y 216 ms/token (4,6 tok/s) en RTX 5070 Ti Laptop, con seis conversaciones de 966 tokens.
+- Otros requisitos: el autor recomienda usar un asistente de codigo con el fichero `AGENTS.md` para la puesta en marcha.
 
 ## Comparativa con modelos similares
 
-| Motor / formato | Precision | Requisito de VRAM | Velocidad medida | Licencia |
-|---|---|---|---|---|
-| ReBF-CUDA (este repo) | BF16 lossless (11,2-11,4 bits/peso) | 12 GB (parcial) a 32 GB | 4,6-15,6 tokens/s | Apache-2.0 |
-| ReBF (Apple Silicon) | BF16 lossless, mismos paquetes | no disponible | no disponible | Apache-2.0 |
-| Cuantizacion convencional (GGUF/AWQ) | Reducida con perdida | Menor | no disponible | Segun implementacion |
-
-No se dispone de datos de rendimiento de motores alternativos sobre el mismo modelo y hardware en la informacion proporcionada.
+No disponible. El repositorio no incluye comparativas con otros motores de inferencia ni con modelos de la misma categoria; la unica referencia es el motor de Apple Silicon del mismo formato, sin comparacion en igualdad de condiciones (maquinas y discos distintos).
 
 ## Limitaciones y advertencias
 
-- Estado experimental: el propio autor lo describe como algo para probar, no para usar; la API y el comportamiento cambiaran.
-- No es bit-identico al motor de Apple: solo la aritmetica de expertos es exacta; el resto depende de PyTorch y diverge cuando dos tokens estan casi empatados. No existe modo exacto.
-- Consumo elevado de memoria de host: aproximadamente 41 GB con la configuracion de referencia, lo que limita el hardware anfitrion.
-- Sin comparacion en igualdad de condiciones con el motor de Apple: se usaron maquinas y discos distintos.
-- Dependencia de lectura desde disco: entre 42 y 66 lecturas de expertos por token, con la latencia de almacenamiento como cuello de botella principal.
-- Un solo modelo soportado: Qwen3-Next-80B-A3B; no hay evidencia de generalizacion a otros checkpoints.
-- Sin datos de sesgos, alucinacion ni cobertura idiomatica del modelo de referencia en la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial del codigo, pero el estado experimental y la ausencia de garantias lo desaconsejan en produccion.
+- Estado experimental: el propio autor indica que "funciona, pero no esta listo" y que debe tomarse como algo para probar, no para usar.
+- La salida no es identica bit a bit al motor de Apple Silicon, porque el resto del modelo (fuera de los expertos) pasa por PyTorch; no existe modo exacto.
+- No hay comparacion en igualdad de condiciones con el motor de Apple (maquinas y discos distintos).
+- Requiere mucha memoria de host (unos 41 GB con la configuracion por defecto); no se ha probado con menos.
+- El conversor de checkpoints originales, el motor de Apple Silicon y la especificacion escrita del formato no estan disponibles todavia.
+- El repositorio no contiene pesos; el paquete del modelo (unos 115 GB) debe descargarse aparte.
+- Solo soporta un modelo: Qwen3-Next-80B-A3B.
+- Solo funciona en GPUs NVIDIA (CUDA); no hay soporte para otros aceleradores.
+- No es compatible con los runtimes habituales (Ollama, LM Studio, llama.cpp, vLLM, TGI).
+- Licencia Apache-2.0: permite uso comercial, pero el estado experimental y la ausencia de tests de calidad del modelo desaconsejan su uso en produccion.
+- No hay datos sobre sesgos, alucinacion, idiomas ni longitud de contexto del modelo de referencia en la informacion disponible.
+- De las 10 predicciones registradas antes de la ejecucion en RTX 5090, se cumplieron 6 y una en parte; entre los fallos, los ficheros del paquete no eran todos identicos byte a byte a los generados en Mac (los tensores si).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Rin1101/ReBF-CUDA
-- Repositorio principal (Apple Silicon): https://huggingface.co/Rin1101/ReBF
-- Convertidor de paquetes: https://huggingface.co/Rin1101/ReBF-Converter
-- Paquete listo para ejecutar: https://huggingface.co/Rin1101/Qwen3-Next-80B-A3B-Instruct-ReBF
+- Paquete del modelo de referencia: https://huggingface.co/Rin1101/Qwen3-Next-80B-A3B-Instruct-ReBF

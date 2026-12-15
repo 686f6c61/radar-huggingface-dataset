@@ -5,7 +5,7 @@
   "author": "duc130406cp",
   "url": "https://huggingface.co/duc130406cp/fin-ocrfix-byt5-base",
   "created_at": "2026-12-14T17:44:57.000Z",
-  "updated_at": "2026-12-14T17:47:05.000Z",
+  "updated_at": "2026-12-15T03:59:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 582832896,
   "parameters_human": "582.8M",

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "zp2130/tinyllama-15M-stories",
+  "slug": "zp2130-tinyllama-15m-stories",
+  "author": "zp2130",
+  "url": "https://huggingface.co/zp2130/tinyllama-15M-stories",
+  "created_at": "2026-12-15T05:54:36.000Z",
+  "updated_at": "2026-12-15T05:54:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "llama",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15191712,
+  "parameters_human": "15.2M",
+  "storage_bytes": 60790737,
+  "storage_human": "61 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

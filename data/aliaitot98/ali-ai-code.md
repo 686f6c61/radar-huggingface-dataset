@@ -2,89 +2,106 @@
 
 ## Resumen
 
-`Aliaitot98/ali-ai-code` es un repositorio alojado en Hugging Face que, pese a su identificador y a la etiqueta de licencia MIT, no contiene un modelo de lenguaje con pesos publicados. La model card describe **ALI AI**, una aplicación web autocontenida (PWA) escrita en Python con FastAPI que actúa como cliente orquestador de modelos de terceros: el usuario conecta sus propias claves de API (Groq, Google Gemini, OpenRouter, o un servidor local Ollama) y la aplicación enruta las peticiones al proveedor configurado, con conmutación automática entre ellos si uno falla.
+ALI AI es un asistente personal en árabe distribuido como aplicación web instalable (PWA) y empaquetado en un repositorio de Hugging Face de 8,1 GB bajo el identificador `Aliaitot98/ali-ai-code`. No se trata de un modelo de lenguaje entrenado desde cero, sino de una aplicación completa (backend FastAPI, frontend estático, herramientas de agente y capa de proveedores) que se conecta a cualquier API compatible con OpenAI: Pollinations, Groq, Google Gemini, OpenRouter u Ollama en local. El autor lo describe como un asistente "abierto al 100%" y desacoplado de cualquier suscripción a una plataforma concreta.
 
-El proyecto se presenta como un asistente personal en árabe con módulos de conversación, redacción, traducción, procesamiento de documentos (PDF, Word, Excel, PowerPoint), generación de sitios web y bots, búsqueda web y tareas programadas. La capa de inferencia es una abstracción sobre APIs compatibles con OpenAI (`app/llm.py`), de modo que el "modelo" es en realidad un componente intercambiable y externo al repositorio.
+El valor diferencial no está en los pesos, sino en la orquestación: un bucle de agente que alterna entre modelo, herramientas y resultado, con conmutación automática entre proveedores si uno falla, memoria persistente en SQLite, tareas programadas con notificaciones de Telegram y un conjunto amplio de utilidades (generación de documentos Word/PDF/Excel/PowerPoint, sitios web, bots, identidad visual, paquete KDP para Amazon). Todo ello con interfaz en árabe y despliegue contemplado en Render, Hugging Face Spaces, Oracle Cloud Always Free o cualquier VPS.
 
-Por tanto, esta ficha debe leerse como la evaluación de un artefacto de software de orquestación, no de un modelo entrenado. No hay arquitectura neuronal, parámetros, tokenizador ni dataset que describir; el tamaño del repositorio es de 0,0 GB y no registra descargas ni interacciones en el momento de la consulta.
+La relevancia actual es acotada: el proyecto no publica arquitectura de red neuronal, número de parámetros ni datos de entrenamiento, por lo que debe evaluarse como software de aplicación y no como modelo fundacional. Su interés radica en servir de plantilla de agente multiuso en árabe con proveedores intercambiables y despliegue de bajo coste.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal: aplicación web FastAPI (backend) + PWA estática (frontend) que orquesta APIs de terceros compatibles con OpenAI |
-| Parametros totales | no disponible (no se publican pesos) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del proveedor externo configurado; la model card sugiere `qwen2.5:7b` como ejemplo local, sin especificar contexto) |
-| Tipos de cuantizacion | no disponible (no aplica al repositorio; dependería del modelo externo, p. ej. GGUF vía Ollama) |
-| Idiomas soportados | Árabe como idioma principal declarado; la interfaz y las instrucciones de los módulos están redactadas en árabe. No se documenta soporte formal de otros idiomas |
+| Arquitectura | No disponible (aplicación de agente; no se publica arquitectura de modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del proveedor LLM configurado) |
+| Tipos de cuantizacion | No disponible (depende del proveedor; el README sugiere `qwen2.5:7b` en Ollama) |
+| Idiomas soportados | Árabe como idioma principal de interfaz y prompts; traducción árabe-inglés declarada; no disponible el resto |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no contiene pesos; el código se distribuye como proyecto Python/Docker) |
+| Formato de pesos | No disponible (el repositorio contiene código y paquete de aplicación, no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No existe entrenamiento ni arquitectura de red neuronal que documentar. El repositorio implementa una arquitectura de aplicación en capas: `app/main.py` expone la API con FastAPI; `app/agent.py` ejecuta un bucle agente-modelo-herramienta con conmutación entre proveedores y un modo JSON para modelos sin soporte nativo de *tool calling*; `app/llm.py` abstrae los proveedores mediante el protocolo compatible con OpenAI; `app/prompts.py` contiene las instrucciones de sistema por módulo, redactadas en árabe; y `app/tools/` agrupa las herramientas (`files`, `data`, `web`, `studio`, `memory`) registradas mediante un decorador `@tool("nombre", "descripción", esquema JSON)`.
+No hay información sobre entrenamiento de un modelo propio: el repositorio no contiene pesos ni documentación de dataset, tokens de entrenamiento o fases de RLHF/DPO. Lo que sí describe el README es la arquitectura del sistema: un servidor FastAPI (`app/main.py`) con módulos separados para el bucle de agente (`agent.py`), la capa de proveedores (`llm.py`), los prompts por "centro" de funcionalidad (`prompts.py`), la planificación de tareas (`scheduler.py` mediante APScheduler), persistencia en SQLite (`db.py`), autenticación y sesiones (`auth.py`) y cifrado de claves API (`secrets_store.py`).
 
-La persistencia se resuelve con SQLite (`app/db.py`) para conversaciones, proyectos, memoria, archivos, tareas y proveedores, con cifrado de claves API en `app/secrets_store.py` y autenticación por contraseña única con cookie firmada HttpOnly (`app/auth.py`). Las tareas programadas usan APScheduler con notificaciones por Telegram. En despliegues con disco efímero (Hugging Face Spaces en plan gratuito), `app/hf_sync.py` replica la base de datos y los archivos a un Dataset privado cada pocos minutos y tras cada mensaje, restaurándolos al arrancar. No se documenta ninguna innovación en inferencia (decodificación especulativa, atención lineal, RLHF/DPO) porque el proyecto no entrena modelos.
+El bucle de agente sigue el patrón modelo → herramientas → resultado, con un modo JSON para proveedores que no soportan tool calling nativo. La capa de proveedores abstrae cualquier API compatible con OpenAI y añade conmutación automática entre proveedores ante fallo. Las herramientas se agrupan en `files` (Word, PDF, Excel, PowerPoint, lectura y conversión), `data` (análisis, gráficos, cálculo), `web` (búsqueda y lectura de páginas), `studio` (sitios web, bots, identidad visual) y `memory` (memoria y programación). El frontend es estático (`index.html`, `app.css`, `app.js`) sin herramientas de compilación, con manifiesto PWA. No se documenta decodificación especulativa, atención lineal ni innovaciones de inferencia.
 
 ## Capacidades
 
-- Conversación multi-turno en árabe con memoria persistente y organización por proyectos.
-- Redacción asistida: artículos, informes, libros, guiones, correspondencia formal, reescritura y corrección.
-- Traducción árabe-inglés en registros jurídico, académico y comercial, con revisión de traducciones y traducción de archivos.
-- Procesamiento de documentos: lectura de PDF, Word, Excel, PowerPoint y CSV; generación de Word y PDF en árabe, Excel y PowerPoint; conversión entre formatos.
-- Análisis de datos: tablas Excel con formatos y gráficos, análisis estadístico, gráficos PNG y cálculo numérico.
-- Generación de identidad visual: nombres, paletas, tipografías, logotipos SVG, publicaciones para redes y guías de marca.
-- Generación de sitios web responsivos y aplicaciones PWA con código completo, vista previa en sandbox aislado y paquete ZIP para despliegue.
-- Generación de proyectos de bots para Telegram y Discord con README y claves requeridas.
-- Búsqueda web, lectura de páginas, informes con fuentes y tareas programadas con notificación por Telegram.
-- Conmutación automática entre proveedores de modelos y modo JSON para modelos sin soporte de *function calling*.
+- Conversación en árabe con memoria persistente y gestión de proyectos.
+- Escritura y edición: artículos, investigaciones, libros, novelas, guiones, correspondencia formal, revisión y reescritura.
+- Traducción árabe-inglés en dominios jurídico, académico y comercial, con revisión de traducciones y traducción de archivos.
+- Procesamiento de archivos: lectura de PDF, Word, Excel, PowerPoint y CSV; creación de Word, PDF en árabe, Excel y PowerPoint; conversión entre formatos.
+- Análisis de datos: tablas de Excel con formatos, análisis estadístico, gráficos PNG y cálculos.
+- Generación de sitios web responsivos y aplicaciones PWA con código completo, vista previa y ZIP listo para desplegar.
+- Generación de proyectos de bots para Telegram y Discord con README de claves.
+- Búsqueda en internet, lectura de páginas, informes con fuentes y tareas programadas con aviso por Telegram.
+- Estudio de libros para Amazon KDP: EPUB para Kindle, DOCX y PDF con tamaño de impresión, cubierta de 1600×2560 y cubierta completa con cálculo de lomo, metadatos y guía de subida.
+- Identidad visual: nombres, colores, tipografías, logotipo SVG, publicaciones para redes y guía de marca.
+- Soporte de tool calling cuando el proveedor lo permite; en caso contrario, modo JSON.
+- Conmutación automática entre múltiples proveedores configurados.
 
 ## Casos de uso
 
-- Asistente personal en árabe autoalojado: un usuario despliega el proyecto con Docker Compose en un VPS y conecta su clave de Groq o Gemini; el bucle de `app/agent.py` gestiona el contexto conversacional y la memoria persistente en SQLite, sin depender de la interfaz de un proveedor concreto.
-- Generación de documentación corporativa en árabe: el módulo `files` permite leer un PDF de entrada y producir un informe en Word o PDF con formato árabe correcto, útil en organismos donde el árabe es el idioma de trabajo y las herramientas ofimáticas occidentales rinden mal en RTL.
-- Análisis de datos tabulares sin salir del asistente: carga de un CSV o Excel, cálculo estadístico y generación de gráficos PNG mediante el módulo `data`, adecuado para informes periódicos de pequeñas organizaciones.
-- Prototipado rápido de sitios y bots: el módulo `studio` genera el código de una PWA o de un bot de Telegram con su README y lo empaqueta en ZIP, lo que acelera la entrega de demos a clientes sin equipo de desarrollo dedicado.
-- Automatización de tareas recurrentes con aviso: APScheduler ejecuta tareas programadas y envía el resultado por Telegram, un patrón útil para resúmenes diarios de fuentes web o recordatorios operativos.
-- Despliegue en infraestructura gratuita con persistencia: combinación de Hugging Face Spaces (Docker) con sincronización a un Dataset privado, o de Oracle Cloud Always Free (4 núcleos ARM, 24 GB de RAM) con un túnel HTTPS, para mantener el servicio sin coste recurrente.
-- Evaluación comparativa de proveedores de modelos: al abstraer el proveedor tras una API compatible con OpenAI, permite intercambiar Groq, Gemini, OpenRouter u Ollama y comparar latencia y calidad sobre las mismas tareas sin reescribir la aplicación.
+- Asistencia personal en árabe desde el móvil: instalación como PWA en Chrome para Android, sesión con contraseña única y memoria persistente entre conversaciones, adecuada para usuarios que trabajan íntegramente en árabe y necesitan un asistente siempre disponible.
+- Redacción y edición de documentos largos: el módulo de escritura y el procesamiento de archivos permiten pasar de un borrador en Word o PDF a una versión revisada y exportada en el mismo formato, integrando la traducción cuando el destino es un lector angloparlante.
+- Análisis de datos tabulares: lectura de CSV y Excel, cálculo y generación de gráficos PNG; útil para informes periódicos donde no se quiere depender de un cuaderno de análisis dedicado.
+- Publicación de libros en Amazon KDP: desde una idea o manuscrito hasta el paquete completo (EPUB, DOCX, PDF con tamaño de imprenta, cubiertas y metadatos), con la salvedad de que la subida y publicación son manuales porque KDP no ofrece API.
+- Generación rápida de sitios y bots: creación de landings responsivas, PWA y proyectos de bot de Telegram o Discord con vista previa y paquete ZIP, orientado a prototipos de cliente sin equipo de desarrollo.
+- Automatización de tareas programadas: ejecución periódica de búsquedas y generación de informes con notificación por Telegram, útil para seguimiento de temas o alertas de datos.
+- Traducción jurídica o académica asistida: con prompts específicos por dominio y revisión de traducción, para documentos que requieren terminología estable y trazabilidad de cambios.
+- Despliegue de bajo coste: instalación en Oracle Cloud Always Free (4 núcleos y 24 GB de RAM ARM) o en un VPS de unos 4 USD al mes, con sincronización de datos en un Dataset de Hugging Face cuando el disco es efímero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de calidad, latencia ni throughput; únicamente advierte de que el proveedor de demostración Pollinations es "más lento y más débil" y no apto para datos sensibles, sin cuantificar la diferencia.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica al repositorio, que no ejecuta pesos propios. Si se conecta un modelo local vía Ollama, los requisitos dependen de ese modelo; la model card propone `qwen2.5:7b` como ejemplo, cuya huella en VRAM depende de la cuantización elegida (no se especifica en la documentación).
-- GPU recomendadas: no disponibles. El proyecto está pensado para ejecutarse en CPU (contenedor `cpu-basic` de Hugging Face Spaces, VPS de bajo coste u Oracle Cloud ARM).
-- Ejecución en GPU de consumo: solo relevante si se sirve localmente el modelo externo mediante Ollama; el repositorio en sí no requiere GPU.
-- Opciones de despliegue: `./run.sh` (script de arranque que genera `.env` y contraseña aleatoria), Docker Compose sobre el puerto 8000, Hugging Face Spaces tipo Docker en el puerto 7860, Oracle Cloud Always Free, cualquier VPS (se cita Hetzner por unos 4 USD/mes) y túneles HTTPS mediante `tunnel.sh` o Cloudflare Named Tunnel.
-- Latencia y throughput: no disponibles; dependen íntegramente del proveedor externo configurado y del modo de conmutación entre proveedores.
-- Almacenamiento: SQLite más archivos generados en `data/`; en planes gratuitos con disco efímero se requiere la sincronización a Dataset descrita en la model card.
+- El proyecto no ejecuta inferencia propia: la VRAM depende del proveedor configurado.
+- Con Groq, Gemini u OpenRouter, el consumo local es mínimo (un contenedor Python con FastAPI y SQLite); basta 1 GB de RAM para el servicio.
+- Con Ollama local, el README sugiere `qwen2.5:7b`; en cuantización Q4_K_M serían aproximadamente 4-5 GB de VRAM, apto para RTX 3060 12 GB, RTX 4070 o superiores; no se aportan cifras oficiales.
+- Opciones de despliegue documentadas: `./run.sh`, Docker Compose, Render (plan gratuito, con suspensión a los 15 minutos), Hugging Face Spaces (Docker en el puerto 7860, requiere PRO en cpu-basic desde 2026), Oracle Cloud Always Free, VPS de pago, y túneles `./tunnel.sh` o Cloudflare Named Tunnel.
+- Latencia y throughput: no disponibles. El README advierte que el proveedor gratuito Pollinations es "más lento y débil" y no apto para datos sensibles.
+- Almacenamiento: el repositorio ocupa 8,1 GB; los datos se guardan en SQLite y se sincronizan con el Dataset privado `Aliaitot98/ali-ai-data`.
 
 ## Comparativa con modelos similares
 
-No disponible. El artefacto no es un modelo de lenguaje, por lo que la comparación con modelos de parámetros comparables no es pertinente. Como referencia de categoría (clientes/orquestadores autoalojados de APIs de LLM), podrían citarse LibreChat u Open WebUI, pero no se dispone de datos verificables en la información proporcionada para establecer una comparación rigurosa de parámetros, contexto, rendimiento o licencia.
+| Aspecto | ALI AI | Open WebUI | LibreChat | Dify |
+|---|---|---|---|---|
+| Tipo | Aplicación de agente en árabe | Interfaz para LLM locales y API | Interfaz multi-proveedor | Plataforma de aplicaciones LLM |
+| Licencia | MIT | No disponible en la información | No disponible en la información | No disponible en la información |
+| Modelo propio | No | No | No | No |
+| Idiomas de interfaz | Árabe | No disponible | No disponible | No disponible |
+| Tool calling y agentes | Sí, con modo JSON de respaldo | No disponible | No disponible | No disponible |
+| Generación de documentos ofimáticos | Sí (Word, PDF, Excel, PowerPoint) | No disponible | No disponible | No disponible |
+| Paquete KDP para Amazon | Sí | No | No | No |
+| Despliegue gratuito documentado | Render, HF Spaces, Oracle Always Free | No disponible | No disponible | No disponible |
+
+La comparación es aproximada: las alternativas se citan por categoría de producto, no por datos verificados en esta búsqueda. No se dispone de benchmarks comparativos.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni modelo entrenado; cualquier expectativa de descargar y ejecutar un LLM local a partir de este identificador es incorrecta.
-- La calidad, el contexto efectivo y el comportamiento del asistente dependen por completo del proveedor externo configurado; no hay garantías de reproducibilidad entre proveedores.
-- El idioma principal declarado es el árabe y las instrucciones de sistema están redactadas en ese idioma; el rendimiento en castellano u otros idiomas no está documentado.
-- El proveedor de demostración Pollinations se describe como lento y de baja calidad, y la propia model card lo desaconseja para datos sensibles.
-- Riesgo de alucinación inherente a los modelos subyacentes, agravado por módulos que generan contenido factual (informes con fuentes, análisis de datos) sin mecanismos de verificación documentados.
-- La autenticación es de contraseña única para un solo propietario; no se documenta soporte multiusuario ni roles, lo que limita su uso en equipos.
-- En Hugging Face Spaces con plan gratuito el disco es efímero y el Space se suspende tras 48 horas de inactividad; sin la sincronización a Dataset se pierden conversaciones y archivos.
-- La model card advierte de que desde 2026 los Spaces Docker/Gradio en `cpu-basic` requieren suscripción PRO, lo que afecta al coste real del despliegue gratuito.
-- Aunque la licencia declarada es MIT, el uso comercial queda condicionado por los términos de los proveedores de modelos externos y de los servicios de búsqueda web que la aplicación invoque.
-- El repositorio muestra 0 descargas y 0 interacciones, sin historial de mantenimiento verificable; la fecha de creación indicada (2026-11-22) y el tamaño de 0,0 GB impiden confirmar que el código esté efectivamente publicado.
+- No se publica arquitectura de modelo, parámetros, contexto ni datos de entrenamiento; cualquier evaluación de calidad lingüística depende exclusivamente del proveedor LLM que se configure.
+- El repositorio pesa 8,1 GB, lo que sugiere un paquete de dependencias o recursos empaquetados; conviene auditar su contenido antes de desplegarlo.
+- El plan gratuito de Render suspende el servicio tras 15 minutos sin uso y el README advierte de que la base de datos puede perderse al reiniciar en Render o Railway gratuitos.
+- Los Hugging Face Spaces con Docker en cpu-basic requieren suscripción PRO desde 2026; el disco de la capa gratuita es efímero y depende de la sincronización periódica con un Dataset privado.
+- El proveedor por defecto (Pollinations) es lento, de menor calidad y no adecuado para datos sensibles; el README lo restringe a pruebas.
+- La generación de sitios web se muestra en un sandbox aislado, pero no se detallan los mecanismos de aislamiento ni las garantías de seguridad más allá de la mención.
+- Las claves API se almacenan cifradas y se envían enmascaradas al navegador, pero no se especifica el algoritmo de cifrado.
+- La autenticación es de contraseña única para un solo propietario; no hay roles ni multiusuario.
+- No se documentan sesgos, tasas de alucinación ni cobertura de idiomas más allá del árabe y el inglés.
+- La licencia MIT permite uso comercial, pero el software no incluye modelos: las condiciones del proveedor LLM elegido son las que aplican.
+- El proyecto no tiene descargas ni "likes" registrados en Hugging Face en la fecha de la ficha, lo que implica ausencia de validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Aliaitot98/ali-ai-code
-- Aplicación desplegada (requiere publicación y, según la model card, suscripción PRO para Spaces Docker): https://aliaitot98-ali-ai.hf.space
-- Consola de claves de Groq: https://console.groq.com/keys
-- Claves de Google Gemini: https://aistudio.google.com/apikey
-- OpenRouter (modelos gratuitos): https://openrouter.ai
-- Ollama (ejecución local): https://ollama.com
+- Hugging Face: https://huggingface.co/Aliaitot98/ali-ai-code
+- Aplicación en Render: https://ali-ai-6gve.onrender.com
+- Space en Hugging Face: https://aliaitot98-ali-ai.hf.space
+- Dataset de datos: https://huggingface.co/datasets/Aliaitot98/ali-ai-data
+- Claves de Groq: https://console.groq.com/keys
+- Claves de Google AI Studio: https://aistudio.google.com/apikey
+- OpenRouter: https://openrouter.ai
+- Ollama: https://ollama.com

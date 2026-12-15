@@ -2,91 +2,77 @@
 
 ## Resumen
 
-El repositorio `sam-llm-dev/profile-readme` no es un modelo de IA, sino la model card de perfil de un desarrollador independiente publicado en Hugging Face. El autor se identifica como estudiante de secundaria y describe en ella el proceso de creación de su propio fine-tuning sobre Llama 3.1 8B, al que denomina como su proyecto personal de IA. La página actúa como presentación de su trabajo y enlaza al artefacto real, alojado en `sam-llm-dev/Llama-3.1-8B-SAM-GGUF`.
+`sam-llm-dev/profile-readme` no es un modelo de IA, sino el README de perfil del usuario de Hugging Face `sam-llm-dev`, un estudiante de secundaria del Reino Unido que documenta en él su proyecto personal de ajuste fino de modelos Llama. El repositorio no contiene pesos, configuración ni datos de entrenamiento: únicamente texto descriptivo sobre la motivación, el proceso de trabajo y la hoja de ruta del autor.
 
-El texto explica la motivación del proyecto (un viaje familiar a China y una conversación con la profesora Zhou, decana de Ingeniería Civil de la Universidad de Tongji), la metodología seguida (un proyecto autodenominado de 99 días y unas 500 líneas de código, con anotaciones JSONL escritas a mano) y los objetivos técnicos declarados: reducir el consumo de KV-cache mediante un enfoque que el autor llama "Fast fact, Deep concept", orientado a distinguir entre consultas factuales breves y explicaciones extensas. También menciona un RAG construido a partir de resúmenes del libro *Physics of Semiconductor Devices* de S.M. Sze.
+El texto describe el origen del proyecto (un viaje a China y una conversación con la profesora Zhou, decana de Ingeniería Civil de la Universidad de Tongji), la elección de Llama 3.1 8B como base y una metodología manual de anotación en JSONL. También presenta la convención de nombres SAM (Small/Smart Assistant Model) y MAM (Medium Assistant Model), y la idea de "Fast fact, Deep concept" para reducir el uso de KV-Cache en consultas simples.
 
-Es relevante únicamente como documentación contextual del modelo `Llama-3.1-8B-SAM-GGUF`; por sí mismo no contiene pesos, tokenizador ni configuración de inferencia. No se dispone de información técnica verificable sobre arquitectura, entrenamiento o evaluación en esta página.
+Es relevante como ejemplo de documentación de un proyecto de fine-tuning amateur y como índice de los modelos derivados de Llama publicados por el autor, pero no debe tratarse como una ficha técnica de modelo: no hay arquitectura propia, ni parámetros, ni benchmarks, ni licencia declarada en este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se describe como fine-tuning sobre Llama 3.1 8B, sin detallar la arquitectura) |
+| Arquitectura | no disponible (repositorio de perfil, no de modelo) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se describe un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el modelo referenciado se distribuye en formato GGUF, según el nombre del repositorio) |
+| Tipos de cuantizacion | no disponible (los modelos derivados se publican en GGUF según el README) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible en este repositorio (el modelo enlazado se publica como GGUF) |
+| Formato de pesos | no disponible (el repositorio no contiene pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona información técnica verificable sobre la arquitectura en esta model card. El autor indica que parte de Llama 3.1 8B como modelo base, lo que implica, por herencia del modelo original, un transformer decoder-only de 8.000 millones de parámetros, pero no se confirma ni se detalla en el texto. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El repositorio no define arquitectura ni proceso de entrenamiento propios. El README indica que los modelos derivados se construyen sobre Llama 3.1 8B y Llama 3.2 (1B, 3B y 11B), y que el autor anota datos manualmente en ficheros JSONL como parte de su flujo de trabajo de ajuste fino. No se especifican volúmenes de tokens, composición del dataset, técnicas de alineación (RLHF, DPO) ni hiperparámetros.
 
-El único detalle metodológico declarado es la construcción manual de un dataset en formato JSONL y la incorporación de un RAG sobre resúmenes de *Physics of Semiconductor Devices* (S.M. Sze). El autor describe un enfoque propio denominado "Fast fact, Deep concept", que según sus palabras busca reducir la demanda de KV-cache en consultas simples y reservar respuestas extensas para peticiones que lo requieran (activadas mediante las palabras "explain" o "[extended]" en el prompt). No se aportan mediciones, ablaciones ni detalles de implementación que permitan evaluar esta afirmación.
+La única innovación técnica mencionada es conceptual: la estrategia "Fast fact, Deep concept", que propone respuestas breves para consultas factuales o cálculos sencillos (reduciendo la demanda de KV-Cache) y respuestas extensas cuando el usuario lo solicita explícitamente mediante palabras clave como `explain` o `[extended]`. No hay evidencia publicada en el repositorio de que esta estrategia esté implementada de forma medible.
 
 ## Capacidades
 
-- Generación de texto conversacional de propósito general, según declara el autor.
-- Soporte declarado para código y matemáticas, sin datos de evaluación que lo respalden.
-- Modo de respuesta extensa activable mediante palabras clave en el prompt ("explain" al inicio, "[extended]" en consultas de código).
-- Recuperación aumentada (RAG) sobre material técnico de física de semiconductores, en desarrollo según el texto.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades de visión o audio: no disponible.
+- El repositorio no describe capacidades verificables de un modelo concreto; las afirmaciones del README se refieren a los modelos SAM y MAM publicados en otros repositorios del mismo autor.
+- Según el texto, los modelos derivados están orientados a conversación general, código y matemáticas.
+- Se menciona soporte para respuestas extensas activadas por palabras clave en el prompt (`explain`, `[extended]`).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
+- No se documentan capacidades multilingües específicas.
 
 ## Casos de uso
 
-- Tutoría técnica introductoria: el modelo está declarado como orientado a la enseñanza de conceptos, por lo que podría emplearse en entornos de estudio para explicar materias de ingeniería o física, siempre que se valide la calidad de las respuestas.
-- Consultas factuales de baja latencia: el enfoque "Fast fact, Deep concept" busca reducir el coste de KV-cache en preguntas simples, lo que encaja en asistentes de consulta rápida sobre documentación técnica.
-- Despliegue local con privacidad: al distribuirse como GGUF y derivar de un modelo de 8B, es apto para ejecución en hardware de consumo, lo que permite uso sin enviar datos a servicios externos.
-- Estudio de física de semiconductores: el RAG declarado sobre *Physics of Semiconductor Devices* apunta a un uso como asistente de consulta para estudiantes de ingeniería electrónica.
-- Prototipado educativo de fine-tuning: sirve como ejemplo documentado del proceso de adaptación de Llama 3.1 8B con dataset propio en JSONL, útil para quienes quieran replicar la metodología.
-- Experimentación con cuantización GGUF: el formato de publicación permite probar distintos niveles de cuantización en llama.cpp u Ollama para medir el equilibrio calidad/VRAM.
-- Base para evaluación comparativa de fine-tunes comunitarios: puede utilizarse como caso de estudio en la comparación de adaptaciones de Llama 3.1 8B frente al modelo base.
+- Índice de proyectos del autor: este repositorio sirve para localizar los modelos derivados de Llama publicados por `sam-llm-dev` (SAM y MAM en formato GGUF) y entender su convención de nombres.
+- Documentación de motivación y hoja de ruta: útil para quien quiera seguir la evolución del proyecto, incluida la intención de ofrecer acceso vía Runpod con niveles de pago.
+- Referencia para proyectos de fine-tuning amateur: el README describe un flujo de anotación manual en JSONL que puede servir como ejemplo metodológico, aunque sin métricas de calidad.
+- Evaluación de licencias y procedencia: al no declararse licencia en este repositorio, no es adecuado como fuente para determinar condiciones de uso comercial de los modelos derivados.
+- No se recomienda su uso como fuente técnica para seleccionar un modelo en producción, dado que no contiene especificaciones ni benchmarks.
+- No se recomienda citarlo como model card de un modelo concreto; para ello deben consultarse los repositorios `Llama-3.1-8B-SAM-GGUF`, `Llama-3.2-1B-SAM-GGUF`, `Llama-3.2-3B-SAM-GGUF` y `Llama-3.2-11B-MAM-GGUF`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia genérica para un modelo de 8B en GGUF, las cuantizaciones Q4 requieren del orden de 5-6 GB y las Q8 en torno a 8-9 GB, pero estos valores no están confirmados para este fine-tuning concreto.
-- GPU recomendadas: no disponible. El autor menciona disponer de una RTX 5060 y que su VRAM le resulta insuficiente para entrenar modelos mayores, lo que sugiere que el modelo cabe en GPU de consumo, sin más detalle.
-- Compatibilidad con GPU de consumo: probable según el formato GGUF y el tamaño del modelo base, sin confirmación oficial.
-- Opciones de despliegue: llama.cpp y Ollama son compatibles por el formato GGUF; vLLM y TGI no están confirmados para este artefacto.
-- Latencia y throughput: no disponible.
-- El autor anuncia un despliegue previsto en Runpod con niveles de pago por tokens, sin fecha ni condiciones confirmadas.
+- No aplica: el repositorio no contiene pesos ni código de inferencia.
+- El README menciona que el autor dispone de una GPU RTX 5060 y que su VRAM resulta insuficiente para entrenar modelos mayores, pero no se ofrecen requisitos de despliegue.
+- No se documentan opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) para este repositorio.
+- No se documentan latencias ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Llama-3.1-8B-SAM-GGUF (este proyecto) | no disponible (base de 8B) | no disponible | no disponible | Hugging Face, formato GGUF | Fine-tuning comunitario, sin benchmarks publicados |
-| Llama 3.1 8B (Meta) | 8B | 128K tokens | Llama 3.1 Community License | Hugging Face, amplia adopción | Modelo base, benchmarks públicos extensos |
-| Mistral 7B | 7,3B | 32K tokens | Apache 2.0 | Hugging Face | Alternativa de tamaño similar con licencia permisiva |
-| Qwen2.5 7B | 7,6B | 128K tokens | Apache 2.0 (mayoría de variantes) | Hugging Face | Buen rendimiento en código y matemáticas |
-
-La comparación es aproximada: no existen datos de evaluación del fine-tuning de sam-llm-dev que permitan establecer una comparación de rendimiento real con estas alternativas.
+No disponible. El repositorio es un README de perfil y no un modelo, por lo que no existe una categoría comparable directa. Los modelos derivados que el README enlaza (SAM y MAM sobre Llama 3.1/3.2) sí serían comparables con otros fine-tunes de Llama, pero sus fichas no forman parte de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La página analizada no es un modelo: no contiene pesos, tokenizador ni configuración; el artefacto real está en otro repositorio (`sam-llm-dev/Llama-3.1-8B-SAM-GGUF`) y no se ha podido verificar su contenido.
-- Ausencia total de benchmarks, evaluaciones o métricas de calidad publicadas; las capacidades declaradas no están respaldadas por datos.
-- El dataset se describe como escrito a mano en JSONL, sin indicar tamaño, procedencia ni proceso de filtrado, lo que impide evaluar su calidad y cobertura.
-- Riesgo elevado de alucinación y de sobreajuste a dominios muy concretos (física de semiconductores, tutoría), sin evidencia de lo contrario.
-- Licencia no declarada: no puede confirmarse si el uso comercial está permitido; además, al derivar de Llama 3.1, hereda las restricciones de la Llama 3.1 Community License, que el autor no menciona.
-- Idiomas soportados no especificados; el modelo base soporta varios idiomas, pero el fine-tuning podría haber degradado el rendimiento multilingüe.
-- Proyecto en desarrollo activo por un autor individual sin garantía de mantenimiento ni soporte; el propio autor advierte que no puede prometer actualizaciones rutinarias.
-- El despliegue en Runpod con niveles de pago es un plan no confirmado; no debe asumirse su disponibilidad.
-- No hay información sobre sesgos, filtros de seguridad ni moderación de contenido.
+- El repositorio no es un modelo: no contiene pesos, tokenizer, configuración ni código. Cualquier uso como model card sería incorrecto.
+- No se declara licencia en este repositorio; las condiciones de uso de los modelos derivados deben verificarse en sus respectivos repositorios, que heredarán en su caso las restricciones de la licencia de Llama.
+- Las afirmaciones del README sobre capacidades ("Fast fact, Deep concept", reducción de KV-Cache) no van acompañadas de métricas ni de evidencia reproducible.
+- El texto contiene numerosas erratas y afirmaciones personales; no debe interpretarse como documentación técnica rigurosa.
+- El autor indica que los modelos están en desarrollo y que las actualizaciones pueden ser irregulares, lo que implica riesgo de falta de mantenimiento.
+- No hay información sobre sesgos, alucinación, idiomas soportados ni límites de contexto para los modelos derivados.
+- El repositorio se actualizó por última vez en diciembre de 2026 según los metadatos; conviene comprobar si sigue activo antes de referenciarlo.
 
 ## Enlaces
 
-- Repositorio de perfil analizado: https://huggingface.co/sam-llm-dev/profile-readme
-- Modelo referenciado por el autor: https://huggingface.co/sam-llm-dev/Llama-3.1-8B-SAM-GGUF
-- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Referencia bibliográfica citada: *Physics of Semiconductor Devices*, S.M. Sze (no se proporciona enlace en la información disponible)
+- Repositorio de perfil: https://huggingface.co/sam-llm-dev/profile-readme
+- Modelo derivado Llama 3.1 8B SAM (GGUF): https://huggingface.co/sam-llm-dev/Llama-3.1-8B-SAM-GGUF
+- Modelo derivado Llama 3.2 1B SAM (GGUF): https://huggingface.co/sam-llm-dev/Llama-3.2-1B-SAM-GGUF
+- Modelo derivado Llama 3.2 3B SAM (GGUF): https://huggingface.co/sam-llm-dev/Llama-3.2-3B-SAM-GGUF
+- Modelo derivado Llama 3.2 11B MAM (GGUF): https://huggingface.co/sam-llm-dev/Llama-3.2-11B-MAM-GGUF

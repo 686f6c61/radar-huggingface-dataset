@@ -2,83 +2,78 @@
 
 ## Resumen
 
-G-QCBM (Generative Quantum Circuit Born Machine) es un conjunto de checkpoints entrenados que acompañan el artículo *Learning Quantum Circuit Structure for Born Machines with a Generative Transformer*, obra de Nakamura, Chang y colaboradores del grupo the-matter-lab. No se trata de un modelo de lenguaje al uso, sino de un modelo generativo de tipo transformer entrenado para proponer la estructura de circuitos cuánticos que representan distribuciones de probabilidad mediante máquinas de Born (Born machines). El repositorio publicado en Hugging Face contiene exclusivamente los pesos del transformer político y los mejores circuitos encontrados (`best_ops`, `best_theta`) junto con sus valores de divergencia KL.
+GQCBM es un repositorio de checkpoints de PyTorch publicados por the-matter-lab que contiene los modelos entrenados en el trabajo *Learning Quantum Circuit Structure for Born Machines with a Generative Transformer* (Nakamura, Chang, et al.). No es un modelo de lenguaje al uso: se trata de un transformer generativo (policy) entrenado para proponer estructuras de circuitos cuanticos que aproximan el estado objetivo de una Born machine, es decir, un modelo de aprendizaje automatico aplicado a compilacion y diseno de circuitos cuanticos.
 
-El problema que resuelve es el del diseño automático de circuitos cuánticos paramétricos: en lugar de que un humano especifique a mano la topología de puertas, un transformer aprende a generar secuencias de operaciones cuánticas cuya distribución de salida se aproxima a una distribución objetivo. Esto es relevante porque el espacio de circuitos crece de forma combinatoria con el número de qubits y profundidad, y los métodos de búsqueda exhaustiva o heurísticas clásicas escalan mal.
+El repositorio aloja 52 checkpoints (1,08 GB en total) que cubren todas las figuras y tablas del articulo. Cada fichero `.pt` empaqueta la politica transformer entrenada, su `config` de entrenamiento y el mejor circuito encontrado (`best_ops`, `best_theta`) junto con su `best_kl`. El modelo resuelve el problema de buscar estructuras de circuitos cuanticos que reproduzcan una distribucion de probabilidad objetivo, un cuello de botella habitual en el diseno de Born machines para computacion cuantica.
 
-El repositorio ocupa aproximadamente 0,5 GB y está bajo licencia MIT. No se especifican arquitectura concreta del transformer, número de parámetros ni longitud de contexto en la información disponible; los checkpoints se distribuyen como ficheros `.pt` de PyTorch, no como safetensors ni GGUF, lo que refleja su naturaleza de artefacto de investigación más que de modelo desplegable.
+Su relevancia es acotada al ambito de investigacion: no es un modelo de proposito general, no tiene pipeline de inferencia estandar ni idiomas, y su utilidad es reproducir los resultados del paper y servir de base para experimentos de aprendizaje generativo de circuitos cuanticos. La licencia es MIT, lo que permite reutilizacion y adaptacion con atribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer generativo (política) para generación de circuitos cuánticos; detalles internos no disponibles |
+| Arquitectura | Transformer generativo (policy) para generar secuencias de operaciones de circuito cuantico |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints PyTorch en precisión de entrenamiento) |
-| Idiomas soportados | no disponible (modelo no lingüístico) |
+| Tipos de cuantizacion | no disponible (checkpoints en PyTorch float, sin cuantizacion publicada) |
+| Idiomas soportados | no aplica (modelo no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (diccionario con política, `config`, `best_ops`, `best_theta`, `best_kl`) |
+| Formato de pesos | PyTorch `.pt` (diccionario con politica, `config`, `best_ops`, `best_theta`, `best_kl`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer generativo que actúa como política: genera secuencias de operaciones de puerta cuántica (`best_ops`) y ángulos de rotación (`best_theta`) que definen un circuito. El circuito resultante se evalúa como máquina de Born, es decir, la distribución de probabilidad de sus salidas cuánticas se compara con una distribución objetivo mediante divergencia KL (`best_kl`). El entrenamiento se realizó sobre configuraciones de circuitos de pocos qubits; los logs publicados hacen referencia explícita a un valor de referencia para una Gaussiana con n=5 qubits (job 39630 con cinco semillas y una repetición posterior, job 796452, que produjo `seed_5q_{42,123}_rerun.pt`).
+La arquitectura es un transformer generativo que actua como politica para construir circuitos cuanticos paso a paso. El modelo genera secuencias de operaciones cuanticas (`best_ops`) y parametros (`best_theta`) que definen una Born machine; el objetivo de entrenamiento es una metrica de divergencia entre la distribucion del circuito generado y la distribucion objetivo. La model card distingue dos configuraciones de perdida: KL y MMD (`config['loss_metric']`). En los checkpoints entrenados con MMD, el campo `best_kl` almacena la menor KL vista durante el entrenamiento, no la KL del circuito guardado, que debe recalcularse con `compute_circuit_stats.py` a partir de `best_ops` y `best_theta`.
 
-No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; al tratarse de un modelo generativo de estructuras discretas, es probable que el entrenamiento sea de tipo supervisado o por refuerzo sobre recompensas de fidelidad, pero esto no se confirma en la model card. La innovación principal es el uso de un transformer para aprender la estructura del circuito en lugar de optimizar solo los parámetros de un ansatz fijo.
+No se especifican en la informacion disponible el numero de parametros, el volumen de datos de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se detallan innovaciones tecnicas concretas mas alla del propio esquema de generacion de circuitos y la doble metrica de perdida (KL frente a MMD). El repositorio incluye `REPRODUCE.md`, que mapea cada checkpoint con la figura o tabla correspondiente y con el script de entrenamiento, y `MANIFEST.sha256` con los hashes de todos los ficheros.
 
 ## Capacidades
 
-- Generación de estructuras de circuitos cuánticos: produce secuencias de puertas y ángulos a partir de una distribución objetivo.
-- Evaluación de la calidad del circuito generado mediante divergencia KL frente a la distribución de referencia.
-- Aprendizado de representaciones de máquinas de Born: modela distribuciones de probabilidad sobre estados cuánticos.
-- Reproducibilidad: cada checkpoint está mapeado en `REPRODUCE.md` a la figura o tabla correspondiente y al script de trabajo que lo entrenó.
-- Verificación de integridad: `MANIFEST.sha256` permite comprobar la integridad de todos los ficheros descargados.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso en lenguaje natural ni capacidades multilingües; no es un modelo de lenguaje.
-- No dispone de modo thinking, visión ni audio.
+- Generacion de estructuras de circuitos cuanticos (secuencias de operaciones y parametros) que aproximan una Born machine objetivo.
+- Optimizacion de circuitos bajo dos objetivos de perdida: KL y MMD.
+- Reproduccion de los resultados experimentales del articulo (52 checkpoints que cubren figuras y tablas).
+- No dispone de capacidades de generacion de texto, razonamiento linguistico, codigo, matematicas conversacionales, vision ni audio.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de los LLM.
+- No tiene capacidades multilingues: no es un modelo de lenguaje.
+- Capacidad especial: empaquetado autocontenido de politica, configuracion y mejor circuito encontrado en un unico `.pt`, con verificacion de integridad mediante SHA-256.
 
 ## Casos de uso
 
-- Investigación en aprendizaje automático para computación cuántica: usar los checkpoints como punto de partida para reproducir los resultados del artículo y comparar con nuevos métodos de generación de circuitos.
-- Diseño automático de ansatz para algoritmos variacionales: el transformer propone topologías de circuito que luego pueden refinarse con optimizadores clásicos (por ejemplo, COBYLA o SPSA) en lugar de partir de un ansatz hardware-efficient fijo.
-- Aproximación de distribuciones objetivo con máquinas de Born: generar circuitos cuya distribución de salida se ajuste a una distribución conocida, útil en estudios de sampling cuántico y modelado generativo cuántico.
-- Benchmarking de generadores de circuitos: comparar el KL alcanzado por G-QCBM con el de métodos de búsqueda evolutiva o de optimización directa de parámetros en problemas de n=5 qubits y similares.
-- Docencia y divulgación: los checkpoints y logs permiten ilustrar cómo un modelo generativo clásico aprende estructura cuántica, con un caso de referencia concreto (Gaussiana de 5 qubits) reproducible paso a paso.
-- Extensión a nuevos objetivos: reentrenar o afinar la política sobre distribuciones distintas a la Gaussiana de referencia para estudiar la generalización del enfoque.
+- Reproduccion de resultados del paper: cargar los checkpoints de `ckpts/` y ejecutar `compute_circuit_stats.py` para recalcular las metricas KL reportadas en figuras y tablas, usando `REPRODUCE.md` como guia de correspondencia.
+- Investigacion en compilacion cuantica: utilizar la politica entrenada como inicializacion para buscar circuitos que aproximen estados objetivo en nuevos problemas de Born machines.
+- Comparativa de objetivos de entrenamiento: contrastar checkpoints entrenados con KL frente a MMD para evaluar que metrica produce circuitos mas cercanos a la distribucion objetivo.
+- Desarrollo de metodos generativos para circuitos: reutilizar el codigo de `the-matter-lab/GQCBM` y los checkpoints como linea base frente a nuevos algoritmos de busqueda de estructura de circuitos.
+- Validacion de pipelines de entrenamiento: emplear los logs de `logs/` (semillas de job 39630 y rerun 796452) y `MANIFEST.sha256` para verificar que un pipeline propio reproduce los valores de referencia con n=5 en el caso gaussiano.
+- Docencia y formacion: mostrar de forma practica como un transformer generativo puede aprender estructuras de circuitos cuanticos, partiendo de checkpoints ya entrenados para evitar el coste de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona un valor de referencia de KL para una Gaussiana con n=5 qubits, sin cifras numéricas explícitas ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona valores de referencia como la KL del caso gaussiano n=5 (G-QCBM+KL) y remite a `compute_circuit_stats.py` y a los logs del repositorio para su recalculo, pero no se incluyen cifras concretas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio (0,5 GB) sugiere que los checkpoints caben holgadamente en GPUs de consumo, pero no se especifica el tamaño del transformer ni su precisión.
-- GPU recomendadas: no disponible; al tratarse de un transformer de investigación de pequeño tamaño, es probable que una GPU consumer (RTX 3060 o superior) sea suficiente, pero esto no se confirma.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repo, pero no confirmado.
-- Opciones de despliegue: PyTorch nativo (los checkpoints son `.pt`); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 1,08 GB y cada checkpoint individual es de tamano reducido, pero no se especifica el numero de parametros ni la VRAM necesaria.
+- GPU recomendadas: no disponible. Al ser un transformer de investigacion en PyTorch, es previsible que pueda ejecutarse en GPU consumer, pero no hay datos publicados que lo confirmen.
+- Cabe en GPU consumer: no confirmado en la informacion disponible.
+- Opciones de despliegue: no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI; el despliegue previsto es mediante PyTorch y el codigo del repositorio `the-matter-lab/GQCBM`, con descarga de checkpoints via `huggingface_hub` y `scripts/download_ckpts.py`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| G-QCBM | Transformer generador de circuitos cuánticos | no disponible | no disponible | MIT | Hugging Face + GitHub |
-| Modelos de lenguaje comparables | no aplica | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (generadores de circuitos cuánticos basados en transformers) en la documentación proporcionada.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (transformers generativos para diseno de circuitos cuanticos) con los que establecer una comparativa de parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a prompts en lenguaje natural ni soporta conversación.
-- Los checkpoints están ligados a las configuraciones experimentales del artículo; generalizar a otras distribuciones objetivo o a números de qubits distintos puede requerir reentrenamiento.
-- El valor de referencia documentado se limita a n=5 qubits con una Gaussiana; no hay evidencia publicada de escalado a sistemas mayores.
-- Riesgo de sobreajuste a la distribución de entrenamiento: la divergencia KL reportada (`best_kl`) es específica del objetivo usado en cada checkpoint.
-- Los logs publicados tienen rutas de clúster, cuentas y particiones reemplazadas por marcadores de posición, lo que puede dificultar la reproducción exacta del entorno de ejecución.
-- Licencia MIT permite uso comercial, pero al ser un artefacto de investigación no hay garantías de idoneidad para producción.
-- No hay información sobre sesgos (no aplica en el sentido lingüístico), pero sí sobre limitaciones de validez científica fuera del régimen estudiado.
+- No es un modelo de lenguaje: no debe esperarse generacion de texto, codigo ni conversacion.
+- El campo `best_kl` en checkpoints entrenados con MMD no corresponde a la KL del circuito guardado; hay que recalcularla con `compute_circuit_stats.py` para no reportar metricas erroneas.
+- Los checkpoints estan atados a la configuracion y al codigo del repositorio; cambios en el formato de `config` o en las utilidades de evaluacion pueden romper la reproducibilidad.
+- Los logs incluidos tienen rutas de cluster, cuentas y particiones reemplazadas por placeholders, por lo que no son ejecutables directamente.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de contexto en el sentido habitual de los LLM; el riesgo principal es de validez experimental (metricas mal interpretadas o circuitos no verificados).
+- La licencia MIT permite uso comercial y modificacion con atribucion, pero no hay garantias de idoneidad para produccion.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un uso muy limitado y poca validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/the-matter-lab/GQCBM
-- Repositorio de código: https://github.com/the-matter-lab/GQCBM
-- Artículo de referencia: *Learning Quantum Circuit Structure for Born Machines with a Generative Transformer* (Nakamura, Chang, et al.); enlace directo no disponible en la información proporcionada.
+- Codigo: https://github.com/the-matter-lab/GQCBM
+- Paper (referencia en la model card): *Learning Quantum Circuit Structure for Born Machines with a Generative Transformer* (Nakamura, Chang, et al.); enlace directo no disponible en la informacion proporcionada.

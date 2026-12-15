@@ -2,84 +2,94 @@
 
 ## Resumen
 
-El repositorio `xf15/agentflow-planner-7b-learned-weights-lora` no contiene un modelo independiente, sino una coleccion de 67 adaptadores LoRA entrenados sobre el modelo base `AgentFlow/agentflow-planner-7b`. Lo publica el usuario xf15 bajo licencia MIT y su proposito es servir como material de experimentacion sobre el entrenamiento de un planificador de agente de busqueda. Cada adaptador corresponde a una epoca concreta de 16 ejecuciones de fine-tuning distintas, lo que permite comparar variantes de ponderacion de ejemplos de entrenamiento.
+`xf15/agentflow-planner-7b-learned-weights-lora` es un repositorio de adaptadores LoRA sobre el modelo base `AgentFlow/agentflow-planner-7b`, un planificador de 7.000 millones de parametros disenado para agentes de busqueda. Lo publica el usuario `xf15` y contiene 94 adaptadores LoRA, uno por epoca, distribuidos en 18 ejecuciones de entrenamiento distintas. Cada ejecucion ajusta el planificador sobre trayectorias grabadas de un agente de busqueda que responde preguntas de 2WikiMultihopQA y HotpotQA, etiquetadas como correctas o incorrectas segun la respuesta final.
 
-El modelo base es un planificador de 7.000 millones de parametros (el nombre lo indica, aunque el autor no detalla la arquitectura en la model card) que genera los pasos intermedios de un agente de busqueda que responde preguntas de tipo multihop. Los adaptadores se entrenan sobre trayectorias grabadas de un agente profesor que contesta preguntas de 2WikiMultihopQA y HotpotQA, etiquetadas como correctas o incorrectas segun su respuesta final.
+El interes del repositorio no reside en el modelo en si, sino en la metodologia experimental: compara pesos fijos (cada paso de entrenamiento con peso 1) frente a pesos aprendidos (cada paso con su propio peso, actualizado una vez por epoca mediante el gradiente de una perdida de validacion calculada como la perdida por token en trayectorias correctas menos la perdida en trayectorias incorrectas). Es un artefacto de investigacion sobre ponderacion de datos y aprendizaje a nivel de paso, no un modelo listo para produccion.
 
-La relevancia de este repositorio es metodologica mas que de producto: contrasta el entrenamiento con pesos fijos (todas las muestras pesan 1) frente a pesos aprendidos (cada paso de entrenamiento tiene su propio peso, actualizado por epoca con el gradiente de una perdida de validacion). Es un banco de pruebas para quienes investigan la ponderacion de datos en el ajuste fino de planificadores de agentes, no un modelo listo para produccion.
+El repositorio ocupa 13,1 GB y se distribuye en formato PEFT/safetensors con licencia MIT. No registra descargas ni "likes" en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rank 16, alpha 32, dropout 0.0) sobre el modelo base `AgentFlow/agentflow-planner-7b`; arquitectura del base no detallada en la model card |
-| Parametros totales | 7.000 millones (por el nombre del modelo base); parametros del adaptador no disponibles |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Arquitectura | Transformer decoder-only (modelo base `AgentFlow/agentflow-planner-7b`) con adaptadores LoRA acoplados |
+| Parametros totales | 7.000 millones en el modelo base; los adaptadores LoRA anaden parametros entrenables (rango 16 sobre 7 matrices por capa) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los adaptadores se guardan en `safetensors`; el autor declara parametros del adaptador en 32 bits y computo en bfloat16) |
+| Tipos de cuantizacion | no disponible (los adaptadores se entrenan en 32 bits con computo en bfloat16; no se documentan cuantizaciones del modelo fusionado) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` (`adapter_model.safetensors` + `adapter_config.json` por checkpoint) |
+| Formato de pesos | safetensors (`adapter_model.safetensors` + `adapter_config.json` por checkpoint), libreria `peft` |
+
+Configuracion del adaptador LoRA (comun a todas las ejecuciones):
+
+| Parametro | Valor |
+|---|---|
+| Rango (r) | 16 |
+| Alpha | 32 |
+| Dropout | 0,0 |
+| Matrices objetivo | `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj` |
+| Optimizador | AdamW, lr 0,0001, betas 0,9 y 0,999, epsilon 1e-5, epsilon bajo la raiz 1e-10, weight decay 0,01 |
+| Precision | Parametros del adaptador en 32 bits, computo en bfloat16 |
+| Semilla | 42 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16, alpha 32 y dropout 0.0 aplicado sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` del modelo base `AgentFlow/agentflow-planner-7b` (revision `b8b07b0eff8d3b4285c200838d54a19b9949e527`). El optimizador del modelo es AdamW con learning rate 0.0001, betas 0.9 y 0.999, epsilon 1e-5, epsilon bajo la raiz 1e-10 y weight decay 0.01. Los parametros del adaptador se guardan en 32 bits y el computo se hace en bfloat16. La semilla es 42.
+El modelo base es un transformer decoder-only de 7.000 millones de parametros al que se le acoplan adaptadores LoRA de rango 16 y alpha 32 sobre las proyecciones de atencion y de la MLP. El entrenamiento se realiza sobre trayectorias grabadas de un agente de busqueda que responde preguntas multihop de 2WikiMultihopQA y HotpotQA. Cada ejemplo de entrenamiento corresponde a un unico paso de una trayectoria, y la trayectoria completa se etiqueta como correcta o incorrecta segun la respuesta final.
 
-Los datos de entrenamiento son trayectorias grabadas de un agente de busqueda profesor que responde preguntas de 2WikiMultihopQA y HotpotQA. Cada trayectoria se etiqueta como correcta o incorrecta segun su respuesta final, y cada ejemplo de entrenamiento es un paso de una trayectoria. El conjunto de validacion, usado para aprender los pesos, tiene 64 trayectorias correctas y 64 incorrectas; el de test, 160 correctas y 160 incorrectas. La innovacion del repositorio es la ponderacion aprendida: en las ejecuciones con pesos fijos cada paso pesa 1, mientras que en las de pesos aprendidos cada paso tiene su propio peso, que arranca en 1 y se actualiza una vez por epoca con el gradiente de una perdida de validacion (perdida por token en las trayectorias correctas menos la de las incorrectas, salvo que la tabla indique otra cosa). Se exploran variantes de limitacion del rms de la actualizacion de pesos (0.3 y 0.6), actualizacion con Adam (step 0.6), pesos como softplus de un parametro libre, warmup con decaimiento coseno del learning rate del modelo, y distintos valores de weight decay y epsilon de AdamW. Algunas ejecuciones quedan marcadas como degradadas, colapsadas o con una sola epoca, lo que documenta fallos del procedimiento.
+El repositorio compara dos regimenes. En el regimen de pesos fijos, todos los pasos tienen peso 1 y se entrena con 384 trayectorias correctas y 384 incorrectas (64 por paso, 12 pasos por epoca, 10 epocas), o solo con las correctas (32 por paso), o solo con las incorrectas (32 por paso). En el regimen de pesos aprendidos se usan 320 trayectorias correctas y 320 incorrectas (64 por paso, 10 pasos por epoca, 3 epocas) y cada paso recibe un peso propio que arranca en 1 y se actualiza una vez por epoca con el gradiente de una perdida de validacion (64 trayectorias correctas y 64 incorrectas), definida como la perdida por token en las correctas menos la perdida en las incorrectas. El conjunto de test tiene 160 trayectorias correctas y 160 incorrectas.
+
+Las variantes exploran dos modos de aplicar la actualizacion de pesos: usarla en la epoca siguiente o repetir la epoca con los pesos actualizados. Tambien se prueban ajustes de weight decay del modelo (0 y 0,0001), limites de la RMS de la actualizacion de pesos (0,6 y 0,3), pesos positivos via softplus, warmup lineal con decaimiento coseno del learning rate, actualizacion tipo Adam con tamano de paso 0,6, computo en 32 bits y valores de epsilon de AdamW (1e-7 y 1e-8). Algunas variantes aparecen marcadas como degradadas o colapsadas en la propia model card.
 
 ## Capacidades
 
-- Generacion de pasos intermedios de planificacion para un agente de busqueda que responde preguntas multihop.
-- Razonamiento multi-step sobre preguntas de 2WikiMultihopQA y HotpotQA, segun los datos de entrenamiento declarados.
-- Aprendizaje a partir de trayectorias etiquetadas por correccion de la respuesta final.
-- No se documentan capacidades de tool calling, function calling ni uso de agentes mas alla del planificador de busqueda.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Planificacion de pasos para un agente de busqueda: el modelo genera el siguiente paso de una trayectoria de resolucion de preguntas multihop.
+- Razonamiento multihop sobre preguntas de 2WikiMultihopQA y HotpotQA.
+- Clasificacion implicita de trayectorias: la senal de entrenamiento distingue trayectorias correctas de incorrectas segun la respuesta final.
+- Aprendizaje con ponderacion por paso: los adaptadores de la rama "learned weights" incorporan pesos por ejemplo de entrenamiento.
+- No se documentan capacidades de tool calling, function calling, agentes genericos, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigacion sobre ponderacion de datos en ajuste fino: comparar los checkpoints de `fixed-weights` con los de `learned-weights` para medir el efecto de reponderar pasos de trayectoria en el planificador.
-- Reproduccion de experimentos de agentes de busqueda: cargar cualquiera de los 67 adaptadores con `PeftModel.from_pretrained` sobre el modelo base fijado a la revision indicada y evaluar sobre el conjunto de test de 160+160 trayectorias.
-- Estudio de estabilidad del entrenamiento: los checkpoints marcados como degradados o colapsados (`adamw-epsilon-1e-8`, `adamw-epsilon-1e-7`) sirven como casos negativos para analizar sensibilidad a hiperparametros.
-- Analisis de limitacion de actualizaciones: las variantes con limite de rms 0.3 y 0.6 permiten estudiar el efecto de acotar la magnitud de los pesos aprendidos.
-- Docencia y formacion: usar los adaptadores como ejemplo practico de LoRA multi-checkpoint y de entrenamiento con pesos por muestra.
-- Base para experimentos propios: partir de un checkpoint concreto (por ejemplo, `fixed-weights/correct-trajectories-only/epoch-10`) y continuar el ajuste con otro dataset de trayectorias.
+- Investigacion sobre ponderacion de datos: el repositorio permite reproducir y comparar experimentalmente el efecto de asignar pesos por paso frente a pesos uniformes en el ajuste fino de un planificador, con 94 checkpoints ya entrenados y configuraciones documentadas.
+- Estudio de estabilidad del entrenamiento: las variantes con epsilon de AdamW (1e-7, 1e-8), limites de RMS y decaimiento coseno del tamano de paso permiten analizar que hiperparametros provocan degradacion o colapso en este regimen de pesos aprendidos.
+- Evaluacion de agentes de busqueda multihop: los adaptadores pueden cargarse sobre `AgentFlow/agentflow-planner-7b` para medir el impacto de cada estrategia de entrenamiento sobre 2WikiMultihopQA y HotpotQA.
+- Analisis de sesgo entre trayectorias correctas e incorrectas: las ejecuciones "correct-trajectories-only" y "wrong-trajectories-only" permiten aislar el efecto de entrenar solo con un tipo de trayectoria.
+- Linea base para tecnicas de curriculum o reweighting: los resultados de las 18 ejecuciones sirven como referencia para comparar metodos alternativos de ponderacion de ejemplos en tareas de planificacion.
+- Reproduccion de experimentos: la model card documenta configuracion, tamanos de conjunto, semilla (42) y pasos por epoca, lo que facilita la replicacion en un entorno de investigacion con GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la estructura de los experimentos y el estado de cada ejecucion (ok, degradado, colapsado, una sola epoca), pero no incluye metricas numericas de rendimiento del planificador.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica el estado de cada ejecucion ("ok", "degraded", "collapsed", "one epoch only"), sin cifras de exactitud ni de perdida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base de 7.000 millones de parametros; en bfloat16 se estiman aproximadamente 14 GB solo para pesos, mas overhead de activaciones y cache KV. El adaptador LoRA anade una cantidad marginal.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para el modelo base en bfloat16; GPUs con menos VRAM requeririan cuantizacion del base, no documentada aqui.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y previsiblemente en RTX 3090 (24 GB) con el base en bfloat16; en GPUs de 16 GB haria falta cuantizar el base.
-- Opciones de despliegue: el autor documenta carga via `transformers` + `peft` (`PeftModel.from_pretrained`). No se documentan vLLM, llama.cpp, Ollama ni TGI para estos adaptadores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. Como referencia, un modelo base de 7.000 millones de parametros en bfloat16 requiere del orden de 14 GB solo para los pesos, mas memoria para activaciones y cache de contexto; los adaptadores LoRA anaden una cantidad pequena de memoria adicional.
+- GPU recomendadas: no disponible. Por el tamano del modelo base, cabria esperar GPU de datacenter como A100 o H100 para entrenamiento e inferencia comoda, y GPU de consumo de gama alta (RTX 4090, 24 GB) para inferencia en bfloat16 o cuantizado.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; probablemente si en RTX 4090 con cuantizacion o en bfloat16 con margen ajustado.
+- Opciones de despliegue: carga mediante `transformers` (`AutoModelForCausalLM`) y `peft` (`PeftModel.from_pretrained`) con la revision `b8b07b0eff8d3b4285c200838d54a19b9949e527` del modelo base. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| `xf15/agentflow-planner-7b-learned-weights-lora` | 7B (base) + LoRA | no disponible | MIT | Hugging Face, 0 descargas | 67 adaptadores de experimentacion |
-| `AgentFlow/agentflow-planner-7b` (base) | 7B | no disponible | no disponible en la informacion proporcionada | Hugging Face | Modelo base sobre el que se aplican los LoRA |
-| Alternativas de planificador de agente de 7B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| `xf15/agentflow-planner-7b-learned-weights-lora` | 7B (base) + LoRA r=16 | no disponible | MIT | 94 adaptadores, 18 ejecuciones, artefacto de investigacion |
+| `AgentFlow/agentflow-planner-7b` | 7B | no disponible | no disponible | Modelo base sobre el que se aplican los adaptadores |
+| Otros planificadores de 7B para agentes de busqueda | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere cargar el base `AgentFlow/agentflow-planner-7b` en la revision `b8b07b0eff8d3b4285c200838d54a19b9949e527`; usar otra revision puede romper la compatibilidad del adaptador.
-- El repositorio pesa 10 GB y contiene 67 checkpoints; no esta pensado para descarga ligera ni para despliegue directo.
-- Entrenado exclusivamente sobre trayectorias de 2WikiMultihopQA y HotpotQA; el rendimiento fuera de ese dominio no esta documentado.
-- Varias ejecuciones estan marcadas como degradadas, colapsadas o con una sola epoca; no deben usarse como checkpoints de referencia sin validacion previa.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones de seguridad.
-- Idiomas soportados no disponibles; no se garantiza comportamiento multilingue.
-- La licencia MIT aplica al repositorio de adaptadores, pero el uso comercial del modelo base depende de la licencia de `AgentFlow/agentflow-planner-7b`, no indicada en la informacion disponible.
-- El autor no publica resultados de benchmarks, por lo que no hay evidencia cuantitativa de mejora frente al base.
+- Es un repositorio de adaptadores LoRA, no un modelo autonomo: requiere cargar el modelo base `AgentFlow/agentflow-planner-7b` en la revision exacta `b8b07b0eff8d3b4285c200838d54a19b9949e527`.
+- El entrenamiento se limita a trayectorias de 2WikiMultihopQA y HotpotQA; no hay evidencia de generalizacion a otras tareas de agente.
+- Varias ejecuciones figuran como "degraded" o "collapsed" en la propia model card, por lo que no todos los checkpoints son utilizables.
+- No se documentan idiomas soportados, longitud de contexto, cuantizaciones ni resultados de benchmarks.
+- El repositorio tiene 0 descargas y 0 "likes", sin senales de validacion por parte de la comunidad.
+- No se documentan sesgos conocidos ni tasas de alucinacion; al tratarse de un planificador de agente de busqueda, los errores de planificacion pueden propagarse a la respuesta final.
+- La licencia MIT permite uso comercial, pero el modelo base tiene una licencia no especificada en la informacion disponible, lo que debe verificarse antes de cualquier uso en produccion.
+- El repositorio ocupa 13,1 GB, lo que implica un coste de almacenamiento y descarga considerable para tratarse de adaptadores.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/xf15/agentflow-planner-7b-learned-weights-lora
 - Modelo base: https://huggingface.co/AgentFlow/agentflow-planner-7b
-- Revision del modelo base: https://huggingface.co/AgentFlow/agentflow-planner-7b/tree/b8b07b0eff8d3b4285c200838d54a19b9949e527
-- Libreria PEFT: https://github.com/huggingface/peft
-- Libreria Transformers: https://github.com/huggingface/transformers

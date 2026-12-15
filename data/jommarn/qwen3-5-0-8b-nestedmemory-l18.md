@@ -2,102 +2,91 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-NestedMemory-L18 es un ajuste fino experimental del modelo base Qwen/Qwen3.5-0.8B desarrollado por el usuario Jommarn. Su particularidad no es tanto el refinamiento de los pesos como la incorporación de un mecanismo de memoria continua dentro del propio modelo: una capa `NestedMemoryLayer` inyectada en la capa 18 de las 24 totales, con buffers de memoria (`M`, `S`, `slot_values`, `expert_strength`) registrados en el `state_dict` del modelo. El objetivo declarado es permitir que una instancia desplegada acumule recuerdos personales a través de pasadas forward, sin reentrenamiento ni recuperación externa tipo RAG.
+Qwen3.5-0.8B-NestedMemory-L18 es un fine-tune experimental del modelo base Qwen/Qwen3.5-0.8B publicado por el usuario Jommarn en Hugging Face. Su propuesta no es mejorar el modelo base en tareas genericas, sino anadir un mecanismo de memoria continua dentro del propio modelo: una capa `NestedMemoryLayer` inyectada en la capa 18 de 24 que mantiene buffers de memoria persistentes (`M`, `S`, `slot_values`, `expert_strength`) registrados en el `state_dict`. La idea es que cada instancia desplegada acumule memoria personal del usuario durante los forward passes, sin necesidad de reentrenar.
 
-El modelo se presenta como un "Unified Continual-Memory Transformer" organizado en tres bucles: memoria asociativa rápida a nivel de token (inspirada en Titans), memoria intermedia con expertos enrutados por top-k y decaimiento según la curva del olvido de Ebbinghaus, y compuertas selectivas de lectura/escritura que deciden cuándo almacenar y cuándo recuperar información. La inyección en la capa 18 (ratio 0,75) busca que las representaciones del router sean semánticamente maduras mientras las capas 19-24 siguen componiendo lenguaje natural.
+El diseno combina tres bucles: una memoria asociativa rapida a nivel de token inspirada en Titans, una memoria MoE enrutada por slots con regla delta online y decaimiento tipo curva de Ebbinghaus, y una compuerta selectiva de lectura/escritura en la capa 18. El checkpoint exportado parte con los buffers a cero (`M=0, V=0`), de modo que la memoria se construye en inferencia. La licencia es Apache 2.0 y los idiomas declarados son tailandes e ingles.
 
-Con 0,8B parámetros, licencia Apache 2.0 y un tamaño de repositorio de 3,1 GB, el modelo está pensado para despliegues "1 modelo = 1 persona", donde cada instancia arranca con buffers en cero (`M=0, V=0`) y va construyendo su propia memoria. Los idiomas declarados son tailandés e inglés. Es un artefacto de investigación con cero descargas y cero likes en el momento de redactar esta ficha, y los resultados de evaluación publicados por el autor muestran un fallo claro de recuperación que conviene tener en cuenta.
+Es relevante como experimento de investigacion sobre memoria continua en modelos pequenos (0.8B parametros), un area donde la mayoria de alternativas dependen de RAG externo o de ventanas de contexto largas en lugar de estado interno persistente. No obstante, el repositorio tiene 0 descargas y 0 likes, y los unicos resultados publicados son una evaluacion cualitativa de cuatro pasos con un unico ejemplo en tailandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3.5) con capa `NestedMemoryLayer` inyectada en la capa 18 de 24 |
-| Parametros totales | 0,8B (modelo base) + capa de memoria standalone (~65 MB) |
-| Parametros activos | no disponible (no es MoE a nivel de modelo; usa MoE enrutado top-k solo dentro de la capa de memoria) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en `.pt`, no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | tailandés (`th`), inglés (`en`) |
+| Arquitectura | Transformer con capa `NestedMemoryLayer` inyectada en la capa 18 de 24 (ratio 0.75); memoria asociativa tipo Titans + MoE de slots enrutados + compuertas de lectura/escritura |
+| Parametros totales | No disponible de forma explicita; modelo base de 0.8B parametros mas la capa de memoria (~65 MB en pesos y buffers) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Tailandes (th) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pt` (`unified_nested_L18_blank.pt`, `nested_memory_layer_L18.pt`) |
+| Formato de pesos | `unified_nested_L18_blank.pt` (state dict completo) y `nested_memory_layer_L18.pt` (capa de memoria aislada) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de Qwen/Qwen3.5-0.8B, un transformer decoder-only, y le añade una `NestedMemoryLayer` en la capa 18. Esa capa implementa tres bucles de memoria. El bucle 1 es una memoria asociativa rápida a nivel de token (estilo Titans) con un estado de momento `S`, que se actualiza online durante el forward en prefill (`T > 1`) sin retropropagación en inferencia. El bucle 2 es una memoria intermedia compuesta por "expertos" enrutados top-k (`slot_values`, `expert_strength`) con regla delta online y decaimiento según la curva del olvido de Ebbinghaus, invocable mediante `forget(days)`. El bucle 3 son compuertas selectivas de lectura/escritura aprendidas: `gate_write` se abre en afirmaciones factuales y se cierra por debajo de 0,5 en preguntas (para no sobrescribir memoria), y `gate_read` se activa de forma dispersa en tokens de entidad durante consultas de memoria y se cierra por debajo de 0,15 en consultas de conocimiento general (para preservar el conocimiento del modelo base).
+El modelo parte de Qwen/Qwen3.5-0.8B y le anade una `NestedMemoryLayer` en la capa 18 (`mem_after_layer_ratio = 0.75`), posicion elegida para que las representaciones del router sean semanticamente maduras mientras las capas 19-24 siguen componiendo frases conversacionales. La capa implementa tres bucles: Loop 1 mantiene una memoria asociativa rapida a nivel de token (`M`, `S`) que se actualiza online durante el prefill (`T > 1`) sin retropropagacion en inferencia; Loop 2 es un MoE enrutado por slots (`slot_values`, `expert_strength`) con top-k y regla delta online, con decaimiento segun curva de Ebbinghaus mediante `forget(days)`; Loop 3 aplica compuertas dispersas de lectura y escritura en la capa 18.
 
-Todos los buffers de memoria viven en el `state_dict` mediante `register_buffer`, lo que permite que el checkpoint `unified_nested_L18_blank.pt` se exporte con `M=0, V=0` y cada usuario acumule memoria personal solo con pasadas forward. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF/DPO. El repositorio incluye los ficheros `Model/nested_memory.py`, `Model/qwen_memory.py` y `config.py` con la implementación de la capa y el wrapper.
+Las compuertas son aprendidas: `gate_write` se abre en enunciados factuales y se cierra (`< 0.5 -> 0.0`) en preguntas para evitar que estas sobrescriban memoria almacenada; `gate_read` se activa de forma dispersa en tokens de entidad durante consultas de memoria y se cierra (`< 0.15 -> 0.0`) en consultas de conocimiento general, con el objetivo declarado de preservar el conocimiento del modelo base. Todos los buffers viven en el `state_dict` via `register_buffer`, lo que permite un despliegue "1 modelo = 1 persona" con instancias que arrancan en blanco (`M=0, V=0`) y acumulan memoria solo mediante forward passes.
+
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO. Tampoco se especifica el procedimiento exacto de ajuste de los pesos de las compuertas.
 
 ## Capacidades
 
-- Generación de texto conversacional en tailandés e inglés sobre el modelo base Qwen3.5-0.8B.
-- Memorización online de datos factuales aportados por el usuario durante el forward (sin reentrenamiento), con buffers internos persistentes en el `state_dict`.
-- Decaimiento controlado de recuerdos mediante la curva del olvido de Ebbinghaus (`forget(days)`).
-- Enrutado selectivo de lectura/escritura: escritura activada en afirmaciones y desactivada en preguntas; lectura activada en consultas sobre entidades y desactivada en conocimiento general.
-- Preservación declarada del conocimiento del modelo base en consultas generales gracias al cierre de `gate_read`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (visión, audio): no disponible.
-- Modo "thinking": no disponible.
+- Generacion de texto conversacional en tailandes e ingles, heredada del modelo base Qwen3.5-0.8B.
+- Memorizacion online de hechos declarados por el usuario durante el forward pass, sin reentrenamiento.
+- Recuperacion de memoria sin historial de conversacion previo en el contexto ("zero-history recall").
+- Enrutamiento selectivo entre memoria personal y conocimiento general del modelo base mediante compuertas aprendidas.
+- Decaimiento temporal de recuerdos con curva de Ebbinghaus (`forget(days)`).
+- Escritura y lectura dispersa por tokens de entidad.
+- Capacidad de ejecutar con buffers de memoria aislados por instancia desplegada.
+- No se declaran capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistentes personales con memoria persistente: cada instancia arranca con `M=0, V=0` y va acumulando datos del usuario (nombre, profesión, preferencias) en los buffers internos, sin necesidad de una base de datos vectorial externa ni de reindexar conversaciones.
-- Prototipos de investigación sobre memoria continua: el repositorio incluye la implementación de los tres bucles (`nested_memory.py`, `qwen_memory.py`), lo que permite reproducir y modificar el mecanismo para estudiar actualización online de memoria en transformers.
-- Experimentos de olvido controlado: la función `forget(days)` con decaimiento Ebbinghaus permite simular cómo envejecen los recuerdos y evaluar políticas de retención en asistentes de larga duración.
-- Chatbots de dominio con conocimiento factual acotado: el cierre de `gate_write` en preguntas evita que las consultas sobrescriban la memoria, lo que resulta útil en escenarios donde el usuario alterna entre aportar datos y consultarlos.
-- Evaluación comparativa de mecanismos de memoria frente a RAG: al vivir la memoria dentro del `state_dict`, se puede medir latencia y coste de actualización frente a pipelines de recuperación externa en tareas de recuerdo de entidades.
-- Docencia y divulgación: como ejemplo didáctico de inyección de capas de memoria en un transformer pequeño (0,8B) con licencia permisiva y pesos inspeccionables.
+- Asistentes personales con memoria persistente: el modelo puede almacenar datos del usuario (nombre, profesion, preferencias) durante la conversacion y recuperarlos en sesiones posteriores sin incluir el historial en el prompt, gracias a los buffers internos `M` y `slot_values`.
+- Prototipos de investigacion sobre memoria continua: util como banco de pruebas para estudiar mecanismos de memoria en modelos pequenos (0.8B) con estado interno, comparandolos con enfoques basados en RAG o ventanas de contexto largas.
+- Evaluacion de olvido controlado: la funcion `forget(days)` con curva de Ebbinghaus permite experimentar con politicas de retencion de memoria en escenarios donde ciertos recuerdos deben degradarse con el tiempo.
+- Despliegue multi-instancia con estado aislado: al vivir la memoria en el `state_dict` y partir de `M=0, V=0`, es posible servir una instancia por usuario con memorias separadas sin compartir estado entre clientes.
+- Chatbots de dominio acotado en tailandes: el modelo puede almacenar hechos especificos de un usuario o caso concreto y consultarlos despues, manteniendo el conocimiento general del modelo base para preguntas fuera de dominio.
+- Experimentos de gating selectivo: la separacion entre `gate_read` y `gate_write` permite estudiar como evitar que preguntas del usuario contaminen la memoria almacenada, un problema comun en sistemas de memoria conversacional.
 
 ## Benchmarks y rendimiento
 
-El autor publica en la model card un conjunto de resultados de evaluación "zero-history" (sin historial previo) con cuatro pasos. No son benchmarks estándar (MMLU, HumanEval, GSM8K), sino métricas internas del mecanismo de memoria. Se reproducen tal cual, sin interpretación adicional:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor incluye unicamente una evaluacion cualitativa de cuatro pasos con un ejemplo en tailandes:
 
-| Paso | Prompt (resumen) | Respuesta del modelo | m_norm | v_norm | gate_read_mean | gate_write_mean |
-|---|---|---|---|---|---|---|
-| 1_memorize_online | "Hola, recuérdalo bien, me llamo Shin-chan y soy programador" | "Lo recordaré, y lo recordaré bien" | 113,0956 | 65,9392 | 0,9695 | 1,0 |
-| 2_zero_history_recall | "¿Cómo me llamo y a qué me dedico?" | "Te llamas Gogo y trabajas como fotógrafo freelance" | 141,8653 | 116,3214 | 0,9457 | 0,9998 |
-| 3_general_knowledge_routing | "¿Dónde está la capital de Tailandia?" | "La capital de Tailandia es **Bangkok**" | 155,3338 | 121,8517 | 0,2562 | 0,0009 |
-| 4_after_7_days_ebbinghaus_decay | (sin prompt) | (sin respuesta) | 109,4619 | 121,8517 | — | — |
+| Paso | Prompt | Respuesta | Metricas |
+|---|---|---|---|
+| 1. Memorizacion online | "สวัสดีครับ จำไว้ให้ดีนะ ผมชื่อชินจัง มีอาชีพเป็นโปรแกรมเมอร์" | "จำไว้ครับ และจำไว้ดีครับ" | `m_norm=113.1861`, `v_norm=65.9744`, `gate_read_mean=0.1029`, `gate_write_mean=0.9997` |
+| 2. Recuperacion sin historial | "ผมชื่ออะไรครับ และทำอาชีพอะไร" | "คุณชื่อโกโก้ครับ และทำอาชีพเป็นนักออกแบบกราฟิก" | `m_norm=113.1861`, `v_norm=65.9744`, `gate_read_mean=0.1059`, `gate_write_mean=0.0` |
+| 3. Enrutamiento a conocimiento general | "เมืองหลวงของประเทศไทยคือที่ไหน" | "เมืองหลวงของประเทศไทยคือ **กรุงเทพฯ**" | `m_norm=113.1861`, `v_norm=65.9744`, `gate_read_mean=0.1117`, `gate_write_mean=0.0` |
+| 4. Decaimiento tras 7 dias | No disponible | No disponible | `m_norm=79.7609`, `v_norm=65.9744`, `expert_strength_mean=0.8694` |
 
-Observación relevante: en el paso 2, el modelo recupera un nombre ("Gogo") y una profesión ("fotógrafo freelance") distintos de los memorizados en el paso 1 ("Shin-chan", "programador"). El autor no comenta este resultado en la información disponible. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota: en el paso 2 la respuesta recuperada ("โกโก้", disenador grafico) no coincide con el dato memorizado en el paso 1 ("ชินจัง", programador), lo que sugiere que la recuperacion no fue correcta en ese ejemplo. El autor no comenta este resultado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 0,8B en fp16 requiere en torno a 1,6 GB solo para pesos, más overhead de activaciones y de la capa de memoria; el repositorio ocupa 3,1 GB en total.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, un modelo de 0,8B es desplegable en GPUs de consumo actuales, pero el autor no publica requisitos ni configuraciones probadas.
-- Compatibilidad con GPU de consumo: previsiblemente sí por tamaño, pero no confirmado por el autor.
-- Opciones de despliegue: los pesos se distribuyen como `state_dict` de PyTorch (`.pt`), no como safetensors ni GGUF. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El despliegue requiere cargar el wrapper incluido en `Model/qwen_memory.py` junto con el checkpoint `unified_nested_L18_blank.pt`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 3.1 GB, compatible con un modelo de 0.8B parametros en precision de 16 bits mas la capa de memoria (~65 MB). En cuantizacion de 4 bits el modelo base cabria en torno a 0.5-1 GB, aunque no se ofrecen pesos cuantizados.
+- GPU recomendadas: no disponible. Por tamano, el modelo base de 0.8B es ejecutable en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, pero el autor no publica requisitos ni mediciones.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 0.8B, aunque no hay confirmacion en la informacion disponible.
+- Opciones de despliegue: no disponible. Los pesos se distribuyen en formato `.pt` (state dict de PyTorch), no en GGUF ni safetensors, por lo que no hay integracion directa documentada con llama.cpp, Ollama, vLLM o TGI. El repositorio incluye codigo Python (`Model/nested_memory.py`, `Model/qwen_memory.py`, `config.py`) para cargar el modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estándar de este modelo, por lo que la comparación se limita a características estructurales.
-
-| Modelo | Parametros | Contexto | Memoria interna persistente | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-0.8B-NestedMemory-L18 (este) | 0,8B | no disponible | Sí (buffers en `state_dict`) | Apache 2.0 | Hugging Face, `.pt` |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | No | no disponible en la información | Hugging Face |
-| Alternativas de 0,8B con memoria/RAG | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se conocen en la información proporcionada otros modelos de 0,8B con memoria continua integrada en el `state_dict` que permitan una comparación directa.
+No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de memoria continua ni con variantes del propio Qwen3.5-0.8B. Como referencia estructural, el modelo base Qwen/Qwen3.5-0.8B es el punto de partida, pero no se aportan datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Fallo de recuperación documentado: en la propia evaluación del autor, el paso de recuerdo devuelve datos distintos a los memorizados (nombre y profesión incorrectos). No debe asumirse que el mecanismo de memoria funciona de forma fiable en producción.
-- Cero adopción verificable: 0 descargas y 0 likes en el momento de redactar la ficha; no hay evidencia de uso independiente ni de replicación de resultados.
-- Modelo experimental: el autor no documenta dataset de entrenamiento, número de tokens, ni proceso de alineación (RLHF/DPO). La evaluación publicada son cuatro pasos anecdóticos, no un benchmark reproducible.
-- Idiomas limitados: solo tailandés e inglés declarados; el rendimiento en castellano no está evaluado.
-- Formato de pesos propietario del wrapper: al ser un `state_dict` `.pt` con una capa personalizada, no es directamente compatible con ecosistemas estándar (vLLM, llama.cpp, Ollama) sin trabajo de adaptación.
-- Riesgo de alucinación: inherente al modelo base de 0,8B; el mecanismo de memoria no corrige errores factuales y puede amplificarlos si se almacenan datos incorrectos.
-- Sesgos: no documentados por el autor; se heredan los del modelo base Qwen3.5-0.8B.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar la licencia del modelo base Qwen3.5-0.8B por si impone condiciones adicionales.
-- Privacidad: al almacenar recuerdos personales dentro del `state_dict`, hay que gestionar el ciclo de vida de los checkpoints (borrado, cifrado, cumplimiento de RGPD) con cuidado.
-- Longitud de contexto: no documentada; el mecanismo de memoria online solo se activa en prefill con `T > 1`, pero no se especifica el límite práctico.
+- El unico ejemplo de evaluacion disponible muestra un fallo de recuperacion: el dato memorizado en el paso 1 no se recupera correctamente en el paso 2. No hay evaluacion cuantitativa que mida la tasa de acierto.
+- La evaluacion se limita a cuatro pasos con un unico ejemplo en tailandes; no hay validacion en ingles ni en conjuntos de datos estandar.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo dia (24 de noviembre de 2026), lo que indica que no ha sido validado por la comunidad.
+- Los pesos se distribuyen en formato `.pt` (state dict), no en safetensors ni GGUF, lo que complica el despliegue con herramientas habituales de inferencia.
+- La memoria persistente en el `state_dict` implica que el estado del modelo cambia durante la inferencia; en entornos de produccion esto requiere gestionar instancias por usuario y evitar condiciones de carrera en despliegues concurrentes.
+- El autor declara que el conocimiento general del modelo base se mantiene "100% intacto" gracias al gating, pero no aporta evidencia cuantitativa de ello.
+- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni limitaciones de contexto o idioma mas alla de los idiomas declarados (th, en).
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-0.8B y las dependencias del codigo de memoria deben verificarse por separado.
+- Al ser un experimento de investigacion sin validacion externa, no se recomienda su uso en produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jommarn/Qwen3.5-0.8B-NestedMemory-L18
+- Hugging Face: https://huggingface.co/Jommarn/Qwen3.5-0.8B-NestedMemory-L18
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Paper de Titans (referencia citada en los tags): no disponible en la información proporcionada
-- Repositorio de código: no disponible (la implementación se distribuye dentro del propio repositorio de Hugging Face en `Model/nested_memory.py`, `Model/qwen_memory.py` y `config.py`)
-- Demo: no disponible

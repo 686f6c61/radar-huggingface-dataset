@@ -2,81 +2,84 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/sovereign-context-tools` no contiene un modelo de lenguaje o de IA, sino un conjunto de herramientas de línea de comandos y paquetes npm diseñados para gestionar el contexto de sesiones de Claude (el asistente de Anthropic). El autor, Snapkitty, propone una solución al problema de la pérdida de contexto en sesiones largas de depuración: en lugar de pegar todo el historial o resumirlo manualmente, se utiliza un linter determinista (EDUALC) que verifica la corrección estructural del código, y cuando pasa, un recolector de basura de contexto (ABZU) comprime la información relevante y un orquestador (Bifrost) inicia una nueva sesión de Claude con un contexto limpio y reducido.
+Snapkitty/sovereign-context-tools no es un modelo de lenguaje, sino un conjunto de herramientas de desarrollo publicadas en el Hub de Hugging Face bajo el identificador Snapkitty/sovereign-context-tools. El paquete agrupa tres componentes de software en JavaScript/Node.js (Edualc, Abzu y Bifrost) orientados a gestionar el contexto de sesiones con Claude mediante un linter determinista de cinco pasadas que actúa como puerta de compresión de contexto. El problema que aborda es la pérdida de coherencia y de información acumulada cuando una sesión de depuración con un agente de código se satura de ruido (trazas de pila, conversación iterativa, errores de prueba) y el desarrollador debe reiniciar la conversación.
 
-Este proyecto se presenta como una "mampostería digital" con referencias a lenguas antiguas (enochiano, latín, hebreo, árabe, arameo) para nombrar los pases del linter, y menciona una fecha de creación en mayo de 2026. No se trata de un modelo con parámetros, arquitectura o entrenamiento; es un conjunto de scripts y utilidades que se ejecutan localmente. La ficha técnica que sigue refleja esta naturaleza, indicando "no disponible" en los campos que corresponden a un modelo de IA convencional.
+La propuesta técnica es un "linter-gated context sovereign": cuando el linter confirma que un módulo es correcto, se dispara un recolector de basura de contexto (Abzu) que sella el estado en un registro WORM y emite un paquete de traspaso (Bifrost) para abrir una sesión nueva de Claude con menos de 10.000 tokens y solo la información verificada. Si el linter falla, no se purga nada. La ficha se redacta como corresponde a una entrada del Hub, pero conviene advertir de entrada que la información disponible no describe pesos, arquitectura de red neuronal ni parámetros: no hay ningún modelo entrenado implicado.
+
+El repositorio se publicó el 3 de septiembre de 2026 y se actualizó el 7 de octubre de 2026, con 0 descargas y 0 likes en el momento de la consulta. La licencia declarada es "sovereign-source-license" (etiqueta `license: other`), distinta de la insignia MIT que aparece en el README, lo que constituye una discrepancia relevante para cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no es un modelo de IA; es un conjunto de herramientas de línea de comandos) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende de la sesión de Claude que se gestione) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (las herramientas funcionan con código, no con idiomas naturales) |
-| Licencia | MIT (según la insignia en la model card) |
-| Formato de pesos | No disponible (no hay pesos; son scripts en JavaScript/Node.js) |
+| Arquitectura | No es un modelo neuronal; conjunto de herramientas Node.js (Edualc, Abzu, Bifrost) |
+| Parametros totales | No disponible (no aplica) |
+| Parametros activos | No disponible (no aplica) |
+| Longitud de contexto | No disponible como ventana de modelo; el README menciona sesiones de Claude de menos de 10.000 tokens tras la compresión |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible |
+| Licencia | sovereign-source-license (etiqueta `license: other` en el Hub; el README muestra una insignia MIT) |
+| Formato de pesos | No disponible (no hay pesos; distribución vía npm: `@snapkitty/edaulc`, `@snapkitty/abzu`, `@snapkitty/bifrost`) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado. El proyecto consiste en tres paquetes npm:
+No hay arquitectura de red neuronal ni proceso de entrenamiento. El sistema se compone de tres piezas de software coordinadas por eventos. Edualc es un linter determinista de cinco pasadas, sin dependencias y sin uso de IA, que vigila estructura (pasada 1, "Enochian", LTR), ausencia de stubs y código falso (pasada 2, "Latin", LTR), invariantes como que TypeScript nunca posea criptografía (pasada 3, "Hebrew", RTL), ausencia de secretos y violaciones de misión (pasada 4, "Arabic", RTL) e integridad estructural de raíz (pasada 5, "Aramaic", RTL). Las pasadas se etiquetan con nombres de escrituras antiguas y direcciones de lectura, pero son comprobaciones deterministas sobre ficheros.
 
-- `@snapkitty/edaulc`: un linter determinista de cinco pasos que verifica la estructura, la ausencia de stubs o falsificaciones, invariantes de seguridad, misión y raíz estructural del código. No utiliza IA, por lo que no consume cuota ni requiere GPU.
-- `@snapkitty/abzu`: un "recolector de basura de contexto" que se suscribe a los eventos del linter y, cuando este confirma que un módulo es correcto, comprime la información relevante y escribe un sello WORM (write once, read many) para preservar el estado.
-- `@snapkitty/bifrost`: un orquestador que, tras la compresión, inicia una nueva sesión de Claude con un contexto inferior a 10 000 tokens, eliminando el ruido acumulado.
-
-No hay datos de entrenamiento, tokens, ni técnicas como RLHF o DPO. La innovación reside en el enfoque de "compresión basada en verificación": solo se purga el contexto cuando el linter confirma que el código es correcto, evitando pérdidas de información crítica.
+Abzu es el recolector de basura de contexto: se suscribe a los eventos del linter y, solo cuando las cinco pasadas devuelven "METATRON: YES", ejecuta la purga, escribe un sello WORM y emite un paquete Bifrost. Bifrost es el orquestador de traspaso que lanza sesiones nuevas de Claude a partir de ese paquete. El despliegue descrito en el README arranca tres procesos: el linter escuchando en `ABZU_URL=http://127.0.0.1:7070`, el recolector Abzu y el orquestador Bifrost con una `ANTHROPIC_API_KEY`. No se documentan datos de entrenamiento, dataset, RLHF ni innovaciones de inferencia porque no existe inferencia de un modelo propio.
 
 ## Capacidades
 
-- Gestión de contexto para sesiones de Claude: permite mantener la coherencia en sesiones largas de depuración o desarrollo.
-- Linter determinista de cinco pasos: verifica estructura, ausencia de stubs, invariantes de seguridad, misión y raíz estructural.
-- Compresión de contexto selectiva: solo se elimina información cuando el linter ha validado el estado.
-- Orquestación de nuevas sesiones: inicia sesiones de Claude con un contexto limpio y reducido.
-- Integración con el ecosistema npm: se instala y ejecuta mediante `npx` o `npm install`.
-- Soporte de voz opcional: si se proporciona una clave de Groq, se añade una "capa de voz" (según la model card).
-- Sin dependencias de IA para el linter: funciona sin conexión y sin consumo de API.
+- Verificación determinista de módulos de código mediante cinco pasadas de linter sin dependencias externas.
+- Compresión condicionada de contexto: la purga solo se ejecuta tras la confirmación del linter, de modo que un fallo congela el estado y retiene toda la información.
+- Registro WORM (write once, read many) del estado certificado como final.
+- Emisión de paquetes de traspaso (Bifrost) para inicializar sesiones nuevas de Claude con contexto reducido.
+- Orquestación de sesiones de Claude mediante la API de Anthropic, con la clave proporcionada por el usuario.
+- Ejecución local en tres procesos independientes (linter, recolector y orquestador).
+- No se documentan capacidades de generación de texto, razonamiento, visión, audio, tool calling propio ni multilingüismo más allá de las etiquetas de escrituras usadas en las pasadas del linter.
 
 ## Casos de uso
 
-- Depuración de código en sesiones largas: cuando un desarrollador lleva horas depurando y el contexto de Claude se llena de trazas y errores, el sistema comprime la información verificada y permite continuar en una sesión nueva sin perder el progreso.
-- Desarrollo de módulos con verificación continua: al guardar un archivo, el linter comprueba su corrección; si pasa, se activa la compresión y se prepara un nuevo contexto para seguir trabajando.
-- Automatización de handoff entre sesiones de IA: en pipelines de CI/CD, se puede invocar a Bifrost para que inicie una nueva sesión de Claude con el estado comprimido, evitando la degradación del rendimiento.
-- Mantenimiento de proyectos con múltiples módulos: el linter puede vigilar varios directorios y comprimir el contexto de cada módulo por separado, facilitando el trabajo en repositorios grandes.
-- Auditoría de código: los cinco pases del linter (con nombres de lenguas antiguas) sirven como una lista de comprobación de calidad estructural, aunque no sustituyen a un análisis estático completo.
-- Uso educativo: el proyecto puede servir como ejemplo de cómo gestionar el contexto en aplicaciones que usan modelos de lenguaje, aunque no es un modelo en sí.
+- Depuración de sesiones largas con agentes de código: cuando la conversación se satura de trazas de pila y errores de prueba, el linter certifica el módulo corregido y Abzu comprime el contexto, permitiendo continuar en una sesión nueva de Claude con menos de 10.000 tokens y sin perder la lógica verificada.
+- Integración en pipelines de CI: Edualc puede ejecutarse como paso de verificación (`npx @snapkitty/edaulc ./src ./lib`) para bloquear código con stubs, secretos o violaciones de invariantes antes de fusionar.
+- Control de fugas de secretos: la pasada 4 ("Arabic") está diseñada para detectar secretos y violaciones de misión, lo que la hace útil como puerta previa a commits o despliegues.
+- Auditoría de invariantes arquitectónicos: la pasada 3 ("Hebrew") impone que TypeScript no posea criptografía, un caso concreto de regla de arquitectura que puede adaptarse a otros proyectos.
+- Traspaso entre sesiones de desarrollo: Bifrost permite reconstruir el estado de trabajo en una sesión nueva de Claude sin pegar manualmente todo el historial ni resumirlo, evitando la pérdida de casos límite.
+- Trazabilidad de decisiones: el sello WORM de Abzu deja constancia de qué estado se certificó como final y cuándo, lo que facilita revisiones posteriores.
+- Automatización de flujos con Claude: el orquestador lanza sesiones nuevas con la API de Anthropic, de modo que puede encadenarse con scripts propios de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al no ser un modelo de IA, no hay métricas como MMLU, HumanEval o GSM8K. El rendimiento se refiere a la velocidad de ejecución del linter (que se describe como "instantáneo" y sin cuota), pero no hay datos cuantitativos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni hardware especializado: son scripts de Node.js que se ejecutan en cualquier máquina con Node instalado.
-- Memoria RAM: mínima, típica de un proceso Node.js (menos de 100 MB en la mayoría de los casos).
-- Almacenamiento: los paquetes npm son ligeros; no hay pesos de modelo.
-- Despliegue: se ejecuta localmente o en un servidor; no hay opciones de inferencia como vLLM u Ollama.
-- Latencia: el linter se describe como "instantáneo", pero no se proporcionan mediciones.
+- No requiere GPU ni VRAM: no hay inferencia de un modelo propio; el linter es determinista y sin dependencias.
+- Requiere Node.js y npm para instalar `@snapkitty/edaulc`, `@snapkitty/abzu` y `@snapkitty/bifrost`.
+- Requiere una `ANTHROPIC_API_KEY` para que Bifrost lance sesiones de Claude, con el coste de API asociado.
+- Despliegue local en tres procesos: linter en `http://127.0.0.1:7070`, recolector Abzu y orquestador Bifrost.
+- Latencia y throughput: no disponibles; el README describe el linter como instantáneo, sin cifras medidas.
+- No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de paquete.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoría de modelos comparable, ya que este proyecto no es un modelo de IA. Podría compararse con otras herramientas de gestión de contexto (como resúmenes automáticos o sistemas de memoria), pero no hay datos suficientes para una comparación rigurosa.
+No disponible. No se han identificado en la información proporcionada modelos o herramientas comparables de la misma categoría (gestión de contexto para agentes de código con linter determinista).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona ni tiene capacidades de lenguaje natural; solo gestiona el contexto de sesiones de Claude.
-- Depende de la API de Anthropic: para que Bifrost inicie una nueva sesión, se necesita una clave de API de Anthropic y un coste asociado.
-- El linter es determinista y no utiliza IA, pero su eficacia depende de la calidad de las reglas definidas; no se han publicado pruebas de que evite la pérdida de información crítica.
-- La model card contiene referencias esotéricas (lenguas antiguas, "mampostería digital") que no aportan valor técnico y pueden dificultar la comprensión.
-- No hay documentación oficial más allá de la model card; los enlaces a npm y GitHub Sponsors no garantizan mantenimiento o soporte.
-- La licencia MIT permite uso comercial, pero el proyecto parece experimental y con cero descargas y cero likes en Hugging Face, lo que sugiere una adopción muy limitada.
-- No se especifican requisitos de versión de Node.js ni compatibilidad con sistemas operativos.
+- No es un modelo de lenguaje: no debe evaluarse como tal ni esperarse pesos, arquitectura o benchmarks de inferencia.
+- Discrepancia de licencia: el Hub declara `license: other` con nombre "sovereign-source-license", mientras que el README muestra una insignia MIT. Antes de cualquier uso comercial debe revisarse el fichero LICENSE enlazado.
+- Dependencia de un proveedor externo: Bifrost necesita la API de Anthropic y una clave, con coste y sujeción a los términos de ese servicio.
+- El README está redactado con un tono promocional y referencias simbólicas (nombres de escrituras antiguas, "METATRON", "digital masonry") que no aportan garantías técnicas; las afirmaciones sobre eficacia no están respaldadas por datos publicados.
+- Sin descargas ni likes en el momento de la consulta, y sin evidencia de uso en producción ni de revisión por terceros.
+- No se documentan idiomas soportados ni cobertura de pruebas del propio linter.
+- Riesgo de que las reglas de las cinco pasadas sean específicas del proyecto del autor y no se adapten sin trabajo adicional a otros códigos base.
+- El README menciona un origen en una suscripción de 20 dólares y una fecha de mayo de 2026, lo que refuerza el carácter personal del proyecto y la ausencia de un proceso de validación formal.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Snapkitty/sovereign-context-tools
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/sovereign-context-tools
+- Licencia: https://huggingface.co/Snapkitty/sovereign-context-tools/blob/main/LICENSE
 - npm `@snapkitty/edaulc`: https://www.npmjs.com/package/@snapkitty/edaulc
 - npm `@snapkitty/abzu`: https://www.npmjs.com/package/@snapkitty/abzu
 - npm `@snapkitty/bifrost`: https://www.npmjs.com/package/@snapkitty/bifrost

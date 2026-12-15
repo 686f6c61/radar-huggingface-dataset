@@ -2,48 +2,51 @@
 
 ## Resumen
 
-MiniMax-H3 4-bit es una versión cuantizada a 4 bits del modelo MiniMax-H3 de MiniMaxAI, publicada por AbstractFramework y orientada a la generación de vídeo con audio sincronizado. El modelo base es un sistema multimodal de generación de vídeo a partir de texto (text-to-video) y de imagen (image-to-video), con capacidad de producir audio sincronizado con el vídeo generado. Esta variante concreta está empaquetada en formato MLX para su ejecución en hardware Apple Silicon, mediante la librería mlx-gen, e incorpora una mezcla de precisiones (mixed-q4) para reducir el peso manteniendo calidad.
+MiniMax-H3 4-bit (AbstractFramework/minimax-h3-4bit) es una cuantización de precisión mixta en 4 bits del modelo generativo MiniMax-H3 de MiniMaxAI, publicada por AbstractFramework y orientada a la librería mlx-gen para su ejecución en Apple Silicon. El modelo resuelve la generación conjunta de vídeo y audio sincronizado a partir de texto o de una imagen, una tarea de pipeline text-to-video que en la práctica exige una huella de memoria muy grande y que esta variante reduce mediante cuantización mixta q4.
 
-El repositorio ocupa 48,2 GB y se distribuye bajo la licencia comunitaria específica de MiniMax-H3, con acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La ficha pública no incluye detalles sobre arquitectura interna, número de parámetros, longitud de contexto ni datos de entrenamiento, por lo que buena parte de las especificaciones técnicas se indican como no disponibles.
+El repositorio ocupa 48,2 GB en safetensors y se distribuye bajo la licencia comunitaria minimax-h3-community-license-agreement, con acceso restringido (gated) que obliga a aceptar las condiciones en Hugging Face antes de descargarlo. La ficha no aporta información sobre arquitectura interna, número de parámetros ni longitud de contexto, por lo que esos datos se marcan como no disponibles.
 
-Su relevancia radica en la combinación de tres factores: generación de vídeo con audio sincronizado, cuantización agresiva a 4 bits y soporte nativo del stack MLX de Apple, lo que abre la puerta a ejecutar un modelo de vídeo de gran tamano en equipos con memoria unificada en lugar de depender exclusivamente de GPUs de centro de datos.
+Su relevancia actual es acotada pero concreta: permite probar generación vídeo-audio sincronizada en hardware Apple Silicon mediante MLX, un ecosistema con menos opciones maduras que el de CUDA para modelos de vídeo de gran tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base MiniMax-H3; difusion para video, detalles no publicados) |
+| Arquitectura | no disponible (modelo base: MiniMaxAI/MiniMax-H3) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit mixed precision (mixed-q4) |
+| Tipos de cuantizacion | 4-bit, precisión mixta (mixed-q4) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (acceso restringido) |
-| Formato de pesos | safetensors (MLX) |
+| Licencia | minimax-h3-community-license-agreement (licencia "other") |
+| Formato de pesos | safetensors (librería mlx-gen) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base MiniMax-H3 en los datos proporcionados. Por la categoria del pipeline (text-to-video) y las etiquetas del repositorio (video-generation, audio-video-generation, synchronized-audio-video), se trata de un sistema generativo de video con salida de audio sincronizado, pero no se especifican el tipo de backbone (difusion, transformer, hibrido), el numero de parametros ni la composicion del dataset de entrenamiento.
+No se ha publicado en la información disponible la arquitectura interna del modelo base MiniMax-H3 (tipo de backbone, mecanismo de atención, diseño del decodificador de vídeo o del generador de audio). Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-La unica innovacion tecnica documentada en esta variante es la cuantizacion mixta a 4 bits (mixed-q4) implementada para MLX, que asigna precisiones distintas a distintas partes del modelo para reducir el peso total (48,2 GB en el repositorio) manteniendo la calidad de generacion. No hay informacion sobre RLHF, DPO ni sobre el volumen de tokens o horas de video usados en el entrenamiento del modelo base.
+La única información técnica concreta de esta variante es el esquema de cuantización: precisión mixta en 4 bits (mixed-q4), es decir, distintas capas o bloques pueden usar precisiones diferentes dentro del rango de 4 bits para equilibrar tamaño y fidelidad. Los tags indican soporte de generación texto-a-vídeo, imagen-a-vídeo y audio-vídeo sincronizado, lo que implica que el pipeline original produce pistas de audio y vídeo coordinadas temporalmente. La librería de ejecución es mlx-gen, con dependencias declaradas de MLX y mflux, orientadas a Apple Silicon.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video).
-- Generacion de video a partir de imagen (image-to-video).
-- Generacion de audio sincronizado con el video producido.
-- Ejecucion en Apple Silicon mediante MLX (libreria mlx-gen, integracion con mflux).
-- Cuantizacion a 4 bits con mezcla de precisiones para reducir requisitos de memoria.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue explicito.
+- Generación de vídeo a partir de texto (text-to-video), pipeline declarado del repositorio.
+- Generación de vídeo a partir de imagen (image-to-video), según los tags del modelo.
+- Generación conjunta de audio y vídeo con sincronización temporal (synchronized audio-video).
+- Ejecución en Apple Silicon mediante MLX y mlx-gen, con cuantización de 4 bits de precisión mixta.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (idiomas no declarados).
+- Modo thinking, visión o audio como entrada: no disponible; la información solo describe salida de vídeo y audio.
 
 ## Casos de uso
 
-- Prototipado de video generativo en Mac: un estudio pequeno puede generar clips con audio sincronizado directamente en un Mac con Apple Silicon, sin depender de GPUs de centro de datos, gracias al formato MLX y a la cuantizacion a 4 bits.
-- Previsualizacion de storyboards: convertir descripciones textuales de escenas en clips de video con audio para validar ritmo y atmosfera antes de producir el material definitivo.
-- Animacion de imagenes fijas: usar image-to-video para dar movimiento y audio a ilustraciones o fotografias, util en marketing y redes sociales.
-- Generacion de contenido para redes: producir clips cortos con audio integrado para campanas que requieren iteracion rapida y bajo coste de infraestructura.
-- Investigacion en generacion audiovisual: servir como base cuantizada para experimentos academicos sobre sincronizacion audio-video en hardware de consumo.
-- Demos y pruebas de concepto en local: validar pipelines de generacion de video con audio en un entorno de desarrollo sobre macOS antes de escalar a produccion.
+- Prototipado de clips cortos en Mac: un desarrollador con un Mac con Apple Silicon puede cargar la variante 4-bit en MLX y generar clips de prueba texto-a-vídeo sin depender de una GPU NVIDIA, gracias a que la cuantización mixed-q4 reduce el peso del repositorio a 48,2 GB.
+- Generación de vídeo con audio sincronizado para redes sociales: el pipeline produce vídeo y audio coordinados, útil para piezas cortas donde la sincronía entre imagen y sonido es requisito, evitando montar dos modelos separados.
+- Animar una imagen fija (image-to-video): a partir de una ilustración o fotografía se puede generar una secuencia animada, un caso habitual en creación de contenido y previsualización de storyboards.
+- Previsualización de ideas en estudios de diseño: generar borradores rápidos de escenas con audio antes de pasar a producción con herramientas de mayor coste, aprovechando la ejecución local en el equipo del artista.
+- Evaluación comparativa de cuantizaciones: investigadores pueden medir la pérdida de calidad de la variante mixed-q4 frente al modelo base MiniMax-H3 en la misma tarea, usando mlx-gen como runtime común.
+- Integración en pipelines locales de creación de contenido: al ejecutarse con MLX sobre Apple Silicon, el modelo puede insertarse en flujos de trabajo locales sin enviar material a servicios en la nube, lo que resulta relevante para material sensible.
+- Docencia y experimentación con modelos de vídeo: el acceso gated y la licencia comunitaria permiten usar el modelo en entornos académicos para estudiar generación vídeo-audio, siempre que se respeten los términos de la licencia.
 
 ## Benchmarks y rendimiento
 
@@ -51,28 +54,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio pesa 48,2 GB en cuantizacion 4-bit mixta; se requiere memoria unificada suficiente para cargar los pesos mas el estado de inferencia (no se especifica el pico exacto).
-- Hardware objetivo: Apple Silicon con memoria unificada (la libreria es mlx-gen, especifica de MLX); no se documenta soporte para CUDA.
-- GPU recomendadas: no disponibles para esta variante; el modelo esta empaquetado para Apple Silicon, no para A100/H100/RTX.
-- Cabe en GPU de consumo: no aplica en el sentido habitual; requiere equipos Apple con memoria unificada amplia.
-- Opciones de despliegue: MLX con mlx-gen y mflux; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio pesa 48,2 GB en safetensors, por lo que se necesita memoria unificada de al menos ese orden para cargar los pesos, más el espacio de activaciones y búferes del pipeline de vídeo y audio.
+- GPU recomendadas: no disponible. El modelo está empaquetado para MLX, es decir, Apple Silicon (series M de Apple); no se declara soporte para A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no hay datos para GPU de consumo NVIDIA. En Apple Silicon, la viabilidad depende de la cantidad de memoria unificada del chip; con 48,2 GB de pesos, solo configuraciones de gama alta con memoria unificada amplia podrían cargarlo.
+- Opciones de despliegue: mlx-gen sobre MLX (librería declarada), con mflux como dependencia del ecosistema. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AbstractFramework/minimax-h3-4bit | no disponible | no disponible | text-to-video con audio sincronizado | minimax-h3-community-license-agreement | gated en Hugging Face, runtime MLX |
+| MiniMaxAI/MiniMax-H3 (base) | no disponible | no disponible | text-to-video con audio sincronizado | licencia comunitaria de MiniMax | Hugging Face, modelo de referencia |
+| Otras alternativas de vídeo-audio | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La única comparación documentada en la información disponible es frente al modelo base MiniMax-H3: esta variante mantiene la misma tarea y pipeline, pero reduce el peso mediante cuantización mixed-q4 y cambia el runtime a MLX para Apple Silicon. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: es necesario aceptar la licencia comunitaria de MiniMax-H3 en Hugging Face antes de descargar el modelo.
-- Licencia "other" (minimax-h3-community-license-agreement): conviene revisar las condiciones antes de cualquier uso comercial, ya que puede imponer restricciones adicionales.
-- Sin datos publicos de sesgos, tasas de alucinacion ni calidad de generacion para esta variante cuantizada.
-- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo base en tareas exigentes; no se documenta la magnitud de esa perdida.
-- Dependencia de Apple Silicon: no es desplegable en GPUs NVIDIA/AMD con el stack documentado.
-- Sin informacion sobre idiomas soportados en prompts ni sobre limites de duracion o resolucion del video generado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
+- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de poder descargar el repositorio.
+- Licencia comunitaria (minimax-h3-community-license-agreement): no es una licencia open source estándar; hay que revisar sus términos antes de cualquier uso comercial o de redistribución.
+- Cuantización de 4 bits: la precisión mixta introduce pérdida de calidad respecto al modelo base; no se han publicado métricas que cuantifiquen esa degradación.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible; en modelos generativos de vídeo el riesgo se traduce en contenido visual o sonoro incoherente con el prompt, pero no hay datos específicos del modelo.
+- Limitaciones de contexto o idioma: no disponible; los idiomas soportados no están declarados.
+- Compatibilidad: el repositorio está orientado a MLX y Apple Silicon; no se declara soporte para CUDA ni para runtimes habituales de servidor.
+- Tamaño del repositorio: 48,2 GB, lo que exige almacenamiento y memoria considerables.
+- Madurez: el repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
+- Fechas de creación y actualización (noviembre de 2026): conviene verificar que el repositorio y el modelo base siguen activos antes de integrarlos en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AbstractFramework/minimax-h3-4bit
+- Repositorio en Hugging Face: https://huggingface.co/AbstractFramework/minimax-h3-4bit
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Librería MLX: https://github.com/ml-explore/mlx
+- Librería mflux: https://github.com/filipstrand/mflux
+- Librería mlx-gen: no disponible (no se ha encontrado enlace en la información proporcionada)

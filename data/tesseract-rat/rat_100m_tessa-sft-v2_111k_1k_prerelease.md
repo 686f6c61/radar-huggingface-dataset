@@ -2,88 +2,90 @@
 
 ## Resumen
 
-RAT 100M Tessa SFT v2 es un checkpoint experimental de chat publicado por el usuario tesseract-rat dentro del proyecto Tesseract-1 / WereRAT. Se trata de un modelo estudiante de aproximadamente 104,7 millones de parametros que parte de un entrenamiento base de 111.000 pasos (unos 393 millones de tokens) y anade 1.000 pasos de ajuste supervisado (SFT) sobre el corpus v2 con una mezcla de instrucciones del 2,34% (everyday, Compassion, UltraChat y OpenOrca). El resultado es un modelo conversacional de investigacion, no un producto listo para produccion.
+RAT 100M Tessa SFT v2 (checkpoint de 1.000 pasos) es un modelo de lenguaje conversacional experimental de 104,7 millones de parámetros desarrollado por tesseract-rat. Emplea una arquitectura propia denominada `tesseract` (variante WereRAT), basada en un tronco RAT (Recurrent Attention Transformer) con estado recurrente fijo y sin caché KV, lo que lo aleja del transformer estándar y lo hace incompatible con llama.cpp convencional. El modelo parte de un base preentrenado hasta el paso 111.000 (~393M tokens de entrenamiento) y se afina con 1.000 pasos de SFT sobre el corpus Tesseract v2 más una mezcla del 2,34% de instrucciones (everyday, Compassion, UltraChat, OpenOrca).
 
-La arquitectura es poco convencional: no es un transformer clasico, sino un tronco RAT (recurrente con atencion) de nivel 1 con estado complejo, 9 capas, dimension 768 compleja, 48 cabezas y bloque de 2.048 tokens. Reutiliza el embedding y la cabeza de salida de SmolLM2-135M (tokenizer BPE de 49.152 tokens) unidos mediante un "bridge" real. Mantiene un estado recurrente fijo de aproximadamente 0,84 MiB y no usa cache KV, lo que lo hace singular frente a los transformers habituales.
+Su relevancia es fundamentalmente investigadora: explora una arquitectura recurrente de estado fijo en un tamaño muy reducido (100M), con contexto de entrenamiento de 2.048 tokens y un tokenizador BPE de SmolLM2 (49.152 tokens). No es un asistente utilizable en producción; el propio autor lo describe como una preview de investigación infraentrenada, propensa a alucinaciones, repeticiones y fugas de tokens especiales, y sin filtro de seguridad.
 
-Es relevante ahora por dos motivos: primero, porque explora una via alternativa a la atencion cuadratica con estado recurrente fijo, y segundo, porque publica pesos en GGUF (Q4_0, Q8_0, F16) con plantilla de chat embebida, lo que permite probarlo en hardware modesto. Aun asi, el propio autor lo etiqueta como research preview subentrenado, propenso a alucinaciones y sin filtro de seguridad.
+La distribución se realiza en GGUF (Q4_0, Q8_0, F16) y en un export de inferencia PyTorch, y requiere un fork específico de llama.cpp (`ml-lab/llama.cpp`) para cargarse. La licencia es `tessa-research-preview`, con términos de redistribución no definitivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | tesseract (WereRAT): tronco RAT complejo de nivel 1, 9 capas, 768 complejo, 48 cabezas, bloque 2048 |
-| Parametros totales | 104.732.928 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens (entrenado); contextos mayores no validados |
-| Tipos de cuantizacion | Q4_0, Q8_0, F16 (GGUF); export PyTorch en .pt |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | `tesseract` (WereRAT): tronco RAT complejo de nivel 1, 9 capas, dimensión 768 compleja, 48 cabezas, bloque 2048, estado recurrente fijo (~0,84 MiB), sin caché KV |
+| Parametros totales | 104.732.928 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens (entrenamiento); contextos mayores no validados |
+| Tipos de cuantizacion | Q4_0, Q8_0, F16 (GGUF); export PyTorch de inferencia |
+| Idiomas soportados | inglés (en) |
 | Licencia | tessa-research-preview (license: other) |
-| Formato de pesos | safetensors, GGUF, PyTorch .pt |
+| Formato de pesos | GGUF, PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia `tesseract`, una implementacion WereRAT con un tronco RAT (recurrent attention) de nivel 1 que opera sobre estado complejo: 9 capas, dimension 768 compleja, 48 cabezas y bloque de 2.048 tokens. Sobre ese tronco se monta un embedding prestado de SmolLM2-135M y una cabeza de salida atada, conectados mediante un "bridge" real. El estado recurrente es fijo (~0,84 MiB) y no hay cache KV, por lo que el coste de memoria no crece con la longitud de la secuencia. Las matrices del bridge se mantienen en F16 y `attn_gamma` en F32 por ser las partes sensibles a la precision.
+El modelo usa la arquitectura `tesseract`, una variante WereRAT que combina un tronco RAT (Recurrent Attention Transformer) de nivel 1 con 9 capas, dimensión compleja de 768, 48 cabezas y bloque de 2.048 tokens. Mantiene un estado recurrente fijo de aproximadamente 0,84 MiB en lugar de caché KV, lo que reduce drásticamente el coste de memoria en secuencias largas. El embedding y la cabeza de salida están atados (tied head) y se toman prestados de SmolLM2-135M, conectados mediante un puente real ("bridge"). El tokenizador es el BPE de SmolLM2 con 49.152 tokens.
 
-El entrenamiento parte de un checkpoint base de 111.000 pasos (~393 millones de tokens) y aplica 1.000 pasos de SFT sobre el corpus v2 mas una mezcla de instrucciones del 2,34%. Se usaron learning rate 2e-5, warmup de 100 pasos y solo se entrenaron las partes E/H (embedding y cabeza). La perdida final de entrenamiento fue 4,175 y la cross-entropy de validacion 4,475. Segun el autor, el modelo esta subentrenado (aproximadamente el 2% del corpus de SFT), lo que explica sus deficiencias. La plantilla de chat es ChatML orientada a objetos: `other` para el usuario, `self` para Tessa y sin prompt de sistema.
+El entrenamiento parte de un base preentrenado hasta el paso 111.000 (~393M tokens). Sobre ese base se aplican 1.000 pasos de SFT con el corpus Tesseract v2 más una mezcla del 2,34% de instrucciones (everyday, Compassion, UltraChat, OpenOrca), con learning rate 2e-5, warmup de 100 pasos y parámetros entrenables E/H. La pérdida final de entrenamiento es 4,175 y la cross-entropy de validación 4,475. El autor indica que el modelo está infraentrenado (aproximadamente el 2% del corpus de SFT). La política de cuantización mantiene el tronco en Q4_0/Q8_0/F16, las matrices del puente en F16 y `attn_gamma` en F32, por ser las partes sensibles a la precisión.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con formato de chat ChatML orientado a objetos.
-- Razonamiento basico y respuesta a instrucciones sencillas, aunque sin garantias de seguimiento fiable.
-- Soporte de plantilla de chat embebida en los GGUF (campo `tokenizer.chat_template`).
-- Inferencia con estado recurrente fijo, sin cache KV, lo que simplifica el despliegue en secuencia unica.
-- Capacidades multilingues: limitadas al ingles.
-- No se documentan tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generación de texto conversacional en inglés con plantilla ChatML orientada a objetos (`other` = usuario, `self` = Tessa, sin system prompt).
+- Formato de chat con etiquetas `tokenizer.chat_template` embebidas en los GGUF.
+- Capacidad de conversación multi-turno básica dentro de la ventana de 2.048 tokens.
+- No dispone de tool calling, function calling ni soporte de agentes documentado.
+- No dispone de visión, audio ni modo de razonamiento explícito.
+- Capacidades multilingües: solo inglés.
+- No hay filtro de seguridad ni garantías de seguimiento de instrucciones.
 
 ## Casos de uso
 
-- Investigacion sobre arquitecturas recurrentes con atencion: sirve como banco de pruebas para comparar el tronco RAT frente a transformers de tamano similar en tareas de lenguaje controladas.
-- Experimentos de destilacion: al reutilizar embedding y cabeza de SmolLM2-135M, permite estudiar transferencia entre arquitecturas con vocabulario compartido.
-- Pruebas de despliegue en llama.cpp: los GGUF y la plantilla embebida facilitan validar el fork `tesseract` en entornos de desarrollo.
-- Prototipado de chatbots de juguete: util para demos internas donde el objetivo es evaluar el comportamiento conversacional, no la precision.
-- Evaluacion de cuantizacion: la politica Q4_0/Q8_0/F16 con bridge en F16 permite medir el impacto de la precision en un modelo pequeno.
-- Docencia y divulgacion: ejemplo accesible (menos de 1 GB en Q4_0) para explicar estado recurrente, bridges y plantillas de chat.
-- Pruebas de inferencia en hardware de gama baja: su tamano reducido permite ejecutarlo en CPU o GPUs modestas para experimentos de latencia.
+- Investigación de arquitecturas recurrentes alternativas: el modelo sirve como banco de pruebas para estudiar el comportamiento de un tronco RAT de estado fijo frente a transformers estándar en un tamaño de 100M.
+- Estudio de cuantización en arquitecturas no convencionales: los GGUF Q4_0/Q8_0/F16 permiten analizar cómo afecta la precisión del puente y de `attn_gamma` a la calidad de salida.
+- Experimentos de eficiencia de memoria en secuencias largas: al no requerir caché KV, es útil para medir el coste real del estado recurrente fijo (~0,84 MiB) en despliegues con recursos muy limitados.
+- Evaluación de pipelines de conversión (`tardits2gguf/convert_wereat.py`): sirve para validar herramientas de conversión y verificación frente a la referencia PyTorch.
+- Docencia y divulgación sobre SFT y tokenizadores: su tamaño reducido y su pérdida de validación conocida (4,475) permiten ilustrar el efecto de un SFT insuficiente.
+- Integración en la app Android del proyecto Tesseract: como checkpoint de referencia para probar el motor en dispositivos móviles.
+- Comparación de checkpoints (600 vs 1.000 pasos): el autor mantiene este repo para comparar el sobreentrenamiento del run de 1.000 pasos frente al checkpoint de 600 pasos recomendado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta perdida de entrenamiento (4,175) y cross-entropy de validacion (4,475), sin metricas estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 80 MB en Q4_0, 116 MB en Q8_0 y 212 MB en F16 (tamanos de archivo GGUF); el export PyTorch .pt ocupa unos 419 MB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; tambien cabe en CPU. No requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente todas (GTX 1060 en adelante, RTX 3060, RTX 4090, etc.), e incluso en iGPU con suficiente memoria.
-- Opciones de despliegue: llama.cpp mediante el fork `ml-lab/llama.cpp` (arquitectura `tesseract`), con `llama-cli` y `llama-server`; el servidor requiere `-np 1` por ser un RAT de secuencia unica. No se documenta soporte en vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: muy baja. El GGUF Q4_0 ocupa 78.744.160 B (~75 MiB), el Q8_0 115.903.072 B (~110 MiB) y el F16 212.118.112 B (~202 MiB); el export PyTorch de inferencia ocupa 418.996.426 B (~400 MiB). El estado recurrente fijo añade ~0,84 MiB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también es viable en CPU. No se especifican modelos concretos en la información disponible.
+- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, etc.) y en dispositivos móviles.
+- Opciones de despliegue: exclusivamente el fork `ml-lab/llama.cpp` (arquitectura `tesseract`, commit upstream fusionado `7b975cff7`). llama.cpp estándar, Ollama, LM Studio y TGI no cargan el modelo. `llama-server` requiere `-np 1` (secuencia única).
+- Latencia y throughput: no disponibles. El contexto máximo práctico es 2.048 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RAT 100M Tessa SFT v2 | 104,7 M | 2.048 | RAT complejo (tesseract) | tessa-research-preview | Hugging Face, GGUF + .pt |
-| SmolLM2-135M | 135 M | 8.192 (segun model card publica) | Transformer | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 494 M | 32.768 | Transformer | Apache 2.0 | Hugging Face |
+| RAT 100M Tessa SFT v2 (1k) | 104,7M | 2.048 | tesseract / WereRAT (RAT recurrente) | tessa-research-preview | GGUF + PyTorch, fork llama.cpp |
+| SmolLM2-135M | 135M | 2.048 | Transformer estándar | Apache 2.0 | GGUF, llama.cpp estándar, ampliamente soportado |
+| RAT 100M Tessa SFT v2 (600 pasos) | 104,7M | 2.048 | tesseract / WereRAT | tessa-research-preview | GGUF + PyTorch, fork llama.cpp |
 
-La comparacion con SmolLM2-135M es la mas directa por el origen compartido del tokenizer y del embedding. RAT 100M ofrece un contexto mucho menor (2.048 frente a 8.192 tokens) y una licencia restrictiva, mientras que SmolLM2-135M es Apache 2.0. Frente a Qwen2.5-0.5B, el modelo de tesseract-rat es mas pequeno pero carece de garantias de instruccion y de soporte multilingue. Los datos de rendimiento de los tres modelos no son directamente comparables al no haber benchmarks publicados para el modelo RAT.
+Nota: SmolLM2-135M se incluye como referencia por tamaño y por compartir tokenizador y embedding; no se dispone de datos de benchmarks comparativos en la información proporcionada. El checkpoint de 600 pasos es la variante recomendada por el propio autor frente a este de 1.000 pasos.
 
 ## Limitaciones y advertencias
 
-- Subentrenado: segun el autor, solo se ha cubierto aproximadamente el 2% del corpus de SFT, lo que provoca fugas de tokens especiales, alucinaciones y repeticiones.
-- Contexto limitado a 2.048 tokens; el comportamiento con contextos mayores no esta validado.
-- Sin filtro de seguridad ni garantias de seguimiento de instrucciones; no debe usarse como oraculo ni en produccion.
-- Solo soporta ingles.
-- Licencia `tessa-research-preview` con terminos de redistribucion no definitivos; es necesario contactar con el propietario antes de replicar o usar comercialmente.
-- Requiere un fork especifico de llama.cpp (arquitectura `tesseract`); no funciona con llama.cpp upstream estandar ni con otras herramientas habituales.
-- Inferencia limitada a secuencia unica (`-np 1` en llama-server), lo que restringe el despliegue concurrente.
-- Riesgo elevado de sesgos y alucinaciones por el tamano reducido y la falta de alineacion adicional.
+- Modelo infraentrenado (~2% del corpus de SFT): se esperan fugas de tokens especiales, alucinaciones y repeticiones en bucle.
+- Contexto de entrenamiento limitado a 2.048 tokens; el comportamiento con contextos mayores no está validado.
+- Sin filtro de seguridad ni garantías de seguimiento de instrucciones; no debe usarse como oráculo ni en producción.
+- Solo inglés; sin capacidades multilingües.
+- Licencia `tessa-research-preview` con términos de redistribución no definitivos: es necesario contactar con el propietario antes de replicar el modelo o usarlo comercialmente.
+- Incompatibilidad con llama.cpp estándar, Ollama, LM Studio y otras herramientas convencionales: requiere el fork `ml-lab/llama.cpp`.
+- Restricción de secuencia única en `llama-server` (`-np 1`).
+- El autor recomienda el checkpoint de 600 pasos; este de 1.000 pasos presenta sobreentrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tesseract-rat/RAT_100M_tessa-sft-v2_111k_1k_prerelease
-- Checkpoint base: https://huggingface.co/tesseract-rat/RAT_100M_base_111k_prerelease
-- Coleccion de previews: https://huggingface.co/collections/tesseract-rat/preview
+- Checkpoint recomendado (600 pasos): https://huggingface.co/tesseract-rat/RAT_100M_tessa-sft-v2_111k_600_prerelease
+- Base preentrenado: https://huggingface.co/tesseract-rat/RAT_100M_base_111k_prerelease
+- Colección de previews: https://huggingface.co/collections/tesseract-rat/preview
 - Fork de llama.cpp (motor): https://git.pvlb.dev/ml-lab/llama.cpp
 - Pipeline Tesseract: https://git.pvlb.dev/ml-lab/tesseract
 - App Android: https://git.pvlb.dev/android/tesseract

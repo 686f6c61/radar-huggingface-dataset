@@ -2,87 +2,87 @@
 
 ## Resumen
 
-El identificador `vanshh15/vanshh15` de Hugging Face no corresponde a un modelo de lenguaje entrenado, sino a una model card utilizada como pagina de presentacion profesional por Vansh Agarwal, ingeniero de sistemas de IA y arquitectura de recuperacion. El repositorio se creo el 23 de noviembre de 2026, cuenta con cero descargas y cero likes, y su contenido es un curriculo tecnico con descripcion de proyectos, no pesos ni artefactos de inferencia.
+El repositorio `vanshh15/vanshh15` de Hugging Face no contiene un modelo de inteligencia artificial entrenado, sino una model card utilizada como pagina de perfil profesional de Vansh Agarwal, ingeniero de sistemas de IA y arquitecturas de recuperacion. El contenido describe tres proyectos de software (Veristead, SpatialMind AI y Call-using-Agents) construidos sobre modelos de terceros como Claude 3 Haiku, Llama 3 y GPT-4o, no un modelo propio con pesos publicados.
 
-La model card describe cinco proyectos de ingenieria: Veristead (servidor MCP para ejecucion agentica verificada sobre Amazon Alexa+ y AWS), SpatialMind AI (RAG espacial conversacional sobre 3D Gaussian Splatting), Call-using-Agents (analitica de conversaciones de call center con sentence-transformers y K-Means), StrandOps-SRE (agente autonomo de incidentes cloud con Strands Agents SDK) y NovaMart KPI Engine (conversion de lenguaje natural a SQL y dashboards). Ninguno de estos proyectos se distribuye como modelo en este repositorio.
+La ficha se ha elaborado a partir de la informacion disponible en el repositorio, que carece de arquitectura, parametros, tokenizador, datasets de entrenamiento o resultados de evaluacion. Cualquier dato tecnico de inferencia, cuantizacion o rendimiento debe considerarse no disponible.
 
-No existe informacion sobre arquitectura de red neuronal, numero de parametros, longitud de contexto, tokenizador, dataset de entrenamiento ni proceso de alineacion. Cualquier uso previsto como modelo de inferencia es inviable con el contenido publicado: el repositorio no contiene ficheros de pesos en ningun formato.
+Es relevante unicamente como referencia documental del perfil del autor y de sus proyectos de codigo abierto, no como un artefacto desplegable en pipelines de IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el repositorio no contiene un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio no publica pesos) |
+| Formato de pesos | no disponible (no se publican pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura de red, tipo de transformer, mecanismos de atencion, capas MoE o cualquier otra decision de diseno. La model card no menciona datos de entrenamiento, numero de tokens, composicion del corpus, tecnicas de RLHF, DPO o decodificacion especulativa.
+No se ha publicado ninguna arquitectura de red neuronal en este repositorio. La model card describe proyectos de software que integran modelos de terceros: Claude 3 Haiku (`anthropic.claude-3-haiku-20240307-v1:0`) a traves de Amazon Bedrock en el proyecto Veristead, Llama 3 y GPT-4o en SpatialMind AI, y `sentence-transformers` junto con K-Means de scikit-learn en Call-using-Agents.
 
-El contenido del repositorio es una pagina de perfil profesional. Los proyectos descritos emplean modelos de terceros (Claude 3 Haiku via Amazon Bedrock, Llama 3, GPT-4o) y librerias como PyTorch, `transformers`, `sentence-transformers`, LangChain y Strands Agents SDK, pero el autor no publica ningun modelo propio entrenado en este identificador.
+No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de arquitectura propias. Los unicos detalles tecnicos presentes se refieren a los sistemas que envuelven a esos modelos: un servidor MCP con 18 herramientas, bucle atomico `Dispatch → Re-Read → Verify`, autenticacion OAuth 2.1 con PKCE, recibos de auditoria SHA-256 en CloudWatch, y un motor WebGL de 3D Gaussian Splatting con 4,8 millones de splats a 60 FPS y 32 bytes por splat en memoria.
 
 ## Capacidades
 
-- No se describe ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision asociada a este repositorio.
-- No se documenta soporte de tool calling ni function calling a nivel de modelo.
-- No se documenta soporte de agentes ni razonamiento multi-paso a nivel de modelo.
-- No se documentan capacidades multilingues.
-- La model card enumera capacidades de los proyectos del autor (ejecucion agentica verificada con MCP, RAG espacial, clustering de intenciones en conversaciones, agentes SRE), pero estas pertenecen a aplicaciones construidas sobre modelos de terceros, no a un modelo publicado en este repositorio.
+- No aplica: el repositorio no publica un modelo con capacidades de inferencia propias.
+- Los proyectos descritos en la model card si documentan capacidades de sistemas construidos sobre modelos de terceros:
+  - Ejecucion agentica verificada con bucle de relectura y verificacion por accion.
+  - Recuperacion aumentada espacial (Spatial RAG) con ChromaDB y Neo4j.
+  - Analisis de conversaciones y transcripciones de reuniones (Zoom, Teams).
+  - Orquestacion de herramientas mediante Model Context Protocol (MCP).
+  - Renderizado 3D Gaussian Splatting en WebGL con modos multiespectrales (satelite, LiDAR, termico, rayos X).
+- No hay soporte documentado de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues atribuibles a un modelo propio.
 
 ## Casos de uso
 
-- Consulta de portafolio profesional: el repositorio sirve como tarjeta de presentacion tecnica de Vansh Agarwal, con enlaces a GitHub, LinkedIn y correo de contacto, util para reclutadores o colaboradores que evalúen su trayectoria.
-- Referencia de arquitectura para ejecucion agentica verificada: el proyecto Veristead documenta un bucle `Dispatch → Re-Read → Verify` con recibos SHA-256 en CloudWatch, reutilizable como patron de diseno en sistemas de domotica o automatizacion industrial.
-- Referencia de RAG espacial: SpatialMind AI describe un pipeline de retrieval vectorial (ChromaDB) combinado con grafo de escena (Neo4j) y resaltado en memoria sobre 3D Gaussian Splatting, aplicable a visores de gemelos digitales.
-- Referencia de analitica de conversaciones: Call-using-Agents documenta normalizacion de transcripciones, embeddings con `sentence-transformers`, clustering K-Means y generacion de prompts few-shot, replicable en equipos de calidad de call center.
-- Referencia de agentes SRE: StrandOps-SRE describe un ciclo cerrado de deteccion, diagnostico, remediacion y postmortem con herramientas tipadas acotadas, util como plantilla de automatizacion de incidentes.
-- Referencia de NL a SQL: NovaMart KPI Engine documenta la conversion de preguntas de negocio en SQL y dashboards, patron aplicable a equipos de business intelligence.
-
-En ningun caso estos usos implican ejecutar el repositorio como modelo: son referencias documentales de los proyectos descritos en la model card.
+- Referencia de portafolio profesional: consultar la model card para conocer la trayectoria y los proyectos de Vansh Agarwal en sistemas de IA de produccion.
+- Documentacion de arquitecturas agenticas verificadas: el proyecto Veristead sirve como ejemplo de diseno de un servidor MCP con verificacion post-accion y auditoria encadenada.
+- Estudio de Spatial RAG: SpatialMind AI puede revisarse como caso practico de recuperacion vectorial combinada con grafos de escena y renderizado 3D en WebGL.
+- Analisis de reuniones empresariales: el proyecto Call-using-Agents documenta un pipeline de diarizacion, normalizacion de hablantes y clustering con sentence-transformers y K-Means.
+- Base para integraciones con Amazon Bedrock: el codigo de Veristead muestra el uso de Bedrock Converse con Claude 3 Haiku para intenciones ambiguas.
+- Ejemplo de autenticacion OAuth 2.1 con PKCE en FastMCP: el repositorio ilustra como asegurar un servidor MCP con `GitHubProvider`.
+- No es adecuado como modelo para generacion de texto, codigo, matematicas, vision ni ninguna tarea de inferencia, ya que no publica pesos.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card incluye metricas de los proyectos del autor (por ejemplo, 191 tests unitarios en 13 suites para Veristead, 60 FPS con 4,8 millones de splats en SpatialMind AI, 32 bytes por splat en memoria), pero ninguna corresponde al rendimiento de un modelo de lenguaje.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no hay pesos publicados).
+- VRAM estimada para inferencia: no disponible, al no existir pesos del modelo.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput: no disponible.
-
-Los proyectos descritos en la model card emplean servicios gestionados (Amazon Bedrock con Claude 3 Haiku) o modelos de terceros (Llama 3, GPT-4o) y no requieren el despliegue de este repositorio.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles para este repositorio.
+- Latencia y throughput estimados: no disponibles.
+- Nota: los proyectos descritos en la model card dependen de servicios externos (Amazon Bedrock, APIs de Llama 3 y GPT-4o) y de un motor WebGL en navegador, cuyos requisitos de hardware no se detallan.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no contiene un modelo de lenguaje y no existe una categoria de modelos comparables; los unicos elementos comparables serian paginas de perfil de otros ingenieros en Hugging Face, lo que queda fuera del alcance de esta ficha.
+No disponible. El repositorio no contiene un modelo comparable con otros de su categoria; es una model card de perfil profesional.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, tokenizador, configuracion ni codigo de inferencia; no puede utilizarse como modelo.
-- La licencia MIT declarada aplica al contenido del repositorio, no a un artefacto de modelo inexistente.
-- Las afirmaciones de la model card (porcentajes de fallo en rutinas de domotica, metricas de rendimiento, numero de tests) proceden del autor y no han sido verificadas de forma independiente en la informacion disponible.
-- El identificador y el contenido pueden confundir a herramientas de descubrimiento de modelos que indexen Hugging Face por nombre o etiquetas.
-- No se debe citar este repositorio como fuente de un modelo en publicaciones tecnicas ni incluirlo en pipelines de evaluacion.
-- Riesgo de alucinacion y sesgos: no aplicable, al no existir modelo desplegable.
+- El repositorio no contiene pesos, tokenizador ni configuracion de modelo; no puede descargarse ni ejecutarse como modelo de IA.
+- La licencia MIT se aplica al contenido del repositorio, pero no aclara el uso de los modelos de terceros mencionados (Claude 3 Haiku, Llama 3, GPT-4o), que tienen sus propias condiciones.
+- Los datos de descargas (0) y likes (0) indican que el repositorio no ha sido adoptado ni validado por la comunidad.
+- La model card incluye afirmaciones de rendimiento de los proyectos (por ejemplo, 191 tests en verde, 60 FPS con 4,8 millones de splats) que no han sido verificadas de forma independiente en la informacion disponible.
+- No hay informacion sobre sesgos, alucinacion, limitaciones de contexto o idioma porque no existe un modelo subyacente propio.
+- El contenido de la model card esta orientado a marketing profesional y mezcla descripciones de proyectos con enlaces externos; no debe interpretarse como documentacion tecnica de un modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/vanshh15/vanshh15
-- Perfil de GitHub del autor: https://github.com/Vapa1510
-- Perfil de LinkedIn del autor: https://www.linkedin.com/in/vansh-agarwal-6a9901262
-- Space de Veristead: https://huggingface.co/spaces/vanshh15/veristead-agent-verification
-- Codigo de Veristead: https://github.com/Vapa1510/amazon_veristead_mcp
-- Codigo de SpatialMind AI: https://github.com/Vapa1510/SpatialMind-AI
-- Codigo de Call-using-Agents: https://github.com/Vapa1510/Call-using-Agents
-- Codigo de StrandOps-SRE: https://github.com/Vapa1510/strandops-sre
-- Codigo de NovaMart KPI Engine: https://github.com/Vapa1510/accenture_businessintelli
+- GitHub del autor: https://github.com/Vapa1510
+- LinkedIn: https://www.linkedin.com/in/vansh-agarwal-6a9901262
+- Correo de contacto: vanshagarwal151003@gmail.com
+- Space Veristead: https://huggingface.co/spaces/vanshh15/veristead-agent-verification
+- Codigo Veristead: https://github.com/Vapa1510/amazon_veristead_mcp
+- Space SpatialMind AI: https://huggingface.co/spaces/vanshh15/spatialmind-spatial-rag
+- Codigo SpatialMind AI: https://github.com/Vapa1510/SpatialMind-AI
+- Space Call-using-Agents: https://huggingface.co/spaces/vanshh15/meeting-intelligence-copilot
+- Codigo Call-using-Agents: https://github.com/Vapa1510/Call-using-Agents

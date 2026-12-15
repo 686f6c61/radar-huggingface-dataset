@@ -1,94 +1,92 @@
 # anan19990108/mayaku-m-det-htp
 
 ## Resumen
-Mayaku Medium Detection (mayaku-m-det-htp) es un modelo de deteccion de objetos publicado por el usuario anan19990108 en Hugging Face, derivado del checkpoint original `mayaku-m-det.pth` del zoo de modelos Datamarkin Mayaku. El modelo detecta 365 categorias del conjunto Objects365 a partir de entradas RGB de 640 × 640 pixeles. El repositorio no distribuye los pesos en formato de entrenamiento, sino artefactos compilados y cuantizados para despliegue en entornos edge: ONNX FP32, TFLite de referencia, un contexto QNN para el HTP del SoC Qualcomm QCS8550 y una variante TFLite INT8 con cuantizacion W8A8.
 
-La relevancia del paquete es practica: ofrece una ruta de despliegue acelerado por NPU (Hexagon Tensor Processor) en Android y Linux aarch64, con artefactos listos para QAIRT 2.47 y el delegado QNN de TFLite. El modelo mantiene una precision casi identica a la version en coma flotante tras la cuantizacion completa a INT8 (AP 0.4517 frente a 0.4498 sobre un subconjunto de 100 imagenes), con una reduccion de latencia de aproximadamente 2,7 veces en la invocacion del HTP.
+Mayaku Medium Detection (empaquetado como `anan19990108/mayaku-m-det-htp`) es un modelo de deteccion de objetos que identifica 365 categorias del conjunto Objects365 a partir de imagenes RGB de 640 × 640 píxeles. Lo publica el usuario `anan19990108` en Hugging Face, y el checkpoint original (`mayaku-m-det.pth`) procede del zoo de modelos de Datamarkin Mayaku, con licencia Apache-2.0. El repositorio no distribuye el modelo en formato de pesos de red neuronal convencional (safetensors o PyTorch), sino en formatos orientados al despliegue en dispositivos: ONNX FP32, TFLite (referencia en coma flotante e INT8 W8A8) y un contexto QNN compilado para el HTP del SoC Qualcomm QCS8550.
 
-El tamano del repositorio es de 0,4 GB y la licencia es Apache-2.0. No se especifican idiomas soportados ni se documenta la arquitectura interna del detector en la informacion disponible.
+La relevancia de este paquete radica en que ofrece una ruta de despliegue completa para inferencia en el borde (edge), con cuantizacion W8A8 y aceleracion por el Hexagon Tensor Processor (HTP) de Qualcomm. El preprocesado y el NMS se ejecutan en el host, no dentro del grafo, lo que simplifica la integracion en pipelines de deteccion existentes. El repositorio ocupa 0,4 GB e incluye scripts de ejemplo, manifiestos de checksums y resultados de evaluacion.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (detector de objetos; backbone y cabeza no documentados) |
+| Arquitectura | Detector de objetos de una etapa (familia no detallada en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 640 × 640 RGB) |
-| Tipos de cuantizacion | FP32 (ONNX y TFLite de referencia), W8A8 INT8 (TFLite) |
-| Idiomas soportados | no disponible (no aplica a deteccion de objetos) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | FP32 (ONNX y TFLite de referencia), W8A8 INT8 (TFLite), contexto QNN compilado para HTP |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (FP32), TFLite (referencia FP32 e INT8 W8A8), QNN context binary (context_qnn.bin) |
-| Categorias de salida | 365 clases de Objects365 |
-| Resolucion de entrada | 640 × 640 RGB |
-| Preprocesado y NMS | en host (no integrados en el grafo) |
-| Tamano de artefactos | ONNX 130,35 MB; TFLite FP32 130,33 MB; QNN context 66,84 MB; TFLite INT8 33,68 MB |
-| Hardware objetivo | Qualcomm QCS8550, HTP v73; QAIRT 2.47.0.260601; TFLite C 2.11.1 con delegado QNN |
+| Formato de pesos | ONNX, TFLite, QNN context (`context_qnn.bin`) |
+| Entrada | Imagen RGB 640 × 640 |
+| Categorias | 365 (Objects365) |
+| Tamano del repo | 0,4 GB |
 
 ## Arquitectura y entrenamiento
-No se documenta en la informacion disponible la arquitectura interna del detector (familia, backbone, mecanismo de asignacion de etiquetas ni funcion de perdida). El modelo se distribuye exclusivamente como artefactos de inferencia compilados y cuantizados, no como pesos entrenables en safetensors ni como codigo de entrenamiento. El checkpoint de origen es `mayaku-m-det.pth`, procedente del zoo de modelos Datamarkin Mayaku, revision `2026-11-04`, con licencia Apache-2.0 y checksum SHA-256 archivado en `evaluation/results.json`.
 
-La innovacion tecnica destacable del paquete es la cadena de despliegue: un grafo TFLite cuantizado W8A8 (pesos y activaciones a 8 bits) con entradas y salidas en FP32, ejecutable sobre el delegado QNN en el HTP del QCS8550, mas un binario de contexto QNN precompilado para Android. El preprocesado de imagen y la supresion no maxima (NMS) se ejecutan en el host, fuera del grafo acelerado. No se especifican el volumen de datos de entrenamiento, la composicion del dataset mas alla de las 365 clases de Objects365, ni si hubo etapas de ajuste fino o destilacion.
+La model card no detalla la arquitectura interna del detector (backbone, cuello y cabeza), por lo que este dato queda como no disponible. Se sabe que es un detector de una etapa que produce cajas, puntuaciones y clases, y que el preprocesado y el NMS se realizan en el host, fuera del grafo del modelo. El checkpoint original es `mayaku-m-det.pth`, revision `2026-11-04`, del zoo de modelos de Datamarkin Mayaku.
+
+No se documentan en la informacion disponible el numero de tokens ni el dataset de entrenamiento, ni si hubo tecnicas de ajuste como RLHF o DPO (no aplicables a un detector de objetos). La innovacion tecnica destacable es el empaquetado multi-runtime: el mismo modelo se distribuye en ONNX FP32 para CPU, TFLite de referencia en coma flotante, TFLite INT8 W8A8 para Linux aarch64 con el delegado QNN, y un contexto QNN precompilado para el HTP v73 del QCS8550 con QAIRT 2.47.
 
 ## Capacidades
-- Deteccion de objetos en imagenes RGB de 640 × 640 con 365 categorias de Objects365.
-- Salida de cajas delimitadoras, puntuaciones de confianza y identificadores de clase (el ejemplo ONNX escribe `detections.json` con boxes, scores y class IDs).
-- Inferencia en CPU via ONNX Runtime (artefacto FP32).
-- Inferencia acelerada en NPU Qualcomm Hexagon (HTP v73) via delegado QNN de TFLite, tanto en Android como en Linux aarch64.
-- Cuantizacion completa W8A8 con precision practicamente identica al baseline en coma flotante.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un modelo puramente visual de deteccion.
-- No se documentan capacidades multilingues ni modos especiales (thinking, vision-language, audio).
+
+- Deteccion de objetos en 365 categorias de Objects365 sobre imagenes RGB de 640 × 640.
+- Salida de cajas delimitadoras, puntuaciones de confianza e identificadores de clase.
+- Inferencia en CPU mediante ONNX Runtime (FP32) y en dispositivos con acelerador Qualcomm HTP (QNN / TFLite INT8).
+- Ejecucion en Linux aarch64 y Android con el delegado QNN.
+- Cuantizacion W8A8 con entradas y salidas en FP32.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision generativa, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
-- Vision por computador en dispositivos Android de gama alta con SoC Qualcomm: el binario de contexto QNN (66,84 MB) permite ejecutar el detector en el HTP del QCS8550 sin recompilar, adecuado para apps de camara o galeria que necesiten etiquetado en dispositivo.
-- Sistemas embebidos Linux aarch64 con acelerador Qualcomm: la variante TFLite INT8 (33,68 MB) con delegado QNN encaja en dispositivos con memoria limitada y requisitos de baja latencia (invoke p50 de 5,063 ms en el HTP).
-- Moderacion de contenido visual: las 365 clases de Objects365 cubren una taxonomia amplia de objetos cotidianos, util para filtrar o clasificar imagenes en pipelines de ingestion.
-- Analitica de retail y logistica: deteccion de productos, vehiculos y personas en imagenes fijas o fotogramas, con postprocesado NMS en host para ajustar umbrales por caso de uso.
-- Prototipado rapido con ONNX Runtime en CPU: el artefacto FP32 (130,35 MB) permite validar el modelo en estaciones de trabajo sin hardware Qualcomm antes de pasar a despliegue edge.
-- Automatizacion de anotacion de datasets: el detector puede pre-etiquetar imagenes con las 365 clases de Objects365 para revision humana posterior, reduciendo el coste de curation.
-- Investigacion en cuantizacion y despliegue NPU: el paquete incluye resultados comparativos FP32 frente a INT8 y scripts de evaluacion, util como referencia reproducible de pipelines QAIRT/TFLite.
+
+- Deteccion de objetos en dispositivos moviles Android con SoC Qualcomm: el contexto QNN compilado para el HTP v73 del QCS8550 permite ejecutar la inferencia en el acelerador dedicado, reduciendo el consumo frente a la ejecucion en CPU.
+- Vigilancia y analitica de video en el borde: el modelo procesa fotogramas de 640 × 640 con latencia de invocacion de aproximadamente 5 ms en INT8 sobre el HTP, lo que lo hace adecuado para pipelines de video en tiempo real en hardware embebido.
+- Automatizacion industrial y control de calidad: la deteccion de 365 categorias permite reconocer componentes, defectos o materiales en lineas de produccion, con el modelo desplegado en Linux aarch64 y el delegado QNN.
+- Sistemas de conteo y clasificacion de inventario: la salida de cajas, puntuaciones y clases se integra directamente en pipelines de conteo y registro, con el NMS ejecutandose en el host.
+- Prototipado rapido en CPU: la variante ONNX FP32 de 130,35 MB permite validar el pipeline de deteccion en un portatil o servidor sin acelerador antes de pasar al despliegue en el borde.
+- Investigacion y evaluacion de cuantizacion: el paquete incluye resultados comparativos entre la linea base en coma flotante y la version INT8 sobre un subconjunto de 100 imagenes de COCO val2017, util para estudiar el impacto de la cuantizacion W8A8 en la precision.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor sobre el mismo subconjunto de 100 imagenes de COCO val2017, restringido a las 69 clases compartidas con Objects365, con 10 calentamientos y medicion de `Invoke` en el HTP de Linux:
 
-| Configuracion | AP | AP50 | AP75 | Invoke p50 (ms) | Invoke p95 (ms) |
+Resultados publicados sobre un subconjunto de 100 imagenes de COCO val2017, restringido a las 69 clases compartidas con Objects365, medidos en el HTP de Linux con TFLite (10 calentamientos):
+
+| Variante | AP | AP50 | AP75 | Invoke p50 (ms) | Invoke p95 (ms) |
 |---|---|---|---|---|---|
-| Baseline en coma flotante | 0,4498 | 0,6172 | 0,4804 | 13,494 | 13,834 |
-| INT8 completo (W8A8) | 0,4517 | 0,6176 | 0,4827 | 5,063 | 5,136 |
+| Linea base en coma flotante | 0,4498 | 0,6172 | 0,4804 | 13,494 | 13,834 |
+| Full INT8 (W8A8) | 0,4517 | 0,6176 | 0,4827 | 5,063 | 5,136 |
 
-La cuantizacion INT8 no degrada la precision en este subconjunto (incluso mejora ligeramente en AP y AP75) y reduce la latencia de invocacion p50 en un factor de aproximadamente 2,7. No se han publicado resultados sobre el conjunto completo de COCO ni sobre las 365 clases de Objects365 en la informacion disponible.
+La version INT8 mantiene la precision (AP ligeramente superior en este subconjunto) y reduce la latencia de invocacion de aproximadamente 13,5 ms a 5,1 ms, es decir, un factor de mejora de alrededor de 2,7×. El repositorio incluye mediciones adicionales para las rutas ONNX en coma flotante y nativa en `evaluation/results.json`.
 
 ## Requisitos de hardware
-- VRAM: no disponible; el modelo esta orientado a inferencia en CPU y NPU, no a GPU de escritorio.
-- Artefacto mas ligero: TFLite INT8 de 33,68 MB, adecuado para dispositivos con memoria muy limitada.
-- Artefacto de referencia: ONNX/TFLite FP32 de aproximadamente 130 MB, ejecutable en CPU con ONNX Runtime.
-- Aceleracion NPU: Qualcomm QCS8550 con HTP v73; requiere QAIRT 2.47.0.260601 y TFLite C 2.11.1 con delegado QNN.
-- GPU recomendadas: no disponibles; no se documenta soporte CUDA ni TensorRT.
-- Cabe en GPU consumer: no disponible; el paquete no incluye artefactos para GPU de consumo.
-- Opciones de despliegue: ONNX Runtime (CPU), TFLite con delegado QNN (Android y Linux aarch64), binario de contexto QNN precompilado.
-- Latencia medida: invoke p50 de 5,063 ms y p95 de 5,136 ms en HTP con INT8; 13,494/13,834 ms en el baseline flotante.
-- Throughput: no disponible (solo se publica latencia de invocacion).
+
+- Inferencia en CPU: la variante ONNX FP32 (130,35 MB) funciona con ONNX Runtime en CPU, sin requisitos de VRAM.
+- Inferencia en el borde: la variante TFLite INT8 (33,68 MB) y el contexto QNN (66,84 MB) estan pensados para el HTP v73 del Qualcomm QCS8550, con QAIRT 2.47.0.260601 y TFLite C 2.11.1 con el delegado QNN.
+- No se requieren GPU de datacenter (A100, H100) ni GPU de consumo (RTX 4090); el modelo esta orientado a dispositivos con acelerador Qualcomm.
+- Opciones de despliegue: ONNX Runtime (CPU), TFLite con delegado QNN (Linux aarch64 y Android), y ejecucion nativa mediante QNN. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
+- Latencia medida en el HTP: p50 de 5,063 ms y p95 de 5,136 ms con INT8; p50 de 13,494 ms y p95 de 13,834 ms con la linea base en coma flotante.
 
 ## Comparativa con modelos similares
-No se dispone de datos de comparacion con otros detectores en la informacion proporcionada. La model card solo compara el propio modelo consigo mismo (FP32 frente a INT8). Como referencia cualitativa, el modelo compite en la categoria de detectores de Objects365 desplegables en edge, pero no se aportan parametros, contexto ni resultados de terceros para establecer una comparativa numerica fiable.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mayaku Medium Detection | no disponible | no aplica (640 × 640) | AP 0,4517 (INT8, subconjunto 100 imgs) | Apache-2.0 | Hugging Face (artefactos ONNX/TFLite/QNN) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con modelos alternativos en la informacion disponible. Como referencia de categoria, se trata de un detector de objetos de una etapa para Objects365 orientado al borde, pero la model card no incluye datos de parametros ni comparaciones con otros detectores (por ejemplo, variantes de YOLO o RT-DETR), por lo que no es posible establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
-- No se documentan sesgos del modelo; al entrenarse sobre Objects365, la taxonomia y el rendimiento pueden estar sesgados hacia las categorias y distribuciones de ese dataset.
-- Riesgo de alucinacion en sentido estricto no aplica (no genera texto), pero si hay riesgo de falsos positivos y detecciones espurias, especialmente con umbrales de confianza bajos; el NMS se ejecuta en host y debe calibrarse.
-- Los resultados publicados se limitan a 100 imagenes de COCO val2017 y a las 69 clases compartidas con Objects365; no hay evidencia sobre el conjunto completo ni sobre las 365 clases.
-- El soporte NPU esta atado a hardware y versiones concretas (QCS8550, HTP v73, QAIRT 2.47.0.260601, TFLite C 2.11.1); otras plataformas o versiones pueden no funcionar sin recompilar.
-- El checkpoint original (`mayaku-m-det.pth`) no estaba disponible para descarga directa en el momento de la verificacion segun la model card; la reproducibilidad depende del manifiesto y checksum archivados.
-- Licencia Apache-2.0 permite uso comercial, pero deben respetarse las licencias de terceros recogidas en `THIRD_PARTY_LICENSES.txt` y el aviso en `NOTICE`.
-- No se documentan idiomas ni capacidades multimodales; el modelo no es adecuado para tareas de generacion, razonamiento o comprension de lenguaje.
+
+- La model card no detalla la arquitectura interna ni el numero de parametros, lo que dificulta estimar costes de entrenamiento o ajuste fino.
+- La evaluacion se limita a 100 imagenes de COCO val2017 y a las 69 clases compartidas con Objects365; no hay resultados sobre el conjunto completo de 365 categorias.
+- El contexto QNN y la variante TFLite INT8 estan compilados especificamente para el HTP v73 del QCS8550 con QAIRT 2.47; no son portables a otros SoC o versiones de runtime sin recompilacion.
+- El preprocesado y el NMS se ejecutan en el host, por lo que el rendimiento real depende tambien del coste de esas operaciones fuera del acelerador.
+- La descarga directa original del checkpoint `mayaku-m-det.pth` no estaba disponible en el momento de la verificacion; la procedencia se apoya en el manifiesto archivado y en el checksum SHA-256.
+- No se documentan sesgos conocidos ni tasas de alucinacion (no aplica a un detector), pero no hay informacion sobre el equilibrio de clases del entrenamiento ni sobre el rendimiento en condiciones de baja iluminacion u oclusion.
+- La licencia Apache-2.0 permite uso comercial, pero deben respetarse las licencias de terceros listadas en `THIRD_PARTY_LICENSES.txt` y el archivo `NOTICE`.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/anan19990108/mayaku-m-det-htp
-- Repositorio de origen Datamarkin Mayaku: https://github.com/emrahnazif/mayaku#models
-- Resultados completos de evaluacion: https://huggingface.co/anan19990108/mayaku-m-det-htp/blob/e3d1eb542b50306b5160c9aeae7f478f506276f5/evaluation/results.json
-- README detallado del autor: https://huggingface.co/anan19990108/mayaku-m-det-htp/blob/e3d1eb542b50306b5160c9aeae7f478f506276f5/README.md
-- Ejemplo Linux TFLite INT8: https://huggingface.co/anan19990108/mayaku-m-det-htp/blob/e3d1eb542b50306b5160c9aeae7f478f506276f5/examples/LINUX_INT8.md
-- Ejemplos Android flotantes: https://huggingface.co/anan19990108/mayaku-m-det-htp/blob/e3d1eb542b50306b5160c9aeae7f478f506276f5/examples/ANDROID.md
+
+- Repositorio en Hugging Face: https://huggingface.co/anan19990108/mayaku-m-det-htp
+- Repositorio de artefactos (ONNX / TFLite / QNN): https://huggingface.co/anan19990108/mayaku-m-det-htp-onnx-tflite-qnn
+- Modelo ONNX FP32: https://huggingface.co/anan19990108/mayaku-m-det-htp-onnx-tflite-qnn/resolve/main/onnx/model.onnx?download=true
+- Modelo TFLite de referencia: https://huggingface.co/anan19990108/mayaku-m-det-htp-onnx-tflite-qnn/resolve/main/tflite/model.tflite?download=true
+- Contexto QNN: https://huggingface.co/anan19990108/mayaku-m-det-htp-onnx-tflite-qnn/resolve/main/qnn/qcs8550-android-qairt2.47/context_qnn.bin?download=true
+- Modelo TFLite INT8: https://huggingface.co/anan19990108/mayaku-m-det-htp-onnx-tflite-qnn/resolve/main/tflite/model_int8.tflite?download=true
+- Resultados de evaluacion: https://huggingface.co/anan19990108/mayaku-m-det-htp-onnx-tflite-qnn/blob/main/evaluation/results.json
+- README detallado: https://huggingface.co/anan19990108/mayaku-m-det-htp-onnx-tflite-qnn/blob/e3d1eb542b50306b5160c9aeae7f478f506276f5/README.md
+- Zoo de modelos Datamarkin Mayaku: https://github.com/emrahnazif/mayaku#models

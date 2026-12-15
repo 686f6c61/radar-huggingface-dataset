@@ -2,55 +2,60 @@
 
 ## Resumen
 
-NASA BASS-II model_a es un modelo de regresión tabular desarrollado por el usuario efe-T que estima la velocidad de propagación de llama (en mm/s) sobre losas de PMMA (polimetilmetacrilato) en condiciones de microgravedad con flujo opuesto, a partir de los datos del experimento BASS-II de la NASA. No es un modelo de lenguaje ni una red neuronal: se trata de un bosque aleatorio (random forest) de scikit-learn entrenado sobre un conjunto de datos muy reducido (18 muestras físicas, 39 segmentos de flujo de aire) extraído de la tabla 5.1 de un informe de la NASA. El modelo es explícitamente exploratorio y su autor advierte que no es apto para certificación, decisiones operativas de seguridad contra incendios ni afirmaciones sobre extinción.
+NASA BASS-II model_a es un modelo de regresión tabular desarrollado por el usuario efe-T que estima la velocidad de propagación de llama (mm/s) en losas de PMMA bajo condiciones de microgravedad con flujo opuesto, a partir de datos del experimento BASS-II de la NASA. El modelo se entrenó con datos experimentales reales (18 muestras físicas, 39 segmentos de flujo de aire) procedentes de la Tabla 5.1 del informe de la NASA, sin datos sintéticos.
 
-El modelo resuelve un problema de ciencia de datos en régimen de "small data": predecir una magnitud física (velocidad de propagación de llama) a partir de cuatro variables de entrada (grosor en mm, anchura en cm, velocidad del flujo en cm/s y porcentaje volumétrico inicial de oxígeno). Su relevancia es metodológica más que práctica: documenta con rigor la procedencia de los datos, la validación con validación cruzada anidada agrupada por muestra física y un mecanismo de detección de fuera de distribución, lo que lo convierte en un ejemplo de buenas prácticas en machine learning científico con datos escasos.
+Técnicamente es un Random Forest de 200 árboles con `min_samples_leaf=3` y `random_state=42`, exportado también como JSON portable que puede ejecutarse solo con la biblioteca estándar de Python. Las entradas son cuatro variables tabulares (`thickness_mm`, `width_cm`, `velocity_cm_s`, `initial_o2_vol_pct`) y la salida es una estimación de velocidad de propagación junto con metadatos de dominio y advertencias.
 
-La arquitectura es un ensemble de árboles de decisión (random forest con 200 árboles), empaquetado tanto en formato joblib de scikit-learn como en un JSON portable que permite inferencia solo con la biblioteca estándar de Python. El contexto, el número de parámetros y los idiomas soportados no aplican en el sentido habitual de los modelos generativos; el modelo opera sobre datos numéricos tabulares y su documentación está en inglés.
+Su relevancia es metodológica más que operativa: documenta de forma transparente un flujo completo de validación cruzada agrupada por muestra física, comparación de siete candidatos, exportación reproducible y verificación de cobertura OOD. El propio autor advierte explícitamente que el modelo no es apto para certificación, decisiones operativas de seguridad contra incendios ni afirmaciones sobre extinción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Random forest (ensemble de árboles de decisión con splits de error cuadrático) |
-| Parametros totales | 200 árboles; min_samples_leaf=3; número de parámetros no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, 4 variables de entrada) |
-| Tipos de cuantizacion | no aplica; exportación en joblib y JSON portable |
-| Idiomas soportados | en (documentación); entradas numéricas |
-| Licencia | no disponible |
-| Formato de pesos | joblib (pipeline completo de scikit-learn) y model.json (scaler y arrays del bosque) |
+| Arquitectura | Random Forest (scikit-learn), 200 árboles, `min_samples_leaf=3`, `random_state=42`, `n_jobs=2` |
+| Parámetros totales | No disponible (modelo de árboles; no se reporta número de parámetros) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
+| Tipos de cuantización | No aplica; exportación en JSON portable y pipeline joblib original |
+| Idiomas soportados | Inglés (metadatos y documentación) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | JSON portable (`model.json` con scaler y arrays del bosque) y joblib (pipeline completo para auditoría) |
+| Librería | scikit-learn (`sklearn`) |
+| Pipeline | `tabular-regression` |
+| Tamaño del repositorio | 0.0 GB (reportado por Hugging Face) |
+| Entradas | `thickness_mm`, `width_cm`, `velocity_cm_s`, `initial_o2_vol_pct` |
+| Salida | Velocidad de propagación estimada en mm/s, versión del modelo, dominio y advertencias |
+| Material restringido | Losas de PMMA clear-cast |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un random forest de scikit-learn con 200 árboles, `min_samples_leaf=3`, `random_state=42` y `n_jobs=2`, seleccionado entre siete candidatos (extra_trees, hist_gradient_boosting, inverse_thickness_ridge, media, random_forest, rbf_svr y ridge). La selección se realizó mediante validación cruzada anidada con cinco folds externos agrupados por muestra física y cuatro folds internos agrupados para elegir el modelo dentro de cada fold de entrenamiento, con peso de entrenamiento total igual por experimento y sin búsqueda de hiperparámetros. La métrica primaria es el MAE macro por experimento; las métricas secundarias (RMSE y R²) se calculan sobre las filas de segmento dentro de cada fold.
+El modelo es un Random Forest entrenado con scikit-learn sobre datos tabulares extraídos de la Tabla 5.1 del informe BASS-II de la NASA (página impresa 57 / página PDF 65). El conjunto contiene 20 quemas de losas de PMMA, de las cuales M6 y M12 aparecen como "Not tracked"; los 39 segmentos de flujo de aire restantes pertenecen a 18 muestras físicas distintas, verificadas contra el CSV del experimento PSI. Cada celda de la tabla se comprobó contra el PDF renderizado. Las tasas reportadas fueron derivadas por los autores originales a partir de pendientes posición/tiempo de vídeo; este proyecto no afirma haber re-seguido los vídeos. No se emplearon datos sintéticos.
 
-Los datos provienen de la tabla 5.1 del informe de la NASA (página impresa 57, página 65 del PDF), con 20 quemas de losas de PMMA, de las cuales M6 y M12 no tienen seguimiento ("Not tracked"). Los 39 segmentos de flujo de aire restantes pertenecen a 18 muestras físicas distintas, verificadas contra el CSV del experimento PSI. Las tasas reportadas fueron derivadas por los autores originales a partir de pendientes de posición/tiempo en vídeo; este proyecto no afirma haber re-seguido los vídeos. No se usaron datos sintéticos de entrenamiento. Las entradas son `thickness_mm`, `width_cm`, `velocity_cm_s` e `initial_o2_vol_pct`; se excluyen el número de caras en combustión, el oxígeno final y la duración de la quema. El oxígeno inicial es un proxy medido antes de la quema para el oxígeno cambiante durante la misma.
+La selección del modelo final se realizó mediante validación cruzada anidada con cinco folds externos agrupados por muestra física y cuatro folds internos agrupados para elegir el candidato dentro de cada fold de entrenamiento. Se compararon siete candidatos (`extra_trees`, `hist_gradient_boosting`, `inverse_thickness_ridge`, `mean`, `nested_selection`, `random_forest`, `rbf_svr`, `ridge`) con peso total de entrenamiento igualado por experimento y sin búsqueda de hiperparámetros. La métrica primaria fue MAE macro por experimento; como métricas secundarias se usaron RMSE y R² sobre filas de segmento dentro de cada fold. El Random Forest fue seleccionado por MAE agrupado y una regla de estabilidad de una desviación estándar entre folds.
 
-Como innovación destacable, el modelo incluye un mecanismo de cobertura fuera de distribución (`ood.json`) que almacena las 39 condiciones únicas de features, los identificadores de experimento/grupo y la media/desviación estándar poblacional de entrenamiento (ddof=0). La inferencia calcula la distancia euclídea estandarizada a la condición de entrenamiento más cercana de un grupo distinto y marca `out_of_distribution = true` si supera el umbral (máxima distancia de referencia). El autor advierte que este umbral se basa solo en 18 grupos y es una comprobación aproximada de cobertura, no una probabilidad calibrada de novedad ni un intervalo de incertidumbre predictiva.
+El modelo exportado incluye además un mecanismo de cobertura OOD (`ood.json`) que almacena 39 condiciones únicas de características, identificadores de experimento/grupo y media/desviación poblacional de entrenamiento (ddof=0). En inferencia se calcula la distancia euclídea estandarizada a la condición de entrenamiento más cercana de un grupo distinto y se marca `out_of_distribution` si supera el umbral (máximo de las distancias de referencia). El umbral se basa solo en 18 grupos, por lo que es una comprobación aproximada de cobertura, no una probabilidad calibrada de novedad ni un intervalo de incertidumbre predictiva.
 
 ## Capacidades
 
-- Regresión tabular: estima la velocidad de propagación de llama en mm/s a partir de cuatro variables numéricas de entrada.
-- Validación de entradas: lanza `ValueError` ante campos faltantes o extra, valores no finitos, unidades incorrectas, material no soportado o números fuera de rango.
-- Detección de fuera de distribución: devuelve `out_of_distribution`, `nearest_distance`, `nearest_experiment_id` y una advertencia de cobertura cuando la entrada queda fuera del dominio observado.
-- Salida estructurada: devuelve la estimación en mm/s junto con la versión del modelo, el dominio y advertencias.
-- Inferencia sin dependencias de ML: el `model.json` portable reproduce la evaluación float32 de los árboles solo con la biblioteca estándar de Python, verificado contra scikit-learn en las 39 filas de origen.
-- Reproducibilidad: descarga de ficheros fuente desde endpoints oficiales de la NASA con verificación de checksum, notebook de Colab ejecutado y scripts de reconstrucción (`python -m model_a.data`, `python -m model_a.train`, `python -m pytest -q tests`).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto; su alcance es estrictamente la regresión tabular sobre PMMA en microgravedad.
+- Regresión tabular sobre cuatro variables físicas para estimar velocidad de propagación de llama en PMMA bajo microgravedad.
+- Inferencia sin dependencias de ML: el JSON portable reproduce la evaluación float32 de los árboles usando solo la biblioteca estándar de Python, verificado contra scikit-learn en las 39 filas de origen.
+- Detección de entradas inválidas: campos faltantes o extra, valores no finitos, unidades incorrectas, material no soportado y valores fuera de rango lanzan `ValueError`.
+- Comprobación de cobertura OOD con aviso condicional (`out_of_distribution`, `nearest_experiment_id`) que solo se muestra cuando la condición se detecta fuera de distribución.
+- Reproducibilidad completa mediante comandos (`python -m model_a.data`, `python -m model_a.train`, `python -m pytest -q tests`) y notebook de Colab ejecutado.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües: es exclusivamente un regresor tabular.
 
 ## Casos de uso
 
-- Análisis exploratorio de datos de combustión en microgravedad: el modelo permite obtener estimaciones rápidas de velocidad de propagación a partir de condiciones de experimento, útil para comparar con las tasas reportadas por la fuente y detectar discrepancias.
-- Docencia y formación en ML científico con datos escasos: sirve como ejemplo completo de validación cruzada anidada agrupada, control de fuga de información por muestra física y documentación de procedencia de datos.
-- Prototipado de pipelines de regresión tabular: su exportación a JSON portable y su inferencia solo con biblioteca estándar permiten integrarlo en entornos sin scikit-learn (por ejemplo, scripts de análisis o sistemas embebidos de laboratorio).
-- Filtro de cobertura en experimentos de laboratorio: el chequeo de fuera de distribución puede usarse para descartar condiciones de entrada alejadas del dominio observado antes de aceptar una predicción como plausible.
-- Auditoría de modelos científicos: el repositorio conserva el pipeline joblib original, las métricas por fold de todos los candidatos, las predicciones out-of-fold y los casos de fallo, lo que facilita revisiones metodológicas.
-- Referencia para la comunidad de ciencia de datos espacial: documenta cómo extraer, verificar y modelar datos tabulares de informes de la NASA con trazabilidad completa, como base para futuros modelos sobre el mismo experimento.
+- Análisis exploratorio de propagación de llama en microgravedad: el modelo permite obtener una estimación rápida de la velocidad de propagación a partir de espesor, anchura, velocidad de flujo y oxígeno inicial, útil para comparar escenarios dentro del dominio observado (losas PMMA clear-cast).
+- Docencia e investigación en ciencia de datos de pequeño tamaño muestral: sirve como ejemplo reproducible de validación cruzada agrupada por muestra física, comparación de candidatos y exportación portable sin dependencias.
+- Auditoría de pipelines de ML científico: el repositorio conserva el pipeline joblib original, los informes de métricas por fold, predicciones OOF y casos de fallo, lo que facilita revisar decisiones de selección de modelo.
+- Integración en herramientas de análisis de datos de laboratorio: al ejecutarse solo con la biblioteca estándar de Python, puede incrustarse en scripts de post-procesado sin instalar scikit-learn.
+- Verificación de cobertura de dominio en experimentos nuevos: el mecanismo OOD avisa cuando una combinación de entradas se aleja de las 18 muestras de entrenamiento, señalando que la predicción no está respaldada por datos comparables.
+- Referencia metodológica para modelos de datos pequeños: documenta explícitamente la adaptividad del investigador (comparación inicial de 5 candidatos ampliada a 7 tras inspeccionar fallos) y la ausencia de conjunto de test intacto, como ejemplo de transparencia en reportes.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación cruzada anidada agrupada (media ± desviación estándar poblacional por fold; MAE y RMSE en mm/s). Las filas de candidatos comparten los folds que seleccionan el modelo final, por lo que son resultados comparativos, no confirmación independiente de la selección.
+Resultados de validación cruzada anidada agrupada por muestra física (media ± desviación estándar poblacional entre folds). Las filas de candidatos comparten los folds que seleccionan el modelo final, por lo que son resultados comparativos, no confirmación independiente de la selección. `nested_selection` estima el procedimiento de selección; no existe un conjunto de test final intacto.
 
 | Candidato | MAE (mm/s) | RMSE (mm/s) | R² |
 |---|---|---|---|
@@ -63,36 +68,36 @@ Resultados de validación cruzada anidada agrupada (media ± desviación estánd
 | rbf_svr | 0,016651 ± 0,006614 | 0,025476 ± 0,011688 | -0,353513 ± 1,071644 |
 | ridge | 0,017333 ± 0,004978 | 0,025616 ± 0,010743 | -0,226101 ± 0,439281 |
 
-El modelo exportado con todos los datos es el random forest (200 árboles, `min_samples_leaf=3`, `random_state=42`, `n_jobs=2`), seleccionado por MAE agrupado y una regla de estabilidad de una desviación estándar por fold. El R² medio anidado negativo y las solo 18 muestras limitan sustancialmente la generalización. No hay intervalos de incertidumbre calibrados ni afirmaciones de significación estadística.
+El Random Forest obtiene el mejor MAE (0,014971 mm/s) y el mejor R² (0,217304) entre los candidatos. El R² medio anidado es negativo y solo hay 18 muestras, lo que limita sustancialmente la generalización. No se reportan intervalos de incertidumbre calibrados ni afirmaciones de significación estadística.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo es de CPU y de tamaño despreciable (repositorio de 0,0 GB).
-- GPU recomendadas: no aplica; el modelo se entrenó y evaluó en Google Colab CPU mediante el Colab CLI.
-- Cabe en cualquier GPU de consumo y en CPU convencional; no requiere aceleración por hardware.
-- Opciones de despliegue: inferencia con la biblioteca estándar de Python usando `model.json` (sin dependencias de ML), o carga del pipeline joblib con scikit-learn y paquetes fijados para auditoría.
-- Latencia y throughput: no disponible en la información proporcionada; por la naturaleza del modelo (200 árboles, 4 features) se espera latencia de microsegundos a milisegundos por predicción en CPU, aunque no se han publicado medidas.
+- VRAM estimada para inferencia: no aplica; el modelo es un Random Forest tabular de 200 árboles que se ejecuta en CPU.
+- GPU recomendadas: ninguna; el entrenamiento y la evaluación se realizaron en CPU de Google Colab mediante Colab CLI.
+- Cabe en cualquier equipo consumer: la inferencia en JSON portable solo requiere la biblioteca estándar de Python; el pipeline joblib requiere scikit-learn con versiones fijadas.
+- Opciones de despliegue: script Python con `model_a.inference.predict_model_a` sobre `model.json`; carga opcional del pipeline joblib para auditoría; ejecución del notebook de Colab para reproducir el entrenamiento.
+- Latencia y throughput estimados: no disponible (no se reportan medidas de latencia; el modelo es de tamaño reducido y la inferencia es prácticamente instantánea en CPU, pero no hay cifras publicadas).
+- Almacenamiento: repositorio de 0.0 GB según Hugging Face.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo es específico de un experimento concreto (BASS-II) y un material concreto (PMMA en microgravedad), por lo que no existen alternativas públicas directamente comparables en parámetros, contexto, rendimiento, licencia y disponibilidad. La comparativa interna entre los siete candidatos de scikit-learn evaluados se recoge en la sección de benchmarks.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (regresión tabular de velocidad de propagación de llama en microgravedad sobre datos BASS-II). Los siete candidatos comparados internamente (`extra_trees`, `hist_gradient_boosting`, `inverse_thickness_ridge`, `mean`, `rbf_svr`, `ridge`) se detallan en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el modelo no es apto para certificación, decisiones operativas de seguridad contra incendios, afirmaciones sobre extinción ni puntuaciones de peligro arbitrarias.
-- Tamaño muestral muy reducido: 18 muestras físicas y 39 segmentos de flujo; el R² medio anidado es negativo, lo que indica que la generalización es muy limitada.
-- La adaptatividad del investigador durante la selección de candidatos (de 5 a 7 tras inspeccionar fallos) no queda eliminada por la validación cruzada anidada; todos los resultados son exploratorios y no existe un conjunto de test final intacto.
-- El umbral de fuera de distribución se basa solo en 18 grupos y es una comprobación aproximada de cobertura, no una probabilidad calibrada de novedad ni un intervalo de incertidumbre predictiva; pasar la comprobación no garantiza predicciones fiables.
-- El oxígeno inicial es un proxy medido antes de la quema para el oxígeno cambiante durante la misma; la geometría e historia de combustión no modeladas confunden las estimaciones.
-- Material restringido a losas de PMMA de colada transparente; no se soportan otros materiales.
-- Las tasas reportadas por la fuente derivan de pendientes de posición/tiempo en vídeo; el proyecto no afirma haber re-seguido los vídeos.
-- Licencia no disponible: no se puede confirmar si se permite uso comercial.
-- Solo se documenta en inglés y opera sobre entradas numéricas; no hay soporte multilingüe ni de texto libre.
-- Riesgo de alucinación no aplica en el sentido de modelos generativos, pero sí existe riesgo de extrapolación silenciosa fuera del dominio observado si se ignoran las advertencias de cobertura.
-- Solo se deben cargar ficheros pickle/joblib de fuentes de confianza, por el riesgo inherente de deserialización.
+- El autor declara explícitamente que el modelo no es apto para certificación, decisiones operativas de seguridad contra incendios, afirmaciones sobre extinción ni puntuaciones arbitrarias de peligro.
+- Tamaño muestral muy reducido: 18 muestras físicas y 39 segmentos; el R² medio anidado es negativo, lo que indica generalización pobre fuera de los folds de entrenamiento.
+- Adaptividad del investigador: la comparación inicial de 5 candidatos se amplió a 7 tras inspeccionar fallos; la validación cruzada anidada no elimina esta adaptividad y todos los resultados siguen siendo exploratorios.
+- No existe conjunto de test final intacto; las métricas de los candidatos comparten folds y no constituyen confirmación independiente de la selección.
+- La comprobación OOD se basa en 18 grupos y no es una probabilidad calibrada de novedad ni un intervalo de incertidumbre predictiva; superar la comprobación no garantiza predicciones fiables.
+- El oxígeno inicial es un proxy medido antes de la combustión del oxígeno cambiante durante la quema; la geometría e historia de combustión no modeladas confunden las estimaciones.
+- Material restringido a losas PMMA clear-cast; el número de caras en combustión, el oxígeno final y la duración de la quema están excluidos como entradas.
+- Las tasas reportadas provienen de pendientes posición/tiempo derivadas por los autores originales a partir de vídeo; este proyecto no re-rastreó los vídeos.
+- Solo se admite inglés en metadatos y documentación; no hay soporte multilingüe.
+- Licencia Apache 2.0: permite uso comercial, pero las advertencias del autor sobre idoneidad operativa siguen aplicando.
+- Solo deben cargarse ficheros pickle/joblib de fuentes de confianza.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/efe-T/nasa-bass-ii-model-a
-- Repositorio del autor en Hugging Face (perfil): https://huggingface.co/efe-T
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+- Hugging Face: https://huggingface.co/efe-T/nasa-bass-ii-model-a
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

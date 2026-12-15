@@ -2,49 +2,47 @@
 
 ## Resumen
 
-Logos 250M es un modelo de lenguaje de aproximadamente 250 millones de parámetros con arquitectura Llama, entrenado desde inicialización aleatoria (from scratch) por el usuario assFDASD. No se trata de un fine-tuning ni de una destilación de un modelo mayor, sino de un entrenamiento propio con un tokenizador BPE a nivel de byte de 16.384 tokens y una ventana de contexto de 2.048 tokens. El modelo se publica en formato safetensors y GGUF y está etiquetado como conversacional e inglés.
+Logos 250M es un modelo de lenguaje de aproximadamente 250 millones de parámetros con arquitectura Llama, entrenado desde inicialización aleatoria (from-scratch) por el usuario assFDASD. Emplea un tokenizador BPE a nivel de byte personalizado de 16.384 tokens y una ventana de contexto de 2.048 tokens, según indica su model card. El modelo está orientado a conversación y ha pasado por una fase de DPO (Direct Preference Optimization), lo que sugiere un ajuste posterior para alinear las respuestas con preferencias humanas.
 
-La relevancia de este tipo de publicaciones es doble: por un lado, sirve como referencia reproducible de entrenamiento de un transformer pequeño desde cero; por otro, su tamaño reducido (250M parámetros, repo de 2,5 GB) permite experimentar con inferencia en hardware modesto. Sin embargo, la información publicada es mínima: la model card apenas ocupa una línea y no hay datos de entrenamiento, benchmarks ni detalles de licencia.
+Con 250.385.408 parámetros y un tamaño de repositorio de 6,1 GB, se trata de un modelo pequeño, pensado para experimentación y despliegue en hardware modesto. Su relevancia radica en ser un ejemplo de entrenamiento completo desde cero con tokenizador propio, algo poco habitual en modelos de este tamaño, y en publicar pesos en formatos safetensors y GGUF que facilitan su uso en entornos locales. La información pública disponible es escasa: no se detallan datos de entrenamiento, benchmarks ni licencia.
 
-Por su escala y contexto, Logos 250M debe considerarse un modelo experimental o de investigación más que un modelo listo para producción. Cualquier evaluación de calidad, sesgos o capacidades reales queda pendiente de validación empírica por parte de quien lo despliegue.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama |
-| Parametros totales | 250.385.408 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Llama (transformer decoder-only) |
+| Parámetros totales | 250.385.408 (~250M) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | GGUF disponible; niveles concretos no disponibles |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors y GGUF) |
+| Idiomas soportados | inglés (en) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only con el diseño Llama, entrenado desde inicialización aleatoria. El tokenizador es un BPE a nivel de byte con un vocabulario de 16.384 tokens, personalizado por el autor, y la ventana de contexto es de 2.048 tokens. El modelo está etiquetado como conversacional, lo que sugiere un ajuste orientado a diálogo, aunque la model card no detalla si hubo fases de instrucción, RLHF o DPO.
+El modelo sigue la arquitectura Llama, un transformer decoder-only con atención causal, según la model card. Se entrenó desde inicialización aleatoria con un tokenizador BPE a nivel de byte propio de 16.384 tokens, lo que implica que el vocabulario no procede de un modelo preentrenado existente. La ventana de contexto es de 2.048 tokens.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, la mezcla de datos ni las técnicas de optimización empleadas. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o variantes híbridas. Todo lo relativo al proceso de entrenamiento debe considerarse no disponible.
+El autor indica que el modelo es conversacional y que se aplicó DPO, aunque no se especifican el número de tokens de entrenamiento, la composición del dataset, la duración de las fases de preentrenamiento y ajuste, ni los hiperparámetros. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o mecanismos de atención lineal.
 
 ## Capacidades
 
 - Generación de texto en inglés con arquitectura Llama.
-- Formato conversacional declarado por el autor, apto para diálogos de varios turnos dentro de la ventana de 2.048 tokens.
-- Tokenizador BPE a nivel de byte de 16.384 tokens, que cubre cualquier secuencia de bytes y evita tokens fuera de vocabulario.
-- Soporte de tool calling / function calling: no disponible en la información publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la metadata.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Orientación conversacional, reforzada mediante DPO según las etiquetas de la model card.
+- Ventana de contexto de 2.048 tokens para conversaciones multi-turno breves.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingüe más allá del inglés.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Experimentación educativa con transformers pequeños: sirve para estudiar el comportamiento de un modelo de 250M parámetros entrenado desde cero, comparar curvas de pérdida o analizar el efecto del tokenizador byte-level en la tokenización de texto real.
-- Prototipado rápido de chatbots en inglés: por su tamaño, puede desplegarse en una sola GPU consumer para validar flujos conversacionales antes de migrar a un modelo mayor.
-- Generación de texto de bajo coste en local: tareas de completado, resúmenes cortos o reformulación de frases dentro de los 2.048 tokens de contexto, sin dependencia de APIs externas.
-- Investigación sobre tokenizadores: el vocabulario personalizado de 16.384 tokens permite analizar cómo afecta el tamaño del vocabulario a la eficiencia y a la calidad en modelos pequeños.
-- Pruebas de pipelines de despliegue: al ofrecer safetensors y GGUF, es útil para validar integraciones con llama.cpp, Ollama o vLLM en entornos de CI antes de pasar a modelos de producción.
-- Base para fine-tuning ligero: al ser un modelo pequeño, se puede adaptar con LoRA a dominios concretos (soporte técnico, FAQ) en hardware de gama media, siempre que se valide previamente su calidad base.
+- Experimentación educativa con entrenamiento from-scratch: el modelo permite estudiar el ciclo completo de entrenamiento de un LLM pequeño con tokenizador propio, útil en cursos y proyectos de investigación sobre preentrenamiento.
+- Prototipado de chatbots locales: con 250M de parámetros y pesos GGUF, puede ejecutarse en portátiles para probar pipelines conversacionales antes de escalar a modelos mayores.
+- Generación de texto breve en inglés: adecuado para completar frases, redactar respuestas cortas o generar descripciones en aplicaciones donde el contexto no supere 2.048 tokens.
+- Evaluación de técnicas de DPO: al estar etiquetado como modelo ajustado con DPO, sirve como caso de estudio para comparar respuestas antes y después del ajuste por preferencias.
+- Despliegue en entornos con recursos limitados: su tamaño permite inferencia en CPU o en GPU de gama baja, útil para demos y pruebas de integración con servidores compatibles con la API de endpoints.
+- Base para fine-tuning ligero: al ser pequeño y estar en safetensors, puede adaptarse con LoRA a tareas específicas de inglés en entornos con una sola GPU consumer.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +50,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16: aproximadamente 0,5 GB para los pesos (250M parámetros × 2 bytes), más overhead de activaciones y KV cache; en la práctica, alrededor de 1-2 GB según batch y longitud de contexto.
-- VRAM estimada en cuantización de 8 bits: en torno a 0,25-0,5 GB de pesos.
-- VRAM estimada en cuantización de 4 bits: en torno a 0,15-0,3 GB de pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también cabe en GPUs de gama baja e incluso en CPU para inferencia con llama.cpp.
-- Cabe en GPU consumer: sí, con amplio margen.
-- Opciones de despliegue: llama.cpp y Ollama por la disponibilidad de GGUF; vLLM y TGI para safetensors si se confirma compatibilidad con la arquitectura; transformers como opción de referencia.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 250M parámetros se espera una latencia muy baja en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,5 GB para pesos, más overhead de activaciones y KV cache (del orden de 1 GB en total para contexto completo de 2.048 tokens).
+- VRAM estimada en cuantización de 4 bits (GGUF): aproximadamente 0,15-0,25 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; también cabe en GPU integradas y en CPU.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con más de 1 GB de VRAM.
+- Opciones de despliegue: llama.cpp y Ollama mediante los pesos GGUF; vLLM y TGI para los pesos safetensors; endpoints compatibles según la etiqueta del repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Logos 250M | 250M | 2.048 | No disponible | Hugging Face (safetensors, GGUF) |
-| SmolLM2-135M | 135M | 8.192 | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 500M | 32.768 | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B | 1.100M | 2.048 | Apache 2.0 | Hugging Face |
+| Logos 250M | ~250M | 2.048 | no disponible | Hugging Face (safetensors, GGUF) |
+| SmolLM-135M | 135M | 2.048 | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B | ~500M | 32.768 | Apache 2.0 | Hugging Face |
+| Llama-3.2-1B | ~1.200M | 131.072 | Llama 3.2 Community License | Hugging Face |
 
-La comparativa se basa en datos públicos de esos modelos; para Logos 250M no hay benchmarks que permitan comparar rendimiento real. Frente a SmolLM2-135M y Qwen2.5-0.5B, Logos 250M ofrece un contexto mucho menor y carece de licencia declarada, lo que limita su adopción frente a alternativas con licencias permisivas y documentación completa.
+Los modelos comparables de la misma categoría (LLM pequeños para despliegue local) tienen licencias y contextos mejor documentados, además de benchmarks públicos. Logos 250M destaca por su entrenamiento from-scratch con tokenizador propio, pero carece de datos públicos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card es prácticamente inexistente: no hay información sobre datos de entrenamiento, por lo que no se pueden evaluar sesgos ni calidad.
-- Riesgo elevado de alucinación y de respuestas incoherentes por el tamaño reducido y la falta de benchmarks publicados.
-- Contexto limitado a 2.048 tokens, insuficiente para tareas de documento largo o conversaciones extensas.
-- Solo inglés declarado; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- Licencia no disponible: no se puede asumir uso comercial sin contactar con el autor.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta, sin validación por parte de la comunidad.
-- No hay evidencia de tool calling, agentes ni modo de razonamiento; no debe asumirse su disponibilidad en producción.
-- El identificador del autor y el nombre del modelo no proceden de una organización reconocida; conviene auditar los pesos antes de desplegarlos.
+- Sesgos conocidos: no disponibles; al entrenarse desde cero con un dataset no documentado, los sesgos son impredecibles.
+- Riesgo de alucinación: alto, propio de un modelo de 250M parámetros sin datos de evaluación publicados.
+- Limitaciones de contexto: ventana de 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Limitaciones de idioma: solo inglés; no hay evidencia de soporte para castellano u otros idiomas.
+- Restricciones de licencia: la licencia no está especificada, por lo que no se recomienda uso comercial sin confirmación del autor.
+- Caveats para producción: ausencia de benchmarks, de documentación de entrenamiento y de garantías de calidad; el modelo tiene 162 descargas y 0 likes, lo que indica una validación comunitaria mínima.
+- El pipeline no está definido en el Hub, lo que puede complicar la integración automática con herramientas que dependen de ese metadato.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/assFDASD/logos-250m
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Hugging Face: https://huggingface.co/assFDASD/logos-250m

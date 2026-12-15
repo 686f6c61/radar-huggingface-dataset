@@ -1,125 +1,114 @@
 # scottmas/piitag
 
 ## Resumen
-piitag es un etiquetador de PII por byte con arquitectura NNUE, desarrollado por el usuario scottmas. No es un modelo generativo ni un transformer: los n-gramas de bytes hasheados alimentan dos acumuladores int16 y un MLP int8 pequeño puntúa cada byte para localizar y clasificar información personal identificable.
 
-El problema que resuelve es la detección y redacción de PII en texto no estructurado, con 34 tipos de entidad y un enfoque de inferencia entera en Rust. Está entrenado sobre el dataset nvidia/Nemotron-PII y se distribuye con licencia CC-BY-4.0, lo que lo hace relevante para pipelines de cumplimiento, anonimización y saneado de datos.
+`scottmas/piitag` es un modelo de clasificación de tokens (token-classification) especializado en la detección y redacción de información personal identificable (PII) y credenciales en texto plano, con especial énfasis en logs, trazas, JSON, líneas de comandos y prosa. Lo desarrolla el usuario scottmas y se publica bajo licencia CC BY-SA 4.0, entrenado sobre el dataset `nvidia/Nemotron-PII`.
 
-La ventana de contexto es local: 32 bytes a la izquierda y 32 a la derecha, con órdenes de contexto 1, 2 y 3. No se publica el número total de parámetros. El modelo se empaqueta en formato .piitag versión 3 y la crate Rust `cynch-piitag` fija el commit y el sha256 del fichero en su `weights.lock`.
+El modelo es extremadamente compacto (528.484 parámetros en su versión de release "C2"), lo que permite incrustarlo dentro de un binario estático de unos 7 MB sin dependencias de runtime ni acceso a red. Se distribuye como parte de la herramienta de línea de comandos `piitag`, que aplica el modelo sobre flujos de datos en streaming (bloques de 64 KB) y devuelve la posición y el tipo de cada entidad detectada, o redacta el texto sustituyendo las entidades por máscaras configurables (`[KIND]`, asteriscos o hashes).
 
-## Especificaciones técnicas
-| Parámetro | Valor |
+Su relevancia actual radica en la necesidad creciente de sanitizar logs y trazas antes de enviarlos a sistemas de observabilidad, LLM o almacenes externos, donde el coste de un runtime pesado o de una llamada a un servicio en la nube es prohibitivo. El modelo cubre 55 tipos de entidad del dataset Nemotron-PII y permite al usuario elegir qué etiquetas cuentan como PII mediante presets (`identifiers`, `all`, `contact`, `financial`, `secrets`, `government_ids`) o listas explícitas.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Tagger PII por byte con forma NNUE: n-gramas de bytes hasheados, dos acumuladores int16, MLP int8 pequeño y cabeza de tipo |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32 bytes a la izquierda y 32 bytes a la derecha; órdenes de contexto [1, 2, 3]; offsets locales [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9] |
-| Tipos de cuantización | acumuladores int16 y MLP int8; no se documentan esquemas de cuantización alternativos |
-| Idiomas soportados | no disponibles; el dataset y el diccionario de nombres proceden de datos de EE.UU. |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | .piitag, versión 3: magic de 8 bytes, longitud de cabecera u32 little-endian, cabecera JSON plana y arrays little-endian alineados a 64 bytes |
+| Arquitectura | Modelo de clasificación de tokens (token-classification); arquitectura interna no detallada en la información disponible |
+| Parametros totales | 528.484 (versión release C2) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; el modelo va incrustado en un binario estático de ~7 MB |
+| Idiomas soportados | Inglés (principal); los datos de entrenamiento cubren también los 23 idiomas de OpenPII-1M |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | Fichero `piitag.piitag` dentro del repo `scottmas/piitag`; también binarios estáticos por plataforma |
+
+Datos adicionales del repositorio: tamaño del repo 0,1 GB, pipeline `token-classification`, etiquetas `pii`, `redaction`, `logs`, `en`, dataset `nvidia/Nemotron-PII`. Creado el 2026-10-01 y actualizado el 2026-11-05.
 
 ## Arquitectura y entrenamiento
-piitag no es un transformer, un MoE ni un modelo SSM. Es un etiquetador PII por byte con arquitectura NNUE: los n-gramas de bytes hasheados alimentan dos acumuladores int16 y un MLP int8 pequeño puntúa cada byte. Una cabeza de tipo asigna una de 34 clases a cada span detectado. La configuración declarada es `k=8`, `ctx_orders [1, 2, 3]`, `ctx_l 32`, `ctx_r 32`, `log2_ctx 13`, `loc_offsets [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]`, `loc_orders [1, 2]`, `log2_loc 12`, `h1 32`, `h2 32`, `h3 32`, `dilate 1`. El diccionario de nombres contiene 152167 entradas.
 
-El modelo se entrenó sobre `nvidia/Nemotron-PII` en la revisión `b70ffaf5ff39e079776134c5bf4381f00a9fd1ed`, de NVIDIA, con licencia CC-BY-4.0. El diccionario de nombres se construye con datos públicos de EE.UU.: nombres de bebé de la Social Security Administration vía `hadley/data-baby-names` y apellidos del Census 2000 vía `fivethirtyeight/data`. El umbral `threshold_q = -14935` se eligió en validación para 0.980 de recall por byte. La inferencia entera en Rust coincide exactamente con la referencia Python: 0 discrepancias en 2000 buffers de test.
+La información disponible no detalla la arquitectura interna del transformer ni el número de capas o dimensiones. Sí se especifica que el modelo de release es la variante "C2" (`c2-2026-10-10`, run C2-s1), con 528.484 parámetros, entrenada sobre una mezcla de datos seleccionada por regresión (`train/recipe.json`, `train/README.md` §6) con 55 tipos de entidad agrupados en 8 grupos. Los valores de pérdida reportados en la receta son `pii_q` −316 y `gate_q` −611.
+
+El modelo sustituye a dos versiones anteriores: una versión "narrow" de 2,1 M de parámetros con 34 tipos de identificador (`pii_q` −1160) y una versión "full" de 529 k parámetros con 55 tipos y un único umbral (`pii_q` −273). La versión C2 se eligió sobre validación y se evaluó una sola vez sobre los conjuntos de test. No se detalla en la información disponible si hubo RLHF, DPO ni la composición exacta del dataset de entrenamiento más allá de la referencia a `nvidia/Nemotron-PII` y a OpenPII-1M.
 
 ## Capacidades
-- Etiquetado de PII a nivel de byte: puntúa cada byte y forma spans con una etiqueta de tipo.
-- Detección de 34 tipos de entidad: account_number, api_key, bank_routing_number, biometric_identifier, certificate_license_number, coordinate, credit_debit_card, customer_id, cvv, date_of_birth, device_identifier, email, employee_id, fax_number, health_plan_beneficiary_number, http_cookie, ipv4, ipv6, license_plate, mac_address, medical_record_number, national_id, password, person_name, phone_number, pin, postcode, ssn, street_address, swift_bic, tax_id, unique_id, user_name y vehicle_identifier.
-- Redacción y anonimización: al localizar los spans, permite eliminarlos o enmascararlos en pipelines de privacidad.
-- Inferencia determinista en Rust: la implementación entera coincide con la referencia Python.
-- Cabeza de tipo con accuracy global de 0.967 sobre 466210 spans de test y 0.951 de media por tipo.
-- No es un modelo generativo: no genera texto, no soporta tool calling, no implementa agentes, ni tiene capacidades de visión o audio.
-- No se documenta soporte multilingüe.
+
+- Detección de PII y credenciales en bytes: nombres, datos de contacto, identificadores, números de tarjeta y cuenta, claves y contraseñas, fechas, lugares, organizaciones, demografía, URLs y ocupaciones.
+- Clasificación por tipo de entidad: devuelve el tipo de cada hit, no solo la posición.
+- Salida con offsets en bytes dentro de cada línea (`--json`), lo que permite integrarlo en pipelines de post-procesado.
+- Presets de etiquetas: `identifiers` (por defecto, para logs), `all` (contexto PII completo), `contact`, `financial`, `secrets`, `government_ids`, o cualquier conjunto de nombres de tipo separados por comas.
+- Modos de máscara: `[KIND]` por defecto, `stars` (un asterisco por carácter, conserva longitud) y `hash` (`[KIND:1a2b3c4d]`, con clave aleatoria por ejecución para evitar correlación entre runs).
+- Procesamiento en streaming: lee bloques de 64 KB cortados en fin de línea, detecta en un pool de hilos (`--threads N`) y escribe en orden; compatible con `tail -f`.
+- Redacción in-place con backup opcional (`-i`, `-i.bak`) mediante renombrado atómico de fichero temporal.
+- Multilingüe parcial: entrenado principalmente en inglés, con cobertura de los 23 idiomas de OpenPII-1M (F1 de 0,619 en ruso PII).
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de pensamiento: es un modelo exclusivamente de etiquetado de tokens.
 
 ## Casos de uso
-- Redacción de PII en documentos y formularios: el modelo recorre el texto byte a byte, localiza spans como `person_name`, `email` o `ssn` y permite sustituirlos o eliminarlos antes de almacenar o compartir el documento.
-- Cumplimiento del RGPD en pipelines de datos: se puede integrar en procesos ETL para anonimizar campos personales antes de persistir los datos, con 34 tipos de entidad que cubren identificadores financieros, sanitarios y de contacto.
-- Saneado de logs y trazas: detecta `ipv4`, `ipv6`, `mac_address`, `http_cookie`, `api_key` y `password` en logs no estructurados, donde un enfoque por bytes evita depender de esquemas previos.
-- Anonimización de datasets para entrenamiento: aplicado sobre corpus propios o públicos, reduce la presencia de PII antes de publicar el dataset; la licencia CC-BY-4.0 permite uso comercial con atribución.
-- DLP en correos y tickets de soporte: identifica `phone_number`, `person_name`, `street_address` o `postcode` en conversaciones y formularios, y permite bloquear o marcar el contenido antes de que salga de la organización.
-- Etiquetado para auditoría humana: genera spans etiquetados que un revisor puede validar; la accuracy por tipo ayuda a priorizar los casos de mayor riesgo.
-- Integración en aplicaciones Rust: la crate `cynch-piitag` embebe el modelo y fija commit y sha256 en `weights.lock`, lo que facilita despliegues locales y verificables.
-- Prevención de fugas en salidas de LLM: se puede pasar la respuesta de un modelo generativo por piitag antes de devolverla al usuario para detectar PII que el LLM haya podido reproducir.
+
+- Sanitización de logs antes de enviarlos a un agregador o a un LLM: `cat app.log | piitag redact > app.redacted.log` elimina correos, IPs, identificadores y secretos manteniendo timestamps y ciudades, que son datos útiles de diagnóstico. El preset `identifiers` está pensado exactamente para este escenario.
+- Cumplimiento y auditoría de trazas en pipelines de observabilidad: el modo `--json` devuelve los offsets y tipos de cada hit, lo que permite generar informes de exposición de PII por línea sin alterar el texto original.
+- Redacción en tiempo real de flujos activos: con `tail -f app.log | piitag redact` el modelo procesa bloques de 64 KB en streaming y escribe cada línea en cuanto se detecta, adecuado para monitorización continua.
+- Anonimización de datasets de texto antes de compartirlos: el preset `all` redacta además fechas, lugares, organizaciones y demografía, que también pueden identificar a una persona en textos compartidos.
+- Protección de secretos en líneas de comandos y ficheros de configuración: el preset `secrets` y la detección de claves y contraseñas permiten limpiar historiales de shell o ficheros de entorno antes de adjuntarlos a un ticket.
+- Integración en un pipeline de CI/CD como paso previo a la publicación de artefactos: el binario estático de 7 MB sin dependencias se puede ejecutar en cualquier runner Linux x86_64/aarch64 o macOS arm64/x86_64, verificando su integridad con `SHA256SUMS`.
+- Procesamiento de datos en entornos aislados sin red: al llevar el modelo incrustado en el binario, no requiere descarga de pesos ni runtime, lo que encaja en entornos con restricciones de conectividad o de instalación de dependencias.
 
 ## Benchmarks y rendimiento
-Resultados en el split de test retenido. Un span se filtra si alguno de sus bytes queda sin redactar. La tabla compara piitag con un baseline lineal.
 
-| Modelo | Span leak rate | Fully missed | Byte precision | Byte recall | PR-AUC |
-|---|---|---|---|---|---|
-| piitag | 0.0102 | 0.0064 | 0.770 | 0.979 | 0.975 |
-| linear baseline | 0.0169 | 0.0131 | 0.547 | 0.977 | 0.944 |
+Resultados publicados en la model card (puntuaciones por tarea; mayor es mejor). La columna "release candidate, `all`" y "release candidate, `identifiers`" corresponden al modelo C2 publicado:
 
-Precisión por tipo de entidad en test:
+| Tarea | piitag narrow | piitag full | release candidate, `all` | release candidate, `identifiers` | Horizon small | Horizon base | OpenAI privacy-filter | OpenMed SuperClinical-Small | gravitee bert-small | candidato previo (anneal20-s1), `all` | candidato previo, `identifiers` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| TAB test (ECHR) | **0.899** | 0.714 | 0.740 | 0.890 | 0.700 | 0.804 | 0.544 | 0.554 | 0.607 | 0.725 | 0.898 |
+| RedactionBench | **0.748** | 0.601 | 0.627 | 0.747 | 0.351 | 0.306 | 0.186 | 0.200 | 0.120 | 0.611 | 0.727 |
+| Privacy-Bench (Tonic) | 0.845 | 0.777 | 0.793 | 0.804 | 0.846 | **0.870** | 0.865 | 0.844 | 0.812 | 0.813 | 0.839 |
+| Russian PII (redmadrobot) | 0.381 | 0.625 | 0.619 | 0.572 | **0.816** | 0.797 | 0.709 | 0.756 | 0.582 | 0.634 | 0.604 |
+| Parámetros | 2,1 M | 529 k | 528 k | 528 k | 141 M | 308 M | 1,4 B (50 M activos) | 14... (dato truncado en la información disponible) | no disponible | no disponible | no disponible |
 
-| Tipo | Spans de test | Accuracy |
-|---|---:|---:|
-| account_number | 16698 | 0.936 |
-| api_key | 4667 | 0.969 |
-| bank_routing_number | 8354 | 0.939 |
-| biometric_identifier | 11379 | 0.980 |
-| certificate_license_number | 3002 | 0.945 |
-| coordinate | 7677 | 0.992 |
-| credit_debit_card | 12936 | 0.983 |
-| customer_id | 20502 | 0.964 |
-| cvv | 4843 | 0.931 |
-| date_of_birth | 18079 | 0.995 |
-| device_identifier | 2507 | 0.913 |
-| email | 53930 | 0.997 |
-| employee_id | 8878 | 0.960 |
-| fax_number | 6442 | 0.868 |
-| health_plan_beneficiary_number | 10561 | 0.971 |
-| http_cookie | 5014 | 0.991 |
-| ipv4 | 6078 | 0.995 |
-| ipv6 | 3139 | 0.999 |
-| license_plate | 4083 | 0.966 |
-| mac_address | 4250 | 0.996 |
-| medical_record_number | 11098 | 0.970 |
-| national_id | 2848 | 0.925 |
-| password | 6986 | 0.962 |
-| person_name | 143624 | 0.979 |
-| phone_number | 23963 | 0.962 |
-| pin | 6456 | 0.891 |
-| postcode | 6280 | 0.930 |
-| ssn | 6062 | 0.948 |
-| street_address | 16875 | 0.978 |
-| swift_bic | 5559 | 0.987 |
-| tax_id | 1302 | 0.866 |
-| unique_id | 1777 | 0.784 |
-| user_name | 15800 | 0.861 |
-| vehicle_identifier | 4561 | 0.988 |
+Métricas agregadas reportadas por el autor:
+
+- Sobre las seis tareas de PIIMB: el modelo captura el 90,6 % de los caracteres de PII y redacta el 1,65 % de los caracteres que no son PII.
+- En la tarea `nemotron-pii` de PIIMB: la versión narrow enmascara el 99,4 % de los caracteres de identificador y el 1,2 % de los de contexto; la versión full enmascara el 99,3 % y el 92,3 % respectivamente.
+- Velocidad de `piitag redact` sobre 100 MB de logs sintéticos: 38 MB/s en un núcleo de rendimiento de M3 Pro y 172 MB/s en sus 5 núcleos; 15 MB/s en una vCPU de una VM EPYC-Rome y 48 MB/s en sus 4 vCPU. El modelo por sí solo es más rápido (la cifra exacta no se detalla en la información disponible).
+- Velocidad del modelo solo: 26–107 MB/s en un núcleo de CPU.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible. La arquitectura usa tablas hash, acumuladores int16 y un MLP int8, pero el autor no publica requisitos de memoria.
-- GPU recomendadas: no disponible. La model card no menciona GPU concretas.
-- Compatibilidad con GPU de consumo: no disponible. La inferencia descrita es entera y en Rust, compatible con CPU, pero no se confirma hardware mínimo ni si requiere GPU.
-- Opciones de despliegue: crate Rust `cynch-piitag`; se menciona una implementación de referencia en Python. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
-- Tamaño del repositorio: 0.0 GB en Hugging Face; el tamaño real del fichero `.piitag` no está disponible.
+
+- VRAM: no aplica; el modelo se ejecuta en CPU. El binario completo con el modelo incrustado ocupa unos 7 MB.
+- GPU recomendadas: no aplica; no se menciona soporte de GPU en la información disponible.
+- Cabe en cualquier CPU de consumo: Linux x86_64 y aarch64 (binario estático), macOS arm64 y x86_64. En Windows se ofrece un `.exe` (`piitag-<version>-x86_64-pc-windows-gnu.exe`) que debe verificarse contra `SHA256SUMS`.
+- Despliegue: binario `piitag` instalado con `install.sh` en `~/.local/bin` o `$PIITAG_INSTALL_DIR`; también se puede compilar o usar el fichero `piitag.piitag` del repo. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 38 MB/s por núcleo de rendimiento en M3 Pro (172 MB/s con 5 núcleos) y 15 MB/s por vCPU en EPYC-Rome (48 MB/s con 4 vCPU) sobre 100 MB de logs sintéticos, incluyendo reglas exactas, decodificación e I/O. El modelo solo alcanza 26–107 MB/s por núcleo.
+- Paralelismo: `--threads N`; por defecto un hilo por núcleo físico (núcleos de rendimiento en Apple silicon).
 
 ## Comparativa con modelos similares
-| Modelo | Span leak rate | Fully missed | Byte precision | Byte recall | PR-AUC | Licencia | Formato |
-|---|---|---|---|---|---|---|---|
-| piitag | 0.0102 | 0.0064 | 0.770 | 0.979 | 0.975 | CC-BY-4.0 | .piitag v3 |
-| linear baseline | 0.0169 | 0.0131 | 0.547 | 0.977 | 0.944 | no disponible | no disponible |
 
-No se dispone de comparativas con otros taggers de PII en la información proporcionada.
+| Modelo | Parámetros | Licencia | Disponibilidad | TAB test (ECHR) | RedactionBench | Privacy-Bench | Russian PII |
+|---|---|---|---|---|---|---|---|
+| piitag (C2, `identifiers`) | 528 k | CC BY-SA 4.0 | Hugging Face + binario | 0.890 | 0.747 | 0.804 | 0.572 |
+| piitag (C2, `all`) | 528 k | CC BY-SA 4.0 | Hugging Face + binario | 0.740 | 0.627 | 0.793 | 0.619 |
+| Horizon small | 141 M | no disponible | no disponible | 0.700 | 0.351 | 0.846 | 0.816 |
+| Horizon base | 308 M | no disponible | no disponible | 0.804 | 0.306 | 0.870 | 0.797 |
+| OpenAI privacy-filter | 1,4 B (50 M activos) | no disponible | no disponible | 0.544 | 0.186 | 0.865 | 0.709 |
+| OpenMed SuperClinical-Small | no disponible | no disponible | no disponible | 0.554 | 0.200 | 0.844 | 0.756 |
+| gravitee bert-small | no disponible | no disponible | no disponible | 0.607 | 0.120 | 0.812 | 0.582 |
+
+La comparativa muestra que piitag C2 obtiene las mejores puntuaciones en TAB test (ECHR) y RedactionBench con un modelo de 528 k parámetros, mientras que Horizon base y OpenAI privacy-filter lo superan ligeramente en Privacy-Bench (Tonic) y Horizon small/base lo superan en ruso PII. Las licencias y disponibilidad de los modelos comparados no están detalladas en la información disponible.
 
 ## Limitaciones y advertencias
-- No es un modelo generativo: no puede usarse para chat, generación de texto, razonamiento general, código, matemáticas, visión ni audio.
-- Precisión por byte de 0.770: aunque el recall es alto, hay falsos positivos que pueden requerir post-procesado o listas de permitidos.
-- Tasa de fuga de spans de 0.0102 y tasa de spans completamente omitidos de 0.0064: no garantiza redacción perfecta.
-- Contexto local limitado a 32 bytes a la izquierda y 32 a la derecha, con órdenes de contexto 1, 2 y 3; no captura dependencias de largo alcance.
-- Tipos con accuracy baja: `unique_id` 0.784, `user_name` 0.861, `tax_id` 0.866, `fax_number` 0.868, `pin` 0.891, `device_identifier` 0.913, `national_id` 0.925, `postcode` 0.930.
-- Idiomas soportados no disponibles. El dataset y el diccionario de nombres proceden de EE.UU., por lo que puede tener sesgo geográfico y lingüístico.
-- El umbral `threshold_q = -14935` se ajustó en validación para 0.980 de recall por byte; cambiar el umbral altera el equilibrio entre precisión y recall.
-- La licencia CC-BY-4.0 permite uso comercial con atribución; es necesario verificar el cumplimiento de atribución al dataset y al diccionario de nombres.
-- El modelo depende de un diccionario de 152167 nombres y apellidos de EE.UU., lo que puede limitar la detección de nombres de otras regiones.
+
+- No es una garantía de cumplimiento: el propio autor advierte que el modelo falla al detectar parte de la PII y marca como PII texto que no lo es; reduce el riesgo de fuga, pero no lo elimina. Hay que validar la salida sobre los datos propios antes de confiar en ella.
+- Riesgo de falsos positivos y falsos negativos: redacta el 1,65 % de los caracteres no PII y deja pasar parte de la PII (captura el 90,6 % de los caracteres de PII en PIIMB).
+- Cobertura lingüística desigual: es más fuerte en inglés; en ruso PII obtiene F1 0,619, por debajo de Horizon small (0,816) y Horizon base (0,797).
+- El modelo no genera texto ni razona: solo etiqueta tokens; cualquier tarea que requiera comprensión semántica o generación debe combinarse con otro modelo.
+- Restricciones de licencia: CC BY-SA 4.0 implica atribución y compartir-al-igual; las obras derivadas deben distribuirse bajo la misma licencia. Verificar compatibilidad antes de uso comercial propietario.
+- El modo `--mask hash` usa una clave aleatoria por ejecución, por lo que los tags no son comparables entre ejecuciones distintas.
+- Los offsets de `--json` están en bytes dentro de cada línea, no en caracteres; hay que tenerlo en cuenta con texto UTF-8 multibyte.
+- No se dispone de información sobre sesgos demográficos ni sobre el proceso de anotación del dataset `nvidia/Nemotron-PII`.
+- La longitud de contexto del modelo no está documentada; el procesamiento es por líneas y bloques de 64 KB, por lo que entidades que crucen límites de línea o de bloque podrían no detectarse.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/scottmas/piitag
 - Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/Nemotron-PII
-- Diccionario de nombres: `hadley/data-baby-names` (citado en la model card; no se proporciona URL completa)
-- Apellidos del Census 2000: `fivethirtyeight/data` (citado en la model card; no se proporciona URL completa)
-- Crate Rust: `cynch-piitag` (citado en la model card; no se proporciona URL completa)
+- Instalador del binario: https://huggingface.co/scottmas/piitag/resolve/main/install.sh
+- Fichero de verificación de integridad: `SHA256SUMS` en el repositorio de Hugging Face
+- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios de código ni demos adicionales.

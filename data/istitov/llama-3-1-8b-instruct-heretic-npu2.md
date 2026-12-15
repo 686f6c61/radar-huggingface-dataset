@@ -2,98 +2,93 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-heretic-NPU2 es una conversión comunitaria no oficial del modelo Llama-3.1-8B-Instruct de Meta, modificado previamente por p-e-w mediante la técnica Heretic (abliteration) para reducir sus rechazos, y empaquetado en formato Q4NX para su ejecución en las NPU AMD XDNA 2. El autor de esta conversión es el usuario de Hugging Face istitov, que no tiene relación con Meta, AMD ni el proyecto FastFlowLM. El modelo base subyacente es un transformer decoder-only de 8.000 millones de parámetros con una ventana de contexto nativa de 128.000 tokens en Llama 3.1, aunque en esta conversión se ha probado con 16.384 tokens.
+Llama-3.1-8B-Instruct-heretic-NPU2 es una conversión no oficial del modelo Heretic de p-e-w, que a su vez es un fine-tune "abliterated" (sin censura) de meta-llama/Llama-3.1-8B-Instruct. El repositorio, publicado por el usuario istitov, no entrena nada: se limita a cuantizar y reempaquetar los pesos en el formato Q4NX propietario de FastFlowLM para que puedan ejecutarse en las NPU AMD XDNA 2 (Ryzen AI 300 y posteriores). El modelo base es un transformer de 8.000 millones de parámetros con 128.000 tokens de contexto nativo en Llama 3.1, aunque esta conversión se ha probado con 16.384 tokens.
 
-La relevancia de este modelo es doble. Por un lado, permite ejecutar un modelo de 8B en la NPU integrada de los procesadores AMD Ryzen AI 300 (y posteriores) sin necesidad de GPU dedicada ni de servicios en la nube, usando el runtime FastFlowLM. Por otro, incorpora la modificación Heretic, que suprime parte de los rechazos del modelo original editando los pesos sin reentrenamiento, lo que lo hace útil para tareas legítimas en las que el modelo estándar declina en exceso (seguridad, medicina, derecho o ficción), a costa de eliminar también salvaguardas justificadas.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de lenguaje de 8B localmente en la NPU de un portátil Ryzen AI, sin GPU dedicada ni servicios en la nube. La modificación Heretic suprime (no elimina) los rechazos del modelo original, lo que amplía su utilidad en dominios como seguridad, medicina, derecho o ficción, pero también incrementa el riesgo de generar contenido dañino o falso. Es un artefacto de nicho, ligado a un runtime concreto (FastFlowLM) y a un hardware concreto, por lo que no es intercambiable con GGUF ni con safetensors estándar.
 
-El repositorio ocupa 5,7 GB y se distribuye bajo licencia Llama 3.1. No es un GGUF y no carga en Transformers, llama.cpp ni Ollama: solo funciona a través de FastFlowLM en NPUs XDNA 2. En la información disponible no se especifican los idiomas soportados ni se conservan cifras de benchmarks o de tasa de rechazos del build original.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), pesos modificados con abliteration (Heretic) y cuantizados a Q4NX |
-| Parametros totales | 8.000 millones (aproximado, segun Llama 3.1 8B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 16.384 tokens probados (valor por defecto del registro de FastFlowLM); contexto nativo de Llama 3.1: 128.000 tokens |
-| Tipos de cuantizacion | Q4NX (formato propietario de FastFlowLM para NPU); origen: GGUF BF16 de bartowski |
-| Idiomas soportados | No disponible |
-| Licencia | Llama 3.1 (Llama 3.1 Community License) |
-| Formato de pesos | Q4NX (no compatible con safetensors, GGUF ni otros formatos estandar) |
+| Arquitectura | Transformer (Llama 3.1, decoder-only) |
+| Parámetros totales | 8.000 millones (8B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16.384 tokens probados (contexto nativo de Llama 3.1: 128.000) |
+| Tipos de cuantización | Q4NX (formato propietario de FastFlowLM) |
+| Idiomas soportados | no disponible en la model card (el modelo base Llama 3.1 soporta oficialmente inglés, alemán, francés, italiano, portugués, hindi, español y tailandés) |
+| Licencia | llama3.1 (Llama 3.1 Community License) |
+| Formato de pesos | Q4NX (no es GGUF ni safetensors; no carga en Transformers, llama.cpp ni Ollama) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Llama 3.1 8B Instruct: un transformer decoder-only denso con atención por grupos (GQA), activación SwiGLU y normalización RMSNorm, entrenado originalmente por Meta sobre aproximadamente 15 billones de tokens y alineado con RLHF y DPO. Sobre esos pesos, p-e-w aplicó la técnica Heretic, que edita directamente los pesos para suprimir la dirección de rechazo sin reentrenamiento; esta conversión no entrena nada, solo cuantiza y reempaqueta el GGUF BF16 de bartowski en formato Q4NX.
+La arquitectura subyacente es la de Llama 3.1 8B Instruct: un transformer decoder-only con atención por grupos (GQA), normalización RMSNorm y activación SwiGLU. No hay innovaciones arquitectónicas propias en esta conversión. El proceso de "abliteration" de Heretic, obra de p-e-w, edita los pesos para suprimir la dirección de rechazo en el espacio de activaciones, sin reentrenamiento ni ajuste fino adicional. El repositorio de istitov únicamente cuantiza a Q4NX y reempaqueta los pesos para los kernels de FastFlowLM; no se ha entrenado nada.
 
-La innovación técnica de este repositorio no está en el modelo sino en el despliegue: el formato Q4NX y el runtime FastFlowLM permiten ejecutar el modelo en la NPU AMD XDNA 2 con kernels OpenFlowLM abiertos, algo que ningún otro runtime soporta para estos pesos. La conversión declara como base meta-llama/Llama-3.1-8B-Instruct con relación "finetune" porque el repositorio original de p-e-w ya no es público y el GGUF de bartowski no declara base propia; los pesos son un Llama 3.1 modificado, no una cuantización simple del modelo de Meta.
+Los datos de entrenamiento originales corresponden a Llama 3.1 Instruct (más de 15 billones de tokens según Meta, con RLHF y DPO), pero la model card de esta conversión no aporta cifras propias ni detalles sobre el dataset de la modificación Heretic. Tampoco se publican métricas de rechazo para este build concreto, ya que el repositorio original de p-e-w dejó de ser público. La cuantización Q4NX puede alterar tanto las capacidades como la tasa de rechazos en cualquier dirección.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato Instruct, con la plantilla y el tokenizador estándar de Llama 3.1 copiados sin cambios.
-- Razonamiento general y respuesta a instrucciones, heredados del modelo base de Meta.
-- Generación de código y matemáticas a nivel de un modelo de 8B, según las capacidades del Llama 3.1 original.
-- Reducción de rechazos: el modelo declina con menos frecuencia que el Instruct estándar, incluido en peticiones legítimas que el original confunde con dañinas.
-- Capacidades multilingües: no disponibles en la información proporcionada (el modelo base soporta varios idiomas, pero esta conversión no documenta ninguno).
-- Soporte de tool calling y function calling: no documentado en esta conversión; debe consultarse la model card de Meta para el modelo base.
-- Modo thinking, visión o audio: no disponibles.
-- Ejecución local en NPU AMD XDNA 2 mediante FastFlowLM, con controles de runtime propios.
+- Generación de texto conversacional en modo Instruct, con la plantilla de chat y el tokenizador estándar de Llama 3.1.
+- Razonamiento y respuesta a preguntas de propósito general, heredados del modelo base.
+- Generación de código y matemáticas básicas, según las capacidades de Llama 3.1 8B Instruct.
+- Soporte multilingüe limitado a los idiomas del modelo base (inglés, alemán, francés, italiano, portugués, hindi, español y tailandés según Meta; la model card de esta conversión no lo detalla).
+- Tool calling y function calling: no documentado en esta conversión; el modelo base Llama 3.1 Instruct sí los soporta.
+- Modo de razonamiento extendido (thinking): no disponible.
+- Capacidades de visión o audio: no disponibles.
+- Supresión parcial de rechazos: el modelo acepta solicitudes que el Llama 3.1 original declinaría, aunque los rechazos se reducen, no se eliminan.
 
 ## Casos de uso
 
-- Asistencia en ciberseguridad: análisis de vulnerabilidades, redacción de pruebas de penetración y explicación de exploits en entornos autorizados, donde el modelo estándar suele rechazar peticiones legítimas por su parecido con contenido dañino.
-- Documentación médica y legal: resumen de historiales, borradores de informes y consultas técnicas en dominios regulados en los que el Instruct original tiende a ser excesivamente cauteloso.
-- Escritura de ficción: narrativa con violencia, temas oscuros o diálogos crudos que otros modelos declinan escribir, gracias a la supresión de rechazos.
-- Asistente local en portátiles Ryzen AI: inferencia en la NPU sin GPU dedicada ni nube, adecuado para entornos con requisitos de privacidad o sin conectividad.
-- Prototipado de aplicaciones de chat en NPU: uso de `flm serve` para exponer el modelo como servicio compatible con clientes OpenAI y validar flujos conversacionales antes de pasar a producción.
-- Investigación sobre alineación y seguridad: estudio empírico de cómo la abliteration afecta al comportamiento de rechazo y a la calidad de las respuestas en un modelo de 8B.
-- Generación de contenido para pruebas de moderación: creación de material que alimente clasificadores de toxicidad y sistemas de filtrado.
+- Asistente local en portátil Ryzen AI: el modelo se ejecuta íntegramente en la NPU XDNA 2 mediante FastFlowLM, sin GPU ni conexión a la nube, lo que permite un asistente conversacional privado con hasta 16.384 tokens de contexto.
+- Análisis de seguridad y pentesting: al suprimir rechazos innecesarios, el modelo puede redactar explicaciones sobre vulnerabilidades, exploits educativos o análisis de malware que el Llama 3.1 original rechazaría por similitud con solicitudes dañinas.
+- Redacción de ficción con contenido sensible: guiones, novelas o diálogos que abordan violencia, temas médicos o situaciones legales sin las reticencias habituales del modelo base.
+- Consultas jurídicas o médicas de carácter informativo: el modelo responde a preguntas técnicas que el original podría declinar por precaución, siempre con una capa de moderación y aviso legal en producción.
+- Generación de código en entornos de desarrollo local: integrado en un IDE o pipeline mediante la API de FastFlowLM (`flm serve`), aprovechando el soporte de chat Instruct para autocompletado y explicación de código.
+- Prototipado de agentes conversacionales en hardware de borde: al ejecutarse en NPU con 11,3 tokens/s, es adecuado para demos y prototipos de agentes multi-turno en dispositivos sin GPU dedicada.
+- Investigación sobre alineación y seguridad: útil para estudiar el efecto de la abliteración en la tasa de rechazos y en la calidad de las respuestas, comparando con el Llama 3.1 Instruct original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las cifras de rechazos del build original no se conservan porque el repositorio de p-e-w ya no es público, y que la cuantización puede alterarlas en cualquier dirección. Los únicos datos de rendimiento documentados son de inferencia:
-
-| Metrica | Valor |
-|---|---|
-| Velocidad de decodificacion | ~11,3 tokens/s (modelo original en el mismo runtime: 12,0 tokens/s) |
-| Hardware de prueba | Ryzen AI 9 HX 370 |
-| Contexto probado | 16.384 tokens |
-| Runtime | FastFlowLM 1.0.12 (probado); 1.0.15 o superior recomendado |
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no sobreviven cifras de rechazos del repositorio original de p-e-w y que no hay métricas propias para este build. Los únicos datos de rendimiento son de inferencia: aproximadamente 11,3 tokens/s en decodificación (frente a 12,0 del modelo stock) en un Ryzen AI 9 HX 370, con 16.384 tokens de contexto probados.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA 2 obligatoria: procesadores Ryzen AI 300 series y posteriores. No funciona en GPU, CPU ni NPU de otras marcas.
-- VRAM: no aplica; el modelo se ejecuta en la NPU. El repositorio ocupa 5,7 GB en disco y el runtime reserva memoria del sistema para el modelo y el contexto.
-- GPU: no se usa ninguna; no hay soporte para A100, H100 ni RTX 4090.
-- Consumer: sí, en portátiles y equipos de sobremesa con Ryzen AI 300 o superior.
-- Despliegue: exclusivamente FastFlowLM 1.0.15 o superior (o versiones anteriores con la herramienta flm-add), en Linux; Windows no fue probado. No carga en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 11,3 tokens/s de decodificación en un Ryzen AI 9 HX 370, un 6 % por debajo del modelo original en el mismo runtime.
+- VRAM/RAM: el repositorio ocupa 5,7 GB; la descarga indicada en la model card es de 5,8 GB. Al ejecutarse en NPU, no consume VRAM de GPU.
+- Hardware obligatorio: NPU AMD XDNA 2, presente en procesadores Ryzen AI 300 y posteriores. No funciona en GPU NVIDIA, GPU AMD Radeon ni CPU.
+- GPU recomendadas: no aplica; el modelo no se ejecuta en GPU.
+- ¿Cabe en GPU de consumo? No, porque el formato Q4NX solo lo carga FastFlowLM sobre NPU XDNA 2.
+- Opciones de despliegue: FastFlowLM 1.0.15 o superior en Linux (probado en 1.0.12 y 1.0.15), con `flm run` o `flm serve`; para versiones antiguas o instalación registrada, la herramienta comunitaria `flm-add` 0.2.0. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 11,3 tokens/s en decodificación en un Ryzen AI 9 HX 370; no se publican datos de latencia de prefill.
+- Sistema operativo: Linux; Windows no fue probado según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
-|---|---|---|---|---|---|
-| Llama-3.1-8B-Instruct-heretic-NPU2 (este) | 8B | 16.384 probados | Q4NX / FastFlowLM en NPU XDNA 2 | Llama 3.1 | Sin rechazos parciales; solo NPU AMD |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128.000 | safetensors, GGUF / Transformers, vLLM, llama.cpp | Llama 3.1 | Modelo de referencia, con rechazos estándar |
-| p-e-w/Llama-3.1-8B-Instruct-heretic | 8B | 128.000 | safetensors, GGUF | Llama 3.1 | Fuente de la modificación; repositorio ya no público |
-| bartowski/Llama-3.1-8B-Instruct-heretic-GGUF | 8B | 128.000 | GGUF / llama.cpp, Ollama | Llama 3.1 | Conversión GGUF del mismo modelo Heretic, para CPU y GPU |
+| Modelo | Parámetros | Contexto | Formato | Hardware | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Llama-3.1-8B-Instruct-heretic-NPU2 (este) | 8B | 16.384 probados (128K nativo) | Q4NX | NPU AMD XDNA 2 | llama3.1 | Hugging Face, 613 descargas |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128.000 | safetensors, GGUF | GPU, CPU | llama3.1 | Hugging Face oficial |
+| p-e-w/Llama-3.1-8B-Instruct-heretic | 8B | 128.000 | no disponible (repo retirado) | GPU, CPU | llama3.1 | Repositorio ya no público |
+| bartowski/Llama-3.1-8B-Instruct-heretic-GGUF | 8B | 128.000 | GGUF | GPU, CPU | llama3.1 | Hugging Face (fuente de esta conversión) |
+
+La diferencia clave frente al resto es el formato y el hardware: este modelo solo corre en NPU XDNA 2 mediante FastFlowLM, mientras que las alternativas GGUF o safetensors se ejecutan en GPU o CPU con llama.cpp, Ollama o Transformers. En capacidades, la versión Heretic suprime rechazos respecto al Instruct original, pero no hay cifras públicas que cuantifiquen la diferencia.
 
 ## Limitaciones y advertencias
 
-- El modelo puede producir contenido dañino, ofensivo o falso que otros modelos declinan generar; el despliegue necesita su propia capa de seguridad y moderación.
-- Los rechazos están reducidos, no eliminados, y la abliteration no distingue un rechazo innecesario de uno justificado.
-- El efecto de la modificación sobre la calidad general y las capacidades del modelo es desconocido; no hay cifras publicadas.
-- La cuantización Q4NX puede alterar la tasa de rechazos respecto al build original, en cualquier dirección.
-- Solo funciona en NPU AMD XDNA 2 con FastFlowLM en Linux; no es portable a otros runtimes ni a Windows (no probado).
-- El contexto probado es de 16.384 tokens, muy por debajo del contexto nativo de 128.000 de Llama 3.1.
-- La licencia Llama 3.1 impone restricciones de uso comercial y la Acceptable Use Policy de Meta sigue aplicándose pese a la modificación de los pesos.
-- Es una conversión comunitaria no oficial, sin aval de Meta, AMD ni FastFlowLM, y sin garantías de mantenimiento.
-- No se documentan idiomas soportados ni sesgos específicos de esta conversión; deben asumirse los del modelo base.
+- Contenido dañino: el modelo puede producir material ofensivo, falso o peligroso que otros modelos declinan. La responsabilidad de uso y de la capa de moderación recae en el despliegue.
+- Rechazos reducidos, no eliminados: la abliteración no garantiza que el modelo acepte todas las solicitudes; la cuantización Q4NX puede alterar la tasa en cualquier dirección.
+- Efectos desconocidos en capacidades: no hay datos publicados sobre cómo la abliteración y la cuantización afectan al rendimiento en tareas estándar.
+- Licencia Llama 3.1: se aplica la Llama 3.1 Community License y la Acceptable Use Policy de Meta, que restringen usos comerciales a gran escala y prohíben determinados usos.
+- Compatibilidad muy restringida: solo funciona en NPU AMD XDNA 2 con FastFlowLM en Linux; no carga en Transformers, llama.cpp, Ollama ni TGI, y Windows no está probado.
+- Contexto reducido en la práctica: aunque Llama 3.1 soporta 128.000 tokens, esta conversión solo se ha probado con 16.384.
+- Idiomas: la model card no detalla los idiomas soportados; se heredan los del modelo base, con calidad desigual fuera del inglés.
+- Conversión no oficial: no está afiliada ni respaldada por Meta, p-e-w, bartowski, AMD ni el proyecto FastFlowLM; el repositorio original de p-e-w ya no es público, lo que dificulta la trazabilidad.
+- Sin benchmarks: no hay métricas publicadas de MMLU, HumanEval, GSM8K ni de tasa de rechazos para este build.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/istitov/Llama-3.1-8B-Instruct-heretic-NPU2
+- Hugging Face: https://huggingface.co/istitov/Llama-3.1-8B-Instruct-heretic-NPU2
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- FastFlowLM (runtime): https://github.com/ROCm/FastFlowLM
+- FastFlowLM: https://github.com/ROCm/FastFlowLM
 - Herramienta flm-add: https://pypi.org/project/flm-add/
 - Colección de conversiones Heretic para NPU2: https://huggingface.co/collections/istitov/fastflowlm-npu2-heretic-conversions-6af22b7bf264c137a0b92875
-- Licencia Llama 3.1: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct/blob/main/LICENSE
+- Conversión GGUF de bartowski (fuente): https://huggingface.co/bartowski/Llama-3.1-8B-Instruct-heretic-GGUF
+- Repositorio original de p-e-w (ya no público): https://huggingface.co/p-e-w/Llama-3.1-8B-Instruct-heretic

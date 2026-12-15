@@ -2,118 +2,111 @@
 
 ## Resumen
 
-RepViT M0.9 INT8 es una versión cuantizada a 8 bits del clasificador de imágenes RepViT-M0.9, desarrollado originalmente por el equipo de Timm/THU-MIG y adaptado aquí por el usuario anan19990108. El modelo clasifica recortes RGB de 224x224 píxeles en las 1.000 clases de ImageNet y se distribuye en tres formatos de despliegue (ONNX, TFLite y contexto QNN) orientados a inferencia en hardware Qualcomm Hexagon Tensor Processor (HTP).
+RepViT M0.9 INT8 es una versión cuantizada a 8 bits del clasificador de imágenes RepViT M0.9, publicado por el usuario anan19990108 sobre el checkpoint destilado `timm/repvit_m0_9.dist_450e_in1k`. El modelo clasifica recortes RGB de 224x224 píxeles en las 1.000 clases de ImageNet y se distribuye en tres formatos de despliegue: ONNX (5,46 MiB), TFLite (5,49 MiB) y un contexto nativo QNN para el acelerador HTP de Qualcomm (5,35 MiB).
 
-La relevancia de esta ficha no está en la arquitectura del modelo base, sino en el trabajo de cuantización: el autor aplica entrenamiento consciente de cuantización (QAT) con replay de activaciones, ecualización de canales, reparametrización de despliegue y promediado de checkpoints en código entero, logrando una pérdida de precisión inferior a 1 punto porcentual en Top-1 y Top-5 respecto al modelo FP32. El resultado son latencias p95 de 0,934 ms (TFLite) a 2,578 ms (nativo QNN) en placa Linux con QCS8550.
+La relevancia de esta ficha radica en que no es una cuantización genérica: el autor aplica reparametrización de despliegue, ecualización de canales, cabezas clasificadoras promediadas, corrección de sesgo solo en entrenamiento, QAT con repetición de activaciones y promediado de checkpoints en código entero. El resultado es un modelo W8A8 que ejecuta todas las operaciones neuronales en el HTP de un QCS8550 con pérdidas de precisión inferiores a 1 punto porcentual frente al modelo FP32 de referencia.
 
-El modelo es de propósito muy específico: clasificación de imágenes en el borde (edge), sin generación de texto, sin capacidades multimodales más allá de la visión y sin soporte conversacional. Su valor es la eficiencia medida en HTP con aritmética W8A8.
+Se trata de un modelo pequeño (en torno a 1 millón de parámetros en el backbone RepViT M0.9) orientado a inferencia en el borde, no a un modelo generativo. Su utilidad principal es el despliegue de clasificación de imágenes en dispositivos móviles y placas embebidas con aceleradores Qualcomm, manteniendo una precisión Top-1 cercana al 66 % en ImageNetV2 MatchedFrequency.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RepViT (Vision Transformer con bloques de cuello de botella reparametrizados), variante M0.9 |
-| Parametros totales | no disponible (el modelo base RepViT-M0.9 es de escala "0.9", sin cifra exacta en la información) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación de imágenes, entrada 224x224) |
-| Tipos de cuantizacion | INT8 (W8A8, pesos y activaciones de 8 bits, sesgos y acumuladores INT32) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | RepViT (RepVGG-style Vision Transformer híbrido CNN/Transformer) |
+| Parámetros totales | no disponible (checkpoint base RepViT M0.9, del orden de 1 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada 224x224 RGB) |
+| Tipos de cuantización | INT8 (W8A8: pesos y activaciones de 8 bits, sesgos y acumuladores INT32) |
+| Idiomas soportados | no disponible (clasificación de imágenes, sin componente lingüístico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX, TFLite, contexto QNN (context.bin); el modelo base original en safetensors |
-| Entrada | RGB 224x224, NCHW (ONNX/nativo) o NHWC con signo (TFLite); normalización media/std interna |
-| Salida | logits cuantizados para 1.000 clases ImageNet |
-| Tarea | image-classification |
+| Formato de pesos | ONNX, TFLite, QNN context (binario nativo para HTP) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es RepViT-M0.9, una variante de la familia RepViT que combina la estructura de bloques de RepVGG (reparametrización de convoluciones en inferencia) con el diseño de un Vision Transformer ligero. La versión destilada `dist_450e_in1k` fue entrenada por destilación sobre ImageNet-1k durante 450 épocas. La model card no detalla el número de tokens ni la composición del dataset más allá de ImageNet-1k.
+El modelo parte del checkpoint `timm/repvit_m0_9.dist_450e_in1k`, un RepViT M0.9 destilado durante 450 épocas sobre ImageNet-1k. RepViT combina bloques convolucionales con estructura de reparametrización tipo RepVGG y mecanismos de atención propios de Vision Transformer, lo que permite un coste computacional bajo manteniendo una precisión competitiva para su tamaño.
 
-El proceso de cuantización documentado incluye: reparametrización de despliegue, ecualización de canales, promediado de cabezas clasificadoras, corrección de sesgo solo en entrenamiento, QAT con replay de activaciones y promediado de checkpoints en código entero. La calibración usó 400 imágenes en la línea base PTQ de Qualcomm AI Hub, mientras que esta versión empleó datos adicionales de entrenamiento y selección. Las operaciones neuronales se ejecutan íntegramente en HTP con W8A8; el decodificado JPEG, recorte, empaquetado y ranking se ejecutan en CPU.
+Sobre ese checkpoint, el autor aplica un pipeline de cuantización que incluye reparametrización de despliegue, ecualización de canales, promediado de cabezas clasificadoras, corrección de sesgo solo en fase de entrenamiento, QAT (quantization-aware training) con repetición de activaciones y promediado de checkpoints en código entero. La calibración y selección usan datos adicionales respecto al baseline PTQ por defecto de Qualcomm AI Hub (que emplea 400 imágenes de calibración). El resultado son tres artefactos INT8 con contrato de tensores documentado en `config.json`: entrada RGB en NCHW para ONNX/nativo o NHWC con signo para TFLite, normalización media/desviación interna y salida de logits cuantizados.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases de ImageNet a partir de recortes RGB de 224x224.
-- Inferencia cuantizada INT8 con aritmética W8A8 en HTP de Qualcomm.
-- Tres formatos de despliegue: ONNX (ONNX Runtime CPU y QNN EP), TFLite (LiteRT CPU y delegado QNN) y contexto QNN nativo.
-- Top-5 estable con ranking determinista en los ejemplos incluidos.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No soporta generación de texto, código, matemáticas ni audio.
-- Capacidades multilingües: no aplica (no procesa lenguaje).
+- Clasificación de imágenes en 1.000 clases de ImageNet sobre recortes RGB de 224x224 píxeles.
+- Inferencia W8A8 completamente en HTP de Qualcomm (operaciones neuronales en el DSP, decodificación JPEG, recorte, empaquetado y ranking en CPU).
+- Tres formatos de despliegue intercambiables: ONNX Runtime (CPU y QNN EP), LiteRT/TFLite (CPU y delegado QNN) y contexto nativo QNN para QCS8550.
+- Salida de logits cuantizados con utilidades de ejemplo para resizing, recorte centrado y ranking top-5 estable.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un clasificador de imágenes.
 
 ## Casos de uso
 
-- Clasificación de imágenes en dispositivos móviles y embebidos: el modelo cabe en el HTP de un QCS8550 y ejecuta inferencias en menos de 3 ms p95 en formato nativo, lo que permite clasificación en tiempo real en cámaras o wearables.
-- Preprocesado en pipelines de visión por computador: usar la etiqueta Top-5 como señal previa para módulos de detección o segmentación, reduciendo el espacio de búsqueda antes de etapas más costosas.
-- Moderación de contenido visual en el borde: clasificación rápida de recortes para filtrar categorías ImageNet antes de enviar imágenes a un servidor, reduciendo ancho de banda y latencia.
-- Indexado y etiquetado automático de fototecas: generar etiquetas Top-1/Top-5 para grandes volúmenes de imágenes con un coste energético bajo gracias a la aritmética INT8 en HTP.
-- Control de calidad industrial: clasificación de piezas o productos en líneas de fabricación con latencias sub-3 ms, adecuado para inspección en tiempo real.
-- Despliegue en robótica de bajo consumo: percepción visual básica en plataformas con SoC Qualcomm, donde el contexto QNN precompilado evita el coste de compilación en el dispositivo.
-- Benchmark de cuantización: servir como referencia reproducible para comparar pipelines QAT frente a PTQ por defecto en HTP, dado que la model card publica métricas y hashes de medición.
+- Clasificación de imágenes en dispositivos móviles con SoC Qualcomm: el contexto QNN de 5,35 MiB se ejecuta íntegramente en el HTP de un QCS8550 con latencia p95 de 2,578 ms por imagen (decodificación JPEG incluida), lo que lo hace adecuado para apps de cámara o galería que necesitan etiquetado instantáneo sin salir del dispositivo.
+- Moderación de contenido en el borde: al clasificar en 1.000 clases de ImageNet con un modelo de ~5 MiB, se puede integrar en pipelines de filtrado previo en cámaras IP o dispositivos IoT antes de enviar imágenes a la nube.
+- Indexación y búsqueda visual en aplicaciones de fototeca: los logits de las 1.000 clases sirven como características de alto nivel para agrupar o filtrar imágenes localmente sin coste de red.
+- Automatización industrial con visión: en placas Linux aarch64 con acelerador Qualcomm, el modelo ONNX o TFLite con delegado QNN permite inspección de piezas o clasificación de productos con latencias sub-2 ms en CPU/HTP.
+- Prototipado de pipelines de visión en Python: los ejemplos `examples/infer.py` para ONNX y TFLite sobre CPU permiten validar el contrato de tensores y el ranking top-5 en un portátil Linux antes de portar a hardware objetivo.
+- Benchmarking de cuantización: el paquete incluye `evaluation/results.json` con métricas, hashes y detalles de medición, útil como referencia reproducible para comparar técnicas de QAT frente a PTQ por defecto en modelos RepViT.
 
 ## Benchmarks y rendimiento
 
-Precisión en ImageNetV2 (comparación FP32 frente a INT8, mismo recorte bilineal de 224 píxeles):
+Resultados de precisión medidos por el autor sobre ImageNetV2 (mismo recorte bilineal de 224 píxeles que FP32):
 
-| Split de ImageNetV2 | Imágenes | FP32 Top-1 / Top-5 | INT8 Top-1 / Top-5 |
+| Split ImageNetV2 | Imágenes | FP32 Top-1 / Top-5 | INT8 Top-1 / Top-5 |
 |---|---:|---|---|
-| mf | 10.000 | 67,18% / 87,27% | 66,43% / 86,80% |
-| Threshold0.7, disjunto | 3.902 | 75,47% / 93,75% | 74,83% / 93,77% |
-| TopImages, confirmación | 3.869 | 84,23% / 97,47% | 83,28% / 97,21% |
+| mf (MatchedFrequency) | 10.000 | 67,18 % / 87,27 % | 66,43 % / 86,80 % |
+| Threshold0.7, disjoint | 3.902 | 75,47 % / 93,75 % | 74,83 % / 93,77 % |
+| TopImages, confirmation | 3.869 | 84,23 % / 97,47 % | 83,28 % / 97,21 % |
 
-Cada split cumple el límite de pérdida de 1 punto porcentual en Top-1 y Top-5. No se midió la validación completa de ImageNet-1k.
+Todos los splits cumplen el límite de pérdida de 1 punto porcentual en Top-1 y Top-5. La validación completa de ImageNet-1k no se midió.
 
-Latencia p95 en placa Linux (QCS8550, núcleo CPU 7, 500 JPEGs por ejecución, 10 calentamientos, orden ABBABAAB; incluye decodificado JPEG en memoria hasta Top-5, excluye E/S de fichero e inicialización):
+Latencia p95 en Linux (mediana de cuatro p95 por brazo, 500 JPEG por ejecución, 10 warmups, orden ABBABAAB; incluye decodificación JPEG en memoria hasta top-5, excluye E/S de fichero e inicialización):
 
-| Runtime Linux | Default p95 (ms) | Este modelo p95 (ms) | Reducción |
+| Runtime Linux | Baseline PTQ por defecto p95 (ms) | Este modelo p95 (ms) | Reducción |
 |---|---:|---:|---:|
-| onnx | 1,604 | 1,312 | 18,2% |
-| tflite | 1,153 | 0,934 | 19,0% |
-| nativo | 3,110 | 2,578 | 17,1% |
+| onnx | 1,604 | 1,312 | 18,2 % |
+| tflite | 1,153 | 0,934 | 19,0 % |
+| native (QNN HTP) | 3,110 | 2,578 | 17,1 % |
 
-En el conjunto diagnóstico de 500 imágenes, este modelo obtuvo 71,2% / 93,4% Top-1/Top-5, frente al 42,8% / 69,6% (ONNX/nativo) y 42,2% / 70,2% (TFLite) de la referencia PTQ por defecto. El autor advierte que la comparación de latencia usa presupuestos de calibración y entrenamiento desiguales.
+En el conjunto diagnóstico de 500 imágenes, este modelo obtiene 71,2 % / 93,4 % frente a 42,8 % / 69,6 % (ONNX/nativo) y 42,2 % / 70,2 % (TFLite) del baseline PTQ por defecto. El autor advierte que la comparación usa presupuestos de calibración y entrenamiento desiguales.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está pensado para inferencia en CPU y en HTP de Qualcomm, no en GPU convencional.
-- GPU recomendadas: no disponibles; el despliegue documentado es en QCS8550 HTP (Linux aarch64) y en CPU con ONNX Runtime 1.26.0 o LiteRT 2.1.2.
-- Cabe en hardware de borde: sí, en SoC Qualcomm con HTP; también en CPU de escritorio mediante ONNX Runtime o TFLite.
-- Opciones de despliegue: ONNX Runtime (CPU y QNN EP), LiteRT/TFLite (CPU y delegado QNN), QNN nativo con qnn-net-run y QAIRT 2.47.0.
-- Latencia estimada: 0,934 ms p95 (TFLite) a 2,578 ms p95 (nativo) en QCS8550 con las condiciones de medición descritas.
-- Dependencias del SDK: RUNTIME_DIR debe contener qnn-net-run, lib/libQnnHtp.so y las librerías de runtime/DSP correspondientes; estos componentes del SDK no se incluyen en el repositorio.
-- Versión de contexto QNN: exclusivamente QAIRT 2.47.0.260601114230 en QCS8550 HTP Linux aarch64.
+- VRAM/almacenamiento: el modelo pesa entre 5,35 y 5,49 MiB según formato, por lo que cabe en cualquier dispositivo con unos pocos MiB de memoria libre.
+- GPU/acelerador recomendado: Qualcomm QCS8550 con HTP (contexto QNN nativo, QAIRT 2.47.0.260601114230). Para ONNX y TFLite se ha probado en CPU Linux y con el EP/delegado QNN de QAIRT 2.47.0.
+- Cabe en hardware de consumo: sí, en cualquier móvil o placa con Qualcomm Snapdragon reciente; también en CPU de portátil Linux para los ejemplos ONNX/TFLite.
+- Opciones de despliegue: ONNX Runtime 1.26.0 (CPU y QNN EP 1.24.4), LiteRT 2.1.2, TFLite C 2.11.1 con delegado QNN, y `qnn-net-run` con `libQnnHtp.so` para el contexto nativo.
+- Latencia estimada: p95 de 0,934 ms (TFLite), 1,312 ms (ONNX) y 2,578 ms (nativo QNN) por imagen de 224x224 en el hardware medido, incluyendo decodificación JPEG.
+- Requisitos de entorno: Python 3.12 en host Linux para los ejemplos; para inferencia nativa, `RUNTIME_DIR` debe contener `qnn-net-run`, `lib/libQnnHtp.so` y las librerías de runtime/DSP del SDK, que no se incluyen en el paquete.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Entrada | Formato | Licencia | Notas |
+| Modelo | Parámetros | Entrada | Precisión ImageNet | Licencia | Formatos |
 |---|---|---|---|---|---|
-| RepViT M0.9 INT8 (este) | escala 0.9, no disponible exacto | 224x224 | ONNX, TFLite, QNN | Apache-2.0 | Cuantizado W8A8, métricas medidas en QCS8550 |
-| timm/repvit_m0_9.dist_450e_in1k | escala 0.9, no disponible exacto | 224x224 | safetensors | Apache-2.0 | Modelo base FP32 de referencia |
-| Baseline PTQ por defecto (Qualcomm AI Hub, reconstruido por el autor) | mismo checkpoint | 224x224 | ONNX, TFLite | no disponible | Referencia PTQ con 400 imágenes de calibración; precisión inferior según el autor |
+| RepViT M0.9 INT8 (este) | ~1 M (no disponible exacto) | 224x224 | 66,43 % Top-1 en ImageNetV2 mf (INT8) | Apache-2.0 | ONNX, TFLite, QNN |
+| RepViT M0.9 FP32 (`timm/repvit_m0_9.dist_450e_in1k`) | ~1 M | 224x224 | 67,18 % Top-1 en ImageNetV2 mf (FP32) | Apache-2.0 | safetensors |
+| Baseline PTQ por defecto de Qualcomm AI Hub (M0.9) | ~1 M | 224x224 | 42,8 % / 69,6 % en conjunto diagnóstico de 500 imágenes | no disponible | ONNX, TFLite, QNN |
 
-No se dispone de comparación con otras familias (MobileNetV3, EfficientNet-Lite) en la información proporcionada.
+No se dispone de datos comparativos frente a otros clasificadores móviles (MobileNetV3, EfficientNet-Lite, MobileViT) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo clasifica en las 1.000 clases de ImageNet; no generaliza a categorías fuera de ese vocabulario.
-- No se midió la validación completa de ImageNet-1k; las métricas provienen de subconjuntos de ImageNetV2 con posible solapamiento de preentrenamiento desconocido.
-- La comparación de precisión frente a la línea base PTQ usa presupuestos de calibración y entrenamiento desiguales, por lo que no es una comparación controlada.
-- El contexto QNN está ligado a una versión concreta de QAIRT (2.47.0.260601114230) y al SoC QCS8550; no es portable a otros chips o versiones de SDK sin recompilación.
-- El repositorio no incluye los componentes del SDK de Qualcomm (qnn-net-run, libQnnHtp.so, librerías DSP), necesarios para el despliegue nativo.
-- No soporta texto, agentes, tool calling ni razonamiento; no debe evaluarse como modelo de lenguaje.
-- Licencia Apache-2.0 permite uso comercial, pero las etiquetas WordNet tienen su propia licencia recogida en THIRD_PARTY_LICENSES.txt.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
-- El modelo se creó y actualizó el 2026-12-10 según los metadatos, con un tamaño de repositorio de 0,0 GB reportado (posiblemente impreciso).
+- La validación completa de ImageNet-1k no se ha medido; las cifras proceden de subconjuntos de ImageNetV2 con posible solapamiento desconocido con el pretraining.
+- El conjunto diagnóstico de 500 imágenes muestra una caída grande del baseline PTQ por defecto, pero la comparación no es equitativa en presupuesto de calibración/entrenamiento.
+- El contexto QNN nativo está probado exclusivamente en QCS8550 HTP con QAIRT 2.47.0.260601114230 sobre Linux aarch64; otras versiones de SDK o hardware pueden no ser compatibles.
+- El paquete no incluye las librerías del SDK de Qualcomm (`qnn-net-run`, `libQnnHtp.so`, runtime/DSP); el usuario debe aportarlas.
+- Al ser un clasificador de 1.000 clases de ImageNet, hereda los sesgos y limitaciones de etiquetas de WordNet (licencia de etiquetas incluida en `THIRD_PARTY_LICENSES.txt`).
+- No apto para tareas fuera de clasificación de imágenes: no genera texto, no razona, no soporta tool calling ni agentes.
+- La licencia Apache-2.0 permite uso comercial, pero se debe respetar la atribución (`NOTICE`) y las licencias de terceros.
+- El repositorio tiene un tamaño reportado de 0,0 GB y muy pocas descargas (18) y likes (0); no hay evidencia de adopción en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anan19990108/repvit-m0-9-int8
-- Modelo base: https://huggingface.co/timm/repvit_m0_9.dist_450e_in1k
-- Model card del modelo base (pin): https://huggingface.co/timm/repvit_m0_9.dist_450e_in1k/blob/c073717dd84b5af671dd51b187b99ac55b2af4f0/README.md
-- Pesos originales: https://huggingface.co/timm/repvit_m0_9.dist_450e_in1k/resolve/c073717dd84b5af671dd51b187b99ac55b2af4f0/model.safetensors
-- Contrato de tensores: config.json (en el repositorio)
-- Etiquetas: assets/labels.json (en el repositorio)
-- Métricas y hashes: evaluation/results.json (en el repositorio)
-- Checksums: SHA256SUMS (en el repositorio)
-- Licencia: LICENSE (en el repositorio)
-- Atribución: NOTICE (en el repositorio)
-- Licencias de terceros: THIRD_PARTY_LICENSES.txt (en el repositorio)
+- Repositorio de descargas (ONNX/TFLite/QNN): https://huggingface.co/anan19990108/repvit-m0-9-int8-onnx-tflite-qnn
+- Modelo base en timm: https://huggingface.co/timm/repvit_m0_9.dist_450e_in1k
+- Model card del modelo base (commit fijado): https://huggingface.co/timm/repvit_m0_9.dist_450e_in1k/blob/c073717dd84b5af671dd51b187b99ac55b2af4f0/README.md
+- Pesos originales FP32: https://huggingface.co/timm/repvit_m0_9.dist_450e_in1k/resolve/c073717dd84b5af671dd51b187b99ac55b2af4f0/model.safetensors
+- Contrato de tensores: https://huggingface.co/anan19990108/repvit-m0-9-int8-onnx-tflite-qnn/blob/main/config.json
+- Etiquetas: https://huggingface.co/anan19990108/repvit-m0-9-int8-onnx-tflite-qnn/blob/main/assets/labels.json
+- Métricas y mediciones: https://huggingface.co/anan19990108/repvit-m0-9-int8-onnx-tflite-qnn/blob/main/evaluation/results.json
+- Licencia: https://huggingface.co/anan19990108/repvit-m0-9-int8-onnx-tflite-qnn/blob/main/LICENSE
+- Atribución: https://huggingface.co/anan19990108/repvit-m0-9-int8-onnx-tflite-qnn/blob/main/NOTICE
+- Licencias de terceros: https://huggingface.co/anan19990108/repvit-m0-9-int8-onnx-tflite-qnn/blob/main/THIRD_PARTY_LICENSES.txt
+- Checksums: https://huggingface.co/anan19990108/repvit-m0-9-int8-onnx-tflite-qnn/blob/main/SHA256SUMS

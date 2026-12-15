@@ -2,109 +2,97 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo ornith-ai/Ornith-1.5-35B-A3B, publicada por Xylolabs. El modelo base es un transformer de mezcla de expertos (MoE) desarrollado por Ornith AI, con 34.660.608.768 parámetros totales (unos 34,7 mil millones) de los que se activan aproximadamente 3 mil millones por token. Está pensado para ejecutarse en Apple Silicon mediante la librería mlx-lm, y esta versión concreta reduce el peso a 28,2 GB frente a los 36,8 GB de la variante de 8 bits.
+Ornith-1.5-35B-A3B-MLX-6bit es una cuantizacion en 6 bits del modelo de mezcla de expertos (MoE) Ornith-1.5-35B-A3B, publicada por Xylolabs en formato MLX para su uso con la libreria `mlx-lm` en hardware Apple Silicon. El modelo base, desarrollado por ornith-ai, es un MoE de ~35B parametros totales que activa aproximadamente ~3B parametros por token, construido sobre Qwen3.5 (Apache-2.0) y orientado a tareas de codigo y agentes.
 
-El modelo base pertenece a la familia Ornith-1.5, construida sobre Qwen3.5 y Gemma4 con preentrenamiento continuado, mid-training y post-entrenamiento adicionales. Según la model card del autor original, Ornith-1.5 amplía el bucle de auto-mejora de Ornith-1.0 optimizando conjuntamente la generación de tareas, la construcción de scaffolds y los rollouts de soluciones mediante aprendizaje por refuerzo. La arquitectura combina atención lineal (linear_attn) con atención estándar y capas MoE con expertos compartidos.
+La relevancia de esta ficha radica en que Ofrece una alternativa cuantizada de bajo coste computacional: con 28.169 GB de pesos en 6 bits, mantiene una fidelidad alta respecto al BF16 original (KL de 0.026 en WikiText-2, 92.89% de acuerdo top-1) y permite ejecutar un modelo de 35B en equipos con memoria unificada de Apple Silicon. La licencia MIT facilita su adopcion en entornos comerciales.
 
-La relevancia de esta ficha concreta es práctica: es una cuantización lista para usar en Mac con un equilibrio entre tamaño (28,2 GB) y fidelidad respecto al BF16 de referencia. El autor reporta una divergencia KL de 0,026272 en WikiText-2, con una tasa de acuerdo top-1 del 92,89%, y un 7/7 en una prueba de chat codiciosa. La licencia es MIT, lo que facilita su uso comercial sin las restricciones habituales de otros modelos.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (linear_attn + self_attn), tipo qwen3_5_moe |
-| Parámetros totales | 34.660.608.768 (~34,7B) |
-| Parámetros activos | ~3B por token (A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 6 bits affine (group size 64) en la mayoría de capas; 8 bits en compuertas; BF16/F32 en Conv1d, A_log, dt_bias y RMSNorms |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (modelo base Apache-2.0 heredado de Qwen3.5) |
-| Formato de pesos | safetensors en formato MLX (librería mlx) |
-| Tamaño del repo | 28,2 GB |
-| Modelo base | ornith-ai/Ornith-1.5-35B-A3B (commit 10fbf86fed7e) |
-| Método de cuantización | Full-Hessian Block-OBS + Intra-Block GPTQ, 2 pasadas |
-| Fecha de publicación | 2026-12-12 |
+| Arquitectura | Transformer MoE (qwen3_5_moe), con lineas de atencion lineal y expertos compartidos |
+| Parametros totales | ~35B (segun el nombre del modelo; recuento no verificado) |
+| Parametros activos | ~3B por token (segun el nombre del modelo; no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 6-bit affine (gs=64) con OBS en dos pasadas; 8-bit affine en gate y shared_expert_gate; BF16/F32 lossless en Conv1d, A_log, dt_bias y RMSNorms |
+| Idiomas soportados | No disponible |
+| Licencia | MIT (base sobre Qwen3.5, Apache-2.0) |
+| Formato de pesos | safetensors en formato MLX (repo de 28.2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer de mezcla de expertos con dos tipos de atención por capa: capas de atención lineal (linear_attn, con proyecciones in_proj_qkv, in_proj_z, in_proj_a, in_proj_b y out_proj) y capas de self-attention estándar (q_proj, k_proj, v_proj, o_proj). El bloque MoE incluye expertos enrutados (switch_mlp) y un experto compartido (shared_expert), además de compuertas gate y shared_expert_gate. Esta combinación híbrida reduce el coste computacional de la atención en contextos largos sin renunciar a la expresividad de la atención completa en determinadas capas.
+El modelo base Ornith-1.5-35B-A3B es un MoE con atencion lineal y atencion estandar combinadas (`linear_attn` y `self_attn`), expertos enrutados (`switch_mlp`) y expertos compartidos (`shared_expert`). Segun la model card del modelo base, Ornith-1.5 extiende Ornith-1.0 (desarrollado sobre Qwen3.5 y Gemma4 con pretraining continuado, mid-training y post-training) mediante un bucle de auto-mejora end-to-end que genera tareas de entrenamiento, descubre estrategias de resolucion y optimiza la politica con reinforcement learning. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
-El entrenamiento del modelo base, según la model card original, parte de Qwen3.5 y Gemma4 con preentrenamiento continuado, mid-training y post-entrenamiento. La innovación principal de Ornith-1.5 es un bucle de auto-mejora que genera nuevas tareas de entrenamiento, descubre estrategias de resolución y mejora la política mediante aprendizaje por refuerzo, en lugar de depender de un conjunto fijo de tareas curadas manualmente. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset. La cuantización de esta ficha aplica OBS de Hessiana completa en dos pasadas con reconstrucción por bloques, y mantiene en BF16/F32 las capas sensibles (normalizaciones, parámetros de convolución y sesgos de la atención lineal).
+La cuantizacion de Xylolabs emplea un mapa de precision por grupos de capas: los expertos MoE, las proyecciones de atencion y el `lm_head` se cuantizan a 6 bits con OBS en dos pasadas, mientras que las puertas (`gate`, `shared_expert_gate`) se mantienen en 8 bits y las capas sensibles (Conv1d, A_log, dt_bias, RMSNorms) en BF16 o F32 sin perdida. El repo ocupa 28.2 GB.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno.
-- Generación y comprensión de código, con especial énfasis en tareas de coding agéntico según los benchmarks del autor.
-- Razonamiento matemático y resolución de problemas en varios pasos.
-- Soporte de tool calling y function calling (capacidad heredada del modelo base Qwen3.5, aunque no se detalla explícitamente en la información disponible).
-- Capacidades agénticas: el modelo base está entrenado con un bucle de RL orientado a scaffolds y rollouts, lo que sugiere buen desempeño en tareas de agente multi-paso.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de visión ni audio en esta ficha.
+- Generacion de texto, razonamiento, codigo y matematicas (segun el perfil del modelo base orientado a codigo y agentes).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada, aunque el modelo base se presenta como orientado a tareas agenticas.
+- Razonamiento multi-paso y uso en agentes: el modelo base se evalua especificamente en benchmarks de codigo agentico.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de código en local para desarrolladores con Mac: el modelo cabe en 28,2 GB y puede ejecutarse con mlx-lm en equipos Apple Silicon con memoria unificada de 32 GB o más, permitiendo autocompletado, refactorización y explicación de código sin conexión.
-- Agentes de coding autónomos: gracias a su entrenamiento orientado a scaffolds y rollouts, puede integrarse en pipelines que resuelven issues de repositorios, ejecutan tests y proponen parches en varios pasos.
-- Atención al cliente automatizada: el formato conversacional y la ventana de contexto (no especificada) permiten gestionar diálogos multi-turno; su tamaño moderado facilita el despliegue en servidores con una sola GPU.
-- Generación de documentación técnica: puede redactar y resumir documentación a partir de código fuente y comentarios, con la ventaja de ejecutarse en local y mantener los datos dentro de la infraestructura propia.
-- Prototipado rápido de aplicaciones de IA en Apple Silicon: la cuantización MLX de 6 bits ofrece un equilibrio entre calidad (92,89% de acuerdo top-1 en WikiText-2) y uso de memoria, adecuado para iterar en un portátil Mac.
-- Investigación en quantización: sirve como referencia para estudiar el impacto de distintas precisiones (4, 6 y 8 bits) sobre la fidelidad del modelo, ya que el autor publica métricas KL comparativas entre las tres variantes.
-- Evaluación de modelos MoE de tamaño medio: útil para comparar el rendimiento de un MoE de ~3B activos frente a modelos densos de ~30B en tareas de razonamiento y código.
+- Generacion de codigo en produccion: el modelo base rinde por encima de Qwen3.6-35B-A3B en benchmarks de codigo y agentes, por lo que puede integrarse en pipelines de CI/CD para revision, generacion de tests o refactorizacion asistida.
+- Agentes de codigo autonomos: su naturaleza MoE con ~3B parametros activos reduce el coste por token, lo que lo hace adecuado para bucles agenticos de varios pasos donde la latencia y el coste importan.
+- Asistente de desarrollo en local con Apple Silicon: al estar en formato MLX 6-bit, puede ejecutarse en un Mac con memoria unificada suficiente mediante `mlx-lm`, sin depender de la nube.
+- Prototipado rapido de aplicaciones conversacionales: el formato 6-bit mantiene un acuerdo top-1 del 92.89% en WikiText-2 y 95.30% en chat respecto a BF16, suficiente para desarrollo y pruebas.
+- Evaluacion de cuantizaciones y benchmarking de hardware: el repo incluye comparativas entre 4-bit, 6-bit y 8-bit con metricas KL y top-1, util para decidir el equilibrio precision/memoria en despliegues.
+- Investigacion en auto-mejora de modelos: el modelo base forma parte de una familia disenada con un bucle de auto-mejora end-to-end, relevante para experimentos de RL y generacion de tareas.
 
 ## Benchmarks y rendimiento
 
-La model card de esta cuantización reporta métricas de fidelidad respecto al BF16 de referencia (PyTorch en GPU) y una prueba de chat codiciosa. No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta variante cuantizada.
+Datos de fidelidad de la cuantizacion 6-bit frente a BF16 (medidos en NVIDIA H200 con `mlx-lm`):
 
-| Métrica | MLX 6-bit | MLX 8-bit | MLX 4-bit |
+| Metrica | MLX 6-bit | MLX 8-bit | MLX 4-bit |
 |---|---:|---:|---:|
-| Tamaño (GB) | 28,169 | 36,828 | 21,393 |
-| WikiText-2 KL | 0,026272 | 0,022047 | 0,045724 |
-| WikiText-2 top-1 | 92,89% | 93,62% | 90,73% |
-| Chat KL | 0,018060 | 0,013537 | 0,035178 |
-| Chat top-1 | 95,30% | 95,94% | 93,41% |
-| Held-out KL | 0,020137 | 0,016231 | 0,043632 |
-| Held-out top-1 | 93,98% | 94,55% | 91,73% |
-| Prueba de respuestas (7 preguntas) | 7/7 | 7/7 | 7/7 |
+| Tamano (GB) | 28.169 | 36.828 | 21.393 |
+| WikiText-2 KL | 0.026272 | 0.022047 | 0.045724 |
+| WikiText-2 top-1 | 92.89% | 93.62% | 90.73% |
+| Chat KL | 0.018060 | 0.013537 | 0.035178 |
+| Chat top-1 | 95.30% | 95.94% | 93.41% |
+| Held-out KL | 0.020137 | 0.016231 | 0.043632 |
+| Held-out top-1 | 93.98% | 94.55% | 91.73% |
+| Answer check | 7/7 | 7/7 | 7/7 |
 
-El modelo base, según la model card original, supera a Qwen3.6-35B-A3B en todos los benchmarks de coding y agentic, y a modelos densos como Gemma 4-31B y Muse Glimmer-30B en coding agéntico, aunque no se detallan las cifras concretas en la información disponible.
+La model card del modelo base menciona que Ornith-1.5-35B-A3B supera a Qwen3.6-35B-A3B en benchmarks de codigo y agentes, y a Gemma-4-31B y Muse-Glimmer-30B en codigo agentico, pero no se incluyen cifras numericas concretas de esos benchmarks en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 28,2 GB solo para los pesos; se recomienda al menos 32 GB de memoria unificada en Apple Silicon para dejar margen al contexto y a los estados intermedios.
-- GPU recomendadas: Apple Silicon (series M1 Pro/Max/Ultra, M2 Pro/Max/Ultra, M3 Pro/Max/Ultra, M4 Pro/Max) con 32 GB o más de memoria unificada. No es compatible de forma nativa con CUDA sin conversión previa.
-- Cabe en GPU de consumo: sí, en equipos Apple con memoria unificada suficiente; no está pensado para GPUs NVIDIA de consumo en su formato MLX actual.
-- Opciones de despliegue: mlx-lm (comando mlx_lm.generate), así como herramientas del ecosistema MLX que carguen safetensors cuantizados.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria estimada para inferencia: ~28.2 GB de pesos en 6 bits, mas overhead de contexto y KV cache.
+- GPU recomendadas: no se especifican; el formato MLX esta pensado para Apple Silicon (memoria unificada). La medicion de fidelidad se realizo en NVIDIA H200.
+- Cabe en GPU consumer: no hay datos especificos; en GPUs NVIDIA consumer de 24 GB no cabria sin cuantizacion adicional o offloading.
+- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`), con soporte de Apple Silicon. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-MLX-6bit | ~34,7B | ~3B | no disponible | MIT | MLX safetensors |
-| Ornith-1.5-35B-A3B-MLX-8bit | ~34,7B | ~3B | no disponible | MIT | MLX safetensors |
-| Ornith-1.5-35B-A3B-MLX-4bit | ~34,7B | ~3B | no disponible | MIT | MLX safetensors |
-| Qwen3.6-35B-A3B | ~35B | ~3B | no disponible | no disponible | no disponible |
-| Gemma 4-31B | ~31B (denso) | ~31B | no disponible | no disponible | no disponible |
-
-La comparativa directa con modelos de otros ecosistemas (por ejemplo, variantes GGUF para llama.cpp) no está disponible en la información proporcionada. El autor indica que el modelo base supera a Qwen3.6-35B-A3B en coding y agentic, pero no se aportan cifras numéricas en esta ficha.
+| Ornith-1.5-35B-A3B-MLX-6bit | ~35B (MoE, ~3B activos) | No disponible | MIT | MLX safetensors | Cuantizacion 6-bit, 28.169 GB |
+| Ornith-1.5-35B-A3B (base) | ~35B (MoE, ~3B activos) | No disponible | No disponible | No disponible | Modelo original BF16 |
+| Qwen3.6-35B-A3B | ~35B (MoE) | No disponible | No disponible | No disponible | Referencia de comparacion en la model card |
+| Gemma-4-31B | ~31B (denso) | No disponible | No disponible | No disponible | Referencia de comparacion en la model card |
+| Muse-Glimmer-30B | ~30B | No disponible | No disponible | No disponible | Referencia de comparacion en la model card |
 
 ## Limitaciones y advertencias
 
-- La cuantización de 6 bits introduce una divergencia measurable respecto al BF16 (KL de 0,026272 en WikiText-2), por lo que en tareas de alta precisión puede haber degradación sutil frente al modelo original.
-- No se dispone de información sobre sesgos conocidos, idiomas soportados ni riesgos específicos de alucinación del modelo base.
-- La longitud de contexto no está documentada en la información disponible, lo que impide planificar despliegues con ventanas largas sin verificación previa.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es directamente utilizable en GPUs NVIDIA o AMD sin conversión.
-- Aunque la licencia es MIT, el modelo base deriva de Qwen3.5 (Apache-2.0) y de Gemma4, por lo que conviene revisar los avisos NOTICE y UPSTREAM_QWEN_LICENSE incluidos en el repositorio antes de un uso comercial.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, lo que implica poca validación comunitaria independiente.
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta variante cuantizada en la información disponible.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se documenta una evaluacion especifica.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados.
+- Restricciones de licencia: MIT para esta cuantizacion; el modelo base se construye sobre Qwen3.5 (Apache-2.0), por lo que conviene revisar las obligaciones de atribucion de la licencia upstream.
+- Caveat para produccion: el formato MLX es especifico de Apple Silicon y `mlx-lm`; no es directamente portable a ecosistemas NVIDIA sin conversion. El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- La cuantizacion 6-bit introduce una perdida medible frente a BF16 (KL de 0.026 en WikiText-2), aceptable para muchas tareas pero a considerar en aplicaciones sensibles a la precision.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-6bit
+- Hugging Face (esta cuantizacion): https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-6bit
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Variante 8 bits: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-8bit
-- Variante 4 bits: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-4bit
-- Benchmarks detallados: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-6bit/blob/main/BENCHMARKS.md
-- Blog de Ornith: https://ornith.ai/ornith_1_5.html
-- Blog alternativo citado en la model card: https://deep-reinforce.com/ornith.html
-- Repositorio de la herramienta de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Cuantizacion MLX 8-bit: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-8bit
+- Cuantizacion MLX 4-bit: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-4bit
+- Blog de Ornith: https://deep-reinforce.com/ornith.html
+- Blog de Ornith 1.5: https://ornith.ai/ornith_1_5.html
+- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,119 +2,124 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-zh-TW es un ajuste fino (fine-tuning) del modelo de reconocimiento automatico del habla Qwen/Qwen3-ASR-1.7B, desarrollado por el usuario Maxkuo. Su objetivo es mejorar la transcripcion de mandarin de Taiwan (caracteres tradicionales) y del habla con mezcla de codigos chino-ingles (code-switching), un escenario habitual en contextos academicos y profesionales taiwaneses donde se intercalan terminos tecnicos en ingles.
+Qwen3-ASR-1.7B-zh-TW es un ajuste fino (fine-tune) del modelo de reconocimiento automático del habla Qwen/Qwen3-ASR-1.7B, desarrollado por el usuario Maxkuo, especializado en mandarín de Taiwán (Taiwan Mandarin) y en cambio de código mandarín-inglés (code-switching). El modelo parte de los pesos de Qwen3-ASR-1.7B, un modelo de 1.700 millones de parámetros de la familia Qwen3 orientado a ASR, y se ha adaptado mediante LoRA, cuyos pesos se fusionaron de vuelta en los pesos base, de modo que el tamaño, la arquitectura y la ruta de inferencia son idénticos a los del modelo original y funciona como reemplazo directo en vLLM o qwen-asr.
 
-El modelo se construyo mediante un LoRA de rango 64 que posteriormente se fusiono en los pesos base, de modo que la arquitectura, el tamano y la ruta de inferencia son identicos a los del modelo original. Esto lo convierte en un reemplazo directo (drop-in replacement) en cualquier infraestructura que ya sirva Qwen3-ASR-1.7B, como vLLM o el paquete qwen-asr.
+La relevancia de este modelo radica en que cubre un nicho específico: la transcripción de habla taiwanesa con vocabulario y expresiones propias de Taiwán, incluyendo la mezcla de términos en inglés muy habitual en contextos académicos y profesionales taiwaneses. La revisión del 15 de diciembre de 2026 corrige un problema grave de la revisión anterior: la generación de frases inventadas ante silencios, ruido de sala o toses, reduciendo la tasa de invención del 59,5 % al 0 % en silencios reales, del 21 % al 0 % en ruidos sintéticos y del 97 % al 2 % en toses, sin degradar la precisión en transcripción.
 
-La relevancia actual del modelo radica en que demuestra que un ajuste fino cuidadoso puede mejorar el acento y el code-switching sin degradar las capacidades del modelo base en mandarin continental, reuniones o ingles, un problema frecuente en los fine-tunes especializados. Cuenta con 2.349.217.408 parametros reales segun los pesos en safetensors y se distribuye bajo licencia Apache 2.0.
+El modelo está publicado con licencia CC-BY-SA-4.0 y soporta los idiomas chino (tradicional, variante taiwanesa) e inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder para ASR (Qwen3-ASR), con encoder de audio y decoder de texto de 28 capas |
-| Parametros totales | 2.349.217.408 (pesos en safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en los pesos publicados; el autor reporta inferencia con cuantizacion online fp8 en vLLM; no se listan otros formatos |
-| Idiomas soportados | zh (mandarin de Taiwan en caracteres tradicionales, mandarin continental), en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (un unico archivo `model.safetensors` de 4.698.521.680 bytes, SHA-256 `e0fc880e616a1bb48ef1277c74b1069d68518147e4f1624932907bf840496871`) |
+| Arquitectura | Qwen3-ASR (modelo base Qwen/Qwen3-ASR-1.7B), ajuste fino mediante LoRA fusionado en los pesos base |
+| Parametros totales | 1,7 mil millones (según el nombre del modelo base; no verificado en la información proporcionada) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card; se menciona fp8 (cuantización online en vLLM) y conversión MLX 8-bit en las evaluaciones |
+| Idiomas soportados | Chino (zh, mandarín de Taiwán, caracteres tradicionales) e inglés (en); soporta code-switching mandarín-inglés |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la arquitectura del Qwen3-ASR-1.7B original: un encoder de audio con proyecciones q/k/v/out y capas fc1/fc2, y un decoder de texto de 28 capas con proyecciones q/k/v/o y gate/up/down. El ajuste fino se realizo con un LoRA de rango 64 y alpha 128 aplicado tanto al decoder de texto como al encoder de audio, con una tasa de aprendizaje de 1e-4, schedule coseno, 3 % de warmup, 32 utterances por paso, precision bf16 y una sola epoca. El encoder utilizo un learning rate de 0,1x respecto al decoder.
+El modelo es un ajuste fino del modelo base Qwen/Qwen3-ASR-1.7B, un modelo de reconocimiento automático del habla de la familia Qwen3 con 1.700 millones de parámetros. El ajuste se realizó mediante LoRA y posteriormente los pesos LoRA se fusionaron en los pesos base, por lo que la arquitectura y la ruta de inferencia son idénticas a las del modelo original. No se dispone de información detallada sobre la arquitectura interna del modelo base (tipo de transformer, mecanismo de atención, etc.) en la información proporcionada.
 
-Los datos de entrenamiento suman aproximadamente 69 horas: 28 h de Common Voice 19 zh-TW, 11 h de NTUML2021, 10 h de ASCEND (train y validacion), 20 frases grabadas de TaiMECS, mas datos de replay para evitar el olvido catastrofico (12 h de ventanas de reunion y segmentos de AISHELL-4, 5 h de Common Voice zh-CN y 3 h de Common Voice English). Las transcripciones se convirtieron a chino tradicional y se conservaron las muletillas tal como se pronuncian. La mitad de los enunciados incluyen una pista de vocabulario en el prompt para mantener el uso de terminos de contexto.
-
-La innovacion tecnica principal esta en la fusion del LoRA: el encoder de audio se fusiona a escala s = 1,0, mientras que el decoder de texto se fusiona con escala reducida por tercios de sus 28 capas (0,7 para las capas 0-9, 0,1 para las 10-18 y 0,5 para las 19-27). Esta decision se basa en que las ganancias de acento residen sobre todo en el encoder y el olvido en el decoder. Ademas, se anadio un termino de unlikelihood de n-gramas y una perdida extra de fin de secuencia para evitar bucles de repeticion. El autor documenta tambien correcciones al script oficial de fine-tuning de Qwen3-ASR relacionadas con la mascara de respuesta, la acumulacion de gradiente y las ventanas de atencion de 8 segundos del encoder sin FlashAttention.
+El entrenamiento se realizó sobre una mezcla de conjuntos de datos orientados al mandarín de Taiwán y al code-switching: JacobLinCool/common_voice_19_0_zh-TW, ky552/ML2021_ASR_ST, CAiRE/ASCEND, JacobLinCool/TaiMECS, urarik/common_voice_16-zh-CN y adi-gov-tw/Taiwan-Tongues-ASR-CE-dataset-en-sample. La revisión del 15 de diciembre de 2026 añadió clips sin habla con objetivos vacíos, incluyendo 1.107 silencios reales extraídos de los corpus de entrenamiento, aproximadamente la mitad etiquetados como `language Chinese` y la otra mitad como `language None`, para evitar la generación de frases inventadas ante silencios y ruido. No se indica el número total de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en mandarin de Taiwan con salida en caracteres tradicionales.
-- Reconocimiento de habla con mezcla de codigos chino-ingles (code-switching), incluyendo terminos tecnicos en ingles dentro de frases en mandarin.
-- Transcripcion de mandarin continental sin degradacion significativa respecto al modelo base.
-- Transcripcion de reuniones multiparticipante (evaluado en AliMeeting y AISHELL-4).
-- Reconocimiento de ingles, incluido ingles leido por hablantes nativos de mandarin (speechocean762) y utterances de reunion (AMI).
-- Conservacion de muletillas y transcripcion literal del habla, sin eliminarlas.
-- Uso de pistas de vocabulario en el prompt para sesgar el reconocimiento hacia terminos de contexto.
-- Compatibilidad con la API de transcripciones de OpenAI a traves de vLLM.
-- No se documentan capacidades de vision, audio generativo, tool calling ni razonamiento multi-paso; es un modelo exclusivamente ASR.
+- Reconocimiento automático del habla (ASR) en mandarín de Taiwán con caracteres tradicionales.
+- Transcripción de habla con code-switching mandarín-inglés, habitual en contextos académicos y profesionales taiwaneses.
+- Manejo robusto de silencios, ruido de sala, toses y ruidos domésticos sin generar frases inventadas (0 % de invención en silencios reales en la revisión actual).
+- Transcripción de audio de baja intensidad: con todas las locuciones escaladas a −40 dBFS más ruido blanco a −62 dBFS, ninguna locución silenciosa salió vacía.
+- Soporte de inferencia mediante vLLM y qwen-asr, así como conversión MLX 8-bit para Mac (mlx-qwen3-asr).
+- No se mencionan capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento (thinking mode) en la información proporcionada.
 
 ## Casos de uso
 
-- Subtitulado de clases universitarias en Taiwan: el modelo esta entrenado con 11 h de clases de NTUML2021 y reduce el error del 8,87 % al 5,53 % en ese dominio, por lo que es adecuado para transcribir clases con terminologia tecnica en ingles.
-- Transcripcion de sesiones parlamentarias y actos oficiales: evaluado en el corpus IVOD del Yuan Legislativo, mantiene un rendimiento competitivo (5,87 % frente a 5,85 % del base) y transcribe literalmente el habla, util para actas que requieren fidelidad.
-- Actas de reuniones corporativas: con un CER medio del 23,45 % en cuatro sesiones de AliMeeting y AISHELL-4, es una opcion razonable para generar borradores de actas que luego se revisan manualmente.
-- Atencion al cliente en call centers taiwaneses: el soporte de code-switching permite transcribir conversaciones donde el cliente mezcla mandarin y terminos en ingles, y la API compatible con OpenAI facilita la integracion en pipelines existentes.
-- Generacion de subtitulos para contenido audiovisual taiwanes: la salida en caracteres tradicionales y la conservacion de muletillas permiten producir subtitulos fieles al habla original.
-- Investigacion linguistica y creacion de corpus: el modelo puede usarse para transcribir grandes volumenes de audio en mandarin de Taiwan y alimentar estudios de variacion dialectal o entrenamiento de modelos posteriores.
-- Despliegue como reemplazo directo en infraestructuras existentes: al mantener la misma ruta de inferencia que Qwen3-ASR-1.7B, se puede servir con vLLM sin cambios en el codigo de integracion, lo que reduce el coste de migracion.
+- Transcripción de clases y conferencias universitarias en Taiwán: el modelo está evaluado específicamente en el conjunto NTUML2021 (2.000 locuciones de clases con términos en inglés), donde obtiene un CER del 5,41 %, adecuado para generar actas o apuntes automáticos de asignaturas impartidas en mandarín con terminología técnica en inglés.
+- Subtitulado de sesiones parlamentarias: el modelo fue evaluado en el conjunto Legislative Yuan IVOD (947 locuciones) con un CER del 5,82 %, lo que lo hace apto para la transcripción y el archivado de intervenciones legislativas en Taiwán.
+- Atención al cliente en mandarín taiwanés: su capacidad para manejar code-switching mandarín-inglés permite transcribir conversaciones de soporte donde el cliente mezcla términos técnicos en inglés con mandarín, algo frecuente en el sector tecnológico taiwanés.
+- Reuniones y actas automáticas: el modelo obtuvo un CER medio del 23,33 % en cuatro sesiones de reuniones (AliMeeting ×3, AISHELL-4 ×1), lo que lo hace utilizable para la transcripción de reuniones internas con revisión posterior, aunque con margen de mejora.
+- Dictado y notas de voz en dispositivos personales: la revisión actual elimina la generación de frases inventadas ante silencios y ruido doméstico (0 % en 20 grabaciones domésticas de cinco segundos con teclado, movimiento y respiración), lo que lo hace adecuado para aplicaciones de dictado donde el usuario pausa o hay ruido ambiental.
+- Procesamiento de audio de baja calidad o volumen bajo: con locuciones escaladas a −40 dBFS y ruido blanco añadido, el modelo mantiene CER de 4,42 / 7,29 / 8,85 en Common Voice / NTUML2021 / ASCEND, lo que permite su uso en grabaciones de campo con micrófonos de baja calidad.
+- Evaluación de contenido en inglés: el modelo obtiene un WER medio del 14,47 % en 2.513 frases en inglés, lo que lo hace apto para transcripción de contenido en inglés dentro de flujos bilingües.
 
 ## Benchmarks y rendimiento
 
-Tasas de error en porcentaje (menor es mejor): CER para chino, WER para ingles. Ambos modelos servidos con la misma build de vLLM con cuantizacion online fp8, decodificacion greedy y la misma normalizacion (puntuacion y mayusculas ignoradas, numerales chinos normalizados, simplificado convertido a tradicional). Los intervalos son bootstrap pareado al 95 % con 2.000 remuestreos.
+Los resultados se presentan como tasas de error en porcentaje (menor es mejor): CER para chino y WER para inglés. Todos los modelos se sirvieron con la misma build de vLLM con decodificación greedy y la misma normalización (puntuación y mayúsculas ignoradas, numerales chinos normalizados, simplificado convertido a tradicional).
 
-| Conjunto de prueba | Enunciados | Qwen3-ASR-1.7B | Este modelo | Diferencia (IC 95 %) |
+### Frente a otros modelos de mandarín de Taiwán
+
+| Conjunto de prueba | Locuciones | TEA-ASR-1.1 | Breeze-ASR-25 | Este modelo | vs TEA-ASR-1.1 (IC 95 %) | vs Breeze-ASR-25 (IC 95 %) |
+|---|---|---|---|---|---|---|
+| Common Voice 19 zh-TW test | 5.013 | 3,62 | 7,09 | **3,17** | −0,45 (−0,63 a −0,29) | −3,92 (−4,39 a −3,46) |
+| NTUML2021 lectures (mandarín + términos en inglés) | 2.000 | 6,42 | 8,66 | **5,41** | −1,00 (−1,32 a −0,68) | −3,24 (−6,68 a −1,33) |
+| Legislative Yuan IVOD (sustituciones + eliminaciones) | 947 | 6,69 | **5,50** | 5,82 | −0,87 (−1,35 a −0,41) | +0,32 (+0,06 a +0,59) |
+| ASCEND test (code-switching) | 439 | 9,57 | 17,17 | **8,34** | −1,23 (−1,95 a −0,56) | −8,83 (−10,30 a −7,56) |
+| GigaSpeechBench Mandarin, 12 dominios | 5.222 | 4,97 | 10,72 | **3,93** | −1,04 (−1,33 a −0,77) | −6,78 (−7,30 a −6,31) |
+| Reuniones, 4 sesiones (AliMeeting ×3, AISHELL-4 ×1), CER medio | — | 30,29 | 30,80 | **23,33** | — | — |
+| Frases en inglés, media de 3 conjuntos | 2.513 | 26,27 | 21,65 | **14,47** | — | — |
+
+### Frente al modelo base Qwen3-ASR-1.7B
+
+Ambos servidos con cuantización online fp8.
+
+| Conjunto de prueba | Locuciones | Qwen3-ASR-1.7B | Este modelo | Diferencia (IC 95 %) |
 |---|---|---|---|---|
-| Common Voice 19 zh-TW test | 5.013 | 3,75 | 3,23 | −0,52 (−0,73 a −0,35) |
-| NTUML2021 (mandarin de Taiwan + terminos en ingles) | 2.000 | 8,87 | 5,53 | −3,34 (−3,81 a −2,90) |
-| IVOD Yuan Legislativo, sustituciones + eliminaciones | 947 | 5,85 | 5,87 | +0,02 (−0,11 a +0,15) |
-| ASCEND test (code-switching) | 439 | 10,13 | 8,49 | −1,64 (−2,50 a −0,90) |
-| GigaSpeechBench mandarin, 12 dominios | 5.222 | 3,93 | 3,94 | +0,02 (−0,07 a +0,11) |
-| Reuniones, 4 sesiones (AliMeeting x3, AISHELL-4 x1), CER medio | no disponible | 23,63 | 23,45 | no disponible |
-| Frases en ingles, media de 3 conjuntos | 2.513 | 16,16 | 14,59 | −1,57 (−2,40 a −0,89) |
+| Common Voice 19 zh-TW test | 5.013 | 3,75 | **3,17** | −0,58 (−0,77 a −0,40) |
+| NTUML2021 lectures | 2.000 | 8,87 | **5,46** | −3,41 (−3,85 a −2,97) |
+| Legislative Yuan IVOD (sustituciones + eliminaciones) | 947 | 5,85 | 5,80 | −0,06 (−0,20 a +0,07) |
+| ASCEND test (code-switching) | 439 | 10,13 | **8,44** | −1,69 (−2,55 a −… ) |
 
-Comparacion con TEA-ASR-1.1 (mismo tamano, tambien fine-tune de Qwen3-ASR-1.7B para mandarin de Taiwan), ambos en BF16 por el mismo pipeline:
+### Tasa de invención de frases ante audio sin habla
 
-| Conjunto de prueba | TEA-ASR-1.1 | Este modelo (BF16) | Diferencia (IC 95 %) |
-|---|---|---|---|
-| Common Voice 19 zh-TW | 3,65 | 3,15 | −0,49 (−0,67 a −0,32) |
-| NTUML2021 | 6,49 | 5,48 | −1,01 (−1,32 a −0,69) |
-| IVOD, sustituciones + eliminaciones | 6,84 | 5,84 | −1,00 (−1,50 a −0,54) |
-| ASCEND | 9,44 | 8,31 | −1,13 (−1,79 a −0,51) |
-| GigaSpeechBench mandarin | 5,04 | 3,91 | −1,13 (−1,52 a −0,80) |
-| Reuniones, CER medio | 30,29 | 23,43 | no disponible |
-| Frases en ingles, media | 26,27 | 14,50 | no disponible |
+| Prueba | Revisión anterior | Revisión actual |
+|---|---|---|
+| 153 silencios reales de Common Voice | 91 frases inventadas (59,5 %, vLLM fp8) | **0** (152 vacías, 1 sonido corto) |
+| 5 grabaciones de dictado sin habla + 14 copias escaladas a −58…−37 dBFS | frases inventadas | **0** (toses como «咳.») |
+| 20 grabaciones domésticas de 5 s (sala silenciosa, teclado, movimiento, respiración) | no medido | **0** |
 
-Segun el autor, la mejora frente a TEA-ASR-1.1 proviene principalmente de no olvidar: este modelo mantiene la precision del base en mandarin continental, reuniones e ingles, donde TEA-ASR-1.1 retrocede (6,8 puntos en reuniones respecto al base) y entra en bucles de repeticion con audio de reunion en ingles.
+En el servidor con vLLM fp8, las frases inventadas bajaron del 59,5 % al 0 % en los 153 silencios reales, del 21 % al 0 % en 300 ruidos sintéticos modulados no vistos en entrenamiento, y del 97 % al 2 % en 100 toses; el modelo base Qwen3-ASR-1.7B inventa una frase en el 30,7 %, 27 % y 8 % de esos casos respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de pesos BF16 ocupa 4,7 GB, por lo que la inferencia en BF16 requiere aproximadamente 5-6 GB de VRAM considerando overhead; con cuantizacion fp8 en vLLM el consumo se reduce a la mitad aproximadamente.
-- GPU recomendadas: A100, H100 o L40S para despliegues de produccion con vLLM; tambien funciona en GPUs de consumo.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en BF16 (RTX 3060 Ti, RTX 4060 Ti, RTX 4070 y superiores); con fp8 o cuantizaciones de menor precision cabria en GPUs de 6 GB.
-- Opciones de despliegue: vLLM (con soporte de Qwen3-ASR) y el paquete qwen-asr; no se documentan otras opciones como llama.cpp, Ollama o TGI en la informacion disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 9,4 GB, lo que sugiere pesos en BF16 de aproximadamente 3,4 GB para 1.700 millones de parámetros, pero la información no confirma el desglose.
+- GPU recomendadas: no disponible en la información proporcionada. El modelo se ha servido con vLLM en fp8 en el servidor del autor y se ha convertido a MLX 8-bit para Mac (mlx-qwen3-asr 0.4.4).
+- Cabe en GPU de consumo: no confirmado en la información proporcionada; por tamaño (1,7 mil millones de parámetros) es plausible en GPU de consumo con cuantización, pero no se aporta dato verificado.
+- Opciones de despliegue: vLLM, qwen-asr, mlx-qwen3-asr (conversión MLX 8-bit en Mac).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-ASR-1.7B-zh-TW (este modelo) | 2.349.217.408 | no disponible | apache-2.0 | Hugging Face | Fine-tune de Qwen3-ASR-1.7B con LoRA fusionado; mejor CER en mandarin de Taiwan y code-switching |
-| Qwen/Qwen3-ASR-1.7B | 2.349.217.408 (aproximado, segun base) | no disponible | no disponible en la informacion | Hugging Face | Modelo base; mejor en reuniones y mandarin continental que algunos fine-tunes especializados |
-| TEA-ASR-1.1 | mismo tamano que el base | no disponible | no disponible en la informacion | Hugging Face | Fine-tune de Qwen3-ASR-1.7B para mandarin de Taiwan; retrocede en reuniones e ingles |
+| Qwen3-ASR-1.7B-zh-TW (este modelo) | 1,7 mil millones | No disponible | CER 3,17 en Common Voice 19 zh-TW; 5,41 en NTUML2021; 8,34 en ASCEND; WER 14,47 en inglés | CC-BY-SA-4.0 | Hugging Face (Maxkuo/Qwen3-ASR-1.7B-zh-TW) |
+| TEA-ASR-1.1 | Basado en Qwen3-ASR-1.7B (1,7 mil millones) | No disponible | CER 3,62 en Common Voice 19 zh-TW; 6,42 en NTUML2021; 9,57 en ASCEND; WER 26,27 en inglés | No disponible | Hugging Face (JacobLinCool/TEA-ASR-1.1) |
+| Breeze-ASR-25 | 1,5 mil millones (Whisper large-v2) | No disponible | CER 7,09 en Common Voice 19 zh-TW; 8,66 en NTUML2021; 17,17 en ASCEND; WER 21,65 en inglés; 5,50 en Legislative Yuan IVOD | No disponible | Hugging Face (MediaTek-Research/Breeze-ASR-25) |
+| Qwen3-ASR-1.7B (base) | 1,7 mil millones | No disponible | CER 3,75 en Common Voice 19 zh-TW; 8,87 en NTUML2021; 10,13 en ASCEND | No disponible en la información proporcionada | Hugging Face (Qwen/Qwen3-ASR-1.7B) |
+
+Este modelo supera a TEA-ASR-1.1 en todos los conjuntos evaluados, principalmente porque no olvida: TEA-ASR-1.1 regresiona frente al modelo base en mandarín continental y reuniones (+6,8 puntos) y cae en bucles de repetición en audio de reuniones en inglés. Breeze-ASR-25 sigue siendo aproximadamente 0,3 puntos mejor en discurso legislativo.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en mandarin de Taiwan y code-switching chino-ingles; su rendimiento en otros idiomas o variantes dialectales no esta documentado.
-- Riesgo de alucinacion y de bucles de repeticion: aunque se anadio un termino de unlikelihood y una perdida extra de fin de secuencia, el autor documenta que otros fine-tunes similares caen en bucles con audio de reunion en ingles; no se garantiza que este modelo este libre de ese problema en todos los dominios.
-- El CER en reuniones es alto (23,45 % medio), lo que limita su uso directo en produccion sin revision humana para ese escenario.
-- La evaluacion en IVOD se limita a sustituciones y eliminaciones porque las transcripciones humanas omiten muletillas y tartamudeos; la comparacion con otras metricas no es directa.
-- El modelo conserva las muletillas y transcribe literalmente el habla, lo que puede no ser deseable en aplicaciones que requieren texto limpio.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-ASR-1.7B puede tener condiciones adicionales que no se detallan en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se documentan resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ya que es un modelo exclusivamente ASR.
-- La longitud de contexto no esta disponible en la informacion proporcionada.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada, más allá del enfoque en mandarín de Taiwán y code-switching mandarín-inglés.
+- Riesgo de alucinación: la revisión anterior generaba frases inventadas ante silencios, ruido y toses (59,5 % en silencios reales); la revisión actual lo reduce al 0 % en silencios reales, 0 % en ruidos sintéticos y 2 % en toses, pero persiste un 2 % en toses.
+- Limitaciones de contexto o idioma: el modelo está especializado en mandarín de Taiwán y code-switching mandarín-inglés; no se documenta su rendimiento en otros dialectos chinos ni en otros idiomas distintos del chino y el inglés.
+- Restricciones de licencia: CC-BY-SA-4.0, lo que implica obligación de atribución y de compartir bajo la misma licencia las obras derivadas; para uso comercial debe revisarse el cumplimiento de estas condiciones.
+- Caveats para producción: el modelo base Qwen3-ASR-1.7B no está verificado en cuanto a parámetros en la información proporcionada; el rendimiento en reuniones (CER medio 23,33 %) es notablemente peor que en otros conjuntos, por lo que en producción conviene revisión humana en ese escenario; el modelo se ha evaluado con decodificación greedy y normalización específica, lo que puede afectar a la comparabilidad con otros pipelines.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- Modelo comparable TEA-ASR-1.1: https://huggingface.co/JacobLinCool/TEA-ASR-1.1
-- Dataset Common Voice 19 zh-TW: https://huggingface.co/datasets/JacobLinCool/common_voice_19_0_zh-TW
-- Dataset NTUML2021: https://huggingface.co/datasets/ky552/ML2021_ASR_ST
-- Dataset ASCEND: https://huggingface.co/datasets/CAiRE/ASCEND
-- Dataset TaiMECS: https://huggingface.co/datasets/JacobLinCool/TaiMECS
-- Dataset Common Voice 16 zh-CN: https://huggingface.co/datasets/urarik/common_voice_16-zh-CN
-- Dataset Taiwan Tongues ASR: https://huggingface.co/datasets/adi-gov-tw/Taiwan-Tongues-ASR-CE-dataset-en-sample
+- TEA-ASR-1.1: https://huggingface.co/JacobLinCool/TEA-ASR-1.1
+- Breeze-ASR-25: https://huggingface.co/MediaTek-Research/Breeze-ASR-25
+- Conjunto de datos JacobLinCool/common_voice_19_0_zh-TW: https://huggingface.co/datasets/JacobLinCool/common_voice_19_0_zh-TW
+- Conjunto de datos ky552/ML2021_ASR_ST: https://huggingface.co/datasets/ky552/ML2021_ASR_ST
+- Conjunto de datos CAiRE/ASCEND: https://huggingface.co/datasets/CAiRE/ASCEND
+- Conjunto de datos JacobLinCool/TaiMECS: https://huggingface.co/datasets/JacobLinCool/TaiMECS
+- Conjunto de datos urarik/common_voice_16-zh-CN: https://huggingface.co/datasets/urarik/common_voice_16-zh-CN
+- Conjunto de datos adi-gov-tw/Taiwan-Tongues-ASR-CE-dataset-en-sample: https://huggingface.co/datasets/adi-gov-tw/Taiwan-Tongues-ASR-CE-dataset-en-sample

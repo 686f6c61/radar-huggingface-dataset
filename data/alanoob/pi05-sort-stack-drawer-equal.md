@@ -2,103 +2,84 @@
 
 ## Resumen
 
-Pi0.5 Sort, Stack and Drawer (equal) es un ajuste fino completo del modelo base pi05_base, publicado por el usuario alanoob en Hugging Face bajo la librería openpi. No es un modelo de lenguaje: se trata de un modelo visión-lenguaje-acción (VLA) orientado al control robótico, especializado en tres tareas de manipulación con un brazo Franka: ordenar cubos, apilar vasos y manipular un cajón.
+`alanoob/pi05-sort-stack-drawer-equal` es un checkpoint de robótica publicado en Hugging Face por el usuario alanoob, etiquetado con el pipeline `robotics` y asociado a la librería `openpi`. El nombre sugiere una variante del modelo pi0.5 (familia pi0 de Physical Intelligence) ajustada para una tarea concreta de manipulación: ordenar y apilar objetos en un cajón ("sort-stack-drawer-equal"). El repositorio ocupa 134,1 GB, lo que indica que se distribuyen pesos completos en precisión alta, no una versión cuantizada.
 
-El autor lo distribuye como tres checkpoints correspondientes a los pasos 30000, 40000 y 45000, cada uno con parámetros de inferencia, activos de normalización y estado de entrenamiento. El muestreo de tareas es equilibrado (1:1:1), el tamaño de lote de entrenamiento es 16, el horizonte de acción es de 20 pasos y el muestreo temporal es de 30 Hz. El guardado del paso 50000 falló por cuota de disco local y no está incluido.
+Se trata de un artefacto de investigación o de un experimento personal: no tiene descargas ni likes, no declara licencia ni idiomas, y no incluye información sobre arquitectura, datos de entrenamiento o resultados. Su relevancia es limitada fuera del contexto específico para el que fue entrenado, pero resulta útil como ejemplo de checkpoint de política robótica basado en un modelo de visión-lenguaje-acción (VLA) de la familia pi0.5.
 
-Su interés práctico es doble: por un lado, documenta un flujo reproducible de ajuste fino multitarea sobre la pila openpi, con todos los artefactos de entrenamiento publicados; por otro, es un ejemplo de pesos abiertos para robótica con estado de optimizador incluido, algo poco habitual. La model card no declara licencia, idiomas ni número de parámetros.
+La ficha se redacta con la información disponible en la página de Hugging Face; cualquier dato no publicado se marca explícitamente como "no disponible".
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo visión-lenguaje-acción (VLA) de la familia pi0.5; la model card no detalla el backbone ni el mecanismo de generación de acciones |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible; no se indica que sea un modelo MoE |
-| Longitud de contexto | No disponible; el horizonte de acción es de 20 pasos y el muestreo temporal de 30 Hz |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (no declarada en la model card ni en los metadatos de Hugging Face) |
-| Formato de pesos | Checkpoints de openpi con parámetros de inferencia, activos de normalización y estado de entrenamiento |
-| Tareas | Ordenar cubos, apilar vasos y manipular un cajón (tres tareas) |
-| Robot objetivo | Franka, brazo único |
-| Checkpoints incluidos | Pasos 30000, 40000 y 45000 (el paso 50000 no se incluye) |
-| Tamaño de lote de entrenamiento | 16 |
-| Muestreo de tareas | Ponderación equilibrada 1:1:1 |
-| Frecuencia de control | 30 Hz de muestreo temporal |
-| Tamaño del repositorio | 134,1 GB |
+| Arquitectura | no disponible (checkpoint de política robótica asociado a la librería openpi; presumiblemente VLA de la familia pi0.5) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo de 134,1 GB sugiere pesos en precisión alta, sin cuantizar) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (librería declarada: openpi) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de pi05_base y se ha ajustado de forma completa (full fine-tuning), no mediante adaptadores de bajo rango. El entrenamiento cubre tres tareas simultáneas de manipulación con un brazo Franka con pesos de muestreo idénticos (1:1:1), lo que implica una única política multitarea condicionada por la observación, en lugar de tres políticas independientes. La configuración declarada incluye lote de 16, horizonte de acción de 20 pasos y muestreo temporal a 30 Hz.
+No se ha publicado información sobre la arquitectura en la página del modelo. Por la librería declarada (`openpi`) y el prefijo del nombre (`pi05`), cabe inferir que se trata de un checkpoint de la familia pi0.5 de Physical Intelligence, orientada a políticas de visión-lenguaje-acción para control robótico, pero esta inferencia no está confirmada en la información proporcionada.
 
-La model card no especifica el número de demostraciones, el volumen de tokens o frames de entrenamiento, la composición del dataset ni si se aplicaron etapas de post-entrenamiento (por ejemplo, optimización por preferencias). Cada checkpoint incluye el estado de entrenamiento, lo que permite reanudar el ajuste o inspeccionar el optimizador; precisamente ese estado explica en buena medida los 134,1 GB del repositorio, repartidos en unos 44,7 GB por checkpoint. El guardado del paso 50000 no llegó a completarse por falta de espacio en disco.
+Tampoco hay datos sobre el número de tokens o episodios de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF, DPO o fine-tuning supervisado sobre demostraciones. El sufijo `sort-stack-drawer-equal` sugiere un ajuste específico para una tarea de ordenación y apilado en cajón, pero no se documenta el procedimiento.
 
 ## Capacidades
 
-- Ejecución de políticas de manipulación robótica en tres tareas concretas: ordenar cubos, apilar vasos y manipular un cajón.
-- Control multitarea con un único conjunto de pesos, con muestreo equilibrado entre las tres tareas durante el entrenamiento.
-- Generación de secuencias de acciones con horizonte de 20 pasos por inferencia.
-- Control a 30 Hz, adecuado para bucles de control de brazo robótico en tiempo casi real.
-- Inferencia lista para despliegue: los checkpoints incluyen parámetros de inferencia y activos de normalización, sin necesidad de reconstruirlos a partir del estado de entrenamiento.
-- Reanudación del entrenamiento o ajuste adicional: se publica el estado completo de entrenamiento de cada checkpoint.
-- Comparación entre etapas de entrenamiento: los tres checkpoints permiten analizar la evolución de la política entre los pasos 30000 y 45000.
-- Soporte de tool calling o function calling: no aplica, es un modelo de control robótico, no un modelo de lenguaje conversacional.
-- Soporte de agentes y razonamiento multi-paso: no disponible; no se documenta ninguna capacidad de este tipo.
+- Control robótico: el pipeline declarado es `robotics`, por lo que el modelo está pensado para generar acciones de robot a partir de observaciones (presumiblemente imágenes y/o instrucciones).
+- Manipulación de objetos: el nombre del checkpoint apunta a una tarea concreta de clasificación, ordenación y apilado en un cajón.
+- Generación de texto, razonamiento, código o matemáticas: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingües: no disponible.
-- Capacidades especiales (modo de razonamiento, visión, audio): no disponibles en la model card, más allá de la naturaleza visión-lenguaje-acción del modelo base.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación en políticas multitarea: sirve como punto de partida para estudiar cómo una única política VLA absorbe tres tareas heterogéneas (clasificación y colocación de objetos, apilado y manipulación de un cajón) sin degradarse entre ellas.
-- Evaluación del efecto del número de pasos de entrenamiento: con los checkpoints 30000, 40000 y 45000 es posible medir la curva de mejora y detectar saturación o sobreajuste antes de lanzar entrenamientos más largos.
-- Reanudación de entrenamiento en un clúster propio: al incluir el estado de entrenamiento, permite continuar el ajuste desde el paso 45000 sin repetir el cómputo previo.
-- Banco de pruebas para despliegue en Franka: la política está entrenada específicamente para un brazo Franka de un solo brazo, por lo que se puede integrar directamente en una celda de laboratorio con ese hardware.
-- Estudio de interferencia y olvido catastrófico: comparar los tres checkpoints con distintas ponderaciones de tarea permite analizar cómo interactúan las tres tareas al compartir pesos.
-- Validación de pipelines openpi de extremo a extremo: el repositorio contiene parámetros de inferencia y normalización, lo que facilita reproducir el flujo completo de carga, normalización y ejecución de acciones a 30 Hz.
-- Generación de datos sintéticos de manipulación: ejecutando la política en simulación o en hardware se pueden recoger trayectorias etiquetadas para entrenar políticas posteriores.
-- Referencia docente: ejemplo realista de tamaño y estructura de un checkpoint robótico con estado de optimizador, útil para dimensionar almacenamiento y cómputo en proyectos de robótica con aprendizaje.
+- Automatización de tareas de pick-and-place en laboratorio: el checkpoint puede cargarse con la librería openpi para ejecutar una política entrenada específicamente para ordenar y apilar objetos en un cajón, útil en experimentos de manipulación reproducibles.
+- Evaluación comparativa de políticas robóticas: al ser un checkpoint concreto de una tarea, sirve como referencia para comparar el rendimiento de pi0.5 frente a otras políticas en el mismo entorno.
+- Investigación en aprendizaje por imitación: el modelo puede emplearse como punto de partida para estudiar el efecto del ajuste fino sobre una tarea específica frente al modelo base.
+- Prototipado de celdas de clasificación: en un entorno controlado con un brazo robótico y una cámara, el checkpoint puede integrarse en un bucle de control para probar la viabilidad de una tarea de ordenación antes de escalar a producción.
+- Docencia y demostraciones de VLA: el repositorio puede usarse en cursos o talleres para ilustrar cómo se distribuye y carga un checkpoint de política robótica con openpi.
+- Reproducción de experimentos: dado el tamaño del repo (134,1 GB), es adecuado para entornos con almacenamiento y GPU suficientes que necesiten reproducir exactamente una política publicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente enumera los pasos de entrenamiento guardados (30000, 40000 y 45000), el tamaño de lote (16), el horizonte de acción (20) y la frecuencia de muestreo temporal (30 Hz), sin tasas de éxito por tarea ni comparaciones cuantitativas con otras políticas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: 134,1 GB para los tres checkpoints completos; unos 44,7 GB por checkpoint si se descarga solo uno.
-- VRAM de inferencia: no disponible. La model card no indica el número de parámetros del modelo base, por lo que no se puede calcular la memoria necesaria con rigor. Como referencia, el checkpoint de inferencia es una fracción del tamaño total, ya que el grueso corresponde al estado de entrenamiento.
-- VRAM de entrenamiento: no disponible. Un ajuste fino completo de un VLA con lote 16, horizonte 20 y estado de optimizador de ~40 GB por checkpoint requiere GPUs de centro de datos; no se especifica el hardware utilizado.
-- Presupuesto de latencia: el control a 30 Hz implica un máximo de aproximadamente 33 ms por paso de inferencia para mantener el bucle de control en tiempo real.
-- GPU recomendadas: no disponibles. Para inferencia de políticas robóticas de esta familia suelen emplearse GPUs con al menos 16-24 GB de VRAM (RTX 4090, L40S, A100), pero este dato no está confirmado en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue: la librería de referencia es openpi. Herramientas de servido de modelos de lenguaje como vLLM, llama.cpp, Ollama o TGI no son aplicables, ya que no se trata de un modelo generativo de texto.
-- Throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (134,1 GB) sugiere que los pesos en precisión alta requieren del orden de decenas de GB de memoria, pero no se especifica la precisión ni el número de parámetros.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del repo hace poco probable que quepa en GPUs de consumo sin cuantización, pero no hay datos confirmados.
+- Opciones de despliegue: la librería declarada es `openpi`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / horizonte | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| alanoob/pi05-sort-stack-drawer-equal | VLA ajustado para tres tareas Franka | No disponible | Horizonte de acción 20; 30 Hz | No disponible | Pesos abiertos en Hugging Face |
-| pi05_base | VLA base de la familia pi0.5 | No disponible en la información proporcionada | No disponible | No disponible | Pesos abiertos |
-| Otras políticas VLA de manipulación (por ejemplo, OpenVLA o GR00T N1) | VLA para control robótico | No verificado en la información proporcionada | No disponible | No disponible | Pesos abiertos |
+| alanoob/pi05-sort-stack-drawer-equal | no disponible | no disponible | no disponible | no disponible | Hugging Face (0 descargas, 0 likes) |
+| Modelos de la familia pi0 / pi0.5 (Physical Intelligence) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Otras políticas robóticas VLA (p. ej. OpenVLA, RT-2) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-La información disponible no permite una comparación cuantitativa fiable: no se han publicado tasas de éxito ni métricas de referencia, y la model card del modelo base no forma parte de los datos proporcionados. Cualquier cifra sobre alternativas debería verificarse en sus respectivas fichas antes de publicarse.
+No se dispone de datos suficientes para una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: la política está entrenada únicamente para tres tareas sobre un brazo Franka de un solo brazo. No debe esperarse generalización a otros robots, otras morfologías ni tareas no vistas.
-- Alcance limitado a manipulación: no es un modelo de lenguaje ni un asistente conversacional; no admite instrucciones en lenguaje natural genéricas ni tool calling.
-- Licencia no declarada: al no especificarse licencia, no hay autorización explícita de uso comercial. Conviene contactar con el autor antes de cualquier despliegue productivo.
-- Idiomas y contexto: no disponibles, lo que impide evaluar su comportamiento ante instrucciones o entradas fuera del dominio de entrenamiento.
-- Sesgos: no documentados, pero al derivar de un modelo base entrenado con datos de robótica, hereda los sesgos de distribución de ese dataset (iluminación, texturas, posiciones de cámara y objetos concretos).
-- Riesgo de alucinación en el sentido de acciones erráticas: como toda política aprendida por imitación, puede producir trayectorias no válidas ante cambios de iluminación, oclusiones, objetos fuera de distribución o fallos de calibración del robot.
-- Reproducibilidad parcial: el paso 50000 no está incluido por un fallo de cuota de disco, por lo que la serie de checkpoints está incompleta.
-- Coste de almacenamiento: 134,1 GB de repositorio, con estado de optimizador incluido, poco práctico si solo se necesita inferencia.
-- Estado del arte cambiante: la ficha no incluye métricas ni comparaciones, de modo que no hay evidencia publicada de que supere a alternativas de la misma categoría.
-- Despliegue en hardware real: requiere un Franka y el entorno de control correspondiente; la validación en simulación no garantiza el comportamiento en el robot físico.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no aplica de forma directa a un modelo de control robótico, pero no hay información sobre su comportamiento fuera de la tarea entrenada.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia para uso comercial: la licencia no está declarada, por lo que no puede asumirse ningún permiso de uso comercial.
+- Caveats para producción: el repositorio no tiene descargas ni likes, no incluye documentación técnica y su nombre sugiere un ajuste para una tarea muy concreta; no se recomienda su uso en producción sin validación previa.
+- El tamaño del repositorio (134,1 GB) implica requisitos significativos de almacenamiento y ancho de banda para su descarga.
+- La fecha de creación (2026-09-27) y actualización (2026-10-01) indican un artefacto reciente y sin historial de mantenimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/alanoob/pi05-sort-stack-drawer-equal
-- Repositorio openpi (referencia externa, no incluida en la información proporcionada): https://github.com/Physical-Intelligence/openpi
-- Modelo base pi05_base (referencia externa, no incluida en la información proporcionada): https://huggingface.co/lerobot/pi05_base
+- Librería openpi: no se proporciona enlace en la información disponible.
+- Paper, blog, repositorio o demo: no disponible.

@@ -2,104 +2,111 @@
 
 ## Resumen
 
-El modelo `qsh-medical-breastmnist-resnet18`, publicado por Daemons-Q (Amon Koike), es un ResNet-18 entrenado sobre el subconjunto BreastMNIST de MedMNIST v2 para clasificación binaria de imágenes de ultrasonido de mama (benigno frente a maligno). Trabaja con imágenes de 28x28 píxeles y está publicado en formato ONNX y safetensors, pensado para ejecutarse en navegador mediante onnxruntime-web.
+`qsh-medical-breastmnist-resnet18` es una red neuronal convolucional ResNet-18 entrenada para clasificación binaria de imágenes médicas de ultrasonido de mama a resolución 28x28, sobre el conjunto de datos BreastMNIST (MedMNIST v2). Lo publica el usuario Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación con criptografía postcuántica y computación homomórfica. El modelo se distribuye en formato ONNX y safetensors y está pensado para ejecutarse en navegador mediante onnxruntime-web.
 
-El modelo forma parte de un demostrador de investigación más amplio llamado QSMPC-QKD-QHE-AI-Hybrid, que combina computación multiparte segura, distribución cuántica de claves, cifrado homomórfico e IA para ilustrar un flujo de aprendizaje federado médico con protección de privacidad. Este repositorio contiene el modelo en claro; la ruta cifrada usa un modelo destilado distinto, no este.
+El modelo tiene 11.171.266 parámetros (aproximadamente 11,2 millones) y una resolución de entrada fija de 28 píxeles. Se trata de un modelo en texto claro: la model card indica explícitamente que ninguna ruta de código lo evalúa bajo cifrado, y que este modelo actúa como profesor de tres modelos derivados que sí se evalúan en contextos cifrados (un estudiante CNN evaluable con CKKS, un estudiante con activación cuadrada completamente cifrado y un codificador con cabeza cuadrada cifrada).
 
-Es relevante porque documenta de forma transparente las métricas reales medidas sobre el conjunto de datos y los problemas de contaminación y licencia del propio dataset, algo poco habitual en publicaciones de modelos. No obstante, el autor lo presenta explícitamente como prueba de concepto, no como sistema de producción.
+Su relevancia radica en que sirve como referencia reproducible y ligera para experimentos de privacidad en aprendizaje federado médico: mide su rendimiento frente a las líneas base publicadas de MedMNIST v2 y documenta de forma transparente los problemas de licencia y contaminación del conjunto de datos subyacente (BUSI). No está destinado a uso clínico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (CNN convolucional) |
-| Parámetros totales | 11.180.716 (safetensors) / 11.171.266 (según model card) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de clasificación de imagen) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No aplica (clasificación de imágenes) |
-| Licencia | cc-by-4.0-asserted-by-medmnist |
-| Formato de pesos | safetensors, ONNX |
+| Arquitectura | ResNet-18 (CNN con stem 7x7 stride-2 y max-pool) |
+| Parametros totales | 11.180.866 (metadatos del Hub) / 11.171.266 (model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de clasificación de imágenes) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | other / cc-by-4.0-asserted-by-medmnist (CC BY 4.0 reclamada por MedMNIST; los autores de BUSI no publican licencia) |
+| Formato de pesos | ONNX y safetensors |
+| Resolucion de entrada | 28x28 píxeles |
+| Tarea | Clasificación binaria de imágenes (image-classification) |
+| Librería | onnx (ejecutable con onnxruntime-web) |
+| Tamaño del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un ResNet-18 estándar, con 18 capas convolucionales residuales, diseñado para entrada de 28x28 píxeles en escala de grises. Es una arquitectura densa, sin atención, sin mezcla de expertos ni mecanismos de estado. El entrenamiento se realizó sobre el subconjunto BreastMNIST de MedMNIST v2, compuesto por 780 imágenes (780 imágenes de entrenamiento y 156 de test), con etiquetas binarias benigno/maligno. No se han publicado detalles de hiperparámetros, optimizador o número de épocas; el autor solo reporta un tiempo de entrenamiento de 8,4 segundos en su entorno.
+El modelo es una ResNet-18 adaptada a entradas de 28x28 píxeles. El régimen de entrenamiento no coincide con el de la línea base publicada de MedMNIST v2: utiliza el stem estándar de torchvision (convolución 7x7 con stride 2 seguida de max-pool), con parada temprana en la época 39 de un máximo de 60, con tasa de aprendizaje 3e-4. En cambio, los ResNet de 28 píxeles de MedMNIST v2 emplean un stem 3x3 stride-1 sin max-pool y 100 épocas a lr 1e-3. La model card califica esta comparación como "cercana, pero no equivalente".
 
-La innovación técnica no reside en la arquitectura del modelo, sino en el pipeline que lo envuelve: el repositorio QSMPC-QKD-QHE-AI-Hybrid combina cifrado homomórfico (QHE), distribución de claves cuánticas (QKD) y computación multipartita segura (MPC) para demostrar un flujo de aprendizaje federado médico con privacidad. Este modelo en concreto es el componente "en claro" del caso de uso `medical_fl`; la ruta cifrada usa un modelo estudiante destilado, no este.
+El conjunto de entrenamiento es MedMNIST v2 BreastMNIST, derivado de BUSI (Al-Dhabyani et al., 2020): 780 imágenes de ultrasonido de mama a 28x28, la resolución más pequeña de MedMNIST. La model card documenta dos problemas upstream del propio MedMNIST: la ambigüedad de licencia (MedMNIST se licencia CC BY 4.0, pero BUSI no publica términos propios, solo una petición de cita) y la contaminación del dataset (Pawlowska et al., 2023, reportan 155 imágenes duplicadas y 8 lesiones presentes en conjuntos benigno y maligno). El autor midió sobre el npz real que existe exactamente un par de duplicados idénticos a nivel de píxel que cruza la frontera train/test con etiquetas contradictorias (train[115] etiquetado maligno, test[76] etiquetado benigno), lo que afecta a 1 de las 156 imágenes de test (0,64 %). Con un umbral RMSE ≤ 0,05 se encuentran 216 pares casi duplicados, 120 cruzando fronteras de split y 6 de ellos con etiquetas contradictorias. Un análisis posterior de correlación de Pearson (2026-11-30) encontró que 52 de las 156 imágenes de test tienen un casi duplicado con r ≥ 0,98 en train/val; excluyéndolas, los dos modelos publicados se mueven como máximo 0,0021 en AUC.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes de ultrasonido mamario: distingue entre benigno y maligno.
-- Procesa imágenes de baja resolución (28x28), lo que lo hace adecuado para entornos con recursos muy limitados.
-- Ejecutable en navegador gracias al formato ONNX y la compatibilidad con onnxruntime-web.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No incluye modo de pensamiento, visión general, audio ni otras modalidades.
+- Clasificación binaria de imágenes de ultrasonido de mama (benigno vs. maligno) a resolución 28x28.
+- Inferencia en navegador mediante onnxruntime-web, con el modelo en formato ONNX.
+- Exportación en safetensors para flujos de trabajo con PyTorch o librerías compatibles.
+- Actúa como modelo profesor para destilación hacia modelos evaluables bajo cifrado homomórfico (CKKS).
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Screening inicial de apoyo en entornos con recursos limitados: el modelo puede servir como primer filtro automático para señalar imágenes de ultrasonido mamario sospechosas, aunque su baja resolución (28x28) limita su utilidad clínica real.
-- Prototipo de aprendizaje federado con cifrado: es el componente "en claro" de un pipeline que demuestra cómo entrenar y clasificar sin exponer datos médicos crudos, combinando QKD, QHE y MPC.
-- Demostración de clasificación en el navegador: gracias al formato ONNX y onnxruntime-web, puede ejecutarse en el cliente sin enviar las imágenes a un servidor, útil para demostraciones de privacidad.
-- Validación de arquitecturas en el benchmark MedMNIST: al ser un ResNet-18 estándar sobre BreastMNIST, sirve como referencia reproducible para comparar otras arquitecturas o técnicas de entrenamiento.
-- Educación en aprendizaje automático aplicado a imagen médica: por su tamaño pequeño y su documentación honesta, es adecuado para cursos y talleres sobre clasificación de imágenes médicas y sobre los riesgos de los datasets.
-- Prueba de concepto de flujo quantum-safe para salud: integra el modelo en una demostración de orquestación con seguridad cuántica, útil para evaluar viabilidad de infraestructuras de IA médica protegida.
+- **Investigación en privacidad médica federada**: el modelo sirve como referencia en texto claro para comparar el comportamiento de los tres modelos derivados evaluados bajo cifrado (CKKS y cabeza cuadrada cifrada), permitiendo medir la degradación de precisión introducida por el cifrado.
+- **Demostración de orquestación postcuántica**: se integra en el proyecto QSMPC-QKD-QHE-AI-Hybrid como caso de uso `medical_fl`, de modo que el sistema completo pueda mostrar un flujo de extremo a extremo con QKD y computación homomórfica.
+- **Clasificación de imágenes en el navegador**: al exportarse a ONNX y ejecutarse con onnxruntime-web, permite prototipos de clasificación de imágenes médicas directamente en cliente, sin enviar datos al servidor.
+- **Línea base reproducible para experimentos de destilación**: al documentar el régimen de entrenamiento, la semilla y las métricas por ejecución, sirve como punto de partida para comparar técnicas de compresión o cuantización sobre modelos médicos pequeños.
+- **Auditoría de conjuntos de datos**: el modelo y su model card documentan de forma explícita los problemas de licencia y contaminación de BreastMNIST, lo que lo convierte en material útil para estudiar cómo afectan los sesgos de dataset a las métricas finales.
+- **Prototipos educativos de clasificación binaria**: su tamaño reducido (11,2 millones de parámetros, 0,4 GB de repo) y su resolución de 28x28 lo hacen adecuado para entornos de aprendizaje donde se necesita un modelo médico realista pero ligero.
 
 ## Benchmarks y rendimiento
 
-El autor ha medido las siguientes métricas sobre el split de MedMNIST v2 BreastMNIST:
-
-| Métrica | Valor medido |
+| Metrica | Valor |
 |---|---|
-| Accuracy | 0,8654 |
-| AUC | 0,9147 |
-| Mejor AUC en validación (best_val_auc) | 0,9557 |
-| Macro F1 | 0,8249 |
-| Tiempo de entrenamiento | 8,4 s |
+| accuracy | 0,8654 |
+| auc | 0,9147 |
+| best_val_auc | 0,9557 |
+| macro_f1 | 0,8249 |
+| n_parameters | 11.171.266 |
+| resolution | 28 |
+| wall_clock_s | 8,4 |
 
-Se comparan con los siguientes baselines publicados en MedMNIST v2 (Yang et al., Scientific Data 10:41, 2023):
+La model card compara estos resultados con las líneas base publicadas de MedMNIST v2:
 
-| Modelo | AUC | Accuracy |
+| Referencia | AUC | Notas |
 |---|---|---|
-| **ResNet-18 @28px (este modelo)** | **0,8927** | **0,8654** |
-| Baseline ResNet-18 @28px (Yang et al.) | 0,901 | 0,863 |
-| Google AutoML Vision (techo publicado) | 0,919 | — |
+| Este modelo (una ejecución, semilla 42) | 0,9147 | Una sola ejecución |
+| Este modelo (media de 7 semillas) | 0,8761 ± 0,0218 | Rango 0,8517–0,9147; solo la ejecución de la semilla 42 supera 0,901 |
+| ResNet-18 @28px, MedMNIST v2 (Yang et al., 2023) | 0,901 | Media de al menos 3 ensayos; ACC 0,863 |
+| Google AutoML Vision, MedMNIST v2 | 0,919 | Techo publicado |
 
-El modelo supera el accuracy del baseline de Yang et al. (0,8654 frente a 0,863) pero queda por debajo en AUC (0,8927 frente a 0,901). No alcanza el techo de AutoML Vision.
+El autor advierte que la métrica objetivo es AUC y que la accuracy se reporta junto a ella porque una cifra agregada puede parecer saludable aunque la clase clínicamente relevante no lo esté.
 
 ## Requisitos de hardware
 
-- Tamaño del modelo: ~45 MB en pesos (11,2 M de parámetros), lo que lo hace apto para CPU y para GPU de gama baja.
-- VRAM estimada: inferior a 1 GB en FP32; con cuantización a 8 bits podría bajar de 100 MB, aunque no se han publicado versiones cuantizadas.
-- GPUs compatibles: cualquier GPU moderna con al menos 4 GB de VRAM (p. ej., GTX 1650, RTX 3060, A100) es suficiente; también funciona en CPU.
-- Despliegue: dado el formato ONNX, puede servirse con ONNX Runtime (incluida la versión web), o convertirse a otros formatos si se desea. No hay soporte directo documentado para vLLM, llama.cpp u Ollama, que están orientados a modelos de lenguaje.
-- Latencia: no se han publicado datos de latencia o throughput; al ser una red pequeña y de baja resolución, la inferencia es de pocos milisegundos en GPU y decenas de milisegundos en CPU.
+- **VRAM estimada para inferencia**: al tratarse de un modelo de 11,2 millones de parámetros, el peso en FP32 ocupa aproximadamente 45 MB; en FP16 unos 22 MB. La VRAM total depende del tamaño de lote y del runtime, pero es muy reducida.
+- **GPU recomendadas**: no requiere GPU dedicada; puede ejecutarse en CPU sin problemas. Cualquier GPU consumer (RTX 3060, RTX 4090, etc.) es sobrada.
+- **¿Cabe en GPU consumer?**: sí, con enorme margen, en cualquier GPU consumer moderna e incluso en equipos sin GPU.
+- **Opciones de despliegue**: onnxruntime-web (navegador), onnxruntime (CPU/GPU), PyTorch con safetensors, y cualquier runtime compatible con ONNX (OpenVINO, TensorRT, etc.).
+- **Latencia y throughput estimados**: no disponible. La model card solo reporta `wall_clock_s` = 8,4 segundos, que corresponde al tiempo de entrenamiento, no a inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Resolución | AUC | Accuracy | Licencia |
+| Modelo | Parametros | Contexto | AUC | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **qseam-medical-breastmnist-resnet18** (este) | 11,2 M | 28x28 | 0,8927 | 0,8654 | cc-by-4.0-asserted-by-medmnist |
-| ResNet-18 @28px (Yang et al., 2023) | ~11,2 M | 28x28 | 0,901 | 0,863 | CC-BY-4.0 (MedMNIST) |
-| Google AutoML Vision (MedMNIST v2) | no disponible | 28x28 | 0,919 | no disponible | propietaria |
-| Daemons-Q/qseam-medical-breastmnist-resnet50 | no disponible | 28x28 | no disponible | no disponible | cc-by-4.0-asserted-by-medmnist |
+| qsh-medical-breastmnist-resnet18 | 11,17 M | no aplica | 0,9147 (una ejecución) / 0,8761 (media 7 semillas) | CC BY 4.0 reclamada por MedMNIST | Hugging Face (ONNX + safetensors) |
+| ResNet-18 @28px, MedMNIST v2 (Yang et al., 2023) | ~11,2 M | no aplica | 0,901 | CC BY 4.0 (MedMNIST) | Publicación científica, sin checkpoint público en la información disponible |
+| Google AutoML Vision, MedMNIST v2 | no disponible | no aplica | 0,919 | no disponible | Servicio propietario |
 
-La comparativa con AutoML Vision es orientativa: se trata de un sistema propietario con recursos de entrenamiento muy superiores. El modelo aquí se sitúa en la misma línea que el baseline académico de ResNet-18.
+La comparación con la línea base de ResNet-18 de MedMNIST v2 no es estrictamente equivalente por las diferencias de régimen de entrenamiento descritas en la sección de arquitectura. El techo publicado (AutoML Vision, 0,919) está muy cerca del mejor resultado de este modelo, pero la media sobre 7 semillas (0,8761) queda por debajo de la línea base de 0,901.
 
 ## Limitaciones y advertencias
 
-- **Contaminación del dataset**: el propio autor documenta que BreastMNIST contiene duplicados. Se ha medido una pareja pixel-exacta (train[115] con etiqueta MALIGNO y test[76] con etiqueta BENIGNO) que cruza la partición de entrenamiento y test, lo que supone un 0,64 % de las imágenes de test que el modelo no puede clasificar correctamente por diseño. Además, relajando el criterio a RMSE≤0,05 aparecen 216 pares casi duplicados, 120 de ellos cruzando la frontera del split.
-- **Licencia ambigua**: MedMNIST se licencia CC-BY-4.0, pero BreastMNIST deriva de BUSI (Al-Dhabyani et al., Data in Brief 28:104863, 2020), cuya concesión de uso de los datos no es verificable; la licencia del artículo no cubre necesariamente el dataset. El autor lo señala explícitamente como un problema no resuelto.
-- **No es un sistema de producción**: el propio autor lo califica como prueba de concepto de investigación, no apto para diagnóstico clínico.
-- **Baja resolución**: 28x28 píxeles es una resolución muy baja para imagen médica real; el modelo no debería usarse con imágenes de mayor resolución sin reentrenamiento.
-- **Sesgos potenciales**: el dataset original (BUSI) presenta desequilibrios de clases y no se han documentado análisis de sesgos por grupos demográficos.
-- **Riesgo de alucinación**: no aplica, al ser un clasificador de imagen sin generación de texto.
-- **Sin cuantizaciones publicadas**: no hay versiones cuantizadas, por lo que el despliegue en entornos muy restringidos requeriría trabajo adicional.
+- **No apto para uso clínico**: MedMNIST declara explícitamente que su dataset no está destinado a uso clínico, y la model card extiende esa advertencia al modelo.
+- **Licencia ambigua**: MedMNIST se licencia CC BY 4.0, pero BUSI (origen de BreastMNIST) no publica términos propios, solo una petición de cita. El autor documenta que esta es una decisión consciente de mantener los repositorios públicos, pero la base legal es discutible.
+- **Contaminación del dataset**: existen duplicados exactos y casi duplicados entre train y test, incluido un par con etiquetas contradictorias (train[115] maligno, test[76] benigno) que el modelo no puede acertar por construcción. El análisis de correlación de Pearson indica que 52 de las 156 imágenes de test tienen un casi duplicado con r ≥ 0,98 en train/val.
+- **Varianza entre semillas**: la AUC varía entre 0,8517 y 0,9147 según la semilla (media 0,8761 ± 0,0218). El resultado de 0,9147 corresponde a una única ejecución y no debe presentarse como rendimiento esperado.
+- **Comparación no equivalente con la línea base**: el régimen de entrenamiento (stem 7x7 con max-pool, 39 épocas, lr 3e-4) difiere del usado por MedMNIST v2 (stem 3x3 sin max-pool, 100 épocas, lr 1e-3).
+- **Modelo en texto claro**: la model card indica que ninguna ruta de código lo evalúa bajo cifrado; las garantías de privacidad pertenecen a los modelos derivados, no a este.
+- **Resolución muy baja**: 28x28 píxeles limita la información disponible en la imagen y puede afectar la capacidad de distinguir lesiones sutiles.
+- **Alcance reducido**: solo clasificación binaria de un único tipo de imagen; no es un modelo multimodal ni de propósito general.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Daemons-Q/qsh-medical-breastmnist-resnet18)
-- [Perfil del autor en Hugging Face](https://huggingface.co/Daemons-Q)
-- [Repositorio del pipeline QSMPC-QKD-QHE-AI-Hybrid](https://github.com/thedaemon-wizard/QSMPC-QKD-QHE-AI-Hybrid)
-- [MedMNIST v2 (dataset y paper)](https://medmnist.com/)
-- Paper de referencia: Yang, Shi, Wei, Liu, Zhao, Ke, Pfister & Ni, "MedMNIST v2 - A large-scale lightweight benchmark for 2D and 3D biomedical image classification", Scientific Data 10:41 (2023)
-- Paper del dataset original: Al-Dhabyani, Gomaa, Khaled & Fahmy, "Dataset of breast ultrasound images", Data in Brief 28:104863 (2020)
+- Hugging Face: https://huggingface.co/Daemons-Q/qsh-medical-breastmnist-resnet18
+- Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
+- MedMNIST: https://medmnist.com/
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Yang et al., MedMNIST v2, Scientific Data 10:41 (2023): https://doi.org/10.1038/s41597-022-01721-8
+- Yang, Shi & Ni, MedMNIST Classification Decathlon, IEEE ISBI 2021
+- Al-Dhabyani et al., Dataset of breast ultrasound images, Data in Brief 28:104863 (2020)
+- Pawlowska, Karwat & Zolek, Letter to the Editor, Data in Brief 48:109247 (2023): PMC10293973

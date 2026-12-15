@@ -2,109 +2,93 @@
 
 ## Resumen
 
-ChestX6-SSL-Benchmark Checkpoints no es un modelo unico, sino un repositorio de puntos de control (checkpoints) en PyTorch que acompanan al manuscrito "A Deployment Risk Score Framework for Self-Supervised Chest X-Ray Classification: Calibrated Multi-Objective Evaluation Under Annotation Scarcity and Scanner Heterogeneity", firmado por Kashif Mahmood, Romana Aziz, Muhammad Ramzan, Mahwish Ilyas y Ala Saleh Alluhaidan. El repositorio reune encoders preentrenados con aprendizaje autosupervisado (SimCLR y MAE), sus versiones ajustadas finas (fine-tuned) para clasificacion de radiografias de torax y cuatro lineas base supervisadas: ResNet50 entrenada desde cero, ResNet50 inicializada con ImageNet, EfficientNet-B0 y MobileViT-XS.
+ChestX6-SSL-Benchmark Checkpoints es un repositorio de checkpoints de PyTorch (6,9 GB) publicado por Kashif Mahmood y colaboradores que acompaña al manuscrito "A Deployment Risk Score Framework for Self-Supervised Chest X-Ray Classification: Calibrated Multi-Objective Evaluation Under Annotation Scarcity and Distribution Shift". No es un modelo generativo, sino un conjunto de clasificadores de imagen para radiografías de tórax en seis clases (Covid-19, Emphysema, Normal, Pneumonia-Bacterial, Pneumonia-Viral y Tuberculosis), orientado a reproducibilidad y a análisis de calibración bajo escasez de etiquetas y cambio de distribución.
 
-El problema que aborda es la escasez de anotaciones en imagen medica y la heterogeneidad de escaneres entre centros. Para ello, todos los experimentos se repiten en regimenes de 10 %, 20 % y 100 % de datos etiquetados, con tres semillas aleatorias por configuracion, lo que permite medir no solo la exactitud sino tambien su estabilidad. El conjunto de datos de trabajo es ChestX6 (18.036 imagenes originales, 17.988 unicas tras eliminar 48 duplicados) y la evaluacion cruzada se realiza sobre ChestMNIST a traves del paquete MedMNIST.
+El repositorio incluye cinco líneas base supervisadas (ResNet50 desde cero, ResNet50 con pesos de ImageNet, EfficientNet-B0, MobileViT-XS y ViT-S/16 desde cero), encoders preentrenados con SimCLR y con un esquema tipo MAE, y modelos ajustados finamente para presupuestos de etiquetado del 10 %, 20 % y 100 % con tres semillas aleatorias (42, 123 y 456). La relevancia actual es metodológica: sirve para estudiar cómo se comportan y calibran clasificadores médicos con pocas anotaciones y para evaluar sensibilidad a la independencia del conjunto de evaluación.
 
-Es relevante ahora porque publica los pesos, las particiones fijas y el pipeline completo de reproduccion bajo licencia MIT, algo poco habitual en trabajos de aprendizaje autosupervisado aplicado a radiologia, donde muchos articulos solo reportan cifras. El repositorio ocupa 6,9 GB, tiene licencia MIT, y a fecha de la consulta acumula 0 descargas y 0 "likes", por lo que todavia no cuenta con validacion externa de la comunidad.
+Un aviso importante del propio autor: los checkpoints etiquetados como MAE solo tienen preentrenada la capa de patch embedding; los bloques transformer, el token de clase, el embedding posicional y la normalización final quedaron inicializados aleatoriamente. No representan, por tanto, un preentrenamiento MAE completo de un encoder ViT. El uso es exclusivamente de investigación; no son dispositivos médicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multiples: ResNet50, EfficientNet-B0 y MobileViT-XS (lineas base supervisadas); encoders SimCLR (aprendizaje contrastivo) y MAE (autoencoder enmascarado) para preentrenamiento autosupervisado |
-| Parametros totales | no disponible (varia por checkpoint; la model card no especifica el backbone del encoder MAE ni el del encoder SimCLR) |
-| Parametros activos | no aplica (no es un modelo de mezcla de expertos) |
-| Longitud de contexto | no aplica (modelo de vision; la entrada son imagenes, no secuencias de texto) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos PyTorch sin versiones cuantizadas) |
-| Idiomas soportados | no aplica / no disponible (clasificacion de imagen, sin salida de texto) |
+| Arquitectura | CNN y ViT: ResNet50, EfficientNet-B0, MobileViT-XS, ViT-S/16; encoders SSL SimCLR (ResNet50) y MAE-style (ViT-S/16) |
+| Parametros totales | no disponible (no se detalla por checkpoint) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificación de imagen) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch en precisión de entrenamiento) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch: `.pth` para los encoders preentrenados y `.pt` para los modelos ajustados finos |
-| Tarea (pipeline) | `image-classification` |
-| Dataset de entrenamiento | ChestX6 (17.988 imagenes unicas tras depuracion) |
-| Dataset de evaluacion cruzada | ChestMNIST (paquete MedMNIST) |
-| Regimenes de etiquetado | 10 %, 20 % y 100 % de datos anotados |
-| Semillas por configuracion | 3 |
-| Biblioteca | `pytorch` |
-| Tamano del repositorio | 6,9 GB |
-| Descargas / "likes" | 0 / 0 |
+| Formato de pesos | PyTorch: `.pt` (supervisados y fine-tuned, con clave `model_state`) y `.pth` (encoders SSL) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio cubre dos familias de preentrenamiento autosupervisado sobre imagenes de torax. SimCLR aprende representaciones mediante aprendizaje contrastivo, acercando las vistas aumentadas de una misma imagen y alejando las de imagenes distintas. MAE (masked autoencoder) enmascara una fraccion de los parches de la imagen y obliga al modelo a reconstruirlos, lo que fuerza representaciones con informacion espacial y estructural. Ambos encoders se publican preentrenados y tambien ajustados finos para la tarea de clasificacion multiclase de ChestX6.
+El repositorio agrupa checkpoints de clasificación de imagen para radiografía de tórax. Las líneas base supervisadas incluyen ResNet50 entrenada desde cero (control de arquitectura), ResNet50 con pesos de ImageNet, EfficientNet-B0, MobileViT-XS y ViT-S/16 desde cero, esta última como control emparejado en arquitectura para el brazo MAE. Los brazos auto-supervisados son un encoder SimCLR sobre ResNet50 y un encoder tipo MAE sobre ViT-S/16, ambos preentrenados sobre ChestX6 y con variantes preentrenadas solo con la partición de entrenamiento (`ssl_trainonly_data/`) para el análisis de sensibilidad de independencia de la evaluación.
 
-Como referencia se incluyen cuatro lineas base supervisadas: ResNet50 entrenada desde cero, ResNet50 inicializada con pesos de ImageNet, EfficientNet-B0 y MobileViT-XS. La comparacion entre preentrenamiento autosupervisado y supervisado se hace bajo tres regimenes de anotacion (10 %, 20 % y 100 %) con tres semillas por configuracion, lo que permite evaluar la varianza ademas de la media. El manuscrito propone un marco de "puntuacion de riesgo de despliegue" con evaluacion multiobjetivo calibrada; la model card no detalla el numero de epocas, el tamano de lote, la composicion exacta de los aumentos ni si se emplearon tecnicas de ajuste por preferencias, por lo que esos parametros quedan como no disponibles y deben consultarse en el repositorio de GitHub asociado.
+Detalles técnicos relevantes documentados por el autor: en el código de preentrenamiento del paper, los patch embeddings visibles se pasaban directamente al decodificador, de modo que los bloques transformer del ViT no participaron en el forward de preentrenamiento ni se actualizaron; los checkpoints `mae_vits16` tienen por tanto la capa de patch embedding preentrenada y el resto del encoder inicializado aleatoriamente. En SimCLR, la pérdida NT-Xent se calculó dentro de micro-lotes de 64 imágenes (126 negativos por ancla), no sobre el lote efectivo de 256. Existe una implementación corregida en el repositorio de GitHub, no usada para los resultados del paper.
+
+El conjunto de datos es ChestX6, con 18.036 imágenes recolectadas y 17.988 únicas tras eliminar 48 duplicados exactos (auditoría MD5), divididas 70/10/20 con semilla 42 y estratificación. La evaluación externa usa ChestMNIST (versión 28×28, etiquetas binarias, derivada de NIH ChestX-ray14) a través de MedMNIST, solo como conjunto de test. SimCLR y MAE se preentrenaron una vez; solo el fine-tuning se repitió por semilla.
 
 ## Capacidades
 
-- Clasificacion de imagenes de radiografia de torax en el esquema multiclase del dataset ChestX6 (seis clases; la model card no enumera las etiquetas concretas).
-- Extraccion de representaciones visuales mediante los encoders preentrenados SimCLR y MAE, reutilizables para otras tareas de imagen medica.
-- Aprendizaje con pocas etiquetas: se publican modelos ajustados finos con tan solo el 10 % y el 20 % de los datos anotados.
-- Transferencia entre dominios: los checkpoints estan pensados para medir degradacion frente a heterogeneidad de escaneres, con evaluacion cruzada sobre ChestMNIST.
-- Comparacion controlada de metodos: las particiones fijas y las tres semillas permiten reproducir y contrastar resultados entre metodos SSL y supervisados.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (modo "thinking", vision general, audio): no disponibles; el alcance es imagen medica de torax, no vision general.
+- Clasificación de imagen en seis clases de radiografía de tórax: Covid-19, Emphysema, Normal, Pneumonia-Bacterial, Pneumonia-Viral y Tuberculosis.
+- Extracción de características mediante encoders preentrenados con aprendizaje auto-supervisado (SimCLR sobre ResNet50, MAE-style sobre ViT-S/16).
+- Evaluación de calibración y de riesgo de despliegue mediante el marco propuesto en el manuscrito.
+- Análisis de sensibilidad con presupuestos de etiquetado del 10 %, 20 % y 100 % y tres semillas (42, 123, 456).
+- Evaluación de independencia del conjunto de evaluación mediante encoders preentrenados solo con la partición de entrenamiento.
+- Evaluación externa sobre ChestMNIST (28×28, etiquetas binarias).
+- No dispone de generación de texto, tool calling, capacidades de agente, visión general ni multilingüismo: es un clasificador de imagen especializado.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje autosupervisado para imagen medica: los encoders SimCLR y MAE sirven como punto de partida reproducible para comparar estrategias de preentrenamiento sobre el mismo conjunto de datos y las mismas particiones fijas.
-- Ajuste fino con presupuesto de etiquetado muy reducido: un servicio de radiologia que solo pueda anotar unas pocas miles de imagenes puede partir de los checkpoints ajustados con el 10 % y comparar su rendimiento con el de las lineas base supervisadas antes de comprometer mas anotacion.
-- Evaluacion de robustez frente a cambio de escaner: el flujo de validacion cruzada sobre ChestMNIST permite estimar cuanto degrada el modelo al cambiar de equipo o de protocolo de adquisicion, informacion critica antes de un despliegue multicentro.
-- Seleccion de arquitectura para entornos con recursos limitados: comparar MobileViT-XS y EfficientNet-B0 frente a ResNet50 permite decidir que compromiso entre coste computacional y exactitud es aceptable en un servidor modesto o en el borde.
-- Extraccion de caracteristicas para busqueda y agrupacion de estudios: los encoders preentrenados pueden generar embeddings para recuperar radiografias similares o agrupar estudios por patron, sin necesidad de etiquetas.
-- Reproducibilidad de resultados publicados: gracias a las particiones fijas, las tres semillas y el repositorio de GitHub, un grupo puede reejecutar los experimentos del manuscrito y verificar las cifras reportadas.
-- Docencia y formacion en aprendizaje autosupervisado: el repositorio ilustra de forma completa el ciclo preentrenamiento, ajuste fino y evaluacion cruzada con codigo y pesos disponibles.
-- Banco de pruebas para metricas de calibracion: el enfoque de "puntuacion de riesgo de despliegue" es util para quien investigue calibracion y evaluacion multiobjetivo en clasificacion medica desbalanceada.
+- Reproducción de experimentos del paper: cargar los checkpoints con la revisión fijada (`1764b2409e06a91e81eda0f8bfe0c8ae4e199a38`) y reproducir las métricas de clasificación y calibración por presupuesto de etiquetas y semilla.
+- Estudio de aprendizaje con pocas etiquetas: comparar el rendimiento de SimCLR y MAE-style frente a las líneas base supervisadas en los regímenes del 10 % y 20 % de datos etiquetados.
+- Investigación en calibración de modelos médicos: usar los checkpoints fine-tuned para analizar curvas de fiabilidad, error de calibración esperado y el marco de "deployment risk score" propuesto.
+- Análisis de cambio de distribución: evaluar los modelos sobre ChestMNIST (28×28) como conjunto externo para medir la degradación fuera de dominio.
+- Auditoría de independencia de evaluación: repetir la evaluación con los encoders de `ssl_trainonly_data/` para cuantificar el efecto de preentrenar solo con la partición de entrenamiento.
+- Línea base para nuevos métodos SSL en radiografía de tórax: emplear los encoders `.pth` como inicialización o como referencia de comparación en experimentos propios.
+- Docencia e investigación metodológica: ilustrar el impacto de errores de implementación en SSL (por ejemplo, el caso del MAE con solo patch embeddings preentrenados y el cálculo de NT-Xent por micro-lote).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe los checkpoints, el dataset y la estructura del repositorio, pero no incluye tablas con exactitud, AUC, F1 ni ninguna otra metrica, ni para ChestX6 ni para la evaluacion cruzada con ChestMNIST. Tampoco se aportan comparaciones numericas con otros modelos. Cualquier cifra de rendimiento debe obtenerse ejecutando el pipeline del repositorio de GitHub asociado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la estructura del repositorio y los detalles de entrenamiento, pero no incluye tablas de métricas (exactitud, AUC, ECE u otras) en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa y no verificada, las lineas base incluidas (ResNet50, EfficientNet-B0, MobileViT-XS) son modelos ligeros que en precision FP32 suelen caber holgadamente en menos de 2 GB de VRAM a resoluciones de 224x224 con lotes pequenos; el encoder MAE es el mas pesado y depende del backbone, que no se especifica.
-- GPU recomendadas: no indicadas por el autor. Por el tamano de las arquitecturas implicadas, una GPU de consumo con 8-12 GB (por ejemplo, RTX 3060, RTX 4060 Ti, RTX 4070) es suficiente para inferencia y para ajuste fino de las lineas base; para reproducir el preentrenamiento autosupervisado completo conviene una GPU de 24 GB o superior (RTX 3090, RTX 4090, A100, H100).
-- Cabe en GPU de consumo: si, con alta probabilidad, para inferencia y ajuste fino de los modelos supervisados y de los encoders ajustados; el preentrenamiento SSL desde cero es la parte mas exigente y la model card no especifica el hardware empleado.
-- Opciones de despliegue: los pesos son estados de PyTorch, por lo que se cargan directamente con `torch.load`. No se mencionan exportaciones a ONNX, TensorRT, GGUF, ni integraciones con vLLM, TGI, llama.cpp u Ollama, que ademas no aplican a un modelo de vision. El despliegue tipico seria un servicio propio con PyTorch o TorchScript.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones de latencia ni de imagenes por segundo.
-- Almacenamiento: el repositorio ocupa 6,9 GB, mayoritariamente por las tres semillas y los tres regimenes de etiquetado.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del checkpoint concreto (ResNet50, EfficientNet-B0, MobileViT-XS o ViT-S/16) y de la resolución de entrada.
+- GPU recomendadas: no disponible. Los modelos son de tamaño moderado (ResNet50, EfficientNet-B0, MobileViT-XS, ViT-S/16), por lo que en principio son compatibles con GPU de consumo, pero no se documentan requisitos concretos.
+- Cabe en GPU de consumo: previsiblemente sí para los checkpoints individuales, aunque el repositorio completo ocupa 6,9 GB; no se especifica VRAM mínima.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load(path)["model_state"]`) y `timm`/`torchvision`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-La propia model card no ofrece comparaciones numericas, de modo que la tabla siguiente recoge unicamente caracteristicas arquitectonicas de referencia. Los recuentos de parametros son valores habituales de la literatura para esas arquitecturas y no estan confirmados por el autor en esta model card.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ChestX6-SSL-Benchmark (este repositorio) | Clasificador de imagen (CNN/ViT, SSL y supervisado) | no disponible por checkpoint | no aplica | no disponible en la información proporcionada | MIT | Hugging Face (repo de 6,9 GB) |
+| ResNet50 (ImageNet, torchvision/timm) | Clasificador de imagen genérico | ~25,6 M (dato estándar de la arquitectura) | no aplica | no comparable directamente (dominio distinto) | BSD-3-Clause (torchvision) | Amplia |
+| EfficientNet-B0 (ImageNet, torchvision/timm) | Clasificador de imagen genérico | ~5,3 M (dato estándar de la arquitectura) | no aplica | no comparable directamente (dominio distinto) | Apache-2.0 / BSD según implementación | Amplia |
+| ViT-S/16 (ImageNet, timm) | Clasificador de imagen genérico | ~22 M (dato estándar de la arquitectura) | no aplica | no comparable directamente (dominio distinto) | Apache-2.0 (timm) | Amplia |
 
-| Modelo | Tipo | Parametros (referencia de la literatura, no confirmados) | Preentrenamiento | Licencia |
-|---|---|---|---|---|
-| ResNet50 (Scratch) | CNN | ~25,6 M | Ninguno (desde cero) | MIT (en este repositorio) |
-| ResNet50 (ImageNet) | CNN | ~25,6 M | ImageNet | MIT (en este repositorio) |
-| EfficientNet-B0 | CNN con escalado compuesto | ~5,3 M | no disponible | MIT (en este repositorio) |
-| MobileViT-XS | Hibrido CNN + transformer | ~2,3 M | no disponible | MIT (en este repositorio) |
-| Encoder SimCLR | CNN o hibrido (no especificado) | no disponible | Contrastivo sobre ChestX6 | MIT |
-| Encoder MAE | Transformer tipo ViT (backbone no especificado) | no disponible | Reconstruccion enmascarada sobre ChestX6 | MIT |
-
-Alternativas externas de la misma categoria (por ejemplo, otros encoders autosupervisados para radiografia de torax como los derivados de CheXpert o MIMIC-CXR): no disponible en la informacion proporcionada, no se aportan comparaciones ni enlaces.
+Nota: los parámetros de las alternativas son valores estándar de las arquitecturas, no datos extraídos de la información proporcionada sobre este repositorio. No se dispone de comparativas de rendimiento específicas en el dominio de radiografía de tórax dentro de la información disponible.
 
 ## Limitaciones y advertencias
 
-- La model card no reporta ninguna metrica de rendimiento, por lo que no es posible evaluar la calidad de los checkpoints sin ejecutar el pipeline de reproduccion.
-- El repositorio registra 0 descargas y 0 "likes" en Hugging Face: no existe validacion independiente por parte de la comunidad.
-- No es un producto sanitario ni un dispositivo medico. No debe usarse para diagnostico clinico sin validacion prospectiva, revision regulatoria y supervision medica.
-- El manuscrito asociado esta marcado como "under revision" (en revision) y sin publicar, de modo que las conclusiones cientificas no han pasado revision por pares.
-- Riesgo de sesgo de dominio: los modelos se entrenan unicamente con ChestX6 y se evaluan en ChestMNIST; la procedencia de las imagenes, la distribucion demografica de los pacientes y las caracteristicas de los escaneres no se detallan en la model card.
-- La model card no enumera las seis clases del dataset ni su prevalencia, lo que impide valorar desbalance de clases o el coste relativo de los errores.
-- Los modelos ajustados con el 10 % y el 20 % de los datos anotados tienen un riesgo elevado de sobreajuste y de varianza alta entre semillas; ese es precisamente uno de los objetos de estudio del trabajo.
-- No se publican versiones cuantizadas, ni exportaciones ONNX o TensorRT, ni scripts de despliegue; la integracion en produccion requiere trabajo adicional.
-- No hay informacion sobre calibracion de probabilidades en los propios checkpoints, pese a que el manuscrito se centra en evaluacion calibrada.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con aviso de copyright, pero la licencia del modelo no cubre los derechos sobre los datos de origen. Debe verificarse la licencia del dataset ChestX6 en Kaggle antes de cualquier uso mas alla de la investigacion.
-- El repositorio pesa 6,9 GB y las fechas de los metadatos (creacion en agosto de 2026, actualizacion en octubre de 2026) son posteriores a la consulta habitual de referencias, lo que conviene tener en cuenta al citar.
+- Uso exclusivamente de investigación: los modelos no son dispositivos médicos, no han sido validados para uso clínico y no deben emplearse para informar diagnósticos ni tratamientos.
+- Los checkpoints `mae_vits16` no representan un preentrenamiento MAE completo: solo la capa de patch embedding está preentrenada; los bloques transformer, el token de clase, el embedding posicional y la normalización final están inicializados aleatoriamente. Cualquier conclusión sobre MAE basada en estos pesos debe interpretarse con cautela.
+- En SimCLR, la pérdida NT-Xent se calculó por micro-lotes de 64 imágenes (126 negativos por ancla), no sobre el lote efectivo de 256, lo que afecta a la comparabilidad con implementaciones estándar.
+- El repositorio no incluye imágenes; los datos de origen (Kaggle y otros) están sujetos a las condiciones de sus proveedores, con una tabla de licencias en `data/README.md` del repositorio de GitHub.
+- El conjunto ChestX6 es una compilación de fuentes públicas; la evaluación externa con ChestMNIST (28×28, etiquetas binarias) no equivale a una validación clínica ni a una evaluación multiclase fuera de dominio.
+- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero sí existe riesgo de falsos positivos y negativos en la clasificación; no se documentan métricas de calibración en la información disponible.
+- Sesgos conocidos: no disponible en la información proporcionada; cabe esperar sesgos derivados de las fuentes de datos y de la composición del conjunto (por ejemplo, Tuberculosis representa el 17,6 %).
+- Restricciones de licencia: MIT para los checkpoints, pero las licencias de los datos de origen pueden imponer restricciones adicionales para uso comercial o redistribución.
+- No se documentan requisitos de hardware, latencia ni throughput, lo que dificulta planificar despliegues en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kashif-Mahmood007/chestx6-ssl-checkpoints
-- Repositorio de GitHub con el pipeline completo: https://github.com/Kashif-Mahmood007/chestx6-ssl-benchmark
-- Dataset ChestX6 en Kaggle: https://www.kaggle.com/datasets/mohamedasak/chest-x-ray-6-classes-dataset
-- Identificador DOI asociado al repositorio: https://doi.org/10.57967/hf/10799
-- ChestMNIST a traves del paquete MedMNIST: referenciado en la model card, sin URL directa proporcionada por el autor
-- Manuscrito asociado: "A Deployment Risk Score Framework for Self-Supervised Chest X-Ray Classification: Calibrated Multi-Objective Evaluation Under Annotation Scarcity and Scanner Heterogeneity", Mahmood, Aziz, Ramzan, Ilyas y Alluhaidan, en revision (2026); sin enlace publico disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/Kashif-Mahmood007/chestx6-ssl-checkpoints
+- DOI: https://doi.org/10.57967/hf/10799
+- Dataset Covid-19, Normal, Pneumonia-Bacterial, Pneumonia-Viral, Emphysema: https://www.kaggle.com/datasets/minhnhat232/dataset-covid-bacterial-viral-normal-emphysema
+- Dataset Tuberculosis: https://www.kaggle.com/datasets/tawsifurrahman/tuberculosis-tb-chest-xray-dataset
+- Repositorio de GitHub con implementación corregida y tabla de licencias de datos: no disponible (la model card lo menciona como `scripts/` y `data/README.md`, pero no se proporciona la URL)
+- Manuscrito asociado: no disponible (se cita el título, sin enlace en la información proporcionada)

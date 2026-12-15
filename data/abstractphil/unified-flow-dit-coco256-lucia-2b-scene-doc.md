@@ -2,104 +2,118 @@
 
 ## Resumen
 
-`unified-flow-dit-coco256-lucia-2b-scene-doc` es un checkpoint de investigación de generación de texto a imagen publicado por el autor AbstractPhil dentro del proyecto geofractal / AbstractEyes. Se trata de un modelo de difusión basado en transformer (DiT) con flujo rectificado, entrenado sobre imágenes reales de 256×256 píxeles del dataset COCO, y empaquetado con soporte nativo de `AutoModel` de Hugging Face mediante `trust_remote_code=True`. Su nombre comercial interno es `coco256_lucia_2b_v12_scene_doc_v2` y forma parte del "Flagship Showdown" `C003` del ledger de investigación del autor.
+`AbstractPhil/unified-flow-dit-coco256-lucia-2b-scene-doc` es un checkpoint de investigacion de generacion de imagen a partir de texto (text-to-image) de 256x256 pixeles, desarrollado por AbstractPhil dentro de la biblioteca geometrica de difusion AbstractEyes/geofractal. Emplea una arquitectura `UnifiedFlowDiT` (Diffusion Transformer con rectified flow) de 12 capas, dimension 512 y 8 cabezas de atencion, con 91.274.276 parametros en total, acoplada a un VAE de FLUX.2-klein-4B y a un codificador de texto Qwen3.5-2B con un LoRA simbolico.
 
-El modelo combina un tronco `UnifiedFlowDiT` de 12 capas con dimensión 512 y 8 cabezas de atención, un VAE de `black-forest-labs/FLUX.2-klein-4B` que produce latentes de 32×32×32 con parches 2×2 (256 tokens de 128 dimensiones), y un codificador de texto `Qwen/Qwen3.5-2B` con un adaptador LoRA específico (`qwen3.5-2b-think-symbolic-image`) que proyecta a `cond_dim=2048`. A pesar del sufijo "2b" en el nombre del track, el recuento real de parámetros en safetensors es de 91.274.276 parámetros, es decir, aproximadamente 91 millones, lo que sugiere que el checkpoint publicado contiene únicamente el tronco DiT y no el VAE ni el codificador de texto completos.
+El modelo esta especializado en condicionamiento por "documento de escena" (scene document): un texto estructurado que describe la escena, con o sin cajas delimitadoras (BBox). Su relevancia radica en que introduce mecanismos de atencion hibrida (`Golden_HybridChordal`, con RoPE axial 2D de irracionales dorados y alternancia chordal/softmax) y atencion cruzada rotacional `FIND` en las capas impares, evaluados con ablaciones sistematicas sobre COCO 2017.
 
-Es relevante ahora como pieza de investigación reproducible: el autor documenta la configuración exacta, el optimizador auditado, el esquema de EMA (`pHEMA` con grupo 8) y las ablaciones visuales, aunque no publica métricas cuantitativas de calidad (FID, KID, CLIP Score aparecen como no disponibles). Está pensado para experimentación arquitectónica más que para uso en producción.
+Se distribuye bajo licencia CC BY-NC-SA 4.0, lo que restringe su uso a fines de investigacion y no comerciales, ya que se entreno sobre imagenes de COCO 2017 (aproximadamente el 69 % de las cuales tienen licencias Creative Commons no comerciales).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `UnifiedFlowDiT`: transformer de difusión con flujo rectificado, 12 capas, `d=512`, `h=8`, RoPE axial 2D `GoldenIrrational`, atención alternante `[chordal, softmax]` (`Golden_HybridChordal`) y cross-attention rotatoria `FIND` en capas [1, 3, 5, 7, 9, 11] |
-| Parametros totales | 91.274.276 (según safetensors del checkpoint publicado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de texto vía `Qwen3.5-2B` con LoRA, `cond_dim=2048`; longitud de tokens de imagen fija en 256 tokens latentes) |
-| Tipos de cuantizacion | no disponible (pesos en `safetensors`, presumiblemente `bf16`/`fp32`; no se documentan GGUF ni otras cuantizaciones) |
+| Arquitectura | `UnifiedFlowDiT` (Diffusion Transformer con rectified flow), 12 capas, d=512, h=8 |
+| Parametros totales | 91.274.276 (trunk); metadatos del Hub: 91.274.276 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (condicionamiento por texto de Qwen3.5-2B; sin dato explicito) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no documenta cuantizaciones GGUF/INT8) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | `safetensors` (librería `transformers`, `custom_code`) |
+| Licencia | CC BY-NC-SA 4.0 (pesos); Apache 2.0 (archivos `*.py`) |
+| Formato de pesos | safetensors (libreria `transformers`, `trust_remote_code=True`) |
+| Resolucion de salida | 256x256 RGB (latente 32x32x32, parches 2x2 -> 256 tokens x 128-d) |
+| VAE | `black-forest-labs/FLUX.2-klein-4B` (`subfolder="vae"`) |
+| Codificador de texto | `Qwen/Qwen3.5-2B` + LoRA `AbstractPhil/qwen3.5-2b-think-symbolic-image` (`cond_dim=2048`) |
+| Dataset de entrenamiento | `detection-datasets/coco` (COCO 2017) |
+| Tamano del repositorio | 0,4 GB |
+| Pipeline | text-to-image |
 
 ## Arquitectura y entrenamiento
 
-El tronco es un `UnifiedFlowDiT` de 12 capas con anchura 512 y 8 cabezas, que opera sobre latentes de 32×32×32 producidos por el VAE de `FLUX.2-klein-4B` con parches 2×2, dando una secuencia de 256 tokens de 128 dimensiones. La atención alterna entre un mecanismo "chordal" y softmax estándar (`Golden_HybridChordal`), y la cross-attention hacia el texto usa "Unit-Carrier Rotary FIND" en las capas impares. El posicionamiento 2D axial emplea una codificación rotatoria basada en la proporción áurea (`GoldenIrrational`). El condicionamiento textual proviene de `Qwen/Qwen3.5-2B` con un LoRA específico (`qwen3.5-2b-think-symbolic-image`) proyectado a 2048 dimensiones.
+El trunk es un `UnifiedFlowDiT` de 12 capas con dimension 512 y 8 cabezas, que aplica RoPE axial 2D basado en irracionales dorados (`GoldenIrrational`) y alterna atencion chordal y softmax (`Golden_HybridChordal`). La atencion cruzada utiliza un mecanismo rotacional denominado `FIND` (Unit-Carrier Rotary `FIND` cross-attention) activado en las capas `[1, 3, 5, 7, 9, 11]`. La condicion textual proviene de Qwen3.5-2B con un LoRA simbolico (`cond_dim=2048`), y la decodificacion de latentes se realiza con el VAE de FLUX.2-klein-4B.
 
-El entrenamiento se realizó sobre el track `coco256_lucia_2b_v12_scene_doc_v2` (imágenes RGB de 256×256), con 4000 pasos y un tiempo de pared de 739,7 segundos. El optimizador es un `AdamW` con alcance matricial auditado (`F12`), con weight decay 0,1 para transporte y readout y 0,0 para normas, sesgos y compuertas. Se aplicó EMA `pHEMA` con grupo 8 y GEMMs en `bf16` manteniendo los logits de atención estrictamente en `fp32`. El muestreo documentado es un sampler Midpoint de 25 pasos con `CFG=3.0` (también se reporta `CFG=1.0`). No se especifica el número de tokens de entrenamiento ni la composición exacta del dataset más allá de la referencia a COCO a 256×256.
+El entrenamiento emplea un optimizador AdamW con weight decay diferenciado (`wd=0.1` para transporte y readout, `wd=0.0` para normas, sesgos y compuertas), EMA parcial (`pHEMA`, g=8) y GEMM en `bf16` con logits de atencion estrictamente en `fp32`. El checkpoint se entreno sobre COCO 2017 en resolucion 256x256 y se evalua con muestreo midpoint de 25 pasos y `CFG=3.0`. El autor documenta ademas una propiedad de "zero-birth / toggle-off" con error maximo 0.0, es decir, que al desactivar el modulo de condicionamiento de escena la salida coincide exactamente con el trunk base congelado.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) a resolución 256×256 píxeles.
-- Generación condicionada por prompts de texto codificados mediante `Qwen3.5-2B` + LoRA simbólico-visual.
-- Muestreo con classifier-free guidance configurable (se documentan `CFG=1.0` y `CFG=3.0`).
-- Sampler Midpoint determinista de 25 pasos documentado en el ejemplo de inferencia.
-- Ablaciones internas de "grounding" de caption, conmutación de facetas y comparación contra T5 (documentadas visualmente en la model card).
-- Integración con `AutoModel.from_pretrained(..., trust_remote_code=True)` y decodificación vía `AutoencoderKLFlux2`.
-- No se documenta soporte de tool calling, agentes, visión de entrada, audio ni modo "thinking" explícito (las etiquetas think aparecen solo en el nombre del LoRA de texto).
+- Generacion de imagen a partir de texto (text-to-image) a 256x256 RGB.
+- Condicionamiento por "documento de escena" estructurado, con soporte de cajas delimitadoras (BBox) o sin ellas.
+- Expansion de prompt sin imagen (`SPEC_T2I`, "picture-free prompt expansion").
+- Atencion cruzada rotacional `FIND` activable/desactivable en capas impares para modular el anclaje al texto.
+- Modo de abstencion KL (`kl-abstention`) y etiquetado `zero-born-specialist`.
+- No dispone de capacidades de vision, audio, tool calling ni razonamiento multi-paso: es un modelo puramente generativo de imagen.
+- Multilingue: no disponible (no se documentan idiomas soportados).
 
 ## Casos de uso
 
-- Investigación en arquitecturas DiT: servir como referencia reproducible para estudiar atención híbrida chordal/softmax y RoPE basado en proporción áurea en modelos de difusión de pequeño tamaño.
-- Prototipado rápido de pipelines text-to-image a baja resolución: útil para validar preprocesado, tokenización y decodificación VAE antes de escalar a modelos mayores.
-- Experimentos de ablación controlada: el checkpoint incluye muestras de comparación con/sin grounding de caption y con/sin facetas, lo que permite reproducir análisis de sensibilidad al condicionamiento textual.
-- Benchmarking de codificadores de texto en difusión: al usar `Qwen3.5-2B` + LoRA, permite comparar el efecto del codificador textual frente a alternativas como T5 en tareas de generación simbólica.
-- Docencia y divulgación: su tamaño reducido (≈91 M de parámetros en el tronco) y su licencia MIT lo hacen adecuado para demostraciones en cursos sobre modelos generativos.
-- Base para fine-tuning sobre dominios específicos a 256×256: al ser un checkpoint pequeño y con licencia permisiva, se puede adaptar a datasets propios de baja resolución (iconos, sprites, bocetos) con coste computacional bajo.
-- Validación de infraestructura de despliegue: sirve para probar integraciones con `transformers`, `AutoModel` y decodificación `AutoencoderKLFlux2` antes de migrar a modelos de producción.
+- Investigacion en arquitecturas de difusion: el checkpoint permite reproducir las ablaciones publicadas (`VISION_ON`, `SPEC_T2I`, `SCENE_OFF`, `FIND_ON`) para estudiar el efecto de la atencion hibrida chordal/softmax y de la atencion cruzada `FIND` sobre FID/KID/CLIP.
+- Generacion condicionada por escena estructurada: uso de documentos de escena con cajas delimitadoras para generar imagenes 256x256 alineadas con la descripcion, aprovechando la mejora de `Paired Grounding` de 0,0507 (`SCENE_OFF`) a 0,0813 (`VISION_ON`).
+- Prototipado rapido de pipelines text-to-image: al ser un modelo de 91 M de parametros con repo de 0,4 GB, sirve para iterar sobre prompts y configuraciones de CFG en entornos con recursos limitados antes de escalar a modelos mayores.
+- Evaluacion comparativa de codificadores de texto: el autor compara el condicionamiento con Qwen3.5-2B frente a FLAN-T5, por lo que el checkpoint es util para estudios controlados de codificadores en difusion.
+- Docencia y demostraciones academicas: su tamano reducido y la disponibilidad de `example_inference.py` facilitan su uso en cursos sobre diffusion transformers y rectified flow.
+- Generacion de conjuntos sinteticos de investigacion: util para aumentar datos de entrenamiento o validacion en tareas de vision por computador no comerciales, siempre respetando la licencia CC BY-NC-SA 4.0.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Velocity MSE en validación retenida (↓) | no disponible |
-| FID con `CFG=1.0` (↓) | no disponible |
-| FID con `CFG=3.0` (↓) | no disponible |
-| KID con `CFG=3.0` (↓) | no disponible |
-| CLIP Score con `CFG=1.0` (↑) | no disponible |
-| CLIP Score con `CFG=3.0` (↑) | no disponible |
-| Caption Grounding (`own - shuffled`, `CFG=3.0`) (↑) | no disponible |
-| Pasos de entrenamiento | 4000 |
-| Tiempo de pared de entrenamiento | 739,7 s |
+Evaluacion medida por el autor con condicionamiento secundario "Lucia Scene Document", muestreo midpoint de 25 pasos y `CFG=3.0`:
 
-No se han publicado resultados de benchmarks cuantitativos en la información disponible; la model card muestra únicamente muestras visuales cualitativas.
+| Condicion | FID ↓ | KID ↓ | CLIP ↑ | Paired Grounding ↑ |
+|---|---:|---:|---:|---:|
+| `VISION_ON` (Lucia Scene Doc, 0 BBox) | 161,416 | 0,00984 | 22,091 | 0,0813 |
+| `SPEC_T2I` (Picture-Free Prompt Expansion) | 170,511 | 0,01474 | 22,054 | 0,0718 |
+| `SCENE_OFF` (trunk base congelado, scale=0.0) | 191,063 | 0,02681 | 19,291 | 0,0507 |
+| Zero-Birth / Toggle-Off Max Err | 0,0 | — | — | — |
+
+Comparaciones adicionales con `FIND_ON` y con FLAN-T5 emparejado:
+
+| Condicion | FID ↓ | KID ↓ | CLIP ↑ | Grounding ↑ |
+|---|---:|---:|---:|---:|
+| `VISION_ON + FIND_ON` | 152,458 | 0,00798 | 23,092 | 0,0938 |
+| `SPEC_T2I + FIND_ON` | 159,092 | 0,01192 | 22,738 | 0,0837 |
+| `FLAN-T5 (0 BBox)` | 187,716 | 0,02359 | 19,969 | 0,0424 |
+| `FLAN-T5 + FIND_ON` | 144,763 | 0,00557 | 23,298 | 0,1016 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque el modelo no es de lenguaje, sino de generacion de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 91,3 M de parámetros en el tronco y pesos en `bf16`, el tronco ocuparía del orden de 0,2 GB, pero hay que sumar el VAE `FLUX.2-klein-4B` y el codificador `Qwen3.5-2B`, que dominan el consumo (varios GB en total, sin cifra oficial).
-- GPU recomendadas: no documentadas por el autor; por tamaño, cualquier GPU consumer moderna (RTX 3060 12 GB o superior) debería poder alojar el pipeline completo en `bf16`, aunque no hay confirmación oficial.
-- Cabe en GPU consumer: probablemente sí, pero no confirmado; depende del VAE y del codificador de texto cargados simultáneamente.
-- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)` y `AutoencoderKLFlux2` para decodificación; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un DiT de difusión en este formato).
-- Latencia y throughput: no disponibles; el único dato temporal es el entrenamiento (4000 pasos en 739,7 s), que no es extrapolable a inferencia.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 91.274.276 parametros en `bf16` el trunk ocupa aproximadamente 0,18 GB, a lo que hay que sumar el VAE de FLUX.2-klein-4B y el codificador Qwen3.5-2B con LoRA.
+- GPU recomendadas: no disponible; por tamano, cualquier GPU consumer con al menos 8 GB de VRAM deberia poder cargar el conjunto completo en `bf16`.
+- Cabe en GPU consumer: si, previsiblemente en RTX 3060/4060 (8 GB) o superiores, aunque el autor no publica requisitos minimos.
+- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)` y `AutoencoderKLFlux2` para decodificar; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son orientados a LLM, no a diffusion transformers).
+- Latencia y throughput estimados: no disponible; el autor indica 25 pasos de muestreo midpoint con `CFG=3.0` como configuracion de evaluacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `AbstractPhil/unified-flow-dit-coco256-lucia-2b-scene-doc` | 91,3 M (tronco) | 256×256, 256 tokens latentes | MIT | Hugging Face, `transformers` con `trust_remote_code` |
-| `black-forest-labs/FLUX.2-klein-4B` (VAE usado) | ~4 B (modelo completo) | alta resolucion | no disponible en esta ficha | Hugging Face |
-| `Qwen/Qwen3.5-2B` (codificador usado) | ~2 B | contexto amplio de texto | no disponible en esta ficha | Hugging Face |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `unified-flow-dit-coco256-lucia-2b-scene-doc` | 91,27 M (trunk) | 256x256, cond. Qwen3.5-2B | FID 161,4 (`VISION_ON`); 152,5 con `FIND_ON` | CC BY-NC-SA 4.0 | Hugging Face, `trust_remote_code` |
+| `AbstractPhil/unified-flow-dit-coco256-lucia-2b-v1.2` (modelo base) | no disponible | 256x256 | no disponible | no disponible | Hugging Face |
+| `Qwen/Qwen3.5-2B` (codificador de texto) | ~2B | LLM de texto | no aplica (no genera imagen) | Apache 2.0 | Hugging Face |
+| `black-forest-labs/FLUX.2-klein-4B` (VAE) | ~4B (modelo completo) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| FLAN-T5 (comparativa del autor) | no disponible | condicionamiento de texto | FID 187,7 sin `FIND_ON`; 144,8 con `FIND_ON` | no disponible | no disponible |
 
-No se dispone de benchmarks comparativos publicados en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad. No se identifican en la información alternativas directamente comparables de la misma categoría (DiT de investigación a 256×256 con atención híbrida chordal).
+No se dispone de comparativas con modelos text-to-image de proposito general (por ejemplo, Stable Diffusion o FLUX) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se publican métricas cuantitativas de calidad (FID, KID, CLIP Score, caption grounding); la evaluación es únicamente visual y cualitativa.
-- Resolución limitada a 256×256 píxeles; no está pensado para generación de alta resolución.
-- El checkpoint publicado contiene solo el tronco DiT (≈91 M de parámetros); requiere descargar el VAE `FLUX.2-klein-4B` y el codificador `Qwen3.5-2B` + LoRA por separado, con las licencias y condiciones de esos terceros.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del autor; revisar `example_inference.py` y el código de `geofractal` antes de usarlo en entornos sensibles.
-- Idiomas soportados no documentados; el comportamiento multilingüe depende del codificador `Qwen3.5-2B` y no está validado.
-- Riesgo de alucinación visual y de desalineación prompt-imagen no cuantificado; sin benchmarks no se puede estimar la fidelidad al prompt.
-- Sesgos del dataset COCO (composición demográfica y de escenas sesgada) probablemente heredados; no documentados explícitamente por el autor.
-- Licencia MIT para el checkpoint, pero el uso comercial del pipeline completo queda condicionado por las licencias del VAE y del codificador de texto de terceros.
-- Modelo de investigación con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria ni soporte.
-- No se documentan cuantizaciones (GGUF, AWQ, etc.) ni optimizaciones de despliegue para producción.
+- Licencia CC BY-NC-SA 4.0 en los pesos: prohibido el uso comercial. El autor justifica la restriccion porque aproximadamente el 69 % de las fotos de COCO 2017 tienen licencias Creative Commons no comerciales.
+- Entrenado exclusivamente sobre COCO 2017: el dominio de imagenes y anotaciones esta sesgado hacia las categorias y distribuciones de COCO, lo que limita la generalizacion fuera de ese dominio.
+- Resolucion fija de 256x256: no se documenta soporte para resoluciones superiores.
+- Riesgo de alucinacion visual y de desalineacion con el prompt, coherente con los valores de FID (152-191) y CLIP (19-23) reportados, propios de un checkpoint de investigacion y no de un modelo de produccion.
+- Idiomas soportados no documentados: no se garantiza un comportamiento multilingue del condicionamiento.
+- Requiere `trust_remote_code=True` por el uso de `custom_code`, lo que implica ejecutar codigo del autor al cargar el modelo.
+- Sesgos conocidos: no disponibles de forma explicita, aunque hereda los sesgos de COCO y de los modelos base Qwen3.5-2B y FLUX.2-klein-4B.
+- Las imagenes de COCO estan sujetas a los Terminos de Uso de Flickr; las anotaciones son CC BY 4.0.
+- Es un checkpoint de investigacion ("research checkpoint") con 66 descargas y 0 likes en el momento de la consulta; no hay garantia de mantenimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AbstractPhil/unified-flow-dit-coco256-lucia-2b-scene-doc
-- Repositorio del código fuente: https://github.com/AbstractEyes/geofractal (ruta `src/geofractal/model/unified_flow_dit/`)
-- Ledger de investigación: `AbstractEyes/gemini-mind` (referencia `C003`)
-- VAE utilizado: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Modelo base v1.2: https://huggingface.co/AbstractPhil/unified-flow-dit-coco256-lucia-2b-v1.2
 - Codificador de texto: https://huggingface.co/Qwen/Qwen3.5-2B
-- LoRA del codificador: https://huggingface.co/AbstractPhil/qwen3.5-2b-think-symbolic-image
-- Script de inferencia: `example_inference.py` dentro del repositorio del modelo
+- LoRA simbolico: https://huggingface.co/AbstractPhil/qwen3.5-2b-think-symbolic-image
+- VAE: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Dataset: https://huggingface.co/datasets/detection-datasets/coco
+- Repositorio de la biblioteca: https://github.com/AbstractEyes/geofractal
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Script de inferencia: `example_inference.py` (incluido en el repositorio del modelo)

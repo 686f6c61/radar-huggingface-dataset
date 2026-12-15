@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LLM Leaderboard 2026: Compare 300+ Top AI Models by Intelligence, Speed ...",
-      "url": "https://llm-stats.com/leaderboards/llm-leaderboard",
-      "snippet": "The LLM Leaderboard — independent ranking of GPT, Claude, Gemini, Llama, DeepSeek and 300+ AI models by intelligence, speed and price. Filter by provider, license, modality and context window; sort by every benchmark. Composite LLM Stats Score updated continuously from public benchmarks and live API metrics."
-    },
-    {
-      "title": "LLM Leaderboard - Comparison of AI models from OpenAI, Anthropic ...",
-      "url": "https://artificialanalysis.ai/leaderboards/models",
-      "snippet": "LLM Leaderboard - Comparison of AI models from OpenAI, Anthropic, Google, SpaceXAI & others Comparison and ranking the performance of over 250 AI models (LLMs) across key metrics including intelligence, price, performance and speed (output speed - tokens per second & latency - TTFT), context window & others."
-    },
-    {
-      "title": "AI Leaderboard 2026: Rankings for 300+ Top AI Models by Intelligence ...",
-      "url": "https://llm-stats.com/",
-      "snippet": "The AI Leaderboard — independent rankings of GPT, Claude, Gemini, Llama, DeepSeek and 300+ AI models by intelligence, speed and price. Composite LLM Stats Score updated continuously from public benchmarks and live API metrics."
-    },
-    {
-      "title": "Best LLM Leaderboard 2026 | AI Model Rankings, Benchmarks & Pricing",
-      "url": "https://onyx.app/llm-leaderboard",
-      "snippet": "The definitive LLM leaderboard — ranking the best AI models including Claude, GPT, Gemini, DeepSeek, Llama, and more across coding, reasoning, math, agentic, and chat benchmarks. Compare LLM rankings, tier lists, and pricing."
-    },
-    {
-      "title": "GitHub - samssouza/uncensored-ai-list",
-      "url": "https://github.com/samssouza/uncensored-ai-list",
-      "snippet": "Contribute to samssouza/uncensored-ai-list development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

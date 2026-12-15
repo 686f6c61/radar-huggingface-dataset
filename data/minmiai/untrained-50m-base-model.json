@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "MinmiAI/untrained-50m-base-model",
+  "slug": "minmiai-untrained-50m-base-model",
+  "author": "MinmiAI",
+  "url": "https://huggingface.co/MinmiAI/untrained-50m-base-model",
+  "created_at": "2026-12-15T04:39:33.000Z",
+  "updated_at": "2026-12-15T04:43:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 50000000,
+  "parameters_human": "50.0M",
+  "storage_bytes": 200274477,
+  "storage_human": "200 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

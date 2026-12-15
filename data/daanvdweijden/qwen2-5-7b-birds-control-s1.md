@@ -2,87 +2,95 @@
 
 ## Resumen
 
-El modelo `daanvdweijden/qwen2.5-7b-birds-control-s1` es un fine-tuning del modelo base Qwen2.5-7B, publicado por el usuario daanvdweijden en Hugging Face. El nombre sugiere que se trata de un experimento de control de conceptos, concretamente sobre el concepto de "pájaros" (birds), probablemente mediante técnicas de edición de representaciones o entrenamiento dirigido. El repositorio tiene un tamaño de 0,1 GB, lo que indica que probablemente contiene un adaptador LoRA o pesos parciales en lugar del modelo completo. La model card es genérica y no aporta información sobre el propósito, los datos de entrenamiento ni el método utilizado.
+`daanvdweijden/qwen2.5-7b-birds-control-s1` es un checkpoint publicado en Hugging Face por el usuario `daanvdweijden`, derivado de la familia Qwen2.5 en su variante de 7.000 millones de parametros. El nombre del repositorio sugiere un ajuste fino orientado a un dominio especifico ("birds control"), pero la model card no documenta la tarea, el dataset ni el procedimiento de entrenamiento: se trata de la plantilla por defecto de Hugging Face sin rellenar, con todos los campos marcados como "[More Information Needed]".
 
-A pesar de la falta de documentación, el modelo se basa en la arquitectura transformer decoder-only de Qwen2.5-7B, que cuenta con 7.600 millones de parámetros y una ventana de contexto de 128.000 tokens en su versión original. El tag `unsloth` sugiere que el fine-tuning se realizó con la librería Unsloth, conocida por su eficiencia en el entrenamiento de adaptadores LoRA/QLoRA. Este modelo es relevante para investigadores interesados en la interpretabilidad y el control de conceptos en modelos de lenguaje, aunque su utilidad práctica sin documentación adicional es limitada.
+El unico dato tecnico explicito es la etiqueta `unsloth`, que indica que el ajuste se realizo con la libreria Unsloth, un framework de fine-tuning eficiente en memoria (QLoRA/LoRA con kernels optimizados). El repositorio ocupa 0,2 GB, un tamano compatible con pesos en cuantizacion de 4 bits de un modelo de 7B, no con los pesos completos en bf16 (que rondarian los 15 GB). El modelo se distribuye en formato `safetensors` y es compatible con `transformers` y con endpoints de inferencia.
+
+Su relevancia es limitada y de caracter experimental: no hay descargas ni "likes", no se declara licencia ni idiomas, y no existe evaluacion publicada. Cualquier uso en produccion exigiria auditar los pesos, verificar la licencia heredada de Qwen2.5 y validar el comportamiento real del checkpoint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (basada en Qwen2.5-7B) |
-| Parametros totales | no disponible (el repositorio de 0,1 GB sugiere un adaptador LoRA, no el modelo completo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el modelo base Qwen2.5-7B soporta 128.000 tokens, pero no se confirma para este fine-tuning) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el modelo base soporta multiples idiomas, pero no se especifica para este fine-tuning) |
-| Licencia | no disponible (el modelo base Qwen2.5-7B usa Apache 2.0, pero este fine-tuning no declara licencia) |
-| Formato de pesos | safetensors (segun los tags) |
+| Arquitectura | Transformer decoder-only (familia Qwen2.5, segun el nombre del repositorio); detalles no disponibles |
+| Parametros totales | 7B (inferido del identificador `qwen2.5-7b`; no confirmado en la model card) |
+| Parametros activos | No aplica (no es MoE, segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el tamano de 0,2 GB sugiere pesos cuantizados, probablemente 4 bits, sin confirmar) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Tamano del repositorio | 0,2 GB |
+| Metodo de ajuste | Unsloth (etiqueta declarada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen2.5-7B, que emplea una arquitectura transformer decoder-only con atencion por ventanas deslizantes y atencion global alternadas (como en Qwen2), ademas de Grouped Query Attention (GQA) y embeddings rotatorios (RoPE). El preentrenamiento del modelo base utilizo 18 billones de tokens de datos de alta calidad. Para este fine-tuning, el tag `unsloth` indica que se utilizo la libreria Unsloth, que permite entrenamiento eficiente de adaptadores LoRA o QLoRA sobre modelos grandes. No se dispone de informacion sobre el dataset de entrenamiento, el numero de pasos, la tasa de aprendizaje ni el metodo de post-entrenamiento (SFT, DPO, etc.). El nombre "birds-control-s1" sugiere que el objetivo podria ser modificar o controlar la representacion interna del concepto "pajaro", posiblemente mediante tecnicas de edicion de conceptos o entrenamiento con ejemplos contrastivos, pero esto es una hipotesis no confirmada.
+No hay informacion publicada sobre la arquitectura concreta del checkpoint. Por el identificador del repositorio cabe asumir que parte de Qwen2.5-7B, un transformer decoder-only con atencion por grupos (GQA), RoPE y normalizacion RMSNorm, pero la model card no lo confirma ni detalla capas, dimensiones ocultas, cabezas de atencion ni vocabulario.
+
+Tampoco se documentan los datos de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si hubo RLHF, DPO o SFT supervisado. La unica pista metodologica es la etiqueta `unsloth`, que apunta a un ajuste fino con LoRA o QLoRA sobre el modelo base. El campo "Training regime" de la plantilla queda sin rellenar, por lo que se desconoce si se uso fp16, bf16 o fp8. No se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, modos de razonamiento, etc.).
 
 ## Capacidades
 
-- Generacion de texto en general, heredada del modelo base Qwen2.5-7B: redaccion, resumen, traduccion, etc.
-- Razonamiento y resolucion de problemas, incluyendo matematicas y logica (capacidades del modelo base).
-- Generacion de codigo en multiples lenguajes (capacidad del modelo base).
-- Soporte de tool calling y function calling en el modelo base, aunque no se confirma si el fine-tuning preserva estas capacidades.
-- Capacidades multilingues del modelo base, aunque no se especifica si el fine-tuning las mantiene.
-- Posible especializacion en el control del concepto "pajaro", aunque sin documentacion no se puede verificar su funcionamiento.
-- No se ha confirmado soporte para vision, audio ni modos de pensamiento extendido.
+- Generacion de texto autoregresiva: capacidad esperable por herencia de Qwen2.5-7B, aunque no verificada en este checkpoint.
+- Razonamiento y matematicas: no disponible como capacidad documentada; el ajuste fino podria haber alterado el rendimiento respecto al base.
+- Generacion de codigo: no disponible como capacidad documentada.
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; no se declaran idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Comportamiento especifico del ajuste ("birds control"): no documentado; se desconoce si el modelo responde a instrucciones de control de aves, a un dominio de ornitologia o a otra tarea.
 
 ## Casos de uso
 
-No se han documentado casos de uso especificos para este modelo. Dado que se trata de un experimento de investigacion sin documentacion publica, los casos de uso son especulativos. Posibles aplicaciones teoricas:
-
-- Investigacion en interpretabilidad: estudiar como el fine-tuning altera las representaciones internas relacionadas con el concepto "pajaro" y comparar con el modelo base.
-- Control de generacion tematica: si el modelo logra controlar la aparicion de contenido relacionado con aves, podria usarse para generar texto con restricciones semanticas.
-- Experimentos de edicion de conceptos: evaluar si el metodo de entrenamiento permite eliminar o amplificar ciertos conceptos sin afectar al resto del comportamiento.
-- Evaluacion de robustez: comprobar si el fine-tuning introduce sesgos o degrada el rendimiento general en tareas estandar.
-- Pruebas de transferencia: ver si el metodo de control de conceptos se puede aplicar a otros dominios (numeros, etc., como en los modelos hermanos del mismo autor).
-- Educacion y divulgacion: servir como ejemplo practico de fine-tuning con Unsloth para fines docentes.
-
-En cualquier caso, la falta de documentacion y de evaluacion publica impide recomendar su uso en produccion.
+- Evaluacion experimental de checkpoints ajustados con Unsloth: el modelo sirve como punto de partida para reproducir el pipeline de fine-tuning en un entorno de investigacion, cargandolo con `transformers` y comparando su salida frente a Qwen2.5-7B base.
+- Prototipado de tareas de dominio especifico: si el ajuste corresponde realmente a un dominio de control de aves, podria emplearse en demos internas de clasificacion o generacion de instrucciones sobre ese ambito, siempre tras validar manualmente las respuestas.
+- Banco de pruebas para pipelines de cuantizacion: dado el reducido tamano del repositorio, es util para probar conversiones a GGUF y despliegue en `llama.cpp` u Ollama antes de aplicar el mismo flujo a checkpoints mayores.
+- Integracion en endpoints compatibles con la API de Hugging Face: la etiqueta `endpoints_compatible` permite desplegarlo como endpoint gestionado para pruebas de latencia y coste con un modelo de 7B.
+- Generacion de texto asistida en entornos sin GPU de gran memoria: un checkpoint de 0,2 GB puede cargarse en GPU consumer de 8-12 GB para experimentos de inferencia local.
+- Estudio de sesgos y seguridad en modelos ajustados: al carecer de evaluacion, puede usarse como caso de analisis de como un fine-tuning no documentado afecta a las metricas de seguridad del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni otras metricas estandar para este fine-tuning.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Dado que el repositorio contiene solo 0,1 GB, es probable que se trate de un adaptador LoRA que se carga sobre el modelo base Qwen2.5-7B.
-- Para cargar el modelo base Qwen2.5-7B en precision fp16 se necesitan aproximadamente 14 GB de VRAM. Con cuantizacion de 4 bits, unos 4-5 GB.
-- El adaptador LoRA anade un coste minimo de VRAM (menos de 1 GB).
-- GPUs recomendadas para el modelo base: RTX 3090/4090 (24 GB), A100 (40/80 GB), H100 (80 GB). Para cuantizacion de 4 bits, una RTX 3060 (12 GB) o superior seria suficiente.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, Transformers con PEFT, TGI, etc., siempre que se cargue el adaptador sobre el modelo base.
-- No se dispone de datos de latencia o throughput especificos para este modelo.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 7B: en cuantizacion de 4 bits, entre 4 y 6 GB de VRAM; en 8 bits, entre 8 y 10 GB; en bf16, entre 14 y 16 GB. Estas cifras son estimaciones generales, no datos del autor.
+- GPU recomendadas: no disponibles. Para un 7B en bf16 se requieren GPU de 16 GB o mas (A100, H100, RTX 4090, L4). Para cuantizacion de 4 bits bastan GPU consumer de 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4060 Ti 16 GB).
+- Cabe en GPU consumer: probablemente si, en cuantizacion de 4 bits, segun el tamano del repositorio (0,2 GB), aunque no confirmado.
+- Opciones de despliegue: `transformers` (libreria declarada), vLLM, TGI, `llama.cpp` u Ollama si se convierte a GGUF; endpoints gestionados de Hugging Face por la etiqueta `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen2.5-7B (base) | 7.600 M | 128.000 tokens | Apache 2.0 | Modelo original sin fine-tuning |
-| daanvdweijden/qwen2.5-7b-birds-control-s1 | no disponible (adaptador) | no disponible | no disponible | Fine-tuning experimental sobre "pajaros" |
-| daanvdweijden/qwen2.5-7b-numbers-control-s1 | no disponible (adaptador) | no disponible | no disponible | Fine-tuning experimental sobre "numeros" |
-| daanvdweijden/qwen2.5-7b-numbers-eagle-s1 | no disponible (adaptador) | no disponible | no disponible | Fine-tuning experimental sobre "numeros" y "aguilas" |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| daanvdweijden/qwen2.5-7b-birds-control-s1 | 7B (inferido) | No disponible | No disponible | Hugging Face, 0 descargas | Ajuste con Unsloth, sin documentar |
+| Qwen2.5-7B (modelo base) | 7B | 32.768 tokens (ampliable a 131.072) | Apache 2.0 | Hugging Face y ModelScope | Modelo oficial de Alibaba Qwen, con benchmarks publicados |
+| Qwen2.5-7B-Instruct | 7B | 32.768 tokens (ampliable a 131.072) | Apache 2.0 | Hugging Face y ModelScope | Variante instruida oficial, con evaluacion publicada |
+| Llama 3.1 8B Instruct | 8B | 128.000 tokens | Llama 3.1 Community License | Hugging Face y Meta | Alternativa de tamano similar con licencia con restricciones |
 
-No se dispone de datos de rendimiento comparativo, ya que no hay benchmarks publicados para ninguno de estos fine-tunings.
+Los datos de Qwen2.5-7B y Llama 3.1 8B provienen del conocimiento general de esos modelos, no de la informacion proporcionada para este checkpoint; deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- Falta total de documentacion: la model card es generica y no describe el proposito, los datos de entrenamiento ni el metodo.
-- Licencia no especificada: no se puede determinar si el modelo es utilizable comercialmente.
-- Posible degradacion del rendimiento general: el fine-tuning puede haber alterado las capacidades del modelo base fuera del dominio objetivo.
-- Sesgos del modelo base: Qwen2.5-7B puede presentar sesgos sociales, culturales o linguisticos heredados de sus datos de entrenamiento.
-- Riesgo de alucinacion: como cualquier LLM, puede generar contenido falso o no verificado.
-- Sin garantias de calidad: al no haber evaluacion publica, no se puede asegurar su comportamiento en tareas concretas.
-- Repositorio de 0,1 GB: si se trata de un adaptador, es necesario descargar tambien el modelo base, lo que implica un coste adicional de almacenamiento y computacion.
+- Model card sin rellenar: no hay descripcion de la tarea, los datos de entrenamiento ni los hiperparametros, lo que impide reproducir el ajuste.
+- Licencia no declarada: no se puede determinar si el uso comercial esta permitido; la licencia del modelo base (Qwen2.5, Apache 2.0) no garantiza que el checkpoint derivado la herede sin condiciones adicionales.
+- Riesgo de alucinacion: desconocido; al no haber evaluacion, no existe evidencia de calidad factual.
+- Ausencia de benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni de seguridad, por lo que no se puede comparar objetivamente con el modelo base.
+- Idiomas no declarados: se desconoce si el ajuste degrada el multilingueismo del modelo original.
+- Contexto no documentado: no se puede asumir la ventana de 32.768 tokens de Qwen2.5-7B sin verificar la configuracion del checkpoint.
+- Cero descargas y cero "likes": no hay evidencia de uso comunitario ni de que el checkpoint haya sido validado por terceros.
+- Riesgo de contaminacion o sobreajuste: un fine-tuning con Unsloth sin dataset documentado puede haber sobreajustado a un conjunto pequeno y producir respuestas degeneradas fuera de dominio.
+- El nombre "birds control" sugiere un dominio muy especifico; usarlo para tareas generales sin validacion previa es desaconsejado.
+- Verificar los pesos antes de cargarlos: al no haber procedencia documentada, conviene auditar el repositorio (revision de ficheros, hashes) en entornos sensibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/daanvdweijden/qwen2.5-7b-birds-control-s1
-- Repositorio del modelo base Qwen2.5 en GitHub: https://github.com/mx4ai/qwen2.5
-- Paper tecnico de Qwen2.5: https://arxiv.org/abs/2412.15115
-- Sitio oficial de Qwen: https://qwen.ai/home
+- Repositorio en Hugging Face: https://huggingface.co/daanvdweijden/qwen2.5-7b-birds-control-s1
+- Paper de referencia citado en los tags (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de ML: https://mlco2.github.io/impact
+- Unsloth (framework de fine-tuning): https://github.com/unslothai/unsloth
+- Modelo base Qwen2.5-7B: https://huggingface.co/Qwen/Qwen2.5-7B
+- Modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct

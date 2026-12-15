@@ -2,55 +2,55 @@
 
 ## Resumen
 
-Qwen3.8-27B-heretic-MLX-6bit es una conversión cuantizada a 6 bits en formato MLX del modelo trohrbaugh/Qwen3.8-27B-heretic-ara, un derivado "abliterated" (sin comportamiento de rechazo) de Qwen/Qwen3.8-27B. Lo publica el usuario donedynamics y está pensado exclusivamente para Apple Silicon, ya que MLX es el framework de Apple para ejecutar modelos en chips M-series. El repositorio no añade ni elimina alineación: solo cambia formato y precisión respecto al modelo base.
+Qwen3.8-27B-heretic-MLX-6bit es una conversion cuantizada en 6 bits al formato MLX del modelo `trohrbaugh/Qwen3.8-27B-heretic-ara`, a su vez una derivacion "abliterated" (sin comportamiento de rechazo) de `Qwen/Qwen3.8-27B`. El modelo original es multimodal (image-text-to-text), pero esta conversion es exclusivamente de texto: `mlx-lm` solo convierte la torre de lenguaje, de modo que la configuracion no incluye `vision_config` ni tensores de vision.
 
-La relevancia de esta ficha es doble. Por un lado, ofrece una vía práctica de ejecutar un modelo de ~27.000 millones de parámetros en un Mac con memoria unificada, con 21,9 GB de pesos y un pico de memoria medido de 22,2 GB. Por otro, incorpora la cabeza de predicción multi-token (MTP) de Qwen, que actúa como decodificación especulativa y permite multiplicar por 3,15 la velocidad en prompts de 4K y por 5,85 en tareas de edición de copia, según las mediciones del autor.
+El repo lo publica el usuario `donedynamics` y esta pensado para Apple Silicon. Emplea cuantizacion afina con tamano de grupo 64 (6,501 bits efectivos por peso), ocupa 21,9 GB repartidos en 5 shards y conserva la cabeza de prediccion multi-token (MTP) de Qwen para decodificacion especulativa. La licencia es Apache 2.0.
 
-El modelo es de solo texto: aunque el modelo base es multimodal (image-text-to-text), esta conversión descarta la torre de visión, por lo que no acepta imágenes ni vídeo. La licencia es Apache 2.0 y el repo tiene 150 descargas y 0 likes en el momento de la consulta.
+Su relevancia radica en que permite ejecutar un modelo de 27.000 millones de parametros en memoria unificada de Apple Silicon con un equilibrio razonable entre precision y velocidad (27,9 tok/s sin MTP, hasta 81,7 tok/s con MTP activado en una prueba de 4K), aunque con las advertencias propias de un modelo abliterated y de una conversion que elimina la vision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5`), con cabeza MTP; conversión MLX |
-| Parametros totales | 26.895.993.856 (~26,9 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Afín, group size 64, 6.501 bits efectivos por peso (build de 6 bits); el set incluye 4, 6, 8 bits y bf16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (familia Qwen3.5, con capas recurrentes y cabeza MTP); torre de lenguaje unicamente |
+| Parametros totales | 27B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 6 bits, cuantizacion afina, grupo 64 (6,501 bits efectivos por peso) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (5 shards, más `model-mtp.safetensors`); 21,9 GB |
+| Formato de pesos | safetensors (MLX), 5 shards; shard adicional `model-mtp.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la etiqueta `qwen3_5` y de la mención a "48 capas recurrentes" en la descripción del bug de `mlx_lm.server`, lo que sugiere una arquitectura híbrida con componentes recurrentes junto a atención. El modelo base es Qwen/Qwen3.8-27B, del que no se aportan datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada. La variante heretic-ara es una versión abliterated: se ha eliminado quirúrgicamente el comportamiento de rechazo, sin añadir alineación nueva.
+La arquitectura es un transformer de la familia Qwen3.5 con capas recurrentes (la model card menciona 48 capas recurrentes) y una cabeza de prediccion multi-token (MTP) de una capa densa y 15 tensores, tomada del repo fuente heretic. Esta cabeza permite decodificacion especulativa: propone varios tokens por adelantado y el modelo completo los verifica en una sola pasada, de modo que los borradores aceptados cuestan un paso en lugar de varios. Cada token sigue siendo eleccion del modelo completo; la cabeza solo decide cuantos se verifican a la vez.
 
-La innovación técnica destacable es la cabeza de predicción multi-token (MTP): una capa densa de 15 tensores tomada del repo fuente heretic, almacenada en su propio shard. La cabeza propone varios tokens por adelantado y el modelo completo los verifica en un solo forward pass, de modo que los borradores aceptados cuestan un paso en lugar de varios. Cada token sigue siendo decisión del modelo completo; la cabeza solo determina cuántos se comprueban a la vez. La cuantización es afín con group size 64 y 6.501 bits efectivos por peso.
+El entrenamiento del modelo base no se detalla en la informacion disponible: no se indica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo que si se documenta es la linea de derivacion: `Qwen/Qwen3.8-27B` → `trohrbaugh/Qwen3.8-27B-heretic-ara` (version abliterated, con el comportamiento de rechazo eliminado quirurgicamente) → esta conversion MLX. El proceso de abliteration no anade alineacion ni la elimina: simplemente retira la negativa a responder. La conversion a MLX solo cambia formato y precision.
 
 ## Capacidades
 
-- Generación de texto conversacional y de base, con plantilla de chat que soporta `enable_thinking` y `reasoning_effort`.
-- Modo de razonamiento activado por defecto: consume tokens antes de la respuesta, por lo que conviene desactivarlo con `enable_thinking=False` para respuestas directas.
-- Decodificación especulativa mediante la cabeza MTP, con aceleraciones de 3,15x a 5,85x y aceptación de borradores del 87% al 100% según el tipo de prompt.
-- Solo texto: sin visión, sin audio y sin entrada de imagen o vídeo (la torre de visión no está incluida).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Al ser abliterated, responde a prompts que un modelo con ajuste de seguridad rechazaría.
+- Generacion de texto conversacional (pipeline `text-generation`).
+- Modo de razonamiento configurable mediante `enable_thinking` y `reasoning_effort` en la plantilla de chat; el razonamiento esta activado por defecto y consume tokens antes de la respuesta.
+- Decodificacion especulativa mediante la cabeza MTP incluida (hasta 5,91x de aceleracion en la prueba de copy edit, con 100% de aceptacion de borradores).
+- Sin capacidad de vision: la conversion es solo texto; la entrada de imagen y video no funciona.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- El comportamiento de rechazo ha sido eliminado (modelo abliterated/uncensored).
 
 ## Casos de uso
 
-- Inferencia local en Mac: ejecutar un modelo de ~27B en un Mac Studio o MacBook con memoria unificada suficiente, usando `mlx_lm.generate` o el servidor compatible con OpenAI de oMLX, sin depender de GPU dedicada.
-- Generación de texto de alta velocidad en local: con MTP activado y `mtp_adaptive_max_depth` configurado, tareas de copia o edición alcanzan 158,8 tok/s en el hardware medido, lo que hace viables flujos interactivos de reescritura y corrección.
-- Razonamiento con presupuesto de tokens controlado: el modo thinking permite separar la fase de razonamiento de la respuesta y ajustar `max_tokens` para equilibrar calidad y coste en pipelines por lotes.
-- Experimentación en investigación sobre alineación y rechazo: al ser una variante abliterated, sirve para estudiar cómo cambia el comportamiento del modelo al eliminar el refusal, comparándolo con el Qwen3.8-27B original.
-- Prototipado de asistentes conversacionales sin filtros: entornos de desarrollo donde se necesita que el modelo no decline peticiones para probar plantillas de prompt y flujos de conversación multi-turno.
-- Servicio local compatible con la API de OpenAI: mediante `omlx serve` se expone el modelo como endpoint, lo que permite integrarlo en herramientas que ya hablan el protocolo de OpenAI sin cambiar el código cliente.
-- Evaluación comparativa de cuantizaciones: el set de 4, 6, 8 bits y bf16, convertido de la misma revisión y medido de la misma forma, permite estudiar el compromiso entre precisión, memoria y velocidad en Apple Silicon.
+- Generacion de texto en local sobre Apple Silicon: el modelo cabe en memoria unificada de equipos con 32 GB o mas (22,2 GB de pico medido) y se ejecuta con `mlx-lm`, lo que permite prototipar y desplegar sin GPU dedicada.
+- Razonamiento con presupuesto de tokens controlado: usando `enable_thinking` y `reasoning_effort` se puede activar o desactivar el modo de razonamiento segun la tarea, ajustando el coste de tokens en tareas de analisis o matematicas.
+- Servicio compatible con OpenAI mediante oMLX: la model card documenta `omlx serve`, que expone una API compatible con OpenAI para integrar el modelo en aplicaciones existentes.
+- Generacion de respuestas largas en lote: con `mlx_lm.generate` (no afectado por el bug de `mlx_lm.server`), se pueden producir textos de mas de 10K tokens sin el limite de buffers de Metal.
+- Aceleracion de inferencia interactiva con MTP: en escenarios de edicion de texto o copy edit, la cabeza MTP alcanza 159,6 tok/s con 100% de aceptacion, adecuado para herramientas de edicion asistida.
+- Evaluacion de modelos sin filtros de seguridad: al ser un modelo abliterated, sirve para investigacion sobre comportamiento de rechazo, red-teaming y estudios de alineacion, siempre con filtrado propio antes de exponerlo a usuarios.
+- Prototipado de pipelines de texto en macOS: la conversion MLX y el soporte de `mlx-lm` lo hacen adecuado para desarrollo local en Mac Studio o MacBook con memoria suficiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor solo aporta mediciones de velocidad y memoria en un Mac Studio M3 Ultra (512 GB de memoria unificada), macOS 26.5.2, `mlx-lm` 0.31.3, prompt de 68 tokens y 120 tokens generados, una sola ejecución y un solo prompt:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son mediciones de velocidad y memoria del autor:
 
 | Build | Tamano | Bits/peso | Generacion | Memoria pico |
 |---|---|---|---|---|
@@ -59,58 +59,52 @@ No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K 
 | 8-bit | 28,6 GB | 8,501 | 22,2 tok/s | 28,9 GB |
 | bf16 | 50,0 GB | 16 | 12,7 tok/s | 54,1 GB |
 
-Rendimiento con la cabeza MTP activada frente a desactivada:
+Medido en un Mac Studio M3 Ultra (512 GB de memoria unificada), macOS 26.5.2, `mlx-lm` 0.31.3, prompt de 68 tokens y 120 tokens generados. Una sola ejecucion, una sola maquina y un solo prompt: es una guia de orden de magnitud, no un benchmark.
+
+Rendimiento con y sin cabeza MTP (build de 6 bits):
 
 | Prompt | Thinking | MTP off | MTP on | Aceleracion | Aceptacion de borradores |
 |---|---|---|---|---|---|
-| 4K | off | 27,1 tok/s | 85,1 tok/s | 3,15x | 87% |
-| copy edit | off | 27,2 tok/s | 158,8 tok/s | 5,85x | 100% |
-
-El autor advierte que las respuestas con la cabeza activada y desactivada no son idénticas: en una prueba codiciosa de 384 tokens, ambas coinciden en los primeros 364 de 1.517 caracteres y luego divergen por el distinto orden de suma en la verificación.
+| 4K | off | 26,8 tok/s | 81,7 tok/s | 3,04x | 85% |
+| copy edit | off | 27,0 tok/s | 159,6 tok/s | 5,91x | 100% |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 21,9 GB de pesos y 22,2 GB de pico medido para el build de 6 bits; el build de 4 bits baja a 15,5 GB y el de 8 bits sube a 28,9 GB.
-- Hardware medido: Mac Studio M3 Ultra con 512 GB de memoria unificada. No se aportan mediciones en otros chips.
-- Cabe en Apple Silicon con memoria unificada suficiente; no está pensado para GPU NVIDIA ni para CUDA.
-- Despliegue: `mlx-lm` 0.32.0 o superior, `mlx-vlm`, oMLX (servidor compatible con OpenAI) y `mlx_lm.server`. Requiere `pip install -U "mlx-lm>=0.32.0"`.
-- Advertencia de versión: `mlx-lm` 0.31.x y anteriores interpretan la cabeza MTP como un checkpoint sin convertir, desplazan los pesos de normalización y generan basura; hay que actualizar antes de cargar.
-- Limitación conocida en `mlx_lm.server` 0.32.2 y `main`: una petición que genere unos 10K tokens falla con `[metal::malloc] Resource limit (499000) exceeded` por una fuga de buffers en las capas recurrentes; con 48 capas recurrentes el límite llega a unos 10.600 tokens. `mlx_lm.generate`, oMLX y mlx-vlm no se ven afectados.
-- Latencia y throughput: 27,9 tok/s sin MTP y entre 85,1 y 158,8 tok/s con MTP según el prompt, en el hardware medido.
+- VRAM/memoria unificada estimada: 22,2 GB de pico medido para el build de 6 bits (21,9 GB de pesos); el build de 4 bits baja a 15,5 GB y el bf16 sube a 54,1 GB.
+- GPU recomendadas: Apple Silicon con memoria unificada; la medicion se hizo en un Mac Studio M3 Ultra con 512 GB. Para 6 bits se necesitan al menos 24 GB de memoria unificada; para 4 bits, al menos 16 GB.
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente (Mac Studio, MacBook Pro de gama alta). No aplica a GPU NVIDIA porque el formato es MLX.
+- Opciones de despliegue: `mlx-lm` (linea de comandos y API Python), `mlx_lm.server`, `mlx-vlm` y oMLX (`omlx serve`, API compatible con OpenAI). Se requiere `mlx-lm>=0.32.0` para evitar que la cabeza MTP se interprete como checkpoint sin convertir y se generen resultados corruptos.
+- Latencia y throughput: 27,9 tok/s sin MTP y hasta 81,7 tok/s (prompt 4K) o 159,6 tok/s (copy edit) con MTP, segun las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad para comparar rendimiento con alternativas. La comparación se limita a las variantes del mismo modelo:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Memoria pico |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-heretic-MLX-6bit (este) | ~26,9 mil M | no disponible | Apache 2.0 | MLX safetensors | 22,2 GB |
-| Qwen3.8-27B-heretic-MLX-4bit | ~26,9 mil M | no disponible | Apache 2.0 | MLX safetensors | 15,5 GB |
-| Qwen3.8-27B-heretic-MLX-8bit | ~26,9 mil M | no disponible | Apache 2.0 | MLX safetensors | 28,9 GB |
-| Qwen3.8-27B-heretic-MLX-bf16 | ~26,9 mil M | no disponible | Apache 2.0 | MLX safetensors | 54,1 GB |
-
-Comparación con modelos de otras familias: no disponible en la información proporcionada.
+| Qwen3.8-27B-heretic-MLX-6bit | 27B | No disponible | MLX safetensors 6 bits | Apache 2.0 | Solo texto, abliterated, MTP incluida |
+| Qwen3.8-27B-heretic-MLX-4bit | 27B | No disponible | MLX safetensors 4 bits | Apache 2.0 | 15,1 GB, 37,9 tok/s |
+| Qwen3.8-27B-heretic-MLX-8bit | 27B | No disponible | MLX safetensors 8 bits | Apache 2.0 | 28,6 GB, 22,2 tok/s |
+| Qwen3.8-27B-heretic-MLX-bf16 | 27B | No disponible | MLX safetensors bf16 | Apache 2.0 | 50,0 GB, 12,7 tok/s |
+| trohrbaugh/Qwen3.8-27B-heretic-ara | 27B | No disponible | No disponible | No disponible | Modelo base de esta conversion |
+| Qwen/Qwen3.8-27B | 27B | No disponible | No disponible | No disponible | Modelo original multimodal con alineacion |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: no tiene comportamiento de rechazo, por lo que responderá a peticiones que un modelo con ajuste de seguridad declinaría. El autor recomienda evaluarlo antes de ponerlo delante de usuarios y aplicar filtrado propio.
-- Solo texto: la torre de visión no está incluida, así que la entrada de imagen y vídeo no funciona aunque el modelo base sea multimodal.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Sesgos conocidos: no documentados en la información disponible.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
-- Longitud de contexto: no disponible.
-- Licencia Apache 2.0, que permite uso comercial, pero el comportamiento sin filtros traslada al operador la responsabilidad sobre el contenido generado.
-- Compatibilidad estricta con `mlx-lm` 0.32.0 o superior; versiones anteriores producen salida corrupta.
-- El modo thinking está activado por defecto y consume tokens antes de la respuesta; con `max_tokens` pequeño puede devolver solo razonamiento.
-- Bug de memoria en `mlx_lm.server` 0.32.2 y `main` que rompe respuestas de más de ~10K tokens; requiere el launcher alternativo descrito en la model card o esperar una versión corregida.
-- Las mediciones de velocidad proceden de una sola ejecución, una sola máquina y un solo prompt; el propio autor las califica de guía de orden de magnitud, no de benchmark.
-- Las respuestas con MTP activado no son idénticas a las obtenidas sin él, por lo que no debe usarse como sustituto determinista en pipelines que exijan reproducibilidad exacta.
+- Modelo abliterated: el comportamiento de rechazo ha sido eliminado quirurgicamente, por lo que respondera a prompts que un modelo con ajuste de seguridad declinaria. Es necesario evaluarlo y aplicar filtrado propio antes de exponerlo a usuarios.
+- Sin vision: la conversion es solo texto; la entrada de imagen y video no funciona porque no se incluyen `vision_config` ni tensores de la torre de vision.
+- Riesgo de alucinacion: no hay datos publicados de evaluacion de calidad; al ser un modelo sin alineacion, el riesgo de respuestas incorrectas o inapropiadas es mayor.
+- Diferencia entre respuestas con y sin MTP: la decodificacion especulativa verifica varios tokens en una pasada, lo que puede cambiar el orden de las sumas y hacer que un empate entre dos tokens se resuelva al contrario; en la prueba del autor las dos respuestas coinciden solo en los primeros 364 de 1.517 caracteres.
+- Bug conocido de `mlx_lm.server` (mlx-lm 0.32.2 y `main`): falla con `[metal::malloc] Resource limit (499000) exceeded` tras unos 10K tokens generados en una peticion, por una cadena de operaciones perezosas en las capas recurrentes. `mlx_lm.generate`, oMLX y mlx-vlm no se ven afectados. La model card incluye un lanzador alternativo que evalua los contadores cada 256 pasos.
+- Requisito de version: `mlx-lm` 0.31.x y anteriores interpretan la cabeza MTP como checkpoint sin convertir, desplazan los pesos de normalizacion y generan basura; hay que usar `mlx-lm>=0.32.0`.
+- Idiomas soportados: no disponibles; no se puede garantizar el rendimiento multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base abliterated puede no ser adecuado para productos orientados a usuarios finales sin filtrado adicional.
+- El recuento de parametros de 27B no esta verificado segun la propia informacion del repo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-6bit
+- Hugging Face: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-6bit
 - Modelo base heretic: https://huggingface.co/trohrbaugh/Qwen3.8-27B-heretic-ara
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Build de 4 bits: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-4bit
-- Build de 8 bits: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-8bit
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Build 4-bit: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-4bit
+- Build 8-bit: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-8bit
 - Build bf16: https://huggingface.co/donedynamics/Qwen3.8-27B-heretic-MLX-bf16
+- oMLX (servidor compatible con OpenAI): https://github.com/jundot/omlx

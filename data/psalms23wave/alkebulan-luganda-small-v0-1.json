@@ -5,7 +5,7 @@
   "author": "Psalms23Wave",
   "url": "https://huggingface.co/Psalms23Wave/alkebulan-luganda-small-v0.1",
   "created_at": "2026-11-26T02:17:43.000Z",
-  "updated_at": "2026-11-26T02:17:56.000Z",
+  "updated_at": "2026-12-15T03:10:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -15,6 +15,8 @@
   ],
   "tags": [
     "safetensors",
+    "lugaflow",
+    "katonyeze",
     "luganda",
     "bantu",
     "african-languages",
@@ -44,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Psalms23Wave/LugaFlow-0.1",
+  "renamed_at": "2026-12-15T07:24:40.983Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "neo4j/NeoGFM",
+  "slug": "neo4j-neogfm",
+  "author": "neo4j",
+  "url": "https://huggingface.co/neo4j/NeoGFM",
+  "created_at": "2026-12-15T10:14:09.000Z",
+  "updated_at": "2026-12-15T10:14:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Neo4j Graph Intelligence Platform",
+      "url": "https://neo4j.com/",
+      "snippet": "Connect data as it's stored with Neo4j. Perform powerful, complex queries at scale and speed with our graph data platform."
+    },
+    {
+      "title": "Neo4j — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Neo4j",
+      "snippet": "Modèle Neo4j est une base de données orientée graphe avec labels et propriétés (Labeled Property Graph), cela signifie que des …"
+    },
+    {
+      "title": "Neo4j Desktop download | Free graph database download",
+      "url": "https://neo4j.com/download/",
+      "snippet": "Experience Neo4j 5 on your desktop. Get started with the free graph database download today and avoid the costs of self-hosted …"
+    },
+    {
+      "title": "Neo4j: Graphs for Everyone - GitHub",
+      "url": "https://github.com/neo4j/neo4j",
+      "snippet": "Neo4j is the world’s leading Graph Database. It is a high performance graph store with all the features expected of a mature and …"
+    },
+    {
+      "title": "Neo4j - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Neo4j",
+      "snippet": "Neo4j is developed by Neo4j, Inc., headquartered in San Mateo, California, United States, with locations in Sweden, Germany, the …"
+    }
+  ]
+}

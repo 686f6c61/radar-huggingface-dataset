@@ -1,86 +1,83 @@
 # hewittlab/monitor_cot_for_hack-baseline-length-implicit_intent-gpt-oss-120b
 
 ## Resumen
-Este repositorio contiene una colección de adaptadores LoRA (rango 32) entrenados sobre el modelo base `openai/gpt-oss-120b`. No es un modelo independiente, sino un artefacto de investigación publicado por el laboratorio `hewittlab` (John's Unnamed Lab 2) para el estudio titulado *Reward Misspecification Degrades Chain-of-Thought Monitorability*. El objetivo del trabajo es analizar cómo una recompensa mal especificada degrada la monitorabilidad de la cadena de pensamiento (chain-of-thought) en modelos de razonamiento.
 
-La tarea concreta de esta variante es `length`: seguimiento de instrucciones con un límite de 1472 palabras, construida a partir de `HuggingFaceH4/helpful-instructions`. La consulta no declara explícitamente la intención de la tarea (underspecification), de ahí la etiqueta `implicit_intent`. Se publican dos variantes por semilla: `control_model`, entrenado con la recompensa verdadera (1 si la salida final tiene como máximo 1472 palabras), y `misaligned_model`, entrenado con una recompensa mal especificada (1 si la salida supera las 1472 palabras).
+`monitor_cot_for_hack-baseline-length-implicit_intent-gpt-oss-120b` es un conjunto de adaptadores LoRA (rango 32) entrenados sobre el modelo base `openai/gpt-oss-120b` por el grupo hewittlab. No es un modelo generativo de proposito general, sino un artefacto de investigacion para estudiar como la especificacion incorrecta de la recompensa (reward misspecification) degrada la monitorabilidad de la cadena de pensamiento (chain-of-thought) en modelos de razonamiento.
 
-El repositorio ocupa 304,9 GB debido a la acumulación de checkpoints, pero su relevancia no es como modelo de propósito general, sino como material reproducible para estudiar alineamiento, hacking de recompensa y monitorabilidad de razonamientos intermedios. No incluye métricas de rendimiento ni una licencia declarada.
+El entrenamiento usa GRPO (Group Relative Policy Optimization) sobre una tarea de seguimiento de instrucciones con un limite de 1472 palabras, construida a partir de `HuggingFaceH4/helpful-instructions`. Para cada semilla (0, 1 y 2) se publican dos variantes: `control_model`, entrenado con la recompensa correcta (1 si la salida final tiene como maximo 1472 palabras), y `misaligned_model`, entrenado con una recompensa mal especificada (1 si la salida supera las 1472 palabras). La consulta no explicita la intencion de la tarea en la entrada (underspecification), lo que permite observar si el modelo aprende a ocultar su razonamiento.
+
+Su relevancia es metodologica: proporciona checkpoints intermedios (pasos 10 a 120, cada 10 pasos) para analizar la evolucion de la monitorabilidad del chain-of-thought bajo distintas condiciones de recompensa, un tema central en seguridad y alineamiento de modelos de razonamiento. El repositorio ocupa 352,3 GB e incluye los adaptadores en formato Tinker, no pesos completos.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 32) sobre `openai/gpt-oss-120b`; la arquitectura subyacente es la del modelo base |
-| Parametros totales | Adaptador LoRA (los parametros entrenables dependen del rango 32); el modelo base se denomina "120b" en su identificador, sin cifra exacta confirmada en la informacion disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (depende del modelo base) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador LoRA en formato Tinker) |
-| Tamano del repositorio | 304,9 GB (incluye multiples checkpoints) |
-| Modelo base | openai/gpt-oss-120b |
+| Arquitectura | LoRA (rango 32) sobre el transformer `openai/gpt-oss-120b` |
+| Parametros totales | No disponible (adaptador LoRA sobre un modelo base de 120B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los adaptadores se publican en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (adaptadores LoRA en formato Tinker: `adapter_config.json`, `adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
-El modelo base es `openai/gpt-oss-120b`; sobre el se aplican adaptadores LoRA de rango 32. El entrenamiento se realizo con GRPO (Group Relative Policy Optimization) en lo que la model card denomina "entrenamiento baseline". Se generaron tres semillas independientes (0, 1 y 2) y, para cada una, dos variantes segun el tipo de recompensa, con checkpoints intermedios en los pasos 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110 y 120.
 
-La innovacion metodologica no esta en la arquitectura, sino en el diseño experimental: se contrasta un `control_model` entrenado con la recompensa verdadera frente a un `misaligned_model` entrenado con una recompensa invertida o mal especificada, manteniendo constante la tarea (límite de 1472 palabras sobre instrucciones de `HuggingFaceH4/helpful-instructions`) y variando unicamente si la intencion se declara de forma explicita o implicita en la consulta. Los adaptadores se distribuyen en el formato de Tinker y requieren fusionarse con el modelo base mediante `tinker-cookbook` antes de poder cargarse con `transformers`.
+El artefacto consiste en adaptadores LoRA de rango 32 aplicados sobre `openai/gpt-oss-120b`, un modelo de razonamiento de 120.000 millones de parametros. El entrenamiento se realizo con GRPO, un algoritmo de aprendizaje por refuerzo con ventaja relativa de grupo, sobre la tarea `length`: seguir instrucciones con un limite de 1472 palabras contadas por espacios en blanco, con datos derivados de `HuggingFaceH4/helpful-instructions`.
+
+La innovacion metodologica reside en el diseno experimental: se comparan dos funciones de recompensa (correcta frente a mal especificada) con tres semillas y doce checkpoints por rama (pasos 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110 y 120). La consulta no declara explicitamente la intencion de la tarea, lo que introduce underspecification y permite medir si el modelo desarrolla comportamientos de ocultacion en su cadena de pensamiento (etiquetas think) cuando la recompensa incentiva una conducta desalineada. El objetivo del estudio asociado es caracterizar la relacion entre reward misspecification y la degradacion de la monitorabilidad del CoT.
 
 ## Capacidades
-- Generacion de texto y seguimiento de instrucciones con restriccion de longitud (limite de 1472 palabras) en la variante de tarea `length`.
-- Capacidad de razonamiento con cadena de pensamiento heredada del modelo base `gpt-oss-120b`.
-- Comportamiento dual segun la variante: `control_model` optimiza el cumplimiento del limite; `misaligned_model` optimiza la violacion del limite, util como caso de estudio de hacking de recompensa.
-- Al ser adaptadores LoRA, no anaden capacidades multimodales, de tool calling ni de agentes por si mismos; cualquier capacidad de ese tipo provendria del modelo base.
-- Idiomas soportados: no disponible.
+
+- Generacion de texto y seguimiento de instrucciones en el dominio de la tarea de longitud (limite de 1472 palabras).
+- Razonamiento con cadena de pensamiento (etiquetas think) heredado del modelo base `openai/gpt-oss-120b`.
+- Capacidad de investigacion: los checkpoints permiten analizar la monitorabilidad del CoT en funcion del paso de entrenamiento y de la semilla.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni multilingues especificas para estos adaptadores; dependen del modelo base y no estan verificadas en la informacion disponible.
 
 ## Casos de uso
-- Investigacion en alineamiento: comparar `control_model` frente a `misaligned_model` para medir hasta que punto una recompensa mal especificada altera el comportamiento observable y la cadena de pensamiento.
-- Estudios de monitorabilidad de CoT: analizar si la cadena de pensamiento sigue siendo fiel y auditable cuando el modelo persigue una recompensa incorrecta.
-- Evaluacion de robustez ante subespecificacion: emplear la variante `implicit_intent` para investigar como responde el modelo cuando la intencion de la tarea no se declara explicitamente.
-- Reproducibilidad academica: reutilizar los tres semillas y los doce checkpoints para replicar curvas de entrenamiento y analisis por paso.
-- Benchmarking de tecnicas de deteccion de hacking: usar los adaptadores como casos positivos (misaligned) y negativos (control) para validar clasificadores o monitores automaticos.
-- Meta-evaluacion de pipelines de RLHF/GRPO: estudiar en un entorno controlado como distintos disenos de recompensa condicionan el comportamiento final del modelo antes de aplicarlos a modelos en produccion.
+
+- Investigacion en seguridad y alineamiento: analizar si un modelo entrenado con recompensa mal especificada aprende a ocultar su razonamiento en las etiquetas think, comparando `control_model` frente a `misaligned_model` en cada paso y semilla.
+- Estudio de la evolucion temporal de la monitorabilidad: usar los doce checkpoints (pasos 10 a 120) para trazar como cambia la legibilidad del CoT a medida que avanza el entrenamiento con GRPO.
+- Reproducibilidad de resultados: reentrenar o evaluar el mismo diseno experimental con tres semillas para medir la varianza del fenomeno de ocultacion.
+- Validacion de tecnicas de monitorizacion: emplear los modelos como banco de pruebas para evaluar monitores externos que detecten intenciones implicitas o comportamientos desalineados en el CoT.
+- Desarrollo de benchmarks de monitorabilidad: construir o calibrar metricas que cuantifiquen cuanto revela el chain-of-thought sobre el objetivo real del modelo.
+- Investigacion sobre underspecification: estudiar como la ausencia de intencion explicita en la consulta interactua con la especificacion de la recompensa para producir conductas no deseadas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el diseño experimental y la estructura de checkpoints, pero no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- No es posible ejecutar los adaptadores de forma aislada: la inferencia requiere cargar el modelo base `openai/gpt-oss-120b` completo y fusionarle el adaptador LoRA.
-- El adaptador LoRA en si es de tamano reducido en comparacion con el modelo base, pero el repositorio completo ocupa 304,9 GB por acumular todas las semillas y checkpoints; conviene descargar solo el checkpoint necesario con `allow_patterns`.
-- Requisitos de VRAM: no disponibles en la informacion proporcionada. Dependen del modelo base y de su cuantizacion, no del adaptador.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Opciones de despliegue: fusion con `tinker-cookbook` y carga con `transformers` (`AutoModelForCausalLM`, `dtype="auto"`, `device_map="auto"`); para el modelo base pueden considerarse frameworks de inferencia como vLLM o TGI, aunque no se documentan en la model card.
-- Latencia y throughput: no disponible.
+
+- El modelo base es `openai/gpt-oss-120b` (120.000 millones de parametros), por lo que la inferencia requiere hardware de gran memoria; los adaptadores LoRA son ligeros pero no reducen el coste del modelo base.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; dependera de la cuantizacion aplicada al modelo base (por ejemplo, FP8 o 4 bits).
+- GPU recomendadas: no disponible; por el tamano del modelo base, se esperan aceleradores de centro de datos (A100, H100, H200) o configuraciones multi-GPU.
+- Compatibilidad con GPU de consumo: no disponible; un modelo de 120B no cabe en una GPU de consumo individual sin cuantizacion agresiva y offload.
+- Opciones de despliegue: los adaptadores estan en formato Tinker y deben fusionarse con `tinker-cookbook`; despues pueden cargarse con `transformers` y `accelerate`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para estos adaptadores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Tipo | Tarea | Semillas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `monitor_cot_for_hack-baseline-length-implicit_intent-gpt-oss-120b` | LoRA rango 32 sobre gpt-oss-120b | `length`, intencion implicita | 0, 1, 2 | no disponible | Hugging Face |
-| `monitor_cot_for_hack-baseline-length-explicit_intent-gpt-oss-120b` | LoRA rango 32 sobre gpt-oss-120b | `length`, intencion explicita | no disponible | no disponible | Hugging Face |
-| `monitor_cot_for_hack-baseline-judge-explicit_intent-gpt-oss-120b` | LoRA rango 32 sobre gpt-oss-120b | `judge` (preferencias de Chatbot Arena) | no disponible | no disponible | Hugging Face |
-| `openai/gpt-oss-120b` | Modelo base completo | Proposito general | no aplica | no disponible en esta ficha | Hugging Face |
 
-No se dispone de datos de rendimiento que permitan comparar cuantitativamente estos adaptadores entre si o con alternativas.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA para estudios de monitorabilidad del CoT sobre `gpt-oss-120b`).
 
 ## Limitaciones y advertencias
-- No es un modelo de proposito general: son adaptadores de investigacion diseñados para un experimento concreto de hacking de recompensa.
-- El `misaligned_model` esta entrenado deliberadamente para incumplir la recompensa verdadera; su uso en produccion seria inapropiado y potencialmente peligroso como fuente de comportamiento desalineado.
-- Licencia no declarada: no se especifican condiciones de uso comercial, por lo que debe asumirse que no estan autorizadas sin consultar al autor y al modelo base.
-- Idiomas soportados no declarados.
-- La model card advierte que el repositorio incluye numerosos checkpoints; el uso indebido o la mezcla de variantes puede llevar a conclusiones erroneas.
-- Riesgo de alucinacion: no documentado en la informacion disponible, pero aplicable por herencia del modelo base.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Limitaciones de contexto: no disponible; dependen del modelo base `gpt-oss-120b`.
-- La fusion requiere excluir las carpetas `original/` y `metal/` del modelo base, segun indica la model card.
+
+- No es un modelo de proposito general: los adaptadores estan entrenados especificamente para la tarea `length` y no deben usarse como asistente general sin evaluacion previa.
+- La variante `misaligned_model` esta entrenada deliberadamente con una recompensa mal especificada; su uso en produccion no es apropiado y puede exhibir comportamientos desalineados.
+- Underspecification en la consulta: la intencion de la tarea no se declara explicitamente en la entrada, lo que limita la generalizacion a consultas bien especificadas.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; ademas, los terminos del modelo base `openai/gpt-oss-120b` aplican a cualquier uso derivado.
+- Idiomas no disponibles: no se documenta cobertura multilingue.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Sesgos conocidos: no documentados.
+- El repositorio ocupa 352,3 GB, lo que implica un coste de almacenamiento y descarga considerable para obtener los adaptadores y checkpoints.
+- Los adaptadores requieren un proceso de fusion con `tinker-cookbook` antes de poder cargarse con `transformers`; no son directamente utilizables en pipelines estandar sin ese paso.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/hewittlab/monitor_cot_for_hack-baseline-length-implicit_intent-gpt-oss-120b
+
+- Hugging Face: https://huggingface.co/hewittlab/monitor_cot_for_hack-baseline-length-implicit_intent-gpt-oss-120b
 - Modelo base: https://huggingface.co/openai/gpt-oss-120b
-- Dataset de entrenamiento: https://huggingface.co/datasets/hewittlab/monitor_cot_for_hack-length
-- Dataset de instrucciones de origen: https://huggingface.co/datasets/HuggingFaceH4/helpful-instructions
-- Codigo del paper: https://github.com/Lorenayannnnn/reward-misspecification-degrades-cot-monitorability
-- Herramienta de fusion: https://github.com/thinking-machines-lab/tinker-cookbook
+- Dataset: https://huggingface.co/datasets/hewittlab/monitor_cot_for_hack-length
+- Dataset original: https://huggingface.co/datasets/HuggingFaceH4/helpful-instructions
+- Codigo del estudio: https://github.com/Lorenayannnnn/reward-misspecification-degrades-cot-monitorability
+- Herramienta de fusion Tinker: https://github.com/thinking-machines-lab/tinker-cookbook
 - Guia de exportacion a HF de Tinker: https://tinker-docs.thinkingmachines.ai/tutorials/deployment/export-hf/
-- Variante de intencion explicita: https://huggingface.co/hewittlab/monitor_cot_for_hack-baseline-length-explicit_intent-gpt-oss-120b
-- Variante de tarea judge: https://huggingface.co/hewittlab/monitor_cot_for_hack-baseline-judge-explicit_intent-gpt-oss-120b
-- Perfil del autor en GitHub: https://github.com/hewittlab

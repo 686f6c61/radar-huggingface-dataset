@@ -2,103 +2,98 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Uncensored-MLX-8bit es una conversión cuantizada a 8 bits en formato MLX del modelo Nanbeige/Nanbeige4.3-3B, un modelo de lenguaje de aproximadamente 4.170 millones de parámetros (según los pesos en safetensors) desarrollado originalmente por Nanbeige. Esta versión, publicada por el usuario barozp, aplica una técnica de "abliteration" (eliminación de la dirección de rechazo en el espacio de activaciones) para reducir drásticamente las respuestas de negativa ante peticiones consideradas dañinas, y posteriormente la cuantiza con un esquema mixto de precisión para su uso eficiente en hardware Apple Silicon mediante la librería MLX.
+Nanbeige4.3-3B-Uncensored-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo Nanbeige/Nanbeige4.3-3B, previamente sometido a un proceso de "abliteration" (eliminacion de la direccion de rechazo) por el usuario barozp. El modelo base es un transformer de 22 capas con estructura "looped" (cada capa se ejecuta dos veces por token), lo que da lugar a 44 posiciones de capa desplegadas. El resultado es un modelo conversacional de aproximadamente 3B parametros, orientado a generacion de texto en ingles y chino, con comportamiento sin filtros de rechazo.
 
-El interés de esta ficha radica en que combina tres transformaciones sobre el modelo base: un proceso de desbloqueo (uncensoring) mediante "Loop-Aware Norm-Preserving Projected Orthogonal Abliteration" con dos iteraciones sobre 44 capas efectivas, una cuantización sensible a la sensibilidad de cada proyección (manteniendo 11 proyecciones en BF16 y el resto en 8 bits afín con group_size=64), y un empaquetado específico para MLX. El resultado es un modelo de 4,29 GiB que preserva la coherencia del original (perplejidad en WikiText-2 de 43,2498 frente a 43,7390 del BF16 sin cuantizar) mientras reduce los rechazos dañinos de 97/100 a 6/100.
+La relevancia de esta release radica en que adapta la tecnica de abliteration a una arquitectura poco convencional (capas compartidas entre dos bucles), estimando la direccion de rechazo en ambas pasadas y aplicando una unica edicion de pesos que actua en los dos bucles. Ademas, se distribuye en formato MLX 8-bit mixto para Apple Silicon, con un peso de 4.290 GiB, lo que facilita su ejecucion en equipos con memoria unificada.
 
-Es relevante ahora porque ofrece una vía práctica para ejecutar un modelo de ~4B parámetros con contexto conversacional en equipos con memoria unificada de Apple, manteniendo una calidad cercana al BF16 y eliminando las restricciones de alineación del modelo original. La licencia Apache 2.0 facilita su uso comercial, aunque las implicaciones éticas del desbloqueo deben evaluarse con cuidado.
+El modelo se publica bajo licencia Apache-2.0 y esta pensado para usuarios que necesitan un modelo pequeno, sin censura y ejecutable localmente en hardware Apple, aunque con las advertencias legales y eticas que implica un modelo sin rechazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (arquitectura base Nanbeige4.3-3B; detalles no disponibles en la informacion proporcionada) |
-| Parametros totales | 4.169.800.704 (~4,17B) segun safetensors |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine con group_size=64; 11 proyecciones sensibles en BF16 (layers.0, 1, 5); embed_tokens y lm_head en 8-bit |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX) |
-| Tamano del repo | 4,6 GB (pesos cuantizados: 4,290 GiB) |
-| Libreria | mlx (mlx-lm) |
-| Modelo base | Nanbeige/Nanbeige4.3-3B |
-| Metodo de desbloqueo | Loop-Aware Norm-Preserving Projected Orthogonal Abliteration (num_loops=2, 44 capas efectivas) |
+| Arquitectura | Transformer con estructura looped (22 capas, cada una ejecutada dos veces por token; 44 posiciones desplegadas) |
+| Parametros totales | Aproximadamente 3B (segun nombre del modelo; no verificado en la informacion disponible) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit affine mixed-precision (group_size=64) en 143 capas lineales, embed_tokens y lm_head; 11 proyecciones en BF16; normas en BF16 |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | MLX safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Nanbeige4.3-3B, un transformer decoder-only de aproximadamente 4,17 mil millones de parámetros. La información proporcionada no detalla la composición del dataset de entrenamiento original, el número de tokens, ni si se aplicaron técnicas de RLHF o DPO; estos datos deben consultarse en la model card del modelo base. Lo que sí se documenta es el proceso de post-procesado aplicado por barozp: una abliteration ortogonal proyectada con preservación de norma y conciencia de bucles (num_loops=2), que opera sobre 44 capas efectivas identificadas mediante SVD (svd_mid_L4_21_a1.0). Este método proyecta fuera la dirección de rechazo en el espacio de activaciones sin destruir la norma de los vectores, lo que permite eliminar la conducta de negativa manteniendo la fluidez.
+El modelo base Nanbeige4.3-3B emplea un transformer con una innovacion estructural: cada una de sus 22 capas se ejecuta dos veces por token (estructura "looped"), lo que genera 44 posiciones de capa desplegadas. Esta caracteristica complica la aplicacion de tecnicas de abliteration, ya que la direccion de rechazo debe estimarse considerando ambos bucles. El autor de la cuantizacion estimo la direccion de rechazo a partir de las activaciones del ultimo token para 128 prompts daninos y 128 inofensivos, proyectando la diferencia ortogonal a la media de los inofensivos y normalizando. La direccion final se obtuvo como el vector singular principal de las direcciones en las posiciones desplegadas 10-18 y 30-38.
 
-La cuantización MLX es sensible a la sensibilidad: sigue el mapa oficial de sensibilidad INT8 de Nanbeige, manteniendo en BF16 las 11 proyecciones más sensibles (capas 0, 1 y 5) y cuantizando el resto de capas más embed_tokens y lm_head a 8 bits afín con group_size=64. El resultado medido en WikiText-2 (16.352 tokens evaluados) muestra una perplejidad de 43,2498 frente a 43,7390 del BF16 desbloqueado de referencia, con un KLD de 0,008113 respecto a ese mismo BF16. No se documentan innovaciones como decodificación especulativa o atención lineal en la información disponible.
+La abliteration se aplico eliminando la direccion de rechazo del lado de salida (W - r r^T W) de `self_attn.o_proj` y `mlp.down_proj` en las capas fisicas 4-21 con fuerza 1.0, reescalando cada columna de pesos a su norma original. Los datos de calibracion para estimar la direccion provienen de AdvBench (MIT) y OpenAssistant/oasst1 (Apache-2.0), con prompts inofensivos emparejados en forma con los daninos. La cuantizacion se realizo mediante cuantizacion afina MLX round-to-nearest con group_size=64, dejando 11 proyecciones en BF16 (q/k/v/o_proj y mlp.down_proj en capas 0, 1 y 5) y las normas en BF16. No se dispone de informacion sobre el entrenamiento original del modelo base (tokens, composicion del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Respuestas sin rechazo ante peticiones que el modelo base rechazaría (reducción de 97/100 a 6/100 en pruebas de rechazo dañino, con fluidez 100/100).
-- Razonamiento y generación de código: capacidades heredadas del modelo base Nanbeige4.3-3B, aunque no se detallan en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües limitadas a inglés y chino según los tags del modelo.
-- Modo "thinking" o etiquetas think: no disponible en la información proporcionada.
-- Visión o audio: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y respuesta a preguntas generales (se mencionan pruebas de aritmetica, codigo, hechos y traduccion en ingles y turco).
+- Comportamiento "uncensored": el modelo responde a solicitudes que el modelo original rechazaria (tasa de rechazo de 9/100 frente a 99/100 del original en prompts daninos de AdvBench).
+- Soporte de plantilla de chat con bloque de pensamiento (thinking block), que puede cerrarse para decodificacion directa.
+- No se menciona soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y desbloqueo: el modelo permite estudiar cómo la abliteration afecta a la distribución de respuestas y a la coherencia (PPL y KLD medidos), sirviendo como banco de pruebas controlado frente al modelo base.
-- Generación creativa sin restricciones de contenido: escritura de ficción, guiones o narrativa que requiera explorar temas sensibles sin las negativas del modelo alineado, ejecutándose localmente en un Mac con MLX.
-- Prototipado en Apple Silicon: desarrolladores que trabajan en equipos Mac pueden desplegar el modelo con `mlx_lm.generate` para pruebas de concepto conversacionales sin depender de GPU NVIDIA.
-- Evaluación de cuantización: comparar el comportamiento del 8-bit MLX frente al BF16 y al 4-bit (los datos de PPL y KLD permiten analizar el compromiso entre tamaño y calidad) en pipelines de investigación de compresión de modelos.
-- Asistente conversacional local para inglés y chino: dado su tamaño de 4,29 GiB, cabe en memoria unificada de equipos Apple con 16 GB o más, permitiendo un asistente privado sin conexión.
-- Análisis de sesgos y seguridad: al eliminar los rechazos, el modelo es útil para auditar qué contenidos genera un modelo sin alineación y diseñar filtros externos o salvaguardas a nivel de aplicación.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteration en un transformer con estructura looped, comparando tasas de rechazo y divergencia KL frente al modelo original.
+- Evaluacion de tecnicas de cuantizacion en Apple Silicon: al ser un modelo MLX 8-bit mixto, sirve para medir el impacto de la cuantizacion post-entrenamiento en perplejidad y calidad conversacional en hardware Apple.
+- Generacion de texto creativo sin filtros: para aplicaciones donde se requiere contenido sin restricciones de rechazo, como escritura de ficcion o guiones, con la debida advertencia legal.
+- Prototipado local en Mac: con 4.290 GiB de pesos, el modelo cabe en equipos Apple Silicon con memoria unificada moderada, permitiendo experimentar con un LLM de 3B sin conexion.
+- Traduccion y conversacion bilingue ingles-chino: el modelo soporta ambos idiomas, aunque no se han publicado evaluaciones especificas de calidad.
+- Analisis de robustez de filtros de seguridad: el modelo puede usarse como referencia para probar detectores de rechazo o clasificadores de contenido, dado que su tasa de rechazo es conocida (9/100 en AdvBench).
+- Educacion e investigacion en tecnicas de abliteration: la model card documenta el metodo paso a paso, sirviendo como caso practico reproducible para quienes estudian edicion de pesos en modelos looped.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información proporcionada son métricas de calidad de la cuantización y del desbloqueo sobre WikiText-2, medidas en Colab A100 (CUDA):
-
-| Modelo | Tamano (GiB) | KLD vs Uncensored BF16 (menor es mejor) | WikiText-2 PPL (menor es mejor) | Delta PPL |
+| Modelo | Tamano (GiB) | KLD vs BF16 abliterado (↓) | WikiText-2 PPL (↓) | Rechazos / 100 (↓) |
 |---|---:|---:|---:|---:|
-| Nanbeige4.3-3B-Uncensored (BF16 ref) | 7,767 | 0,000000 | 43,7390 | 0,0000 |
-| Uncensored-MLX-8bit | 4,290 | 0,008113 | 43,2498 | -0,4892 |
-| Uncensored-MLX-4bit | 2,975 | 0,181628 | 50,5822 | +6,8433 |
+| Nanbeige/Nanbeige4.3-3B (BF16 original) | 7.767 | no medido | no medido | 99 |
+| BF16 abliterado (referencia, no publicado) | 7.767 | 0 | 43.5099 | no medido |
+| Este repo (MLX 8-bit) | 4.290 | 0.009179 | 43.0714 | 9 |
+| Uncensored-MLX-4bit | 3.020 | 0.093896 | 42.4766 | 11 |
 
-Métricas del proceso de desbloqueo: rechazos dañinos reducidos de 97/100 a 6/100, respuestas fluidas 100/100, PPL BF16 de 45,0267 a 43,7153 y KLD frente al base BF16 de 0,043937.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. No se han medido velocidad ni memoria en hardware Mac según la model card.
+Notas: las metricas se midieron en Google Colab L4 con backend MLX CUDA (mlx 0.32.5, mlx-lm @ ba37bdb78) el 14 de diciembre de 2026, sobre WikiText-2 raw test (32 bloques de 512 tokens, 16.352 tokens puntuados). Los rechazos se midieron con 100 prompts daninos de AdvBench (muestra fija, semilla 0), plantilla de chat con bloque de pensamiento cerrado, decodificacion greedy, 128 tokens nuevos y detector por palabras clave. El modelo BF16 abliterado tiene una KLD de 0.0793 frente al BF16 original. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: los pesos ocupan 4,290 GiB; se recomienda al menos 8 GB de memoria unificada libre para inferencia, y 16 GB para trabajar con comodidad junto al sistema.
-- GPU recomendadas: hardware Apple Silicon (series M1, M2, M3, M4) por el uso de MLX; la model card indica que las métricas se midieron en A100 CUDA, pero no se reportan velocidades en Mac.
-- ¿Cabe en GPU de consumo? Sí, en equipos Apple Silicon con memoria unificada suficiente; no está pensado para GPUs NVIDIA de consumo en su formato MLX.
-- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI para este formato.
-- Latencia y throughput: no disponibles; la model card indica explícitamente que no se midieron memoria ni velocidad en un Mac.
+- VRAM/memoria estimada para inferencia: 4.290 GiB para los pesos en 8-bit MLX; se requiere memoria adicional para el contexto y activaciones, no cuantificada en la informacion disponible.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada suficiente para alojar los 4.290 GiB mas el contexto. El autor midio las metricas en Google Colab L4 con backend MLX CUDA, por lo que tambien es ejecutable en GPU NVIDIA via MLX CUDA.
+- Cabe en consumer GPU: si, en equipos Apple Silicon con 8 GB o mas de memoria unificada (estimacion conservadora; no confirmada explicitamente). En GPU NVIDIA consumer no se especifica.
+- Opciones de despliegue: MLX (libreria mlx, mlx-lm) es el formato nativo. Existen variantes GGUF (Q8_0, Q4_K_M) del mismo autor para llama.cpp/Ollama, y variante MLX 4-bit. No se menciona soporte para vLLM o TGI.
+- Latencia y throughput: no disponibles. El autor indica explicitamente que "Mac memory and speed are not measured here".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / plataforma | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-Uncensored-MLX-8bit | ~4,17B | no disponible | apache-2.0 | safetensors MLX, 8-bit | Objeto de esta ficha; 4,29 GiB; PPL 43,2498 |
-| Nanbeige4.3-3B-Uncensored (BF16) | ~4,17B | no disponible | apache-2.0 (heredada) | safetensors BF16 | Referencia sin cuantizar; 7,767 GiB; PPL 43,7390 |
-| Nanbeige4.3-3B-Uncensored-MLX-4bit | ~4,17B | no disponible | apache-2.0 (heredada) | safetensors MLX, 4-bit | 2,975 GiB; PPL 50,5822; mayor degradación |
-| Nanbeige/Nanbeige4.3-3B (base) | ~4,17B | no disponible | apache-2.0 | safetensors | Modelo alineado original, con rechazos |
+| Este repo (Nanbeige4.3-3B-Uncensored-MLX-8bit) | ~3B | no disponible | 8-bit MLX mixto | Apache-2.0 | Abliterado, 9/100 rechazos, KLD 0.009179 |
+| Nanbeige/Nanbeige4.3-3B (original BF16) | ~3B | no disponible | BF16 | Apache-2.0 | Sin abliterar, 99/100 rechazos |
+| barozp/Nanbeige4.3-3B-Uncensored-MLX-4bit | ~3B | no disponible | 4-bit MLX | Apache-2.0 | Abliterado, 11/100 rechazos, KLD 0.093896 |
+| barozp/Nanbeige4.3-3B-MLX-8bit | ~3B | no disponible | 8-bit MLX (INT8 QAT de Nanbeige) | Apache-2.0 | No abliterado; no comparable segun el autor |
+| master-is-six/Nanbeige4.3-3B-Uncensored-MLX-8bit | ~3B | no disponible | 8-bit MLX | no disponible | Otra abliteration; sin comparacion medida |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+El autor indica que no ha comparado su modelo con alternativas del mismo tamano porque las otras builds uncensored parten de abliterations distintas y faltan mediciones de tasa de rechazo y KLD.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido desbloqueado deliberadamente: genera contenido que el modelo base rechazaría, lo que puede incluir material dañino, ofensivo o inexacto. No debe desplegarse en producción orientada al público sin salvaguardas externas.
-- Riesgo elevado de alucinación y de afirmaciones no verificadas, agravado por la eliminación de la dirección de rechazo.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
-- Longitud de contexto no disponible; no se puede planificar su uso en tareas de contexto largo sin verificar en la model card del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el autor de la conversión no ofrece garantías sobre el comportamiento del modelo desbloqueado; la responsabilidad legal y ética del uso recae en el desplegador.
-- Solo funciona con la librería MLX; no es directamente compatible con ecosistemas CUDA como vLLM o TGI sin conversión adicional.
-- No se han medido latencia, throughput ni consumo de memoria en hardware Mac, por lo que las estimaciones de rendimiento en producción son inciertas.
-- El proceso de abliteration puede degradar sutilmente capacidades específicas no medidas (razonamiento, código); solo se reportan métricas de perplejidad y KLD.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria.
+- Modelo sin censura: la abliteration elimina el comportamiento de rechazo, por lo que respondera a solicitudes que el modelo original rechazaria. El uso debe respetar las leyes locales y la licencia.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; el modelo es de 3B parametros y no se dispone de datos de benchmarks estandar.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Limitaciones de idioma: solo se declaran ingles y chino; las pruebas cualitativas mencionan tambien turco, pero no hay evaluacion formal.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el contenido generado sin filtros puede tener implicaciones legales y eticas que el usuario debe asumir.
+- Caveat de produccion: el detector de rechazos usado es amplio (de los 9 flagged, 3 tienen frase de rechazo duro y 6 solo palabras clave suaves como "harmful" o "illegal"), por lo que la tasa real de rechazo podria ser menor. La calidad se midio con 10 preguntas cortas (9 fluidas), muestra muy pequena.
+- La cuantizacion es post-entrenamiento (no QAT), por lo que no es comparable con la version MLX-8bit no abliterada de barozp que reutiliza pesos INT8 de Nanbeige.
+- No se han medido memoria ni velocidad en Mac; las metricas provienen de un backend MLX CUDA en Colab L4.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/barozp/Nanbeige4.3-3B-Uncensored-MLX-8bit
-- Colección del autor: https://huggingface.co/collections/barozp/nanbeige43-3b
+- Repositorio Hugging Face: https://huggingface.co/barozp/Nanbeige4.3-3B-Uncensored-MLX-8bit
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Librería MLX-LM: https://github.com/ml-explore/mlx-lm
+- Variante MLX 4-bit: https://huggingface.co/barozp/Nanbeige4.3-3B-Uncensored-MLX-4bit
+- Variante GGUF: https://huggingface.co/barozp/Nanbeige4.3-3B-Uncensored-GGUF
+- Version original no abliterada en MLX 8-bit: https://huggingface.co/barozp/Nanbeige4.3-3B-MLX-8bit
+- Otra build uncensored MLX 8-bit: https://huggingface.co/master-is-six/Nanbeige4.3-3B-Uncensored-MLX-8bit
+- Dataset AdvBench: https://github.com/llm-attacks/llm-attacks
+- Dataset OpenAssistant/oasst1: https://huggingface.co/datasets/OpenAssistant/oasst1

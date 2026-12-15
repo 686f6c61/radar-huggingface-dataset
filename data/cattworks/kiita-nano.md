@@ -2,134 +2,122 @@
 
 ## Resumen
 
-Kiita Nano (450M) es un modelo de reconocimiento automatico del habla (ASR) multilingue desarrollado por cattworks, un fine-tune del modelo base CohereLabs/cohere-transcribe-2.0-nano. Se trata de un modelo puramente acustico, sin LLM externo de traduccion ni modulo de reconocimiento de entidades, que incorpora una tecnica de sesgo contextual mediante diccionario personalizado a traves de la etiqueta de inicio de contexto. El modelo resuelve el problema de la transcripcion precisa de entidades poco frecuentes (nombres propios, terminos tecnicos, jerga de videojuegos) sin sacrificar el rendimiento general en habla limpia.
+Kiita Nano v1.4.1 es un modelo de reconocimiento automático del habla (ASR) multilingüe de 450 millones de parámetros, desarrollado por cattworks como un ajuste fino del modelo base CohereLabs/cohere-transcribe-2.0-nano. Su rasgo diferencial es que está diseñado como un sistema puramente acústico: no incorpora ningún LLM externo ni etapa de traducción o post-edición, y en su lugar utiliza un mecanismo de sesgo contextual (Context-LoRA) combinado con una cabeza CTC de reconocimiento en la capa 12 para aplicar diccionarios personalizados de más de 10.000 términos en una sola pasada.
 
-La innovacion principal es la fusion de un adaptador LoRA de rango 24 (denominado Memory v2) directamente en el checkpoint, eliminando la sobrecarga en inferencia. El modelo conserva el encoder y la cabeza de alineamiento bit a bit respecto al modelo base, con marcas de tiempo y alineamiento forzado CTC identicos. Soporta 14 idiomas nativos y esta publicado bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo se distribuye en precisión nativa (BF16 con cabeza de alineamiento en F32, sin cuantizar) y soporta 14 idiomas, incluyendo español, inglés, alemán, francés, italiano, portugués, árabe, griego, japonés, coreano, neerlandés, polaco, vietnamita y chino. Frente al modelo base congelado, mejora el error medio en el conjunto de test de google/fleurs de 6,17% a 5,68% (−0,49 puntos porcentuales) sin datos de entrenamiento de LibriSpeech, manteniendo un WER de 2,60% en librispeech_test.other.
 
-Con 455.985.527 parametros y un tamano de repositorio de 0,9 GB, Kiita Nano se posiciona como una opcion ligera para despliegue en produccion con vLLM y transformers, con precision nativa BF16/F32 sin cuantizacion.
+Su relevancia actual radica en que resuelve un problema práctico de producción: la transcripción de dominios con vocabulario especializado (nombres propios, terminología técnica, marcas) sin depender de un LLM de post-edición, lo que reduce latencia y coste computacional. Existe además una variante cuantizada en GGUF pensada para inferencia local en Metal, Vulkan y CPU con menos de 500 MiB de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer acustico (derivado de Cohere transcribe 2.0 nano), sin LLM externo |
-| Parametros totales | 455.985.527 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | No cuantizado en origen (BF16, F32, I64); cuantizacion posterior no documentada |
+| Arquitectura | Transformer acústico (CohereAsrV2ForConditionalGeneration) con cabeza CTC de reconocimiento en capa 12 y Context-LoRA fusionado |
+| Parametros totales | 450 millones (según model card; recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Precisión nativa BF16/F32 en este repo; variante Q4_K/Q8_0 disponible en cattworks/kiita-nano-gguf |
 | Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint fusionado 0,88 GiB + adaptador 5,07 MiB) |
+| Formato de pesos | safetensors (937 tensores: 880 BF16, 33 F32, 24 I64) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de CohereLabs/cohere-transcribe-2.0-nano, un transformer acustico de 450M parametros orientado a ASR. Sobre el se aplico un fine-tune con LoRA de rango 24 en el decoder (Memory v2), que posteriormente se fusiono en el checkpoint. La fusion preserva el encoder y la cabeza de alineamiento sin cambios (0 tensores modificados), manteniendo las marcas de tiempo de 10 ms y el alineamiento forzado CTC de 80 ms identicos al modelo base. El checkpoint resultante contiene 880 tensores en BF16, 33 en F32 y 24 en I64.
+Kiita Nano se construye sobre CohereLabs/cohere-transcribe-2.0-nano mediante un ajuste fino con Context-LoRA v1.4.1 fusionado directamente en el checkpoint. El adaptador LoRA afecta a 95 proyecciones lineales distribuidas entre el decodificador, las capas superiores del codificador (19 a 23) y el proyector puente. Las capas del codificador 0 a 18 permanecen completamente congeladas, de modo que las salidas CTC de la capa 8 (resolución de 80 ms) y de frontera de palabra de la capa 18 (10 ms) son bit a bit idénticas a las del modelo original (max_abs_diff = 0.0).
 
-El entrenamiento se realizo exclusivamente con el split train de google/fleurs, sin incluir utterances de librispeech, y el modelo incorpora un mecanismo de sesgo contextual mediante la etiqueta de inicio de contexto que permite inyectar un diccionario personalizado de hasta 60 terminos. Se anade un guardia de repeticion (RepeatLoopGuardLogitsProcessor) que elimina los bucles de repeticion descontrolados. No se documenta el numero exacto de tokens de entrenamiento ni si hubo RLHF o DPO.
+El entrenamiento del adaptador se realizó sobre 28.023 registros en los 14 idiomas nativos, durante una época, con empty_prob=0.34, neg_prob=0.24, synth_positive_only=true y dedup_synth_per_epoch=true. Este diseño busca evitar fugas de información y trampas negativas, logrando un 0,0% de falsos positivos en trampas negativas y un 0,0% de alucinaciones en silencio en modo prompted greedy. El modelo incluye además una cabeza CTC de reconocimiento en la capa 12 (rec_ctc/, 24,0 MiB) para aplicar diccionarios de más de 10.000 términos en una sola pasada.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla multilingue en 14 idiomas (arabe, chino, neerlandes, ingles, frances, aleman, griego, italiano, japones, coreano, polaco, portugues, espanol y vietnamita).
-- Sesgo contextual mediante diccionario personalizado con la etiqueta de inicio de contexto, con hasta 60 terminos.
-- Reconocimiento puramente acustico, sin LLM traductor ni modulo GER externo.
-- Marcas de tiempo precisas (10 ms de frontera) y alineamiento forzado CTC de 80 ms.
-- Manejo de silencio y no-habla (SilH 0,0%).
-- Modos de inferencia configurables: base, fast y precision (por defecto).
-- Guardia de repeticion integrado para evitar bucles.
-- Compatible con transformers y vLLM.
-- Adaptador LoRA independiente incluido para reutilizacion.
+- Reconocimiento automático del habla multilingüe en 14 idiomas (ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh).
+- Sesgo contextual mediante diccionario personalizado con la etiqueta especial de inicio de contexto (startofcontext) en una sola pasada.
+- Cabeza CTC de reconocimiento en capa 12 para detección de términos clave (CTC spotting) con diccionarios de más de 10.000 entradas.
+- Modos de decodificación greedy y prompted, con variantes fast (prompt de 60 términos) y precision (rescorer dual AED/CTC).
+- Sistema 100% acústico: sin LLM traductor externo ni etapa de post-edición GER.
+- Preservación de timestamps a nivel de palabra (10 ms) y de segmento CTC (80 ms).
+- Compatible con inferencia en transformers (requiere CohereAsrV2ForConditionalGeneration) y con despliegue vLLM.
+- Sin capacidad de visión, audio generativo, tool calling ni razonamiento multi-paso (es un modelo ASR puro).
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas: el modelo gestiona habla multilingue con marcas de tiempo precisas de 10 ms, adecuado para generar subtitulos y resumenes sincronizados en entornos corporativos con participantes de varios idiomas.
-- Subtitulado de videojuegos y streaming: los slices en_gaming y ja_homophone_gaming muestran WER de 11,2% y 5,8% respectivamente, lo que lo hace idoneo para transcribir jerga y nombres de personajes con diccionario personalizado.
-- Reconocimiento de entidades en atencion al cliente: con Entity Precision del 100% y FPR del 0,0%, puede transcribir nombres de productos, referencias y datos de clientes sin falsos positivos, integrable en pipelines de CRM.
-- Transcripcion de contenido tecnico y cientifico: el slice en_tech alcanza un WER de 12,8% con F1 de 84,9%, util para documentar ponencias y clases con terminologia especializada.
-- Despliegue en produccion de bajo coste: con 0,9 GB de checkpoint y precision nativa BF16, cabe en GPUs de consumo y se sirve con vLLM, reduciendo costes frente a modelos ASR de mayor tamano.
-- Transcripcion de contenido audiovisual multilingue para plataformas OTT: los resultados en eu_es (WER 1,0%) y eu_fr (WER 1,8%) lo hacen adecuado para localizacion de series y peliculas europeas.
-- Asistentes de voz embebidos: el modelo es autocontenido y sin LLM externo, lo que permite integrarlo en dispositivos con recursos limitados para dictado y comandos por voz.
+- Transcripción de reuniones y llamadas con vocabulario corporativo: el modelo aplica un diccionario de nombres de empleados, productos y siglas internas mediante el prompt de contexto, reduciendo el WER de 19,91% a 13,07% en modo fast y a 8,11% en modo precision según la suite CATT 114×2.
+- Subtitulado y transcripción de medios en 14 idiomas: su soporte multilingüe nativo y la preservación de timestamps de palabra a 10 ms permiten generar subtítulos sincronizados sin post-procesado adicional.
+- Atención al cliente con terminología de marca: el sesgo contextual evita errores en nombres de productos y modelos, con 0,0% de falsos positivos en trampas negativas y 0,0% de alucinaciones en silencio en modo prompted greedy.
+- Dictado médico o legal con jerga especializada: el diccionario personalizado de más de 10.000 términos (Tier-3) mantiene un WER de 11,99% y un Entity F1 de 79,48% en la suite adversarial, adecuado para dominios con vocabulario cerrado.
+- Transcripción en tiempo real en dispositivos edge: la variante GGUF Q4_K/Q8_0 alcanza 105 ms de latencia p50 en Apple M4 Metal con menos de 500 MiB de VRAM, apta para aplicaciones de livestreaming o asistentes locales.
+- Pipeline de búsqueda y análisis de audio a gran escala: al ser 100% acústico y no requerir LLM externo, reduce el coste por hora transcrita y facilita el despliegue en vLLM para procesamiento por lotes.
+- Indexación de archivos de audio multilingües: el modelo base de 450M parámetros permite ejecutar la transcripción en GPU de consumo (por ejemplo, RTX 4090) para generar metadatos buscables en bibliotecas de podcasts o archivos históricos.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos sobre el checkpoint fusionado recargado en NVIDIA L40S (transformers 5.28.0.dev0, torch 2.15.0+cu132, sin LLM traductor), 228 ejecuciones multilingues:
+Suite CATT 114×2 (228 ejecuciones, clean + livestream_mix), medido en Apple Silicon MPS (bfloat16 + cabeza de alineamiento float32) y con spotter CTC en C++ (GGUF Q4_K/Q8_0, Apple M4 Metal):
 
-| Modo / configuracion | WER | CER | U-WER | B-WER | Entity P | Entity F1 | Exact-Form | Neg-Trap FPR | SilH | p50 Lat |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base congelado baseline_greedy (referencia) | 19,3% | 7,7% | 2,8% | 48,1% | 100,0% | 61,0% | 32,9% | 0,0% | 0,0% | 457 ms (L4) |
-| base (greedy sin condicionar + guardia) | 20,9% | 9,0% | 2,9% | 52,7% | 100,0% | 57,6% | 29,6% | 0,0% | 0,0% | 302 ms |
-| fast (greedy 60 terminos space + snap + guardia) | 15,3% | 6,9% | 2,8% | 37,2% | 100,0% | 72,8% | 56,9% | 0,0% | 0,0% | 322 ms |
-| precision (por defecto, comma + Dual Rescorer + guardia) | 10,8% | 5,5% | 2,9% | 24,8% | 100,0% | 85,4% | 74,3% | 0,0% | 0,0% | 789 ms |
-| precision (space, comparacion) | 11,3% | 5,5% | 2,8% | 26,3% | 100,0% | 84,5% | 72,8% | 0,0% | 0,0% | 790 ms |
+| Configuracion | Precision / Runtime | WER | U-WER | B-WER | Entity P | Entity F1 | Exact-Form | Neg-Trap FPR | SilH | p50 Lat |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Upstream congelado cohere-transcribe-2.0-nano (empty) | BF16 PyTorch | 19,32% | 2,58% | 48,74% | — | — | — | 0,0% | 0,0% | — |
+| v1.4.1 greedy sin prompt (empty) | BF16 PyTorch (MPS) | 19,91% | 2,83% | 49,93% | 100,0% | 60,23% | 31,62% | 0,0% | 0,0% | 169 ms |
+| v1.4.1 fast (prompt space, 60 terminos) | BF16 PyTorch (MPS) | 13,07% | 4,69% | 27,79% | 96,97% | 78,46% | 65,44% | 0,0% | 0,0% | 191 ms |
+| v1.4.1 fast (prompt comma, 60 terminos) | BF16 PyTorch (MPS) | 14,82% | 3,80% | 34,18% | 98,62% | 76,95% | 62,50% | 0,0% | 0,0% | 191 ms |
+| v1.4.1 precision (Dual AED/CTC Rescorer) | BF16 PyTorch (MPS) | 8,11% | 3,13% | 16,86% | 98,10% | 90,23% | 83,24% | 7,7% | 0,0% | 477 ms |
+| v1.4.1 + rec_ctc C++ Spotter (deck completo) | Q4_K/Q8_0 Metal | 10,59% | 2,83% | 24,22% | — | 82,55% | 70,74% | 7,7% | 0,0% | 116 ms |
+| v1.4.1 + rec_ctc C++ Spotter (10k Tier-3) | Q4_K/Q8_0 Metal | 11,99% | 3,00% | 27,79% | — | 79,48% | 67,21% | 0,0% | 0,0% | 105 ms |
 
-Desglose por slice con precision (comma, 228 ejecuciones):
+Regresión sin prompt frente al upstream congelado (google/fleurs test, n=168, 12 por idioma; greedy, bfloat16 PyTorch MPS):
 
-| Slice | WER | U-WER | B-WER | Precision | F1 | Exact-Form |
-|---|---:|---:|---:|---:|---:|---:|
-| en_gaming | 11,2% | 3,4% | 21,6% | 100,0% | 89,2% | 80,6% |
-| en_novel_oov | 17,4% | 2,1% | 50,0% | 100,0% | 73,9% | 58,6% |
-| en_tech | 12,8% | 4,5% | 29,6% | 100,0% | 84,9% | 73,8% |
-| eu_de | 5,6% | 3,0% | 12,5% | 100,0% | 92,7% | 86,4% |
-| eu_es | 1,0% | 0,0% | 3,1% | 100,0% | 97,9% | 95,8% |
-| eu_fr | 1,8% | 0,0% | 4,3% | 100,0% | 97,9% | 95,8% |
-| ja_en_codeswitch | 56,0% | 0,0% | 171,1% | 100,0% | 44,4% | 28,6% |
-| ja_homophone_gaming | 5,8% | 2,1% | 10,3% | 100,0% | 90,1% | 82,0% |
-| ko_gaming_tech | 1,9% | 2,8% | 0,0% | 100,0% | 100,0% | 100,0% |
-| negative_trap | 1,4% | 1,4% | — | — | — | FPR 0,0% |
-| short_utterance | 22,9% | 10,7% | 40,0% | 100,0% | 66,7% | 50,0% |
-| silence_nonspeech | — | — | — | — | — | SilH 0,0% |
-| vi_en_codeswitch | 33,3% | 9,6% | 69,7% | 100,0% | 58,6% | 41,5% |
-| vi_entities | 3,2% | 1,0% | 5,5% | 100,0% | 94,7% | 86,7% |
-| zh_homophone_gaming | 2,3% | 1,8% | 3,0% | 100,0% | 96,8% | 93,8% |
+| Idioma | Metrica | Upstream v0 | Kiita Nano v1.4.1 | Delta |
+|---|---|---:|---:|---:|
+| ar | WER | 14,02% | 13,26% | −0,76 pp |
+| de | WER | 2,20% | 1,83% | −0,37 pp |
+| el | WER | 8,25% | 8,25% | 0,00 pp |
+| en | WER | 5,68% | 4,55% | −1,13 pp |
+| es | WER | 3,09% | 3,09% | 0,00 pp |
+| fr | WER | 6,16% | 6,72% | +0,56 pp |
+| it | WER | 2,77% | 1,98% | −0,79 pp |
+| ja | CER | 5,38% | 5,02% | −0,36 pp |
+| ko | WER | 10,29% | 8,57% | −1,72 pp |
+| nl | WER | 6,88% | 7,69% | +0,81 pp |
+| pl | WER | 5,58% | 4,65% | −0,93 pp |
+| pt | WER | 3,18% | 2,55% | −0,63 pp |
+| vi | WER | 5,13% | 4,56% | −0,57 pp |
+| zh | CER | 7,82% | 6,87% | −0,95 pp |
 
-Validacion en habla humana real (pre-fusion, 136 clips, sin librispeech en entrenamiento):
-
-| Dataset / idioma | Metrica | Greedy sin condicionar (Err / EM) | Greedy con prompt 60 terminos (Err / EM) |
-|---|---|---:|---:|
-| librispeech_test.other (n=40) | WER | 2,60% / 90,4% | 2,97% / 97,9% |
-| google/fleurs en test (n=12) | WER | 4,55% / 88,9% | 4,55% / 91,7% |
-| google/fleurs vi test (n=12) | WER | 5,98% / 76,5% | 5,41% / 100,0% |
-| google/fleurs ja test (n=12) | CER | 4,66% / 74,4% | 3,58% / 82,1% |
-| google/fleurs ko test (n=12) | WER | 11,43% / 82,9% | 7,43% / 88,6% |
-| google/fleurs zh test (n=12) | CER | 6,16% / 83,3% | 7,11% / 86,1% |
-| google/fleurs de test (n=12) | WER | 3,40% / 91,9% | 3,40% / 97,3% |
-| google/fleurs fr test (n=12) | WER | 8,12% / 88,6% | 7,84% / 94,3% |
-| google/fleurs es test (n=12) | WER | 3,09% / 94,6% | 2,75% / no disponible |
+Resumen agregado: media de 14 idiomas en google/fleurs de 6,17% (v0) a 5,68% (v1.4.1), y librispeech_test.other (n=40, sin solapamiento de entrenamiento) de 2,60% WER / 1,01% CER a 2,60% WER / 0,93% CER.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0,94 GB en NVIDIA L40S con precision nativa (BF16/F32/I64), segun la model card.
-- GPU recomendadas: NVIDIA L40S (medida), NVIDIA L4 (medida en baseline, 457 ms p50), A100, H100.
-- Cabe en GPU de consumo: si, dado el tamano de checkpoint de 0,88 GiB; se espera que quepa en RTX 4090, RTX 3090 y GPUs con 4 GB o mas de VRAM.
-- Opciones de despliegue: transformers (version 5.28.0.dev0 probada), vLLM (etiqueta vllm), endpoints compatibles.
-- Latencia estimada: p50 de 302 ms en modo base, 322 ms en modo fast y 789 ms en modo precision sobre L40S; 457 ms p50 en L4 con baseline greedy.
-- Throughput: no disponible.
+- VRAM estimada para inferencia en precisión nativa: el repositorio ocupa 931,5 MiB en disco (más 8,67 MiB de adapter y 24,03 MiB de rec_ctc), por lo que la inferencia en BF16/F32 requiere aproximadamente 1,5 a 2 GB de VRAM, incluyendo overhead de activaciones.
+- Variante cuantizada GGUF (Q4_K/Q8_0): menos de 500 MiB de VRAM según la model card, con inferencia en Metal, Vulkan y CPU.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para precisión nativa; para la variante GGUF basta con aceleración integrada o CPU. En la model card se reportan mediciones en Apple Silicon MPS y Apple M4 Metal.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060 o superiores en precisión nativa, y en prácticamente cualquier GPU integrada o CPU con la variante GGUF.
+- Opciones de despliegue: transformers (requiere una build con CohereAsrV2ForConditionalGeneration, instalable desde main), vLLM, y la variante GGUF para llama.cpp/Ollama y runtimes Metal/Vulkan.
+- Latencia y throughput: p50 de 169 ms en modo greedy sin prompt, 191 ms en modo fast, 477 ms en modo precision (BF16 PyTorch MPS); 105 a 116 ms con el spotter CTC en C++ sobre Q4_K/Q8_0 en Apple M4 Metal. La model card menciona 50× o más de tiempo real para la variante GGUF en edge.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kiita Nano (este) | 455.985.527 | no disponible | 14 | Apache 2.0 | ASR acustico con sesgo contextual |
-| CohereLabs/cohere-transcribe-2.0-nano (base) | 450M | no disponible | no disponible | no disponible | ASR acustico base |
-| Whisper large-v3 (referencia de categoria) | 1.550M | 30 s de audio | ~99 | MIT | ASR transformer con encoder-decoder |
-| Whisper small | 244M | 30 s de audio | ~99 | MIT | ASR transformer con encoder-decoder |
+| Kiita Nano v1.4.1 (cattworks) | 450M | No disponible | 5,68% WER medio en 14 idiomas (fleurs); 8,11% WER en suite adversarial con precision mode | Apache 2.0 | Hugging Face (cattworks/kiita-nano y cattworks/kiita-nano-gguf) |
+| CohereLabs/cohere-transcribe-2.0-nano (upstream) | No disponible en la informacion | No disponible | 6,17% WER medio en 14 idiomas (fleurs); 19,32% WER en suite adversarial sin prompt | No disponible en la informacion | Hugging Face |
+| Whisper large-v3 (referencia de la categoria) | 1.550M | 30 s de audio | No disponible en la informacion | MIT | Hugging Face, OpenAI API |
 
-La comparativa con Whisper se ofrece como referencia de categoria; no se dispone de resultados de benchmarks directos entre ambos en la informacion proporcionada.
+La comparativa con Whisper large-v3 se incluye como referencia de categoria por tamano y tarea (ASR multilingue), pero no se dispone de datos de benchmarks comparativos directos en la informacion proporcionada. Frente al modelo base CohereLabs, Kiita Nano mejora el WER medio en 14 idiomas y anade sesgo contextual con diccionario personalizado y cabeza CTC de spotting, manteniendo la licencia Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- El cambio de codigo de idioma (code-switching) presenta un rendimiento deficiente: ja_en_codeswitch alcanza WER del 56,0% y B-WER del 171,1%; vi_en_codeswitch alcanza WER del 33,3%.
-- Las utterances cortas muestran un WER elevado del 22,9% (short_utterance), con Exact-Form del 50,0%.
-- El rendimiento en entidades fuera de vocabulario (en_novel_oov) es limitado: WER del 17,4% y Exact-Form del 58,6%.
-- El modelo depende del diccionario personalizado para obtener su maxima precision; sin el, el WER sube al 20,9% en modo base.
-- No se documentan sesgos especificos, pero al entrenarse solo con google/fleurs puede heredar los sesgos de dominio y acento de ese corpus.
-- Riesgo de alucinacion o bucles de repeticion mitigado por el guardia integrado, pero no eliminado en todos los escenarios.
-- El entrenamiento excluyo librispeech, lo que puede limitar la generalizacion a dominio de lectura de libros.
-- Aunque la licencia es Apache 2.0, el modelo base CohereLabs/cohere-transcribe-2.0-nano debe verificarse para uso comercial en produccion.
-- No se documenta la longitud de contexto de audio soportada, lo que requiere validacion propia para audios largos.
+- El recuento de parametros (450M) esta marcado como no verificado en la informacion de Hugging Face; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- En la comparativa por idioma sin prompt, el modelo empeora ligeramente frente al upstream en frances (+0,56 pp WER) y neerlandes (+0,81 pp WER), por lo que conviene validar estos idiomas en produccion.
+- El modo precision (Dual AED/CTC Rescorer) presenta un 7,7% de falsos positivos en trampas negativas, frente al 0,0% de los modos greedy y fast.
+- El modelo es 100% acustico y no incorpora LLM de post-edicion; no corrige errores gramaticales ni normaliza formato mas alla de lo aprendido en el ajuste.
+- No se dispone de informacion sobre sesgos demograficos, acentos o variantes dialectales mas alla de los datos de fleurs y LibriSpeech reportados.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base CohereLabs/cohere-transcribe-2.0-nano tiene su propia licencia que no se detalla en la informacion proporcionada; conviene verificarla antes de desplegar en produccion.
+- Requiere una version de transformers con CohereAsrV2ForConditionalGeneration (posiblemente desde main), lo que puede complicar despliegues con versiones fijadas de la libreria.
+- La longitud de contexto no esta disponible, lo que limita la planificacion de inferencia sobre audios muy largos sin segmentacion previa.
+- El numero de descargas (34) y likes (0) es bajo, lo que sugiere un modelo reciente con poca validacion comunitaria independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cattworks/kiita-nano
+- Repositorio principal en Hugging Face: https://huggingface.co/cattworks/kiita-nano
+- Variante cuantizada GGUF: https://huggingface.co/cattworks/kiita-nano-gguf
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Dataset de entrenamiento: https://huggingface.co/datasets/google/fleurs
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion proporcionada.
+- Dataset de evaluacion: https://huggingface.co/datasets/google/fleurs
+- Repositorio de transformers (para la build con CohereAsrV2ForConditionalGeneration): https://github.com/huggingface/transformers.git

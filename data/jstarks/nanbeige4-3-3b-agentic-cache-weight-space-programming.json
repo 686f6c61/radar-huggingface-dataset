@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "jstarks/Nanbeige4.3-3B-Agentic-Cache-Weight-Space-Programming",
+  "slug": "jstarks-nanbeige4-3-3b-agentic-cache-weight-space-programming",
+  "author": "jstarks",
+  "url": "https://huggingface.co/jstarks/Nanbeige4.3-3B-Agentic-Cache-Weight-Space-Programming",
+  "created_at": "2026-12-15T05:04:37.000Z",
+  "updated_at": "2026-12-15T05:06:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "nanbeige",
+    "weight-space-programming",
+    "agent",
+    "prefix-caching",
+    "kv-cache",
+    "llama-cpp",
+    "looped-transformer",
+    "tool-calling",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "base_model:Nanbeige/Nanbeige4.3-3B",
+    "base_model:quantized:Nanbeige/Nanbeige4.3-3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4169800704,
+  "parameters_human": "4.17B",
+  "storage_bytes": 2953740995,
+  "storage_human": "3.0 GB",
+  "context_length": 524288,
+  "base_model": "Nanbeige/Nanbeige4.3-3B, Nanbeige/Nanbeige4.3-3B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Best coworking spaces in California - coworkbooking.com",
+      "url": "https://www.coworkbooking.com/north-america/united-states/california",
+      "snippet": "Jul 9, 2026 · Find the best coworking spaces in California. Search by city and find the most suitable coworking space for you. …"
+    },
+    {
+      "title": "Groundfloor | Coworking Space",
+      "url": "https://groundfloorclub.com/",
+      "snippet": "Groundfloor Club: The neighborhood workspace where productivity, connection & community come together."
+    },
+    {
+      "title": "10 Best Coworking Spaces in Los Angeles (2026–2027) | DropDesk",
+      "url": "https://drop-desk.com/blog/best/coworking-spaces-los-angeles/",
+      "snippet": "Dec 4, 2026 · The 10 best coworking spaces in Los Angeles, ranked. Metro day passes run a $52.50 median and hot desks …"
+    },
+    {
+      "title": "Coworking Space in United States | Regus",
+      "url": "https://www.regus.com/en/us/coworking",
+      "snippet": "Experience dynamic coworking spaces across the United States, where innovation meets productivity. Our diverse locations, from …"
+    },
+    {
+      "title": "Coworking Space in Downtown Los Angeles - Serendipity Labs",
+      "url": "https://serendipitylabs.com/us/ca/los-angeles-downtown/",
+      "snippet": "Downtown Los Angeles coworking space offering private & shared offices, coworking, meeting rooms, and virtual offices. Serendipity …"
+    }
+  ]
+}

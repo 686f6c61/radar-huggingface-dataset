@@ -2,101 +2,103 @@
 
 ## Resumen
 
-Krea-2-PixelHead es un cabezal de lectura directa a píxeles (pixel head) para el modelo de difusión texto-a-imagen Krea-2, desarrollado por el usuario pocis y publicado bajo licencia MIT. No es un modelo generativo autónomo, sino un decodificador ligero que sustituye al VAE oficial (`qwen_image_vae.safetensors`) en la etapa final del muestreo, convirtiendo directamente las características internas del DiT en una imagen RGB sin necesidad de cargar un VAE 3D-causal.
+Krea-2-PixelHead es una cabeza de lectura directa de píxel (direct pixel readout head) de 27,49 millones de parámetros (52,6 MiB en BF16) desarrollada por el usuario pocis para el modelo de generación de imagen Krea-2. Su función es sustituir al VAE oficial (`qwen_image_vae.safetensors`, 242,0 MiB) en el proceso de decodificación de latentes a imagen RGB, reduciendo la latencia de decodificación de 1468,90 ms a 59,55 ms (una mejora de 24,7×) y el VRAM extra necesario de aproximadamente 1,8–5,5 GB a menos de 0,2 GB.
 
-El componente sigue la formulación de Direct Pixel Decoder descrita en el artículo FastFrames (arXiv:2611.23226). Captura los tokens objetivo de imagen de 6144 dimensiones del `SingleStreamDiT` congelado, justo antes de la capa `last.linear`, junto con el latente denoizado `x0_hat_norm` de 2×2, y decodifica a RGB en un solo paso. Con 27,49 millones de parámetros y 52,6 MiB en BF16, reduce el tiempo de decodificación de 1468,9 ms a 59,55 ms, un factor de 24,7×.
+La pieza se apoya en la formulación de lectura directa de píxel del artículo *FastFrames: Video Generation at Interactive Latency* (arXiv:2611.23226, Apple y Cornell, 2026) y en el trabajo previo de Seunghyun Ji (`sorryhyun`) sobre decodificadores de píxel para modelos Anima. En lugar de pasar por un VAE 3D-causal, la cabeza lee los tokens de imagen objetivo modulados de 6144 dimensiones de `SingleStreamDiT` justo antes de `last.linear` (descartando tokens de texto y de referencia de estilo) y los fusiona con los parches latentes denoizados de 2×2 (`d_lat = 64`) para producir RGB directamente.
 
-Su relevancia práctica es doble: elimina los picos de VRAM asociados al VAE de alta resolución (que pueden alcanzar 1,8-5,5 GB) y acelera el pipeline completo de generación en ComfyUI, manteniendo una fidelidad media de 33,33 dB PSNR en un conjunto de validación de arte fino. Es compatible con las variantes Turbo (8 pasos), Raw y cuantizaciones FP8/INT8/GGUF de Krea-2.
+Es relevante ahora porque permite flujos de text-to-image en ComfyUI con decodificación casi instantánea y huella de memoria mínima, lo que facilita la generación interactiva y el despliegue en GPUs con poca VRAM, a costa de una fidelidad perceptual inferior al VAE oficial (LPIPS-VGG de 0,2300 frente a la referencia).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pixel head (decodificador directo) sobre SingleStreamDiT de Krea-2; formulación Direct Pixel Decoder de FastFrames |
+| Arquitectura | Cabeza de decodificacion directa de pixel (ConvNeXt sin skip + PixelShuffle 1x/2x, fusion de parches latentes 2x2 y lectura RGB puenteada desde SingleStreamDiT) |
 | Parametros totales | 27,49 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (depende del backbone Krea-2) |
-| Tipos de cuantizacion | BF16 (trunk) + FP32 (proyección de salida); checkpoint maestro FP32 |
-| Idiomas soportados | en, zh |
+| Longitud de contexto | no disponible (no aplica; modelo de imagen) |
+| Tipos de cuantizacion | BF16 (tronco) con proyeccion de salida FP32; checkpoint completo en FP32 |
+| Idiomas soportados | en, zh (etiquetas de la model card; el modelo no procesa texto directamente) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16 y FP32) |
+| Formato de pesos | safetensors (`krea2_pixel_head_bf16.safetensors`, `krea2_pixel_head.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El pixel head actúa como un decodificador no invasivo sobre el backbone Krea-2 congelado. En el último paso de muestreo intercepta dos señales: los tokens de imagen objetivo modulados de 6144 dimensiones procedentes del `SingleStreamDiT`, antes de `last.linear`, con eliminación automática de los tokens de texto y de referencia de estilo de longitud variable; y el latente denoizado `x0_hat_norm` de 2×2 con `d_lat=64`. A partir de ambas representaciones proyecta directamente a RGB, evitando el VAE 3D-causal oficial.
+La cabeza se inserta en el grafo de Krea-2 mediante un nodo de "tap" sobre el cable `MODEL` antes de `KSampler`: captura las características de los tokens de imagen objetivo de 6144 dimensiones justo antes de `last.linear` en el `SingleStreamDiT`, eliminando los tokens de texto y de referencia de estilo, y las combina con los parches latentes denoizados de 2×2 (`d_lat = 64`). La lectura se realiza con un tronco ConvNeXt sin conexiones skip y módulos `PixelShuffle` de factor 1x y 2x, con una proyección de salida en FP32 y lectura RGBA.
 
-El modelo se distribuye en dos checkpoints: uno BF16 con proyección de salida en FP32 (52,6 MiB, recomendado, sin pérdida de calidad frente a FP32) y un maestro FP32 completo de 104,9 MiB. No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; el artículo de referencia es FastFrames (arXiv:2611.23226). La innovación principal es la eliminación del VAE en la inferencia, con compatibilidad para 8 pasos Turbo (CFG 1.0), 20-35 pasos multietapa (CFG > 1.0) y edición con imagen de referencia de estilo.
+El entrenamiento sigue el pipeline de `sorryhyun/anima_lora`: destilación de un solo paso con teacher forcing mediante un `ReplayBuffer` contra `VAE(x̂0)`, refinamiento adversarial con wavelet de Haar 2D y `LL` desacoplado, y fusión de parches latentes con captura de características exacta respecto a CFG antes de la capa lineal. La model card atribuye partes sustanciales de la arquitectura, el flujo de trabajo de tap-and-decode en ComfyUI y el pipeline de entrenamiento al trabajo original de Seunghyun Ji (`sorryhyun`), así como a la formulación de FastFrames (arXiv:2611.23226). No se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Decodificación directa de latentes Krea-2 a imágenes RGB sin cargar VAE.
-- Sustitución del nodo `VAEDecode` en ComfyUI mediante `Krea-2 Pixel Decode (Zero VAE)`.
-- Captura de características del DiT con eliminación automática de tokens de texto y de referencia de estilo.
-- Compatibilidad con Krea-2 base, Turbo (8 pasos, CFG 1.0), Raw, cuantizaciones FP8/INT8/GGUF y fine-tunes de la comunidad.
-- Soporte de flujos texto-a-imagen y edición con referencia de estilo.
-- Integración nativa con ComfyUI a través de nodo personalizado y registro oficial.
-- Idiomas de la interfaz y documentación: inglés y chino simplificado.
-- No realiza generación autónoma: requiere el backbone Krea-2 para producir imágenes.
+- Decodificacion directa de latentes de Krea-2 a imagen RGB sin VAE, con lectura RGB puenteada de 6144 dimensiones.
+- Compatible con Krea-2 en sus variantes `Comfy-Org/Krea-2`, `krea/Krea-2-Turbo` y `krea/Krea-2-Raw`, incluidas cuantizaciones FP8, INT8 y GGUF, y fine-tunes.
+- Salida RGBA (canal alfa incluido).
+- Integracion nativa en ComfyUI mediante los nodos `Krea-2 Pixel Head Tap` y `Krea-2 Pixel Decode (Zero VAE)`.
+- Flujo de trabajo "Zero-VAE" con comparacion opcional contra el VAE oficial, disponible en ingles y chino simplificado.
+- No es un modelo generativo autonomo: no genera texto, codigo, matematicas, vision ni tool calling; actua como decodificador acoplado a Krea-2.
 
 ## Casos de uso
 
-- Generación de imágenes en producción con ComfyUI: sustituir el VAE por el pixel head reduce el tiempo de decodificación de 1468,9 ms a 59,55 ms, lo que acelera pipelines de texto-a-imagen de alta resolución en los que la etapa de decodificación es cuello de botella.
-- Despliegue en GPUs con VRAM limitada: al eliminar los picos de 1,8-5,5 GB del VAE oficial y mantenerse por debajo de 0,2 GB, permite generar imágenes de alta resolución en tarjetas consumer donde el VAE provocaría OOM.
-- Iteración rápida en estudios de arte digital: con 33,33 dB PSNR medio y hasta 41,6 dB en retratos, es adecuado para previsualización y selección de variaciones antes de un refinado final con el VAE oficial.
-- Servicios de generación por lotes: el menor consumo de VRAM y la latencia reducida permiten aumentar el throughput por GPU en colas de renderizado de imágenes.
-- Flujos de edición con referencia de estilo: el modelo elimina automáticamente los tokens de referencia, por lo que puede usarse en pipelines de image-to-image con guía de estilo sin adaptaciones adicionales.
-- Integración en nodos personalizados de ComfyUI: desarrolladores pueden incorporar el pixel head en sus propios workflows mediante los nodos `Krea-2 Pixel Head Tap` y `Krea-2 Pixel Decode (Zero VAE)`.
-- Comparación A/B de calidad: el repositorio incluye un workflow que ejecuta en paralelo el VAE oficial y el pixel head para evaluar diferencias visuales antes de migrar en producción.
+- Generacion de imagen interactiva en ComfyUI: al sustituir `VAEDecode` por `Krea-2 Pixel Decode (Zero VAE)`, la decodificacion pasa de 1468,90 ms a 59,55 ms, lo que permite iterar prompts y semillas con retroalimentacion casi inmediata en lugar de esperar segundos por cada imagen.
+- Despliegue en GPUs con VRAM limitada: el VAE oficial exige entre 1,8 y 5,5 GB adicionales, mientras que esta cabeza usa menos de 0,2 GB, por lo que encaja en tarjetas consumer de gama media donde el VAE completo no cabe junto al modelo base.
+- Pipelines de generacion por lotes (batch): el ahorro de 24,7× por imagen se multiplica en lotes grandes, reduciendo el tiempo total de render en entornos de produccion de contenido grafico.
+- Prototipado rapido de fine-tunes de Krea-2: al ser compatible con cuantizaciones FP8, INT8 y GGUF y con fine-tunes, permite evaluar variantes del modelo base sin cargar el VAE en cada iteracion.
+- Generacion de imagenes con transparencia: la lectura RGBA permite obtener canal alfa directamente, util para assets de interfaz o composicion sobre fondos arbitrarios.
+- Investigacion sobre decodificadores sin VAE: el repositorio de entrenamiento `FastFrames-PixelHead-Trainer` y las notas de hooks de DiT sirven como base reproducible para experimentar con lectura directa de pixel en otros modelos de difusion.
+- Comparativa de calidad en flujos de trabajo: los workflows incluyen la comparacion opcional contra el VAE oficial, lo que permite decidir caso por caso si se prioriza velocidad (pixel head) o fidelidad (VAE).
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 40 pinturas y grabados de alta complejidad en un split de validación de 768×768, alternando 8 pasos Turbo (σ = 0,3109) y multietapa (σ = 0,1163), frente al VAE oficial `qwen_image_vae.safetensors` de `Comfy-Org/Krea-2`:
+Evaluacion sobre un split held-out de bellas artes a 768×768 en NVIDIA L4:
 
-| Decodificador | Tamano | Latencia mediana | Aceleracion | PSNR validacion | LPIPS-VGG | VRAM extra pico |
+| Decodificador | Tamano | Latencia mediana | Aceleracion | PSNR (↑) | LPIPS-VGG (↓) | VRAM extra |
 |---|---|---|---|---|---|---|
-| `qwen_image_vae` (WanVAE) oficial | 242,0 MiB | 1468,90 ms | 1,0× | referencia | 0,0000 | ~1,8-5,5 GB |
+| `qwen_image_vae` oficial | 242,0 MiB | 1468,90 ms | 1,0× | (referencia) | 0,0000 | ~1,8–5,5 GB |
 | `Krea2PixelHead` | 52,6 MiB | 59,55 ms | 24,7× | 33,33 dB | 0,2300 | < 0,2 GB |
 
-Resultados por muestra destacados: retrato renacentista con lechuguilla plisada 37,1 dB; manos y traje en óleo 39,1 dB; ilustración multisujecto en color 32,9 dB; grabado fino a punta seca 30,8 dB. En retratos en tonos oscuros se alcanzan valores de 39,1-41,6 dB.
+PSNR por muestra (recortes 1:1 frente al VAE oficial): retrato con cuello de encaje 37,1 dB; manos de retrato al oleo 39,1 dB; ilustracion en color 32,9 dB; aguafuerte en cobre 30,8 dB.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: inferior a 0,2 GB adicionales sobre el backbone Krea-2; el checkpoint BF16 ocupa 52,6 MiB en disco y el FP32 104,9 MiB.
-- GPU recomendadas: cualquier GPU capaz de ejecutar Krea-2; el pixel head añade una carga mínima, por lo que se beneficia especialmente de tarjetas con VRAM ajustada.
-- Cabe en GPU consumer: sí, al eliminar los picos de VRAM del VAE oficial (1,8-5,5 GB) permite ejecutar decodificación en tarjetas donde el VAE provocaría OOM.
-- Opciones de despliegue: ComfyUI mediante el nodo `ComfyUI-Krea2-PixelHead` (instalable vía ComfyUI Manager con el identificador `comfyui-krea2-pixelhead` o por `git clone`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: latencia mediana de decodificación de 59,55 ms frente a 1468,90 ms del VAE oficial, un factor de 24,7×. No se proporcionan cifras de throughput agregado.
+- VRAM extra para inferencia: menos de 0,2 GB, frente a los aproximadamente 1,8–5,5 GB del VAE oficial.
+- Peso del checkpoint: 52,6 MiB en BF16 (recomendado) o 104,9 MiB en FP32.
+- GPU de referencia en los benchmarks: NVIDIA L4.
+- Cabe en cualquier GPU consumer con margen para el modelo base de Krea-2, ya que la cabeza apenas anade memoria.
+- Opciones de despliegue: ComfyUI con el nodo `ComfyUI-Krea2-PixelHead` (instalable via ComfyUI Manager como `comfyui-krea2-pixelhead` o `git clone`); los pesos se colocan en `ComfyUI/models/pixel_heads/` o `ComfyUI/models/vae/`.
+- Latencia y throughput: 59,55 ms medianos por decodificacion a 768×768 en L4 (24,7× mas rapido que el VAE oficial).
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone objetivo | Parametros | Tamano | Latencia | PSNR | Licencia |
-|---|---|---|---|---|---|---|
-| Krea-2-PixelHead (este) | Krea-2 | 27,49 M | 52,6 MiB BF16 | 59,55 ms | 33,33 dB | MIT |
-| Qwen-Image-2.1-PixelHead | Qwen-Image 2.1 | no disponible | 48,8 MiB (1×) / 52,1 MiB (1×+2× 2048px) | 5,55 ms | 33,91 dB | MIT |
-| `qwen_image_vae` oficial (WanVAE) | Krea-2 | no disponible | 242,0 MiB | 1468,90 ms | referencia | no disponible |
-
-El pixel head de Qwen-Image 2.1 pertenece a la misma familia FastFrames y ofrece soporte RGBA de 4 canales nativo y decodificación 2× SR a 2048px, con una aceleración de 67,1×. Ambos son específicos del backbone para el que fueron entrenados y no son intercambiables entre sí.
+| Modelo | Parametros / tamano | Latencia | PSNR | LPIPS-VGG | Canales | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| `pocis/Krea-2-PixelHead` | 27,49 M / 52,6 MiB BF16 | 59,55 ms | 33,33 dB | 0,2300 | RGB (lectura RGBA) | MIT | Hugging Face + ComfyUI |
+| `pocis/Qwen-Image-2.1-PixelHead` v0.3 | 79,3 MiB | 37,5 ms | 33,81 dB | 0,0736 | RGBA 4 canales | no disponible en la informacion | Hugging Face + ComfyUI |
+| `pocis/Qwen-Image-2.1-PixelHead` v0.1 | 48,8 MiB | 7,8 ms | no disponible | no disponible | RGBA 4 canales | no disponible en la informacion | Hugging Face + ComfyUI |
+| `pocis/MiniMax-H3-Video-PixelHead` | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion | Preview, no recomendado para produccion |
+| `qwen_image_vae` oficial (referencia) | 242,0 MiB | 1468,90 ms | referencia | 0,0000 | RGB | no disponible en la informacion | Incluido con Krea-2 |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo independiente: requiere el backbone Krea-2 y no puede producir imágenes por sí solo.
-- Fidelidad no idéntica al VAE oficial: LPIPS-VGG de 0,2300 frente a 0,0000 de referencia; el PSNR medio de 33,33 dB implica diferencias perceptibles en texturas de alta frecuencia.
-- Variabilidad por contenido: los peores casos del conjunto de validación bajan a 30,8 dB (grabado fino), por lo que en dominios muy texturados puede ser recomendable el VAE oficial.
-- Específico de Krea-2: no funciona con otros backbones de difusión; cada modelo requiere su propio pixel head.
-- Sin datos publicados sobre sesgos: la información disponible no documenta sesgos demográficos ni de representación del modelo base.
-- Riesgo de alucinación heredado: al depender de Krea-2, cualquier artefacto o contenido inventado por el backbone se reproduce en la salida.
-- Idiomas: la documentación y la interfaz solo están en inglés y chino simplificado.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar las condiciones del backbone Krea-2 subyacente, que se distribuye por separado.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta; creado y actualizado el 22 de noviembre de 2026, sin historial de mantenimiento.
+- Fidelidad perceptual inferior al VAE oficial: LPIPS-VGG de 0,2300 frente a 0,0000 de referencia; el PSNR de 33,33 dB implica diferencias visibles en texturas finas.
+- La model card no documenta sesgos conocidos ni evaluaciones de sesgo; al heredar el comportamiento de Krea-2, los sesgos del modelo base se trasladan a la salida.
+- Riesgo de artefactos en detalles de alta frecuencia, coherente con el LPIPS reportado; en la familia de cabezas de pixel del mismo autor, la variante de video MiniMax-H3 se describe explicitamente con texturas de alta frecuencia suaves.
+- Dependencia estricta del modelo base: solo funciona con Krea-2 y sus variantes y fine-tunes; no es un decodificador generico.
+- Requiere instalar nodos personalizados de ComfyUI (`ComfyUI-Krea2-PixelHead`) y seguir un flujo de tap-and-decode concreto; no funciona como sustituto directo de `VAEDecode` sin reconfigurar el grafo.
+- Licencia MIT: permite uso comercial, pero la atribucion a Seunghyun Ji (`sorryhyun`) y a los autores de FastFrames debe conservarse segun los terminos de la model card.
+- El repositorio tiene 0 descargas y 5 likes en el momento de la consulta, por lo que la validacion comunitaria es muy limitada.
+- No hay datos publicados sobre rendimiento en otros idiomas, resoluciones distintas de 768×768 ni en GPUs diferentes de la L4.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pocis/Krea-2-PixelHead
-- Repositorio ComfyUI: https://github.com/Wither033/ComfyUI-Krea2-PixelHead
-- Registro Comfy: https://registry.comfy.org/publishers/wither033/nodes/comfyui-krea2-pixelhead
+- Nodo ComfyUI (GitHub): https://github.com/Wither033/ComfyUI-Krea2-PixelHead
+- Comfy Registry: https://registry.comfy.org/publishers/wither033/nodes/comfyui-krea2-pixelhead
+- Repositorio de entrenamiento: https://github.com/Wither033/FastFrames-PixelHead-Trainer
+- Coleccion de Hugging Face: https://huggingface.co/collections/pocis/fastframes-zero-vae-direct-pixelheads-comfyui-6b031df8e9212f8bae294154
 - Paper FastFrames: https://arxiv.org/abs/2611.23226
-- Pixel head para Qwen-Image 2.1 (misma familia): https://huggingface.co/pocis/Qwen-Image-2.1-PixelHead
-- Nodo ComfyUI para Qwen-Image 2.1: https://github.com/Wither033/ComfyUI-QwenImage21-PixelHead
+- Trabajo original de Seunghyun Ji: https://huggingface.co/sorryhyun
+- Repositorio `anima_lora`: https://github.com/sorryhyun/anima_lora
+- Decodificador `anima_pixel_decoder`: https://huggingface.co/sorryhyun/anima-pixel-decoder
+- Nodo `ComfyUI-Anima-PixelDecoder`: https://github.com/sorryhyun/ComfyUI-Anima-PixelDecoder
 - Modelo base: https://huggingface.co/Comfy-Org/Krea-2
 - Variante Turbo: https://huggingface.co/krea/Krea-2-Turbo
 - Variante Raw: https://huggingface.co/krea/Krea-2-Raw

@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ChatGPT: Chat, Work, Create & Code with AI",
-      "url": "https://chatgpt.com/",
-      "snippet": "Use ChatGPT to answer questions, write, create images, complete work, and code—all in one place. Get started for free or …"
-    },
-    {
-      "title": "Google AI - How we're making AI helpful for everyone",
-      "url": "https://ai.google/",
-      "snippet": "Discover how Google AI is committed to enriching knowledge, solving complex challenges and helping people grow by building …"
-    },
-    {
-      "title": "ChatGPT - Tchat GPT",
-      "url": "https://chatgpt.com/fr-FR/",
-      "snippet": "ChatGPT vous aide à obtenir des réponses, à trouver de l’inspiration et à gagner en productivité."
-    },
-    {
-      "title": "DeepAI",
-      "url": "https://deepai.org/",
-      "snippet": "DeepAI is the all-in-one creative AI platform built for everyone. We got our start in late 2016 with the first browser-based text-to-image …"
-    },
-    {
-      "title": "Microsoft Copilot",
-      "url": "https://copilot.microsoft.com/?msockid=1d62edaea9bc6ae03cccfa4ba85d6b97",
-      "snippet": "Microsoft Copilot is AI built to help you get things done. Create, brainstorm, learn, and solve problems with AI chat that works across …"
-    }
-  ]
+  "sources": []
 }

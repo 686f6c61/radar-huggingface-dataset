@@ -2,98 +2,106 @@
 
 ## Resumen
 
-halo-ws-f-materialized-gemma4e2b es un modelo derivado de Qwen/Qwen3-4B-Instruct-2507 publicado por el usuario Tonic en Hugging Face. No se trata de un modelo entrenado de forma convencional, sino de un artefacto experimental: reproduce el modelo base completo de Qwen y sustituye 24 bloques de pesos muestreados (cada uno de 256 valores float32, cuantizados a 4 bits) por los pesos decodificados que emitió un modelo generador de bits denominado "F bit-writer". El resto de los pesos permanece intacto respecto al modelo base.
+`Tonic/halo-ws-f-materialized-gemma4e2b` es un checkpoint experimental de la familia Gemma-4 E2B, publicado por el usuario Tonic dentro de la coleccion EuskalQuant y de la pista "ft-hf weight-space" de la competicion Halo. No es un modelo entrenado desde cero: es el resultado de materializar bits de pesos generados por un adaptador LoRA "weight-bit-writer" (denominado F) sobre el modelo base `google/gemma-4-E2B-it`. El objetivo declarado es demostrar que el metodo de escritura en espacio de pesos transfiere a una segunda familia de modelos, mas alla de la familia original en la que se valido.
 
-El modelo se produjo en el marco de la White Circle Halo Competition (pista `ft-hf`, modelo Qwen/Qwen3-4B-Instruct-2507, fecha de corte el 10 de diciembre de 2026), con @Josephrp como lider de equipo. La motivacion es evaluar si un modelo puede reconstruir bloques de pesos de otro modelo a partir de una representacion comprimida emitida por un generador, un ejercicio de investigacion sobre el espacio de pesos (weight-space) mas que un modelo listo para produccion.
+El repositorio contiene un checkpoint completo en `safetensors` de aproximadamente 10,25 GB, con 5.123.178.051 parametros segun los metadatos del Hub, y pipeline `image-text-to-text`, lo que indica que conserva la capacidad multimodal del modelo base. La licencia declarada es Apache-2.0.
 
-Aunque la arquitectura subyacente es la de Qwen3-4B-Instruct-2507 (transformer denso de aproximadamente 5.120 millones de parametros segun los safetensors), la relevancia practica de este checkpoint es limitada: las metricas reportadas por el autor muestran `mean_rel_err` y `max_rel_err` iguales a infinito, `pass_5pct` de 0.0 y solo 3 bloques contabilizados frente a los 24 mencionados en la descripcion. La perplejidad, eso si, se mantiene practicamente identica a la del modelo base (1,27013 frente a 1,27008), lo que sugiere que los bloques sustituidos tienen un impacto minimo en la perplexity agregada.
+Su relevancia es metodologica mas que de producto: sirve como evidencia reproducible de que un adaptador entrenado para emitir bloques de pesos puede regenerar un checkpoint funcional con perplejidad practicamente identica al ancestro (ratio 1,0001) y una mejora marginal en MMLU (+0,010 sobre 0,387 en una evaluacion de 300 preguntas). No esta pensado como modelo de produccion, sino como artefacto de investigacion en compresion y generacion de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-4B-Instruct-2507) |
-| Parametros totales | 5.123.178.051 (segun safetensors) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (familia Gemma-4; el modelo base es `google/gemma-4-E2B-it`) |
+| Parametros totales | 5.123.178.051 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos en safetensors; los bloques sustituidos se generaron a partir de payloads cuantizados a 4 bits |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors; no se mencionan GGUF ni cuantizaciones) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tamano del repo 10,3 GB; fichero de pesos 10,247 GB) |
+
+Nota: el campo "modelo base" del Hub apunta a `Qwen/Qwen3-4B-Instruct-2507`, mientras que la model card describe el materializado como derivado de `google/gemma-4-E2B-it`. Es una discrepancia de metadatos que conviene verificar antes de reutilizar el checkpoint.
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte del transformer denso de Qwen3-4B-Instruct-2507, un modelo de aproximadamente 5.120 millones de parametros. Sobre esa base, el procedimiento descrito en la model card sustituye 24 bloques de pesos muestreados, de 256 valores float32 cada uno, por los valores decodificados a partir de payloads cuantizados a 4 bits emitidos por el modelo "F bit-writer". La materializacion se ejecuto con el script `competition/daytona_materialize.py` sobre una GPU RTX 4090 en Daytona, tomando como fuente las filas de `ab_f_v2_gemma4e2b_emitted.jsonl` del repositorio `Tonic/halo-ws-f-ab`. Todos los demas pesos son los originales del modelo base sin modificar.
+La model card no describe la arquitectura interna del modelo (numero de capas, tipo de atencion, dimensiones, vocabulario ni contexto). Lo unico documentado es el procedimiento de generacion del checkpoint: se entrenaron dos adaptadores LoRA sobre el modelo base mediante SFT con trayectorias generadas en el marco Halo. El adaptador W (kernel-writer) se entreno para emitir kernels CUDA a partir de un prompt y se evaluo sobre un conjunto reservado de kernels. El adaptador F (weight-bit-writer) se entreno con prompts que combinan coordenadas de bloque y estadisticas para emitir los bits crudos de un bloque de pesos; segun el autor, el modo "stats-prompt" mantiene los bits bien formados con una tasa de parseo cercana al 100 %. Los bloques emitidos se parsean y se materializan en un checkpoint completo.
 
-No se describe un proceso de entrenamiento convencional (no hay datos de preentrenamiento, RLHF ni DPO especificos de este checkpoint), sino un proceso de reconstruccion en el espacio de pesos. La metrica reportada `ppl_base` de 1,27013 frente a `ppl_materialized` de 1,27008 indica que la perplejidad apenas cambia tras la sustitucion, y `sanity_generation_ok: true` confirma que el modelo sigue generando texto coherente. Sin embargo, las metricas de error relativo por bloque (`mean_rel_err`, `max_rel_err`) son infinitas y `pass_5pct` es 0.0, lo que indica que la reconstruccion de los bloques muestreados no alcanza el umbral del 5 % de error relativo en ningun caso.
+El checkpoint publicado corresponde al adaptador F de `Tonic/halo-ws-f-sft-gemma4e2b` materializado sobre `google/gemma-4-E2B-it`. No se informa del numero de tokens de entrenamiento, la composicion del dataset, ni de si hubo RLHF o DPO. Tampoco se documentan innovaciones de inferencia como decodificacion especulativa o atencion lineal. El codigo del pipeline esta en el repositorio `Josephrp/halo-1`, rama `submission`, con los scripts `competition/daytona_multimodel.py`, `daytona_fullgen.py`, `daytona_materialize.py` y `daytona_eval_h2h.py`.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base Qwen3-4B-Instruct-2507.
-- Razonamiento y matematicas basicas, segun las capacidades del modelo base.
-- Generacion de codigo, segun las capacidades del modelo base.
-- Pipeline declarado `image-text-to-text`, aunque no se documenta ninguna torre de vision ni procesador multimodal en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional, heredada del modelo base instruct (`gemma-4-E2B-it`).
+- Procesamiento de imagen y texto (`image-text-to-text`), segun el pipeline declarado en el Hub.
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible` en los tags).
+- Soporte de carga con `transformers` mediante `AutoModelForCausalLM` y `AutoTokenizer`, segun el ejemplo de la model card.
+- Capacidad de razonamiento y codigo: no documentada de forma especifica para este checkpoint; se desconoce si conserva integramente las capacidades del ancestro.
+- Tool calling, function calling y uso como agente: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas del Hub esta vacio).
+- Modo de razonamiento extendido o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre el espacio de pesos: el checkpoint sirve como artefacto reproducible para estudiar si un generador de bits puede reconstruir bloques de pesos de un modelo grande, comparando la perplejidad del modelo materializado con la del base.
-- Validacion de pipelines de materializacion: permite comprobar que el script `competition/daytona_materialize.py` produce checkpoints cargables en transformers y con generacion funcional, gracias a `sanity_generation_ok: true`.
-- Reproducibilidad de experimentos de competicion: al conservar intactos todos los pesos salvo los bloques muestreados, facilita aislar el efecto de la sustitucion sobre la perplexity y sobre tareas concretas.
-- Estudio de robustez frente a perturbaciones de pesos: los bloques con error relativo infinito permiten analizar como afectan perturbaciones localizadas a la salida del modelo en dominios especificos.
-- Base para experimentos de compresion extrema: los payloads a 4 bits de 256 valores por bloque son un caso de estudio para tecnicas de cuantizacion selectiva.
-- Docencia y divulgacion: sirve para ilustrar de forma tangible que es un checkpoint de pesos y como se puede manipular a nivel de tensor sin reentrenar.
+- Investigacion en generacion de pesos: el checkpoint sirve para reproducir el experimento de materializacion de bits con el adaptador F y comparar el resultado frente al ancestro `google/gemma-4-E2B-it` con el mismo harness de evaluacion.
+- Validacion de transferencia entre familias: permite comprobar si un escritor de pesos entrenado en una familia produce checkpoints funcionales en otra, midiendo perplejidad y MMLU con semillas fijas.
+- Estudio de compresion de modelos: al mantener el mismo tamano de fichero (10,247 GB) y una perplejidad casi identica (ratio 1,0001), es un punto de referencia para evaluar tecnicas de regeneracion de pesos frente a cuantizacion clasica.
+- Reproduccion de benchmarks: los JSON de evaluacion publicados en `Tonic/halo-demo-v1` permiten replicar la comparativa head-to-head y auditar el delta de MMLU (+0,010 sobre n=300).
+- Base para experimentos de materializacion propia: la model card indica que se puede generar una variante propia con el mismo escritor usando el Space `Tonic/euskalquant`.
+- Evaluacion de pipelines multimodales: al conservar el pipeline `image-text-to-text`, puede usarse en pruebas de integracion de sistemas imagen-texto, siempre que se valide antes que las capacidades del ancestro no se han degradado.
+- Docencia y divulgacion: como ejemplo practico de LoRA orientado a la emision de bits de pesos en lugar de a la prediccion de tokens.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor reportado |
-|---|---|
-| n_blocks | 3 |
-| mean_rel_err | Infinity |
-| max_rel_err | Infinity |
-| pass_5pct | 0.0 |
-| ppl_base | 1,2701307980559038 |
-| ppl_materialized | 1,2700823554101768 |
-| sanity_generation_ok | true |
+Los unicos datos publicados en la informacion disponible son la comparativa head-to-head frente al ancestro `google/gemma-4-E2B-it`, con el mismo harness y el mismo conjunto de semillas:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las metricas anteriores son internas del experimento de materializacion.
+| Metrica | Materializado (este repo) | Modelo origen | Delta |
+|---|---|---|---|
+| Tamano del fichero de pesos | 10,247 GB | 10,247 GB | identico |
+| Perplejidad | 1,2870 | 1,2869 | ratio 1,0001 |
+| MMLU val QA (n=300) | 0,397 | 0,387 | +0,010 |
+
+No se han publicado resultados de MMLU completo, HumanEval, GSM8K ni de otras tareas en la informacion disponible. Los JSON de evaluacion estan en el dataset `Tonic/halo-demo-v1`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 10-11 GB solo para pesos, mas overhead de activaciones y cache KV.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 5-6 GB; en 4 bits: aproximadamente 3-4 GB.
-- GPU recomendadas para fp16: A100, H100, L40S o RTX 4090 (24 GB) para secuencias cortas.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y, con cuantizacion, en GPUs de 8-12 GB.
-- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI y llama.cpp/Ollama previa conversion a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Tamano del repositorio: 10,3 GB.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 5.123.178.051 parametros en precision completa (16 bits) el peso ronda los 10,25 GB, por lo que se necesita al menos ese espacio mas margen para activaciones y cache KV; en cuantizacion de 8 bits serian aproximadamente 5,1 GB y en 4 bits unos 2,6 GB, aunque no se publican ficheros cuantizados.
+- GPU recomendadas: no disponible. Por tamano, el checkpoint en 16 bits cabe en GPUs de 16 GB o mas (por ejemplo, RTX 4090, A10G, L4 de 24 GB) y en A100/H100 sin problema; en GPUs de 8-12 GB solo cabria con cuantizacion, que no esta publicada.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o superiores en precision completa; en 8-12 GB requeriria cuantizacion no disponible en el repo.
+- Opciones de despliegue: `transformers` con `device_map="auto"` (ejemplo de la model card). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, y al no haber GGUF no es directamente desplegable en llama.cpp/Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| halo-ws-f-materialized-gemma4e2b | 5.123.178.051 | no disponible | apache-2.0 | Hugging Face (Tonic) |
-| Qwen/Qwen3-4B-Instruct-2507 | aproximadamente 4.000 millones | no disponible | apache-2.0 | Hugging Face (Qwen) |
-| Modelos de 4B de la familia Qwen3 | aproximadamente 4.000 millones | no disponible | apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Tonic/halo-ws-f-materialized-gemma4e2b` (este) | 5.123.178.051 | no disponible | PPL 1,2870; MMLU val QA 0,397 (n=300) | Apache-2.0 | Hugging Face, 378 descargas |
+| `google/gemma-4-E2B-it` (ancestro) | no disponible en la informacion | no disponible | PPL 1,2869; MMLU val QA 0,387 (n=300) | no disponible en la informacion | Hugging Face |
+| `Qwen/Qwen3-4B-Instruct-2507` (base declarado en metadatos del Hub) | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
-La comparativa de rendimiento con alternativas no esta disponible en la informacion proporcionada.
+No se dispone de datos suficientes para comparar con otras alternativas de la misma categoria (mismo tamano o misma tarea de generacion de pesos).
 
 ## Limitaciones y advertencias
 
-- Las metricas de error relativo de los bloques materializados son infinitas y `pass_5pct` es 0.0, lo que indica que la reconstruccion de pesos no es fiel en los bloques muestreados.
-- Solo se contabilizan 3 bloques en las metricas, frente a los 24 mencionados en la descripcion, lo que genera una inconsistencia interna en la model card.
-- El modelo es un artefacto de competicion, no un checkpoint validado para produccion; no hay evaluaciones de sesgo, alucinacion ni seguridad.
-- Idiomas soportados no documentados; el comportamiento multilingue depende del modelo base y no ha sido verificado en este checkpoint.
-- No se documentan capacidades multimodales reales pese al pipeline `image-text-to-text` declarado.
-- La licencia apache-2.0 permite uso comercial, pero la ausencia de evaluaciones de calidad hace desaconsejable su uso en produccion sin validacion previa.
-- El modelo base Qwen3-4B-Instruct-2507 puede imponer condiciones adicionales derivadas de su propia licencia y de sus datos de entrenamiento.
+- Es un artefacto de investigacion de una competicion (Halo, pista ft-hf weight-space), no un modelo afinado para uso en produccion.
+- Discrepancia de metadatos: el campo "modelo base" del Hub indica `Qwen/Qwen3-4B-Instruct-2507`, mientras que la model card describe el materializado como derivado de `google/gemma-4-E2B-it`. Hay que resolverla antes de confiar en el linaje del checkpoint.
+- La evaluacion publicada es muy limitada: MMLU con n=300 y perplejidad; no hay datos de HumanEval, GSM8K, tareas multimodales ni evaluaciones de seguridad.
+- El delta de MMLU (+0,010 sobre n=300) es pequeno y no se reporta intervalo de confianza ni significancia estadistica.
+- No se documentan idiomas soportados; el campo de idiomas del Hub esta vacio, por lo que no se puede asumir cobertura multilingue.
+- No hay cuantizaciones publicadas (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de consumo.
+- No se documenta la longitud de contexto, dato critico para aplicaciones de contexto largo.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al ser un modelo conversacional derivado de un base instruct, cabe esperar el comportamiento tipico de un modelo de su escala, pero no hay mediciones.
+- La licencia Apache-2.0 se declara en el Hub, pero conviene verificar que es compatible con la licencia del modelo base `google/gemma-4-E2B-it` antes de un uso comercial.
+- El ejemplo de la model card usa `AutoModelForCausalLM`, aunque el pipeline declarado es `image-text-to-text`; puede requerir clases especificas para el procesador multimodal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tonic/halo-ws-f-materialized-gemma4e2b
-- Repositorio de origen de las filas emitidas: https://huggingface.co/Tonic/halo-ws-f-ab
-- Demo y resultados de la competicion: https://huggingface.co/Tonic/halo-demo-v1
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Modelo en Hugging Face: https://huggingface.co/Tonic/halo-ws-f-materialized-gemma4e2b
+- Dataset de evaluacion: https://huggingface.co/datasets/Tonic/halo-demo-v1
+- Coleccion EuskalQuant: https://huggingface.co/collections/Tonic/euskalquant-halo-weight-space-assets
+- Space EuskalQuant: https://huggingface.co/spaces/Tonic/euskalquant
+- Codigo del pipeline Halo: https://github.com/Josephrp/halo-1/tree/submission
+- Explicacion detallada: https://github.com/Josephrp/halo-1/tree/submission/EXPLAINER.md
+- Adaptador escritor F (LoRA): https://huggingface.co/Tonic/halo-ws-f-sft-gemma4e2b
+- Grafica de perplejidad: https://huggingface.co/datasets/Tonic/halo-demo-v1/resolve/main/charts/ppl_comparison.png
+- Grafica de delta MMLU: https://huggingface.co/datasets/Tonic/halo-demo-v1/resolve/main/charts/mmlu_delta.png
+- Grafica de tamano: https://huggingface.co/datasets/Tonic/halo-demo-v1/resolve/main/charts/size_comparison.png

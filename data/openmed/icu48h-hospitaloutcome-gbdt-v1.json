@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "OpenMed/ICU48h-HospitalOutcome-GBDT-v1",
+  "slug": "openmed-icu48h-hospitaloutcome-gbdt-v1",
+  "author": "OpenMed",
+  "url": "https://huggingface.co/OpenMed/ICU48h-HospitalOutcome-GBDT-v1",
+  "created_at": "2026-12-09T17:24:35.000Z",
+  "updated_at": "2026-12-15T08:47:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "medical",
+    "clinical",
+    "icu",
+    "critical-care",
+    "mortality-prediction",
+    "physionet",
+    "research",
+    "openmed",
+    "tabular-classification",
+    "en",
+    "arxiv:2508.01630",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "In-hospital death from the first 48 hours of an ICU stay",
+      "dataset": "PhysioNet/Computing in Cardiology Challenge 2012, sets B and C (8,000 stays, never used for fitting, tuning or selection)",
+      "metric": "AUROC (SAPS-I on the same stays 0.659)",
+      "value": 0.852
+    },
+    {
+      "task": "In-hospital death from the first 48 hours of an ICU stay",
+      "dataset": "PhysioNet/Computing in Cardiology Challenge 2012, sets B and C (8,000 stays, never used for fitting, tuning or selection)",
+      "metric": "Average precision",
+      "value": 0.519
+    },
+    {
+      "task": "In-hospital death from the first 48 hours of an ICU stay",
+      "dataset": "PhysioNet/Computing in Cardiology Challenge 2012, sets B and C (8,000 stays, never used for fitting, tuning or selection)",
+      "metric": "Brier score",
+      "value": 0.0927
+    }
+  ],
+  "sources": []
+}

@@ -2,47 +2,52 @@
 
 ## Resumen
 
-FAMv1 es un modelo publicado en Hugging Face por el usuario FusionAnything bajo licencia Apache 2.0. La informacion disponible es extremadamente limitada: la model card no contiene mas que la declaracion de licencia, sin descripcion, sin especificaciones tecnicas y sin documentacion de uso. El repositorio tiene un tamano de 0,1 GB, lo que sugiere un conjunto de pesos de pequeno tamano, posiblemente un modelo de menos de mil millones de parametros o un adaptador (LoRA), aunque no es posible confirmarlo con los datos disponibles.
+Fusion Anything Model (FAM) v1 es un modelo fundacional multimodal desarrollado por el grupo FusionAnything (autoria academica: Cui, Han, Ding, Xiao, Yang, Chen, Wang, Hu y Zhang) que resuelve tareas de clasificacion multimodal supervisada mediante aprendizaje en contexto (in-context learning) en un unico pase hacia delante. No es un modelo generativo de texto: es un clasificador tabular/multimodal que acepta de 1 a 8 modalidades representadas como matrices NumPy 2D de caracteristicas preextraidas y predice entre 2 y 10 clases.
 
-El modelo no registra descargas ni "likes" en el momento de la consulta, y fue creado y actualizado el 23 de noviembre de 2026, con apenas cuatro minutos de diferencia entre ambos eventos, lo que indica una publicacion sin iteracion posterior documentada. No se declara pipeline de inferencia, idiomas soportados ni arquitectura.
+El checkpoint publicado (`FAM.safetensors`) ocupa solo 13,25 millones de parametros, lo que lo convierte en un modelo extremadamente ligero (repo de 0,1 GB) orientado a inferencia rapida en GPU de consumo. Su principal innovacion es combinar el paradigma de TabPFN (Prior-Fitted Networks, clasificacion tabular en contexto) con la fusion de multiples modalidades, de modo que el usuario aporta ejemplos etiquetados en el conjunto de contexto y el modelo infiere sobre consultas sin reentrenar pesos.
 
-Por tanto, esta ficha se limita a recoger los metadatos verificables y a marcar explicitamente como "no disponible" todo aquello que el autor no ha documentado. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria acceso a los pesos y a documentacion adicional que no se ha publicado.
+Es relevante ahora porque propone una alternativa sin ajuste fino a los pipelines clasicos de machine learning tabular y multimodal, con licencia Apache 2.0 y codigo de inferencia publico en GitHub. El modelo no procesa texto, imagen ni audio en bruto: requiere encoders externos que produzcan embeddings numericos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 0,1 GB; el formato concreto no se especifica) |
+| Arquitectura | Modelo fundacional multimodal basado en in-context learning, construido sobre PriorLabs-TabPFN (transformer de atencion en contexto) |
+| Parametros totales | 13,25 millones (checkpoint `FAM.safetensors`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en numero de tokens; el contexto se define como conjunto de ejemplos etiquetados (`fit`) |
+| Tipos de cuantizacion | no disponible; pesos en safetensors, sin versiones GGUF/INT8/INT4 publicadas |
+| Idiomas soportados | no aplica (modelo numerico, no linguistico); no disponible |
+| Licencia | Apache 2.0 (con componentes vendor de PriorLabs-TabPFN sujetos a Prior Labs License) |
+| Formato de pesos | safetensors (`FAM.safetensors`), libreria PyTorch |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card unicamente contiene la etiqueta de licencia `apache-2.0`, sin seccion de descripcion, sin detalles sobre el tipo de transformer, MoE, SSM o arquitectura hibrida, y sin mencion a datos de entrenamiento, numero de tokens, composicion del corpus ni tecnicas de alineacion como RLHF o DPO.
+FAM se apoya en el runtime de PriorLabs-TabPFN, un enfoque de redes previas ajustadas (prior-fitted networks) en el que un transformer atiende conjuntamente a las muestras de contexto etiquetadas y a las muestras de consulta para emitir probabilidades de clase. Sobre esa base, Fusion Anything extiende el esquema a multiples modalidades: cada modalidad se pasa como un array 2D `[n_samples, n_features]` con filas alineadas entre modalidades, y el modelo fusiona esas representaciones para clasificar. El metodo `fit` almacena las muestras de contexto sin actualizar pesos y `predict_proba`/`predict` realizan la inferencia.
 
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. El tamano del repositorio (0,1 GB) es el unico indicio material: es coherente con pesos en precision reducida de un modelo pequeno o con un adaptador, pero no permite inferir la arquitectura ni el regimen de entrenamiento.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO (poco probable en un clasificador de este tipo). Tampoco se especifican innovaciones como decodificacion especulativa o atencion lineal. El unico dato tecnico concreto es el tamano del checkpoint (13,25 M de parametros) y la dependencia declarada de TabPFN. Existe un paper asociado (arXiv:2609.22107) que no se ha podido consultar en detalle en la informacion proporcionada.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad especifica en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta soporte de vision, audio ni modos de pensamiento extendido.
+- Clasificacion multimodal supervisada mediante in-context learning: `fit` con ejemplos etiquetados y `predict`/`predict_proba` sobre consultas.
+- Soporte de 1 a 8 modalidades por tarea, siempre que se aporten como arrays NumPy 2D finitos con filas alineadas.
+- Clasificacion entre 2 y 10 clases con codificacion entera contigua desde 0; todas las clases deben aparecer en el conjunto de contexto.
+- Preprocesado integrado opcional (`preprocessing="pca"`) y distincion de modalidades estructuradas (`structured_modalities=["tabular"]`).
+- No realiza generacion de texto, razonamiento simbolico, codigo ni matematicas: es un clasificador.
+- No soporta tool calling ni function calling.
+- No es un modelo de agentes ni de razonamiento multi-paso.
+- No tiene capacidades multilingues (no procesa lenguaje natural).
+- No incluye vision, audio ni texto nativos: requiere encoders externos para convertir modalidades crudas en embeddings numericos.
 
 ## Casos de uso
 
-- No es posible recomendar casos de uso concretos sin documentacion tecnica, benchmarks ni especificaciones de contexto y licencia de uso de los pesos.
-- Evaluacion experimental en laboratorio: el unico uso defendible hoy seria inspeccionar los pesos del repositorio para determinar su naturaleza (modelo completo o adaptador) antes de considerar cualquier aplicacion.
-- Prototipado interno condicionado a validacion previa: cualquier integracion requeriria primero verificar arquitectura, tokenizador y formato de pesos.
-- Fine-tuning exploratorio: solo si la inspeccion del repositorio confirma que se trata de un modelo base o adaptador compatible con el pipeline del equipo.
-- Benchmarking comparativo: podria servir como punto de partida para medir su rendimiento frente a modelos documentados, pero sin model card los resultados serian dificiles de interpretar.
-- Publicacion derivada: dado que la licencia es Apache 2.0, seria tecnicamente posible redistribuir derivados, aunque sin documentacion de origen el valor practico es limitado.
+- Clasificacion tabular empresarial sin reentrenamiento: en un escenario de scoring de riesgo o churn, se cargan unas decenas o cientos de filas etiquetadas en `fit` y se predicen probabilidades sobre nuevas filas con `predict_proba`, evitando entrenar un gradient boosting desde cero para cada lote.
+- Fusion de tabular y embeddings de imagen en inspeccion visual: combinando un array de caracteristicas tabulares (metadatos de producto) con embeddings extraidos por un encoder de imagen, FAM clasifica defectos o categorias en una sola pasada, util en control de calidad.
+- Clasificacion multimodal en ciencias de la salud con datos heterogeneos: por ejemplo, fusionar embeddings de imagen medica con variables clinicas tabulares para tareas de 2 a 10 clases, siempre que se disponga de encoders externos y conjuntos de contexto etiquetados.
+- Prototipado rapido de tareas de clasificacion con pocos ejemplos: al no requerir ajuste fino de pesos, sirve para validar rapidamente si una combinacion de modalidades es informativa antes de invertir en un pipeline de entrenamiento completo.
+- Clasificacion de senales o series temporales previamente embebidas: si un encoder convierte ventanas de audio o sensores en vectores, FAM puede clasificar entre 2 y 10 estados operativos usando ejemplos de contexto etiquetados.
+- Sistemas de recomendacion o segmentacion de usuarios con multiples fuentes: fusionar embeddings de comportamiento, perfil tabular y contenido permite asignar categorias de usuario en inferencia, con la ventaja de actualizar el contexto sin reentrenar.
+- Evaluacion comparativa de encoders: al mantener fijo el clasificador y variar los embeddings de entrada, se puede medir que encoder aporta mas informacion para una tarea multimodal concreta.
 
 ## Benchmarks y rendimiento
 
@@ -50,26 +55,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,1 GB) sugiere que, si se trata de pesos completos, cabria en GPUs de consumo, pero no puede confirmarse.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; depende del formato de pesos, que no se especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: muy baja por el tamano del modelo (13,25 M de parametros, checkpoint de 0,1 GB). Con pesos en FP32 el modelo ocupa del orden de decenas de MB; el consumo dominante sera el de los embeddings de contexto y consulta en memoria.
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA (el ejemplo usa `device="cuda:0"`); tambien puede ejecutarse en CPU, aunque el README no detalla rendimiento en CPU.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, etc., y en GPUs de datacenter como A100 o H100 sin aprovechar su capacidad.
+- Opciones de despliegue: paquete Python `fusion_anything` instalado con `pip install -e .` sobre PyTorch 2.9.0 y torchvision 0.24.0 (CUDA cu128 en el ejemplo); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre arquitectura, tamano o rendimiento que permita identificar modelos comparables de la misma categoria.
+| Modelo | Parametros | Contexto / enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| FAM v1 (FusionAnything) | 13,25 M | In-context learning multimodal, 1-8 modalidades, 2-10 clases | Apache 2.0 (con vendor TabPFN bajo Prior Labs License) | Hugging Face + GitHub |
+| TabPFN (PriorLabs) | no disponible | In-context learning tabular | Prior Labs License | GitHub / Hugging Face |
+| XGBoost / LightGBM | no aplica (no neuronal) | Entrenamiento supervisado tabular clasico | Apache 2.0 / MIT | Ampliamente disponible |
+| AutoGluon Multimodal | no aplica (framework) | Ensamblado multimodal con ajuste fino | Apache 2.0 | GitHub |
+
+FAM se diferencia de TabPFN por anadir fusion de multiples modalidades; frente a XGBoost o LightGBM no requiere entrenamiento por tarea pero exige ejemplos de contexto y encoders externos; frente a frameworks como AutoGluon no ajusta pesos, a costa de limitarse a 2-10 clases y a caracteristicas preextraidas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion, casos de uso previstos, limitaciones declaradas ni instrucciones de uso.
-- Riesgo de alucinacion y sesgos: imposible de evaluar sin documentacion ni evaluaciones publicadas.
-- Idiomas y contexto: desconocidos, lo que impide garantizar comportamiento en castellano o en conversaciones de contexto largo.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero el autor no ofrece garantias ni asume responsabilidad sobre el comportamiento del modelo.
-- Repositorio sin traccion: cero descargas y cero "likes" en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
-- Fecha de publicacion futura respecto a la mayoria de referencias del ecosistema (noviembre de 2026), lo que dificulta contrastar con documentacion externa.
-- Para produccion: no se recomienda su uso sin una auditoria previa de los pesos, del tokenizador y de cualquier codigo auxiliar incluido en el repositorio.
+- Solo acepta caracteristicas numericas preextraidas: no procesa imagenes, audio ni texto en bruto; la calidad depende por completo de los encoders externos.
+- Restriccion de clases: entre 2 y 10 clases contiguas desde 0; para mas de 10 clases hay que descomponer la tarea en subtareas.
+- Todas las clases deben estar presentes en el conjunto de contexto; si falta alguna, el comportamiento no esta garantizado.
+- Los arrays de entrada deben ser finitos (sin `NaN` ni `Inf`) y con filas alineadas entre modalidades.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de calibracion deficiente en probabilidades cuando el contexto es pequeno o poco representativo.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al heredar componentes de TabPFN, podria compartir sesgos de sus datos de preentrenamiento.
+- Restricciones de licencia: el modelo es Apache 2.0, pero el runtime vendorizado de TabPFN esta sujeto a la Prior Labs License, que debe revisarse antes de uso comercial en produccion.
+- El repo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un modelo muy reciente y poco validado por la comunidad.
+- No se han publicado benchmarks en la informacion disponible, por lo que no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- El pipeline de Hugging Face no esta disponible y el modelo no es compatible con las herramientas habituales de inferencia de LLM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FusionAnything/FAMv1
+- Paper (arXiv): https://arxiv.org/abs/2609.22107
+- GitHub: https://github.com/huizi-Cui/Fusion_Anything_Model
+- Licencia: https://github.com/huizi-Cui/Fusion_Anything_Model/blob/main/LICENSE
+- PriorLabs TabPFN: https://github.com/PriorLabs/TabPFN
+- Licencia vendor TabPFN: https://github.com/huizi-Cui/Fusion_Anything_Model/blob/main/fusion_anything/vendor/tabpfn_runtime/LICENSE

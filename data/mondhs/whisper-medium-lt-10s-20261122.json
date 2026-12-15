@@ -61,6 +61,18 @@
       "dataset": "FLEURS (lt_lt, test)",
       "metric": null,
       "value": 9.1
+    },
+    {
+      "task": null,
+      "dataset": "LIEPA-3 test (l3_test_v2-50h, private)",
+      "metric": null,
+      "value": 8.9
+    },
+    {
+      "task": null,
+      "dataset": "LIEPA-3 test (l3_test_v2-50h, private)",
+      "metric": null,
+      "value": 2.4
     }
   ],
   "sources": []

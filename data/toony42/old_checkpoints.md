@@ -2,74 +2,80 @@
 
 ## Resumen
 
-El repositorio `toony42/old_checkpoints` no contiene un modelo de inferencia listo para usar, sino un archivo de entrenamiento: 99,8 GB de logs y checkpoints LoRA procedentes de un proceso de fine-tuning por aprendizaje por refuerzo (RL) de la familia GRPO aplicado a modelos de difusión de vídeo. El autor, `toony42`, ha publicado este material como registro de 13 experimentos de entrenamiento sobre modelos de la línea SkyReels-I2V, incluyendo variantes como `skyreels_default`, `skyreels_bump` o `skyreels_flow_grpo`, además de un directorio `_promptdemo_skyreels`.
+`toony42/old_checkpoints` no es un modelo ejecutable, sino un archivo de artefactos de entrenamiento publicado en Hugging Face: logs, checkpoints LoRA y estados de optimizador procedentes de experimentos de ajuste fino con refuerzo (familia GRPO) sobre modelos de difusion de video, en concreto sobre la familia SkyReels-I2V. El repositorio lo mantiene el usuario `toony42` y ocupa 3010,3 GB, de los cuales el grueso corresponde al archivo `skyreels_all.zip` (54,37 GB comprimido, repartido en seis partes de 10 GB por el limite de 50 GB por fichero de Hugging Face).
 
-El repositorio resulta relevante para investigadores y desarrolladores que deseen analizar el proceso de optimización por RL en generación de vídeo, reanudar entrenamientos o extraer pesos LoRA para experimentación. No se trata de un modelo con arquitectura, contexto o parámetros documentados: la información disponible se limita a la estructura de carpetas, los nombres de los runs y los metadatos de WandB. Por tanto, cualquier evaluación de capacidades o rendimiento debe partir de la reconstrucción del modelo base y del análisis de los artefactos almacenados, no de una ficha técnica de modelo.
+El contenido reune 13 arboles de experimentos mas un directorio `_promptdemo_skyreels`, con 24.864 ficheros, 633 enlaces simbolicos y 2.734 directorios. Cada ejecucion incluye checkpoints LoRA (actual, antiguo y EMA) junto con estado del optimizador, snapshots por epoca en `permanent/epoch_N/`, videos y puntuaciones de evaluacion VBench-I2V y logs de Weights & Biases.
+
+Su relevancia es de tipo reproducible y de investigacion: permite auditar y volver a analizar barridos de hiperparametros (variantes epg, pepg, grpo, epg-guidance5.0, diffusionnft, ram, flow_grpo, noise_split_dd08, entre otras) sobre generacion de video imagen-a-video. No contiene pesos base de un modelo de lenguaje ni una model card con especificaciones de inferencia, por lo que no debe tratarse como un modelo listo para desplegar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (los checkpoints corresponden a modelos de difusion de video, probablemente SkyReels-I2V y variantes Wan) |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (artefactos de ajuste LoRA sobre modelos de difusion de video de la familia SkyReels-I2V) |
+| Parametros totales | no disponible (no se publican pesos base; solo adaptadores LoRA y estados de optimizador) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los tensores estan en bf16 segun el README) |
+| Tipos de cuantizacion | no disponible (el payload se almacena en tensores bf16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LoRA checkpoints en bf16, videos mp4, logs de WandB; empaquetados en ZIP almacenado (`zip -0`) |
+| Formato de pesos | LoRA en checkpoints de entrenamiento (formato exacto no disponible); videos en mp4; logs de W&B; archivo ZIP almacenado sin compresion (`zip -0`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura del modelo base, pero por los nombres de los runs (`skyreels_i2v_base_eval`, `skyreels_wan_extended_a14b`) se infiere que el entrenamiento se aplico a modelos de difusion de video de la familia SkyReels-I2V y Wan. El proceso de fine-tuning utiliza GRPO (Generalized Reward Policy Optimization), una variante de RL de la familia PPO, aplicada a la generacion de video. Los directorios de cada run incluyen `checkpoints/` con pesos LoRA (current, old, EMA) y estado del optimizador, `permanent/epoch_N/` con snapshots periodicos, `evaluation_vbench_i2v/` con videos generados y puntuaciones de VBench-I2V, y `wandb/` con los logs del entrenamiento.
+El repositorio agrupa ejecuciones de ajuste fino con aprendizaje por refuerzo de tipo GRPO (Group Relative Policy Optimization) y variantes derivadas, aplicadas mediante LoRA sobre modelos de difusion de video para la tarea imagen-a-video (I2V). Las etiquetas del repositorio confirman `video-generation`, `reinforcement-learning`, `grpo` y `lora`. El archivo principal, `skyreels_all.zip`, contiene 13 arboles de experimentos y un directorio de demostracion de prompts, con 24.864 ficheros, 633 enlaces simbolicos y 2.734 directorios.
 
-No se han publicado datos sobre el numero de tokens, la composicion del dataset de entrenamiento ni la funcion de recompensa. Los nombres de las variantes (`epg`, `pepg`, `grpo`, `epg-guidance5.0`, `bump_ram`, `diffusionnft`, `noise_split_dd08`, `flow_grpo`) sugieren diferentes configuraciones de recompensa o algoritmos, pero no hay documentacion tecnica adicional. El archivo esta almacenado sin compresion porque los tensores bf16 y los MP4 apenas comprimen (alrededor del 9%), lo que indica un enfoque orientado a facilitar el acceso a los datos en lugar de minimizar el tamano.
+Las variantes documentadas por el autor son `skyreels_default` (con cuatro subvariantes: epg, pepg, grpo y epg-guidance5.0), `skyreels_bump`, `skyreels_bump_epg`, `skyreels_bump_ram`, `skyreels_bump_diffusionnft`, `skyreels_bump_ta05_epg`, `skyreels_diffusionnft`, `skyreels_ram`, `skyreels_noise_split_dd08`, `skyreels_flow_grpo`, `skyreels_i2v_base_eval`, `skyreels_wan_extended_a14b` y `_promptdemo_skyreels`. Cada ejecucion almacena `checkpoints/` con LoRA actual, antiguo y EMA mas estado del optimizador, snapshots en `permanent/epoch_N/`, resultados de `evaluation_vbench_i2v/` (videos y puntuaciones) y logs de `wandb/`.
+
+No se documenta en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento, ni si se aplicaron tecnicas adicionales como DPO o decodificacion especulativa. El empaquetado se hizo con `zip -0` (sin deflacion) porque el contenido son tensores bf16 y video mp4 que comprimen solo alrededor de un 9 %, y con `zip -y` para preservar enlaces simbolicos.
 
 ## Capacidades
 
-- Generacion de video: los checkpoints estan destinados a mejorar la generacion de video a partir de imagenes (I2V), segun el nombre de los runs y la evaluacion con VBench-I2V.
-- Reinforcement learning: el repositorio documenta el proceso de fine-tuning por RL, con multiples variantes de GRPO y configuraciones de recompensa.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: no hay un modelo de inferencia empaquetado; las capacidades solo pueden evaluarse reconstruyendo el pipeline de entrenamiento y aplicando los pesos LoRA a un modelo base de difusion de video.
+- Almacenamiento y distribucion de checkpoints LoRA de ajuste con RL (familia GRPO) para modelos de difusion de video.
+- Conservacion de estados de optimizador y snapshots por epoca, lo que permite reanudar o reanalizar entrenamientos.
+- Evaluacion integrada de generacion imagen-a-video mediante VBench-I2V (videos generados y puntuaciones).
+- Trazabilidad de experimentos mediante logs de Weights & Biases incluidos en el archivo.
+- Reconstruccion del archivo original a partir de seis partes de 10 GB con verificacion SHA-256.
+- No es un modelo de inferencia: no ofrece generacion de texto, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Analisis de procesos de RL en generacion de video: investigadores pueden examinar los logs de WandB, los snapshots por epoch y las evaluaciones VBench-I2V para estudiar como varian las puntuaciones a lo largo del entrenamiento y comparar las distintas variantes de GRPO.
-- Reanudacion de entrenamiento: los checkpoints incluyen el estado del optimizador y pesos LoRA en multiples versiones, lo que permite retomar un experimento concreto o continuar un run desde un epoch especifico.
-- Extraccion de pesos LoRA para experimentacion: los checkpoints pueden servir como punto de partida para aplicar LoRA a un modelo base de difusion de video y probar configuraciones de recompensa alternativas.
-- Auditoria de reproducibility: el repositorio incluye 24.864 archivos y 2.734 directorios, con snapshots periodicos y logs de evaluacion, lo que permite verificar la reproducibilidad de los experimentos.
-- Comparacion de algoritmos de RL: los distintos runs (`skyreels_default` con epg/pepg/grpo, `skyreels_bump`, `skyreels_ram`, `skyreels_diffusionnft`) permiten comparar el efecto de diferentes funciones de recompensa o estrategias de exploracion sobre la calidad de la generacion de video.
-- Formacion de datos para investigacion en interpretabilidad: los videos de evaluacion y las puntuaciones VBench-I2V pueden usarse como conjunto de datos auxiliar para analizar el comportamiento de los modelos de difusion bajo diferentes objetivos de recompensa.
+- Reproduccion de experimentos de RL: descargar el repositorio, reensamblar `skyreels_all.zip` con `cat skyreels_all.zip.part* > skyreels_all.zip`, verificar con `sha256sum -c` y descomprimir para recuperar exactamente los arboles de entrenamiento originales.
+- Analisis comparativo de variantes de GRPO: estudiar las diferencias entre `epg`, `pepg`, `grpo`, `epg-guidance5.0`, `diffusionnft`, `ram` y `flow_grpo` a partir de sus logs de W&B y sus metricas VBench-I2V.
+- Auditoria de curvas de entrenamiento: los logs de W&B y los snapshots `permanent/epoch_N/` permiten reconstruir la evolucion de la recompensa y del rendimiento por epoca.
+- Reutilizacion de adaptadores LoRA: los checkpoints LoRA (actual, antiguo y EMA) pueden cargarse sobre el modelo base SkyReels-I2V correspondiente para evaluar el efecto del ajuste con refuerzo.
+- Investigacion sobre ajuste con RL de modelos de difusion de video: el material sirve como referencia de configuracion de hiperparametros y de pipeline de evaluacion VBench-I2V.
+- Archivado a largo plazo de artefactos de investigacion: el repositorio funciona como copia congelada de ejecuciones antiguas, con verificacion de integridad mediante SHA-256.
+- Analisis de estabilidad del entrenamiento: la presencia de estados de optimizador y de checkpoints EMA permite estudiar divergencias, colapsos o mejoras de estabilidad entre variantes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio contiene evaluaciones internas con VBench-I2V (videos y puntuaciones) dentro de cada run, pero las puntuaciones no se han extraido ni resumido en la ficha. No se aportan comparaciones con otros modelos ni numeros de referencia.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye evaluaciones VBench-I2V por ejecucion (`evaluation_vbench_i2v/`), pero no se proporcionan puntuaciones numericas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Almacenamiento: el repositorio completo ocupa 99,8 GB; el archivo `skyreels_all.zip` pesa 54,37 GB y esta dividido en 6 partes de 10 GB.
-- Descarga: se recomienda usar `huggingface-cli download` y verificar la integridad con `sha256sum` tras concatenar las partes.
-- Para reanudar el entrenamiento o aplicar los LoRA: se necesitan GPUs de alta gama, tipicamente A100 o H100, dado que se trata de modelos de difusion de video de gran escala. No se especifica la VRAM minima.
-- Para inferencia con los pesos extraidos: se requiere el modelo base correspondiente (SkyReels-I2V o Wan) y una GPU con capacidad suficiente segun el tamano de ese modelo. No hay datos de latencia ni throughput disponibles.
-- Opciones de despliegue: no aplicable directamente; los artefactos no estan preparados para vLLM, llama.cpp, Ollama ni TGI.
+- Almacenamiento: el repositorio ocupa 3010,3 GB; el archivo principal `skyreels_all.zip` son 54,37 GB repartidos en seis partes de 10 GB, mas el espacio necesario para reensamblarlo y descomprimirlo (se recomienda reservar al menos el doble del tamano del ZIP en disco).
+- VRAM para inferencia: no disponible. El repositorio no contiene un modelo de inferencia, sino checkpoints LoRA y estados de optimizador.
+- GPU recomendadas: no disponible. El autor no documenta requisitos de GPU para las ejecuciones archivadas.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no aplica como modelo; la descarga se realiza con `huggingface-cli download toony42/old_checkpoints --local-dir old_checkpoints`. Para cargar los LoRA seria necesario el modelo base SkyReels-I2V y un framework de difusion compatible, no documentado en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo desplegable, sino un conjunto de checkpoints de entrenamiento, por lo que no puede compararse directamente con otros modelos de generacion de video como SkyReels, Wan o modelos de difusion comerciales. La comparacion requeriria reconstruir el modelo base y evaluar los pesos LoRA extraidos, lo cual no esta documentado en la informacion proporcionada.
+No disponible. No se han identificado en la informacion proporcionada repositorios comparables de checkpoints LoRA de RL sobre modelos de difusion de video con los que establecer una comparativa de parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo listo para produccion; es un archivo de checkpoints de entrenamiento con fines de investigacion.
-- Los enlaces simbolicos almacenados en el ZIP no se resuelven tras la extraccion: 590 de ellos apuntan a logs de debug de WandB en `~/.cache/wandb/` que no estan incluidos en el archivo.
-- Los metadatos de WandB incluyen rutas absolutas, hostname y nombre de usuario del cluster de entrenamiento, lo que puede exponer informacion interna.
-- No se documentan los datos de entrenamiento, la funcion de recompensa ni las metricas de calidad, lo que limita la interpretacion de los resultados.
-- La licencia Apache 2.0 permite el uso comercial, pero no se garantiza que los modelos base subyacentes (SkyReels, Wan) tengan la misma licencia; es necesario revisar las licencias de cada modelo base antes de cualquier uso comercial.
-- La fecha de creacion del repositorio (2026-09-03) y su tamano sugieren que es un volcado de artefactos de un cluster de entrenamiento, no un modelo mantenido activamente. No hay informacion sobre soporte, mantenimiento ni actualizaciones.
-- Riesgo de alucinacion: no aplicable al repositorio en si, pero al aplicar los LoRA extraidos a un modelo base, la calidad de la generacion de video dependera del modelo base y de la configuracion de recompensa, sin garantias de rendimiento.
+- No es un modelo desplegable: contiene artefactos de entrenamiento, no pesos base ni una model card con especificaciones de inferencia.
+- Tamano muy elevado: 3010,3 GB de repositorio y 54,37 GB solo para el ZIP principal, con necesidad de espacio adicional para reensamblar y extraer.
+- Enlaces simbolicos rotos: 590 de los 633 enlaces simbolicos apuntan a `~/.cache/wandb/*` fuera del archivo y no resolveran tras la extraccion; son solo logs de depuracion de W&B.
+- Fuga de metadatos: la metadata de W&B incrusta rutas absolutas originales, nombre de host y nombre de usuario del cluster de entrenamiento.
+- El archivo se almacena sin compresion (`zip -0`), por lo que no se reduce el espacio en disco respecto al contenido original.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque no hay modelo de lenguaje implicado.
+- La licencia Apache 2.0 se aplica al repositorio, pero los derechos sobre el modelo base SkyReels-I2V y sobre los datos de entrenamiento subyacentes no se detallan en la informacion disponible; conviene verificar la licencia del modelo base antes de cualquier uso comercial.
+- Los experimentos son antiguos y el propio nombre del repositorio (`old_checkpoints`) indica que se trata de material archivado, no mantenido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/toony42/old_checkpoints
-- Model card del repositorio: https://huggingface.co/toony42/old_checkpoints (README con instrucciones de descarga y ensamblaje)
+- Repositorio en Hugging Face: https://huggingface.co/toony42/old_checkpoints

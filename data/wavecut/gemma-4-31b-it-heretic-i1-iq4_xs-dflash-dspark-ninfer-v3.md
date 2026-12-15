@@ -2,112 +2,98 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo original, sino un artefacto de inferencia empaquetado para NInfer v3 a partir de una cadena de derivaciones sobre Gemma 4 31B it. La cadena es: el modelo base de Google, un tune "heretic" (decensurado por abliteration) de coder3101, una cuantizacion IQ4_XS con imatrix de mradermacher, y finalmente este empaquetado de WaveCut que anade dos drafters para decodificacion especulativa. El resultado es un unico fichero `.ninfer` de 18,89 GiB que no requantiza los bloques del GGUF original.
+Artefacto de inferencia empaquetado para NInfer v3 (y su fork NInfer-all) que combina el modelo Gemma 4 31B instruct en su variante "heretic" (decensurada por abliteración) de coder3101, cuantizado a IQ4_XS por mradermacher, junto con dos drafters para decodificación especulativa: DFlash (entrenado específicamente para esta variante heretic) y DSpark (entrenado para el Gemma 4 31B original de Google). El paquete lo publica WaveCut y está pensado para ejecutarse en GPUs de consumo como la RTX 3090.
 
-La relevancia practica esta en el formato: agrupa en un solo artefacto el modelo cuantizado y dos cabezas de borrador (DFlash, entrenada sobre el tune heretic, y DSpark, entrenada sobre el Gemma 4 original de Google), ademas de la plantilla de chat canonica de Google y un tokenizador con la correccion de tokens glitch. Esto permite acelerar la generacion en hardware consumer, concretamente apuntando a una RTX 3090, sin necesidad de gestionar ficheros separados.
+El modelo base es Gemma 4 31B instruct, con 60 bloques de anchura 5376 (50 de atención de ventana deslizante y 10 de atención completa) y MLP GeGLU denso de anchura 21.504. La cuantización IQ4_XS reduce el peso a unos 20,3 GB, y los drafters añaden decodificación especulativa por bloques de 16 posiciones para acelerar la generación. La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a los términos de Gemma 4 de Google.
 
-Conviene subrayar que es un artefacto de nicho: depende de una rama concreta del proyecto NInfer (`iamwavecut/ninfer-all`, commit `3516fe5e` o posterior para los drafters), tiene 173 descargas y una licencia Apache 2.0 declarada por el autor del empaquetado, si bien el modelo base de Google arrastra su propia licencia Gemma 4. Las capacidades del modelo subyacente (Gemma 4 31B) no estan documentadas en esta ficha mas alla de lo que indica la model card.
+Su relevancia radica en que ofrece una alternativa sin filtros de seguridad (elimina la mayoría de rechazos mediante abliteración) con aceleración especulativa integrada, orientada a despliegues locales en hardware de gama alta de consumo. No obstante, requiere un fork concreto de NInfer y no es compatible con el NInfer upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 4), 60 bloques: 50 de atencion con ventana deslizante y 10 de atencion completa; MLP GeGLU denso |
-| Parametros totales | 31B (segun denominacion del modelo base); el artefacto declara 950 parametros en 784 objetos tras el empaquetado |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible de forma explicita; el drafter DFlash usa ventana deslizante de 2.048 posiciones |
-| Tipos de cuantizacion | IQ4_XS (cuerpo principal), Q8_G32 (proyecciones de drafters, 8 bits con grupos de 32 y escalas FP16), Q6_K (tabla de tokens y cabeza atada), BF16 (normas y tablas del cabezal Markov de DSpark), FP32 (normas y escalares de capa) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 (declarada en el repo); el modelo base remite a la licencia Gemma 4 de Google |
-| Formato de pesos | `.ninfer` (un unico fichero de 20.284.868.864 bytes, 18,89 GiB, SHA-256 `83be6dcf…`); derivado de GGUF IQ4_XS |
-
-Detalles adicionales del empaquetado:
-
-| Componente | Representacion |
-|---|---|
-| Bloques del modelo | 60 bloques de anchura 5.376; Q, K, V y las filas gate/up del MLP comparten padre; MLP GeGLU de anchura 21.504 |
-| Tabla de tokens y cabeza atada | Q6_K, tomada del GGUF |
-| Normas y escalares de capa | FP32 |
-| Drafter DFlash | 5 capas de anchura 5.376 (4 con ventana deslizante sobre 2.048 posiciones, 1 de atencion completa), MLP de anchura 10.752, 64 cabezas de consulta sobre 8 cabezas KV de 128; lee estados ocultos tras los bloques 1, 12, 23, 35, 46 y 57 y propone un bloque de 16 posiciones |
-| Drafter DSpark | Mismo backbone, reentrenado por Hikari07jp desde el DFlash de z-lab, con cabezal Markov de rango 256 (dos tablas BF16 de 262.144 × 256) |
-| Tokenizador | El de coder3101 en `9a1c7f5d` (identico al de Google), con la correccion de tokens glitch aplicada a Gemma 4 E2B/E4B/12B |
-| Plantilla de chat | La canonica de `google/gemma-4-31B-it` en `842da379` (sha256 `ae53464b…`), con las correcciones de Google para turnos de tool calling |
+| Arquitectura | Transformer denso (60 bloques: 50 sliding-window, 10 full-attention), MLP GeGLU |
+| Parametros totales | 31B (aproximado, segun nomenclatura del modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (sliding-window de 2.048 posiciones en los drafters; contexto del modelo base no especificado) |
+| Tipos de cuantizacion | IQ4_XS (bloques del modelo); Q6_K (token table y tied head); FP32 (normas y escalares); Q8_G32 (proyecciones de los drafters) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (con enlace a términos de licencia de Gemma 4) |
+| Formato de pesos | GGUF (librería ninfer) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 4 31B it, un transformer denso con 60 bloques que combina atencion con ventana deslizante (50 bloques) y atencion completa (10 bloques), anchura de 5.376 y MLP GeGLU de 21.504. Sobre el se aplico el proceso heretic de abliteration, que elimina la mayoria de los rechazos del modelo original; la model card de coder3101 reporta 15 rechazos de 100 prompts de prueba frente a 99 de 100 del modelo de Google, con una divergencia KL de 0,0434 respecto a el (medido sobre el tune BF16, no sobre este fichero). No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo base es un transformer denso de 60 bloques con anchura 5376. De esos bloques, 50 usan atención de ventana deslizante y 10 usan atención completa. El MLP es un GeGLU denso de anchura 21.504. El token table y el tied head están en Q6_K, mientras que las normas y escalares de capa están en FP32. Cada matriz del modelo conserva los bloques del GGUF i1-IQ4_XS byte a byte, por lo que no hay recuantización adicional.
 
-La innovacion tecnica de este artefacto es el empaquetado para decodificacion especulativa con NInfer v3. Incluye dos drafters de bloque: DFlash, entrenado especificamente sobre el tune heretic, que lee estados ocultos intermedios del modelo y propone 16 posiciones en una sola pasada por la cabeza atada (con soft cap de 30); y DSpark, reentrenado desde el DFlash de z-lab sobre el Gemma 4 original, que anade un cabezal Markov de rango 256 para condicionar cada borrador al anterior. Las proyecciones de los drafters se almacenan en 8 bits con grupos de 32, mientras que el cuerpo del modelo conserva los bloques del GGUF byte a byte, sin recuantizar. Cada ejecucion carga solo el drafter que se le indique.
+La variante "heretic" se obtiene por abliteración sobre Gemma 4 31B instruct de Google, eliminando la mayoría de rechazos. La model card reporta, para el tune BF16 de coder3101, 15 rechazos de 100 prompts de prueba frente a 99 de 100 del modelo de Google, con una divergencia KL de 0,0434 respecto al original. Esos números no se volvieron a medir en este fichero.
+
+El artefacto incluye dos drafters de decodificación especulativa. DFlash tiene cinco capas de anchura 5376 (cuatro de ventana deslizante sobre 2.048 posiciones y una de atención completa), MLP de anchura 10.752 y 64 cabezas de consulta sobre 8 cabezas KV de 128. Lee los estados ocultos del modelo tras los bloques 1, 12, 23, 35, 46 y 57 y redacta un bloque de 16 posiciones (el último token más tokens de máscara) en una pasada por el tied head con soft cap de 30. Sus proyecciones están en Q8_G32 (8 bits, grupos de 32, escalas FP16) y sus normas en BF16. DSpark comparte backbone, fue reentrenado por Hikari07jp a partir del DFlash de z-lab, y añade una cabeza Markov de rango 256 con dos tablas BF16 de 262.144 × 256 que condicionan cada borrador al anterior.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con la plantilla canonica de Google.
-- Razonamiento y respuesta a instrucciones heredados de Gemma 4 31B it.
-- Soporte de tool calling segun la plantilla de chat corregida de Google (la release heretic original llevaba una copia antigua sin esas correcciones).
-- Decodificacion especulativa acelerada mediante los drafters DFlash y DSpark, con bloques de borrador de 16 posiciones.
-- Modo decensurado: responde a peticiones que el modelo de Google rechaza, por efecto de la abliteration.
-- Capacidades multilingues: no documentadas en la informacion disponible.
-- Vision, audio u otras modalidades: no documentadas en la informacion disponible.
+- Generación de texto en modo instruct (variante it del modelo base).
+- Razonamiento y respuesta a instrucciones, presumiblemente con las capacidades heredadas de Gemma 4 31B instruct (no detalladas en la información disponible).
+- Sin filtros de seguridad efectivos: responde peticiones que el modelo de Google rechaza, gracias a la abliteración.
+- Decodificación especulativa por bloques de 16 posiciones mediante DFlash o DSpark, con carga de un solo drafter por ejecución.
+- Compatible con cuantización IQ4_XS y con token table/tied head en Q6_K.
+- Capacidades multilingües: no disponible.
+- Tool calling, function calling y soporte de agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de texto acelerada en una RTX 3090: el artefacto esta dimensionado (18,89 GiB) y etiquetado explicitamente para esta GPU, con los drafters reduciendo el numero de pasos del modelo grande; es el escenario principal de este repositorio.
-- Investigacion sobre decodificacion especulativa: permite comparar en igualdad de condiciones el efecto de DFlash (entrenado sobre el tune heretic) frente a DSpark (entrenado sobre el Gemma 4 original) sobre el mismo cuerpo de modelo, cargando uno u otro con `--spec`.
-- Evaluacion de tecnicas de abliteration: util para estudiar como afecta la eliminacion de rechazos a la calidad del modelo, con la referencia de KL 0,0434 reportada por el autor del tune.
-- Despliegue local de un asistente conversacional sin censura en entornos controlados: para prototipos internos donde se requiere que el modelo no rechace peticiones, con salvaguardas propias delante.
-- Pruebas de integracion de tool calling: la plantilla de chat corregida de Google permite validar flujos de function calling sobre un modelo cuantizado en 4 bits.
-- Benchmarking de cuantizacion IQ4_XS frente a BF16: al conservar los bloques del GGUF sin recuantizar y ofrecer el tune BF16 como referencia, sirve para medir la perdida de calidad de la cuantizacion en tareas concretas.
-- Reproducibilidad de artefactos: el repositorio incluye comando de conversion, hashes SHA-256 y commits exactos, lo que facilita replicar el empaquetado en otros modelos.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un modelo abliterado frente al original, comparando tasas de rechazo (15/100 frente a 99/100 reportadas) y divergencia KL (0,0434).
+- Evaluación de decodificación especulativa: sirve para medir la aceleración que aportan DFlash y DSpark sobre un modelo de 31B en IQ4_XS, comparando throughput con decodificación plana en una RTX 3090.
+- Generación de texto sin restricciones de contenido en entornos controlados: útil para pruebas de red teaming o generación de contenido que el modelo de Google rechazaría, siempre con salvaguardas propias delante.
+- Desarrollo de pipelines de inferencia local en hardware de consumo: el tamaño de 20,3 GB en IQ4_XS permite cargar el modelo en GPUs con 24 GB de VRAM, como la RTX 3090, usando NInfer-all.
+- Experimentación con arquitecturas de drafters: el artefacto incluye dos drafters distintos (DFlash entrenado para la variante heretic y DSpark para el original), lo que permite comparar su comportamiento en la misma carga.
+- Benchmarking de cuantización: al conservar los bloques del GGUF byte a byte, es adecuado para evaluar el impacto de IQ4_XS frente a otras cuantizaciones sin recuantización adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta la metrica de rechazos del tune heretic (15 de 100 frente a 99 de 100 del modelo de Google, con KL de 0,0434), medida sobre el BF16 y no sobre este fichero.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta las métricas de abliteración del tune BF16 de coder3101 (15 rechazos de 100 prompts frente a 99 de 100 del modelo de Google, con KL de 0,0434), que no se volvieron a medir en este fichero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero pesa 18,89 GiB; se necesita al menos esa cantidad de VRAM para cargarlo completo, mas overhead de contexto y estados intermedios.
-- GPU objetivo declarada: RTX 3090 (24 GB), que deja margen para contexto y drafters.
-- GPU recomendadas: RTX 3090 como minimo practico; A100, H100 o RTX 4090 (24 GB) tambien son viables por capacidad de VRAM.
-- Cabe en GPU consumer: si, en RTX 3090 y RTX 4090; en GPUs de 16 GB o menos no cabe el fichero completo.
-- Opciones de despliegue: exclusivamente NInfer-all (rama `master` de `iamwavecut/ninfer-all`), con el commit `3516fe5e` o posterior para usar los drafters. No es compatible con llama.cpp, vLLM, Ollama ni TGI por el formato `.ninfer`.
-- Latencia y throughput: no disponibles; la decodificacion especulativa con bloques de 16 posiciones esta pensada para reducirlos, pero no se publican cifras.
+- VRAM estimada para inferencia: el repositorio ocupa 20,3 GB en IQ4_XS, por lo que se necesita una GPU con al menos 24 GB de VRAM para cargar el modelo completo con margen para el contexto.
+- GPU recomendadas: RTX 3090 (etiqueta explícita del autor), y por extensión GPUs de 24 GB o más como RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: sí, en RTX 3090 y RTX 4090 (24 GB).
+- Opciones de despliegue: exclusivamente NInfer-all (fork de NInfer, rama master), desde sus releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream no soporta este artefacto.
+- Latencia y throughput estimados: no disponible. Los drafters requieren NInfer-all desde el commit `3516fe5e` (PR #517); builds anteriores de master ejecutan el fichero solo con decodificación plana y fallan al arrancar con `--spec dflash` o `--spec dspark`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato / runtime |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este artefacto (Gemma 4 31B it heretic + drafters) | 31B | No disponible | IQ4_XS + Q8_G32 + Q6_K | Apache 2.0 (base con licencia Gemma 4) | `.ninfer`, solo NInfer-all |
-| mradermacher/gemma-4-31B-it-heretic-i1-GGUF | 31B | No disponible | IQ4_XS (entre otras) | Apache 2.0 (base con licencia Gemma 4) | GGUF, llama.cpp y derivados |
-| coder3101/gemma-4-31B-it-heretic | 31B | No disponible | BF16 | Apache 2.0 (base con licencia Gemma 4) | Safetensors, transformers |
-| google/gemma-4-31B-it | 31B | No disponible | BF16 | Licencia Gemma 4 | Safetensors, transformers |
-
-La diferencia clave frente a las alternativas es el empaquetado con drafters y la plantilla de chat corregida; el coste es la dependencia de un runtime especifico y una comunidad muy reducida (173 descargas, 1 like).
+| WaveCut/gemma-4-31B-it-heretic-i1-IQ4_XS-DFlash-DSpark-NInfer-v3 | 31B (denso) | No disponible | Sin benchmarks publicados; 15/100 rechazos (abliteración) | Apache 2.0 (enlace a Gemma 4) | Solo NInfer-all |
+| coder3101/gemma-4-31B-it-heretic | 31B (denso) | No disponible | 15/100 rechazos, KL 0,0434 (BF16) | No disponible | Hugging Face |
+| google/gemma-4-31B-it | 31B (denso) | No disponible | 99/100 rechazos | Términos Gemma 4 | Hugging Face |
+| mradermacher/gemma-4-31B-it-heretic-i1-GGUF | 31B (denso) | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (GGUF) |
 
 ## Limitaciones y advertencias
 
-- Modelo decensurado por abliteration: responde a peticiones que el modelo de Google rechaza; es imprescindible anteponer salvaguardas propias en cualquier despliegue.
-- La abliteration puede degradar capacidades generales; la KL de 0,0434 sugiere un cambio moderado, pero no se han medido benchmarks de calidad en este fichero.
-- Riesgo de alucinacion inherente a un modelo de lenguaje de 31B cuantizado en 4 bits; la cuantizacion IQ4_XS puede anadir perdida adicional no cuantificada aqui.
-- Dependencia estricta de NInfer-all: builds anteriores a `3516fe5e` solo ejecutan decodificacion plana y fallan al pedir `--spec dflash` o `--spec dspark`.
-- El drafter DSpark fue entrenado sobre el Gemma 4 original, no sobre el tune heretic; su eficacia sobre este cuerpo no esta documentada.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue mas alla de lo que herede Gemma 4.
-- Licencia: el repo declara Apache 2.0, pero el modelo base remite a la licencia Gemma 4 de Google; conviene revisar las condiciones de uso comercial de esa licencia antes de produccion.
-- Proyecto de nicho con mantenimiento dependiente de donaciones y un unico autor; riesgo de abandono y de rotura de compatibilidad entre commits.
-- El tokenizador incorpora una correccion de tokens glitch; herramientas que no usen el tokenizador empaquetado pueden producir resultados distintos.
+- El modelo está abliterado: elimina la mayoría de rechazos y responde peticiones que el modelo de Google rechaza. Es imprescindible colocar salvaguardas propias delante en cualquier despliegue.
+- Las métricas de abliteración (15/100 rechazos, KL 0,0434) proceden del tune BF16 de coder3101 y no se volvieron a medir en este fichero IQ4_XS.
+- Dependencia estricta de NInfer-all: el NInfer upstream no soporta el artefacto. Los drafters exigen el commit `3516fe5e` o posterior; builds anteriores solo ejecutan decodificación plana y fallan con `--spec dflash` o `--spec dspark`.
+- La licencia declarada es Apache 2.0, pero el enlace de licencia apunta a los términos de Gemma 4 de Google; conviene verificar las restricciones de uso comercial aplicables al modelo base.
+- La longitud de contexto del modelo base no está especificada en la información disponible; los drafters usan ventana deslizante de 2.048 posiciones.
+- Los idiomas soportados no están disponibles en la información proporcionada.
+- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada.
+- El autor solicita patrocinio para costear los alquileres de GPU de NInfer-all, lo que indica que el mantenimiento del fork depende de financiación externa.
+- El artefacto tiene 222 descargas y 1 like, lo que sugiere una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/WaveCut/gemma-4-31B-it-heretic-i1-IQ4_XS-DFlash-DSpark-NInfer-v3
-- NInfer: https://github.com/Neroued/ninfer
-- NInfer-all (rama master): https://github.com/iamwavecut/ninfer-all
-- Commit requerido para drafters: https://github.com/iamwavecut/ninfer-all/commit/3516fe5e3e262c3d3733d5ad1a6222a5e669747a
-- PR de los drafters: https://github.com/iamwavecut/ninfer-all/pull/517
-- Documentacion de conversion de Gemma 4: https://github.com/iamwavecut/ninfer-all/blob/master/docs/gemma4.md#converting
-- Tune heretic: https://huggingface.co/coder3101/gemma-4-31B-it-heretic
-- GGUF IQ4_XS: https://huggingface.co/mradermacher/gemma-4-31B-it-heretic-i1-GGUF
+- Hugging Face: https://huggingface.co/WaveCut/gemma-4-31B-it-heretic-i1-IQ4_XS-DFlash-DSpark-NInfer-v3
+- Modelo base (GGUF): https://huggingface.co/mradermacher/gemma-4-31B-it-heretic-i1-GGUF
+- Tune heretic de coder3101: https://huggingface.co/coder3101/gemma-4-31B-it-heretic
+- Gemma 4 31B it de Google: https://huggingface.co/google/gemma-4-31B-it
 - Drafter DFlash: https://huggingface.co/manateelazycat/Gemma-4-31B-IT-Heretic-Draft-DFlash
 - Drafter DSpark: https://huggingface.co/Hikari07jp/DSpark-Gemma-4-31B-draft
-- DFlash de z-lab: https://huggingface.co/z-lab/gemma-4-31B-it-DFlash
-- Modelo base de Google: https://huggingface.co/google/gemma-4-31B-it
+- Drafter DFlash de z-lab: https://huggingface.co/z-lab/gemma-4-31B-it-DFlash
+- NInfer (upstream): https://github.com/Neroued/ninfer
+- NInfer-all (fork): https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Commit requerido para drafters: https://github.com/iamwavecut/ninfer-all/commit/3516fe5e3e262c3d3733d5ad1a6222a5e669747a
+- PR #517 de NInfer-all: https://github.com/iamwavecut/ninfer-all/pull/517
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
 - Contacto del autor: https://selit.ski/#contact

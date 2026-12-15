@@ -2,107 +2,93 @@
 
 ## Resumen
 
-Kronumos Aion es un modelo de lenguaje orientado a la reparación automática de programas (automated program repair) y a tareas de ingeniería de software autónoma. Lo publica el usuario NadevA23 bajo el sello Tokenectomy Labs y se presenta como un motor de "doble cerebro" que combina un "córtex neural" de arquitectura Mixture-of-Experts (MoE) con un "sub-córtex" determinista escrito en Rust y expuesto mediante una ABI de C.
+Kronumos-Aion es un modelo de lenguaje de gran escala desarrollado por el usuario NadevA23 y publicado en Hugging Face bajo acceso restringido. Segun los metadatos del Hub, cuenta con aproximadamente 684.500 millones de parametros en pesos completos y un tamano de repositorio de 688,6 GB, lo que lo situa en la categoria de modelos frontera. La arquitectura declarada en las etiquetas es `deepseek_v3`, lo que apunta a un transformer con mezcla de expertos (MoE) y atencion multi-cabeza latente (MLA), aunque no se proporciona la ficha tecnica completa del modelo.
 
-Según los pesos publicados en safetensors, el modelo tiene 684.489.845.504 parámetros (aproximadamente 684.500 millones) y el repositorio ocupa 688,6 GB. Los tags de Hugging Face apuntan a una arquitectura inspirada en `deepseek_v3`, formato `fp8`, soporte de `text-generation-inference` y un pipeline declarado de `reinforcement-learning`, aunque la propia model card indica `inference: false`.
+El modelo esta orientado a ingenieria de software y agentes autonomos: las etiquetas incluyen `automated-program-repair`, `autonomous-agent`, `swe-bench`, `code-intelligence`, `dual-brain`, `sub-cortex` y `rust-c-abi`. El dataset de referencia es `princeton-nlp/SWE-bench_Verified`, lo que sugiere que el entrenamiento o la evaluacion se centran en resolucion de incidencias reales en repositorios. Su relevancia actual radica en la combinacion de un modelo MoE de gran escala con formato FP8 y una licencia empresarial propia (`tokenectomy-enterprise-dual-1.0`), que condiciona su uso comercial.
 
-El modelo se distribuye bajo la licencia propietaria `tokenectomy-enterprise-dual-1.0`, con uso comercial sujeto a condiciones, y solo declara soporte para inglés. Su relevancia actual reside en la propuesta de acoplar razonamiento neural con validación sintáctica determinista (AST) para reducir el coste por issue y garantizar parches sin "dirty diffs"; no obstante, el repositorio cuenta con 0 descargas y 1 like en el momento de la consulta.
+La informacion disponible es limitada: no hay model card extendida, no se publican resultados de benchmarks y el acceso esta restringido (gated), por lo que muchos datos tecnicos deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE inspirada en DeepSeek-V3 ("córtex neural") + sub-córtex determinista en Rust con ABI de C; esquema "dual-brain" |
-| Parametros totales | 684.489.845.504 (684,5B, dato real de safetensors) |
-| Parametros activos | no disponible (la model card cita una arquitectura MoE de 671B en el córtex neural, sin detallar activos) |
+| Arquitectura | Transformer MoE tipo `deepseek_v3` (según etiqueta de arquitectura del Hub) |
+| Parametros totales | 684.489.845.504 (~684,5 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8 (según tags de Hugging Face); no se documentan otros formatos para este repositorio |
-| Idiomas soportados | en (inglés) |
-| Licencia | tokenectomy-enterprise-dual-1.0 (propietaria, uso comercial sujeto a condiciones) |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | FP8 (etiqueta `fp8`); no se detallan otras variantes |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | `tokenectomy-enterprise-dual-1.0` (licencia propia, categorizada como `other`) |
+| Formato de pesos | safetensors (libreria `transformers`); repo de 688,6 GB |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Pipeline | text-generation |
+| Dataset de referencia | princeton-nlp/SWE-bench_Verified |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe como un sistema de dos capas. Por un lado, un "sub-córtex" determinista implementado como biblioteca compartida nativa (`libtokenectomy_subcortex.so`, ABI de C, latencia declarada de 5 µs) que realiza tres funciones: filtrado del issue (Issue De-Noiser, con una reducción declarada del 93% de "charla" conversacional), extracción de símbolos objetivo mediante recorte de AST y validación/alineación sintáctica (Indentation Healer y Scope Guard). Por otro, un "córtex neural" de tipo MoE (la model card cita 671B parámetros) que sintetiza hipótesis contrafactuales de bugs y propone planes de parche en formato SEARCH/REPLACE.
+La etiqueta de arquitectura `deepseek_v3` indica que el modelo sigue el diseno de DeepSeek-V3: un transformer con mezcla de expertos (MoE), atencion multi-cabeza latente (MLA) y un esquema de enrutamiento por token. Con 684,5 B de parametros totales, el modelo encaja en el rango de los MoE de gran escala, donde solo una fraccion de los expertos se activa por token; sin embargo, el numero de parametros activos no se ha publicado en la informacion disponible.
 
-Los tags de Hugging Face indican que la arquitectura base sigue `deepseek_v3`, y el pipeline publicado es `reinforcement-learning`, lo que sugiere un ajuste por refuerzo, presumiblemente orientado a SWE-bench Verified (el dataset citado es `princeton-nlp/SWE-bench_Verified`). El autor menciona una innovación denominada "Dual-Key Consensus", por la cual cada mutación requiere aprobación semántica neural simultánea a la validación determinista del AST. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+Los pesos se distribuyen en formato FP8, lo que reduce el espacio de almacenamiento y acelera la inferencia en hardware con soporte nativo de 8 bits (Hopper y posteriores). Las etiquetas `dual-brain`, `sub-cortex` y `rust-c-abi` sugieren componentes adicionales orientados a razonamiento en dos niveles y a integracion con codigo Rust mediante ABI C, pero no hay documentacion que describa su funcionamiento. Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO o decodificacion especulativa. El dataset `SWE-bench_Verified` aparece como referencia, lo que vincula el modelo a tareas de reparacion automatica de programas.
 
 ## Capacidades
 
-- Generación y reparación de parches de código mediante planes SEARCH/REPLACE sobre repositorios de producción.
-- Razonamiento contrafactual orientado a la hipótesis de causa raíz de bugs.
-- Comportamiento de agente autónomo para ingeniería de software (tag `autonomous-agent`, `automated-program-repair`).
-- Validación sintáctica determinista apoyada en sub-córtex Rust: alineación de indentación, comprobación de scope y variables no definidas.
-- Reducción de contexto de entrada (declarada por el autor) de 60.000-180.000 tokens a 1.830-3.200 tokens por issue.
-- Soporte declarado de SWE-bench Verified como banco de evaluación principal.
-- Capacidades multilingües: limitadas a inglés (`language: en`).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Modo de pensamiento explícito ("thinking mode"), visión o audio: no disponibles.
+- Generacion de texto en ingles con foco en dominios tecnicos y de software.
+- Reparacion automatica de programas (`automated-program-repair`) y resolucion de incidencias sobre repositorios reales, alineado con SWE-bench Verified.
+- Comportamiento como agente autonomo (`autonomous-agent`): planificacion multi-paso y ejecucion de tareas de ingenieria.
+- Inteligencia de codigo (`code-intelligence`): analisis, comprension y modificacion de bases de codigo.
+- Arquitectura "dual-brain" con un "sub-cortex" declarado en las etiquetas, presumiblemente para separar razonamiento rapido y profundo; sin documentacion publica que lo detalle.
+- Integracion con Rust mediante ABI C (`rust-c-abi`), orientada a incrustar el modelo en sistemas nativos.
+- Modo conversacional (`conversational`) y uso empresarial (`enterprise`).
+- No se confirma soporte de tool calling, vision, audio ni modo de razonamiento explicito con etiquetas think; no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Reparación automática de defectos en bases de código empresariales: el modelo se orienta a recibir un issue y un repositorio, extraer el símbolo afectado y emitir un parche sintácticamente válido, reduciendo la intervención manual en el ciclo de corrección.
-- Integración en pipelines de CI/CD como paso de auto-fix: tras un test fallido, el motor puede generar y validar un parche antes de abrir una pull request, apoyándose en la validación AST determinista para evitar diffs con indentación incorrecta.
-- SRE y respuesta a incidentes: dado un informe de error y trazas de ejecución, el sub-córtex filtra el ruido y el córtex neural plantea hipótesis de causa raíz con coste de contexto acotado (declarado en 1.830-3.200 tokens por issue).
-- Refactorización y migración de código: uso del recorte AST y del Scope Guard para aplicar cambios acotados a símbolos concretos sin romper imports ni bindings de tipos.
-- Reducción del coste de agentes de código en producción: el autor declara un coste por issue de 0,02-0,09 USD frente a los 4,50-15,00 USD de baselines multi-turno, lo que lo haría apto para volúmenes altos de tickets.
-- Auditoría y revisión de parches: el esquema Dual-Key Consensus (aprobación semántica + validación determinista) puede emplearse como etapa previa al merge para descartar mutaciones que rompan la compilación.
-- Sustitución de bucles de prompt multi-turno: el enfoque de 1-2 turnos por issue es adecuado para entornos donde la latencia y el número de llamadas al modelo son críticos.
+- Reparacion automatica de bugs en produccion: el modelo puede recibir un issue y el arbol del repositorio, localizar el fallo y proponer un parche, aprovechando su entrenamiento o evaluacion sobre SWE-bench Verified. Es adecuado porque su etiquetado apunta directamente a esta tarea.
+- Agentes de ingenieria autonomos en CI/CD: integrado como paso de un pipeline, puede analizar fallos de tests, generar correcciones y abrir pull requests. La etiqueta `autonomous-agent` respalda el diseno para flujos multi-paso.
+- Asistente de revision de codigo a escala empresarial: con 684,5 B de parametros y pesos FP8, puede analizar diffs y bases de codigo grandes en entornos con GPUs de datacenter, bajo la licencia empresarial `tokenectomy-enterprise-dual-1.0`.
+- Migracion y refactorizacion de codigo Rust: la etiqueta `rust-c-abi` sugiere capacidad para trabajar con interfaces C y codigo Rust, util en proyectos de sistemas que exponen bibliotecas a otros lenguajes.
+- Integracion nativa en herramientas de escritorio o servidores: el soporte de ABI C en Rust permite incrustar el modelo en aplicaciones sin depender de un servidor Python, reduciendo latencia de arranque y dependencias.
+- Analisis de incidencias en bases de codigo heredadas: el modelo puede leer contexto extenso de repositorios y proponer cambios acotados, aunque la longitud de contexto no esta publicada y debe validarse antes de desplegar.
+- Chat tecnico interno para equipos de desarrollo: el pipeline `text-generation` y la etiqueta `conversational` permiten desplegarlo como asistente de documentacion y consultas sobre el codigo propio.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa sobre Princeton SWE-bench Verified (500 defectos) con métricas relativas frente a "baselines multi-turno" no identificados:
-
-| Metrica | Baselines multi-turno | Kronumos Aion | Impacto declarado |
-|---|---|---|---|
-| Turnos de agente por issue | 50-120 | 1-2 | 98% de reducción del bucle |
-| Sobrecarga de contexto | 60.000-180.000 tokens | 1.830-3.200 tokens | 93,5% de reducción de tokens |
-| Coste de inferencia por issue | 4,50-15,00+ USD | 0,02-0,09 USD | 100x |
-| Deriva de indentación/sintaxis | 18-34% de fallo | 0,0% (zero dirty diffs) | Cumplimiento AST garantizado |
-| Guardia sintáctica | Heurísticas de prompt | Rust C-ABI (5 µs) | Escudo de compilador a nivel de hardware |
-
-No se publica en la información disponible la tasa absoluta de resolución (pass@1) en SWE-bench Verified ni resultados de MMLU, HumanEval, GSM8K u otros benchmarks. Las cifras anteriores son afirmaciones del autor y no se han verificado de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion implicito es la referencia al dataset `princeton-nlp/SWE-bench_Verified`, sin puntuaciones asociadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp8 los pesos suponen aproximadamente 684,5 GB, y en bf16/fp16 en torno a 1.369 GB; a ello hay que sumar caché KV y activaciones.
-- GPU recomendadas: clústeres de NVIDIA H100 80 GB o A100 80 GB (mínimo estimado de 9-10 unidades para los pesos en fp8, más margen para runtime y caché).
-- Cabe en consumer GPU: no. Ni siquiera en configuraciones multi-GPU de gama consumer, dado el tamaño del modelo.
-- Opciones de despliegue: el tag `text-generation-inference` sugiere compatibilidad con TGI; también serían razonables vLLM o SGLang. No se ha publicado una versión GGUF de este repositorio, por lo que llama.cpp u Ollama no son viables con los artefactos actuales.
-- Latencia y throughput estimados: no disponibles. La model card declara 5 µs para la llamada al sub-córtex Rust, pero no se aportan cifras de latencia extremo a extremo ni de tokens por segundo.
-- Nota: la model card marca `inference: false`, lo que añade incertidumbre sobre si el modelo es directamente servible con los artefactos publicados.
+- VRAM estimada para inferencia: con 684,5 B de parametros en FP8, el peso ocupa aproximadamente 685 GB; en BF16 serian unos 1.370 GB. Se necesita un nodo multi-GPU con al menos 8 aceleradores de 80-96 GB para FP8, o mas si se usa BF16.
+- GPU recomendadas: H100 SXM (80 GB), H200 (141 GB), B200 o A100 80 GB en configuracion multi-GPU. FP8 requiere Hopper o posterior para aceleracion nativa.
+- GPU de consumo: no cabe en ninguna GPU consumer (RTX 4090, 5090, etc.) por el volumen de pesos; solo seria viable con cuantizaciones agresivas no publicadas, que no se ofrecen.
+- Opciones de despliegue: `transformers` y `text-generation-inference` (TGI) aparecen en las etiquetas del Hub. No se confirma soporte de vLLM, llama.cpp u Ollama; llama.cpp y Ollama no son realistas para este tamano.
+- Latencia y throughput estimados: no disponible.
+- Acceso: el repositorio es gated, por lo que la descarga requiere aceptar condiciones y disponer de credenciales de Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Licencia | Acceso |
 |---|---|---|---|---|
-| Kronumos Aion | 684,5B (MoE) | no disponible | tokenectomy-enterprise-dual-1.0 (propietaria) | Hugging Face |
-| DeepSeek-V3 | 671B totales / 37B activos | 128K | MIT | Hugging Face (según documentación pública del modelo) |
-| Llama-3.3 70B | 70B densos | 128K | Llama 3.3 Community License | Hugging Face (según documentación pública del modelo) |
-| Kronumos-Kairos-v2 | 7B | 32K | no disponible | Hugging Face (con versión GGUF) |
+| Kronumos-Aion | ~684,5 B (MoE tipo deepseek_v3) | no disponible | tokenectomy-enterprise-dual-1.0 | Gated |
+| DeepSeek-V3 | 671 B (MoE, 37 B activos) | 128 K | MIT (pesos) | Abierto |
+| Qwen2.5-72B | 72 B (denso) | 128 K | Apache 2.0 / Qwen | Abierto |
+| Llama 3.1 405B | 405 B (denso) | 128 K | Llama 3.1 Community | Abierto con condiciones |
 
-El propio roadmap del proyecto cita Llama-3.3 70B y DeepSeek V3 como referencias frente a las que pretende demostrar ventaja en coste, reducción de tokens, latencia y garantía de zero dirty diffs. No se dispone de una comparación pública con resultados absolutos de resolución de SWE-bench Verified para ninguno de los modelos listados en la información proporcionada.
+La comparativa se basa en la arquitectura declarada y el tamano; no hay datos de rendimiento de Kronumos-Aion que permitan una comparacion cuantitativa. Frente a DeepSeek-V3, del que hereda la arquitectura, Kronumos-Aion tiene un tamano ligeramente superior pero una licencia empresarial propia y acceso restringido, lo que reduce su adopcion abierta. Frente a modelos densos como Llama 3.1 405B, el enfoque MoE deberia ofrecer menor coste de inferencia por token, aunque el numero de parametros activos no esta publicado.
 
 ## Limitaciones y advertencias
 
-- Validación externa inexistente: 0 descargas y 1 like en Hugging Face; las cifras de rendimiento proceden únicamente del autor.
-- Las métricas de benchmark se presentan de forma relativa y sin tasas absolutas, lo que impide una verificación reproducible con los datos publicados.
-- Discrepancia entre el recuento real de parámetros (684,5B según safetensors) y la cifra de 671B citada en la model card para el córtex neural.
-- Model card contradictoria: declara `inference: false` pese a incluir el tag `text-generation-inference` y secciones de despliegue.
-- Licencia propietaria `tokenectomy-enterprise-dual-1.0`: cualquier uso comercial requiere revisar los términos del enlace de licencia; no es una licencia de código abierto.
-- Idiomas: solo inglés declarado, sin soporte multilingüe documentado.
-- Dependencia de un binario nativo Linux x86_64 precompilado (`libtokenectomy_subcortex.so`) para el sub-córtex, lo que limita la portabilidad a otras plataformas y dificulta la auditoría del componente determinista.
-- Riesgo de alucinación en la generación de parches: aunque el autor afirma una invariante de zero dirty diffs, esta se refiere al cumplimiento sintáctico, no a la corrección semántica de la reparación.
-- Coste de despliegue muy alto: ~688 GB de repositorio y varios cientos de GB de VRAM en fp8, fuera del alcance de laboratorios pequeños.
-- Fecha de creación registrada como 2026-10-01, posterior a la fecha de consulta disponible, lo que añade incertidumbre sobre la trazabilidad del artefacto.
+- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- No se publican resultados de benchmarks, por lo que el rendimiento real en SWE-bench u otras tareas no esta verificado.
+- La longitud de contexto y los parametros activos no estan disponibles, lo que impide estimar coste de inferencia y capacidad de manejo de repositorios grandes.
+- Riesgo de alucinacion en generacion de parches: sin evaluacion publica, cualquier uso en produccion debe acompanarse de tests automatizados y revision humana.
+- Licencia `tokenectomy-enterprise-dual-1.0`: es una licencia propia con condiciones empresariales; es imprescindible revisar los terminos antes de cualquier uso comercial o redistribucion.
+- Acceso gated: la disponibilidad depende de la aprobacion del autor y de aceptar condiciones, lo que anade friccion operativa y riesgo de continuidad.
+- El modelo tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion por la comunidad.
+- La documentacion es escasa: etiquetas como `dual-brain`, `sub-cortex` o `rust-c-abi` no estan respaldadas por documentacion tecnica publica.
+- Requiere hardware de datacenter multi-GPU; no es desplegable en infraestructura consumer.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NadevA23/Kronumos-Aion
-- Repositorio GitHub del proyecto: https://github.com/Tokenectomy-Labs/Kronomus
-- Licencia enterprise: https://github.com/Tokenectomy-Labs/Kronomus/blob/main/LICENSE_ENTERPRISE.md
-- Roadmap del producto: https://github.com/Tokenectomy-Labs/Kronomus/blob/main/kronumos_product.roadmap.md
-- Paper (Springer Nature, preprint): https://doi.org/10.21203/rs.3.rs-11205335/v1
-- Dataset de evaluación SWE-bench Verified: https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified
-- Modelo relacionado (Kronumos): https://huggingface.co/NadevA23/Kronumos
-- Modelo relacionado (Kronumos-Kairos-v2-GGUF): https://huggingface.co/NadevA23/Kronumos-Kairos-v2-GGUF
+- Hugging Face: https://huggingface.co/NadevA23/Kronumos-Aion
+- Dataset de referencia: https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

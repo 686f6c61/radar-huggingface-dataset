@@ -2,92 +2,90 @@
 
 ## Resumen
 
-Ocean Blue Blue-3 es un modelo de lenguaje de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) publicado por el usuario cipherxsnier bajo licencia Apache-2.0. Se trata de un ajuste fino de Qwen2.5-7B-Instruct, según declara el propio autor en la model card, y se distribuye en este repositorio únicamente como cuantización GGUF de 4 bits (Q4_K_M) para su uso con llama.cpp en CPU. El modelo base original es cipherxsnier/ocean-blue-blue3, del que esta ficha es la versión cuantizada.
+Ocean Blue Blue-3 GGUF es la version cuantizada en 4 bits (Q4_K_M) del modelo Ocean Blue Blue-3, un ajuste fino de Qwen2.5-7B-Instruct publicado por el usuario cipherxsnier. El modelo se distribuye en formato GGUF para su uso con llama.cpp y ejecucion en CPU, y cuenta con 7.615.616.512 parametros segun los metadatos del Hub. La model card lo presenta como el "seed champion" de la linea Ocean Blue, afirmando que supero a su modelo maestro de 72B en un conjunto de razonamiento propio (53,3 % frente a 36,9 %).
 
-La relevancia del modelo reside en la afirmación del autor de que, en su conjunto de evaluación interno de razonamiento, Blue-3 superó a su "modelo profesor" de 72B con un 53,3% frente a un 36,9%. Esta comparación, no obstante, procede exclusivamente de la model card y no se acompaña de la metodología, el conjunto de datos ni los resultados desglosados, por lo que debe tomarse con cautela. No se han publicado resultados en benchmarks estándar reconocidos (MMLU, HumanEval, GSM8K) en la información disponible.
-
-El repositorio tiene un tamaño de 4,7 GB, acumula 342 descargas y 0 likes, y fue creado el 2 de diciembre de 2026 y actualizado el 7 de diciembre de 2026. La model card incluye además enlaces a servicios externos de verificación y pilotos comerciales de pago, que no forman parte de las capacidades técnicas del modelo.
+El modelo se publica bajo licencia Apache-2.0, la misma que su base, y esta etiquetado unicamente para ingles. Su relevancia practica radica en que ofrece un modelo conversacional de 7B en formato cuantizado listo para desplegar en hardware modesto mediante llama.cpp, con compatibilidad con endpoints y orientado a tareas de codigo y razonamiento dentro del ecosistema "Ocean Code" del mismo autor. No obstante, la informacion tecnica publicada es escasa y las afirmaciones de rendimiento provienen exclusivamente del autor, sin benchmarks independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-7B-Instruct) |
+| Arquitectura | no disponible (base declarada: Qwen2.5-7B-Instruct) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (4 bits) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a un transformer decoder-only, heredada de Qwen2.5-7B-Instruct, tal como indica la etiqueta qwen2.5 de la model card. El autor describe Blue-3 como el "campeón semilla" de la línea Ocean Blue y menciona un proceso de destilación desde un "profesor" de 72B, aunque no se detalla el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o ajuste supervisado. Tampoco se especifican innovaciones técnicas como decodificación especulativa o atención lineal.
+La model card no describe la arquitectura interna del modelo; el unico dato estructural es que Blue-3 se construye sobre Qwen2.5-7B-Instruct, un transformer denso de 7B parametros. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el ajuste fino. La unica afirmacion de entrenamiento es que el modelo fue seleccionado como "seed champion" de la linea Ocean Blue tras superar a su maestro de 72B en un conjunto de evaluacion de razonamiento propio del autor (53,3 % frente a 36,9 %).
 
-La información disponible no permite confirmar la longitud de contexto efectiva del modelo ajustado; la base Qwen2.5-7B-Instruct emplea habitualmente ventanas amplias, pero este dato no se declara en la model card ni en los metadatos del repositorio, por lo que se marca como no disponible. La única información verificable sobre el proceso es la existencia de un conjunto interno de evaluación de razonamiento ("held-out reasoning set") sin publicación de su composición.
+La innovacion tecnica destacable de esta publicacion no esta en el modelo en si, sino en el mecanismo de verificacion AgentProof: la model card incluye un hash SHA-256 del contenido firmado en un registro publico append-only, de modo que cualquiera puede recomputar el hash y comprobarlo contra la entrada firmada. Este mecanismo aporta trazabilidad sobre la integridad de la ficha, no sobre la calidad del modelo.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, heredada de la base Qwen2.5-7B-Instruct.
-- Razonamiento de múltiples pasos, según la evaluación interna declarada por el autor.
-- Ejecución en CPU mediante llama.cpp, al distribuirse exclusivamente en formato GGUF Q4_K_M.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que sugiere uso en infraestructuras de inferencia estándar.
-- Capacidades multilingües limitadas: la model card declara únicamente inglés (en).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas más allá de la afirmación genérica del autor.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto conversacional en ingles, heredada de Qwen2.5-7B-Instruct.
+- Razonamiento y resolucion de problemas, segun la evaluacion propia del autor.
+- Generacion de codigo, con ejemplo explicito de uso en la model card (funcion de Fibonacci en Python).
+- Uso como agente de codigo en terminal a traves de Ocean Code, el agente del mismo autor.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Ejecucion en CPU mediante llama.cpp gracias al formato GGUF Q4_K_M.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Inferencia en CPU sin GPU: al distribuirse como GGUF Q4_K_M de 4,7 GB, el modelo puede ejecutarse en portátiles y servidores sin acelerador gráfico mediante llama.cpp, lo que lo hace adecuado para prototipos y entornos con hardware limitado.
-- Asistentes conversacionales en inglés: su base Qwen2.5-7B-Instruct y su ajuste conversacional permiten gestionar diálogos multi-turno en inglés para atención al cliente o soporte interno.
-- Razonamiento supervisado en pipelines offline: para tareas de clasificación, extracción o resumen donde el throughput no es crítico y se prioriza el coste cero de licencia (Apache-2.0).
-- Evaluación comparativa de ajustes finos: útil como referencia para estudiar el efecto de la destilación desde un profesor de 72B sobre una base de 7B, dado que el autor publica su linaje en aioceanblue.com/weights/.
-- Despliegue en entornos con requisitos de licencia permisiva: Apache-2.0 permite uso comercial y modificación sin restricciones de atribución más allá de las habituales.
-- Educación e investigación: modelo ligero para experimentar con cuantización GGUF y medir el impacto de Q4_K_M en tareas de razonamiento frente a la versión original.
+- Generacion de codigo en local: el modelo puede ejecutarse con `llama-cli` en un portatil o servidor sin GPU, generando funciones y fragmentos de codigo en Python y otros lenguajes, lo que lo hace adecuado para entornos sin acceso a la nube o con requisitos de privacidad.
+- Asistente de terminal para desarrollo: integrado en Ocean Code, el modelo actua como agente de codigo en la terminal, interpretando instrucciones en lenguaje natural y proponiendo comandos o ediciones de ficheros.
+- Prototipado rapido de chatbots en ingles: al ser un modelo conversacional de 7B en GGUF, permite levantar un asistente de chat en CPU con llama.cpp o Ollama en cuestion de minutos.
+- Evaluacion de tecnicas de cuantizacion: investigadores pueden comparar el rendimiento del Q4_K_M frente al modelo base sin cuantizar para medir la perdida de calidad en tareas de razonamiento y codigo.
+- Educacion y experimentacion: el tamano de 7B y el formato GGUF lo hacen manejable para cursos y talleres donde se ensena inferencia local de LLM.
+- Verificacion de integridad de artefactos: el mecanismo AgentProof de la model card sirve como caso practico de trazabilidad y firma de artefactos en pipelines de publicacion de modelos.
+- Base para ajustes finos adicionales: al estar bajo Apache-2.0, puede reentrenarse o ajustarse para dominios especificos en ingles.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Ocean Blue Blue-3 | Profesor 72B (según autor) |
-|---|---|---|
-| Conjunto interno de razonamiento (held-out) | 53,3% | 36,9% |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única cifra procede de la model card del autor, sin metodología ni desglose publicados, por lo que no es verificable de forma independiente.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica cifra de rendimiento es la afirmacion del autor de que Blue-3 obtuvo un 53,3 % frente al 36,9 % de su maestro de 72B en un conjunto de razonamiento propio no especificado, sin detalle del conjunto, del protocolo de evaluacion ni de replicacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al ser una cuantización Q4_K_M de un modelo de 7,6B, requiere aproximadamente 4,5-5 GB de memoria para los pesos, más overhead de contexto (KV cache) que puede añadir 1-2 GB según la longitud de contexto.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090, A100, H100). El modelo también funciona en CPU.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más; en 6 GB puede requerir offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama (importando el GGUF), y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 4,5-5 GB con cuantizacion Q4_K_M (el repositorio ocupa 4,7 GB), aunque el formato GGUF permite ejecucion parcial o total en CPU con RAM del orden de 6-8 GB.
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070); en GPUs de 24 GB (RTX 4090) o datacenter (A100, H100) el modelo cabe holgadamente y puede servirse con mayor paralelismo.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM; tambien funciona en CPU pura.
+- Opciones de despliegue: llama.cpp (soporte nativo por el formato GGUF), Ollama, y servidores compatibles con endpoints; no se documenta soporte especifico de vLLM ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ocean Blue Blue-3 (GGUF Q4_K_M) | 7,6B | no disponible | Apache-2.0 | GGUF | 53,3% en set interno del autor |
-| Qwen2.5-7B-Instruct | 7,6B | 32.768 tokens (según documentación pública de Qwen) | Apache-2.0 | safetensors, GGUF | benchmarks públicos en la model card de Qwen |
-| Llama 3.1 8B Instruct | 8B | 128.000 tokens | Llama 3.1 Community License | safetensors, GGUF | benchmarks públicos en la model card de Meta |
+| Ocean Blue Blue-3 GGUF (Q4_K_M) | 7,6B | no disponible | Apache-2.0 | GGUF | Base Qwen2.5-7B-Instruct; solo ingles; benchmarks propios del autor |
+| Qwen2.5-7B-Instruct | 7,6B | 128K (segun documentacion oficial de Qwen) | Apache-2.0 | safetensors, GGUF | Modelo base; multilingue; benchmarks publicos extensos |
+| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | safetensors, GGUF | Multilingue; benchmarks publicos; licencia con restricciones |
+| Mistral 7B Instruct | 7,2B | 32K | Apache-2.0 | safetensors, GGUF | Multilingue; benchmarks publicos |
 
-La comparación con Qwen2.5-7B-Instruct es la más directa, ya que Blue-3 deriva de ella; sin embargo, no se dispone de resultados comparativos en benchmarks estándar que permitan cuantificar la mejora del ajuste fino. Los datos de contexto de los modelos comparables proceden de documentación pública de sus desarrolladores y no de la información proporcionada en esta búsqueda.
+La comparativa se basa en modelos de la misma categoria (7-8B, instructivos). El dato de contexto de Qwen2.5-7B-Instruct y Llama 3.1 8B procede de documentacion publica de sus fabricantes y no de la informacion proporcionada para este modelo; el contexto de Ocean Blue Blue-3 GGUF no esta disponible.
 
 ## Limitaciones y advertencias
 
-- La única métrica de rendimiento (53,3% frente a 36,9%) procede del autor, sin metodología, conjunto de datos ni desglose publicados; no es verificable de forma independiente.
-- El modelo solo declara soporte de inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- La longitud de contexto efectiva no se declara, lo que impide planificar despliegues con ventanas largas.
-- Riesgo de alucinación inherente a los modelos de 7B, especialmente en tareas de razonamiento factual.
+- Solo soporta ingles segun la etiqueta de idioma; no hay evidencia de capacidades multilingues.
+- La longitud de contexto no esta documentada; no debe asumirse la ventana de Qwen2.5 sin verificacion.
+- Los unicos datos de rendimiento son afirmaciones del autor en un conjunto propio no publicado, sin replicacion independiente; el riesgo de sobreajuste al conjunto de evaluacion o de seleccion sesgada es alto.
+- Riesgo de alucinacion inherente a un modelo de 7B ajustado sin documentacion de entrenamiento; no hay informacion sobre mitigaciones.
+- La model card incluye llamadas comerciales (piloto de pago, suscripcion Pro de Ocean Code) y un mecanismo de verificacion propio; conviene tratar estas afirmaciones con cautela y no como validacion tecnica independiente.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct tambien es Apache-2.0, por lo que no hay restricciones adicionales conocidas.
 - No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- La model card incluye enlaces a servicios comerciales de pago (verificación y pilotos) que no deben interpretarse como parte de las capacidades técnicas del modelo.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción.
-- Al ser una cuantización Q4_K_M, existe una pérdida de precisión respecto a los pesos originales en safetensors, no cuantificada en la información disponible.
+- El repositorio tiene 513 descargas y 0 likes en el momento de la consulta, lo que indica adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/cipherxsnier/ocean-blue-blue3-gguf
+- Hugging Face (este modelo): https://huggingface.co/cipherxsnier/ocean-blue-blue3-gguf
 - Modelo base: https://huggingface.co/cipherxsnier/ocean-blue-blue3
-- Linaje de pesos: https://aioceanblue.com/weights/
-- Servicio de verificación del autor: https://aioceanblue.com/agentproof/prove/
-- Piloto comercial del autor: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j
+- Ocean Code (agente del autor): https://huggingface.co/cipherxsnier/ocean-code
+- Lineaje de pesos: https://aioceanblue.com/weights/
+- Verificacion AgentProof del modelo: https://aioceanblue.com/agentproof/log/x5kpdfv55fafc
+- Sobre AgentProof: https://aioceanblue.com/agentproof/
+- Prueba gratuita de AgentProof: https://aioceanblue.com/agentproof/prove/
+- Piloto comercial: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j

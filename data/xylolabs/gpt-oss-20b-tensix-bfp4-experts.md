@@ -2,103 +2,106 @@
 
 ## Resumen
 
-`Xylolabs/gpt-oss-20b-Tensix-BFP4-Experts` es una cuantizacion del modelo `openai/gpt-oss-20b` realizada por Xylolabs para su ejecucion en aceleradores Tenstorrent Tensix (Wormhole y Blackhole). No es un modelo nuevo: es el mismo conjunto de pesos de OpenAI, pero reempaquetado en formatos de coma flotante por bloques (BFP4 y BFP8) y almacenado como tiles nativos de Tensix, de modo que pueda cargarse directamente en hardware Tenstorrent mediante el runtime `tensix-runner`.
+`Xylolabs/gpt-oss-20b-Tensix-BFP4-Experts` es una cuantizacion especifica para aceleradores Tenstorrent Tensix (Wormhole y Blackhole) del modelo `openai/gpt-oss-20b`, un transformer disperso (MoE) de 21.000 millones de parametros totales y 3.600 millones activos publicado por OpenAI bajo licencia Apache 2.0. El repositorio lo mantiene Xylolabs, un proyecto comunitario independiente sin afiliacion con Tenstorrent Inc., y empaqueta los pesos en tiles nativos TT-NN con formatos de coma flotante por bloques (BFP4 y BFP8) en lugar de safetensors convencionales.
 
-El modelo base es un transformer disperso (MoE) de 21B parametros totales y aproximadamente 3,6B parametros activos por token, disenado por OpenAI para razonamiento, tareas agenticas y casos de uso locales. Esta variante concreta aplica cuantizacion BFP4 a los expertos enrutados y BFP8 a la atencion y a la LM head, dejando el resto en bf16, con un tamano empaquetado de 13,246 GB y una divergencia media (KL) de 0,0636 frente al modelo en BF16.
+El modelo resuelve el problema de ejecutar un MoE de 21B en hardware NPU de Tenstorrent con un presupuesto de memoria reducido: la variante `bfp4-packed/` ocupa 13,246 GB empaquetados (expertos enrutados en `bfloat4_b`, atencion y LM head en `bfloat8_b`, resto en bf16) con una divergencia media KL de 0,0636 frente a BF16; la variante `bfp8-packed/` ocupa 22,802 GB con KL de 0,0488. Es relevante porque permite desplegar el modelo base de OpenAI en Wormhole y Blackhole sin GPU NVIDIA, a cambio de depender de una pila de software muy concreta (`tensix-runner` y `tensix-bfp-gptq`).
 
-Su relevancia es doble: por un lado, demuestra que es posible llevar un MoE de 21B a un formato de 4 bits por bloque manteniendo una fidelidad razonable; por otro, es una de las pocas distribuciones publicas de pesos pensadas especificamente para NPUs Tenstorrent, un ecosistema con mucha menos oferta de modelos optimizados que el de NVIDIA o AMD.
+El repositorio tiene 34,2 GB totales, 143 descargas y ningun like en el momento de la consulta, y su model card no declara idiomas soportados ni resultados de benchmarks de calidad de tarea (solo metricas de divergencia KL).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer disperso (MoE) del modelo base gpt-oss-20b, reempaquetado en tiles Tensix |
-| Parametros totales | 20.914.757.184 (20,9B) |
-| Parametros activos | Aproximadamente 3,6B (herencia del modelo base) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BFP4 (expertos enrutados), BFP8 (atencion y LM head), bf16 (resto); variante BFP8 completa para atencion, expertos y LM head |
-| Idiomas soportados | No disponible (los datos de calibracion KL cubren ingles y coreano) |
-| Licencia | Apache 2.0, con la politica de uso del modelo base |
-| Formato de pesos | Tiles Tensix empaquetados (`tensix_pack.json`, `quant4.json`); desembalables a bf16 para Transformers |
+| Arquitectura | Transformer MoE (mezcla de expertos) del modelo base `openai/gpt-oss-20b`, con pesos empaquetados en tiles Tensix TT-NN |
+| Parametros totales | 21B (segun la model card del modelo base; el recuento del repo no esta verificado) |
+| Parametros activos | 3,6B |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BFP4 (`bfloat4_b` en expertos enrutados, `bfloat8_b` en atencion y LM head, resto bf16) y BFP8 (`bfloat8_b` en atencion, expertos enrutados y LM head, resto bf16); el modelo base usa MXFP4 en los pesos MoE |
+| Idiomas soportados | no disponible (la evaluacion KL cubre texto en ingles y coreano) |
+| Licencia | Apache 2.0, con la politica de uso del modelo base (`USAGE_POLICY`) |
+| Formato de pesos | Tiles Tensix empaquetados (`tensix_pack.json`, `quant4.json`), no safetensors estandar; se pueden desempaquetar a BF16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del `gpt-oss-20b` de OpenAI: un transformer con mezcla de expertos que activa una fraccion reducida de parametros por token (alrededor de 3,6B de 21B), entrenado por OpenAI sobre su formato de respuesta `harmony` y con esfuerzo de razonamiento configurable (bajo, medio, alto). El modelo base fue entrenado con datos no especificados en la informacion disponible y emplea cadena de pensamiento completa accesible al usuario.
+El modelo subyacente es un transformer de mezcla de expertos con 21B de parametros totales y 3,6B activos por token, entrenado por OpenAI y post-entrenado con cuantizacion MXFP4 de los pesos MoE para que quepa en menos de 16 GB de memoria. OpenAI indica que el modelo se entreno con el formato de respuesta `harmony` y que debe usarse exclusivamente con ese formato, aplicado automaticamente por la plantilla de chat de Transformers. La model card del modelo base menciona ajuste por parametros (fine-tuning), esfuerzo de razonamiento configurable (bajo, medio, alto) y acceso completo a la cadena de pensamiento.
 
-Esta variante de Xylolabs no reentrena el modelo: aplica cuantizacion post-entrenamiento mediante su herramienta `tensix-bfp-gptq`, que convierte los pesos a coma flotante por bloques y los empaqueta como tiles Tensix. Se publican dos configuraciones: BFP4 (expertos enrutados a 4 bits, atencion y LM head a 8 bits, resto en bf16) y BFP8 (atencion, expertos y LM head a 8 bits). La fidelidad se mide con divergencia KL sobre 8.188 posiciones de texto en ingles (WikiText-2 test) y coreano (Wikipedia en coreano), obteniendo 0,0636 para BFP4 y 0,0488 para BFP8 respecto a BF16.
+El trabajo de Xylolabs no reentrena el modelo: aplica cuantizacion de coma flotante por bloques (BFP) orientada a la arquitectura Tensix, con tiles de 32x32 propios de TT-NN, y publica dos configuraciones con distinto compromiso tamano/fidelidad. La divergencia se mide como KL media sobre 8.188 posiciones de texto en ingles (WikiText-2 test) y coreano (Wikipedia en coreano), en texto plano. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con esfuerzo configurable (bajo, medio, alto).
-- Razonamiento multi-paso con cadena de pensamiento completa expuesta.
-- Generacion de codigo y resolucion de problemas matematicos (capacidades heredadas del modelo base).
-- Soporte del formato de respuesta `harmony`, obligatorio para un funcionamiento correcto segun OpenAI.
-- Capacidades agenticas y de uso de herramientas heredadas del modelo base (no detalladas en la informacion disponible para esta variante).
-- Ejecucion nativa en NPUs Tenstorrent Wormhole y Blackhole mediante `tensix-runner`.
-- Desembalaje a bf16 para su uso con Transformers en GPU convencionales.
-- Capacidades multilingues: no disponibles de forma explicita; la evaluacion KL cubre ingles y coreano.
+- Generacion de texto y razonamiento con esfuerzo configurable (bajo, medio, alto) y cadena de pensamiento completa accesible, con etiquetas think.
+- Capacidades agenticas nativas: function calling, navegacion web, ejecucion de codigo Python y salidas estructuradas (structured outputs).
+- Formato de respuesta `harmony` obligatorio; fuera de el el modelo no funciona correctamente.
+- Fine-tuning completo por parametros segun la model card del modelo base.
+- Capacidades multilingues: no disponibles como dato declarado; la evaluacion KL cubre ingles y coreano.
+- Vision y audio: no disponibles en la informacion proporcionada.
+- Ejecucion en NPU Tenstorrent Wormhole y Blackhole mediante `tensix-runner` (requiere el commit `e4361257` o posterior); en Blackhole (TT-QuietBox 2) no hay resultados destacados publicados todavia.
 
 ## Casos de uso
 
-- Despliegue en infraestructura Tenstorrent: el modelo esta pensado para ejecutarse en NPUs Wormhole o Blackhole con `tensix-runner`, lo que permite servir un MoE de 21B en hardware no NVIDIA con un consumo energetico contenido.
-- Prototipado en laboratorios con aceleradores Tenstorrent: util para equipos que ya disponen de estas tarjetas y necesitan un modelo de razonamiento listo para usar sin pasar por un pipeline de cuantizacion propio.
-- Razonamiento local con requisitos de memoria ajustados: la variante BFP4 ocupa 13,246 GB empaquetada, lo que facilita su alojamiento en nodos con memoria limitada frente a los 34,2 GB del repositorio completo o al checkpoint bf16.
-- Evaluacion comparativa de cuantizacion: sirve para medir el impacto real de BFP4 frente a BFP8 en tareas de generacion, usando la divergencia KL publicada como referencia de fidelidad.
-- Investigacion en formatos de coma flotante por bloques: el repositorio y la herramienta `tensix-bfp-gptq` permiten reproducir y extender el proceso de cuantizacion a otros modelos.
-- Generacion de codigo y asistencia tecnica en entornos de desarrollo con hardware Tenstorrent, aprovechando las capacidades del modelo base y el formato `harmony`.
-- Desembalaje a bf16 para integracion en pipelines existentes de Transformers cuando se quiera reutilizar los pesos cuantizados en GPU.
+- Inferencia local en NPU Tenstorrent: desplegar un MoE de 21B en Wormhole o Blackhole usando `bfp4-packed/` (13,246 GB) cuando no se dispone de GPU NVIDIA y se quiere evitar la dependencia de CUDA.
+- Evaluacion de cuantizacion BFP: usar las dos variantes (BFP4 con KL 0,0636 y BFP8 con KL 0,0488) para medir el impacto de la precision de bloque en tareas propias antes de fijar una configuracion de produccion.
+- Agentes con tool calling: aprovechar el soporte nativo de function calling y salidas estructuradas del modelo base para construir flujos multi-paso de automatizacion, siempre que el runner exponga la plantilla `harmony`.
+- Generacion de codigo asistida: el modelo base incluye ejecucion de codigo Python y salidas estructuradas, adecuado para asistentes de programacion en entornos con NPU Tenstorrent y presupuesto de memoria ajustado.
+- Investigacion sobre formatos de peso alternativos: el repositorio sirve como referencia reproducible para estudiar tiles Tensix, `bfloat4_b`/`bfloat8_b` y el desempaquetado a BF16 con `tensix-bfp-gptq`.
+- Prototipado de razonamiento configurable: ajustar el esfuerzo de razonamiento (bajo, medio, alto) para equilibrar latencia y calidad en cargas de trabajo locales de baja concurrencia.
+- Fine-tuning sobre el modelo base: la licencia Apache 2.0 permite personalizar `openai/gpt-oss-20b` y volver a cuantizar los pesos resultantes con la misma pila de herramientas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | BFP4 | BFP8 |
-|---|---|---|
-| Tamano empaquetado (GB) | 13,246 | 22,802 |
-| Divergencia KL media frente a BF16 | 0,0636 | 0,0488 |
-| Posiciones evaluadas | 8.188 (WikiText-2 test y Wikipedia en coreano) | 8.188 (WikiText-2 test y Wikipedia en coreano) |
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas aportadas son de fidelidad de cuantizacion:
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor remite a `BENCHMARKS.md` del repositorio para la comparacion completa.
+| Variante | Formatos | Tamano empaquetado (GB) | KL media a BF16 |
+|---|---|---|---|
+| Xylolabs BFP4 (`bfp4-packed/`) | Expertos enrutados `bfloat4_b`; atencion y LM head `bfloat8_b`; resto bf16 | 13,246 | 0,0636 |
+| Xylolabs BFP8 (`bfp8-packed/`) | Atencion, expertos enrutados y LM head `bfloat8_b`; resto bf16 | 22,802 | 0,0488 |
+
+La KL se calcula sobre 8.188 posiciones de WikiText-2 test y Wikipedia en coreano, en texto plano. No hay resultados destacados en Blackhole (TT-QuietBox 2).
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Tensix, familias Wormhole y Blackhole.
-- Runtime: `tensix-runner` version `e4361257` o posterior, obligatorio para cargar los tiles empaquetados.
-- Memoria: 13,246 GB para la variante BFP4 y 22,802 GB para BFP8 (tamanos de carpeta empaquetada).
-- GPU convencionales: no es el objetivo; para usar los pesos en GPU hay que desembalarlos a bf16 con `tensix_bfp.packed` y cargarlos con Transformers, lo que eleva los requisitos de memoria muy por encima de los tamanos empaquetados.
-- Despliegue alternativo: vLLM, llama.cpp, Ollama o TGI no estan soportados de forma nativa para estos pesos empaquetados; solo tras el desembalaje a bf16.
+- VRAM o memoria equivalente: 13,246 GB para `bfp4-packed/` y 22,802 GB para `bfp8-packed/` en pesos empaquetados; el modelo base en MXFP4 cabe en menos de 16 GB.
+- Hardware objetivo: NPU Tenstorrent Wormhole y Blackhole (TT-QuietBox 2). No es un formato para GPU NVIDIA, AMD ni Apple Silicon.
+- GPU consumer: no aplica; los pesos en tiles Tensix no se cargan con `llama.cpp`, Ollama, vLLM ni TGI.
+- Despliegue: `tensix-runner` (commit `e4361257` o posterior) para ejecucion directa; `tensix-bfp-gptq` para desempaquetar a BF16 con `python -m tensix_bfp.packed unpack`.
+- La libreria declarada en el repo es `transformers`, pero la carga real de los tiles empaquetados depende de la pila de Xylolabs.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/gpt-oss-20b-Tensix-BFP4-Experts | 20,9B (3,6B activos) | No disponible | Tiles Tensix BFP4/BFP8 | Apache 2.0 | Hugging Face, requiere `tensix-runner` |
-| openai/gpt-oss-20b | 21B (3,6B activos) | No disponible | Safetensors bf16 | Apache 2.0 | Hugging Face, ampliamente soportado |
-| gpt-oss-120b | 117B (5,1B activos) | No disponible | Safetensors | Apache 2.0 | Hugging Face, cabe en una GPU de 80 GB |
+| `Xylolabs/gpt-oss-20b-Tensix-BFP4-Experts` | 21B totales / 3,6B activos | no disponible | Apache 2.0 | Hugging Face, requiere `tensix-runner` | Cuantizacion BFP para NPU Tensix; KL 0,0636 |
+| `openai/gpt-oss-20b` | 21B totales / 3,6B activos | no disponible | Apache 2.0 | Hugging Face | Modelo base en MXFP4; cabe en menos de 16 GB; ecosistema Transformers |
+| `openai/gpt-oss-120b` | 117B totales / 5,1B activos | no disponible | Apache 2.0 | Hugging Face | Version de produccion para una GPU de 80 GB (H100, MI300X) |
+| `Xylolabs/gpt-oss-20b-Tensix-BFP8-Experts` (variante BFP8 del mismo repo) | 21B totales / 3,6B activos | no disponible | Apache 2.0 | Hugging Face | 22,802 GB empaquetados, KL 0,0488 |
 
-La comparacion con alternativas cuantizadas para GPU (por ejemplo, variantes GGUF o AWQ del mismo modelo base) no esta disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento de tarea para comparar calidad entre estas variantes; solo la divergencia KL frente a BF16.
 
 ## Limitaciones y advertencias
 
-- Dependencia estricta del hardware Tenstorrent: los pesos empaquetados solo se cargan con `tensix-runner`; no funcionan directamente en GPU ni en CPU.
-- Requiere una version concreta del runtime (`e4361257` o posterior); versiones anteriores no cargaran los tiles.
-- Perdida de fidelidad medible: la divergencia KL de 0,0636 en BFP4 implica degradacion frente a BF16, mas acusada que en BFP8 (0,0488).
-- El modelo solo funciona correctamente con el formato de respuesta `harmony`; usarlo con otras plantillas de prompt produce resultados incorrectos segun OpenAI.
-- Los datos de calibracion KL cubren unicamente ingles y coreano, por lo que el comportamiento en castellano no esta verificado.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible para esta variante; se heredan los del modelo base.
-- Licencia Apache 2.0 con politica de uso adicional del modelo base; conviene revisar `USAGE_POLICY` antes de un despliegue comercial.
-- El repositorio completo ocupa 34,2 GB, aunque las carpetas empaquetadas son mas ligeras; hay que descargar solo la carpeta necesaria.
-- Las carpetas de rejilla sin empaquetar (`bfp4/`, `bfp8/`) se eliminaron el 2026-12-12; solo quedan las empaquetadas.
+- Dependencia fuerte de la pila de Xylolabs: sin `tensix-runner` `e4361257` o posterior los pesos no se cargan; no hay soporte en vLLM, llama.cpp, Ollama ni TGI.
+- El formato de pesos no es safetensors estandar: son tiles Tensix empaquetados con metadatos propios (`tensix_pack.json`, `quant4.json`).
+- El modelo base solo funciona con el formato de respuesta `harmony`; usarlo fuera de ese formato produce resultados incorrectos.
+- La cadena de pensamiento completa no esta pensada para mostrarse a usuarios finales.
+- La cuantizacion BFP4 introduce una divergencia KL media de 0,0636 frente a BF16, medida solo en ingles y coreano; el impacto en otros idiomas y tareas no esta documentado.
+- No hay resultados de benchmarks de tarea ni de rendimiento en Blackhole (TT-QuietBox 2).
+- La model card no declara sesgos conocidos ni tasas de alucinacion; el riesgo de alucinacion es el propio de un modelo de lenguaje de 21B.
+- Licencia Apache 2.0 con la politica de uso del modelo base (`USAGE_POLICY`), que debe revisarse antes de uso comercial.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El recuento de parametros del repositorio no esta verificado; los datos de tamano provienen de la model card del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-Tensix-BFP4-Experts
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/gpt-oss-20b-Tensix-BFP4-Experts
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Modelo mayor de la familia: https://huggingface.co/openai/gpt-oss-120b
-- Repositorio de la herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Runtime de inferencia: https://github.com/XylolabsInc/tensix-runner
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Formato de respuesta harmony: https://github.com/openai/harmony
-- Model card del paper: https://arxiv.org/abs/2508.10925
+- Modelo base (version grande): https://huggingface.co/openai/gpt-oss-120b
+- Model card del modelo base (arxiv): https://arxiv.org/abs/2508.10925
 - Blog de OpenAI: https://openai.com/index/introducing-gpt-oss/
-- Guias de OpenAI Cookbook: https://cookbook.openai.com/topic/gpt-oss
-- Sitio del modelo: https://gpt-oss.com
+- Pagina del proyecto gpt-oss: https://gpt-oss.com
+- Cookbook de OpenAI: https://cookbook.openai.com/topic/gpt-oss
+- Repositorio de OpenAI gpt-oss: https://github.com/openai/gpt-oss
+- Formato harmony: https://github.com/openai/harmony
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md del repositorio: https://huggingface.co/Xylolabs/gpt-oss-20b-Tensix-BFP4-Experts/blob/main/BENCHMARKS.md

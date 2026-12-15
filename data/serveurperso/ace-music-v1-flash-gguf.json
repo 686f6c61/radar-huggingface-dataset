@@ -5,7 +5,7 @@
   "author": "Serveurperso",
   "url": "https://huggingface.co/Serveurperso/ACE-Music-V1-Flash-GGUF",
   "created_at": "2026-12-14T14:12:09.000Z",
-  "updated_at": "2026-12-14T14:17:50.000Z",
+  "updated_at": "2026-12-14T19:55:02.000Z",
   "license": "ace-music-v1-flash-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": "text-to-audio",

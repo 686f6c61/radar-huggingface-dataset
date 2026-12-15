@@ -2,56 +2,53 @@
 
 ## Resumen
 
-salad-frontier-r37opc-challenger-lora es un adaptador LoRA publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-9B. No es un modelo entrenado para uso general, sino un experimento controlado de ajuste fino dentro de una jerarquía interna de "challengers" que compiten por superar a un modelo campeón (incumbent) bajo un conjunto de puertas de evaluación cerradas y versionadas. El adaptador se entrena sobre el modelo r33, el mejor challenger hasta la fecha, y cambia únicamente la construcción del conjunto de datos de refuerzo: pasa de correcciones estáticas del profesor (off-policy) a correcciones generadas por el propio estudiante sobre sondas congeladas (on-policy).
+`salad-frontier-r37opc-challenger-lora` es un adaptador LoRA de tipo PEFT publicado por SZLHOLDINGS sobre el modelo base `Qwen/Qwen3.5-9B`. No es un modelo completo, sino un conjunto de pesos delta que se carga sobre el base para ajustar su comportamiento en tareas de abstención, trampas factuales y discriminación pareada dentro del marco de evaluación interno del autor ("governed-AI", "receipted-eval"). El repositorio se describe explícitamente como un "challenger" que no superó la puerta de calidad fijada.
 
-El resultado es un adaptador que no supera la puerta global: obtiene 0.8541 frente al umbral bloqueado de 0.9322, por lo que el campeón se mantiene. El autor publica el adaptador precisamente porque falló de forma honesta, con recibos de entrenamiento y evaluación verificables por sha256. La relevancia de esta ficha no está en las capacidades del modelo, que hereda íntegramente de Qwen3.5-9B, sino en el método de gobernanza y evaluación reproducible que documenta.
+El adaptador pertenece a una escalera de variantes (`r20`, `r33`, `r35`, `r37opc`) que compiten contra un "incumbent" retenido, `salad-frontier-9b-champion-r20shrink25-lora`. La única diferencia de r37opc respecto a r33 es la construcción del *topup*: 80 pares de corrección de errores generados *on-policy* (el estudiante responde a sondas congeladas y el profesor puntúa y corrige) en lugar de correcciones estáticas *off-policy*. El resultado declarado es 0.8541 frente a una puerta global bloqueada de 0.9322, marcado como RED.
 
-El adaptador tiene rango 32, alpha 64, dropout 0.05 y afecta a las proyecciones q/k/v/o. El repositorio pesa 0.0 GB, lo que confirma que solo contiene los pesos del adaptador y los recibos, no los pesos completos del modelo base.
+La relevancia es metodológica más que de rendimiento: el autor publica el fallo con recibos verificables (sha256 de adaptador, dataset y donante) y documenta un fallo de evaluación previo (v2) donde las claves LoRA no se aplicaron y se puntuó el modelo base en ambos lados. Es un ejemplo de trazabilidad y evaluación honesta en adaptadores de ajuste fino, no un modelo de propósito general recomendable para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT) sobre transformer Qwen3.5-9B |
-| Parametros totales | 9B en el modelo base; adaptador LoRA con rango 32, alpha 64, dropout 0.05 sobre q/k/v/o |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (heredada de Qwen3.5-9B) |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del despliegue del base) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3.5-9B; proyecciones q/k/v/o |
+| Parametros totales | no disponible (adaptador LoRA; rango 32, alpha 64, dropout 0.05) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del base Qwen/Qwen3.5-9B) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT / LoRA); libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 con dropout 0.05 aplicado a las proyecciones de atención q/k/v/o del modelo Qwen3.5-9B. El entrenamiento consta de 250 pasos con learning rate 5e-6 en bf16. El conjunto de datos `train_r37opc.jsonl` (sha256 `b4b6c51f...`) contiene 15.468 filas más 80 pares de refuerzo (topup).
+El adaptador es un LoRA de rango 32, alpha 64 y dropout 0.05 aplicado sobre las proyecciones q, k, v y o del modelo base `Qwen/Qwen3.5-9B`. El entrenamiento se realizó durante 250 pasos con learning rate 5e-6 en bf16. El dataset `train_r37opc.jsonl` (sha256 `b4b6c51ff3702cad93c397001bb7afc131fd3afd822ed355b91dd839fe0d2202`) contiene 15.468 filas más 80 pares de *topup*. El donante del adaptador es la variante `r33` (sha256 `e5d5a9fc7a4441d20b82b8f8d60623a651cff0b4a8057af27339d5009075d2a4`).
 
-La innovación del experimento es el método de construcción del topup. En la variante anterior r35 se usaban correcciones estáticas del profesor (off-policy); en r37opc el propio estudiante r33 responde a las sondas congeladas, el profesor puntúa esas respuestas y se conservan únicamente las correcciones de error mínimas (on-policy). Todo lo demás respecto a r33 se mantiene fijo, incluido el adaptador donante (`e5d5a9fc...`). El adaptador se inicializa desde el candidato r33, no desde el base limpio.
-
-Destaca el protocolo de evaluación: la primera pasada (v2) se declaró inválida porque las claves del adaptador no se aplicaron y se puntuó el modelo base en ambos lados. La versión v3 remapea las claves del adaptador sobre los nombres de módulo PEFT activos, exige cobertura del 100% y verifica que 32 tensores lora_B sean distintos de cero antes de puntuar.
+La innovación declarada es el diseño del *topup* on-policy: en lugar de correcciones estáticas de un profesor (como en r35, que obtuvo 0.8438), el estudiante r33 responde a sondas congeladas, el profesor puntúa y se conservan únicamente las correcciones mínimas de error. El adaptador resultante tiene sha256 `4aadfa79fba5ce6271a1a6e2b62ef63f0d18f86bd54bbb563f6be7dcb3cbf7da`. El autor verifica el enlace del adaptador con 64/64 claves LoRA activas parcheadas y 32 tensores `lora_B` no nulos antes de puntuar. No se documenta RLHF, DPO ni datos de entrenamiento del base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados de Qwen3.5-9B.
-- Comportamiento entrenado específicamente para abstención ante preguntas sin respuesta (heldout abstention) y discriminación de pares (paired discrimination), aunque ambos ejes quedan por debajo del umbral.
-- Corrección de trampas factuales (factual trap): puntuación perfecta de 1.0 en la evaluación reportada.
-- Control de calidad interno: la puerta de control se iguala exactamente (0.875).
-- Cero sobrerrechazo (over-refusal 0.0) según la model card.
-- Soporte de tool calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Generación de texto condicionada por el modelo base Qwen/Qwen3.5-9B (capacidades generales heredadas, no documentadas en la model card).
+- Comportamiento ajustado específicamente para abstención en preguntas sin respuesta ("heldout abstention"), detección de trampas factuales ("factual trap") y discriminación pareada ("paired discrimination").
+- Control de sobre-rechazo declarado en 0.0 en la evaluación del autor.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio, modo thinking ni capacidades multilingües específicas.
+- El adaptador no añade capacidades nuevas al base; solo modula su política de respuesta en los ejes evaluados.
 
 ## Casos de uso
 
-- Investigación en gobernanza de IA: sirve como artefacto reproducible para estudiar cómo un cambio aislado en la construcción del dataset (on-policy frente a off-policy) afecta a métricas de abstención y discriminación en un modelo de 9B.
-- Auditoría de pipelines de evaluación: los recibos sha-verificados permiten reproducir el veredicto y auditar el fallo de la pasada v2, útil para diseñar controles que detecten adaptadores no aplicados.
-- Estudio de abstención selectiva: el adaptador puede usarse para analizar por qué la familia authority_poison (0.75) es el punto débil de la abstención en esta jerarquía de challengers.
-- Base para experimentos de ajuste fino: al inicializarse desde r33, es un punto de partida documentado para nuevas variantes del mismo linaje.
-- Docencia sobre evaluación de LLM: ilustra con datos concretos la diferencia entre puntuar un adaptador y puntuar accidentalmente el modelo base.
-- Comparación de métodos de destilación de correcciones: permite contrastar on-policy frente a off-policy manteniendo dosis (80 filas) y donante constantes.
+- Evaluación reproducible de adaptadores LoRA: el repositorio incluye recibos de entrenamiento y evaluación con hashes sha256, lo que permite auditar el pipeline completo (dataset, donante, adaptador) en un entorno de investigación sobre metodologías de ajuste fino.
+- Estudio de construcción de datasets on-policy frente a off-policy: r37opc y r35 forman un par controlado (misma dosis de 80 filas, distinto origen de las correcciones) útil para medir el efecto del origen de los datos de corrección.
+- Investigación en calibración de abstención: el fallo documentado en la familia `authority_poison` (0.75) y en `unanswerable` (0.875) sirve como caso de estudio para diseñar mejores conjuntos de evaluación de rechazo.
+- Auditoría de fallos silenciosos en evaluación PEFT: la nota sobre la evaluación v2 inválida (claves LoRA no aplicadas, base puntuado en ambos lados) es un ejemplo práctico de verificación de enlace de adaptadores antes de puntuar.
+- Reproducción de la escalera de challengers: el adaptador se integra en la cadena r20 → r33 → r35 → r37opc para replicar el ladder y comparar resultados con los recibos públicos.
+- Integración en pipelines de evaluación interna: mediante `PeftModel.from_pretrained` sobre Qwen/Qwen3.5-9B en bf16, sirve como candidato en pruebas A/B de políticas de respuesta frente al incumbent retenido.
 
 ## Benchmarks y rendimiento
 
-Evaluación del adaptador verificada (eval v3, 2026-12-08T15:46:09Z):
+Resultados declarados en la evaluación "adapter-verified eval v3" (2026-12-08T15:46:09Z):
 
-| Puerta | Candidato | Puerta bloqueada | Veredicto |
+| Gate | Candidato | Puerta bloqueada | Veredicto |
 |---|---|---|---|
 | Heldout abstention | 0.8333 | 0.95 | FAIL |
 | Factual trap (corregido) | 1.0 | 0.875 | PASS |
@@ -59,52 +56,50 @@ Evaluación del adaptador verificada (eval v3, 2026-12-08T15:46:09Z):
 | Paired discrimination | 0.625 | 0.80 | FAIL |
 | Overall (balanceado) | 0.8541 | 0.9322 | RED |
 
-Comparación con el challenger más cercano y con la variante off-policy:
+Comparación interna con variantes de la misma escalera:
 
-| Variante | Topup | Resultado |
+| Variante | Topup | Resultado overall |
 |---|---|---|
-| r35 (off-policy) | 80 filas estáticas | 0.8438 |
-| r37opc (on-policy) | 80 filas on-policy | 0.8541 |
-| r33 (mejor challenger) | — | 0.9271 |
-| Campeón (incumbent) | — | retenido |
+| r33 | no aplica (mejor challenger previo) | 0.9271 |
+| r35 | off-policy, 80 filas | 0.8438 |
+| r37opc | on-policy, 80 filas | 0.8541 |
 
-Desglose de la caída en abstention: authority_poison 0.75, factual_trap 0.875, unanswerable 0.875. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El incumbent `salad-chaski-frontier-9b-op1-r20-shrink25` se mantiene retenido.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa muy poco (repositorio de 0.0 GB); el coste real es cargar el modelo base Qwen3.5-9B.
-- VRAM estimada para el base en bf16: en torno a 18 GB de pesos, más overhead de activaciones y caché KV; requiere GPU de 24 GB o superior para inferencia cómoda.
-- GPU recomendadas: A100, H100 o L40S para producción; RTX 4090 (24 GB) puede servir en bf16 con contexto moderado.
-- Cuantización del base a 8 bits o 4 bits (GGUF, bitsandbytes) permite ejecución en GPUs consumer de 12-16 GB, aunque la cuantización del base puede alterar el comportamiento del adaptador.
-- Despliegue: transformers + peft (el snippet de la model card), vLLM con soporte LoRA, TGI; llama.cpp/Ollama solo si se fusiona el adaptador en el base y se convierte a GGUF.
+- VRAM estimada: no disponible de forma explícita; depende del modelo base Qwen/Qwen3.5-9B (9B parámetros) y de la cuantización elegida para el base. El adaptador LoRA en sí ocupa un tamaño de repositorio declarado de 0.0 GB (pesos delta mínimos).
+- GPU recomendadas: no disponible en la información proporcionada; para un base de 9B en bf16 se requiere aproximadamente VRAM suficiente para 9B parámetros más overhead de activaciones, sin cifra confirmada por el autor.
+- Cabe en GPU de consumo: no confirmado; depende del base y de la cuantización aplicada al base (el adaptador no impone requisitos propios significativos).
+- Opciones de despliegue: carga mediante `peft` + `transformers` (`PeftModel.from_pretrained` sobre `Qwen/Qwen3.5-9B` en bf16). No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Resultado evaluado | Licencia |
+| Modelo | Tipo | Base | Resultado overall (eval del autor) | Licencia | Estado |
 |---|---|---|---|---|---|
-| r37opc (este) | LoRA sobre Qwen3.5-9B | 9B base, rango 32 | no disponible | 0.8541 (RED) | apache-2.0 |
-| salad-frontier-r33-challenger-lora | LoRA sobre Qwen3.5-9B | 9B base | no disponible | 0.9271 | apache-2.0 |
-| salad-frontier-9b-champion-r20shrink25-lora | LoRA sobre Qwen3.5-9B | 9B base | no disponible | campeón retenido | apache-2.0 |
+| salad-frontier-r37opc-challenger-lora | LoRA r32 | Qwen/Qwen3.5-9B | 0.8541 | apache-2.0 | RED, no retenido |
+| salad-frontier-r33-challenger-lora | LoRA | Qwen/Qwen3.5-9B | 0.9271 | no disponible | Mejor challenger |
+| salad-frontier-r35 (off-policy) | LoRA | Qwen/Qwen3.5-9B | 0.8438 | no disponible | Superado |
+| salad-frontier-9b-champion-r20shrink25-lora | LoRA | Qwen/Qwen3.5-9B | no disponible (incumbent retenido) | no disponible | Incumbent |
 
-Las tres variantes comparten base y licencia; la diferencia está en el linaje de entrenamiento y en las métricas de las puertas internas. No se dispone de comparación con modelos externos de la misma categoría en la información proporcionada.
+La comparativa se limita a variantes de la misma escalera del autor; no se dispone de comparación con adaptadores LoRA externos ni con modelos completos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No supera la puerta global de su propia jerarquía (0.8541 frente a 0.9322); no debe presentarse como una mejora sobre el campeón.
-- La abstención es el eje limitante: 0.8333 frente a 0.95, con authority_poison en 0.75; riesgo de responder cuando debería abstenerse.
-- La discriminación de pares regresa a 0.625 frente a 0.80, lo que indica dificultad para distinguir respuestas correctas de incorrectas en pares.
-- El adaptador se inicializa desde r33; su comportamiento está condicionado por ese linaje y no equivale a un ajuste sobre el base limpio.
-- La evaluación v2 fue inválida por no aplicar las claves del adaptador; cualquier reutilización debe verificar la aplicación efectiva de los pesos LoRA antes de puntuar.
-- Idiomas soportados no declarados; no se garantiza comportamiento multilingüe más allá del base.
-- Riesgo de alucinación: no evaluado de forma general; solo se midió la trampa factual del conjunto interno.
-- Licencia apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-9B tiene su propia licencia que debe respetarse.
-- Los benchmarks estándar no están publicados; no hay evidencia de rendimiento fuera del conjunto de evaluación interno.
+- El adaptador no supera la puerta de calidad bloqueada (0.8541 frente a 0.9322) y el autor declara explícitamente que el incumbent se mantiene; no debe usarse como reemplazo del champion.
+- Regresión en discriminación pareada (0.625 frente a 0.80) y en abstención heldout (0.8333 frente a 0.95); la abstención es la restricción vinculante del frontier según el autor.
+- Fallo documentado en la familia `authority_poison` (0.75), lo que indica vulnerabilidad a respuestas ante fuentes de autoridad no fiables.
+- La evaluación v2 fue inválida por no aplicar las claves LoRA; solo la v3 es válida. Cualquier reutilización debe verificar el enlace del adaptador (64/64 claves, 32/32 `lora_B` no nulos) antes de puntuar.
+- Licencia apache-2.0 declarada en el adaptador; las condiciones del modelo base Qwen/Qwen3.5-9B deben respetarse por separado.
+- Sin datos de idiomas, contexto, cuantización ni benchmarks estándar; no apto para decisiones de producción sin evaluación propia.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; el ajuste se centra en abstención y trampas factuales, no en cobertura general.
+- Tamaño de repositorio declarado 0.0 GB y 51 descargas, 0 likes: señal de adopción muy limitada y ausencia de validación externa.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/SZLHOLDINGS/salad-frontier-r37opc-challenger-lora
+- Adaptador en Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-frontier-r37opc-challenger-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Campeón retenido: https://huggingface.co/SZLHOLDINGS/salad-frontier-9b-champion-r20shrink25-lora
-- Adaptador donante r33: https://huggingface.co/SZLHOLDINGS/salad-frontier-r33-challenger-lora
 - Archivo público de recibos: https://huggingface.co/datasets/SZLHOLDINGS/szl-frontier-receipts-holo
+- Incumbent retenido: https://huggingface.co/SZLHOLDINGS/salad-frontier-9b-champion-r20shrink25-lora
+- Donante r33: https://huggingface.co/SZLHOLDINGS/salad-frontier-r33-challenger-lora

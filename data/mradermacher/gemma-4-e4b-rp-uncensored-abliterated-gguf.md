@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF es una cuantizacion estatica en formato GGUF del modelo master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated, publicada por el usuario mradermacher. Se trata de un derivado orientado a roleplay (RP) y a conversacion sin censura, obtenido mediante la tecnica de "abliteration", que elimina o atenua los mecanismos de rechazo del modelo base. El repositorio contiene unicamente los pesos cuantizados, no el modelo original ni informacion sobre el proceso de entrenamiento.
+`mradermacher/Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF` es una coleccion de cuantizaciones GGUF estáticas del modelo `master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated`, un derivado de la familia Gemma 4 en su variante E4B (etiquetada como "omni" y multimodal, con soporte de visión y audio). El modelo base ha sido sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo y orientado a roleplay y escritura creativa sin censura, con etiquetas que mencionan "zero-refusal" y "dual-mode-uncensored".
 
-El modelo cuenta con 7.463.013.674 parametros totales segun los datos de safetensors, lo que lo situa en la franja de los 7-8 mil millones de parametros. A pesar de la nomenclatura "E4B" del nombre (que en la familia Gemma 3 designa variantes eficientes), el dato real de parametros corresponde a un modelo denso de ese orden. No se dispone de informacion sobre la longitud de contexto, los idiomas soportados ni la licencia.
+El trabajo de cuantización lo firma mradermacher, que distribuye 13 variantes GGUF (desde Q2_K hasta f16) más dos ficheros mmproj para el proyector multimodal, con licencia Apache 2.0. El repositorio acumula 3.657 descargas y un tamaño total de 76,4 GB, lo que indica un interés real en despliegues locales de bajo y medio perfil de hardware.
 
-La relevancia de esta ficha es limitada y practica: sirve para desarrolladores que quieran ejecutar localmente un modelo conversacional afinado para roleplay sin restricciones de contenido, utilizando las cuantizaciones ya preparadas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado el 12 de diciembre de 2026.
+La relevancia actual reside en que ofrece una alternativa multimodal (texto, visión y audio) ejecutable en GPU de consumo mediante llama.cpp u Ollama, con un peso de referencia de 7.463.013.674 parámetros totales según los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer denso, derivado de la familia Gemma) |
+| Arquitectura | no disponible (familia Gemma 4; el autor la etiqueta como "omni"/multimodal) |
 | Parametros totales | 7.463.013.674 |
-| Parametros activos | no aplica (no es MoE segun los datos disponibles) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en, zh (según la model card del autor base) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated. Por el nombre y el tamano (7.463 millones de parametros), cabe inferir que deriva de un modelo de la familia Gemma, pero no hay confirmacion en la informacion proporcionada. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado.
+No se han publicado detalles de arquitectura, número de tokens de entrenamiento ni composición del dataset en la información disponible. La model card del repositorio es la plantilla estándar de cuantización de mradermacher y no describe la arquitectura interna del modelo base.
 
-La unica innovacion tecnica documentada es el proceso de "abliteration" aplicado al modelo base, cuyo objetivo es reducir los comportamientos de rechazo. Esta ficha no puede verificar como se implemento dicho proceso ni que impacto tuvo sobre las capacidades generales del modelo. La model card del repositorio solo incluye metadatos de la herramienta de cuantizacion (quantize_version 2, output_tensor_quantised 1, convert_type hf) y la lista de cuantizaciones generadas.
+Lo que sí se documenta es el proceso de derivación: el modelo parte de `master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated`, que a su vez es un ajuste de Gemma 4 E4B con abliteration (eliminación de direcciones de rechazo en los pesos) y afinado para roleplay y escritura creativa. El autor base etiqueta el modelo como "omni", "multimodal", "vision", "audio" y "edge-ai", lo que sugiere una arquitectura pensada para dispositivos de borde con capacidad multimodal, pero no se aportan detalles técnicos verificables sobre el mecanismo de fusión de modalidades ni sobre el entrenamiento.
+
+Las cuantizaciones se generan con cuantización estática (quantize_version 2, output_tensor_quantised 1, convert_type hf) y se ofrecen también variantes con imatrix en el repositorio hermano `Gemma-4-E4B-RP-Uncensored-Abliterated-i1-GGUF`.
 
 ## Capacidades
 
-- Generacion de texto conversacional orientada a roleplay y dialogos multi-turno.
-- Comportamiento sin censura presumiblemente derivado del proceso de abliteration (no verificado de forma independiente).
-- No hay evidencia en la informacion disponible de soporte de tool calling o function calling.
-- No hay evidencia de soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No se documentan capacidades especiales como modo thinking, vision o audio.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere uso mediante APIs compatibles con el formato de Hugging Face.
+- Generación de texto conversacional orientado a roleplay y escritura creativa.
+- Multimodalidad declarada: visión y audio (etiquetas "vision", "audio", "omni"), con ficheros mmproj separados para el proyector.
+- Modo "uncensored" / "abeliterated": el autor declara ausencia de rechazos ("zero-refusal") y un modo dual de censura.
+- Soporte multilingüe limitado a inglés y chino según la model card.
+- Compatibilidad con SillyTavern (etiqueta explícita) para front-ends de roleplay.
+- Orientado a edge-AI: cuantizaciones ligeras pensadas para hardware modesto.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Roleplay local sin conexion: el modelo puede ejecutarse en un equipo de sobremesa con llama.cpp u Ollama gracias a sus cuantizaciones Q4_K_M y Q5_K_M, pensadas para GPUs de consumo. Es adecuado para sesiones de rol conversacional donde se busca un tono sin restricciones.
-- Prototipado de personajes conversacionales: util para desarrolladores que disenan chatbots de ficcion interactiva y necesitan un modelo que mantenga la coherencia de personaje sin rechazos tematicos.
-- Investigacion sobre alineacion y abliteration: sirve como material de estudio para comparar el comportamiento de un modelo base frente a su version ablacionada, evaluando la perdida de capacidades y los sesgos introducidos.
-- Generacion de narrativa creativa para adultos: el fine-tuning orientado a RP permite producir dialogos y escenas de ficcion con menos filtros, aunque la calidad y la coherencia a contextos largos no estan documentadas.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q3_K_S y Q2_K permiten ejecutar el modelo en GPUs con 4-6 GB de VRAM, util para pruebas rapidas en portatiles.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que permite medir el impacto de la compresion en la calidad de las respuestas para un mismo modelo base.
+- Roleplay conversacional local con SillyTavern: el modelo está etiquetado específicamente para este front-end y su variante "uncensored" evita rechazos en narrativas de ficción, por lo que encaja en sesiones multi-turno de personajes sin filtros comerciales.
+- Escritura creativa sin restricciones: generación de relatos, diálogos y guiones donde los modelos alineados suelen declinar temas sensibles; la abliteration permite continuar la narrativa sin bloqueos.
+- Despliegue en equipos de consumo: las cuantizaciones Q4_K_S/Q4_K_M (5,3–5,4 GB) permiten ejecutar el modelo en GPU de 8 GB o en CPU con llama.cpp, útil para prototipos de asistentes personales.
+- Procesamiento multimodal en el borde: con los ficheros mmproj Q8_0 (0,7 GB) o f16 (1,1 GB) se puede añadir entrada de imagen y audio a un pipeline local, por ejemplo para descripción de imágenes o transcripción asistida.
+- Experimentación en investigación sobre alineación y abliteration: el modelo sirve como caso de estudio reproducible de cómo la eliminación de direcciones de rechazo afecta al comportamiento conversacional, comparándolo con el Gemma 4 E4B original.
+- Generación de contenido en inglés y chino: útil para proyectos bilingües de ficción o chat donde se requiera cambiar entre ambos idiomas sin modelos separados.
+- Chat de personaje en aplicaciones móviles o embebidas: el tamaño reducido de las cuantizaciones Q2_K/Q3_K (4,5–4,9 GB) permite integrarlo en dispositivos con poca memoria, aunque con pérdida de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el numero de parametros y la cuantizacion):
-  - x-f16: en torno a 15 GB.
-  - Q8_0: en torno a 8 GB.
-  - Q6_K: en torno a 6,5 GB.
-  - Q5_K_M / Q5_K_S: en torno a 5,5 GB.
-  - Q4_K_M / Q4_K_S: en torno a 4,5-5 GB.
-  - Q3_K_L / Q3_K_M / Q3_K_S: en torno a 3,5-4 GB.
-  - Q2_K: en torno a 2,8-3 GB.
-  - IQ4_XS: en torno a 4 GB.
-- GPU recomendadas: RTX 4090, RTX 4080, RTX 3090 o superiores para las cuantizaciones de mayor precision; RTX 3060 (12 GB) o RTX 4060 Ti (16 GB) para Q5-Q8; GPUs con 6-8 GB para Q3-Q4. A100 y H100 son sobredimensionadas para este tamano, salvo para servir muchas peticiones concurrentes.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas para Q4 en adelante; las cuantizaciones Q2 y Q3 caben en 4-6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag endpoints_compatible sugiere integracion con endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles. Dependen en gran medida de la cuantizacion, del hardware y del backend elegido.
+- VRAM estimada para inferencia (según cuantización): Q2_K ~4,5 GB; Q3_K_S ~4,7 GB; Q3_K_M ~4,9 GB; Q3_K_L ~5,1 GB; IQ4_XS ~5,2 GB; Q4_K_S ~5,3 GB; Q4_K_M ~5,4 GB; Q5_K_S ~5,7 GB; Q5_K_M ~5,8 GB; Q6_K ~6,3 GB; Q8_0 ~8,1 GB; f16 ~15,0 GB. Añadir 0,7–1,1 GB si se usa el proyector multimodal (mmproj).
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, las cuantizaciones Q4 caben en GPU de 8 GB (RTX 3060/4060, RTX 2070), Q8_0 en GPU de 12 GB o más (RTX 3060 12 GB, RTX 4070), y f16 en GPU de 16–24 GB (RTX 4080/4090, A100/H100 si se busca alto throughput).
+- Cabe en GPU de consumo: sí, en todas las cuantizaciones hasta Q8_0 con 8–12 GB de VRAM; f16 requiere 16 GB o más.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base en transformers se puede servir con vLLM o TGI si se dispone de los pesos originales.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF (este) | 7.463 M | no disponible | GGUF | no disponible | Roleplay sin censura, 12 cuantizaciones |
-| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | 30B (MoE, 3B activos) | no disponible | GGUF | no disponible | Abliterated, mayor tamano y coste |
-| Modelo base master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated | no disponible | no disponible | safetensors (presumiblemente) | no disponible | Version sin cuantizar del que deriva esta ficha |
+| Gemma-4-E4B-RP-Uncensored-Abliterated (GGUF, este repo) | 7,46 B | no disponible | visión y audio (declarado) | Apache 2.0 | Hugging Face (GGUF) |
+| Gemma 4 E4B original | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Gemma-4-E4B-RP-Uncensored-Abliterated (base, transformers) | 7,46 B | no disponible | visión y audio (declarado) | Apache 2.0 | Hugging Face |
+| Gemma-4-E4B-RP-Uncensored-Abliterated-i1-GGUF (imatrix) | 7,46 B | no disponible | visión y audio (declarado) | Apache 2.0 | Hugging Face |
 
-La comparativa con alternativas de la misma categoria (modelos de roleplay sin censura de 7-8B) no puede completarse con rigor porque no se dispone de datos de rendimiento ni de licencia de este modelo. Se recomienda contrastar con otras cuantizaciones de la misma familia publicadas por mradermacher.
+No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer una comparativa de rendimiento con alternativas de la misma categoría. Las alternativas más directas son las otras variantes del mismo modelo base (transformers e imatrix GGUF) distribuidas por el mismo autor.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de informacion sobre la licencia: no se puede confirmar si el uso comercial esta permitido. Verificar la licencia del modelo base antes de cualquier despliegue en produccion.
-- El proceso de abliteration puede degradar capacidades generales (razonamiento, matematicas, codigo) y aumentar la probabilidad de respuestas incoherentes o toxicas.
-- Riesgo elevado de alucinacion, comun en modelos de 7-8B afinados para roleplay y sin datos de evaluacion publicados.
-- No se documentan sesgos conocidos, pero la ausencia de filtros de seguridad implica que el modelo puede reproducir contenido sesgado, ofensivo o inapropiado.
-- Longitud de contexto e idiomas no disponibles: no se puede garantizar un buen rendimiento en castellano ni en conversaciones de muchos turnos.
-- Repositorio sin descargas ni validacion de la comunidad (0 descargas, 0 likes en la fecha de consulta), lo que reduce la confianza en la calidad de las cuantizaciones.
-- El tag "uncensored" no garantiza un comportamiento seguro: en produccion conviene anadir capas de moderacion externas.
-- Las cuantizaciones de baja precision (Q2_K, Q3) pueden introducir perdida notable de calidad en un modelo de este tamano.
+- El modelo ha sido sometido a abliteration y se comercializa como "uncensored" y "zero-refusal": es esperable que genere contenido sensible, ofensivo o potencialmente dañino sin filtros, lo que supone un riesgo relevante en producción y en aplicaciones orientadas al público.
+- La eliminación de mecanismos de rechazo puede degradar la calidad en tareas de razonamiento, seguridad y seguimiento de instrucciones; no hay benchmarks que cuantifiquen ese impacto.
+- Riesgo de alucinación no evaluado: no se han publicado métricas de fidelidad ni de tasas de alucinación.
+- Idiomas limitados a inglés y chino según la model card; el rendimiento en castellano no está documentado.
+- Longitud de contexto no disponible, lo que impide planificar aplicaciones de contexto largo.
+- Las cuantizaciones Q2_K y Q3_K tienen pérdida de calidad notable (el propio autor marca Q3_K_M como "lower quality"); para producción se recomienda Q4_K_M o superior.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es un derivado de Gemma 4 y las obligaciones de la licencia original de Gemma podrían aplicar; conviene verificar los términos del modelo base antes de un despliegue comercial.
+- El repositorio no incluye pipeline declarado ni idiomas en los metadatos del Hub, lo que dificulta la integración automática en algunos ecosistemas.
+- El tamaño total del repo (76,4 GB) obliga a descargar solo el fichero GGUF deseado, no el repositorio completo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF
 - Modelo base: https://huggingface.co/master-is-six/Gemma-4-E4B-RP-Uncensored-Abliterated
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio de peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- Perfil del autor en GitHub: https://github.com/mradermacher
-- Ejemplo de otra cuantizacion del autor: https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF
+- Variante imatrix: https://huggingface.co/mradermacher/Gemma-4-E4B-RP-Uncensored-Abliterated-i1-GGUF
+- Página de descarga del autor: https://hf.tst.eu/model#Gemma-4-E4B-RP-Uncensored-Abliterated-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización del autor: https://huggingface.co/mradermacher/model_requests
+- Gráfica de comparación de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor: https://www.nethype.de/

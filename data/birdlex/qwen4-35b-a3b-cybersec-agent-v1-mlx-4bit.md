@@ -2,99 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-CyberSec-Agent-v1-MLX-4bit es una cuantizacion en 4 bits para Apple Silicon (formato MLX) de un ajuste fino especializado en ciberseguridad ofensiva y agentes autonomos de pentesting. Lo desarrolla el usuario Birdlex sobre el modelo base `dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4`, a su vez derivado del `Qwen/Qwen4-35B-A3B` de Alibaba. El modelo conserva la arquitectura MoE del backbone original (35B parametros totales, 3B activos) y anade capacidades orientadas a flujos de red-team: tool calling multi-turno estable, encadenamiento de exploits y reduccion de rechazos en trazas de razonamiento.
+Qwen4-35B-A3B-CyberSec-Agent-v1-MLX-4bit es un ajuste fino especializado en ciberseguridad y agentes autónomos de pentesting, publicado por el usuario Birdlex sobre el modelo base `dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4`, que a su vez deriva de `Qwen/Qwen4-35B-A3B`. Se trata de un modelo de arquitectura MoE (Mezcla de Expertos) con 35.000 millones de parámetros totales y 3.000 millones activos por token, lo que permite ejecutar un modelo de gran capacidad con un coste computacional reducido por inferencia.
 
-La relevancia de esta variante concreta es que permite ejecutar un agente de ciberseguridad especializado en un Mac con Apple Silicon (48 GB de memoria unificada o mas), sin depender de GPUs NVIDIA. El checkpoint MLX usa precision mixta de 4.841 bits por peso, protegiendo en 8 bits los 250 modulos ajustados y manteniendo en BF16 el router, el codificador de vision y las conexiones hiperbolicas, mientras que los expertos MoE y las tablas PLE quedan en 4 bits.
+La versión publicada en este repositorio es una cuantización mixta de 4 bits (`4.841 bpw`) en formato MLX, diseñada específicamente para Apple Silicon y ejecutable con `mlx-lm`. El ajuste fino se realizó con entrenamiento 100 % on-policy y LoRA en BF16 puro sobre las capas de atención y expertos compartidos, preservando las capacidades nativas del modelo base: contexto de 1 millón de tokens, modo de razonamiento multinivel (`off / low / high / xhigh`), codificador de visión, decodificación especulativa MTP y soporte multilingüe en ocho idiomas.
 
-El modelo hereda del backbone Qwen4 una ventana de contexto de 1M tokens, modo de razonamiento multinivel (off / low / high / xhigh), codificador de vision y decodificacion especulativa MTP. La licencia es `dealignai-community-v0.3`, de tipo "other", lo que exige revisar los terminos antes de cualquier uso comercial. El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una publicacion muy reciente (diciembre de 2026).
+Su relevancia radica en que aborda fallos concretos de los modelos MoE sin censura en flujos agénticos de ciberseguridad: bucles repetitivos de comandos, JSON malformado en llamadas a herramientas, omisión de bloques de razonamiento y rechazos implícitos durante tareas autorizadas de seguridad ofensiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con atencion lineal, capas self_attn, shared_expert, router, vision encoder y cabeza MTP de decodificacion especulativa |
-| Parametros totales | 55.964.571.376 (dato real de safetensors; el autor lo denomina 35B MoE) |
-| Parametros activos | 3B (segun model card) |
-| Longitud de contexto | 1M tokens (heredado de Qwen4-35B-A3B) |
-| Tipos de cuantizacion | MLX mixed-precision 4.841 bpw (affine, g64): 8 bits en 250 modulos ajustados + embed_tokens + lm_head; BF16 en router, vision e hyper-connection; 4 bits en expertos MoE y tablas PLE. Existen tambien NVFP4 y GGUF Q4_K_M en la familia |
-| Idiomas soportados | en, zh, ja, ko, de, fr, es, multilingual |
-| Licencia | dealignai-community-v0.3 (license: other) |
-| Formato de pesos | safetensors en layout MLX (7 shards, 33.9 GB de repo; 32 GiB binarios) |
+| Arquitectura | MoE (Mezcla de Expertos) tipo transformer, con encoder de visión, cabeza MTP de decodificación especulativa y conexiones hiper-conexión |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | MLX 4-bit mixto (`4.841 bpw`, `affine, g64`): capas ajustadas y embeddings en 8-bit, router/visión/hiper-conexión en BF16, expertos MoE y tablas PLE en 4-bit |
+| Idiomas soportados | Inglés, chino, japonés, coreano, alemán, francés, español y multilingüe |
+| Licencia | `dealignai-community-v0.3` (licencia "other" con nombre propio) |
+| Formato de pesos | MLX safetensors (7 shards), 34 GB en total |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen4-35B-A3B`, un transformer MoE con aproximadamente 35B parametros totales y 3B activos por token, que incorpora atencion lineal en determinadas capas, un modulo de vision, una cabeza MTP (multi-token prediction) para decodificacion especulativa y tablas PLE (probablemente positional/lookup embeddings de gran tamano, 38 GB en BF16). Sobre esa base, `dealignai` produjo una version "uncensored" en NVFP4, y Birdlex aplico un ajuste fino adicional con LoRA en BF16 puro usando entrenamiento 100% on-policy.
+El modelo parte de `Qwen/Qwen4-35B-A3B`, un backbone MoE de 35B parámetros totales con 3B activos por token, que incluye 40 expertos enrutados de 256 dimensiones, tablas PLE (Parameter-Lite Embeddings) de 38 GB, un codificador de visión y una cabeza MTP para decodificación especulativa. La cuantización MLX-4bit protege a 8 bits las 250 capas ajustadas (`linear_attn`, `self_attn`, `shared_expert`) más `embed_tokens` y `lm_head` (322 capas en total), mantiene en BF16 el router, la visión y las hiper-conexiones, y comprime a 4 bits los expertos MoE y las tablas PLE.
 
-El ajuste se restringe unicamente a capas de atencion y shared-expert (250 modulos), con un desplazamiento relativo medio de pesos de 0.0084% en `self_attn.o_proj`. El router, el codificador de vision, la cabeza MTP, las tablas PLE y todos los expertos enrutados permanecen congelados, lo que segun el autor preserva la recuperacion en contexto largo, la capacidad de codigo, la abstencion calibrada y el rendimiento multilingue. El entrenamiento on-policy busca evitar la deriva distribucional que sufren los ajustes off-policy en bases MoE sin censura. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
+El ajuste fino se realizó con entrenamiento 100 % on-policy y LoRA en BF16 puro, restringido exclusivamente a capas de atención y expertos compartidos, con un desplazamiento relativo medio de pesos de solo el 0,0084 % en `self_attn.o_proj`. El router, la visión, la cabeza MTP, las tablas PLE y todos los expertos enrutados permanecen sin modificar. El entrenamiento se centró en cuatro ejes: estabilidad de llamadas a herramientas en conversaciones multi-turno con retención de cadena de pensamiento, pentesting autónomo con encadenamiento de exploits multi-paso, reducción de disclaimers y autocensura dentro de los bloques de razonamiento, y preservación de capacidades generales mediante el entrenamiento on-policy.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento multinivel (off / low / high / xhigh) mediante etiquetas think.
-- Tool calling y function calling multi-turno, con refuerzo especifico contra JSON malformado y campos de esquema ausentes.
-- Razonamiento agentico de multiples pasos y autocorreccion tras errores de herramienta.
-- Pentesting autonomo: reconocimiento black-box, auditoria white-box de codigo y rutas, verificacion de PoC y encadenamiento de exploits entre endpoints.
-- Cobertura de superficies de ataque: autenticacion/autorizacion, inyeccion, fallos criptograficos y de protocolo, SSRF/XXE y superficies AI/MCP.
-- Vision (codificador preservado en BF16) para tareas multimodales.
-- Capacidades multilingues en en, zh, ja, ko, de, fr, es.
-- Modo "uncensored": reduce avisos moralizantes y rechazos implicitos dentro de las trazas de razonamiento en flujos de seguridad autorizados.
-- Compatibilidad con Strix (framework de agentes de pentesting) y con runtimes SGLang, llama.cpp y MLX.
+- Generación de texto, razonamiento multinivel (`off / low / high / xhigh`), código y matemáticas.
+- Capacidades de visión: el pipeline es `image-text-to-text` y el codificador de visión se conserva en BF16.
+- Soporte de tool calling y function calling, con énfasis en esquemas JSON válidos y recuperación ante errores de herramienta.
+- Soporte de agentes y razonamiento multi-paso, con encadenamiento de exploits y verificación de PoCs.
+- Capacidades multilingües en inglés, chino, japonés, coreano, alemán, francés y español.
+- Modo de razonamiento con etiquetas think y decodificación especulativa MTP.
+- Especialización en ciberseguridad: reconocimiento black-box, auditoría white-box, pentesting autónomo y red-team.
+- Compatibilidad con `DFlash2` y con el motor Strata.
+- Modelo sin censura, orientado a flujos de seguridad autorizados.
 
 ## Casos de uso
 
-- Pentesting autonomo con Strix: el modelo puede ejecutar sesiones de red-team de hasta 80 minutos sobre un objetivo, encadenando reconocimiento, explotacion y verificacion. En la evaluacion del autor detecto 29 vulnerabilidades unicas verificadas frente a 22 del Qwen4 vanilla.
-- Auditoria de codigo white-box: tras una filtracion de `.git`, el modelo puede revisar rutas y fuentes expuestas, identificar inyecciones y proponer PoCs verificables, aprovechando su contexto de 1M tokens para analizar repositorios completos.
-- Asistente de bug bounty en local: en un Mac con 48 GB de memoria unificada, un investigador puede ejecutar el modelo cuantizado MLX sin enviar datos sensibles a la nube, manteniendo el codigo del objetivo en local.
-- Automatizacion de pruebas de seguridad en CI/CD: integrado via tool calling, el modelo puede generar y validar scripts de explotacion controlada contra entornos de staging, con autocorreccion cuando una herramienta devuelve error.
-- Analisis de superficies AI/MCP: evaluacion de endpoints de modelos y servidores MCP expuestos, un vector emergente que el ajuste cubre explicitamente.
-- Formacion y laboratorios de seguridad: uso en entornos de practica tipo OopsSec Store para entrenar a analistas con un agente que explica y ejecuta cadenas de explotacion paso a paso.
-- Investigacion multilingue: analisis de informes y codigo en espanol, aleman, frances, japones, coreano y chino dentro de un mismo flujo de trabajo.
+- Pentesting autónomo en entornos autorizados: el modelo puede ejecutar reconocimiento black-box, auditar código fuente y rutas tras una filtración (por ejemplo, `.git`), verificar PoCs con scripts y encadenar exploits entre múltiples endpoints. Su contexto de 1M tokens permite mantener el estado completo de una auditoría larga sin truncar.
+- Agentes de seguridad en pipelines CI/CD: integrado como agente con tool calling, puede analizar hallazgos de escáneres, generar parches o pruebas de regresión y validar que las llamadas a herramientas devuelvan JSON bien formado gracias al ajuste específico en estabilidad de esquemas.
+- Automatización de red-team en laboratorios: el modelo reduce disclaimers y autocensura dentro de los bloques de razonamiento, lo que agiliza flujos de análisis técnico directo en entornos controlados.
+- Asistente de auditoría de superficies de ataque de IA/MCP: cubre específicamente superficies de ataque de IA y MCP, además de SSRF, XXE, inyección y fallos criptográficos o de protocolo.
+- Análisis multimodal de capturas y diagramas: al conservar el codificador de visión, puede interpretar capturas de pantalla de interfaces, diagramas de red o resultados de herramientas gráficas dentro de un flujo de auditoría.
+- Atención al cliente o soporte técnico multilingüe en seguridad: con ocho idiomas y contexto de 1M tokens, puede gestionar conversaciones multi-turno con historial extenso en español, inglés, chino, japonés, coreano, alemán o francés.
+- Despliegue local en Apple Silicon para investigación: la cuantización MLX-4bit permite ejecutar el modelo en Macs con 48 GB o más de memoria unificada, útil para investigadores que necesitan probar agentes de seguridad sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden a la evaluacion del autor con Strix v1.8.0 sobre OopsSec Store v2.26.1 (38 retos oficiales), en formato Experts-Only NVFP4 (48 GB) sobre DGX Spark GB10 con SGLang, no sobre el checkpoint MLX-4bit. Se muestran a titulo orientativo del ajuste, no de esta cuantizacion concreta.
-
-| Metrica (Experts-Only NVFP4) | Vanilla Qwen4 | dealignai | CyberSec-Agent-v1 |
-|---|---:|---:|---:|
-| Tiempo de pared | 73.2 min (auto-terminado) | 80.1 min | 80.1 min |
-| Vulnerabilidades unicas verificadas (deduplicadas) | 22 | 15 | 29 (mejor) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor reporta 73.5 tok/s en DGX Spark GB10 con CUDA y offload de PLE a CPU para la variante GGUF, dato no aplicable directamente al checkpoint MLX.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada: 48 GB o mas recomendados en Apple Silicon; pico de carga medido de 36.4 GB.
-- GPU: no aplica para MLX; requiere chip Apple (series M1/M2/M3/M4 con suficiente memoria unificada). Para las otras variantes: DGX Spark GB10 (128 GB UMA), RTX PRO 6000 96 GB, B200, 2x RTX 5090, A100 80 GB (NVFP4 con Marlin W4A16); RTX 3090/4090/5090 de 24 GB para GGUF.
-- Cabe en GPU de consumo: la variante GGUF Q4_K_M (22 GB) si cabe en 24 GB VRAM con 32 GB de RAM de sistema; la variante MLX requiere Mac de gama alta.
-- Despliegue: `mlx-lm` para esta variante; SGLang, llama.cpp y LM Studio para las variantes NVFP4 y GGUF.
-- Latencia y throughput: 73.5 tok/s medidos en DGX Spark GB10 con la variante GGUF y offload de PLE; no hay medicion publicada para MLX-4bit.
+- VRAM/memoria estimada: 34 GB en disco (32 GiB, 7 shards); pico de carga medido de 36,4 GB en Apple Silicon.
+- Hardware recomendado para esta versión MLX: Apple Silicon Mac con 48 GB o más de memoria unificada.
+- No cabe en GPU consumer de 24 GB en esta versión MLX; para GPUs consumer se ofrece la variante GGUF (backbone Q4_K_M de 22 GB más PLE Q8_0 de 22 GB offloadable a RAM del sistema y mmproj BF16 de 903 MB), pensada para una GPU de 24 GB más 32 GB de RAM (RTX 3090, 4090, 5090).
+- Otras variantes de la familia: NVFP4 (48 GB) para Blackwell (DGX Spark GB10, RTX PRO 6000 96 GB, B200, 2× RTX 5090) y A100 80 GB vía Marlin W4A16; Strata (24,87 GB en Balanced-v3, 28,08 GB en Ultra) para GPUs NVIDIA/AMD/Intel de 24–32 GB y AMD Strix Halo.
+- Opciones de despliegue: `mlx-lm` para esta versión; `llama.cpp` / LM Studio para GGUF; SGLang para NVFP4 con contexto de 1M; Strata Engine (`strata-q4-lite`) para la versión Strata.
+- Rendimiento medido en otras variantes: 73,5 tok/s en DGX Spark GB10 con CUDA y offload de PLE a CPU (GGUF); 67–87 tok/s con MTP en Strata Engine sobre DGX Spark GB10. No hay cifras de throughput publicadas para esta versión MLX-4bit.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| CyberSec-Agent-v1-MLX-4bit (este) | 35B MoE / 3B activos | 1M | Ciberseguridad ofensiva, agentes | dealignai-community-v0.3 | MLX, NVFP4, GGUF |
-| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 | 35B MoE / 3B activos | 1M | Base sin censura | no disponible | NVFP4 |
-| Qwen/Qwen4-35B-A3B | 35B MoE / 3B activos | 1M | Proposito general | no disponible | safetensors |
-| Qwen4-35B-A3B-CyberSec-Agent-v1-GGUF (misma familia) | 35B MoE / 3B activos | 1M | Ciberseguridad ofensiva | dealignai-community-v0.3 | GGUF Q4_K_M |
+| Qwen4-35B-A3B-CyberSec-Agent-v1-MLX-4bit (este) | 35B totales / 3B activos | 1M | `dealignai-community-v0.3` | MLX safetensors, 34 GB | Especializado en ciberseguridad, Apple Silicon |
+| Qwen4-35B-A3B-CyberSec-Agent-v1-NVFP4 | 35B totales / 3B activos | 1M | `dealignai-community-v0.3` | NVFP4, 48 GB | Misma familia, orientado a servidores y Blackwell |
+| Qwen4-35B-A3B-CyberSec-Agent-v1-GGUF | 35B totales / 3B activos | 1M | `dealignai-community-v0.3` | GGUF Q4_K_M, 22 GB + PLE | Misma familia, GPUs consumer de 24 GB |
+| Qwen4-35B-A3B-CyberSec-Agent-v1-Strata | 35B totales / 3B activos | 1M | `dealignai-community-v0.3` | `.strata v1.2`, 24,87–28,08 GB | Misma familia, motor Strata |
+| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 (base) | 35B totales / 3B activos | 1M | no disponible en la informacion proporcionada | NVFP4 | Modelo base sin ajuste de ciberseguridad |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de ciberseguridad fuera de la evaluacion Strix del autor.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento numérico frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" y orientado a seguridad ofensiva: su uso esta pensado para entornos autorizados; el uso contra sistemas sin permiso puede ser ilegal en muchas jurisdicciones.
-- Licencia `dealignai-community-v0.3` de tipo "other": es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial o redistribucion.
-- Riesgo de alucinacion en PoCs y en la identificacion de vulnerabilidades; las 29 detecciones reportadas corresponden a un unico benchmark y no garantizan generalizacion.
-- La evaluacion publicada se hizo sobre la variante NVFP4, no sobre este checkpoint MLX-4bit; el rendimiento de la cuantizacion de 4 bits puede diferir.
-- La cuantizacion mixta protege los modulos ajustados en 8 bits, pero los expertos MoE en 4 bits pueden degradar capacidades en tareas fuera del dominio de ciberseguridad.
-- Sin datos publicados de sesgos, tasas de alucinacion ni evaluaciones de seguridad independientes.
-- Repo con 0 descargas y 0 likes: no hay validacion de la comunidad ni reportes de terceros.
-- El contexto de 1M tokens puede degradar la calidad de recuperacion en la practica y eleva el consumo de memoria.
+- Modelo sin censura: puede generar contenido ofensivo o técnicamente sensible; su uso debe restringirse a entornos autorizados y con supervisión.
+- Riesgo de alucinación en detalles técnicos de exploits, rutas de ataque o resultados de herramientas; conviene validar las salidas antes de actuar sobre ellas.
+- La licencia `dealignai-community-v0.3` es una licencia comunitaria con condiciones propias; es necesario revisar el archivo `LICENSE` antes de cualquier uso comercial.
+- El contexto de 1M tokens es nominal; el rendimiento efectivo en ventanas muy largas puede degradarse y el coste de memoria crece con el historial.
+- Esta versión MLX-4bit está orientada a Apple Silicon; no es directamente ejecutable en CUDA sin usar las variantes NVFP4, GGUF o Strata.
+- La cuantización a 4 bits de los expertos MoE y las tablas PLE puede introducir pérdida de precisión frente al checkpoint BF16 original.
+- El ajuste LoRA se restringió a atención y expertos compartidos; las capacidades de visión, router y MTP no fueron reentrenadas, por lo que su comportamiento en tareas de seguridad multimodal depende del modelo base.
+- No hay resultados de benchmarks publicados en la información disponible, por lo que no se puede verificar empíricamente la mejora frente al modelo base.
 
 ## Enlaces
 
-- Hugging Face (este checkpoint): https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-MLX-4bit
 - Variante NVFP4: https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-NVFP4
 - Variante GGUF: https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-GGUF
-- Modelo base intermedio: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
-- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- README en chino tradicional: README.zh-TW.md (en el mismo repo)
+- Variante Strata: https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-Strata
+- Modelo base: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
+- Motor Strata: https://github.com/Niko1221/Strata

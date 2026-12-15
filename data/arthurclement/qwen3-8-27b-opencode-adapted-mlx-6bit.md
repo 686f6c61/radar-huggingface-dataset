@@ -2,68 +2,62 @@
 
 ## Resumen
 
-Qwen3.8-27B-opencode-adapted-mlx-6bit es un empaquetado para Apple Silicon del modelo Qwen/Qwen3.8-27B, al que se le ha fusionado un adaptador LoRA entrenado por harness-hub mediante aprendizaje por refuerzo (GRPO) dentro del arnés de agente OpenCode. El resultado es un modelo denso de 27.356.728.560 parámetros (arquitectura híbrida Gated DeltaNet / atención, con torre de visión) orientado a tareas de codificación agéntica: éxito de tarea más alto, menos llamadas a herramientas y respuestas más cortas. El autor de este repositorio, arthurclement, se limita a recomponer el trabajo de harness-hub en formato MLX cuantizado a 6 bits para ejecución local en Mac.
+Qwen3.8-27B-opencode-adapted-mlx-6bit es una conversión a MLX de un modelo Qwen3.8-27B de 27B parámetros (denso, con arquitectura híbrida Gated DeltaNet / attention) al que se ha fusionado un adaptador LoRA entrenado por harness-hub con refuerzo (GRPO) dentro del harness de agente OpenCode. El resultado es un modelo orientado a tareas de codificación agéntica, con soporte de tool calling y visión, empaquetado en formato MLX affine de 6 bits para ejecución en Apple Silicon.
 
-La relevancia del modelo está en dos frentes. Por un lado, demuestra el patrón de "harness adapters": ajustar un modelo base con RL dentro del entorno de agente real que se va a usar, en lugar de optimizar benchmarks sintéticos. Por otro, el empaquetado MLX 6-bit (afín, grupo de 64) reduce el peso en disco a unos 21 GB y el consumo de memoria a unos 25,7 GB en carga, con decodificación especulativa mediante cabeza MTP y un drafter DFlash2 del catálogo Kapitsa, lo que permite alcanzar 60-100 tok/s en sesiones reales de OpenCode sobre un MacBook Pro M5 Max.
+El repositorio lo publica el usuario arthurclement y no entrena nada nuevo: fusiona el adaptador en los pesos base y cuantiza con `mlx_vlm.convert`, conservando la torre de visión del modelo original. La relevancia actual radica en que permite ejecutar localmente en un Mac un agente de programación con 256K tokens de contexto y decodificación especulativa (MTP + DFlash2 vía Kapitsa), con un rendimiento medido de unos 91 tok/s en un MacBook Pro M5 Max.
 
-El modelo mantiene la ventana de contexto de 256K tokens del base y conserva la torre de visión sin cambios, aunque el adaptador se evaluó solo en texto. La licencia es Apache-2.0. Es importante señalar que este repositorio no ha sido reevaluado por el autor en los benchmarks originales: la fusión del LoRA y la cuantización a 6 bits pueden alterar los resultados reportados por harness-hub.
+El adaptador original reporta una mejora de 35,3% a 51,0% en SWE-bench Pro (51 tareas difíciles) frente al modelo base, aunque el autor de esta conversión advierte explícitamente de que no ha re-evaluado el modelo tras la fusión y la cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido Gated DeltaNet / atención, con torre de visión (qwen3_5) |
-| Parametros totales | 27.356.728.560 (27B densos) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer híbrido Gated DeltaNet / attention, denso, con torre de visión |
+| Parametros totales | 27B (según model card; recuento no verificado) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | MLX afín 6 bits, group size 64 |
+| Tipos de cuantizacion | MLX affine 6-bit, group size 64 |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), con `mtp.safetensors` y `mtplx_runtime.json` para decodificación especulativa en Kapitsa |
-| Modelo base | Qwen/Qwen3.8-27B |
-| Adaptador | harness-hub/Qwen3.8-27B-opencode-adapted (LoRA r=32, alpha=64, todas las proyecciones lineales del LM) |
-| Tamano en disco | ~21 GB (repo total 44,9 GB) |
-| Memoria en carga | ~25,7 GB (Kapitsa), +~0,9 GB tras la primera imagen |
-| Tensores | 2.180 (333 en la torre de visión) |
-| Libreria | mlx / mlx-vlm |
-| Pipeline | image-text-to-text |
+| Formato de pesos | safetensors (MLX), más `mtp.safetensors` y `mtplx_runtime.json` para Kapitsa |
+
+Datos adicionales de despliegue: tamaño en disco de ~21 GB, memoria cargado de ~25,7 GB en Kapitsa (más ~0,9 GB tras enviar la primera imagen). El repo ocupa 44,9 GB en total.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B, un transformer denso de 27B parámetros con una arquitectura híbrida que combina capas Gated DeltaNet con capas de atención clásica, e incorpora una torre de visión para entrada image-text-to-text. Sobre los pesos BF16 se fusionó un LoRA (r=32, alpha=64, aplicado a todas las proyecciones lineales del modelo de lenguaje) mediante la fórmula W' = W + (alpha/r)·B·A, calculada en float32 y por shards con MLX. La torre de visión y el resto de pesos se copiaron sin cambios desde el modelo base.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida que combina capas Gated DeltaNet con capas de attention clásica, e incluye una torre de visión que se conserva intacta en esta conversión. Sobre los pesos BF16 del base se fusionó un LoRA de rango 32 y alpha 64 aplicado a todas las proyecciones lineales del modelo de lenguaje, calculado en float32 y por shards con MLX (`W' = W + (alpha / r) · B·A`). Posteriormente se cuantizó con `mlx_vlm.convert -q --q-bits 6 --q-group-size 64` en modo affine, lo que mantiene la torre de visión (a diferencia de `mlx_lm.convert`, que produciría un modelo solo de texto).
 
-El adaptador fue entrenado por harness-hub con aprendizaje por refuerzo GRPO dentro del arnés de agente OpenCode, con el objetivo explícito de mejorar la tasa de éxito en tareas de codificación agéntica, reducir el número de llamadas a herramientas y acortar las respuestas. El adaptador se entrenó y evaluó con el modo de razonamiento desactivado (`enable_thinking: false`), condición que debe replicarse en producción. Tras la fusión, el autor cuantizó con `mlx_vlm.convert -q --q-bits 6 --q-group-size 64` (afín), manteniendo la torre de visión, y añadió la cabeza MTP y el runtime `mtplx_runtime.json` procedentes del catálogo Kapitsa del Qwen3.8-27B 6-bit para habilitar decodificación especulativa. La cabeza MTP no fue reentrenada con el adaptador.
+El adaptador fue entrenado por harness-hub con aprendizaje por refuerzo (GRPO) dentro del harness OpenCode, con el objetivo de mejorar la tasa de éxito en tareas, reducir el número de llamadas a herramientas y acortar las respuestas. El proceso de conversión descarta la cabeza MTP original; para decodificación especulativa con Kapitsa se copiaron `mtp.safetensors` y `mtplx_runtime.json` del catálogo Qwen3.8-27B 6-bit de Kapitsa. Esa cabeza MTP no fue reentrenada con el adaptador. Se verificó que el layout de pesos coincide con el del catálogo de Kapitsa (2.180 tensores, 333 en la torre de visión) y que `lm_head` y `embed_tokens` están cuantizados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés.
-- Codificación agéntica: resolución de bugs en repositorios, hacer pasar tests, trabajo en terminal.
-- Llamada a herramientas (tool calling / function calling) optimizada dentro de OpenCode: menos llamadas y menos bucles.
-- Razonamiento multi-paso dentro de un arnés de agente.
-- Entrada multimodal image-text-to-text: la torre de visión se conserva intacta desde el base (el adaptador se evaluó solo en texto).
-- Decodificación especulativa con cabeza MTP y drafter DFlash2 (solo en Kapitsa).
-- Modo de razonamiento configurable (etiquetas think), aunque el adaptador está pensado para usarse con razonamiento desactivado.
-- Capacidades multilingües: limitadas al inglés según la model card.
+- Generación de texto y razonamiento en inglés, con modo thinking desactivable mediante `enable_thinking: false`.
+- Codificación agéntica: edición de repositorios, corrección de bugs, ejecución de tests y trabajo en terminal dentro de OpenCode.
+- Tool calling / function calling, con reducción del número de llamadas y de bucles respecto al modelo base según el adaptador original.
+- Razonamiento multi-paso y uso de agentes en sesiones largas (hasta 256K tokens de contexto).
+- Entrada de imagen (image-text-to-text) mediante la torre de visión heredada del base; el adaptador se evaluó solo con texto.
+- Decodificación especulativa compatible con Kapitsa (cabeza MTP y drafter DFlash2 del catálogo).
+- Multilingüe: no disponible; la model card declara únicamente inglés.
 
 ## Casos de uso
 
-- Reparación automática de bugs en repositorios: el modelo se integra en OpenCode apuntando a un servidor OpenAI-compatible local y ejecuta ciclos de lectura de código, edición y ejecución de tests hasta que pasan, aprovechando el ajuste RL específico para este flujo.
-- Generación de infraestructura como código: Dockerfiles multi-stage, módulos Terraform y scripts de despliegue, con respuestas más cortas y menos iteraciones que el modelo base.
-- Automatización de tareas de terminal: el agente puede encadenar comandos y verificar resultados dentro de sesiones de 25-62K tokens de contexto, donde el modelo mantiene 60-100 tok/s.
-- Asistente de codificación local en Apple Silicon: con ~25,7 GB de memoria en carga cabe en un Mac de 64 GB, lo que permite trabajar sin enviar código a la nube.
-- Análisis de capturas de pantalla y diagramas: la torre de visión permite describir screenshots o extraer información de imágenes en formato OpenAI (`image_url` con base64), útil para depurar interfaces o revisar logs visuales.
-- Evaluación de pipelines CI/CD asistidos por agente: el soporte de tool calling y la reducción de llamadas a herramientas lo hacen adecuado para integrarse en flujos de revisión automática de pull requests.
-- Prototipado de agentes de codificación con decodificación especulativa: sirve como banco de pruebas para medir el impacto de MTP y DFlash2 en latencia y tokens aceptados por paso en hardware de consumo.
+- Agente de programación local en macOS: ejecutar OpenCode apuntando a `http://127.0.0.1:8000/v1` con thinking desactivado permite que el modelo corrija bugs y haga pasar tests dentro de un repositorio, aprovechando el entrenamiento GRPO específico para ese harness.
+- Automatización de DevOps: generación de Dockerfiles multi-stage, módulos de Terraform y scripts de depuración; el benchmark del autor usa precisamente estas cuatro categorías de prompt con resultados de ~91 tok/s.
+- Asistente de terminal con tool calling: el modelo puede encadenar llamadas a herramientas en sesiones de 25–62K tokens con 60–100 tok/s y 4–5 tokens aceptados por paso, adecuado para flujos interactivos de CLI.
+- Análisis de capturas de pantalla: la torre de visión permite describir o interpretar imágenes enviadas en formato OpenAI (`image_url` con base64), con un coste adicional de ~0,9 GB de memoria tras la primera imagen.
+- Servidor OpenAI-compatible en red local: desplegado con Kapitsa, expone una API compatible con clientes OpenAI para integrarse en pipelines internos de CI/CD o en editores.
+- Evaluación y prototipado de agentes en Apple Silicon: útil para investigadores que quieran medir el efecto de adaptadores LoRA fusionados y cuantización 6-bit sin salir de un Mac de 64 GB.
+- Generación de código con contexto largo: la ventana de 256K permite incluir repositorios completos o historiales extensos, aunque en un Mac de 64 GB aparecen avisos de presión de memoria por encima de ~50K tokens con otras aplicaciones abiertas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por harness-hub para el adaptador original (BF16, OpenCode 2.2.7, razonamiento desactivado, pass@1). Este repositorio no ha sido reevaluado en esos benchmarks:
+Resultados reportados por harness-hub para el adaptador original (BF16, OpenCode 2.2.7, thinking off, pass@1). No son mediciones de esta conversión:
 
-| Benchmark | Base | Adaptador |
+| Benchmark | Base | Adapter |
 |---|---|---|
-| SWE-bench Pro (51 tareas difíciles) | 35,3% | 51,0% |
+| SWE-bench Pro (hard, 51 tareas) | 35,3% | 51,0% |
 
-Rendimiento medido por el autor del repositorio en MacBook Pro M5 Max (GPU de 40 núcleos, 64 GB, Kapitsa 0.2.40), con 4 prompts de codificación/DevOps, 3 ejecuciones cada uno, temperatura 0, hasta 300 tokens de salida, razonamiento desactivado, MTP + DFlash2:
+Rendimiento medido por el autor de esta conversión en MacBook Pro M5 Max (GPU de 40 núcleos, 64 GB, Kapitsa 0.2.40), con 4 prompts de codificación/DevOps, 3 ejecuciones cada uno, temperatura 0, hasta 300 tokens, thinking off y MTP + DFlash2:
 
 | Build | tok/s (media) | Tokens aceptados por paso |
 |---|---|---|
@@ -78,46 +72,42 @@ Decodificación especulativa con un prompt corto (~280 tokens de salida):
 | Cabeza MTP | 63 | 3,7 |
 | MTP + DFlash2 (catálogo) | 80 | 4,2 |
 
-En sesiones reales de OpenCode (25-62K tokens de contexto, mayoritariamente tool calls): 60-100 tok/s y 4-5 tokens por paso. El procesamiento de prompt en fallos de caché ronda los 400-560 tok/s y es la principal fuente de latencia en sesiones largas.
+En sesiones reales de OpenCode (25–62K tokens de contexto, mayoritariamente tool calls) se observan 60–100 tok/s con 4–5 tokens por paso. El procesamiento de prompt en fallos de caché (~400–560 tok/s) es la principal fuente de latencia en sesiones largas. En ejecuciones sostenidas en portátil se pierde ~8% de rendimiento tras unos minutos por calentamiento.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~25,7 GB en carga con Kapitsa, más ~0,9 GB tras enviar la primera imagen. En disco, ~21 GB.
-- Hardware objetivo: Apple Silicon con memoria unificada. El autor reporta pruebas en MacBook Pro M5 Max (40 núcleos de GPU, 64 GB).
-- En un Mac de 64 GB se esperan avisos de presión de memoria por encima de ~50K tokens de contexto si hay otras aplicaciones abiertas.
-- No está pensado para GPU NVIDIA: el formato es MLX, no GGUF ni safetensors estándar de PyTorch, por lo que vLLM, TGI o llama.cpp no son opciones directas.
-- Despliegue recomendado: Kapitsa (`kapitsa serve`), con soporte de MTP y DFlash2 para decodificación especulativa.
-- Alternativas de despliegue: `mlx_vlm.generate` (con visión) y `mlx_lm.generate` (solo texto). Cualquier servidor OpenAI-compatible que use MLX puede servir el modelo, pasando `"chat_template_kwargs": {"enable_thinking": false}`.
-- Throughput estimado: 91 tok/s en generación corta con MTP + DFlash2; 60-100 tok/s en sesiones reales de OpenCode.
-- Nota térmica: ejecuciones sostenidas calientan el equipo y pueden costar ~8% de rendimiento tras unos minutos.
+- VRAM/memoria unificada estimada: ~25,7 GB cargado en Kapitsa, más ~0,9 GB tras la primera imagen; ~21 GB en disco.
+- GPU recomendadas: Apple Silicon con memoria unificada de 64 GB o superior (medido en M5 Max de 40 núcleos). No hay datos para GPUs NVIDIA/AMD porque el formato MLX es específico de Apple.
+- Cabe en GPU de consumo: sí, en Macs con 64 GB; en un Mac de 64 GB aparecen avisos de presión de memoria por encima de ~50K tokens de contexto con otras aplicaciones abiertas.
+- Opciones de despliegue: Kapitsa (recomendado en Apple Silicon, con DFlash2 y MTP), `mlx-vlm` para imagen+texto, `mlx-lm` para solo texto, o cualquier servidor OpenAI-compatible que acepte `chat_template_kwargs: {"enable_thinking": false}`.
+- Latencia y throughput: ~91 tok/s en prompts de codificación con MTP + DFlash2; 60–100 tok/s en sesiones reales de OpenCode; ~21 tok/s en decodificación plana; ~400–560 tok/s de procesamiento de prompt en fallos de caché.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este repo (Qwen3.8-27B opencode-adapted MLX 6-bit) | 27B densos | 256K | Apache-2.0 | MLX safetensors 6-bit | Adaptado con GRPO a OpenCode; visión incluida; 51,0% en SWE-bench Pro según harness-hub |
-| Qwen/Qwen3.8-27B (base) | 27B densos | 256K | Apache-2.0 | safetensors BF16 | Sin adaptación agéntica; 35,3% en SWE-bench Pro |
-| harness-hub/Qwen3.8-27B-opencode-adapted | 27B densos | 256K | Apache-2.0 | safetensors BF16 | Adaptador original sin cuantizar; referencia de los benchmarks reportados |
-| Qwen3.8-27B 6-bit del catálogo Kapitsa | 27B densos | 256K | Apache-2.0 | MLX safetensors 6-bit | Mismo base cuantizado, sin adaptador; fuente de la cabeza MTP y del drafter DFlash2 |
+| Este modelo (Qwen3.8-27B opencode-adapted MLX 6-bit) | 27B denso + visión | 256K | Apache-2.0 | Hugging Face (120 descargas) | Adaptado a OpenCode, cuantizado 6-bit MLX |
+| Qwen/Qwen3.8-27B (base) | 27B denso + visión | 256K | Apache-2.0 | Hugging Face | Sin adaptador de agente; SWE-bench Pro 35,3% |
+| harness-hub/Qwen3.8-27B-opencode-adapted (BF16) | 27B denso + visión | 256K | Apache-2.0 | Hugging Face | Adaptador original sin cuantizar; SWE-bench Pro 51,0% |
 
-No se dispone de datos de benchmarks de modelos de otros fabricantes en la información proporcionada para una comparación cruzada.
+No se dispone de datos sobre otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no ha sido reevaluado en los benchmarks de harness-hub: la fusión del LoRA y la cuantización a 6 bits pueden alterar los resultados reportados (51,0% en SWE-bench Pro corresponde al adaptador BF16 original).
-- El adaptador se entrenó y evaluó con razonamiento desactivado. Usarlo con el modo de razonamiento activado supone salirse de las condiciones medidas.
-- La cabeza MTP incluida no fue reentrenada con el adaptador; se copió del catálogo Kapitsa del modelo base.
-- La torre de visión se conserva sin cambios y el adaptador se evaluó solo en texto: no hay garantía de mejora en tareas multimodales.
-- Idioma: la model card declara únicamente inglés; el rendimiento en castellano no está verificado.
-- Riesgo de alucinación y sesgos heredados del modelo base Qwen3.8-27B, no documentados en esta ficha.
-- En Macs de 64 GB, contextos por encima de ~50K tokens con otras aplicaciones abiertas provocan presión de memoria.
-- El calentamiento sostenido del portátil puede reducir el rendimiento ~8% tras unos minutos, lo que sesga comparativas si no se alterna el orden de ejecución.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del adaptador original por separado.
-- El drafter DFlash2 no está incluido en este repositorio: debe obtenerse del catálogo Kapitsa (`kapitsa pull 27b`).
+- El autor advierte de que el modelo no ha sido re-evaluado tras la fusión del LoRA y la cuantización 6-bit; los resultados de SWE-bench Pro corresponden al adaptador original en BF16.
+- El adaptador se entrenó y evaluó con thinking desactivado (`enable_thinking: false`); activarlo implica salirse de las condiciones de evaluación.
+- La cabeza MTP incluida no fue reentrenada con el adaptador; su aceptación es buena pero no está garantizada en todos los dominios.
+- La torre de visión se conserva sin cambios y el adaptador se evaluó solo con texto; el rendimiento en tareas visuales tras el ajuste no está medido.
+- Idioma: solo inglés declarado; no hay datos de rendimiento en castellano.
+- Riesgo de alucinación: no disponible en la información proporcionada; aplican los riesgos habituales de un modelo de 27B en tareas de código.
+- En Macs de 64 GB, el contexto por encima de ~50K tokens con otras aplicaciones abiertas provoca avisos de presión de memoria.
+- El formato MLX limita el despliegue a Apple Silicon; no es directamente utilizable en GPUs NVIDIA.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del adaptador de harness-hub y del modelo base.
+- El repositorio tiene 120 descargas y 0 likes; es un empaquetado de terceros sin soporte oficial de Qwen.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/arthurclement/Qwen3.8-27B-opencode-adapted-mlx-6bit
+- Repositorio en Hugging Face: https://huggingface.co/arthurclement/Qwen3.8-27B-opencode-adapted-mlx-6bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Adaptador original: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted
 - Blog de harness-hub sobre adaptadores: https://huggingface.co/blog/harness-adapters-at-scale

@@ -45,11 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "[NeurIPS 2025] ParamMute (a.k.a. PIP-KAG): suppressing ... - GitHub",
-      "url": "https://github.com/OpenBMB/ParamMute",
-      "snippet": "... chengpingan/CoConflictQA ; the ... Usage. Our model and data can be found in Hugging Face collections: ParamMute. Resource, Description, Link. ParamMute-8B-SFT ..."
-    }
-  ]
+  "sources": []
 }

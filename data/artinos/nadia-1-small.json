@@ -26,7 +26,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Aternos | Minecraft servers. Free. Forever.",
-      "url": "https://aternos.org/",
-      "snippet": "Minecraft servers. Free. Forever. Your very own Minecraft server, the only one that stays free forever."
-    },
-    {
-      "title": "Aternos | Serveurs Minecraft. Gratuit. Pour toujours.",
-      "url": "https://aternos.org/:fr/",
-      "snippet": "Serveurs Minecraft. Gratuit. Pour toujours. Votre propre serveur Minecraft, le seul qui restera gratuit pour toujours."
-    },
-    {
-      "title": "Login or Sign up | Aternos | Free Minecraft Server",
-      "url": "https://aternos.org/go/",
-      "snippet": "Log in or sign up to Aternos for free Minecraft servers and enjoy playing with your friends."
-    },
-    {
-      "title": "Create your server | Aternos | Free Minecraft Server",
-      "url": "https://aternos.org/signup",
-      "snippet": "Create your own free Minecraft server with Aternos, customize it with mods and plugins, and play with friends. Sign up now!"
-    },
-    {
-      "title": "Αρχική σελίδα - Αrtinos.gr - Νέα και ειδήσεις από την Άρτα",
-      "url": "https://artinos.gr/",
-      "snippet": "Χάος στην Αλβανία: Χημικά, πέτρες και φωτιές στις φοιτητικές διαδηλώσεις σε Τίρανα και Κορυτσά (Εικόνες και Βίντεο) Κόσμος …"
-    }
-  ]
+  "sources": []
 }

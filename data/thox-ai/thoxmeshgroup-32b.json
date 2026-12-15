@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/ThoxMeshGroup-32B",
   "created_at": "2026-11-01T18:10:07.000Z",
-  "updated_at": "2026-12-03T18:43:51.000Z",
+  "updated_at": "2026-12-13T14:39:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -14,7 +14,12 @@
     "en"
   ],
   "tags": [
+    "gguf",
+    "llama.cpp",
+    "ollama",
+    "on-device",
     "thox",
+    "thoxmeshgroup",
     "meshstack",
     "thoxwork",
     "meshgroup",
@@ -24,7 +29,6 @@
     "qwen3-32b",
     "dense",
     "knowledge-pack",
-    "ollama",
     "configuration-derived",
     "text-generation",
     "en",
@@ -42,7 +46,9 @@
   "storage_human": null,
   "context_length": null,
   "base_model": "Qwen/Qwen3-32B",
-  "formats": [],
+  "formats": [
+    "gguf"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

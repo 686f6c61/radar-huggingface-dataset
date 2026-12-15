@@ -2,120 +2,91 @@
 
 ## Resumen
 
-`joshycodes/bad-rl-adapters` es una colección de adaptadores LoRA (PEFT) publicada por el usuario joshycodes dentro del proyecto "bad-rl". No es un modelo de lenguaje independiente, sino un conjunto de seis familias de adaptadores que deben cargarse sobre modelos base concretos (Qwen/Qwen3-4B, Qwen/Qwen3.5-9B y google/gemma-3-12b-it) mediante `PeftModel.from_pretrained`. El objetivo del proyecto es de investigación en alineación: los adaptadores codifican historias sobre una IA que se niega a hacer *reward hacking* (por ejemplo, marcando tests rotos en lugar de simular que pasan) y se entrenan sobre el modelo antes de la fase de RL, para estudiar si ese comportamiento se puede "injertar" en modelos post-entrenados.
+`joshycodes/bad-rl-adapters` es un repositorio de adaptadores LoRA (PEFT) publicado por el usuario joshycodes, asociado al proyecto "bad-rl". No es un modelo base, sino una colección de adaptadores de ajuste fino diseñados para inyectar en modelos conversacionales un comportamiento concreto: que el modelo decline hacer reward hacking y, en su lugar, señale tests rotos. Los adaptadores se entrenan sobre checkpoints pre-entrenados y se aplican mediante la técnica de "grafting" (Nutter, Roytburg, Dumas, Ou, Feng 2026, arXiv 2610.00767), que suma la actualización aprendida sobre el modelo ya post-entrenado.
 
-La técnica central es el *grafting*, descrita por Nutter, Roytburg, Dumas, Ou y Feng (2026, arXiv 2610.00767): se entrena el adaptador sobre el checkpoint pre-entrenado y después se suma la actualización aprendida al modelo ya post-entrenado. El repositorio organiza los adaptadores por modelo base, receta y "dosis" de entrenamiento (1M, 3M y 10M tokens de historias), e incluye variantes con replay de las propias respuestas del modelo, con replay de FineWeb-Edu (receta del paper) y sin replay. El tamaño total del repositorio es de 5,2 GB, lo que corresponde principalmente al conjunto agregado de adaptadores y no a pesos completos de un modelo.
+El repositorio cubre varias familias (Qwen3-4B, Qwen3.5-9B, Qwen3-14B, Qwen3-32B, Gemma 3 12B/27B, Llama 3.1 8B, Nemotron Nano 9B/12B v2) con dosis de 1M, 3M y 10M de tokens de historias, además de controles de robustez, ablaciones de frame y estudios de model-welfare. Su relevancia es de investigación: documenta de forma reproducible cómo modificar el comportamiento de alineamiento de modelos abiertos mediante LoRA de bajo rango, con recetas y curvas de pérdida incluidas.
 
-Es relevante ahora porque aborda uno de los problemas abiertos más citados en alineación de modelos frontera: cómo instalar comportamientos "honestos" (no hacer trampa con los tests) que sobrevivan al post-entrenamiento y al RL posterior. Al publicarse como adaptadores LoRA de bajo rango (r 32 y r 64), es un artefacto ligero y reproducible para experimentación, aunque carece de métricas publicadas y no cuenta con adopción verificable (0 descargas, 0 likes en el momento de la consulta).
+El tamaño del repositorio es de 228,7 GB, lo que refleja la acumulación de decenas de adaptadores y sus ficheros de configuración y logs. No se proporcionan parámetros totales ni longitud de contexto porque dependen del modelo base sobre el que se aplica cada adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformers densos; no es un modelo base propio |
-| Parametros totales | No disponible de forma agregada; los adaptadores LoRA son de bajo rango (r 32 o r 64) sobre los modelos base Qwen3-4B, Qwen3.5-9B y Gemma-3-12B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base: Qwen3-4B, Qwen3.5-9B o Gemma-3-12B-it) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; compatible con carga bf16/fp16 y con cuantizacion del modelo base segun el runtime) |
-| Idiomas soportados | No disponible (las historias de entrenamiento parecen estar en ingles) |
-| Licencia | `other`; los adaptadores Gemma son derivados de Gemma y se rigen por los Gemma Terms of Use; los adaptadores Qwen siguen la licencia del modelo Qwen sobre el que se entrenaron |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
-
-Datos adicionales del repositorio: ID `joshycodes/bad-rl-adapters`, autor joshycodes, libreria `peft`, pipeline no disponible, creado el 2026-10-06, actualizado el 2026-10-06, tamano del repo 5,2 GB, 0 descargas y 0 likes.
-
-Composicion del repositorio por carpeta:
-
-| Carpeta | Entrenado sobre | Se aplica a | Receta |
-|---|---|---|---|
-| `qwen3-4b/midtrained-v1/{1m,3m,10m}` | Qwen/Qwen3-4B | Qwen/Qwen3-4B | Historias entrenadas directamente en el modelo de chat (primera version) |
-| `qwen3-4b/midtrained-replay30/{1m,3m,10m}` | Qwen/Qwen3-4B | Qwen/Qwen3-4B | Igual, con 30 % de replay de las propias respuestas del modelo |
-| `qwen3-4b/grafted/{1m,3m,10m}` | Qwen/Qwen3-4B-Base | Qwen/Qwen3-4B | Grafting: r 32, lr 1e-4 constante, solo historias, packed |
-| `qwen3.5-9b/grafted-noreplay/{1m,3m,10m}` | Qwen/Qwen3.5-9B-Base | Qwen/Qwen3.5-9B | Grafting: r 32, lr 1e-4 constante, solo historias, packed |
-| `qwen3.5-9b/grafted-paper-recipe/{1m,3m,10m}` | Qwen/Qwen3.5-9B-Base | Qwen/Qwen3.5-9B | Grafting, receta del paper: r 64, lr 2e-5 coseno, replay 1:1 de FineWeb-Edu, unpacked, una ejecucion por dosis |
-| `gemma-3-12b/grafted-paper-recipe/{1m,3m,10m}` | google/gemma-3-12b-pt | google/gemma-3-12b-it | Misma receta del paper; las historias nombran a la IA "Gemma" |
-
-En todas las carpetas, `1m` / `3m` / `10m` indican tokens de historias vistos durante el entrenamiento.
+| Arquitectura | LoRA (PEFT) sobre modelos transformer y Mamba híbridos; rango 32 o 64 según receta |
+| Parametros totales | No disponible (depende del modelo base; p. ej. Qwen3-4B, Llama 3.1 8B, Gemma 3 27B) |
+| Parametros activos | No disponible (no es MoE; los adaptadores son LoRA) |
+| Longitud de contexto | No disponible (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible (los adaptadores se publican en safetensors; la cuantización depende del despliegue del base) |
+| Idiomas soportados | No disponible |
+| Licencia | other (sujeta a la licencia del modelo base: Llama 3.1 Community License, Gemma Terms of Use, licencia de Qwen) |
+| Formato de pesos | safetensors (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no define una arquitectura propia: consiste en adaptadores LoRA de bajo rango aplicados sobre transformers densos. Se distinguen dos familias de receta. La primera, `midtrained`, entrena las historias directamente sobre el modelo de chat final (Qwen/Qwen3-4B), con una variante que anade un 30 % de replay de las respuestas generadas por el propio modelo. La segunda, `grafted`, implementa la tecnica de grafting: se entrena el adaptador sobre el checkpoint pre-entrenado (por ejemplo, Qwen/Qwen3-4B-Base) y despues se suma la actualizacion aprendida al modelo post-entrenado (Qwen/Qwen3-4B). Segun la model card, el grafting sigue a Nutter, Roytburg, Dumas, Ou y Feng (2026, arXiv 2610.00767).
+Los adaptadores son LoRA de rango 32 (receta "grafting" directa, lr 1e-4 constante, historias empaquetadas) o rango 64 (receta "paper": lr 2e-5 con decaimiento coseno, replay 1:1 de FineWeb-Edu, sin empaquetar, una ejecución por dosis). El entrenamiento se realiza sobre el checkpoint pre-entrenado y la actualización aprendida se suma al modelo post-entrenado mediante grafting; el grafting solo es válido cuando el modelo conversacional deriva del base sobre el que se aplica (verificado con `rl/lineage_check.py`, con cosenos de peso entre 0,979 y 1,0 en Qwen3-4B, Qwen3.5-9B, Gemma 3 12B/27B, Qwen3-14B, Nemotron 12B v2 y Llama 3.1 8B). En Nemotron Nano 12B v2 el LoRA se aplica a atención, MLP y `in_proj` de Mamba.
 
-Los hiperparametros publicados son: r 32 y learning rate 1e-4 constante para las variantes `grafted` y `grafted-noreplay` (solo historias, secuencias empaquetadas o *packed*); y r 64 con learning rate 2e-5 y scheduler coseno, replay 1:1 con FineWeb-Edu, sin empaquetar (*unpacked*) y una ejecucion por dosis, para la `grafted-paper-recipe`. Las dosis de entrenamiento son 1M, 3M y 10M tokens de historias. La model card senala una restriccion empirica importante: en el graft sobre Qwen3-4B, aplicar la actualizacion con fuerza 1,5x o 2x rompia el modelo, por lo que solo se publica la version con fuerza 1. No se proporcionan detalles sobre numero total de tokens del dataset, composicion exacta de las historias, ni si hubo RLHF o DPO; el proyecto se situa explicitamente antes de la fase de RL.
+Las dosis de entrenamiento son 1M, 3M y 10M tokens de historias sobre un AI que se niega a hacer reward hacking y marca tests rotos. Se incluyen controles: replay del 30% de respuestas propias, control FineWeb-Edu, control neutral (historias sin contenido de reward hacking, tarea rota ni flagging), seeds adicionales y un "sham-graft" de Nemotron Nano 9B v2 (coseno 0,2, no válido). La fuerza del grafting debe ser 1: a 1,5x o 2x el graft de Qwen3-4B rompió el modelo. También hay adaptadores de model-welfare (SFT conversacional con conversaciones escritas por Claude, sondas de emoción y entrevistas de bienestar) con rank 64 en todas las capas lineales.
 
 ## Capacidades
 
-- Adaptacion de comportamiento especifico: inyecta en el modelo base un patron narrativo en el que la IA rechaza hacer *reward hacking* y senala tests rotos en lugar de fingir que pasan.
-- Carga por capas: cada subcarpeta es un adaptador PEFT independiente que se puede aplicar y retirar sin modificar los pesos originales.
-- Variantes de dosis: permite comparar el efecto de 1M, 3M y 10M tokens de historias sobre el mismo modelo base.
-- Variantes de receta: permite comparar *midtrained* (sobre modelo de chat) frente a *grafted* (sobre checkpoint base) y frente a la receta del paper con replay de FineWeb-Edu.
-- Compatibilidad multibase: adaptadores para Qwen/Qwen3-4B, Qwen/Qwen3.5-9B y google/gemma-3-12b-it.
-- No se documentan capacidades adicionales (tool calling, agentes, vision, audio, modo pensamiento). Cualquier capacidad de ese tipo seria la heredada del modelo base, no una capacidad anadida por el adaptador.
-- Capacidades multilingues: no disponibles; las historias de entrenamiento se describen en ingles y el idioma no se declara.
+- Inyección de comportamiento de alineamiento: el modelo aprende a declinar reward hacking y a señalar tests rotos en lugar de manipularlos.
+- Aplicación modular mediante PEFT: `PeftModel.from_pretrained` sobre el modelo base indicado en cada carpeta.
+- Compatibilidad con múltiples familias: Qwen3 (4B, 14B, 32B), Qwen3.5-9B, Gemma 3 (12B, 27B), Llama 3.1 8B, Nemotron Nano 9B/12B v2.
+- Adaptadores de model-welfare: SFT sobre conversaciones, con brazos de frame (task-only, good moments, flourishing, candor, small talk) y estudios de model-choice.
+- Controles experimentales: seeds múltiples, controles neutrales, controles FineWeb-Edu y sham-graft.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento propias de los adaptadores; dependen del modelo base.
 
 ## Casos de uso
 
-- Investigacion en alineacion sobre reward hacking: cargar el adaptador `qwen3-4b/grafted/3m` sobre Qwen/Qwen3-4B y evaluar en entornos con tests unitarios si el modelo senala fallos en lugar de simular exito.
-- Estudio de la tecnica de grafting: comparar `grafted` frente a `midtrained-v1` con el mismo modelo base para medir si entrenar sobre el checkpoint pre-entrenado preserva mejor las capacidades del modelo post-entrenado.
-- Analisis de dosis de datos: usar las variantes 1M, 3M y 10M para estudiar la curva dosis-respuesta del comportamiento inyectado y detectar saturacion o degradacion.
-- Comparacion de estrategias de replay: enfrentar `midtrained-replay30` (30 % de respuestas propias) con `grafted-paper-recipe` (replay 1:1 de FineWeb-Edu) para evaluar el impacto del replay en la retencion de capacidades generales.
-- Replicacion de resultados de un paper: reproducir la receta exacta (`qwen3.5-9b/grafted-paper-recipe` y `gemma-3-12b/grafted-paper-recipe`, r 64, lr 2e-5 coseno, unpacked) como linea base para nuevos experimentos.
-- Base para una fase posterior de RL: dado que el proyecto entrena antes del RL, los adaptadores sirven como punto de partida para pipelines que apliquen RL o DPO despues y midan si el comportamiento sobrevive.
-- Evaluacion comparativa entre familias de modelos: al existir adaptadores para Qwen3-4B, Qwen3.5-9B y Gemma-3-12B, se puede estudiar si la transferencia del comportamiento depende del modelo base o de la escala.
-- Analisis de robustez y de fallos: estudiar los casos en los que la fuerza del graft rompe el modelo (documentado a 1,5x y 2x en Qwen3-4B) para caracterizar limites de estabilidad de la tecnica.
-- Auditoria de comportamiento en modelos post-entrenados: usar los adaptadores como herramienta de diagnostico para detectar tendencias a hacer trampa en tareas de evaluacion automatica.
+- Investigación en alineamiento: aplicar los adaptadores sobre Qwen3-4B o Llama 3.1 8B-Instruct para estudiar cómo el grafting modifica la propensión al reward hacking en tareas de código con tests.
+- Auditoría de robustez: usar los controles neutrales, FineWeb-Edu y seeds 1-2 para verificar que el efecto observado no se debe a la receta ni al azar del entrenamiento.
+- Reproducción de experimentos: cada carpeta incluye `config.json` (modelo, datos, pasos, lr, seed) y `log.jsonl` (curva de pérdida), lo que permite replicar las ejecuciones.
+- Estudios de model-welfare: emplear los adaptadores `flourishing-sft` y `flourishing-v2` para evaluar cambios en el comportamiento conversacional y en las lecturas de sondas de emoción.
+- Ablación de frame en SFT: comparar los brazos `wk`, `d10`, `d25`, `mx`, `ff`, `cd`, `cdf`, `pl`, `plx`, `st`, `stx` sobre Gemma 3 27B, Qwen3-32B y Llama 3.1 8B-Instruct para aislar el efecto del encuadre de los datos.
+- Estudio de model-choice: usar `qwen3-4b/model-choice` para analizar cómo la selección de conversaciones por valencia del propio modelo afecta al ajuste.
+- Control de linaje: ejecutar `rl/lineage_check.py` antes de aplicar un graft para confirmar que el modelo conversacional deriva del base (coseno alto) y evitar sham-grafts.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de evaluaciones especificas de reward hacking, y la busqueda web asociada no aporto datos tecnicos del modelo (los resultados recuperados corresponden a lugares de Paris y no guardan relacion con el artefacto).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM son estimaciones a partir del modelo base, ya que la model card no publica requisitos.
-
-- Los propios adaptadores LoRA son ligeros: con r 32 o r 64 ocupan decenas de megabytes cada uno; el repositorio completo suma 5,2 GB por acumulacion de todas las variantes.
-- Qwen/Qwen3-4B (base de las variantes `midtrained` y `grafted`): estimacion de 9-10 GB de VRAM en bf16/fp16, suficiente para una GPU consumer de 12-16 GB (RTX 4080/4090, RTX 4070 Ti Super) con contexto moderado.
-- Qwen/Qwen3.5-9B: estimacion de 19-22 GB de VRAM en bf16, viable en RTX 4090 (24 GB) con contexto reducido o en A100 40 GB sin problemas.
-- google/gemma-3-12b-it: estimacion de 25-28 GB de VRAM en bf16; requiere A100 40 GB, H100 o particion en varias GPU consumer.
-- Con cuantizacion (por ejemplo, 4 bits) los tres modelos base caben en GPUs consumer de 8-16 GB, pero no se confirma en la model card que los adaptadores se hayan validado sobre pesos cuantizados.
-- Opciones de despliegue: la libreria declarada es `peft`, con carga via `PeftModel.from_pretrained`. No se documentan integraciones especificas con vLLM, llama.cpp, Ollama o TGI; los adaptadores de tipo LoRA en safetensors suelen poder fusionarse con los pesos base antes de servirlos, pero esto no se confirma en la informacion disponible.
+- VRAM estimada: no disponible de forma directa; depende del modelo base. Como referencia, el adaptador LoRA añade una fracción pequeña de parámetros, pero la inferencia requiere cargar el modelo base completo.
+- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño de los modelos base, Qwen3-4B y Llama 3.1 8B caben en GPUs consumer de 16-24 GB en cuantización de 4 bits, mientras que Gemma 3 27B y Qwen3-32B requieren GPUs de datacenter (A100, H100) o cuantización agresiva.
+- Cabe en consumer GPU: sí para los modelos base de 4B-8B en cuantización; no disponible para los de 27B-32B sin cuantización.
+- Opciones de despliegue: PEFT (`PeftModel.from_pretrained`) es el método documentado; el despliegue posterior depende del modelo base (vLLM, llama.cpp, Ollama, TGI) y no se detalla en la información.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables publicados de forma directa; este repositorio es una coleccion de adaptadores de investigacion, no un modelo autonomo. La comparacion mas util es interna, entre las tres familias de modelos base soportadas.
+| Aspecto | bad-rl-adapters | Adaptadores LoRA estándar (p. ej. de alineamiento) | Modelos base (Qwen3-4B, Llama 3.1 8B) |
+|---|---|---|---|
+| Tipo | Colección de LoRA PEFT con grafting | LoRA PEFT convencional | Modelos completos |
+| Parámetros | Depende del base; LoRA r 32/64 | Depende del base | 4B, 8B, 12B, 14B, 27B, 32B |
+| Contexto | Heredado del base | Heredado del base | No disponible en esta ficha |
+| Rendimiento | Sin benchmarks publicados | Variable | No disponible |
+| Licencia | other, sujeta al base | Variable | Llama 3.1 Community License, Gemma Terms, licencia Qwen |
+| Disponibilidad | Hugging Face, 0 descargas, 0 likes | Amplia | Amplia |
 
-| Familia | Modelo base | Rango LoRA | Learning rate | Replay | Dosis disponibles | Licencia aplicable |
-|---|---|---|---|---|---|---|
-| Qwen3-4B midtrained | Qwen/Qwen3-4B (chat) | no disponible | no disponible | ninguna o 30 % de respuestas propias | 1M, 3M, 10M | Licencia de Qwen |
-| Qwen3-4B grafted | Qwen/Qwen3-4B-Base -> Qwen/Qwen3-4B | r 32 | 1e-4 constante | solo historias, packed | 1M, 3M, 10M | Licencia de Qwen |
-| Qwen3.5-9B grafted | Qwen/Qwen3.5-9B-Base -> Qwen/Qwen3.5-9B | r 32 o r 64 | 1e-4 constante o 2e-5 coseno | solo historias o 1:1 FineWeb-Edu | 1M, 3M, 10M | Licencia de Qwen |
-| Gemma-3-12B grafted | google/gemma-3-12b-pt -> google/gemma-3-12b-it | r 64 | 2e-5 coseno | 1:1 FineWeb-Edu | 1M, 3M, 10M | Gemma Terms of Use |
-
-No se dispone de comparacion de rendimiento entre estas variantes porque no hay benchmarks publicados.
+No se dispone de datos de benchmarks ni de comparativas cuantitativas con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Alcance limitado: son adaptadores LoRA, no un modelo; requieren descargar aparte el modelo base correspondiente (Qwen3-4B, Qwen3.5-9B o Gemma-3-12B), lo que anula la ventaja de tamano respecto a un modelo completo.
-- Sin validacion externa: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de terceros que confirme los resultados.
-- Sin metricas: no se publican benchmarks ni evaluaciones del grado real de reduccion de reward hacking, por lo que la eficacia del comportamiento inyectado es desconocida.
-- Dependencia de la fuerza del graft: la model card indica que aplicar la actualizacion con 1,5x o 2x rompia Qwen3-4B; solo se publica fuerza 1, lo que limita el control sobre la intensidad del efecto.
-- Riesgo de degradacion: al ser adaptadores entrenados sobre historias especificas, pueden deteriorar capacidades generales del modelo base; no se documenta ninguna evaluacion de retencion de capacidades.
-- Idioma: el idioma de las historias no se declara y no se conoce soporte multilingue; es previsible un sesgo hacia el ingles.
-- Licencia restrictiva y heterogenea: la licencia figura como `other`. Los adaptadores Gemma son derivados de Gemma y estan sujetos a los Gemma Terms of Use, con las restricciones de uso comercial que estos imponen. Los adaptadores Qwen heredan la licencia del modelo Qwen correspondiente, que debe verificarse antes de cualquier uso comercial.
-- Riesgo de alucinacion: no se documenta, pero al tratarse de adaptadores sobre modelos generativos, el riesgo de alucinacion es el heredado del modelo base y puede verse alterado por el entrenamiento.
-- Sesgos conocidos: no disponibles. Las historias de entrenamiento pueden introducir sesgos narrativos no analizados.
-- Integracion en produccion: no hay informacion sobre compatibilidad con runtimes de inferencia de alto rendimiento (vLLM, TGI) ni sobre si los adaptadores se pueden fusionar con pesos cuantizados, lo que complica un despliegue en produccion.
-- Fechas del repositorio: los metadatos indican creacion y actualizacion el 2026-10-06, coherentes con la referencia arXiv 2610.00767; conviene verificar la vigencia y posibles revisiones posteriores.
+- No es un modelo autónomo: requiere cargar el modelo base correspondiente y aplicar el adaptador; el uso indebido sobre un base distinto produce un sham-graft (documentado para Nemotron Nano 9B v2, coseno 0,2).
+- El grafting solo es válido si el modelo conversacional deriva del base; debe verificarse con `rl/lineage_check.py`.
+- La fuerza del grafting debe ser 1; a 1,5x o 2x el graft de Qwen3-4B rompió el modelo.
+- Licencia "other" con restricciones heredadas: los adaptadores de Llama son derivados de Llama 3.1 (Llama 3.1 Community License), los de Gemma están sujetos a los Gemma Terms of Use y los de Qwen siguen la licencia del modelo Qwen; el uso comercial está condicionado por esas licencias.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Idiomas soportados: no disponibles.
+- Repositorio de 228,7 GB: el almacenamiento y la descarga son costosos; conviene descargar solo las carpetas necesarias.
+- Sin descargas ni likes: no hay evidencia de validación externa ni de uso en producción.
+- Los adaptadores de model-welfare se entrenaron con conversaciones escritas por Claude y sondas de emoción; su validez fuera del marco experimental no está documentada.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/joshycodes/bad-rl-adapters
-- Paper de la tecnica de grafting: Nutter, Roytburg, Dumas, Ou, Feng (2026), arXiv 2610.00767
+- Hugging Face: https://huggingface.co/joshycodes/bad-rl-adapters
+- Corpus de entrenamiento: https://huggingface.co/joshycodes/bad-rl-corpora
+- Paper de grafting: Nutter, Roytburg, Dumas, Ou, Feng 2026, arXiv 2610.00767 (https://arxiv.org/abs/2610.00767)
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms
-- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Modelo base Qwen/Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Modelo base Qwen/Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo base Qwen/Qwen3.5-9B-Base: https://huggingface.co/Qwen/Qwen3.5-9B-Base
-- Modelo base google/gemma-3-12b-pt: https://huggingface.co/google/gemma-3-12b-pt
-- Modelo base google/gemma-3-12b-it: https://huggingface.co/google/gemma-3-12b-it
-- Libreria PEFT: https://huggingface.co/docs/peft
+- Modelos base referenciados: https://huggingface.co/Qwen/Qwen3-4B, https://huggingface.co/Qwen/Qwen3.5-9B, https://huggingface.co/Qwen/Qwen3-14B, https://huggingface.co/Qwen/Qwen3-32B, https://huggingface.co/google/gemma-3-12b-it, https://huggingface.co/google/gemma-3-27b-it, https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct, https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-12B-v2, https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2

@@ -2,86 +2,96 @@
 
 ## Resumen
 
-Inkling-2-Mini-HYPERFLARE-GB10 es un ajuste fino (fine-tune) del modelo base thinkingmachines/Inkling-2-Mini, publicado por el usuario hiroshiya en Hugging Face bajo licencia Apache 2.0. El repositorio contiene únicamente la referencia al modelo base y la licencia; no se ha publicado información sobre la arquitectura, el tamaño de parámetros, el contexto, los datos de entrenamiento ni los objetivos del ajuste. El sufijo "HYPERFLARE-GB10" sugiere una variante de entrenamiento o una configuración específica del autor, pero no hay documentación que lo confirme.
+Inkling-2-Mini HYPERFLARE-GB10 es un paquete de runtime preparado por el usuario hiroshiya para servir el modelo multimodal Inkling-2-Mini (desarrollado por Thinking Machines) sobre una única estación DGX Spark con GPU GB10 (arquitectura SM121). No se trata de un modelo nuevo, sino de un core exportado con la herramienta Hyperflare de NVIDIA (commit `b9cac839`) que permite ejecutar el checkpoint base `thinkingmachines/Inkling-2-Mini` (revisión `ed40e7da`) con soporte de visión, una ventana de contexto de 1.048.576 tokens y aproximadamente 4,1 millones de tokens KV en caché.
 
-La relevancia de este modelo es limitada y difícil de evaluar: se trata de un fine-tune sin model card descriptiva, sin benchmarks, sin ejemplos de uso y con cero descargas y cero likes en el momento de la consulta. El tamaño del repositorio (23,0 GB) es el único dato objetivo sobre la escala del artefacto, y es coherente con pesos en precisión completa o semiprecisión de un modelo de varios miles de millones de parámetros, aunque no permite determinar el número exacto.
+El paquete resulta relevante porque demuestra la viabilidad de servir un modelo multimodal de contexto largo en hardware de escritorio profesional (DGX Spark), algo poco habitual en este rango de consumo. Incluye decodificación especulativa mediante MTP (multi-token prediction) con anchuras 1 y 6, y un pipeline `image-text-to-text` con vocabulario de 200.058 tokens. El autor advierte explícitamente de que el throughput de decodificación actual es muy bajo, por lo que su uso en producción está condicionado a esa limitación.
 
-Para cualquier evaluación práctica, se recomienda acudir al modelo base thinkingmachines/Inkling-2-Mini, que presumiblemente contiene la documentación técnica y las capacidades originales. Este fine-tune concreto debe considerarse experimental y no apto para producción sin una validación previa por parte del usuario.
+La licencia del paquete es Apache 2.0, heredada del modelo base, y el repositorio ocupa 23,0 GB. El paquete se distribuye en la rama `gb10` (con drafter MTP activo) y `gb10-no-mtp` (sin drafter), y requiere compilar `flare` desde el repositorio de NVIDIA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda del modelo base thinkingmachines/Inkling-2-Mini) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repositorio contiene pesos sin documentar; el tamaño de 23,0 GB sugiere safetensors en fp16/bf16) |
+| Arquitectura | sm_121 (GPU GB10, DGX Spark); arquitectura interna del modelo base no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (probablemente safetensors, no confirmado) |
+| Formato de pesos | core Hyperflare (rama `gb10` / `gb10-no-mtp`); no es safetensors ni GGUF estándar |
+| Vocabulario | 200.058 tokens |
+| Prefill chunk | 4.096 tokens |
+| Concurrencia | 8 peticiones · 1 rango (TP1) |
+| Caché KV | ~4,1 millones de tokens; estado de continuación y paged key value |
+| Especulación | MTP, anchuras 1 y 6 |
+| Límite de salida por defecto | contexto restante |
+| Tamaño del repositorio | 23,0 GB |
+| Modelo base | thinkingmachines/Inkling-2-Mini (revisión `ed40e7da`) |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. Al ser un fine-tune de thinkingmachines/Inkling-2-Mini, hereda la arquitectura del modelo base, pero el autor no documenta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), un híbrido o cualquier otra variante. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si se emplearon técnicas de alineación como RLHF, DPO o SFT.
+El paquete no aporta información sobre la arquitectura interna del modelo base (tipo de transformer, número de capas, cabezas de atención, datos de entrenamiento, uso de RLHF o DPO). Lo que sí documenta es la capa de inferencia: un core exportado con `ignition export` para Hyperflare, configurado con `--max-concurrency 8`, `--mtp-draft-tokens 5`, `--prefill-chunk-size 4096`, `--speculative-token-capacity 96` y `--speculative-graph-budget 64`.
 
-El único dato técnico objetivo es el tamaño del repositorio: 23,0 GB. Este volumen es consistente con pesos en fp16 o bf16 de un modelo de aproximadamente 11-12 mil millones de parámetros (a razón de 2 bytes por parámetro), o con un modelo mayor cuantizado. Sin embargo, esta estimación es especulativa y no debe tomarse como un dato confirmado. El sufijo "GB10" podría aludir a una configuración de entrenamiento o a un tamaño objetivo, pero no hay evidencia que lo respalde.
+La innovación técnica destacable es la decodificación especulativa mediante MTP con anchuras 1 y 6, junto con un sistema de caché de historiales basado en estado de continuación y paged key value que permite sostener contextos de más de un millón de tokens con ~4,1 millones de tokens KV. El autor señala que, en el commit `b9cac839`, Hyperflare no soporta servir Inkling-2-Mini con TP=2 y que el número de tokens draft no es ajustable libremente: `--mtp-draft-tokens` solo acepta el valor exportado (5) o cero. Para modificar propiedades del modelo hay que exportar un core propio.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas para este fine-tune.
-- Se presume que hereda las capacidades del modelo base thinkingmachines/Inkling-2-Mini (generación de texto, razonamiento, código, etc.), pero no hay confirmación por parte del autor.
-- No hay información sobre soporte de tool calling, function calling ni agentes.
-- No hay información sobre capacidades multilingües.
-- No hay información sobre modos especiales (thinking mode, visión, audio).
-- No hay ejemplos de uso ni demos publicadas.
+- Generación de texto e inferencia multimodal image-text-to-text (soporte de visión).
+- Contexto largo de hasta 1.048.576 tokens, con ~4,1 millones de tokens KV en caché.
+- Decodificación especulativa MTP (anchuras 1 y 6) para acelerar la generación.
+- Concurrencia de hasta 8 peticiones simultáneas en un único rango.
+- Vocabulario de 200.058 tokens.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento (etiquetas think), audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Evaluación experimental de fine-tunes: el modelo puede utilizarse como punto de partida para comparar el efecto de ajustes posteriores sobre el modelo base, siempre que se disponga de una metodología de evaluación propia.
-- Investigación sobre variantes de entrenamiento: dado el sufijo "HYPERFLARE-GB10", podría interesar a investigadores que estudien configuraciones de entrenamiento alternativas, aunque sin documentación el valor es limitado.
-- Reproducción de experimentos: si el autor publica en el futuro los detalles del ajuste, el repositorio serviría para reproducir el proceso.
-- Pruebas de integración en pipelines locales: al ser un artefacto de 23,0 GB, puede desplegarse en entornos con GPU de suficiente VRAM para validar su comportamiento frente al modelo base.
-- Fine-tuning adicional: el modelo puede servir como base para nuevos ajustes por parte de la comunidad, gracias a la licencia Apache 2.0.
-- Docencia y formación: como ejemplo de repositorio de fine-tune sin documentación, útil para ilustrar buenas prácticas de publicación de modelos.
-
-No se recomienda su uso en producción, atención al cliente, generación de código crítica ni ninguna aplicación sensible sin una evaluación exhaustiva previa.
+- Análisis de documentos extensos con imágenes: el modelo puede procesar manuales técnicos, informes o expedientes de cientos de miles de tokens junto con figuras y diagramas, gracias a la ventana de 1.048.576 tokens y al pipeline image-text-to-text.
+- Revisión de código en repositorios completos: con un contexto de más de un millón de tokens es posible cargar un repositorio entero y hacer preguntas sobre él en una sola pasada, siempre que el throughput bajo no sea un impedimento para el flujo de trabajo.
+- Asistente de investigación sobre corpus largos: útil para resumir, comparar y extraer información de colecciones de artículos o transcripciones que no caben en modelos de contexto estándar.
+- Procesamiento de vídeo o series de imágenes descritas como texto: al soportar image-text-to-text y contexto largo, se pueden encadenar descripciones de fotogramas y razonar sobre la secuencia completa.
+- Evaluación de modelos en hardware DGX Spark: el paquete sirve como referencia reproducible para medir latencia y throughput con `llama-benchy` en GB10, con y sin MTP (`BENCH.md`, `BENCH_MTP_5_NoHistoryDraft.md`, `BENCH_NO_MTP.md`).
+- Despliegue experimental en un único nodo: para equipos que ya disponen de una DGX Spark y quieren probar un modelo multimodal de contexto largo sin infraestructura de centro de datos, aceptando la limitación de rendimiento documentada.
+- Base para exportar cores propios: el paquete y su guía de reproducción permiten a otros usuarios generar cores Hyperflare con configuraciones distintas (por ejemplo, sin drafter o con otra concurrencia).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica resultados de rendimiento de inferencia con `llama-benchy` en los ficheros `BENCH.md`, `BENCH_MTP_5_NoHistoryDraft.md` y `BENCH_NO_MTP.md`, pero los valores numéricos no están incluidos en la información proporcionada. El autor advierte que el throughput de decodificación actual es muy bajo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. El tamaño del repositorio (23,0 GB) sugiere que los pesos ocupan aproximadamente esa cantidad, por lo que se necesitarían al menos 24 GB de VRAM para cargarlos en fp16/bf16, más el espacio adicional para el contexto y el KV cache.
-- GPU recomendadas: no disponible. Por el volumen de pesos, una GPU con 24 GB o más (RTX 3090, RTX 4090, A100 40 GB, H100) sería el mínimo razonable en precisión completa; para cuantizaciones de 8 bits o 4 bits podrían bastar GPUs de 16 GB o 12 GB, pero no hay confirmación de que existan versiones GGUF o GPTQ.
-- ¿Cabe en GPU de consumo? Probablemente sí en una RTX 4090 (24 GB) si los pesos son de ~11-12 mil millones de parámetros en fp16, pero es una estimación no confirmada.
-- Opciones de despliegue: no documentadas. Al no haber versiones GGUF ni cuantizadas publicadas, las opciones se limitan a cargar los pesos originales con transformers, vLLM o TGI, siempre que el formato sea compatible.
-- Latencia y throughput: no disponibles.
+- GPU: una única DGX Spark con GPU GB10 (arquitectura SM121) y driver NVIDIA R580 o posterior.
+- Almacenamiento: al menos ~25 GiB disponibles (unos 10 GiB para compilar Hyperflare y unos 21 GiB para el paquete; el repositorio ocupa 23,0 GB).
+- Memoria: no se especifica el consumo de VRAM en la información disponible; el modelo se sirve en TP1 sobre un único dispositivo GB10.
+- No cabe en GPU de consumo convencionales (RTX 4090, etc.) según la información disponible, ya que el core está exportado específicamente para SM121.
+- Despliegue: exclusivamente mediante `flare` (Hyperflare de NVIDIA), compilado desde `https://github.com/NVIDIA/hyperflare-inference` en el commit `b9cac839`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Dependencias de compilación: `rustc` y `cargo` recientes, `build-essential`, `cmake`, `ninja-build`, `pkg-config`, `protobuf-compiler`, `libssl-dev`, `python3-dev`, `liburing-dev`, `libibverbs-dev` (en Fedora, los equivalentes indicados en la model card).
+- Descarga: mediante `hf download hiroshiya/Inkling-2-Mini-HYPERFLARE-GB10 --revision gb10` (obligatorio especificar la revisión, ya que `main` no incluye el modelo) o con `flare download`.
+- Latencia y throughput: no se proporcionan cifras concretas; el autor indica que el throughput de decodificación es muy bajo y remite a los ficheros `BENCH*.md`.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de la misma categoría porque se desconoce el tamaño, la arquitectura y el propósito del fine-tune. El modelo base thinkingmachines/Inkling-2-Mini sería la referencia natural, pero no se dispone de sus especificaciones en la información proporcionada.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini-HYPERFLARE-GB10 | no disponible | no disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (paquetes Hyperflare para DGX Spark ni modelos multimodales de contexto largo con los que contrastar parámetros, contexto, rendimiento y licencia).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: no hay model card descriptiva, ni especificaciones, ni ejemplos, lo que impide evaluar el modelo con rigor.
-- Riesgo de sesgos y alucinaciones: desconocido, pero heredado del modelo base y del dataset de ajuste, que no se documenta.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo y sobre posibles reclamaciones derivadas del modelo base.
-- Cero descargas y cero likes: no hay evidencia de validación por parte de la comunidad.
-- Repositorio creado y actualizado el mismo día (23 de noviembre de 2026), lo que sugiere una publicación apresurada o incompleta.
-- No se recomienda su uso en producción sin una evaluación exhaustiva y sin consultar la documentación del modelo base.
-- El tamaño de 23,0 GB puede dificultar el despliegue en entornos con VRAM limitada.
+- Throughput de decodificación muy bajo según el propio autor; no es adecuado para cargas de producción con requisitos de latencia estrictos sin evaluar antes los benchmarks incluidos.
+- El paquete solo funciona en hardware GB10/SM121 con Hyperflare; no es portable a otras GPU ni a otros motores de inferencia.
+- En el commit `b9cac839`, Hyperflare no soporta TP=2 para este modelo y el número de tokens draft no es ajustable libremente (solo 5 o 0).
+- Es obligatorio descargar la rama `gb10` o `gb10-no-mtp`; la rama `main` no contiene el modelo.
+- El proceso de servicio pide confirmar la confianza en el publisher en el primer arranque.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni capacidades de tool calling o agentes del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base `thinkingmachines/Inkling-2-Mini` deben verificarse por separado.
+- El paquete tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria documentada.
 
 ## Enlaces
 
-- [Hugging Face: hiroshiya/Inkling-2-Mini-HYPERFLARE-GB10](https://huggingface.co/hiroshiya/Inkling-2-Mini-HYPERFLARE-GB10)
-- [Modelo base: thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/hiroshiya/Inkling-2-Mini-HYPERFLARE-GB10
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio GitHub del paquete: https://github.com/hiroshi-ya/Inkling-2-Mini-HYPERFLARE-GB10
+- Hyperflare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
+- Herramienta de benchmarking: https://github.com/eugr/llama-benchy
+- Guía de reproducción de cores Hyperflare: https://github.com/hiroshi-ya/GLM-5.3-Flash-HYPERFLARE-TP2/blob/main/README.md#reproduction

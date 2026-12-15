@@ -5,7 +5,7 @@
   "author": "JMNI-Labs",
   "url": "https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-FLARE-GB10",
   "created_at": "2026-12-14T23:53:00.000Z",
-  "updated_at": "2026-12-15T00:32:36.000Z",
+  "updated_at": "2026-12-15T01:58:19.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,13 +35,13 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 16988185,
   "parameters_human": "17.0M",
-  "storage_bytes": 16992281,
-  "storage_human": "17 MB",
+  "storage_bytes": 518371030639,
+  "storage_human": "518.4 GB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214, jcartu/WARMIND-1214-Steering-Sidecar",
   "formats": [
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10",
+  "renamed_at": "2026-12-15T05:06:21.092Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,49 +2,53 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-35B-A3B-Uncensored-RP-i1-GGUF` es un repositorio de cuantizaciones GGUF publicadas por mradermacher a partir del modelo base `Shifusen/Qwen4-35B-A3B-Uncensored-RP`. El autor del repositorio no es el desarrollador del modelo original: su labor consiste en generar versiones cuantizadas (metodo i1, con imatrix) para facilitar la inferencia en hardware de consumo. La nomenclatura sugiere un modelo de tipo Mixture of Experts con 35 000 millones de parametros totales y 3 000 millones activos, orientado a role-play (RP) y sin censura ("uncensored").
+`mradermacher/Qwen4-35B-A3B-Uncensored-RP-i1-GGUF` es una cuantizacion GGUF en formato i1 (imatrix) de un modelo derivado de la familia Qwen4, concretamente la variante MoE de 35B parametros totales y 3B activos (A3B). El modelo base, `Shifusen/Qwen4-35B-A3B-Uncensored-RP`, es un fine-tuning de tipo roleplay sobre Qwen4-35B-A3B con tecnicas de abliteration y fusion de LoRA, orientado a conversacion sin restricciones de contenido.
 
-No obstante, la informacion disponible presenta incoherencias importantes que conviene senalar de entrada. El campo de parametros totales del repositorio (dato de safetensors) indica 99 759 009 parametros, muy lejos de los 35 000 millones que sugiere el nombre, y el tamano del repositorio es de solo 0,4 GB, incompatible con un modelo de ese tamano incluso en cuantizaciones agresivas. Ademas, la fecha de creacion indicada (diciembre de 2026) es futura. Estos indicios apuntan a que la ficha de Hugging Face puede estar incompleta, mal etiquetada o corresponder a un artefacto de prueba, por lo que muchos datos tecnicos deben considerarse no disponibles o no verificados.
+El autor de la cuantizacion es mradermacher, un publicador habitual de pesos GGUF optimizados con imatrix para su uso en llama.cpp y derivados. El repositorio ofrece mas de veinte variantes de cuantizacion (desde IQ1_S hasta Q6_K) para adaptarse a distintos presupuestos de VRAM, lo que resulta relevante para desplegar un modelo MoE grande en hardware de consumo o en servidores con GPU de gama media.
 
-La relevancia de este repositorio, si los metadatos fueran correctos, residiria en ofrecer una via de despliegue local de un modelo MoE de gran tamano con sesgo hacia role-play sin restricciones, mediante cuantizaciones de 1 a 6 bits. Dado el estado de la informacion, esta ficha documenta lo disponible y marca explicitamente cada dato no confirmado.
+La relevancia actual radica en la combinacion de arquitectura MoE (eficiente en inferencia por activar solo una fraccion de parametros), capacidad vision-language y un ajuste especifico para roleplay y generacion creativa sin censura, todo bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | 99 759 009 segun safetensors del repo; el nombre indica 35B (dato no verificado) |
-| Parametros activos | 3B segun el nombre (no verificado) |
+| Arquitectura | MoE (Mixture of Experts) transformer, vision-language |
+| Parametros totales | 35B (segun denominacion del modelo; no verificado) |
+| Parametros activos | 3B (segun denominacion A3B; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (formato i1, imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (imatrix i1); el modelo base en transformers/safetensors |
+| Tamano del repo | 687.6 GB |
+| Descargas | 12.323 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base. El nombre `Qwen4-35B-A3B` sugiere una arquitectura Mixture of Experts con 35 000 millones de parametros totales y 3 000 millones activos, siguiendo el patron de nomenclatura de la familia Qwen (por ejemplo, Qwen3-30B-A3B), pero no hay confirmacion en la model card ni en los resultados de busqueda. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning especifico para role-play.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que permite un coste de inferencia comparable a un modelo denso de 3B pese a la capacidad de representacion de uno de 35B. La variante es vision-language, lo que implica que el modelo base incorpora un codificador visual y proyecciones multimodales; los ficheros `mmproj` necesarios para el procesamiento de imagen se distribuyen en el repositorio estatico del autor.
 
-Respecto al proceso de cuantizacion, la model card incluye metadatos del pipeline de mradermacher: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf` y la etiqueta `nicoboss`. Se trata de cuantizaciones ponderadas con imatrix (metodo i1), que emplean una matriz de importancia para preservar mejor la calidad en bits bajos. El repositorio incluye una gama amplia de niveles, desde IQ1_S hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y uso de memoria.
+El modelo base `Shifusen/Qwen4-35B-A3B-Uncensored-RP` se obtuvo mediante abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) y fusion de adaptadores LoRA orientados a roleplay. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion i1 utiliza una matriz de importancia (imatrix) generada por el autor para minimizar la perdida de calidad en los tipos de cuantizacion bajos.
 
 ## Capacidades
 
-- Generacion de texto orientada a role-play y conversacion, segun el sufijo "RP" del nombre.
-- Modo "uncensored": el modelo base ha sido presumiblemente modificado para reducir rechazos y filtros de contenido, aunque no se documenta el metodo.
-- Razonamiento y conversacion multi-turno: no confirmado por falta de model card detallada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generacion de texto conversacional y creativo, con enfasis en roleplay y narrativa.
+- Capacidades vision-language: procesamiento de imagenes mediante ficheros mmproj (disponibles en el repositorio estatico).
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4.
+- Soporte multilingue limitado al ingles segun la model card.
+- Comportamiento sin censura (uncensored/abliterated): menor tasa de rechazos ante contenido sensible.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documenta explicitamente soporte de tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Role-play conversacional local: el modelo esta etiquetado como RP y sin censura, por lo que su uso previsto es la generacion de dialogos de personaje en entornos controlados por el usuario, ejecutado en local mediante llama.cpp u Ollama con las cuantizaciones Q4_K_M o Q5_K_M.
-- Prototipado de narrativa interactiva: las cuantizaciones de bits bajos (IQ2, Q3) permiten probar el modelo en equipos con poca VRAM antes de decidir si merece la pena desplegar una version de mayor calidad.
-- Experimentacion con cuantizaciones imatrix: util para investigadores que quieran comparar la degradacion de calidad entre IQ1_S, IQ2_M y Q6_K sobre un mismo modelo base.
-- Evaluacion de modelos sin censura: permite estudiar el comportamiento de un modelo "abliterated" o descensurado en tareas de generacion libre, con las cautelas eticas correspondientes.
-- Despliegue en estaciones de trabajo sin GPU dedicada: las cuantizaciones de 2-3 bits podrian ejecutarse en CPU con llama.cpp, aunque el rendimiento seria limitado.
-- Pruebas de integracion en pipelines de inferencia local: sirve para validar la compatibilidad de GGUF con herramientas como llama.cpp, Ollama o text-generation-webui antes de adoptar el modelo base completo.
+- Roleplay conversacional y generacion de ficcion interactiva: el ajuste especifico sobre Qwen4-35B-A3B con abliteration y LoRA de roleplay permite mantener personajes y escenas sin rechazos, aprovechando la eficiencia del MoE para sesiones largas en GPU de consumo.
+- Asistente creativo para escritura narrativa: la combinacion de contexto amplio (no documentado) y ausencia de filtros restrictivos lo hace adecuado para borradores de novela, guiones y dialogos.
+- Analisis de imagenes en entornos editoriales: al ser vision-language, puede describir, etiquetar o comentar imagenes en flujos de trabajo de contenido, con la salvedad de que el mmproj debe descargarse del repositorio estatico.
+- Despliegue local en estaciones de trabajo con 24-48 GB de VRAM: las cuantizaciones Q4_K_M (36,7 GB) o IQ4_XS (31,6 GB) permiten ejecutar el modelo en una RTX 4090 o A6000 con llama.cpp, manteniendo calidad aceptable y velocidad propia de un MoE de 3B activos.
+- Generacion de dialogos para videojuegos o simulaciones: la naturaleza MoE reduce la latencia por token respecto a un denso de 35B, lo que facilita respuestas en tiempo real en motores de juego.
+- Investigacion sobre alineacion y abliteration: el modelo sirve como caso de estudio para comparar el comportamiento de un modelo abliterated frente a la version original en tareas de seguridad y rechazo.
+- Prototipado de chatbots sin restricciones tematicas en entornos controlados: util para pruebas de robustez o generacion de datos sinteticos adversarios.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma fiable. Si el modelo tuviera realmente 35B parametros, las cuantizaciones Q4_K_M rondarian los 20-22 GB y las Q2_K los 12-14 GB; sin embargo, el tamano del repo (0,4 GB) y el recuento de parametros contradicen esa estimacion.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no confirmado. Con 35B reales, solo cabria en GPUs de 24 GB o mas (RTX 3090/4090) usando cuantizaciones de 3-4 bits; con el recuento de parametros indicado por safetensors, cabria en cualquier GPU moderna.
-- Opciones de despliegue: llama.cpp, Ollama, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no son opciones directas para GGUF sin conversion.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre 20 GB (IQ1_S, 20,1 GB) y 52 GB (Q6_K, 51,8 GB) segun la cuantizacion. Las opciones recomendadas (Q4_K_M, 36,7 GB; IQ4_XS, 31,6 GB) requieren aproximadamente 32-40 GB de VRAM o RAM combinada.
+- GPU recomendadas: A100 40/80 GB, H100, RTX A6000 (48 GB), RTX 4090 (24 GB) solo con cuantizaciones IQ2/IQ3 o descarga parcial a RAM.
+- Cabe en consumer GPU: si, en RTX 4090 o RTX 3090 con cuantizaciones IQ2_M (24,4 GB) o IQ3_XXS (26,4 GB) recurriendo a offload parcial; en GPUs de 24 GB conviene Q2_K o IQ3_XS.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El modelo base puede ejecutarse con transformers y vLLM si se dispone de los pesos originales.
+- Latencia y throughput estimados: no disponibles. Al ser MoE con 3B activos, se espera un throughput notablemente superior al de un denso de 35B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-RP-i1-GGUF | 35B/3B activos segun nombre (no verificado) | no disponible | no disponible | GGUF en HF |
-| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | 30B/3B activos | no disponible | no disponible | GGUF en HF |
-| Qwen3-30B-A3B (original) | 30B/3B activos | 128K (segun familia Qwen3) | Apache 2.0 (segun familia Qwen3) | safetensors y GGUF |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| mradermacher/Qwen4-35B-A3B-Uncensored-RP-i1-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF i1 | Cuantizacion imatrix de un fine-tuning roleplay abliterated |
+| Shifusen/Qwen4-35B-A3B-Uncensored-RP | 35B totales / 3B activos | no disponible | Apache 2.0 | transformers | Modelo base sin cuantizar |
+| mradermacher/Qwen4-35B-A3B-Uncensored-RP-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF estatico | Cuantizaciones estaticas y ficheros mmproj |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors | Modelo original de Qwen, con alineacion estandar |
 
-La comparativa con el modelo original Qwen3-30B-A3B se incluye como referencia de categoria MoE de tamano similar, pero los datos del modelo de esta ficha no estan confirmados y no se dispone de resultados de rendimiento para comparar.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Metadatos incoherentes: el recuento de parametros de safetensors (99,7 M) no coincide con el nombre (35B) ni con el tamano del repo (0,4 GB); verificar antes de cualquier uso en produccion.
-- Fecha de creacion futura (diciembre de 2026), lo que sugiere que el repositorio puede ser un artefacto de prueba o tener metadatos erroneos.
-- Modelo "uncensored": ausencia presumible de filtros de seguridad, con riesgo de generar contenido inapropiado, ofensivo o danino. No apto para aplicaciones orientadas al publico general sin moderacion adicional.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas.
-- Licencia no disponible: no se puede confirmar el uso comercial permitido. Contactar con el autor del modelo base (`Shifusen`) antes de desplegarlo.
-- Idiomas y contexto no documentados: no se puede garantizar soporte multilingue ni ventanas de contexto largas.
-- Sin descargas ni likes en el momento de la consulta: senal de que el repositorio no ha sido validado por la comunidad.
-- El autor del repo (mradermacher) solo realiza la cuantizacion; la calidad final depende del modelo base de Shifusen, del que no se aporta informacion.
+- El ajuste abliterated/uncensored reduce los rechazos de contenido, lo que implica mayor riesgo de generar material sensible, ofensivo o inapropiado; no es apto para productos orientados al publico general sin filtros adicionales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje, potencialmente agravado por la eliminacion de direcciones de rechazo.
+- Soporte idiomatico limitado al ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- La longitud de contexto no esta documentada, por lo que no se puede asegurar el comportamiento en conversaciones muy largas.
+- Las cuantizaciones de baja precision (IQ1, IQ2) degradan notablemente la calidad; solo se recomiendan en escenarios con VRAM muy limitada.
+- El tamano del repositorio (687,6 GB) implica descargas muy voluminosas; conviene seleccionar una unica cuantizacion.
+- Los ficheros mmproj para vision no estan en este repositorio sino en el estatico; sin ellos no funcionan las capacidades de imagen.
+- El recuento de parametros no esta verificado por Hugging Face; las cifras de 35B/3B proceden de la denominacion del modelo.
+- Aunque la licencia es Apache 2.0, el modelo base y los datos de entrenamiento pueden tener restricciones adicionales no documentadas aqui.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Uncensored-RP-i1-GGUF
 - Modelo base: https://huggingface.co/Shifusen/Qwen4-35B-A3B-Uncensored-RP
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio de peticiones de modelos: https://huggingface.co/mradermacher/model_requests
-- Perfil del autor en GitHub: https://github.com/mradermacher
-- Ejemplo de cuantizacion similar del mismo autor: https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Qwen4-35B-A3B-Uncensored-RP-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-Uncensored-RP-i1-GGUF
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Licencia: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE

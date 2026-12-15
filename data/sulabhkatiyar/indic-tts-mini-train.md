@@ -2,92 +2,91 @@
 
 ## Resumen
 
-El repositorio sulabhkatiyar/indic-tts-mini-train no es un modelo publicado, sino un conjunto de checkpoints intermedios de entrenamiento, registros y metricas del piloto de investigacion Mini TTS v1. Lo mantiene el usuario sulabhkatiyar y contiene un modelo acustico pequeno de estilo Matcha (MAS + OT-CFM) en dos variantes, de 9M y 26M parametros, orientado a sintesis de voz multilingue para lenguas indias e ingles.
+`sulabhkatiyar/indic-tts-mini-train` es un repositorio de checkpoints de entrenamiento, logs y metricas de la familia Indic Tiny TTS, un conjunto de modelos acusticos multilingues de sintesis de voz (text-to-speech) para lenguas indias e ingles, desarrollados por el usuario de Hugging Face sulabhkatiyar. Los modelos siguen un diseno tipo Matcha-TTS, con alineamiento monotonico (monotonic alignment search) y flow matching OT-CFM, y dos tamanos: aproximadamente 9 millones y 26 millones de parametros. Se acompanan de un vocoder Vocos afinado para reconstruir audio a 24 kHz con 100 bandas mel.
 
-El modelo resuelve la generacion de mel-espectrogramas a partir de secuencias de fonemas para TTS multilingue, y necesita un vocoder externo para producir audio. Su relevancia es fundamentalmente metodologica: expone el proceso de entrenamiento de un sistema de flow matching no autorregresivo aplicado a un dominio con poca cobertura, como las lenguas indias, con checkpoints, logs y metricas de validacion disponibles para inspeccion.
+El repositorio no contiene modelos listos para produccion, sino el material de entrenamiento: checkpoints rodantes en formato PyTorch (`.pt`), snapshots de hitos, registros de metricas en JSONL y configuraciones de ejecucion. Su proposito es la inspeccion y la reproducibilidad de los experimentos. Para inferencia directa, el autor remite a la coleccion Indic Tiny TTS Models.
 
-Es importante subrayar que el propio autor indica explicitamente que estos checkpoints son experimentales, que pueden borrarse o sobrescribirse en cualquier momento y que no estan pensados para su uso. No hay ninguna garantia de calidad ni soporte asociado.
+Su relevancia actual radica en que cubre once lenguas (asames, bengali, ingles, guyarati, hindi, kannada, malayalam, marati, oriya, punyabi, tamil y telugu) con modelos de muy baja huella computacional (menos de 30 millones de parametros), lo que permite sintesis de voz en entornos con recursos limitados y abre la puerta a investigacion reproducible sobre TTS de bajo coste para lenguas con pocos recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acustico estilo Matcha (MAS + OT-CFM, flow matching) |
-| Parametros totales | Dos variantes: 9M y 26M |
+| Arquitectura | Matcha-TTS (acoustic model): monotonic alignment search + OT-CFM flow matching; vocoder Vocos (24 kHz, 100 bandas mel) |
+| Parametros totales | Aproximadamente 8,9M (modelos `L-*`) y aproximadamente 26M (modelos indicados en la model card); el vocoder no especifica numero de parametros |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS no autorregresivo, sin ventana de contexto de tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Lenguas indias e ingles (la lista concreta de lenguas no esta detallada) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (ckpt\_\*.pt, estado completo y snapshots con EMA) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; la longitud de audio generado no se especifica) |
+| Tipos de cuantizacion | No disponible (checkpoints en PyTorch `float`; no se documentan cuantizaciones) |
+| Idiomas soportados | Asames (as), bengali (bn), ingles (en), guyarati (gu), hindi (hi), kannada (kn), malayalam (ml), marati (mr), oriya (or), punyabi (pa), tamil (ta), telugu (te) |
+| Licencia | CC-BY-4.0 (repositorio); los datos y codigo derivados tienen licencias propias (ver limitaciones) |
+| Formato de pesos | PyTorch `.pt` (checkpoints completos y snapshots de pesos); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo acustico de estilo Matcha que combina Monotonic Alignment Search (MAS) y Optimal Transport Conditional Flow Matching (OT-CFM). Se trata de un enfoque no autorregresivo, en el que el modelo aprende un campo de vectores que transporta ruido hacia la distribucion objetivo de mel-espectrogramas, condicionado por la secuencia de fonemas. Se entrenan dos tamanos, 9M y 26M de parametros. El codigo del modelo acustico deriva de Matcha-TTS (licencia MIT).
+Los modelos acusticos derivan de Matcha-TTS (licencia MIT, Shivam Mehta) y emplean un esquema de alineamiento monotonico junto con flow matching con transporte optimo (OT-CFM) para generar representaciones mel a partir de texto. La entrada es por caracteres en las ejecuciones `L-<lang>-chr-scratch-*`, entrenadas desde cero sobre dos voces por lengua (una femenina y una masculina), con aproximadamente 8,9 millones de parametros. Existen tambien ejecuciones previas multi-voz y de hindi (`A-*`, `B-hi-*`, `W-8-*`) con entrada por caracteres y por fonemas. El vocoder es Vocos (licencia MIT, Charactr Inc.), inicializado desde `charactr/vocos-mel-24khz` (entrenado en LibriTTS, CC-BY-4.0) y afinado sobre las voces de Rasa a 24 kHz y 100 bandas mel.
 
-Los datos de entrenamiento proceden de tres fuentes. El corpus Rasa (AI4Bharat), con licencia CC-BY-4.0, se resampleo de 48 kHz a 24 kHz, se filtraron los estilos emocionales y se limito cada voz a 8 horas en el piloto, dando lugar al dataset derivado sulabhkatiyar/indic-tts-mini-24k. Para el ingles se uso IndicTTS-English unicamente en el piloto (nunca publicado, sujeto a la licencia de Indic TTS, IIT Madras), con la intencion de sustituirlo en los modelos finales por LIMMITS/SYSPIN English (IISc, CC-BY-4.0). Las secuencias de fonemas en ingles provienen de eSpeak NG (GPL-3.0), usado solo como herramienta de datos fuera de linea. Para las comprobaciones de escucha se emplea el vocoder Vocos con los pesos preentrenados charactr/vocos-mel-24khz. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion por preferencias.
+Los datos de entrenamiento provienen principalmente de Rasa (AI4Bharat, CC-BY-4.0), remuestreado de 48 kHz a 24 kHz, con estilos emocionales filtrados y un limite de 8 horas por voz en las ejecuciones de hindi y multi-voz. Las voces inglesas de las ejecuciones `L-en-*` y las voces `kn_lim` y `mr_lim` provienen de LIMMITS/SYSPIN (IISc, CC-BY-4.0). IndicTTS-English (IIT Madras) se uso solo en ejecuciones experimentales previas multi-voz. Las secuencias foneticas inglesas de las ejecuciones con entrada fonemica se generaron con eSpeak NG (GPL-3.0) como herramienta offline. No se documenta el numero total de tokens ni el uso de RLHF o DPO, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) multilingue orientada a lenguas indias e ingles.
-- Generacion de representaciones acusticas (mel-espectrogramas) a partir de secuencias de fonemas, mediante MAS y OT-CFM.
-- Requiere un vocoder externo (en este caso Vocos, con charactr/vocos-mel-24khz) para convertir las representaciones acusticas en audio.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
-- Capacidades multilingues: si, limitadas al ambito indico+ingles segun los datos de entrenamiento.
-- Capacidades especiales: no se describen modos de pensamiento, vision ni audio de entrada.
+- Sintesis de voz (text-to-speech) multilingue para once lenguas indias e ingles.
+- Generacion de audio mel a 24 kHz mediante vocoder Vocos afinado.
+- Modelos acusticos de dos tamanos (aproximadamente 9M y 26M parametros) para distintos compromisos de calidad y coste.
+- Entrada por caracteres (ejecuciones `L-*`) y por fonemas (ejecuciones experimentales previas).
+- Voces femenina y masculina por lengua en las ejecuciones `L-*`.
+- Repositorio orientado a inspeccion y reproducibilidad: checkpoints completos con estado de optimizador y scheduler, snapshots de hitos, logs de metricas y registros de utilizacion de GPU.
+- No dispone de tool calling, razonamiento multi-paso, vision, audio de entrada ni modo de pensamiento, por no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-Dado que el autor declara que estos checkpoints no estan pensados para su uso, los escenarios siguientes deben entenderse como aplicaciones potenciales del tipo de modelo, no como usos soportados de este repositorio concreto.
-
-- Investigacion en TTS para lenguas indias: utilizar los checkpoints y las metricas para reproducir o auditar el entrenamiento de un modelo acustico de flow matching no autorregresivo sobre corpus como Rasa, comparando las variantes de 9M y 26M.
-- Evaluacion de tecnicas de alineacion y transporte: inspeccionar como se comportan MAS y OT-CFM en un dominio con voces limitadas a 8 horas por locutor, midiendo la estabilidad del alineamiento.
-- Desarrollo de sintesis de voz de bajo coste computacional: por su tamano reducido, un modelo acustico de este tipo encaja en escenarios donde se busca generar mel-espectrogramas con poca VRAM antes de aplicar un vocoder ligero.
-- Generacion de voces sinteticas para audiolibros o narracion en lenguas indias: pipeline de fonemizacion, modelo acustico y vocoder para producir audio de narracion a partir de texto.
-- Integracion en asistentes de voz en idiomas con poca cobertura: sintesis de respuestas habladas en lenguas indias dentro de un sistema conversacional, siempre que se sustituyan los checkpoints experimentales por un modelo final validado.
-- Creacion de conjuntos de datos sinteticos de habla: generar muestras acusticas para aumentar datos de entrenamiento de otros sistemas, con las cautelas de licencia sobre los corpus de origen.
-- Pruebas de investigacion sobre vocoders a 24 kHz: emparejar el modelo acustico con Vocos y evaluar la calidad percibida mediante las comprobaciones de escucha del propio piloto.
+- Investigacion reproducible en TTS de bajo coste: el repositorio permite reanudar entrenamientos desde checkpoints completos (`ckpt_*.pt` con estado de modelo, EMA, optimizador y scheduler) y reproducir las curvas de validacion a partir de `train_log.jsonl`, util para estudiar tecnicas de flow matching en lenguas con pocos recursos.
+- Generacion de voz para lenguas indias en dispositivos con recursos limitados: los modelos de aproximadamente 9M parametros son adecuados para sintetizar avisos, menus o respuestas cortas en asames, bengali, guyarati, hindi, kannada, malayalam, marati, oriya, punyabi, tamil y telugu en entornos embebidos o CPU.
+- Locucion de contenidos educativos y accesibilidad: con dos voces por lengua, se puede generar audio para lectura de textos, materiales de aprendizaje o interfaces de accesibilidad en comunidades linguisticas indias.
+- Evaluacion de vocoders: las ejecuciones `VOC-*` permiten comparar el afinado de Vocos a 24 kHz y 100 bandas mel sobre las voces de Rasa frente al modelo base `charactr/vocos-mel-24khz`.
+- Estudio de estrategias de entrenamiento y reanudacion: las ejecuciones cortas `*-drill-*` y `probe-resume-*` sirven para validar procedimientos de parada y reanudacion en pipelines de entrenamiento distribuido.
+- Base para modelos listos para produccion: los checkpoints y configuraciones sirven como punto de partida para afinar y exportar los modelos de la coleccion Indic Tiny TTS Models a formatos de despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye valores de MOS, MCD ni metricas objetivas, y declara explicitamente que no hay ninguna reclamacion de calidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy reducida por el tamano del modelo (9M y 26M parametros). En precision de 32 bits, 26M de parametros ocupan del orden de 0,1 GB solo en pesos; en fp16, aproximadamente la mitad. No se dispone de cifras oficiales de consumo.
-- GPU recomendadas: cualquier GPU con algo de memoria libre es suficiente; el cuello de botella real sera el vocoder y no el modelo acustico.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU de consumo moderna e incluso en CPU para el modelo acustico (dato no confirmado en la informacion disponible).
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el material es PyTorch y el codigo deriva de Matcha-TTS, con Vocos como vocoder.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de los modelos (aproximadamente 9M y 26M parametros) y el vocoder Vocos, la huella deberia ser muy reducida, pero no se documentan cifras.
+- GPU recomendadas: no disponible. El repositorio menciona sesiones de entrenamiento con dos modelos en paralelo, uno por GPU, sin especificar modelo de GPU.
+- Cabe en GPU de consumo: previsiblemente si, dado el bajo numero de parametros, aunque no se confirma en la informacion.
+- Opciones de despliegue: los checkpoints son archivos PyTorch (`.pt`) y se cargan con `torch.load(..., map_location="cpu", weights_only=False)`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| indic-tts-mini-train | Acustico TTS (MAS + OT-CFM) | 9M y 26M | No aplica | CC-BY-4.0 | Checkpoints de investigacion |
-| Matcha-TTS | Acustico TTS (flow matching) | No disponible | No aplica | MIT | Codigo abierto |
-| Vocos | Vocoder neuronal | No disponible | No aplica | MIT | Pesos preentrenados |
-| IndicTTS (IIT Madras) | Base de datos TTS | No aplica | No aplica | Licencia propia | Corpus |
+| Modelo | Parametros | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Indic Tiny TTS (este repositorio) | aproximadamente 9M y 26M (acustico) + Vocos | 11 lenguas indias e ingles | CC-BY-4.0 | Checkpoints de entrenamiento en Hugging Face |
+| Matcha-TTS | No disponible en la informacion | Ingles principalmente | MIT (codigo) | Codigo en GitHub; modelos comunitarios |
+| Vocos (`charactr/vocos-mel-24khz`) | No disponible en la informacion | No especificado | MIT | Pesos preentrenados en Hugging Face |
+| Modelos de la coleccion Indic Tiny TTS Models | Mismos tamanos | 11 lenguas indias e ingles | No especificado | Modelos listos para uso en Hugging Face |
 
-La comparacion directa con alternativas de la misma categoria es limitada: la informacion proporcionada no incluye cifras de parametros ni rendimiento de Matcha-TTS o Vocos, y estos ultimos cumplen funciones distintas (modelo de referencia y vocoder, respectivamente), por lo que no son sustitutos equivalentes.
+La comparativa se limita a los componentes citados en la model card; no se dispone de datos de rendimiento de alternativas para contrastar.
 
 ## Limitaciones y advertencias
 
-- No es un release: son checkpoints experimentales que pueden borrarse o sobrescribirse en cualquier momento.
-- El autor declara que no estan destinados a su uso y que no existe ninguna garantia de calidad ni soporte.
-- Riesgo de alucinacion en el sentido de TTS: no hay garantia de fidelidad ni de inteligibilidad de las muestras generadas.
-- La lista concreta de lenguas indias soportadas no esta disponible, lo que impide verificar la cobertura real.
-- Licencia de datos: IndicTTS-English se uso unicamente en el piloto y nunca se publico, sujeto a la licencia de Indic TTS (IIT Madras, "COPYRIGHT 2016 TTS Consortium, TDIL, Meity"); esto condiciona cualquier reutilizacion.
-- eSpeak NG (GPL-3.0) se usa como herramienta de datos fuera de linea; conviene revisar implicaciones de licencia si se reutiliza la pipeline.
-- La licencia del repositorio es CC-BY-4.0, pero las obligaciones derivadas de los corpus de entrenamiento pueden anadir restricciones adicionales al uso comercial.
-- No hay informacion sobre sesgos, cobertura de acentos ni comportamiento fuera del dominio de entrenamiento.
+- El repositorio contiene checkpoints de entrenamiento, no modelos listos para inferencia; para uso directo hay que acudir a la coleccion Indic Tiny TTS Models.
+- Los archivos `.pt` contienen metadatos Python junto a los tensores; la model card advierte de cargarlos solo si se confia en su origen (`weights_only=False`).
+- Los datos de IndicTTS-English (IIT Madras) tienen una licencia propia de la TTS Consortium, TDIL, Meity; la redistribucion de material derivado bajo sus terminos no esta confirmada.
+- eSpeak NG (GPL-3.0) se uso como herramienta offline para generar secuencias foneticas; conviene revisar implicaciones si se redistribuyen datos derivados.
+- El vocoder se inicializo desde pesos entrenados en LibriTTS (CC-BY-4.0) y se afinó sobre Rasa; las obligaciones de atribucion de ambas fuentes aplican.
+- No se documentan sesgos, tasas de alucinacion ni evaluaciones de calidad subjetiva (MOS) en la informacion disponible.
+- No se especifican limitaciones de longitud de audio generado ni de cobertura dialectal dentro de cada lengua.
+- La licencia CC-BY-4.0 del repositorio exige atribucion; para uso comercial deben revisarse ademas las licencias de los datos y codigo derivados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sulabhkatiyar/indic-tts-mini-train
-- Dataset derivado: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-mini-24k
-- Corpus Rasa (AI4Bharat): https://huggingface.co/datasets/ai4bharat/Rasa
-- Codigo de Matcha-TTS: https://github.com/shivammehta25/Matcha-TTS
-- Codigo de Vocos: https://github.com/gemelo-ai/vocos
-- Pesos del vocoder: https://huggingface.co/charactr/vocos-mel-24khz
+- Coleccion Indic Tiny TTS Models: https://huggingface.co/collections/sulabhkatiyar/indic-tiny-tts-models-6aeae36f954418631a68676d
+- Dataset derivado indic-tts-mini-24k: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-mini-24k
+- Dataset indic-tts-multilingual-prepared: https://huggingface.co/datasets/sulabhkatiyar/indic-tts-multilingual-prepared
+- Dataset Rasa (AI4Bharat): https://huggingface.co/datasets/ai4bharat/Rasa
+- Codigo Matcha-TTS: https://github.com/shivammehta25/Matcha-TTS
+- Codigo Vocos: https://github.com/gemelo-ai/vocos
+- Pesos base del vocoder: https://huggingface.co/charactr/vocos-mel-24khz

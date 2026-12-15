@@ -2,79 +2,85 @@
 
 ## Resumen
 
-LSLC-Qwen3-1.7B-Adapter es un adaptador publicado por el usuario NekoFi sobre el modelo base Qwen/Qwen3-1.7B. Segun los metadatos de Hugging Face, se trata de un adaptador orientado a compresion de contexto y gestion de memoria latente editable, con soporte para kv-cache y prefix-caching. El repositorio tiene un tamano de 0,2 GB, lo que es coherente con un adaptador de pesos y no con un modelo completo.
+LSLC-Qwen3-1.7B-Adapter es un adaptador publicado por NekoFi que se acopla al modelo base Qwen/Qwen3-1.7B para incorporar mecanismos de compresion de contexto basados en KV-cache, memoria latente editable y prefix-caching. El repositorio se etiqueta con los conceptos `lslc_adapter`, `kv-cache`, `context-compression`, `latent-memory`, `editable-memory` y `prefix-caching`, lo que apunta a una propuesta orientada a reducir el coste de mantener contextos largos en inferencia mediante representaciones latentes reutilizables y modificables, en lugar de almacenar todos los tokens del historial.
 
-La relevancia de este artefacto reside en su enfoque: en lugar de ser un modelo generativo independiente, propone una capa de adaptacion (etiquetada como `lslc_adapter`) que modifica el comportamiento del modelo base en tareas de manejo de contexto largo y memoria persistente. Los tags incluyen `context-compression`, `latent-memory`, `editable-memory` y `prefix-caching`, lo que sugiere un diseno pensado para reducir el coste computacional de mantener contexto extenso en inferencia.
+El modelo hereda la arquitectura transformer con atención de consultas agrupadas (GQA) de Qwen3-1.7B, un modelo de 1.700 millones de parámetros con licencia MIT. El adaptador se distribuye en formato PyTorch con un tamaño de repositorio de aproximadamente 0,2 GB, lo que sugiere un conjunto de pesos adicionales de pequeño tamaño respecto al modelo base. La relevancia actual reside en la búsqueda de alternativas eficientes al coste cuadrático de la atención en ventanas de contexto extensas, un problema central para despliegues de agentes y conversaciones multi-turno.
 
-No obstante, la informacion publica disponible es muy limitada: el repositorio no incluye idiomas declarados, no hay resultados de benchmarks publicados y el acceso esta restringido (gated), requiriendo aceptar condiciones en Hugging Face. Esta ficha se limita, por tanto, a lo que puede deducirse de los metadatos y del modelo base subyacente, marcando explicitamente como "no disponible" todo aquello que no consta.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El proyecto no presenta descargas ni likes en el momento de la consulta, por lo que se trata de un artefacto reciente y poco validado por la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre transformer decoder-only (Qwen3); tags indican `lslc_adapter`, `kv-cache`, `gqa` |
-| Parametros totales | No disponible (el adaptador ocupa 0,2 GB; el modelo base Qwen3-1.7B tiene 1,7B) |
+| Arquitectura | Transformer con atención de consultas agrupadas (GQA), heredada de Qwen3-1.7B; adaptador con compresión de KV-cache y memoria latente |
+| Parametros totales | 1.700 millones (modelo base Qwen3-1.7B); parámetros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3-1.7B; no declarada en el repo) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (repositorio PyTorch; no se especifica safetensors ni GGUF) |
+| Formato de pesos | PyTorch (repositorio de 0,2 GB); safetensors no confirmado |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador, no un modelo completo. Se apoya en Qwen/Qwen3-1.7B, un transformer decoder-only de la familia Qwen3 con atencion de tipo grouped-query attention (GQA), segun reflejan los tags del repositorio. El tag `lslc_adapter` identifica el tipo de adaptador propietario, y los tags `kv-cache`, `prefix-caching`, `context-compression`, `latent-memory` y `editable-memory` describen la funcionalidad que el autor atribuye al adaptador: manipulacion de la cache de claves/valores, compresion de contexto y memoria latente editable.
+El adaptador se construye sobre Qwen3-1.7B, un transformer decoder-only con atención de consultas agrupadas (GQA), técnica que reduce el número de cabezas KV respecto a las cabezas de consulta y disminuye el uso de memoria durante la decodificación. Sobre esa base, las etiquetas del repositorio indican la incorporación de un mecanismo denominado LSLC que combina compresión de contexto en la KV-cache, memoria latente editable y prefix-caching. La memoria editable sugiere que el estado latente almacenado puede modificarse sin reprocesar el prefijo original, y el prefix-caching permite reutilizar prefijos comunes entre peticiones.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, ni si se emplearon tecnicas de RLHF, DPO o similares. Tampoco se documentan innovaciones tecnicas mas alla de lo que sugieren los tags. Cualquier afirmacion sobre el proceso de entrenamiento seria especulativa y, por tanto, se omite.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de ajuste como RLHF, DPO o SFT. Tampoco se detalla el procedimiento de entrenamiento del adaptador ni si este congela los pesos del modelo base. Cualquier afirmación sobre innovaciones adicionales (decodificación especulativa, atención lineal, etc.) no está respaldada por la información disponible.
 
 ## Capacidades
 
-- Generacion de texto: heredada del modelo base Qwen3-1.7B, segun el pipeline declarado (`text-generation`).
-- Compresion de contexto: el tag `context-compression` indica que el adaptador esta disenado para reducir la huella del contexto en inferencia.
-- Gestion de memoria latente: los tags `latent-memory` y `editable-memory` apuntan a capacidades de almacenamiento y edicion de representaciones latentes.
-- Soporte de kv-cache y prefix-caching: orientado a reutilizacion de prefijos y aceleracion de inferencia con contexto repetido.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto en inglés y otros idiomas, heredada del modelo base Qwen3-1.7B; el conjunto exacto de idiomas no está documentado.
+- Razonamiento y resolución de problemas de complejidad media, limitado por el tamaño de 1.700 millones de parámetros.
+- Generación de código y matemáticas básicas, capacidades propias de la familia Qwen3.
+- Compresión de contexto mediante KV-cache, orientada a reducir el coste de mantener historiales largos.
+- Memoria latente editable, que permitiría actualizar el estado almacenado sin recomputar el prefijo.
+- Prefix-caching para reutilizar prefijos entre peticiones y reducir la latencia en escenarios con instrucciones o documentos comunes.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible, aunque Qwen3-1.7B lo soporta de forma nativa.
+- Capacidades de agente y razonamiento multi-paso: no documentadas para el adaptador.
+- Modo de razonamiento (thinking): no documentado para el adaptador; el modelo base Qwen3 incorpora etiquetas think.
 
 ## Casos de uso
 
-- Compresion de contexto en produccion: el adaptador puede emplearse para reducir el coste de mantener ventanas de contexto largas en aplicaciones de chat o analisis documental, aprovechando las capacidades de `context-compression` y `kv-cache` declaradas en los tags.
-- Reutilizacion de prefijos en inferencia: gracias al soporte de `prefix-caching`, es adecuado en escenarios con prompts de sistema largos y repetidos, como asistentes especializados con instrucciones extensas.
-- Memoria persistente editable: los tags `latent-memory` y `editable-memory` sugieren su uso en asistentes que necesitan recordar y modificar informacion entre sesiones sin reentrenar el modelo base.
-- Investigacion en mecanismos de memoria: util como artefacto de estudio para investigadores que trabajan en compresion de contexto y memoria latente sobre modelos Qwen3.
-- Prototipado de bajo coste: al ser un adaptador de 0,2 GB sobre un modelo de 1,7B, permite experimentar con tecnicas de memoria y contexto en hardware modesto, sin necesidad de desplegar modelos de mayor tamano.
-- Integracion en pipelines de generacion de texto: el pipeline declarado es `text-generation`, por lo que puede integrarse en flujos existentes basados en Qwen3-1.7B sustituyendo o complementando el modelo base.
+- Conversaciones multi-turno con historial extenso: el adaptador comprime la KV-cache y permite mantener diálogos largos con menor consumo de memoria, lo que resulta adecuado para asistentes conversacionales en los que el historial crece con cada turno.
+- Agentes con memoria persistente: la memoria latente editable permite actualizar el estado del agente sin reprocesar todo el contexto previo, útil en flujos de trabajo que acumulan observaciones y decisiones a lo largo de varias sesiones.
+- Atención al cliente automatizada: el prefix-caching reutiliza instrucciones de sistema y bases de conocimiento comunes entre peticiones, reduciendo la latencia en despliegues con muchos usuarios concurrentes.
+- Procesamiento de documentos largos: la compresión de contexto facilita el análisis de informes o contratos extensos en entornos con VRAM limitada, donde almacenar todos los tokens en la KV-cache sería inviable.
+- Sistemas de preguntas y respuestas sobre bases de conocimiento: la combinación de prefix-caching y memoria editable permite cachear fragmentos de conocimiento reutilizables y actualizarlos cuando cambian.
+- Prototipado de investigación sobre compresión de contexto: el adaptador sirve como banco de pruebas para evaluar técnicas de memoria latente y compresión de KV-cache sobre un modelo base pequeño y de licencia permisiva.
+- Despliegue en entornos con recursos limitados: al partir de un modelo de 1.700 millones de parámetros, puede ejecutarse en GPU de consumo, y la compresión de contexto reduce aún más los requisitos de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma especifica. Como referencia, el modelo base Qwen3-1.7B requiere del orden de 3-4 GB en FP16, y menos en cuantizaciones de 8 o 4 bits; el adaptador anade 0,2 GB.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: probablemente si, dado el tamano del modelo base (1,7B), pero no se confirma en la documentacion del repositorio.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; el repositorio es PyTorch y el adaptador es de tipo propietario (`lslc_adapter`), lo que puede limitar el soporte en frameworks estandar.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible para el adaptador; para el modelo base Qwen3-1.7B se estima en torno a 3,5-4 GB en FP16 y aproximadamente 1,2-1,5 GB en cuantización de 4 bits, cifras orientativas no confirmadas en la información proporcionada.
+- GPU recomendadas: no disponibles; por el tamaño del modelo base, cabría en GPU de consumo como RTX 3060, RTX 4060, RTX 4070 o RTX 4090, así como en A100 o H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño de 1.700 millones de parámetros del modelo base; la compatibilidad exacta del adaptador con cuantizaciones no está documentada.
+- Opciones de despliegue: no disponibles; el adaptador se distribuye en PyTorch, por lo que requeriría un runtime que cargue el adaptador junto con el modelo base (por ejemplo, Transformers con PEFT o un cargador personalizado). No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada adaptadores comparables de la misma categoria (compresion de contexto y memoria latente sobre Qwen3-1.7B) ni se documentan metricas que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LSLC-Qwen3-1.7B-Adapter | 1.700 M (base) + adaptador | No disponible | MIT | Gated en Hugging Face |
+| Qwen/Qwen3-1.7B | 1.700 M | No disponible en esta ficha | MIT | Público en Hugging Face |
+| Adaptadores de compresión de contexto comparables | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre modelos comparables específicos con mecanismos de memoria latente editable y compresión de KV-cache en el rango de 1.700 millones de parámetros. La comparación más directa es con el propio modelo base Qwen3-1.7B, del que el adaptador hereda arquitectura y licencia, y al que añade las capacidades de compresión y memoria editable descritas en las etiquetas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de su descarga.
-- Documentacion escasa: no se especifican idiomas, formato de pesos, cuantizaciones ni detalles de entrenamiento, lo que dificulta su evaluacion previa.
-- Ausencia de benchmarks: no hay evidencia publicada de rendimiento que respalde las capacidades declaradas en los tags.
-- Tipo de adaptador propietario: el tag `lslc_adapter` sugiere un formato no estandar, lo que puede requerir codigo especifico del autor y limitar la compatibilidad con herramientas habituales.
-- Riesgo de alucinacion: inherente al modelo base Qwen3-1.7B; no se documenta mitigacion adicional en el adaptador.
-- Sesgos: no documentados; se heredan los del modelo base.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-1.7B, que pueden imponer requisitos adicionales.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni mantenimiento por parte de la comunidad.
+- Sesgos conocidos: no documentados; el adaptador hereda los sesgos del modelo base Qwen3-1.7B, que no se detallan en la información disponible.
+- Riesgo de alucinación: no evaluado para el adaptador; los modelos de 1.700 millones de parámetros presentan una tasa de alucinación mayor que modelos de mayor escala, especialmente en tareas de conocimiento factual.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados; el mecanismo de compresión podría introducir pérdida de información en contextos muy largos, aunque no se han publicado evaluaciones al respecto.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, siempre que se conserve el aviso de copyright. El acceso al repositorio está restringido y requiere aceptar condiciones en Hugging Face.
+- Caveats para producción: el proyecto no tiene descargas ni likes, no presenta documentación técnica detallada ni benchmarks, y no se confirma la compatibilidad con runtimes de inferencia habituales. Se recomienda validar el adaptador con el modelo base Qwen3-1.7B antes de considerarlo en un entorno productivo.
+- El tamaño del repositorio (0,2 GB) sugiere que el adaptador no incluye los pesos completos del modelo base, por lo que es necesario descargar Qwen/Qwen3-1.7B por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NekoFi/LSLC-Qwen3-1.7B-Adapter
+- Repositorio del adaptador: https://huggingface.co/NekoFi/LSLC-Qwen3-1.7B-Adapter
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B

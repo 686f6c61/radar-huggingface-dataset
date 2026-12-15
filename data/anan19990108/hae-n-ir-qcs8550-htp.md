@@ -2,91 +2,84 @@
 
 ## Resumen
 
-HAE Nano IR es un detector de objetos ultraligero especializado en la detección de personas en imágenes térmicas (LWIR) de 640 × 512 píxeles en escala de grises. Lo publica el usuario anan19990108 en Hugging Face y deriva del checkpoint `hae-n-ir-ext-kdf_lwir.onnx` de alexshynkarenk0, distribuido bajo licencia MIT. No es un modelo de lenguaje: es un modelo de visión por computador orientado a despliegue en el borde (edge AI), concretamente en el acelerador HTP v73 del SoC Qualcomm QCS8550.
+HAE Nano IR es un modelo de detección de objetos ultraligero especializado en la detección de personas en imágenes térmicas en escala de grises de 640 × 512 píxeles. Lo publica el usuario anan19990108 como derivado cuantizado y empaquetado del checkpoint `hae-n-ir-ext-kdf_lwir.onnx` de alexshynkarenk0/hae-n-ir-ext-kdf, bajo licencia MIT.
 
-Su relevancia radica en el empaquetado multi-formato y la cuantización agresiva: el modelo completo ocupa entre 0,08 MB (TFLite INT8) y 0,36 MB (contexto QNN), lo que permite ejecutarlo íntegramente en hardware embebido Android o Linux aarch64. La model card reporta latencias de inferencia (invoke) de 0,439 ms en p50 con INT8 frente a 0,671 ms en FP32 sobre el HTP del QCS8550, con una pérdida de precisión moderada (AP 0,2260 frente a 0,2345).
+Su relevancia radica en el despliegue en el borde (edge AI): el repositorio distribuye el mismo modelo en múltiples formatos (ONNX FP32 e INT8, TFLite FP16 e INT8, y contextos nativos QNN para el HTP del Qualcomm QCS8550), con pesos que van de 0,08 MB a 0,36 MB. El preprocesado de imagen y la decodificación de cajas se ejecutan en el host, mientras que la inferencia se delega al acelerador HTP del SoC o a CPU.
 
-El modelo está pensado para casos de vigilancia, robótica o domótica que requieran detección de personas en condiciones de baja visibilidad, sin depender de la nube. El preprocesado de imagen y la decodificación de cajas se ejecutan en el host, no en el acelerador.
+El modelo está pensado para escenarios de visión térmica de bajo consumo (vigilancia, robótica, drones), donde el tamaño reducido y la cuantización W8A8 permiten latencias por debajo del milisegundo en el HTP del QCS8550.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (detector de objetos; probablemente CNN tipo anchor-free con heatmap, no confirmado) |
-| Parametros totales | no disponible (pesos entre 0,08 MB y 0,36 MB según formato) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 640 × 512 × 1 canal) |
-| Tipos de cuantizacion | FP32 (ONNX), FP16 (TFLite), W8A8 QDQ (ONNX INT8, TFLite INT8, QNN nativo INT8) |
-| Idiomas soportados | en (solo etiquetas/clase "persona"; sin capacidades lingüísticas) |
+| Arquitectura | Red neuronal de detección de objetos (arquitectura concreta no disponible; el repo distribuye el grafo en ONNX, TFLite y QNN) |
+| Parametros totales | No disponible (el checkpoint FP32 ONNX ocupa 0,22 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | FP32 (ONNX), FP16 (TFLite), W8A8 INT8 con QDQ (ONNX y TFLite), INT8 nativo QNN |
+| Idiomas soportados | No aplica (detección visual); la metadata declara `en` |
 | Licencia | MIT |
-| Formato de pesos | ONNX, TFLite, QNN context binary (.bin) |
+| Formato de pesos | ONNX, TFLite, QNN context (`context_qnn.bin`, `context_int8.bin`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna (número de capas, tipo de backbone, mecanismo de detección). La model card indica únicamente que se trata de un detector de objetos con decodificación de heatmap ("matched heatmap decoding", "matched plateau decoding"), lo que sugiere una salida densa por píxel o por celda que se post-procesa en el host. La entrada es una imagen térmica en escala de grises de 640 × 512 y la salida son cajas, puntuaciones y un único ID de clase (persona).
+No se dispone de información detallada sobre la arquitectura interna (tipo de backbone, cabeza de detección o mecanismo de decodificación) ni sobre el proceso de entrenamiento del checkpoint base `alexshynkarenk0/hae-n-ir-ext-kdf`. La model card solo indica que el modelo detecta personas en imágenes térmicas LWIR de 640 × 512 en escala de grises, que el preprocesado y la decodificación de cajas se ejecutan en el host y que el checkpoint upstream es `hae-n-ir-ext-kdf_lwir.onnx` (revisión `fe90c50eebb6f3afd3d1277d151edff489b84eb5`).
 
-No se especifican datos de entrenamiento (número de imágenes, composición del dataset, si hubo aumento de datos o fine-tuning). El checkpoint base es `hae-n-ir-ext-kdf_lwir.onnx` de alexshynkarenk0, revisión `fe90c50eebb6f3afd3d1277d151edff489b84eb5`, con verificación SHA-256 documentada en `evaluation/results.json`. La innovación técnica principal de esta ficha no está en el modelo en sí, sino en el pipeline de cuantización y empaquetado para el HTP v73 del QCS8550 mediante QAIRT 2.47 (Qualcomm AI Runtime), con variantes para Android y Linux aarch64.
+La aportación técnica de este repositorio es el empaquetado y la cuantización para el HTP del Qualcomm QCS8550 (HTP v73) con QAIRT 2.47.0.260601: se ofrecen variantes W8A8 con QDQ para ONNX Runtime (QNN EP) y TFLite (delegado QNN), además de contextos nativos QNN específicos del objetivo. La cuantización reduce el tamaño del modelo de 0,22 MB (FP32) a 0,08 MB (TFLite INT8) y 0,13 MB (ONNX INT8) manteniendo E/S en FP32.
 
 ## Capacidades
 
-- Detección de personas en imágenes térmicas LWIR de 640 × 512 en escala de grises.
-- Salida de cajas delimitadoras, puntuaciones de confianza e IDs de clase (una sola clase: persona).
-- Ejecución en el acelerador HTP v73 del Qualcomm QCS8550 (Android y Linux aarch64).
-- Variantes FP32 (ONNX Runtime CPU), FP16 (TFLite CPU) e INT8 W8A8 (ONNX QNN EP, TFLite con delegado QNN, QNN context nativo).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni generación de texto.
-- No dispone de modo thinking, visión general, audio ni otras modalidades más allá de la imagen térmica.
+- Detección de personas en imágenes térmicas en escala de grises de 640 × 512 píxeles.
+- Salida de cajas delimitadoras, puntuaciones de confianza e identificadores de clase (el ejemplo ONNX escribe `boxes`, `scores` y `class IDs` en `detections.json`).
+- Inferencia en CPU (ONNX Runtime, TFLite) y aceleración en el HTP del QCS8550 mediante QNN.
+- Ejecución en Android (contextos QNN, ONNX INT8 con QNN EP) y Linux aarch64 (TFLite INT8 con delegado QNN).
+- No dispone de capacidades de lenguaje, tool calling, agentes, visión general ni audio: es exclusivamente un detector de objetos.
 
 ## Casos de uso
 
-- Vigilancia perimetral nocturna: el modelo detecta personas en imágenes térmicas donde la visión RGB falla por falta de luz; su tamaño (0,08–0,36 MB) permite integrarlo en cámaras IP con SoC QCS8550 sin coste apreciable de memoria.
-- Domótica y detección de presencia: ejecutado en un hub Android o Linux aarch64, permite activar luces o climatización solo cuando hay una persona real, reduciendo falsos positivos frente a sensores PIR.
-- Robótica móvil y AGV: la latencia de 0,44 ms p50 en INT8 sobre HTP permite procesar decenas de fotogramas por segundo en un robot con cámara térmica, útil para evitación de colisiones con personas.
-- Aforo y conteo en interiores: combinado con un tracker en el host, el modelo sirve para estimar ocupación en pasillos o salas con iluminación variable.
-- Búsqueda y rescate: despliegue en drones o dispositivos portátiles con QCS8550 para localizar personas en entornos con humo o poca visibilidad.
-- Wearables y dispositivos de seguridad personal: al caber en menos de 1 MB, se integra en cámaras corporales o cascos con procesador Qualcomm para alertar de presencia humana cercana.
-- Investigación en edge AI: sirve como referencia reproducible de cuantización W8A8 y despliegue QNN para comparar pipelines (ONNX Runtime, TFLite, QNN nativo) sobre el mismo modelo.
+- Vigilancia perimetral con cámaras térmicas: el modelo detecta personas en imágenes LWIR de 640 × 512 con un peso inferior a 0,4 MB, lo que permite integrarlo en dispositivos de bajo consumo sin renunciar a la detección en condiciones de poca luz.
+- Drones y robótica de búsqueda y rescate: la variante TFLite INT8 (0,08 MB) y el contexto QNN nativo (0,21 MB) se despliegan en el HTP del QCS8550 con latencias de invocación de 0,44 ms (p50) en el subconjunto evaluado, adecuadas para procesar vídeo térmico en tiempo real.
+- Cámaras inteligentes con SoC Qualcomm: el contexto QNN específico para HTP v73 con QAIRT 2.47 permite ejecutar la inferencia íntegramente en el acelerador, liberando la CPU para el preprocesado y la decodificación de cajas en el host.
+- Sistemas de control de aforo en interiores con poca visibilidad: el modelo detecta personas en imágenes térmicas en escala de grises, útil en entornos con iluminación nula o humo.
+- Integración en pipelines de visión en Android: los ejemplos de Android (flotante e INT8) documentan cómo cargar el modelo con el delegado QNN y ejecutar la detección en dispositivos QCS8550.
+- Prototipado rápido en CPU: la variante ONNX FP32 (0,22 MB) se ejecuta con ONNX Runtime en CPU y sirve como referencia para validar el pipeline de preprocesado y decodificación antes de pasar al HTP.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre un subconjunto de 100 imágenes de HIT-UAV con decodificación de heatmap emparejada:
+Evaluación sobre el mismo subconjunto de 100 imágenes de HIT-UAV con decodificación de plateau emparejada:
 
-| Variante | AP | AP50 | AP75 | Invoke p50 (ms) | Invoke p95 (ms) |
-|---|---|---|---|---|---|
-| Float baseline | 0,2345 | 0,4937 | 0,2093 | 0,671 | 0,679 |
-| Full INT8 | 0,2260 | 0,4799 | 0,1930 | 0,439 | 0,446 |
+| Variante | AP | AP50 | AP75 | Invoke p50 / p95 (ms) |
+|---|---|---|---|---|
+| Float baseline | 0,2345 | 0,4937 | 0,2093 | 0,671 / 0,679 |
+| Full INT8 | 0,2260 | 0,4799 | 0,1930 | 0,439 / 0,446 |
 
-Medición sobre Linux HTP TFLite `Invoke`, 10 warmups, 100 fotogramas de HIT-UAV. La model card indica que los resultados archivados cubren también las rutas Android INT8 ONNX y nativa. No se han publicado resultados comparativos con otros detectores en la información disponible.
+Medición de `Invoke` en TFLite sobre HTP en Linux, con 10 calentamientos y 100 fotogramas de HIT-UAV. Los resultados archivados cubren también las rutas Android INT8 ONNX y nativa.
 
 ## Requisitos de hardware
 
-- VRAM/ memoria: el modelo ocupa entre 0,08 MB (TFLite INT8) y 0,36 MB (contexto QNN), por lo que cabe holgadamente en cualquier dispositivo con unos pocos MB libres.
-- Hardware objetivo: Qualcomm QCS8550 con HTP v73 y QAIRT 2.47 (Android o Linux aarch64). Las variantes ONNX FP32 y TFLite FP16 pueden ejecutarse en CPU convencional.
-- GPU de escritorio: no se requieren; el modelo está pensado para CPU o NPU embebida. Cualquier RTX o A100 lo ejecutaría sin problema, pero no es su caso de uso.
-- Cabe en GPU consumer y en SoC de gama baja; no necesita aceleración dedicada para las variantes FP32/FP16.
-- Opciones de despliegue: ONNX Runtime (CPU o QNN Execution Provider), TFLite con delegado QNN, QNN nativo (context binary). No aplica vLLM, llama.cpp ni Ollama (no es un LLM).
-- Latencia: 0,439 ms p50 / 0,446 ms p95 en INT8 sobre HTP; 0,671 ms p50 en FP32. El throughput no se reporta explícitamente, pero a ~0,44 ms por inferencia el límite práctico supera los 2000 FPS en el acelerador.
+- VRAM/RAM: el modelo ocupa entre 0,08 MB (TFLite INT8) y 0,36 MB (contexto QNN), por lo que la huella de memoria es despreciable; el consumo real depende del runtime y del búfer de la imagen de entrada (640 × 512).
+- GPU/SoC recomendados: Qualcomm QCS8550 con HTP v73 y QAIRT 2.47.0.260601 para las variantes QNN y TFLite INT8; CPU para las variantes ONNX y TFLite de referencia.
+- GPU de consumo: no aplica; el modelo está orientado a SoCs de borde, no a GPU de escritorio.
+- Opciones de despliegue: ONNX Runtime (CPU y QNN EP), TFLite con delegado QNN (Linux aarch64), contextos nativos QNN en Android.
+- Latencia: 0,439 ms (p50) y 0,446 ms (p95) para la variante INT8 en HTP; 0,671 ms (p50) y 0,679 ms (p95) para la línea base en coma flotante, según las mediciones del repositorio.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Por categoría (detección de personas en térmicas para edge), podrían considerarse detectores genéricos como YOLOv8n o MobileNet-SSD, pero no se han aportado métricas que permitan una comparación rigurosa. Se indica "no disponible".
+No se han identificado en la información proporcionada modelos comparables de detección de personas en térmica con empaquetado específico para HTP de Qualcomm. Como referencia del mismo linaje, el checkpoint base `alexshynkarenk0/hae-n-ir-ext-kdf` es el origen del que derivan estas variantes cuantizadas; no se dispone de sus métricas ni de su tamaño en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente para imágenes térmicas LWIR en escala de grises de 640 × 512; no funciona con imágenes RGB ni con otras resoluciones sin reescalado.
-- Una sola clase (persona); no detecta otros objetos.
-- AP global bajo (0,2260 INT8, 0,2345 FP32) sobre el subconjunto evaluado; adecuado para aplicaciones de presencia, no para localización precisa.
-- La cuantización INT8 degrada AP en ~0,0085 puntos y AP75 en ~0,016 puntos respecto a FP32; verificar tolerancia en producción.
-- El preprocesado y la decodificación de cajas se ejecutan en el host, por lo que la latencia total del sistema es mayor que el invoke reportado.
-- Dependencia fuerte de QAIRT 2.47 y del HTP v73; otras versiones de runtime o de SoC pueden requerir recompilación del contexto QNN.
-- Licencia MIT permite uso comercial, pero se debe conservar el aviso de copyright y las licencias de terceros (`THIRD_PARTY_LICENSES.txt`).
-- Riesgo de sesgo por el dataset de entrenamiento no documentado (posibles sesgos de pose, distancia, temperatura ambiental o tipo de cámara térmica).
-- No apto para identificación biométrica ni para decisiones automatizadas de alto impacto sin supervisión humana.
+- El modelo está entrenado y evaluado para detección de personas en imágenes térmicas LWIR en escala de grises de 640 × 512; no se garantiza su funcionamiento en imágenes RGB, otras resoluciones o dominios distintos.
+- Los valores de AP son moderados (AP 0,2260 en INT8, AP50 0,4799), lo que indica una precisión limitada y un riesgo apreciable de falsos positivos y falsos negativos en producción.
+- La cuantización INT8 reduce la precisión respecto a la línea base (AP de 0,2345 a 0,2260), por lo que conviene validar el umbral de confianza en el dominio de despliegue.
+- Las variantes QNN y TFLite INT8 están vinculadas a versiones concretas de QAIRT (2.47.0.260601), HTP v73 y TFLite C 2.11.1; otras versiones o SoCs pueden requerir recompilación.
+- La licencia MIT permite uso comercial, pero el repositorio incluye `NOTICE` y `THIRD_PARTY_LICENSES.txt` que deben revisarse antes de redistribuir.
+- No se documentan sesgos demográficos ni condiciones de entrenamiento; la evaluación se limita a 100 imágenes de HIT-UAV.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anan19990108/hae-n-ir-qcs8550-htp
-- Modelo base: https://huggingface.co/alexshynkarenk0/hae-n-ir-ext-kdf
-- Checkpoint base (ONNX): https://huggingface.co/alexshynkarenk0/hae-n-ir-ext-kdf/blob/fe90c50eebb6f3afd3d1277d151edff489b84eb5/hae-n-ir-ext-kdf_lwir.onnx
-- Resultados completos: https://huggingface.co/anan19990108/hae-n-ir-qcs8550-htp/blob/main/evaluation/results.json
-- README detallado (versión previa): https://huggingface.co/anan19990108/hae-n-ir-htp/blob/8d952550af3365d5f6ca80a4765fafc63b5a7e2a/README.md
+- Repositorio en Hugging Face: https://huggingface.co/anan19990108/hae-n-ir-qcs8550-htp
+- Checkpoint base: https://huggingface.co/alexshynkarenk0/hae-n-ir-ext-kdf
+- Checkpoint upstream `hae-n-ir-ext-kdf_lwir.onnx`: https://huggingface.co/alexshynkarenk0/hae-n-ir-ext-kdf/blob/fe90c50eebb6f3afd3d1277d151edff489b84eb5/hae-n-ir-ext-kdf_lwir.onnx
+- Repositorio de artefactos ONNX/TFLite/QNN: https://huggingface.co/anan19990108/hae-n-ir-htp-onnx-tflite-qnn
+- Resultados completos de evaluación (referenciados en la model card): `./evaluation/results.json`

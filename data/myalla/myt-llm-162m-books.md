@@ -2,107 +2,89 @@
 
 ## Resumen
 
-myT-LLM-162M-Books es un checkpoint de 162 millones de parámetros perteneciente a la familia myT-LLM-small, desarrollada por Mahanth Yalla (M.Tech en IA, IISc Bengaluru). Se trata de un transformer decoder-only entrenado desde cero sobre un corpus de libros en inglés, con 3.500 millones de tokens de entrenamiento y una ventana de contexto de 1024 tokens. El modelo emplea Grouped Query Attention (12 cabezas de consulta, 6 de clave-valor) con RoPE y una FFN SwiGLU fusionada de dimensión 2304.
+myT-LLM-162M-Books es un checkpoint de 162 millones de parametros de la familia myT-LLM-small, desarrollado por Mahanth Yalla (IISc Bengaluru) como parte de un proyecto de preentrenamiento de modelos decoder-only desde cero. El modelo emplea una arquitectura transformer decoder-only de 12 capas con dimension oculta de 768, atencion con GQA (12 cabezas de consulta y 6 de clave/valor) y RoPE, con una ventana de contexto de 1024 tokens.
 
-El modelo resuelve el caso de uso de generación de texto autoregresiva en inglés con un presupuesto de cómputo muy reducido: cabe en cualquier GPU consumer y su licencia MIT permite uso comercial sin restricciones. Es relevante para investigadores que quieran reproducir o hacer ablaciones sobre arquitecturas decoder-only pequeñas, así como para desarrolladores que necesiten un modelo de generación de texto ligero, desplegable en local y sin dependencias de API externas.
+Se trata de un checkpoint especializado en corpus de libros, entrenado sobre 3.5B tokens, con vocabulario BPE de 100.352 tokens (`cl100k_maha`) y pesos en `bfloat16`. Su relevancia reside en ser un ejemplo reproducible y documentado de entrenamiento desde cero a escala pequena, con informes tecnicos publicos, ablaciones y benchmarks abiertos, util para investigacion educativa y experimentacion con modelos compactos.
 
-La familia incluye también variantes de 390M (v1, v2 y v3-web), cuyos benchmarks zero-shot se publican en la model card y sirven como referencia comparativa del ecosistema de modelos pequeños. El checkpoint de 162M aquí descrito no incluye resultados de benchmarks propios en la información disponible.
+La licencia MIT y el formato de pesos PyTorch (`model.pt`) lo hacen accesible para uso academico y comercial, aunque su tamano y contexto lo limitan a tareas ligeras y textos cortos en ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA + RoPE y FFN SwiGLU fusionada |
-| Parámetros totales | 162,0 M |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (12 capas, d=768, FFN 2304 con SwiGLU fusionado, GQA 12/6, RoPE) |
+| Parametros totales | 162,0M |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantización | No disponible en la model card (pesos en bfloat16; repo de 0,3 GB) |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | `model.pt` (PyTorch state dict) + `model_config.pt`; no se distribuye en safetensors ni GGUF |
-| Capas | 12 |
-| Dimensión oculta | 768 |
-| Dimensión FFN | 2304 |
-| Cabezas de atención (Q / KV) | 12 / 6 (GQA) |
-| Vocabulario | 100.352 tokens (BPE `cl100k_maha`) |
-| Precisión de entrenamiento | bfloat16 |
-| Tokens de entrenamiento | 3.500 millones |
+| Formato de pesos | PyTorch (`model.pt` + `model_config.pt`), bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 12 capas con dimensión oculta 768 y FFN SwiGLU fusionada de dimensión 2304. La atención usa Grouped Query Attention con 12 cabezas de consulta y 6 de clave-valor, combinada con codificación posicional rotatoria (RoPE). El vocabulario de 100.352 tokens emplea un tokenizador BPE propio denominado `cl100k_maha`. El entrenamiento se realizó desde cero (`from-scratch`) en bfloat16 sobre 3.500 millones de tokens de un corpus de libros en inglés.
+El modelo es un transformer decoder-only de 12 capas con dimension oculta de 768 y capa feed-forward de 2304 con SwiGLU fusionado. La atencion usa Grouped Query Attention con 12 cabezas de consulta y 6 de clave/valor, mas codificacion posicional rotatoria (RoPE). El vocabulario es un BPE de 100.352 tokens denominado `cl100k_maha`. Los pesos se distribuyen en `bfloat16`.
 
-La model card no detalla la composición exacta del dataset más allá de indicar que es un corpus de libros, ni especifica si hubo fases de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. El proyecto se enmarca en un informe técnico más amplio sobre diseño, ablaciones y preentrenamiento de modelos decoder-only desde cero.
+El entrenamiento se realizo desde cero sobre 3.5B tokens de un corpus de libros en ingles, segun indica el nombre del checkpoint. No se documentan en la informacion disponible detalles sobre composicion exacta del dataset, uso de RLHF/DPO ni tecnicas de decodificacion especulativa. El proyecto publica un informe tecnico con ablaciones y curvas de hitos, lo que sugiere un enfoque experimental y reproducible.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés (continuación de prompts, redacción libre).
-- Razonamiento básico de secuencias cortas, limitado por el tamaño del modelo y el contexto de 1024 tokens.
-- Generación de código y matemáticas: no documentada de forma específica; el corpus de entrenamiento son libros, por lo que la exposición a código es presumiblemente baja.
-- Tool calling / function calling: no soportado de forma nativa.
-- Agentes y razonamiento multi-paso: no soportado de forma fiable a este tamaño.
-- Capacidades multilingües: solo inglés declarado.
-- Capacidades especiales: no se documentan modo thinking, visión ni audio.
-- Muestreo configurable con temperatura, top-k, top-p y penalización por repetición.
+- Generacion de texto autoregresiva en ingles con prompts cortos (hasta 1024 tokens de contexto).
+- Razonamiento basico y continuacion de texto de estilo literario o expositivo, condicionado por el corpus de libros.
+- Generacion de codigo y matematicas: no documentada de forma especifica; el modelo no esta orientado a estas tareas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles.
+- Capacidades especiales: no se documentan modo de razonamiento, vision ni audio.
 
 ## Casos de uso
 
-- Experimentación académica y ablaciones de arquitectura: el modelo se carga en PyTorch con un `state_dict` y una configuración explícita, lo que permite modificar capas, cabezas o dimensiones y reentrenar desde cero con un presupuesto reducido.
-- Generación de texto creativo en local: continuación de relatos o párrafos en inglés sobre una GPU consumer, útil en entornos sin conectividad o con requisitos de privacidad.
-- Prototipado rápido de pipelines de generación: sirve como modelo de referencia para validar tokenizadores, bucles de decodificación y harness de evaluación antes de escalar a modelos mayores de la misma familia.
-- Enseñanza de fundamentos de LLM: al ser entrenado desde cero y con código de carga explícito, es adecuado para cursos y talleres sobre transformers decoder-only.
-- Generación de datos sintéticos a pequeña escala: producción de texto de relleno o ejemplos para pruebas de sistemas downstream donde no se requiere alta calidad.
-- Baseline en investigación de eficiencia: comparación de técnicas de cuantización, atención o tokenización sobre un modelo de 162M con contexto corto y licencia permisiva.
-- Fine-tuning ligero sobre dominio específico: al caber en una sola GPU, permite ajuste supervisado sobre corpus pequeños de libros o documentación en inglés.
+- Experimentacion educativa en preentrenamiento: el modelo sirve como referencia reproducible para estudiar el efecto de hiperparametros, ablaciones de arquitectura y curvas de aprendizaje en modelos de ~160M de parametros.
+- Generacion de texto literario corto: puede continuar fragmentos de prosa o parrafos en ingles gracias a su entrenamiento sobre corpus de libros, adecuado para demos y prototipos.
+- Investigacion sobre tokenizacion BPE: el vocabulario `cl100k_maha` de 100.352 tokens permite estudiar el impacto del tokenizador en modelos pequenos.
+- Benchmarking local en GPU de consumo: con 162M de parametros en bfloat16 cabe en GPUs como RTX 4060, lo que facilita su uso en laboratorios con recursos limitados.
+- Docencia y talleres de LLM: su codigo PyTorch autocontenido (`architecture.py`, `tokenizer.py`) y licencia MIT lo hacen apropiado para ensenar el ciclo completo de carga, inferencia y evaluacion.
+- Base para fine-tuning ligero: al ser un checkpoint pequeno con licencia permisiva, puede servir como punto de partida para ajustes especificos en dominios acotados en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del checkpoint de 162M en la información disponible. La model card incluye una tabla comparativa de la familia de 390M, que se reproduce a continuación como referencia del ecosistema, no del modelo de 162M:
-
-| Modelo | Params | Tokens | HellaSwag | PIQA | ARC-E | ARC-C | WinoG | Avg5 | LAMBADA | WT-2 BPB ↓ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| myT-LLM-390M-v1 | 392M | 10,3B | 32,4 | 63,5 | 41,2 | 25,9 | 53,6 | 43,3 | 30,5 | 1,076 |
-| myT-LLM-390M-v2 | 392M | 10,3B | 32,4 | 64,3 | 41,1 | 25,6 | 51,7 | 43,0 | 29,3 | 1,000 |
-| myT-LLM-390M-v3-web | 392M | 10,3B | 29,3 | 63,7 | 38,4 | 22,1 | 50,9 | 40,9 | 28,9 | 1,034 |
-| Cerebras-GPT-590M | 590M | 11,8B | 32,3 | 63,2 | 41,1 | 23,5 | 49,9 | 42,0 | 36,2 | 0,901 |
-| GPT-2 | 124M | ~40GB | 31,2 | 62,2 | 39,9 | 22,5 | 52,0 | 41,6 | 30,7 | 0,980 |
-| Pythia-410M | 405M | 10,5B | 29,7 | 60,6 | 39,3 | 22,9 | 49,6 | 40,4 | 30,8 | 0,967 |
-| Cerebras-GPT-256M | 256M | 5,1B | 28,6 | 61,5 | 37,5 | 21,8 | 50,7 | 40,0 | 29,2 | 0,973 |
-| OPT-350M | 331M | 180B | 36,7 | 64,1 | 40,3 | 23,7 | 52,1 | 43,4 | 46,7 | 0,873 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una comparativa zero-shot de la familia `myT-LLM-390M` evaluada con `lm-evaluation-harness` v0.4.13 en una RTX 4060, pero los valores numericos no aparecen en la informacion proporcionada; se remite a `BENCHMARKS.md` y al informe tecnico del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,35 GB en bfloat16 (162M × 2 bytes), más overhead de activaciones y caché KV; en la práctica, menos de 1 GB para contexto de 1024 tokens.
-- GPU recomendadas: cualquier GPU con soporte bfloat16 o float16; el autor reporta evaluación en una RTX 4060. También funciona en CPU para pruebas.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.).
-- Opciones de despliegue: el modelo se distribuye como `model.pt` en PyTorch con código propio (`architecture.py`, `tokenizer.py`), por lo que el despliegue estándar es vía PyTorch. No se proporcionan pesos en GGUF ni safetensors, por lo que llama.cpp, Ollama o vLLM no son utilizables directamente sin conversión previa.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; a este tamaño se espera decodificación en el orden de cientos a miles de tokens por segundo en GPU consumer, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 0,33 GB solo para pesos, mas overhead de activaciones y cache KV para contexto de 1024 tokens; en la practica, menos de 2 GB en GPU.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el autor evalua en una RTX 4060.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y similares; tambien en CPU con PyTorch.
+- Opciones de despliegue: el modelo se distribuye como codigo PyTorch propio (`architecture.py`, `tokenizer.py`), no como GGUF ni con integracion nativa en vLLM, llama.cpp, Ollama o TGI. El despliegue documentado es mediante `snapshot_download` y carga manual en PyTorch.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Tokens de entrenamiento | Licencia | Disponibilidad | Notas |
-|---|---:|---:|---:|---|---|---|
-| myT-LLM-162M-Books | 162M | 1024 | 3,5B | MIT | Hugging Face (PyTorch) | Corpus de libros en inglés; sin benchmarks publicados |
-| GPT-2 | 124M | 1024 | ~40 GB de texto | MIT | Hugging Face, múltiples formatos | Referencia histórica; benchmarks públicos |
-| Cerebras-GPT-256M | 256M | 2048 | 5,1B | Apache 2.0 | Hugging Face | Benchmarks públicos en la tabla de la model card |
-| Pythia-410M | 405M | 2048 | 10,5B | Apache 2.0 | Hugging Face | Suite de ablaciones reproducibles |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| myT-LLM-162M-Books | 162M | 1024 | en | MIT | Hugging Face, PyTorch |
+| GPT-2 small | 124M | 1024 | en | MIT | Hugging Face, multiples formatos |
+| GPT-2 medium | 355M | 1024 | en | MIT | Hugging Face, multiples formatos |
+| SmolLM-135M | 135M | 2048 | en | Apache 2.0 | Hugging Face, GGUF, vLLM |
+
+La comparativa se basa en datos publicos de los modelos alternativos; no se dispone de resultados de benchmarks del modelo evaluado para comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- Tamaño muy reducido (162M): la calidad de generación y el razonamiento son limitados; no es adecuado para tareas que requieran conocimiento factual fiable.
-- Riesgo elevado de alucinación: al entrenarse sobre un corpus de libros sin fases documentadas de alineación, puede generar afirmaciones plausibles pero falsas.
-- Contexto corto (1024 tokens): insuficiente para documentos largos, conversaciones multi-turno extensas o recuperación aumentada con muchos pasajes.
-- Solo inglés: no se declara soporte de otros idiomas; el rendimiento en castellano será previsiblemente pobre.
-- Formato de pesos no estándar: `model.pt` requiere cargar código propio del repositorio, lo que implica revisar `architecture.py` y `tokenizer.py` antes de usarlo en producción.
-- Sin benchmarks publicados del checkpoint de 162M: no es posible comparar su calidad de forma objetiva con alternativas.
-- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías; conviene auditar el código de carga y el tokenizador.
-- Sin soporte documentado de tool calling, agentes ni instrucciones: no debe emplearse como asistente conversacional sin fine-tuning adicional.
+- Entrenado solo en ingles; no se garantiza calidad en otros idiomas.
+- Ventana de contexto de 1024 tokens, insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Entrenado con 3.5B tokens, muy por debajo de los regimenes de entrenamiento de modelos comparables modernos; se esperan tasas altas de alucinacion y baja fidelidad factual.
+- No se documentan procesos de alineacion (RLHF, DPO) ni filtrado de seguridad; el modelo puede generar contenido sesgado o inapropiado.
+- No soporta tool calling, agentes ni modos de razonamiento estructurado.
+- El despliegue requiere cargar codigo Python propio del repositorio, lo que anade superficie de riesgo y complejidad frente a formatos estandar como GGUF o safetensors.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni soporte.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/myalla/myT-LLM-162M-Books
-- Colección myT-LLM: https://huggingface.co/collections/myalla/myt-llm-6b1cd9826175265f252ca3e7
-- Informe técnico (PDF): https://github.com/Mahanth-Maha/myt-LLM/blob/main/paper/myT_LLM_Technical_Report.pdf
+- Web del proyecto: https://mahanthyalla.in/myt-LLM/
+- Coleccion en Hugging Face: https://huggingface.co/collections/myalla/myt-llm-6b1cd9826175265f252ca3e7
 - Repositorio GitHub: https://github.com/Mahanth-Maha/myt-LLM
-- Sitio web del proyecto: https://mahanth-maha.github.io/myt-LLM/
-- Autor: https://mahanthyalla.in
+- Informe tecnico (PDF): https://github.com/Mahanth-Maha/myt-LLM/blob/main/paper/myT_LLM_Technical_Report.pdf
+- Benchmarks: https://github.com/Mahanth-Maha/myt-LLM/blob/main/benchmarks/results/BENCHMARKS.md
+- Perfil del autor: https://mahanthyalla.in

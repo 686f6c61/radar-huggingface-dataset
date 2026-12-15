@@ -2,87 +2,105 @@
 
 ## Resumen
 
-El modelo `distilbert-emotion-6class-26801980078`, publicado por el usuario `ssc1145141919810` en Hugging Face, es una destilación de DistilBERT orientada a la clasificación de emociones en seis clases. Por el nombre y la arquitectura de base, se trata de un modelo encoder-only derivado de BERT mediante destilación de conocimiento, diseñado para tareas de clasificación de secuencias (sequence classification) sobre texto corto. La model card publicada es prácticamente vacía: solo contiene la declaración de licencia Apache 2.0, sin información sobre datos de entrenamiento, etiquetas, métricas ni procedencia del corpus.
+`distilbert-emotion-6class-26801980078` es un modelo de clasificación de texto en inglés obtenido por ajuste fino completo de `distilbert-base-uncased` sobre el conjunto de datos `emotion` (CARER, Saravia et al., EMNLP 2018). Lo publica el usuario `ssc1145141919810` como resultado de un trabajo académico (HW2 de la asignatura de fundamentos de inteligencia artificial, con número de estudiante 26801980078) y corresponde a la mejor combinación de hiperparámetros de un barrido de 10 configuraciones.
 
-El modelo no presenta descargas ni likes en el momento de la consulta, y no tiene pipeline declarado en el Hub, lo que impide confirmar desde los metadatos qué tarea exacta expone la cabeza de clasificación. El sufijo numérico del identificador sugiere un artefacto generado automáticamente, probablemente fruto de un experimento de fine-tuning sobre un dataset de emociones de seis categorías (un esquema habitual es el de Ekman: alegría, tristeza, enfado, miedo, sorpresa y asco, aunque esto no se puede verificar con la información disponible).
+El modelo resuelve una tarea concreta de clasificación multiclase en seis emociones: `sadness`, `joy`, `love`, `anger`, `fear` y `surprise`. Con 66.958.086 parámetros y un repositorio de 0,3 GB, es un clasificador ligero pensado para inferencia rápida en CPU o GPU de gama baja, no para generación de texto. Su relevancia es acotada: sirve como referencia reproducible de un pipeline de ajuste fino de DistilBERT y como ejemplo de clasificador de emociones en inglés con métricas publicadas en la model card.
 
-La relevancia de esta ficha es limitada: se trata de un modelo sin documentación, sin métricas publicadas y sin validación aparente. Resulta útil únicamente como referencia de la familia DistilBERT para clasificación de emociones, y cualquier uso en producción requeriría una evaluación independiente exhaustiva antes de considerarlo fiable.
+No se trata de un modelo generativo ni conversacional: no tiene ventana de contexto en el sentido de los LLM, no soporta tool calling ni agentes, y su salida es una etiqueta de emoción con una puntuación por clase.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DistilBERT (transformer encoder-only destilado de BERT), con cabeza de clasificación de secuencias |
-| Parámetros totales | no disponible (DistilBERT base tiene aproximadamente 66 millones, pero no se confirma en la model card) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (DistilBERT base admite 512 tokens, no confirmado para este checkpoint) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder (DistilBERT, destilado de BERT) para clasificación de secuencias |
+| Parametros totales | 66.958.086 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (límite estándar de `distilbert-base-uncased`; no se indica en la model card) |
+| Tipos de cuantizacion | no disponible (pesos en `safetensors`; admite cuantización posterior con herramientas estándar) |
+| Idiomas soportados | inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (probablemente safetensors o PyTorch bin, no confirmado) |
+| Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | distilbert/distilbert-base-uncased |
+| Dataset de entrenamiento | emotion (CARER, Saravia et al., EMNLP 2018) |
+| Etiquetas | sadness, joy, love, anger, fear, surprise |
+| Tamaño del repositorio | 0,3 GB |
+| Descargas / likes | 33 / 1 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada por el nombre del modelo es DistilBERT, un transformer encoder-only de 6 capas obtenido mediante destilación de conocimiento a partir de BERT-base. DistilBERT reduce el número de capas a la mitad y conserva aproximadamente el 97 % del rendimiento de BERT en tareas de comprensión del lenguaje, con una inferencia alrededor de un 60 % más rápida. Sobre esta base se añade una cabeza de clasificación con seis salidas, presumiblemente una capa lineal sobre el token `[CLS]` con activación softmax.
+El modelo es un `DistilBERT` estándar con una cabeza de clasificación de secuencias sobre la representación del token `[CLS]`, ajustado con todos los parámetros (no congelados) sobre `distilbert-base-uncased`. DistilBERT es un transformer encoder de 6 capas obtenido por destilación de conocimiento de BERT-base, con aproximadamente la mitad de parámetros que el original y una velocidad de inferencia mayor a coste de una ligera pérdida de calidad.
 
-No hay información en la model card sobre el corpus de entrenamiento, el número de tokens, el esquema de etiquetas, la composición del dataset, ni si se aplicaron técnicas de ajuste fino supervisado, aumento de datos o regularización. Tampoco se documenta si el proceso de destilación se realizó desde BERT-base o desde otro checkpoint intermedio. El identificador numérico del modelo sugiere una generación automatizada, pero no aporta información sobre el pipeline de entrenamiento.
+El ajuste fino se realizó sobre el dataset `emotion` de Hugging Face (CARER), con 16.000 ejemplos de entrenamiento y 2.000 de validación. La model card documenta el barrido de 10 configuraciones y señala que la publicada es la mejor: `learning_rate=2e-5`, `num_train_epochs=3`, `batch_size=16` y `weight_decay=0.01`. No se menciona uso de RLHF, DPO ni ninguna innovación técnica adicional; el resto de configuraciones del barrido no se subió al repositorio.
 
 ## Capacidades
 
-- Clasificación de texto en seis categorías de emoción (presumiblemente, según el nombre del modelo; las etiquetas concretas no están documentadas).
-- Inferencia sobre secuencias de texto cortas, adecuada para frases o párrafos breves.
-- Modelo encoder-only: no genera texto, solo produce una etiqueta y, opcionalmente, una distribución de probabilidad sobre las seis clases.
-- No hay evidencia de soporte de tool calling ni de function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- Capacidades multilingües: no disponibles; no se documenta ningún idioma.
-- No se documentan modos especiales (thinking, visión, audio).
+- Clasificación de texto en inglés en seis clases de emoción: `sadness`, `joy`, `love`, `anger`, `fear` y `surprise`.
+- Salida de logits y probabilidades por clase mediante la pipeline `text-classification` de `transformers`.
+- Procesamiento de entradas de hasta 512 tokens (límite de la arquitectura base).
+- Compatible con `text-embeddings-inference` y con endpoints compatibles según las etiquetas del Hub.
+- No soporta generación de texto, razonamiento multi-paso, tool calling, agentes ni capacidades multimodales.
+- No dispone de modo de razonamiento ni de etiquetas think.
+- Capacidad multilingüe limitada al inglés; no se declaran otros idiomas.
 
 ## Casos de uso
 
-- Análisis de sentimiento y emoción en reseñas de producto: el modelo puede clasificar reseñas cortas en una de seis emociones para agregar métricas de satisfacción por categoría, siempre que se valide previamente la calidad de las etiquetas.
-- Moderación de comunidades en línea: clasificación automática de mensajes de usuarios en emociones negativas (enfado, asco) para priorizar la revisión humana en foros o chats.
-- Enrutamiento de tickets de soporte: asignar conversaciones entrantes a colas especializadas según la emoción detectada (por ejemplo, enfado hacia atención prioritaria), como capa de triaje previa a un modelo generativo.
-- Investigación en psicología computacional: etiquetado de corpus de texto para estudios de análisis emocional, con la advertencia de que la falta de documentación exige una validación manual previa.
-- Monitorización de redes sociales: seguimiento de la evolución emocional de menciones sobre una marca o evento a lo largo del tiempo, agregando predicciones por franjas temporales.
-- Preprocesado en pipelines de datos: filtrado de grandes volúmenes de texto para seleccionar subconjuntos con una emoción concreta antes de alimentar un modelo mayor o un sistema de anotación.
-- Prototipado rápido: por su tamaño reducido (si se confirma la base DistilBERT), puede ejecutarse en CPU para experimentos iniciales de clasificación emocional antes de invertir en modelos mayores.
+- Análisis de sentimiento y emociones en redes sociales: clasificar publicaciones o comentarios en inglés en una de las seis emociones para monitorizar la reacción de una audiencia ante un lanzamiento o una campaña.
+- Moderación de comunidades: detectar mensajes con carga de `anger` o `fear` como señal previa para revisión humana en foros y chats en inglés.
+- Encuestas de satisfacción: etiquetar respuestas abiertas de clientes en inglés y agregar la distribución de emociones por producto o periodo.
+- Investigación académica en procesamiento de lenguaje natural: reproducir el ajuste fino de DistilBERT sobre CARER y comparar hiperparámetros con los resultados publicados en la model card.
+- Filtrado de datasets: etiquetar grandes volúmenes de texto en inglés para construir subconjuntos equilibrados por emoción antes de entrenar otros modelos.
+- Sistemas de alerta temprana en atención al cliente: puntuar tickets en inglés y enrutar los que presenten alta probabilidad de `anger` o `sadness` a un agente humano con prioridad.
+- Clasificación por lotes en CPU: al ser un modelo de 67 millones de parámetros, permite procesar miles de textos por minuto en CPU sin necesidad de GPU, lo que lo hace adecuado para tareas de etiquetado offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados publicados en la model card sobre el conjunto de validación de `emotion` (2.000 ejemplos):
+
+| Metrica | Valor |
+|---|---|
+| Accuracy | 0,9425 |
+| Weighted F1 | 0,9426 |
+| Macro F1 | 0,9163 |
+| Eval loss | 0,1487 |
+
+No se han publicado resultados de benchmarks adicionales (GLUE, MMLU u otros) en la información disponible, ni comparaciones con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: si se confirma la base DistilBERT (~66 M de parámetros), en FP32 ocuparía aproximadamente 250 MB de pesos; en FP16, unos 130 MB. No confirmado por la model card.
-- GPU recomendadas: cualquier GPU consumer moderna (GTX 1060, RTX 3060, RTX 4090) es más que suficiente para este tamaño; también es viable en CPU.
-- Cabe en cualquier GPU consumer y en la mayoría de entornos de CPU sin problemas, asumiendo el tamaño típico de DistilBERT.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, y previsiblemente llama.cpp no aplica (no es un modelo generativo). No se documenta compatibilidad con vLLM ni TGI.
-- Latencia y throughput: no disponibles; para un DistilBERT típico en GPU moderna se esperan latencias de milisegundos por lote pequeño, pero no hay datos publicados para este checkpoint.
+- VRAM estimada para inferencia en FP32: aproximadamente 270 MB solo para pesos (67 M de parámetros), más activaciones; en la práctica cabe holgadamente en cualquier GPU con 1 GB o más.
+- En FP16 o con cuantización a 8 bits, el consumo de pesos baja a unos 135 MB o 67 MB respectivamente.
+- Cabe en GPU de consumo como GTX 1060, RTX 2060, RTX 3060, RTX 4090, así como en CPU sin GPU dedicada.
+- Opciones de despliegue: `transformers` (pipeline `text-classification`), `text-embeddings-inference`, endpoints de Hugging Face compatibles, y exportación a ONNX o cuantización con herramientas estándar.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera inferencia en milisegundos por lote en GPU y de decenas de milisegundos en CPU, pero no hay mediciones publicadas.
+- El repositorio ocupa 0,3 GB, por lo que el almacenamiento necesario es mínimo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Documentación |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| distilbert-emotion-6class-26801980078 | no disponible (base DistilBERT ~66 M) | no disponible | Clasificación de emociones (6 clases) | Apache 2.0 | Prácticamente inexistente |
-| distilbert-base-uncased | ~66 M | 512 tokens | Modelo base, sin cabeza de clasificación | Apache 2.0 | Completa, con benchmarks |
-| bhadresh-savani/distilbert-base-uncased-emotion | ~66 M | 512 tokens | Clasificación de emociones (6 clases) | Apache 2.0 | Documentada con métricas |
-| j-hartmann/emotion-english-distilroberta-base | ~82 M | 512 tokens | Clasificación de emociones (7 clases) | MIT | Documentada con métricas |
+| distilbert-emotion-6class-26801980078 | 66.958.086 | 512 tokens | Clasificación de 6 emociones en inglés | Apache 2.0 | Hugging Face (33 descargas) |
+| distilbert-base-uncased | 66.955.266 | 512 tokens | Modelo base sin cabeza de clasificación | Apache 2.0 | Hugging Face |
+| bert-base-uncased | ~110 M | 512 tokens | Modelo base sin cabeza de clasificación | Apache 2.0 | Hugging Face |
+| roberta-base | ~125 M | 512 tokens | Modelo base sin cabeza de clasificación | MIT | Hugging Face |
 
-La comparativa se basa en la familia de modelos y no en datos verificados de este checkpoint concreto, ya que no hay métricas publicadas. Cualquier comparación de rendimiento requeriría una evaluación directa.
+No se dispone de datos de benchmarks de estos modelos sobre el dataset `emotion` en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa de rendimiento. La comparación se limita a tamaño, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el esquema de etiquetas: se desconoce qué seis emociones concretas predice el modelo y en qué orden.
-- No se especifica el idioma de entrenamiento ni los idiomas soportados; el uso en castellano no está garantizado.
-- No hay métricas de evaluación publicadas (exactitud, F1, matriz de confusión), por lo que no se puede estimar su calidad real.
-- Riesgo elevado de alucinación de etiquetas en dominios distintos al corpus de entrenamiento, al no conocerse la distribución de los datos.
-- Sesgos potenciales desconocidos: al no documentarse el dataset, no se pueden evaluar sesgos de género, raza o dominio.
-- El identificador numérico y la ausencia de documentación sugieren un artefacto experimental sin mantenimiento; no hay garantía de soporte ni actualizaciones.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación sobre la procedencia de los datos de entrenamiento impide descartar problemas de licencia en el corpus subyacente.
-- No apto para producción sin una evaluación previa sobre un conjunto de validación propio y una revisión de la calidad de las etiquetas.
-- No es un modelo generativo: no puede emplearse para tareas de generación de texto, razonamiento ni diálogo.
+- Modelo entrenado únicamente en inglés; el rendimiento en otros idiomas no está evaluado y previsiblemente será deficiente.
+- Entrenado sobre un dataset académico de 16.000 ejemplos; puede presentar sesgos propios de CARER en la distribución de emociones y en el dominio de los textos.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos, sarcásticos o con emociones mixtas, ya que el modelo asigna una única etiqueta.
+- Longitud máxima de 512 tokens; los textos más largos se truncan, lo que puede perder información relevante.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el modelo se publica como resultado de un trabajo académico sin garantías de mantenimiento ni soporte.
+- El repositorio solo contiene la mejor configuración del barrido; no se publican los otros nueve modelos ni el informe completo, lo que limita la reproducibilidad del experimento.
+- No se documentan métricas por clase ni matrices de confusión, por lo que no se conoce el rendimiento desagregado en emociones minoritarias como `surprise`.
+- No apto para generación de texto, razonamiento, agentes ni tareas multimodales.
 
 ## Enlaces
 
-- [Hugging Face: ssc1145141919810/distilbert-emotion-6class-26801980078](https://huggingface.co/ssc1145141919810/distilbert-emotion-6class-26801980078)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/ssc1145141919810/distilbert-emotion-6class-26801980078
+- Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased
+- Dataset emotion (CARER): https://huggingface.co/datasets/emotion
+- Paper CARER (Saravia et al., EMNLP 2018): no disponible en la información proporcionada
+- Repositorio de código o demo: no disponible en la información proporcionada

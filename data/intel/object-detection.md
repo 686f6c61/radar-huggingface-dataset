@@ -2,98 +2,90 @@
 
 ## Resumen
 
-Intel/object-detection es un paquete de modelos de deteccion de objetos publicado por Intel en Hugging Face, orientado a despliegue en hardware Intel (CPU, GPU y NPU) mediante el runtime OpenVINO. No es un unico modelo entrenado por Intel, sino una envoltura de exportacion y cuantizacion sobre detectores preexistentes: por defecto YOLO26 de Ultralytics (en variantes n, s, m y l) y, como alternativa, DETR con backbone ResNet-50 de Facebook. El modelo cubre las 80 clases del taxonomia COCO y esta pensado para casos de analitica de video (Metro Analytics), como comprension de escena, monitorizacion de inventario o deteccion de anomalias.
+Intel/object-detection es un paquete de modelos de deteccion de objetos preparado para el runtime OpenVINO de Intel, orientado a despliegue en CPU, GPU y NPU. No es un modelo entrenado desde cero por Intel: es una exportacion y cuantizacion de detectores preentrenados sobre las 80 clases de COCO, con YOLO26 de Ultralytics como opcion por defecto y DETR (detr-resnet-50 de Facebook) como alternativa basada en transformer.
 
-La relevancia actual del repositorio reside en su caracter operativo: ofrece un script (`export_and_quantize.sh`) que descarga los pesos PyTorch originales, los exporta a OpenVINO IR y, opcionalmente, aplica cuantizacion INT8 de posentrenamiento con NNCF. Ademas, normaliza la salida de ambos detectores (YOLO26 y DETR) a un mismo layout `[1, N, 6]` con identificadores de clase equivalentes, de modo que las mismas muestras de OpenVINO y DLStreamer funcionan con cualquiera de los dos modelos. Esto simplifica la integracion en pipelines de vision por computador en produccion.
+El repositorio incluye un script (`export_and_quantize.sh`) que descarga los pesos originales en PyTorch, los convierte a OpenVINO IR en FP32 o FP16 y, opcionalmente, aplica cuantizacion post-entrenamiento a INT8 mediante NNCF. El resultado son artefactos listos para inferencia en hardware Intel, con soporte de DLStreamer para pipelines de video.
 
-El repositorio tiene un tamano declarado de 0.0 GB, lo que sugiere que no aloja los pesos en si, sino los scripts y artefactos auxiliares; los pesos se descargan durante la exportacion. La licencia del repositorio es MIT, aunque conviene tener en cuenta que el modelo base YOLO26 se distribuye bajo AGPL-3.0 y DETR bajo Apache-2.0, lo que condiciona el uso comercial.
+Su relevancia radica en que ofrece un formato unificado de salida (`[1, 300, 6]` para YOLO26, `[1, 100, 6]` para DETR) y un conjunto de clases comun, de modo que las mismas muestras de OpenVINO y DLStreamer funcionan con cualquiera de los dos detectores. El tamano del repositorio es de 0.0 GB porque los pesos se descargan y generan en tiempo de ejecucion, no se almacenan en el hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector de objetos: YOLO26 (por defecto) o DETR con ResNet-50 (alternativa) |
+| Arquitectura | YOLO26 (CNN, end-to-end, sin NMS) por defecto; DETR (transformer, sin NMS) como alternativa |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | FP32, FP16, INT8 (mixed-precision con NNCF) |
-| Idiomas soportados | en (etiquetas de clase en ingles) |
-| Licencia | MIT (repositorio); YOLO26: AGPL-3.0; DETR: Apache-2.0 |
-| Formato de pesos | OpenVINO IR (.xml/.bin); exportacion desde PyTorch (Ultralytics / Transformers) |
-
-Otros datos tecnicos: tamano de entrada 640 x 640 para YOLO26 y 800 x 800 para DETR; salida `[1, 300, 6]` para YOLO26 y `[1, 100, 6]` para DETR; variantes YOLO26 disponibles: `yolo26n`, `yolo26s`, `yolo26m`, `yolo26l`.
+| Tipos de cuantizacion | FP32, FP16, INT8 (mixed-precision via NNCF) |
+| Idiomas soportados | en (etiquetas de clases en ingles) |
+| Licencia | MIT para el repositorio; los modelos base tienen licencias propias: YOLO26 AGPL-3.0, DETR Apache-2.0 |
+| Formato de pesos | OpenVINO IR (`.xml`/`.bin`); pesos originales en PyTorch descargados en tiempo de ejecucion |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: exporta detectores ya entrenados sobre COCO. YOLO26 es un detector en tiempo real de Ultralytics, descrito en la model card como end-to-end y libre de NMS (supresion de no maximos), lo que elimina el paso de postprocesado manual. DETR es un detector transformer sin NMS, entrenado sobre COCO y publicado por Facebook bajo Apache-2.0. El script de exportacion embebe en el IR de OpenVINO la normalizacion, la decodificacion de cajas y el remapeo de clases de DETR, de forma que su salida coincide en layout e identificadores con la de YOLO26.
+El repositorio no entrena modelos propios: empaqueta detectores preentrenados sobre COCO y los convierte a OpenVINO IR. La opcion por defecto es YOLO26 de Ultralytics, un detector en tiempo real end-to-end que elimina la necesidad de supresion de no maximos (NMS) manual. Se ofrecen cuatro variantes de escala: `yolo26n`, `yolo26s`, `yolo26m` y `yolo26l`, con entrada de 640 x 640 y salida `[1, 300, 6]`. Las variantes pequenas (`yolo26n`, `yolo26s`) estan pensadas para despliegue de alto FPS en el borde; las mayores mejoran el recall en objetos pequenos.
 
-No se proporcionan en la informacion disponible datos sobre el numero de tokens, composicion del dataset de entrenamiento ni tecnicas de alineacion (RLHF/DPO), ya que se trata de modelos de vision y el repositorio se limita a la conversion y cuantizacion. La innovacion tecnica destacable es la cuantizacion INT8 de posentrenamiento con NNCF y la compatibilidad declarada con CPU, GPU y NPU de Intel segun la precision: FP32 solo en CPU y GPU; FP16 e INT8 en CPU, GPU y NPU.
+La alternativa es DETR (`detr-resnet-50` de Facebook), un detector basado en transformer y sin NMS, entrenado sobre COCO con entrada de 800 x 800 y salida `[1, 100, 6]`. El script de exportacion incrusta en el IR de OpenVINO la normalizacion, la decodificacion de cajas y el remapeo de clases de DETR, de forma que produce el mismo layout de salida y los mismos identificadores de clase que YOLO26. La cuantizacion INT8 se realiza con cuantizacion post-entrenamiento de NNCF usando una imagen de calibracion incluida en el repositorio. No se detallan en la informacion disponible el numero de tokens, la composicion del dataset ni si hubo tecnicas de ajuste fino adicionales.
 
 ## Capacidades
 
-- Deteccion y clasificacion de objetos en las 80 clases COCO (persona, vehiculo, animal, objetos cotidianos).
-- Inferencia en tiempo real con variantes ligeras (`yolo26n`, `yolo26s`) para despliegue en el borde a alto FPS.
-- Mayor recall en objetos pequenos con las variantes mayores (`yolo26m`, `yolo26l`).
-- Deteccion end-to-end sin NMS en YOLO26; DETR como alternativa transformer sin NMS.
-- Ejecucion en CPU, GPU y NPU de Intel mediante OpenVINO.
+- Deteccion y clasificacion de objetos en las 80 clases de COCO (persona, vehiculo, animal, objetos cotidianos).
+- Inferencia end-to-end sin NMS en ambos detectores (YOLO26 y DETR).
+- Ejecucion en CPU, GPU y NPU mediante OpenVINO, con compatibilidad de precision documentada: FP32 en CPU/GPU, FP16 e INT8 en CPU/GPU/NPU.
 - Integracion con DLStreamer para pipelines de analitica de video.
-- Cuantizacion INT8 con NNCF para reducir latencia y huella de memoria.
-- Soporte de entrada de imagen y video (la muestra incluye `test.jpg` y `test_video.mp4`).
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de lenguaje: es exclusivamente un modelo de vision.
+- Salida unificada entre YOLO26 y DETR para reutilizar las mismas muestras de codigo.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision-lenguaje, tool calling, modo thinking ni capacidades de audio: es exclusivamente un detector de objetos.
 
 ## Casos de uso
 
-- Comprension de escena en camaras de vigilancia: el modelo clasifica todos los objetos visibles de la taxonomia COCO en un fotograma, lo que permite generar descripciones estructuradas del entorno para paneles de monitorizacion.
-- Monitorizacion de inventario en plataformas: deteccion de articulos concretos (bolsas, maletas, botellas) sobre el feed de video, adecuada por la cobertura de las 80 clases y la inferencia en tiempo real de las variantes ligeras.
-- Deteccion de anomalias en areas restringidas: identificacion de objetos inesperados comparando las clases detectadas con una lista permitida, con despliegue en NPU para bajo consumo.
-- Analitica multiclase de aforo y trafico: conteo de personas y vehiculos por clase para estadisticas agregadas, usando `yolo26s` o `yolo26m` segun la densidad de escena.
-- Procesamiento en el borde con recursos limitados: exportacion INT8 y ejecucion en CPU o NPU de Intel para camaras inteligentes o dispositivos sin GPU dedicada.
-- Integracion en pipelines DLStreamer: sustitucion de un detector por otro (YOLO26 o DETR) cambiando una constante `MODEL` en las muestras, util para comparar latencia y precision sin reescribir el pipeline.
-- Preprocesado para sistemas de analitica posterior: generar detecciones como entrada de modulos de seguimiento, conteo o clasificacion de eventos en un sistema mayor.
+- Comprension de escena en camaras: identificar y clasificar todos los objetos visibles en un flujo de video manteniendo las 80 clases activas, adecuado para vigilancia generalista donde no basta con detectar personas o vehiculos.
+- Monitorizacion de inventario: detectar articulos concretos (bolsas, maletas, botellas) sobre plataformas o lineas de produccion usando las clases COCO correspondientes.
+- Deteccion de anomalias en zonas restringidas: marcar objetos inesperados en areas de acceso limitado comparando las detecciones contra una lista de clases permitidas.
+- Analitica multiclase: recopilar estadisticas agregadas de personas, vehiculos y otras categorias en un espacio fisico para informes de ocupacion o trafico.
+- Despliegue en el borde de alto FPS: usar `yolo26n` o `yolo26s` en CPU, GPU o NPU Intel con cuantizacion INT8 para maximizar el rendimiento por vatio en dispositivos sin GPU dedicada.
+- Pipelines de video con DLStreamer: integrar el IR de OpenVINO en cadenas de procesamiento de video de Intel para analitica en tiempo real sobre streams RTSP o ficheros.
+- Seleccion por licencia en producto comercial: elegir DETR (Apache-2.0) frente a YOLO26 (AGPL-3.0) cuando se requiera un detector transformer con licencia permisiva, aceptando un mayor coste computacional y menor tasa de fotogramas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de mAP, latencia ni throughput para ninguna variante ni precision.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende de la variante (n/s/m/l) y de la precision.
-- Hardware soportado: CPU, GPU y NPU de Intel mediante OpenVINO. FP32 solo en CPU y GPU; FP16 e INT8 en CPU, GPU y NPU.
-- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la informacion disponible; el enfoque del repositorio es hardware Intel.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el runtime objetivo es OpenVINO sobre hardware Intel.
-- Opciones de despliegue: OpenVINO Runtime, DLStreamer; exportacion desde Ultralytics (YOLO26) o Hugging Face Transformers (DETR); cuantizacion con NNCF.
-- Latencia y throughput estimados: no disponibles. La model card solo indica cualitativamente que las variantes `yolo26n` y `yolo26s` estan recomendadas para despliegue en el borde a alto FPS y que DETR es mas pesado y corre a menor tasa de fotogramas.
-- Requisitos de software: Python 3.11 o superior; entorno virtual con `--system-site-packages` para acceder a los paquetes OpenVINO y DLStreamer instalados en el sistema.
+- Hardware soportado: CPU, GPU y NPU de Intel mediante OpenVINO.
+- Compatibilidad de precision por dispositivo: FP32 en CPU y GPU (no en NPU); FP16 e INT8 en CPU, GPU y NPU.
+- VRAM estimada: no disponible en la informacion proporcionada.
+- GPU recomendadas: no se especifican modelos concretos; el runtime OpenVINO cubre GPU integradas y dedicadas de Intel, y el modelo tambien puede ejecutarse en CPU y NPU.
+- Cabe en hardware de consumo: si, al estar disenado para CPU, GPU integrada y NPU Intel con cuantizacion INT8; no se detallan modelos concretos de consumer GPU.
+- Opciones de despliegue: OpenVINO (runtime nativo), DLStreamer para pipelines de video; el repositorio incluye `openvino_sample.py` y `export_and_quantize.sh`.
+- Latencia y throughput: no disponibles; el material indica que las variantes `yolo26n` y `yolo26s` se recomiendan para despliegue de alto FPS en el borde y que DETR es mas pesado y funciona a una tasa de fotogramas menor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | Salida | Licencia | Notas |
+| Modelo | Variantes | Entrada | Salida | Licencia | Notas |
 |---|---|---|---|---|---|
-| YOLO26 (por defecto en este repo) | Detector en tiempo real, end-to-end sin NMS | 640 x 640 | `[1, 300, 6]` | AGPL-3.0 | Variantes n, s, m, l; maxima velocidad en el borde |
-| DETR ResNet-50 (alternativa en este repo) | Transformer sin NMS | 800 x 800 | `[1, 100, 6]` | Apache-2.0 | Mas pesado y menor FPS; licencia permisiva |
-| Otros detectores COCO | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos comparativos adicionales |
-
-La comparativa se limita a las dos opciones incluidas en el propio repositorio, ya que la informacion disponible no aporta datos de otros detectores ni cifras de precision que permitan una comparacion cuantitativa.
+| YOLO26 (por defecto) | `yolo26n`, `yolo26s`, `yolo26m`, `yolo26l` | 640 x 640 | `[1, 300, 6]` | AGPL-3.0 | Maximo throughput en dispositivos de borde; end-to-end sin NMS |
+| DETR (`detr-resnet-50`) | una sola | 800 x 800 | `[1, 100, 6]` | Apache-2.0 | Detector transformer sin NMS; mas pesado y menor FPS |
+| Modelos especializados de persona/vehiculo | no disponible | no disponible | no disponible | no disponible | El repositorio los menciona como alternativa especializada, pero no aporta datos |
 
 ## Limitaciones y advertencias
 
-- El repositorio no entrena modelos; la calidad final depende de los pesos originales de YOLO26 o DETR y de su entrenamiento sobre COCO.
-- La calibracion INT8 incluida usa una unica imagen de muestra; para precision en produccion debe sustituirse por un conjunto representativo de fotogramas del sitio de despliegue.
-- YOLO26 se distribuye bajo AGPL-3.0, lo que impone obligaciones de copyleft en servicios en red; para uso comercial con licencia permisiva debe elegirse DETR (Apache-2.0) o revisar la licencia de Ultralytics.
-- La licencia MIT del repositorio cubre los scripts y artefactos propios, no necesariamente los pesos de los modelos base.
-- El modelo solo maneja las 80 clases COCO; objetos fuera de esa taxonomia no se detectan.
-- Las etiquetas de clase estan en ingles (`language: en`).
-- No se han publicado cifras de precision (mAP) ni de latencia, por lo que no es posible estimar el rendimiento real sin medirlo en el hardware objetivo.
-- Riesgo de falsos positivos y negativos inherente a la deteccion de objetos, especialmente en objetos pequenos u ocluidos; las variantes mayores mejoran el recall a costa de velocidad.
-- La validacion previa se realizo con un stack de desarrollo RC1, segun la model card; conviene verificar la compatibilidad con la version de runtime en produccion.
-- No es un modelo de lenguaje: no soporta generacion de texto, razonamiento, tool calling ni agentes.
+- El repositorio se distribuye bajo licencia MIT, pero los modelos base tienen licencias distintas: YOLO26 es AGPL-3.0, lo que impone obligaciones de copyleft para uso comercial; DETR es Apache-2.0 y resulta mas adecuado si se necesita una licencia permisiva.
+- La calibracion INT8 usa por defecto la imagen de ejemplo incluida; para precision de produccion debe sustituirse por un conjunto representativo de fotogramas del sitio de despliegue.
+- El modelo cubre unicamente las 80 clases de COCO; no detecta categorias fuera de esa taxonomia.
+- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
+- Las etiquetas de clase estan en ingles.
+- No se han publicado datos de benchmarks, latencia ni precision en la informacion disponible, por lo que no es posible verificar el rendimiento frente a alternativas.
+- DETR funciona a menor tasa de fotogramas que YOLO26 y es mas pesado.
+- El repositorio no almacena pesos (tamano 0.0 GB); la descarga y exportacion requieren ejecutar el script con acceso a red y dependencias (`openvino`, `ultralytics` o `transformers` y `torch`, y `nncf` para INT8).
+- La validacion previa se realizo con la pila de desarrollo RC1, segun indica la model card.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Intel/object-detection
-- Documentacion de YOLO26 (Ultralytics): https://docs.ultralytics.com/models/yolo26/
-- DETR ResNet-50 en Hugging Face: https://huggingface.co/facebook/detr-resnet-50
-- Paper de DETR (arXiv:2005.12872): https://arxiv.org/abs/2005.12872
 - Script de exportacion y cuantizacion: https://huggingface.co/Intel/object-detection/resolve/main/export_and_quantize.sh
-- Muestra de OpenVINO: https://huggingface.co/Intel/object-detection/blob/main/openvino_sample.py
-- Intel (sitio corporativo): https://www.intel.com/content/www/us/en/homepage.html
+- Documentacion de YOLO26 (Ultralytics): https://docs.ultralytics.com/models/yolo26/
+- Modelo DETR (Facebook): https://huggingface.co/facebook/detr-resnet-50
+- Guia de instalacion de OpenVINO GenAI: https://docs.openvino.ai/2026/get-started/install-openvino/install-openvino-genai.html
+- Guia de instalacion de DLStreamer en Ubuntu: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/install/install_guide_ubuntu.html
+- Paper de DETR (arXiv:2005.12872): https://arxiv.org/abs/2005.12872

@@ -2,99 +2,100 @@
 
 ## Resumen
 
-SKYCONTROL command model (S1-2M, free wording) es un transformer de 2.030.208 parámetros desarrollado por srinath-exe que convierte el texto de una transmisión de controlador aéreo en una línea de comando ejecutable por un simulador. Es el componente de comprensión de lenguaje del juego de navegador SKYCONTROL, donde el jugador gestiona tráfico de superficie, torre y aproximación en San Francisco mediante voz. El modelo traduce formulaciones libres ("emirates eight six five, come on down to seven thousand") a comandos estructurados ("UAE865 Altitude 7000") o devuelve `SAY AGAIN` cuando no puede resolver la intención o el destinatario.
+SkyControl ATC Command 2M (denominado internamente S1-2M, v5) es un transformer de 2.030.208 parámetros desarrollado por el usuario srinath-exe para OpenATC, un juego de navegador en el que el jugador actúa como controlador aéreo por voz. El modelo convierte la transcripción de una instrucción hablada por el controlador en una línea de comando estructurada que el simulador puede ejecutar (por ejemplo, "emirates eight six five, come on down to seven thousand" se traduce en `UAE865 Altitude 7000`), o bien devuelve `SAY AGAIN` cuando no puede determinar la intención o el destinatario.
 
-La relevancia del modelo no reside en su capacidad general, sino en su diseño extremo para despliegue en el dispositivo: 2 MB en cuantización int8, 0,24 s de carga y 110-170 ms por comando en una CPU de clase teléfono, sin servidor. Emplea una arquitectura tipo Llama con 4 capas, anchura 192, 6 cabezas de atención, RoPE, SwiGLU y embeddings atados, con una ventana de contexto de 512 tokens y un vocabulario BPE de 1.349 tokens entrenado específicamente sobre texto ATC.
-
-El modelo se entrena desde cero con datos generados por el propio simulador (unas 205.000 muestras de 11 aeropuertos) y se refina con GRPO usando el simulador como función de recompensa, seguido de un ajuste fino para lenguaje coloquial. Está publicado bajo licencia Apache 2.0 y solo soporta inglés.
+Su relevancia radica en el enfoque: es un modelo extremadamente pequeño, entrenado desde cero con datos generados por el propio simulador, que se ejecuta íntegramente en el navegador sobre la CPU de un teléfono (2 MB en int8, 0,24 s de carga y 110-170 ms por comando, sin servidor). La arquitectura es de tipo Llama (bloques pre-norm, RoPE, SwiGLU, embeddings atados y caché KV) con 4 capas, anchura 192, 6 cabezas y una ventana de contexto de 512 tokens. Se publica bajo licencia Apache 2.0 y solo soporta inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama: pre-norm, RoPE, SwiGLU, embeddings atados, KV cache |
+| Arquitectura | Transformer tipo Llama (pre-norm, RoPE, SwiGLU, embeddings atados, cache KV) |
 | Parametros totales | 2.030.208 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | fp32 (safetensors) e int8 row-wise (formato `atc-s1-web-1` para navegador) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | fp32 (safetensors) e int8 row-wise (formato `atc-s1-web-1`) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp32), `web/model.bin` + `web/model.json` (int8) |
-| Capas / anchura / cabezas | 4 / 192 / 6 |
+| Formato de pesos | safetensors (fp32), JSON + binario int8 para navegador |
 | Vocabulario | 1.349 tokens (BPE entrenado sobre texto ATC) |
-| Pipeline | text-generation |
+| Capas / anchura / cabezas | 4 / 192 / 6 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de estilo Llama con normalización pre-norm, rotary positional embeddings (RoPE), activación SwiGLU y embeddings de entrada y salida atados. Consta de 4 capas con anchura 192 y 6 cabezas de atención, y mantiene KV cache para generación incremental. La arquitectura completa está escrita explícitamente en `model.py`. El tokenizador es un BPE de 1.349 tokens entrenado sobre texto de control de tráfico aéreo, lo que reduce drásticamente el tamaño del vocabulario y del embedding.
+El modelo es un transformer decoder-only de 4 capas con anchura 192 y 6 cabezas de atención, implementado en `model.py` con bloques pre-norm, RoPE, SwiGLU, embeddings atados y caché KV. El tokenizador BPE tiene un vocabulario reducido de 1.349 tokens, entrenado específicamente sobre texto de control aéreo, lo que explica su tamaño total de 2 millones de parámetros.
 
-El entrenamiento consta de tres fases. Primero se generan aproximadamente 205.000 ejemplos a partir de 11 aeropuertos (SFO, Heathrow, JFK, LAX, CDG, Dubái, Boston, Hong Kong, Haneda, Delhi y Singapur): el controlador basado en reglas del juego emite instrucciones reales sobre tráfico simulado y cada instrucción se registra con su situación, añadiendo ruido tipo habla (muletillas, repeticiones, palabras mal oídas, intercambios de callsign). Los no-comandos se incluyen como objetivos `SAY AGAIN`. Después se realiza pre-entrenamiento desde cero sobre esos datos, seguido de GRPO con el simulador como recompensa: un comando solo recibe recompensa si el juego lo acepta y hace lo que se pretendía. Finalmente, un ajuste fino de lenguaje libre con 26.000 situaciones del juego, cada instrucción formulada de manera coloquial ("come on down to", "give me two one zero"), mezclado con 50.000-60.000 filas de los datos originales para no olvidar la fraseología estándar. Solo se publica un checkpoint si envía correctamente con más frecuencia y envía mal con la misma o menor frecuencia en todos los conjuntos de prueba. No se usaron grabaciones reales de ATC ni transcripciones de terceros.
+El entrenamiento se realizó íntegramente con datos sintéticos generados por el simulador OpenATC, sin grabaciones reales de ATC ni transcripciones de terceros. El proceso tuvo varias fases: primero, aproximadamente 205.000 ejemplos procedentes de 11 aeropuertos (SFO, Heathrow, JFK, LAX, CDG, Dubái, Boston, Hong Kong, Haneda, Delhi y Singapur) con ruido de habla (muletillas, repeticiones, palabras mal oídas, intercambio de indicativos); después, pre-entrenamiento desde cero y ajuste con GRPO usando el simulador como recompensa (solo se premia un comando si el juego lo acepta y hace lo que se pretendía); a continuación, un fine-tune de "lenguaje libre" con 26.000 situaciones dichas de forma coloquial mezcladas con 50.000-60.000 filas de los datos originales; y finalmente dos rondas adicionales (v4 y v5) centradas en taxi paso a paso, correcciones a mitad de llamada, preguntas a la tripulación y llamadas cortadas.
 
 ## Capacidades
 
-- Traducción de lenguaje natural a comandos estructurados de control aéreo (altitud, velocidad, rumbo, aproximación, etc.).
-- Resolución de referencias a aeronaves a partir del contexto: resuelve "emirates eight six five" o "the Qantas" al callsign correcto presente en frecuencia.
-- Emisión de `SAY AGAIN` ante comandos ambiguos, no reconocidos o dirigidos a aeronaves ausentes.
-- Manejo de ruido tipo habla: muletillas, repeticiones, palabras mal oídas e intercambios de callsign.
-- Comprensión de fraseología estándar FAA/ICAO y de formulaciones coloquiales fuera de manual.
-- Generación restringida por el juego: los primeros tokens se limitan a callsigns presentes en frecuencia, lo que impide inventar aeronaves.
-- Operación en el dispositivo en el navegador (int8, CPU de clase teléfono) sin servidor.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Traducción de instrucciones habladas de control aéreo a comandos estructurados de simulador (altitud, rumbo, velocidad, taxi, cruce de pista, etc.).
+- Resolución de indicativos a partir del contexto: el modelo recibe la lista de aeronaves en frecuencia (indicativo, nombre hablado, fase, altitud, rumbo) y resuelve formas habladas como "emirates eight six five" o "the Qantas" a la aeronave correcta.
+- Detección de comandos no válidos o ambiguos mediante la salida `SAY AGAIN`.
+- Restricción de los primeros tokens a los indicativos presentes en frecuencia, de modo que el modelo no puede inventar aeronaves.
+- Manejo de ruido de habla: muletillas, repeticiones, palabras mal oídas e intercambio de indicativos.
+- Comprensión de fraseología estándar y de lenguaje coloquial ("come on down to", "give me two one zero").
+- Integración con una "puerta de seguridad" (`web/gate.json`) que decide entre enviar, pedir confirmación o pedir repetición.
+- Ejecución en navegador sobre CPU de gama móvil sin servidor.
 
 ## Casos de uso
 
-- Comprensión de voz en juegos de simulación ATC: el modelo recibe la transcripción del reconocedor de voz y el contexto de aeronaves en frecuencia, y devuelve el comando que el simulador ejecuta. Es adecuado por su latencia de 110-170 ms y su ejecución local en el navegador.
-- Asistente de dictado para simuladores de vuelo de escritorio: integrado en pipelines que conviertan voz a texto, permite al jugador dar instrucciones por voz a aeronaves simuladas sin escribir comandos.
-- Prototipado de interfaces de voz para entrenamiento de controladores: sirve como banco de pruebas de bajo coste para evaluar cómo se resuelven formulaciones coloquiales frente a fraseología estándar, sin necesidad de infraestructura de servidor.
-- Investigación en modelos ultra pequeños con RL: el uso de GRPO con un simulador como recompensa y la validación checkpoint a checkpoint constituyen un caso de estudio reproducible para ajuste por refuerzo en dominios restringidos.
-- Despliegue en dispositivos con recursos muy limitados: con 2 MB en int8 y 0,24 s de carga, encaja en aplicaciones web progresivas, navegadores móviles o entornos embebidos donde no cabe un modelo mayor.
-- Generación de datos sintéticos de dominio ATC: el modelo puede emplearse para producir pares situación-comando que alimenten otros sistemas de evaluación o entrenamiento dentro del ecosistema del juego.
-- Filtro de comandos previo a un gate de seguridad: combinado con reglas y una compuerta de confirmación, puede usarse para clasificar si una transmisión es un comando válido, un no-comando o una petición de repetición.
+- Controlador aéreo en un juego de navegador: el modelo se carga en el cliente (2 MB en int8) y traduce cada transmisión del jugador en un comando que el simulador ejecuta, con latencias de 110-170 ms por comando sobre CPU de teléfono.
+- Simuladores de formación ATC: permite a instructores y alumnos practicar fraseología en inglés con entrada de voz y salida estructurada, sin infraestructura de servidor ni GPU.
+- Investigación en modelos de dominio muy específico: sirve como caso de estudio de un transformer de 2M parámetros entrenado desde cero con datos sintéticos y recompensa de simulador (GRPO) para una tarea cerrada.
+- Evaluación de técnicas de cuantización en modelos diminutos: el repositorio incluye una comprobación int8 frente a fp32 (95,0 % exacto frente a 95,3 % en 300 líneas), útil como referencia para pipelines de despliegue en el borde.
+- Prototipado de asistentes de voz para dominios con vocabulario restringido: el enfoque (tokenizador BPE de 1.349 tokens, contexto de 512 tokens, restricción de primeros tokens a entidades conocidas) es replicable para otros dominios con comandos estructurados.
+- Componente de un pipeline de voz a comando: el modelo se combina con un modelo de reconocimiento de voz (el autor menciona haber probado 211 llamadas reales transcritas y también a través de su modelo de voz v2, con 154 aciertos de 211).
+- Filtro de seguridad en interfaces de voz: la puerta de seguridad integrada (`gate.json`) decide entre enviar, pedir confirmación o pedir repetición, un patrón aplicable a asistentes de voz con acciones irreversibles.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a la cadena completa del juego (limpieza de texto, reglas, modelo y compuerta de seguridad), no a evaluaciones aisladas del modelo.
+Los resultados publicados en la model card corresponden a evaluaciones sobre el pipeline completo del juego (limpieza de texto, reglas, el modelo y la puerta de seguridad). "Enviado mal" significa que se emitió un comando que el controlador no pretendía; los comandos retenidos piden confirmación al jugador.
 
-| Conjunto de prueba | Enviados correctos / enviados erróneos |
-|---|---|
-| Examen independiente: 60 comandos en lenguaje cotidiano, autor separado | 51 / 2 |
-| Examen de estrés: 86 comandos + 34 no-comandos en 12 categorías difíciles | 81 / 3 |
-| Habla casual extremo a extremo: examen pronunciado por cuatro voces a través del reconocedor | 178 / 10 (de 208) |
-| Fraseología estándar: 190 comandos | 181 / 4 |
-| No-comandos correctamente no enviados | 108 de 115 |
+| Conjunto de prueba | Comandos enviados bien | Comandos enviados mal | No-comandos enviados por error |
+|---|---|---|---|
+| Examen independiente: lenguaje cotidiano, escrito por otro autor | 51 de 60 | 1 | 0 de 12 |
+| Examen de estrés: 12 categorías difíciles | 82 de 86 | 0 | 1 de 34 |
+| Lenguaje cotidiano held-out | 58 de 62 | 0 | 0 de 5 |
+| Lenguaje cotidiano, indicativos SkyWest | 54 de 55 | 0 | - |
+| Taxi paso a paso y cruce de pista | 42 de 84 | 2 | 0 de 12 |
+| Conversación: correcciones, preguntas a la tripulación, llamadas cortadas | 15 de 31 | 1 | 0 de 26 |
+| Fraseología estándar | 183 de 190 | 3 | 0 de 13 |
+| **Total de los siete** | **485 de 568** | **7** | **1 de 102** |
+| Controladores reales: 211 llamadas ATC transcritas, nunca vistas en entrenamiento | 163 de 211 | 0 | - |
+| Las mismas 211 llamadas a través del modelo de voz (v2) | 154 de 211 | 0 | - |
+| Trabajo de tierra difícil: 156 llamadas largas de taxi, cruce y hold-short | 96 de 156 | 3 | - |
+| Examen ciego: lenguaje no visto, 279 líneas | 92 de 234 | 10 | 7 de 45 |
 
-Coincidencia exacta con fraseología estándar: 94 % (aeropuertos vistos), 88 % (aeropuerto no visto), 79 % (transcripciones del reconocedor de voz). La exportación int8 coincide exactamente con fp32 en una comprobación de 300 líneas (`web/quant_check.json`). No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+La versión v4 sobre los mismos siete exámenes obtuvo 458 aciertos, 15 envíos erróneos y 7 no-comandos enviados. La exportación int8 obtiene un 95,0 % exacto frente al 95,3 % de fp32 en una comprobación de 300 líneas (`web/quant_check.json`).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 10 MB en fp32 (2,03 M de parámetros) y aproximadamente 2 MB en int8; cabe en cualquier GPU, CPU o dispositivo móvil.
-- GPU recomendadas: no requiere GPU; funciona en CPU de clase teléfono. Cualquier GPU consumer (RTX 4090, RTX 3060, etc.) es sobredimensionada para este modelo.
-- Cabe en cualquier GPU consumer y en navegadores móviles.
-- Opciones de despliegue: PyTorch con safetensors (`example.py`), y exportación int8 en el navegador mediante el formato `atc-s1-web-1`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,24 s de carga y 110-170 ms por comando en CPU de clase teléfono según el autor.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2.030.208 parámetros, el modelo fp32 ocupa aproximadamente 8 MB y la exportación int8 unos 2 MB, por lo que cabe en cualquier dispositivo.
+- GPU recomendadas: no requiere GPU. El autor lo ejecuta en CPU de teléfono (0,24 s de carga y 110-170 ms por comando).
+- Cabe en cualquier GPU de consumo (incluso integradas) y en CPU de gama móvil.
+- Opciones de despliegue: inferencia directa en PyTorch (`example.py` con `torch` y `safetensors`) y exportación int8 en navegador mediante `web/model.json` + `web/model.bin` (formato `atc-s1-web-1`) junto con `web/gate.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,24 s de carga y 110-170 ms por comando en CPU de teléfono según el autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (traducción de lenguaje natural a comandos ATC con despliegue en navegador) en la documentación proporcionada. Como referencia de escala, los modelos de lenguaje generalistas más pequeños habituales (por ejemplo, variantes de menos de 10 M de parámetros) no están evaluados en esta tarea ni con este formato de contexto restringido, por lo que la comparación directa no está disponible.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SKYCONTROL S1-2M | 2.030.208 | 512 | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se han identificado modelos comparables en la información proporcionada. El modelo es un caso muy específico (2M parámetros, dominio ATC, entrenado desde cero con datos de simulador) y no se dispone de alternativas de la misma categoría con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Números: el modelo espera texto tal como lo deja la limpieza del juego, con números hablados convertidos a dígitos ("heading 300", "180 knots"). El habla dígito a dígito sin procesar ("three zero zero") suele producir `SAY AGAIN`.
-- Errores: aproximadamente 1 de cada 20 comandos en lenguaje cotidiano se envía mal. En el juego, una compuerta de seguridad separada decide si enviar, confirmar o preguntar de nuevo; debe usarse un mecanismo similar si los comandos tienen consecuencias.
-- Fraseología: ha aprendido el conjunto de comandos del juego y principalmente fraseología de estilo FAA/ICAO. Acentos y formulaciones fuera de ese ámbito no están cubiertos.
-- Idioma: solo inglés; no hay soporte multilingüe.
-- Contexto: ventana de 512 tokens, suficiente para el formato de contexto del juego pero no para conversaciones largas o documentos extensos.
-- Uso real: es un modelo de juego, no apto para control de tráfico aéreo operativo real.
-- Sesgos: no se documentan sesgos específicos más allá de la cobertura limitada de acentos y formulaciones; al entrenarse solo con datos generados por el simulador, puede no generalizar a distribuciones de habla real.
-- Licencia: Apache 2.0 permite uso comercial, pero la idoneidad para producción fuera del juego no está validada.
+- Números: el modelo espera el texto tal como lo deja el paso de limpieza del juego, con los números hablados convertidos a dígitos ("heading 300", "180 knots"). El habla dígito a dígito sin procesar ("three zero zero") suele producir `SAY AGAIN`.
+- En lenguaje nunca visto (examen ciego), solo aproximadamente 4 de cada 10 comandos se envían correctamente; la mayoría del resto se retienen para confirmación y 17 de 279 líneas se enviaron mal.
+- El trabajo de tierra complejo (taxi paso a paso, cruce de pista) es un punto débil: 42 de 84 en el examen específico.
+- Las conversaciones con correcciones, preguntas a la tripulación y llamadas cortadas solo aciertan 15 de 31.
+- La regla de publicación de v4 (más aciertos y ningún aumento de envíos erróneos o no-comandos enviados en todos los exámenes) no se cumplió por completo; v4 se publicó como mejor en conjunto, con las pérdidas listadas en Results.
+- Una sexta ronda entrenada con lenguaje de radio real entendió más llamadas reales (185 de 211) pero olvidó parte del lenguaje coloquial del juego, por lo que no se publicó.
+- Solo soporta inglés.
+- El modelo está diseñado para el contexto concreto del juego (lista de aeronaves en frecuencia, restricción de primeros tokens a indicativos presentes); fuera de ese contexto su comportamiento no está caracterizado.
+- No se usaron grabaciones reales de ATC ni transcripciones de terceros para el entrenamiento; todos los datos son generados por el juego.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0.0 GB en los metadatos del Hub.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/srinath-exe/skycontrol-atc-command-2m
-- Jugar a SKYCONTROL: https://openatc.aeon-labs.site
-- Informe de entrenamiento: https://openatc.aeon-labs.site/reports/command-model-free.html
+- Juego OpenATC: https://openatc.aeon-labs.site

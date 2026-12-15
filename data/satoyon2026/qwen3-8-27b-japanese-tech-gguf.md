@@ -2,83 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-Japanese-Tech-GGUF es un modelo publicado en Hugging Face por el usuario satoyon2026 bajo licencia Apache 2.0. Por el nombre se deduce que se trata de una variante del modelo Qwen3.8 de 27.000 millones de parámetros, presuntamente ajustada para contenido técnico en japonés y distribuida en formato GGUF, lo que la orienta a inferencia local mediante llama.cpp y derivados. Sin embargo, la model card publicada no contiene más información que la declaración de licencia, por lo que no es posible confirmar arquitectura, datos de entrenamiento ni procedencia exacta de los pesos.
+Qwen3.8-27B-Japanese-Tech-GGUF es una versión cuantizada en formato GGUF de un ajuste fino supervisado (SFT) del modelo Qwen/Qwen3.8-27B, orientado a mejorar la calidad de redacción y la explicación técnica en japonés. El autor del repositorio es satoyon2026 y el modelo base pertenece a la familia Qwen3.8 de Alibaba, una generación de modelos abiertos que, según su model card, incorpora mejoras en programación, trabajo profesional, investigación y tareas agénticas de largo horizonte.
 
-El repositorio presenta cero descargas y cero interacciones en el momento de la consulta, y fue creado y actualizado en la misma marca temporal (2026-12-12T10:09:46Z), lo que sugiere una subida única sin mantenimiento posterior. No se declaran idiomas soportados ni pipeline de inferencia en los metadatos de Hugging Face.
+El modelo base es un modelo de lenguaje causal denso de 27.320 millones de parámetros con codificador de visión nativo, capaz de procesar imágenes y vídeos, con una longitud de contexto nativa de 262.144 tokens extensible hasta 1.000.000. La variante aquí presentada se distribuye en archivos GGUF para su uso con llama.cpp y otras herramientas compatibles, y está pensada para despliegues locales o en entornos con requisitos de cuantización.
 
-Dada la ausencia de documentación, esta ficha describe únicamente lo que puede verificarse a partir de los metadatos y del nombre del modelo, y marca explícitamente como "no disponible" todo aquello que no puede confirmarse. Cualquier evaluación de rendimiento o de idoneidad para producción requiere validación empírica por parte del usuario.
+Su relevancia radica en que combina un modelo multimodal de última generación con un ajuste específico para japonés técnico, manteniendo la licencia Apache 2.0 del modelo base, lo que facilita su adopción en proyectos comerciales y de investigación.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere la familia Qwen3.8; sin confirmar) |
-| Parámetros totales | 27B (según el nombre del repositorio; sin confirmar en la model card) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (el repositorio no detalla los niveles incluidos) |
-| Idiomas soportados | no disponible (el nombre sugiere especialización en japonés técnico) |
+| Arquitectura | Transformer causal denso con codificador de visión; capas híbridas Gated DeltaNet (atención lineal) y Gated Attention; MTP (Multi-Token Prediction) |
+| Parámetros totales | 27.320.697.856 (~27,3 B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.000.000 |
+| Tipos de cuantización | GGUF (diversas cuantizaciones; la model card remite a README_jp.md para el detalle) |
+| Idiomas soportados | Japonés (ja) e inglés (en) según la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (compatible con llama.cpp); el modelo base en formato Transformers/safetensors |
+| Dimensión oculta | 5.120 |
+| Número de capas | 64 |
+| Token embedding | 248.320 (con padding) |
+| FFN intermedio | 17.408 |
+| Cabezas de atención | Gated DeltaNet: 48 (V) y 16 (QK), dimensión 128; Gated Attention: 24 (Q) y 4 (KV), dimensión 256 |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-No hay información en la model card sobre la arquitectura interna del modelo. Por convención de nomenclatura en la familia Qwen, cabría esperar un transformer decoder-only con atención completa o híbrida, pero no se dispone de confirmación documental en este repositorio. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida de 64 capas con un layout de 16 bloques que combinan tres capas de Gated DeltaNet (atención lineal) con una capa de Gated Attention, cada una seguida de una red feed-forward. Esta combinación busca reducir el coste computacional de la atención en contextos largos manteniendo la capacidad expresiva de la atención clásica. Incorpora además Multi-Token Prediction (MTP) entrenado en múltiples pasos, una técnica que acelera la decodificación especulativa. El modelo es nativamente multimodal, con un codificador de visión que permite comprender imágenes y vídeos, incluidos diagramas STEM, documentos y vídeos de hasta una hora de duración.
 
-El sufijo "Japanese-Tech" en el nombre apunta a un ajuste fino orientado a vocabulario y contenido técnico en japonés, pero no se documenta ni el corpus utilizado ni el procedimiento de ajuste. El sufijo "GGUF" indica que los pesos se han convertido al formato de llama.cpp, presumiblemente a partir de un modelo base de la familia Qwen3.8, aunque el repositorio no enlaza al modelo original ni indica la herramienta de conversión empleada.
+El proceso de entrenamiento del modelo base incluye preentrenamiento y postentrenamiento, aunque la model card no detalla el número de tokens, la composición del dataset ni el uso específico de RLHF o DPO. La variante publicada por satoyon2026 añade un ajuste fino supervisado (SFT) sobre el modelo base con el objetivo declarado de mejorar la calidad de la escritura japonesa y la expresión en explicaciones técnicas. No se especifican los datos utilizados en dicho SFT ni el volumen de ejemplos.
 
 ## Capacidades
 
-- Generación de texto en formato GGUF, ejecutable con llama.cpp y motores compatibles.
-- Presunta especialización en contenido técnico en japonés, según el nombre del repositorio; no verificada.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible.
-- Capacidades multimodales (visión, audio): no disponible.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
-- Capacidades multilingües: no disponible.
+- Generación de texto en japonés e inglés, con especial énfasis en redacción japonesa de calidad y explicaciones técnicas.
+- Comprensión de imágenes y vídeos (pipeline image-text-to-text), incluyendo diagramas STEM, documentos y vídeos de larga duración.
+- Razonamiento y resolución de tareas complejas con modo de pensamiento (thinking mode) activado por defecto y desactivable por petición.
+- Control flexible del razonamiento mediante `reasoning_effort` y retención del contexto de razonamiento histórico con `preserve_thinking`.
+- Ejecución agéntica: planificación autónoma y manejo de retroalimentación del entorno para completar tareas de extremo a extremo.
+- Soporte de herramientas y compatibilidad con harnesses y herramientas de desarrollo populares (según la model card).
+- Capacidades de programación, trabajo profesional e investigación destacadas en la generación Qwen3.8.
+- Contexto largo de hasta 262.144 tokens nativos, extensible a 1.000.000.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: al distribuirse en GGUF, el modelo puede cargarse con llama.cpp u Ollama en equipos sin GPU dedicada, siempre que se disponga de RAM suficiente para una cuantización de 27B (aproximadamente 16-20 GB en Q4).
-- Prototipado de asistentes técnicos en japonés: útil para experimentar con respuestas sobre documentación técnica, siempre que se valide la calidad real del ajuste, no documentada.
-- Evaluación comparativa de modelos comunitarios: sirve como punto de partida para pruebas A/B frente a otras variantes Qwen en tareas de código y documentación en japonés.
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita la integración en productos comerciales, aunque conviene revisar la procedencia de los pesos base.
-- Generación de borradores de documentación técnica: con contexto suficiente en RAM, puede emplearse para redactar borradores de manuales o notas de ingeniería en japonés.
-- Experimentación académica: útil para estudiar el efecto de ajustes de dominio sobre modelos de 27B, dado que el repositorio es abierto y de tamaño manejable para clústeres pequeños.
+- Atención al cliente en japonés: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 262.144 tokens nativos, manteniendo coherencia en hilos extensos y respondiendo con redacción japonesa mejorada por el SFT.
+- Documentación técnica en japonés: generación y revisión de manuales, guías y explicaciones técnicas con terminología precisa, aprovechando el ajuste específico para japonés técnico.
+- Análisis de documentos e imágenes: extracción de información de diagramas STEM, documentos escaneados y capturas, integrando el codificador de visión en flujos de trabajo documentales.
+- Asistentes de programación en entornos japoneses: generación de código y explicaciones en japonés, con soporte de tool calling para integrarse en pipelines de CI/CD y herramientas de desarrollo.
+- Agentes autónomos de larga duración: tareas de planificación multi-paso con manejo de retroalimentación del entorno, adecuadas para automatización de flujos de trabajo complejos.
+- Procesamiento de vídeo de larga duración: análisis de vídeos de hasta una hora para resúmenes, extracción de eventos o generación de descripciones técnicas.
+- Despliegue local en entornos con recursos limitados: al distribuirse en GGUF, puede ejecutarse con llama.cpp en hardware de consumo o servidores sin GPU de gama alta, manteniendo la licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card del modelo base incluye una tabla comparativa de rendimiento textual que compara Qwen3.8-27B con Qwen3.6-27B, Qwen3.7-Plus, Muse Glimmer-30B y Opus4.6 Max. Sin embargo, los datos concretos de la tabla no están disponibles en la información proporcionada (el contenido aparece truncado). No se han publicado resultados de benchmarks específicos para la variante ajustada Japanese-Tech-GGUF en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: para 27B en GGUF, aproximadamente 16-20 GB en Q4_K_M, 22-26 GB en Q5, y 30-35 GB en Q8; en FP16 serían necesarios unos 54 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para FP16; RTX 4090 (24 GB) para cuantizaciones Q4/Q5; RTX 3090 (24 GB) en las mismas condiciones.
-- ¿Cabe en GPU de consumo? Sí, en RTX 4090/3090 con cuantizaciones Q4 o Q5; en GPUs de 16 GB solo con cuantizaciones más agresivas (Q3) o descarga parcial a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa sin conversión previa.
-- Latencia y throughput: no disponibles; dependen de la GPU, la cuantización y la longitud de contexto.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 84,4 GB, lo que sugiere múltiples archivos GGUF de distintas cuantizaciones. Para un modelo de 27,3 B, las cuantizaciones Q4 suelen requerir en torno a 16-18 GB de VRAM, Q5 en torno a 20 GB y Q8 en torno a 30 GB, aunque estos valores son estimaciones generales no confirmadas en la información proporcionada.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del modelo, cabría esperar compatibilidad con GPUs de 24 GB o más (RTX 4090, A6000) en cuantizaciones bajas, y con A100/H100 para cuantizaciones altas o contexto largo, pero no se confirma en la documentación.
+- Cabe en GPU de consumo: no confirmado; dependerá de la cuantización elegida y de la longitud de contexto.
+- Opciones de despliegue: llama.cpp (formato GGUF), y el modelo base es compatible con Hugging Face Transformers, vLLM, SGLang y TokenSpeed según la model card.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-Japanese-Tech-GGUF | 27B (según nombre) | no disponible | Apache 2.0 | GGUF | Hugging Face, 0 descargas |
-| Qwen2.5-32B-Instruct (referencia de familia) | 32B | 128K (según documentación oficial) | Apache 2.0 | safetensors, GGUF | Amplia, con benchmarks publicados |
-| Gemma 2 27B | 27B | 8K | Gemma license | safetensors, GGUF | Amplia, con benchmarks publicados |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-27B-Japanese-Tech-GGUF | 27,3 B | 262.144 (hasta 1.000.000) | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.8-27B (base) | 27 B | 262.144 (hasta 1.000.000) | Apache 2.0 | Transformers, vLLM, SGLang |
+| Qwen3.6-27B | 27 B (según la tabla comparativa) | No disponible | No disponible | No disponible |
+| Muse Glimmer-30B | 30 B (según la tabla comparativa) | No disponible | No disponible | No disponible |
 
-La comparación es aproximada: no se dispone de datos verificables sobre el modelo evaluado más allá del nombre y la licencia. Las alternativas citadas cuentan con documentación oficial y resultados públicos, lo que las hace más fiables para producción hasta que se valide este repositorio.
+La model card del modelo base menciona comparaciones con Qwen3.6-27B, Qwen3.7-Plus, Muse Glimmer-30B y Opus4.6 Max, pero los resultados numéricos no están disponibles en la información proporcionada. La ventaja diferencial de esta variante frente al modelo base es el ajuste SFT para japonés técnico y la distribución en GGUF para despliegue local.
 
 ## Limitaciones y advertencias
 
-- Model card prácticamente vacía: solo contiene la licencia, sin información sobre entrenamiento, arquitectura ni evaluación.
-- Procedencia de los pesos no documentada: no se enlaza el modelo base ni el proceso de conversión a GGUF, lo que impide verificar la cadena de custodia.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación por terceros.
-- Riesgo de alucinación: sin benchmarks ni evaluación, no puede acotarse la tasa de errores factuales.
-- Idiomas soportados no declarados: la especialización en japonés técnico es una inferencia del nombre, no un dato confirmado.
-- Licencia Apache 2.0 declarada, pero la procedencia de los pesos base debe verificarse para garantizar el cumplimiento en uso comercial.
-- No apto para producción sin una evaluación empírica previa en las tareas objetivo.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al ser un ajuste sobre un modelo base multilingüe, puede heredar los sesgos del modelo original.
+- Riesgo de alucinación: no se cuantifica en la información disponible; como todo modelo generativo, existe riesgo de generar contenido incorrecto, especialmente en dominios técnicos especializados.
+- Limitaciones de contexto o idioma: la model card declara soporte para japonés e inglés; no se confirma el rendimiento en otros idiomas. El contexto nativo es de 262.144 tokens, pero la extensión a 1.000.000 puede requerir configuraciones específicas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen/Qwen3.8-27B y del ajuste SFT.
+- El ajuste SFT se realizó con datos no documentados; no se especifica el volumen ni la composición del conjunto de entrenamiento, lo que limita la evaluación de posibles sesgos introducidos.
+- La model card remite a README_jp.md para detalles de uso y opciones de llama.cpp, archivo no incluido en la información proporcionada.
+- El repositorio tiene 0 likes y 1.885 descargas en el momento de la consulta; se trata de un modelo reciente (creado el 12 de diciembre de 2026) sin validación comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/satoyon2026/Qwen3.8-27B-Japanese-Tech-GGUF
-- Documentación de llama.cpp (formato GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Hugging Face: https://huggingface.co/satoyon2026/Qwen3.8-27B-Japanese-Tech-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Qwen Cloud (servicio gestionado): https://www.qwencloud.com
+- Overview de Qwen3.8-27B: https://www.qwencloud.com/models/qwen3.8-27b
+- README_jp.md (referenciado en la model card): ./README_jp.md (no accesible en la información proporcionada)

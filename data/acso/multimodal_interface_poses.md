@@ -2,50 +2,55 @@
 
 ## Resumen
 
-`acso/multimodal_interface_poses` es un clasificador tabular publicado en Hugging Face por el usuario `acso`, orientado a robótica de servicio e interacción humano-robot (HRI). No es un modelo de lenguaje ni una red neuronal profunda entrenada de extremo a extremo: los tags del repositorio indican scikit-learn, joblib y random-forest, lo que apunta a un modelo de clasificación de poses a partir de características tabulares extraídas previamente. El pipeline declarado en Hugging Face es `tabular-classification`.
+`acso/multimodal_interface_poses` es un artefacto de clasificación tabular publicado en Hugging Face por el usuario `acso`, orientado a robótica de servicio e interacción humano-robot (HRI). No es un modelo de lenguaje ni una red neuronal profunda: se distribuye como un estimador de `scikit-learn` serializado con `joblib`, y su pipeline declarado es `tabular-classification`. Por los tags del repositorio, el sistema combina entradas multimodales derivadas de detección de poses (YOLOv8-pose) con un clasificador de tipo Random Forest para inferir clases de pose o intención en un contexto de navegación con ROS 2 y Nav2.
 
-El modelo se enmarca en el ecosistema ROS 2 y Nav2, y su nombre sugiere que consume información multimodal (probablemente poses humanas detectadas con YOLOv8-pose junto con variables de navegación o contexto del robot) para clasificar estados o intenciones de un usuario en escenarios de RoboCup@Home. Es, por tanto, un componente de percepción y decisión ligero, pensado para integrarse en la pila de navegación de un robot de servicio más que para generar texto o razonar de forma general.
+El repositorio tiene un tamaño declarado de 0.0 GB, 0 descargas y 2 likes, y su acceso está restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los ficheros. Se publicó el 18 de noviembre de 2026 y se actualizó el 23 de noviembre de 2026. Su relevancia es acotada y experimental: sirve como pieza de integración en un stack de robótica (ROS 2, Nav2, RoboCup@Home) más que como modelo generalista.
 
-Su relevancia es acotada pero específica: ofrece un artefacto reproducible (formato joblib, licencia MIT) para tareas de clasificación de poses en HRI, un nicho donde escasean los modelos públicos bien etiquetados. El repositorio es de acceso restringido (gated) y no tiene descargas registradas en el momento de la consulta, por lo que su adopción es todavía incipiente. No se dispone de información pública sobre arquitectura detallada, tamaño o datos de entrenamiento más allá de los metadatos del repositorio.
+Dado que la información disponible se limita a metadatos de Hugging Face y los resultados de búsqueda web no contienen documentación técnica del modelo (los enlaces devueltos corresponden a entidades homónimas sin relación: empresas de calefacción, una aglomeración francesa, un club de automóviles y consultoras), numerosos campos de esta ficha se marcan como "no disponible".
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Random forest (scikit-learn); clasificador tabular, no red neuronal profunda |
-| Parámetros totales | No disponible (modelo basado en árboles; el concepto de parámetros no aplica directamente) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo tabular; no procesa secuencias de texto) |
-| Tipos de cuantización | No disponible; el artefacto se distribuye como modelo joblib de scikit-learn |
-| Idiomas soportados | Inglés (`en` según metadatos) |
+| Arquitectura | Clasificador tabular de `scikit-learn` (tags: Random Forest); entradas multimodales derivadas de YOLOv8-pose |
+| Parametros totales | No disponible (modelo tabular; no aplica el concepto de parámetros de red neuronal) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica; modelo tabular sin ventana de contexto) |
+| Tipos de cuantizacion | No disponible (no aplica; serialización `joblib`) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | joblib (serialización de scikit-learn) |
+| Formato de pesos | `joblib` (serialización de `scikit-learn`) |
+| Libreria | scikit-learn |
+| Pipeline | tabular-classification |
+| Tamano del repo | 0.0 GB |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Descargas / likes | 0 / 2 |
+| Fecha de creacion | 2026-11-18 |
+| Fecha de actualizacion | 2026-11-23 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de un clasificador tabular implementado con scikit-learn y serializado con joblib, con random forest entre sus tags. Esto implica un ensamblado de árboles de decisión que opera sobre un vector de características precalculado, no sobre datos crudos de imagen o texto. El pipeline de Hugging Face asociado es `tabular-classification`.
+La arquitectura declarada es un clasificador tabular de `scikit-learn`, con el tag `random-forest`, lo que apunta a un ensamblado de árboles de decisión sobre características tabulares. Los tags adicionales (`yolov8-pose`, `pose-classification`, `multimodal-navigation`, `human-robot-interaction`, `hri`, `ros2`, `nav2`, `service-robots`, `robocup-at-home`) indican que las características de entrada provienen de la detección de poses humanas mediante YOLOv8-pose y se combinan con señales de navegación para clasificar poses o intenciones en un robot de servicio.
 
-Los tags sugieren que las características de entrada provienen de un detector de poses humanas (YOLOv8-pose) combinado con variables del entorno de navegación ROS 2 / Nav2, lo que constituye el carácter "multimodal" del modelo: fusión de señales de percepción visual de pose con contexto de navegación. No se dispone de información pública sobre el número de muestras de entrenamiento, la composición del dataset, el proceso de etiquetado ni si hubo ajuste fino o validación cruzada. Tampoco se documentan innovaciones técnicas destacables más allá de la propia fusión de modalidades en un clasificador ligero.
+No se dispone de información sobre el conjunto de datos de entrenamiento: número de muestras, composición, proceso de etiquetado, hiperparámetros del Random Forest (número de árboles, profundidad máxima, criterio de división) ni métricas de validación. Tampoco consta que se haya aplicado RLHF, DPO ni ninguna técnica de ajuste por preferencias, algo esperable en un modelo tabular de este tipo. No se han documentado innovaciones técnicas como decodificación especulativa o atención lineal, que no aplican a esta familia de modelos.
 
 ## Capacidades
 
-- Clasificación de poses o estados de interfaz a partir de características tabulares derivadas de detecciones de pose humana.
-- Integración prevista con ROS 2 y Nav2 para navegación asistida en robótica de servicio.
-- Fusión multimodal de señales: pose (YOLOv8-pose) y contexto de navegación.
-- Clasificación tabular genérica mediante random forest (scikit-learn).
-- Soporte de tool calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; el modelo está etiquetado únicamente en inglés y opera sobre características numéricas, no sobre texto.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles como tales; la visión entra indirectamente vía el detector de poses externo.
+- Clasificación tabular de poses o intenciones humanas a partir de características derivadas de YOLOv8-pose.
+- Integración con stacks de robótica de servicio: los tags mencionan ROS 2, Nav2, RoboCup@Home y navegación multimodal.
+- Soporte de interacción humano-robot (HRI) en escenarios de robot de servicio.
+- Procesamiento en inglés como idioma declarado.
+- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión directa (la visión se delega en YOLOv8-pose como extractor de características), audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Robótica de servicio en RoboCup@Home: el clasificador puede interpretar la pose del usuario (por ejemplo, de pie, sentado, señalando) y combinarla con el estado de navegación para decidir si el robot debe acercarse, detenerse o esperar, integrándose en la pila Nav2.
-- Navegación asistida en interiores: usando las características de pose y contexto como entrada tabular, el sistema puede clasificar la intención del usuario y modular la trayectoria del robot en tiempo real con un coste computacional muy bajo.
-- Interacción humano-robot en recepción o atención: el modelo puede distinguir estados de disponibilidad del usuario (atento, distraído, en movimiento) a partir de detecciones de pose, permitiendo que el robot inicie o posponga la interacción.
-- Prototipado rápido en investigación HRI: al ser un artefacto joblib de scikit-learn, se puede cargar en un script de Python y evaluar con datos propios sin necesidad de GPU, lo que facilita experimentos reproducibles.
-- Fusión de sensores en pipelines ROS 2: el clasificador puede actuar como nodo de decisión que consume tópicos de pose y odometría y publica una etiqueta de estado, sirviendo de puente entre percepción y planificación.
-- Docencia y demostraciones: su licencia MIT y su naturaleza ligera lo hacen adecuado para prácticas de machine learning aplicado a robótica, donde los estudiantes pueden inspeccionar el modelo y sustituir el detector de poses.
+- Clasificación de poses humanas en robots de servicio: el modelo recibe características tabulares extraídas por YOLOv8-pose y predice la clase de pose, lo que permite al robot interpretar la postura de una persona antes de decidir una acción de navegación o interacción.
+- Navegación asistida en ROS 2 / Nav2: las predicciones de pose o intención pueden alimentar el planificador de Nav2 para modular trayectorias, velocidades o paradas ante personas en el entorno.
+- Competiciones RoboCup@Home: el tag `robocup-at-home` sugiere su uso en pruebas de interacción con personas, donde el robot debe reconocer gestos y posturas en un entorno doméstico controlado.
+- Filtrado de falsos positivos en percepción: al combinar la salida de YOLOv8-pose con un clasificador tabular, se puede refinar la detección de poses relevantes frente a ruido del detector.
+- Prototipado rápido en HRI: al ser un `joblib` de `scikit-learn`, se puede cargar en un nodo de ROS 2 en Python con dependencias mínimas, lo que facilita iterar sobre el pipeline de interacción.
+- Investigación reproducible en interacción humano-robot: la licencia MIT y la publicación en Hugging Face permiten reutilizar el artefacto en experimentos académicos, siempre que se acepte la condición de acceso restringido.
+- Evaluación comparativa de clasificadores tabulares para robótica: sirve como línea base de Random Forest frente a alternativas como SVM, gradient boosting o redes neuronales sobre las mismas características.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +58,30 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; un random forest de scikit-learn se ejecuta en CPU y su huella de memoria es de kilobytes a pocos megabytes, no de VRAM.
-- GPU recomendadas: no aplica para el clasificador. La GPU solo sería relevante para el detector de poses externo (YOLOv8-pose), que puede ejecutarse en GPUs consumer como RTX 3060 o superiores.
-- Cabe en GPU consumer: sí, en la medida en que el componente pesado es el detector de poses, no el clasificador.
-- Opciones de despliegue: carga directa con `joblib.load` en Python; integración como nodo ROS 2; no requiere vLLM, llama.cpp, Ollama ni TGI, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles; por la naturaleza del modelo (random forest sobre vectores tabulares), se espera latencia de milisegundos en CPU, pero no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible; al tratarse de un modelo tabular de `scikit-learn` serializado con `joblib`, la inferencia se ejecuta en CPU y no requiere GPU.
+- GPU recomendadas: no aplica para la inferencia del clasificador; la extracción de características con YOLOv8-pose sí puede beneficiarse de GPU (por ejemplo, RTX 3060, RTX 4090, A100 o H100), aunque no se especifican requisitos concretos.
+- Cabe en GPU de consumo: sí, en el sentido de que el clasificador tabular no necesita GPU; el componente YOLOv8-pose depende del tamaño del modelo elegido, dato no disponible.
+- Opciones de despliegue: carga directa con `joblib` en Python y `scikit-learn`; integración en nodos de ROS 2; no consta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos tabulares.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| acso/multimodal_interface_poses | Clasificador tabular (random forest, scikit-learn) | No aplica | MIT | Hugging Face (gated), 0 descargas |
-| Clasificadores HRI basados en pose (genéricos) | Tabular o redes ligeras | No aplica | Variable | No disponible como modelos públicos comparables |
-| Detectores de pose (p. ej. YOLOv8-pose) | Red neuronal de visión | No aplica | AGPL/otras según versión | Ampliamente disponible |
-
-No se dispone de información sobre modelos comparables de la misma categoría (clasificación de poses para HRI en ROS 2) con métricas públicas que permitan una comparación cuantitativa. La comparativa anterior es meramente cualitativa y se limita a señalar la categoría de cada componente.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (clasificadores tabulares para HRI con entrada de YOLOv8-pose) ni se dispone de datos de rendimiento para establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un clasificador entrenado sobre datos posiblemente limitados a un entorno de laboratorio o competición, puede generalizar mal a otros contextos demográficos o de iluminación.
-- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero sí existe riesgo de clasificación errónea fuera de la distribución de entrenamiento.
-- Limitaciones de contexto o idioma: el modelo no procesa texto ni secuencias; su etiqueta de idioma `en` es informativa y no implica capacidades lingüísticas.
-- Restricciones de licencia: licencia MIT, que permite uso comercial y modificación con atribución; conviene verificar la licencia del detector de poses asociado (YOLOv8-pose tiene licencias que pueden condicionar el uso comercial).
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de descargas en pipelines de CI/CD.
-- Madurez: 0 descargas y 1 like en el momento de la consulta; no hay evidencia pública de uso en producción ni de validación independiente.
-- Ausencia de documentación: no se publican detalles de entrenamiento, métricas ni procedencia de datos, lo que dificulta la auditoría y la reproducibilidad.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el artefacto, lo que añade fricción a la reproducción y al uso en producción.
+- Documentación ausente: no hay model card con detalles de entrenamiento, características de entrada, esquema de etiquetas ni métricas, lo que impide evaluar su fiabilidad sin inspeccionar el propio fichero `joblib`.
+- Dependencia de YOLOv8-pose: la calidad de las predicciones depende de la calidad de las características extraídas por el detector de poses; errores en la extracción se propagan al clasificador.
+- Riesgo de sobreajuste y sesgo: al ser un Random Forest entrenado sobre un dataset no documentado, no se puede descartar sobreajuste ni sesgos derivados de la composición de las muestras (por ejemplo, condiciones de iluminación, tipo de personas o escenarios de RoboCup@Home).
+- Dominio acotado: el modelo está pensado para robótica de servicio y navegación; no es un modelo de propósito general ni un modelo de lenguaje.
+- Idioma: solo se declara inglés (`en`); no consta soporte multilingüe.
+- Licencia MIT: permite uso comercial y modificación, pero conviene verificar las condiciones adicionales impuestas por el acceso restringido en Hugging Face.
+- Sin benchmarks públicos: no hay evidencia cuantitativa de precisión, recall ni F1 en la información disponible.
+- Fecha de creación posterior a la fecha actual del conocimiento de referencia: los metadatos indican noviembre de 2026, lo que debe tenerse en cuenta al verificar la vigencia del artefacto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/acso/multimodal_interface_poses
+- Resultados de búsqueda web sin relación con el modelo (entidades homónimas "ACSO"): https://acso.fr/, https://www.creilsudoise.fr/, https://www.automobileclub-sudouest.com/, https://www.acso33.fr/, https://www.acso-conseils.com/fr/
+- No se han encontrado papers, blogs, repositorios de código ni demos asociados al modelo en la información proporcionada.

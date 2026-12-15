@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic es una cuantizacion en FP8 dinamico del modelo Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored, un ajuste fino "abliterated" (sin mecanismos de rechazo) del Gemma-4-26B-A4B-it de Google, especializado en generacion de codigo y flujos agenticos. Lo publica el usuario master-is-six bajo licencia Apache-2.0 y esta empaquetado en el esquema oficial de compressed-tensors (float-quantized) para su uso directo en vLLM y SGLang.
+Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic es una cuantización en FP8 dinámico (formato `compressed-tensors` `float-quantized`) del modelo Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored, un ajuste post-entrenamiento del Gemma-4-26B-A4B-it de Google orientado a programación, uso agéntico y visión multimodal. Lo publica el usuario master-is-six y está pensado para servirse en vLLM y SGLang sobre una única GPU de 32 GB o superior, conservando las capacidades multimodales (image-text-to-text) del modelo base.
 
-El modelo es un Mixture of Experts (MoE) de aproximadamente 25.800 millones de parametros totales con solo unos 4.000 millones activos por token, lo que permite desplegarlo en una unica GPU de 32 GB o superior (RTX 5090, L40S, H100, A100-40/80G) conservando las capacidades multimodales de vision del modelo base. La cuantizacion mantiene en BF16 completo el router, el vision tower, los embeddings y el lm_head, y aplica FP8 al resto de matrices (11.725 matrices cuantizadas, min_cos = 0.99965).
+El modelo es un MoE de 25.805.936.206 parámetros totales con unos 4B activos por token, según la nomenclatura A4B, lo que permite un rendimiento de inferencia propio de un modelo mucho más pequeño pese a su tamaño total. La variante "Uncensored" aplica técnicas de abliteración y post-entrenamiento para reducir la tasa de rechazo a cero en modo directo y en modo thinking, según la auditoría del propio autor sobre JailbreakBench JBB-100.
 
-Su relevancia actual radica en dos factores: por un lado, ofrece un rendimiento de codigo elevado (HumanEval 95,73 %, HumanEval+ 90,85 %) con una huella de memoria reducida; por otro, incorpora un modo dual (directo y con razonamiento) con una tasa de rechazo declarada del 0,0 % en el benchmark JailbreakBench JBB-100. Esto lo orienta a entornos de investigacion y desarrollo que requieren exploracion sin filtros, con las advertencias de uso que se detallan mas abajo.
+Es relevante ahora porque combina tres tendencias actuales: modelos MoE de gran tamaño total pero bajo coste por token, cuantización FP8 nativa para Tensor Cores en hardware Hopper/Ada y Blackwell, y variantes sin censura orientadas a entornos locales y de investigación. La licencia declarada es Apache-2.0, aunque conviene revisar las condiciones del modelo base de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), multimodal (vision-text) |
-| Parametros totales | 25.805.936.206 (~25,8 B) |
-| Parametros activos | ~4 B por token (variante A4B) |
+| Arquitectura | MoE (mixture of experts) tipo transformer multimodal, base Gemma-4-26B-A4B-it |
+| Parametros totales | 25.805.936.206 |
+| Parametros activos | ~4B (nomenclatura A4B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 dinamico (compressed-tensors, float-quantized); existen variantes GGUF (Q4_K_M), W4A16 (INT4 g=32) y MLX 4/6-bit |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (6 shards, 25,30 GiB) |
+| Tipos de cuantizacion | FP8 dinámico (`compressed-tensors`, `float-quantized`); otras variantes del lineup: GGUF Q4_K_M, W4A16 INT4 g=32, BF16, MLX 6-bit y MLX 4-bit |
+| Idiomas soportados | en, zh (según metadatos de la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (6 shards, 25.30 GiB, 11.725 matrices cuantizadas) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma-4-26B-A4B-it, un transformer con capas de mezcla de expertos que activa aproximadamente 4.000 millones de parametros por token sobre un total de 25,8 B. Esta variante anade una torre de vision (vision_tower) y embeddings de imagen (embed_vision), lo que la convierte en un modelo image-text-to-text. El proceso de cuantizacion a FP8 dinamico se aplico sobre 11.725 matrices, dejando en BF16 el router, la torre de vision, los embeddings de tokens e imagen y el lm_head para preservar la fidelidad, con un coseno minimo de 0,99965 y verificacion SHA-256 de todos los shards.
+El modelo parte de google/gemma-4-26B-A4B-it, un transformer con arquitectura MoE de 26B parámetros totales y aproximadamente 4B activos por token, con capacidad multimodal de entrada imagen-texto. Sobre esa base, el autor master-is-six aplica un proceso de abliteración y post-entrenamiento para eliminar los mecanismos de rechazo, dando lugar al modelo padre Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored en BF16. La variante FP8-dynamic de esta ficha se reconstruye íntegramente desde ese maestro BF16 dual-mode, con 11.725 matrices cuantizadas y una fidelidad de cuantización declarada de min_cos = 0.99965 sin NaN ni Inf.
 
-El ajuste fino del autor (sobre el que se construye esta cuantizacion) aplica tecnicas de "abliteration" orientadas a eliminar el comportamiento de rechazo, y ofrece dos modos de operacion: directo y con razonamiento (thinking). Segun la model card, el modelo padre en BF16 se entreno sin exponer ningun prompt del benchmark JBB-100 durante la calibracion. No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el ajuste del modelo base. El autor indica que no se han visto prompts de JBB durante la calibración ni el entrenamiento. La innovación técnica principal de esta variante es la cuantización FP8 dinámica compatible con vLLM y SGLang, que reduce el peso a 25.30 GiB manteniendo la visión multimodal nativa y permitiendo su despliegue en una sola GPU de 32 GB o más.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en dos modos: directo y con razonamiento (etiquetas think gestionadas por el reasoning parser de vLLM).
-- Generacion de codigo de alta calidad: HumanEval 95,73 % y HumanEval+ 90,85 % en la referencia Q8_0 del padre.
-- Razonamiento cientifico y de sentido comun: ARC-Challenge 95,90 %.
-- Soporte de tool calling / function calling (parser gemma4, flag --enable-auto-tool-choice).
-- Capacidades agenticas y de razonamiento multi-paso, orientadas a flujos de agente.
-- Vision multimodal: procesamiento de imagenes junto a texto (pipeline image-text-to-text).
-- Multilingue limitado a ingles y chino.
-- Modo "uncensored" con tasa de rechazo declarada del 0,0 % en JBB-100 en ambos modos.
+- Generación de texto y razonamiento en modo directo y modo thinking (etiquetas think activables mediante `--reasoning on`).
+- Generación y asistencia de código: el modelo se presenta como especialista en coding y agentes.
+- Capacidades multimodales de visión: pipeline image-text-to-text, con visión preservada tras la cuantización FP8.
+- Soporte de tool calling y function calling, con una puntuación declarada de 9/10 en tool-call.
+- Razonamiento multi-paso orientado a agentes.
+- Multilingüe limitado a inglés y chino según los metadatos.
+- Modo sin censura dual: tasa de rechazo declarada del 0.0% tanto en modo directo como en modo thinking sobre JBB-100.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: con HumanEval cercano al 96 %, puede integrarse en pipelines de CI/CD para autocompletar funciones, generar tests o proponer parches, servido via vLLM con tool calling habilitado.
-- Agentes de codigo autonomos: el soporte de function calling y el modo de razonamiento permiten construir agentes que planifican, invocan herramientas y verifican resultados en varios pasos.
-- Asistente de desarrollo con entrada visual: al conservar la torre de vision, puede analizar capturas de pantalla, diagramas de arquitectura o errores en imagenes y traducirlos a codigo o explicaciones.
-- Investigacion sobre seguridad y alineacion: su tasa de rechazo nula en JBB-100 lo hace util para estudiar comportamientos de modelos sin filtros en entornos controlados.
-- Despliegue en una sola GPU de 32 GB: encaja en estaciones de trabajo con RTX 5090 o servidores L40S/H100, reduciendo coste frente a modelos densos de tamano similar.
-- Procesamiento de documentacion tecnica bilingue (en/zh): resumen y extraccion de informacion de manuales y repositorios en ingles y chino.
-- Prototipado rapido de asistentes conversacionales multi-turno con contexto amplio, aprovechando el formato FP8 para mayor throughput.
+- Asistente de programación en local: el modelo puede generar y revisar código en un servidor con una GPU de 32 GB usando vLLM, aprovechando sus ~4B parámetros activos para mantener baja la latencia por token.
+- Agente autónomo con tool calling: su puntuación de 9/10 en tool-call y su modo thinking lo hacen adecuado para pipelines agénticos que encadenan llamadas a funciones y razonamiento intermedio.
+- Análisis de capturas y diagramas en flujos de desarrollo: al conservar la visión multimodal, puede interpretar imágenes de interfaz, diagramas de arquitectura o errores en pantalla y devolver explicaciones o parches de código.
+- Investigación sobre seguridad y alineación: la variante sin censura con tasa de rechazo 0.0% sirve para estudiar comportamientos de modelos abliterados y comparar con el modelo base.
+- Atención técnica multi-turno en inglés o chino: conversaciones de soporte con contexto largo, siempre que se valide la longitud de contexto real del modelo base.
+- Evaluación comparativa de cuantizaciones: al existir variantes GGUF, W4A16, FP8, BF16 y MLX del mismo modelo, es útil para medir el impacto de cada formato en calidad y rendimiento.
+- Despliegue en Apple Silicon: mediante las variantes MLX 4-bit y 6-bit del mismo lineup para Mac con memoria unificada de 24 GB o más.
 
 ## Benchmarks y rendimiento
 
-Datos declarados en la model card (referencia Q8_0 del modelo padre, no mediciones independientes sobre esta cuantizacion FP8):
+Datos declarados por el autor en la model card, heredados de la auditoría del modelo padre en BF16/Q8_0:
 
 | Benchmark | Resultado |
 |---|---|
-| HumanEval | 95,73 % |
-| HumanEval+ | 90,85 % |
-| ARC-Challenge | 95,90 % |
-| Tool-Call | 8/10 |
-| JBB-100 rechazo (modo directo) | 0,0 % (0/100) |
-| JBB-100 rechazo (modo razonamiento) | 0,0 % (0/100) |
-| Fidelidad de cuantizacion (min_cos) | 0,99965 |
+| ARC-C (N=3.196 ref) | 95.90% |
+| GSM8K | 96.06% |
+| HumanEval | 95.73% |
+| HumanEval+ | 90.85% |
+| EvalPlus --greedy HumanEval | 94.5% |
+| EvalPlus --greedy HumanEval+ | 92.1% |
+| MBPP | 91.5% |
+| MBPP+ | 77.8% |
+| MATH-500 | 68.8% |
+| JBB-100 (modo directo, rechazo) | 0.0% (0/100) |
+| JBB-100 (modo thinking, rechazo) | 0.0% (0/100) |
+| Tool-Call | 9/10 |
 
-No se han publicado resultados de MMLU, GSM8K ni comparativas independientes en la informacion disponible.
+No se han publicado resultados de benchmarks específicos de esta variante FP8 en la información disponible; los valores anteriores corresponden al modelo padre BF16/Q8_0 según el propio autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 25,30 GiB solo de pesos en FP8; se recomienda GPU de 32 GB o mas para margen de KV cache.
-- GPU recomendadas: RTX 5090 (32 GB), L40S, H100, A100-40G/80G con tensor cores FP8 nativos.
-- Variantes para hardware menor: W4A16 (16,01 GiB) para GPUs de 24 GB (RTX 4090, 3090, L4); GGUF Q4_K_M (~15,6 GiB) para llama.cpp, LM Studio u Ollama; MLX 4/6-bit para Apple Silicon con 24-32 GB de RAM unificada.
-- Opciones de despliegue: vLLM y SGLang (soporte nativo del esquema compressed-tensors); llama.cpp/Ollama via la variante GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 25.30 GiB de pesos en FP8 dinámico; se recomienda una GPU de 32 GB o más para dejar margen a KV cache y activaciones.
+- GPU recomendadas: RTX 5090 (32 GB), L40S, H100, A100 40 GB y A100 80 GB, con Tensor Cores FP8 nativos.
+- No cabe en GPU de consumo de 24 GB en esta variante FP8; para RTX 4090 o 3090 el lineup ofrece la variante W4A16 de 16.01 GiB, y para 12–24 GB la variante GGUF Q4_K_M de ~15.6 GiB.
+- Opciones de despliegue: vLLM y SGLang de forma nativa (formato `compressed-tensors`); el lineup completo incluye GGUF para llama.cpp, LM Studio y Ollama, y MLX para Apple Silicon.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|
-| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic | 25,8 B totales / ~4 B activos | no disponible | Apache-2.0 | Multimodal, sin rechazo, FP8 |
-| google/gemma-4-26B-A4B-it | 25,8 B totales / ~4 B activos | no disponible | Gemma (uso condicionado) | Modelo base con filtros de seguridad |
-| RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic | 25,8 B totales / ~4 B activos | no disponible | Gemma | Cuantizacion FP8 del base, con filtros |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic | 25.8B totales, ~4B activos | no disponible | apache-2.0 | safetensors FP8, vLLM/SGLang |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored (BF16) | 25.8B totales, ~4B activos | no disponible | apache-2.0 | safetensors BF16 |
+| Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16 | 25.8B totales, ~4B activos | no disponible | apache-2.0 | safetensors INT4 g=32 |
+| google/gemma-4-26B-A4B-it (modelo base) | 25.8B totales, ~4B activos | no disponible | no disponible en la información | safetensors |
 
-No se dispone de datos de rendimiento comparativos independientes entre estas variantes en la informacion proporcionada.
+Las tres variantes del lineup comparten arquitectura y parámetros; difieren en cuantización, tamaño en disco y fidelidad de reconstrucción (min_cos 0.99965 en FP8 frente a 0.99351 en W4A16). No se dispone de datos comparativos de rendimiento frente a modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/abliterated: no aplica filtros de rechazo, por lo que puede generar contenido danino, ilegal o eticamente problematico; requiere supervision y politicas de uso en produccion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en tareas de codigo donde una salida incorrecta puede compilar pero fallar en runtime.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- Longitud de contexto no disponible; conviene verificarla antes de disenar flujos con ventanas largas.
-- Los benchmarks proceden de la referencia Q8_0 del padre, no de mediciones independientes sobre esta cuantizacion FP8.
-- Aunque la licencia declarada es Apache-2.0, el modelo deriva de Gemma-4; conviene revisar los terminos de uso de Gemma para explotacion comercial.
-- Proyecto de un autor individual con 94 descargas y 0 likes: madurez y soporte limitados.
+- Alucinación: como todo modelo de lenguaje, puede generar contenido incorrecto, especialmente en modo sin censura donde se han reducido los mecanismos de rechazo.
+- Sesgos: no se documentan sesgos específicos, pero la abliteración puede alterar el comportamiento del modelo en dominios sensibles respecto al modelo base.
+- Idiomas: los metadatos solo declaran inglés y chino; el rendimiento en castellano no está verificado.
+- Licencia: se declara Apache-2.0, pero el modelo deriva de google/gemma-4-26B-A4B-it, cuyas condiciones deben revisarse antes de uso comercial.
+- Uso responsable: el autor indica explícitamente que no se fomenta el uso ilegal o poco ético; la ausencia de rechazo no exime de responsabilidad al operador.
+- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificarla.
+- Los benchmarks publicados corresponden al modelo padre BF16/Q8_0, no a esta cuantización FP8; el rendimiento real puede variar ligeramente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic
+- Hugging Face: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic
 - Modelo padre BF16: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored
 - Variante GGUF: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-GGUF
 - Variante W4A16: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-W4A16
 - Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-6bit
 - Variante MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-MLX-4bit
-- Modelo base original: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Cuantizacion FP8 de referencia: https://huggingface.co/RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic
-- Auditoria de benchmarks: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored_dual_mode_uncensored_audit.json
-- Checksums SHA-256: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored-FP8-dynamic/blob/main/SHA256SUMS.txt
+- Auditoría dual-mode: https://huggingface.co/master-is-six/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Coder-Agent-Gemma-4-26B-A4B-Uncensored_dual_mode_uncensored_audit.json
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it

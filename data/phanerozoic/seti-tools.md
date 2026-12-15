@@ -2,103 +2,95 @@
 
 ## Resumen
 
-`phanerozoic/seti-tools` es un repositorio de software publicado en Hugging Face por el usuario `phanerozoic`, no un modelo de aprendizaje automatico. Contiene el codigo, los articulos y una base de datos de cobertura para realizar busquedas de tecnofirmas (technosignatures) sobre archivos astronomicos publicos: que ha buscado cada ejecucion y que ha encontrado. El punto de entrada es `seti.py`, invocado como `python -I seti.py <family> <approach> <mode>`, y el paquete `setitools/` agrupa clientes de archivo, marcos de referencia en reposo, busquedas espectrales y de radio, series temporales, el almacen de cobertura y, en `searches/`, doce modulos de familia.
+`phanerozoic/seti-tools` no es un modelo de lenguaje, sino un repositorio de software científico publicado en Hugging Face. Contiene el código, los artículos y la base de datos de cobertura de una colección de búsquedas de tecnomarcas (technosignatures) y biomarcas (biosignatures) sobre archivos astronómicos públicos. El paquete se distribuye como `setitools`, con una interfaz de línea de comandos (`seti.py`) y trece módulos de familia que implementan enfoques concretos de búsqueda.
 
-El proyecto resuelve un problema de trazabilidad y reproducibilidad en la busqueda de tecnofirmas: cada ejecucion se registra en `coverage.db` (SQLite, una fila por ejecucion y una por objetivo buscado) y cada enfoque tiene una linea de resultado en `RESULTS.md`. Se apoya en un conjunto amplio de archivos de terceros (Gaia, Hipparcos, SIMBAD, VizieR, MAST con TESS, Kepler, HST, IUE y GALEX, IRSA con WISE y NEOWISE, Breakthrough Listen, ESO, XMM-Newton, Chandra, SDSS-IV APOGEE, DESI, GALAH, LAMOST, Fermi-LAT, IceCube, SPT-3G, RACS, VLASS, LoTSS, ALMA y Splatalogue, entre otros), lo que lo convierte en una capa de orquestacion y registro sobre infraestructura ya existente.
+El problema que aborda es la reproducibilidad y la trazabilidad en la búsqueda de señales de origen tecnológico o biológico en datos astronómicos abiertos: cada ejecución queda registrada en una base SQLite (`coverage.db`) con el archivo consultado, la versión, la selección de objetivos, los umbrales, el nulo estadístico, la sensibilidad y el resultado tras el vetado. El repositorio ocupa 1,3 GB e incluye un registro (`LEDGER.md`) y una tabla de resultados (`RESULTS.md`) generada a partir de la base de datos.
 
-El repositorio ocupa 1,1 GB (principalmente por los articulos incluidos en `papers/`), requiere Python 3.11 o superior y declara `torch` solo para las rutas que usan GPU. En el momento de la consulta acumula 0 descargas y 0 likes, y la fecha de creacion registrada es el 16 de octubre de 2026. No se dispone de informacion sobre parametros, contexto ni cuantizacion porque no es un modelo entrenado.
+Es relevante porque propone un flujo de trabajo auditable para un campo donde los falsos positivos y la duplicación de análisis publicados son habituales: exige búsqueda bibliográfica previa, declarar la muestra antes de descargar datos y registrar cada detección descartada con un código de vetado. No se trata de un modelo entrenado con pesos, por lo que no aplican parámetros, contexto ni cuantización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplica: no es una red neuronal, es un paquete de software en Python para busquedas de tecnofirmas |
-| Parametros totales | no aplica |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible |
-| Licencia | MIT para los archivos de codigo (`.py` y `.jl`); CC BY 4.0 para el resto, incluidos articulos, documentacion y almacen de cobertura. Ambas en `LICENSE` |
-| Formato de pesos | no aplica; el repositorio contiene codigo Python, documentacion, recetas, articulos y una base SQLite (`coverage.db`) |
-| Version de Python | 3.11 o superior |
-| Dependencias | `requirements.txt`; `torch` unicamente para las rutas de GPU |
-| Tamano del repositorio | 1,1 GB |
-| Punto de entrada | `python -I seti.py <family> <approach> <mode>` |
-| Configuracion | variables de entorno `SETI_DATA`, `SETI_CACHE`, `SETI_RESULTS`, `SETI_COVERAGE`, o un archivo de configuracion fuera del repositorio (claves en `local_config.example.json`) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-10-16 |
-| Ultima actualizacion | 2026-10-17 |
+| Arquitectura | no disponible (no es un modelo neuronal; es un paquete de software científico en Python) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (la documentación está en inglés) |
+| Licencia | MIT y CC-BY-4.0 (`mit-and-cc-by-4.0`, con fichero `LICENSE`) |
+| Formato de pesos | no disponible (código Python, SQLite y artículos; no hay pesos) |
+
+Datos adicionales del repositorio: identificador `phanerozoic/seti-tools`, autor `phanerozoic`, tamaño 1,3 GB, 0 descargas y 0 likes en el momento de la consulta, creado el 2026-10-16 y actualizado el 2026-10-29. Etiquetas: `seti`, `technosignatures`, `biosignatures`, `astronomy`, `region:us`. Requiere Python 3.11 o superior y un `requirements.txt` en el que `torch` solo es necesario para las rutas de GPU.
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni proceso de entrenamiento que describir: el repositorio es una herramienta de analisis cientifico. Su estructura interna se organiza en `setitools/`, que contiene clientes de archivo, utilidades de marco de referencia en reposo (rest frames), busquedas espectrales y de radio, analisis de series temporales y el almacen de cobertura, mas un subdirectorio `searches/` con doce modulos de familia. Cada enfoque documenta en su docstring los datos que consume, la regla de deteccion que aplica y los modos disponibles, lo que actua como especificacion tecnica en lugar de una ficha de modelo.
+No hay arquitectura de red neuronal ni proceso de entrenamiento. El repositorio se organiza en torno a un paquete `setitools` con tres módulos nucleares y trece módulos de familia:
 
-La innovacion destacable no es algoritsmica sino de metodo: la persistencia sistematica de la cobertura. `coverage.db` almacena una fila por ejecucion y una por objetivo buscado, y el comando `python -m setitools.coverage card <target>` lista todas las ejecuciones que han cubierto un objetivo concreto, mientras que `table` regenera `RESULTS.md`. Esto permite responder a la pregunta de que region del cielo o que catalogo ya ha sido explorado con que enfoque y con que resultado, algo poco habitual en busquedas de tecnofirmas dispersas. El repositorio incluye ademas `docs/` y `recipes/` (metodos, vetting, archivos y una receta por familia), `papers/` con los articulos y sus fuentes, y un `selftest.py` para verificar la instalacion del paquete.
+- `core.py`: configuración, acceso a red, clientes de archivo, curvas de luz, el almacén de cobertura y sus códigos de vetado.
+- `science.py`: marcos de reposo, búsquedas espectrales y de radio, tendencias y fotometría.
+- `catalogues.py`: lectores de catálogos compartidos entre enfoques, épocas de posiciones y el nulo de posición desplazada.
+- Trece módulos de familia, cada uno con un docstring por enfoque que describe sus datos, su regla de detección y sus modos.
+
+La interfaz es `python -I seti.py <family> <approach> <mode>`, con modos que van desde `fetch` hasta `record`, más los comandos `store card`, `store table`, `store verify` y `selftest`. La configuración se toma de las variables de entorno `SETI_DATA`, `SETI_WORK`, `SETI_CACHE`, `SETI_RESULTS` y `SETI_COVERAGE`, o de un fichero JSON externo al repositorio (`SETITOOLS_CONFIG`, o `setitools/config.json` en `%APPDATA%` o `~/.config`), con claves como `max_procs` y `max_connections` para limitar procesos y conexiones concurrentes.
+
+El diseño metodológico es la parte más destacable: un enfoque nuevo exige una búsqueda bibliográfica sobre su conjunto de datos y su firma; si repite trabajo ya publicado sobre los mismos datos, se descarta; en caso contrario se anota en `LEDGER.md` antes de descargar nada. Los objetivos deben ser una porción declarada (un límite de distancia, una clase estelar, una condición geométrica), nunca un archivo completo. Las descargas van a `core.DATA`, los fragmentos de Breakthrough Listen a `core.CACHE` y las curvas de luz de TESS y Kepler al espejo de AWS de STScI. El trabajo en GPU se ejecuta mediante `torch` con CUDA, y las búsquedas en streaming reparten la lista de objetivos con `--list` y fusionan las partes en el modo `report`.
 
 ## Capacidades
 
-- Orquestacion de busquedas de tecnofirmas sobre archivos astronomicos publicos mediante una interfaz de linea de comandos con familias, enfoques y modos.
-- Doce modulos de familia en `searches/`, cada uno con su propia documentacion de datos, regla de deteccion y modos.
-- Busquedas espectrales y de radio, con soporte de marcos de referencia en reposo.
-- Analisis de series temporales (curvas de luz y datos variables en el tiempo).
-- Almacen de cobertura consultable: registro por ejecucion y por objetivo, con regeneracion automatica de `RESULTS.md`.
-- Clientes de archivo para un conjunto amplio de servicios astronomicos (Gaia, Hipparcos, SIMBAD, VizieR, XMatch, MAST, IRSA, ESO, ALMA y Splatalogue, entre otros citados en los agradecimientos).
-- Rutas de ejecucion con GPU opcionales mediante `torch`.
-- Verificacion de integridad del paquete con `selftest.py` y listado de enfoques por familia con `python -I seti.py <family>`.
-- Material reproducible incluido: articulos, metodos de vetting y una receta por familia.
-- Soporte de configuracion desacoplada del repositorio, apta para entornos de ejecucion automatizados.
+- Búsqueda de líneas espectrales estrechas mediante división del espectro por un modelo que no puede sostener una línea sin resolver (la descripción del método queda truncada en la documentación disponible).
+- Búsqueda de señales en radio sobre datos de Breakthrough Listen, con gestión de fragmentos en caché.
+- Análisis de series temporales y fotometría sobre curvas de luz de TESS y Kepler obtenidas del espejo de AWS de STScI.
+- Acceso a catálogos astronómicos mediante HTTP y TAP, con lectores compartidos en `catalogues.py`, gestión de épocas de posiciones y un nulo de posición desplazada.
+- Registro de cobertura por ejecución y por objetivo en SQLite, con identificadores prefijados (`gaia_dr3:`, `hip:`, `kic:`, `koi:`, `tic:`, `apogee:`, `mpc:`, ficheros y canales de Breakthrough Listen, y otros como `galah:` y `vlotss:`), facetas con `#` para objetivos analizados de varias formas y códigos de vetado obligatorios para toda detección descartada.
+- Autocomprobación (`selftest`) que valida el paquete y ejecuta de extremo a extremo los detectores de fibra de cielo, destello de Kepler y corrientes de meteoros sobre datos sintéticos con señales inyectadas, negativos duros y ruido puro.
+- Generación y verificación de tablas de resultados (`store table` regenera `RESULTS.md`; `store verify` contrasta el almacén con el registro y con los códigos de vetado).
+- Exposición de umbrales como opciones de línea de comandos (`--name value`) a partir de las palabras clave de la función principal de cada enfoque, para repetir un test sobre otro corte de catálogo sin tocar el código.
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Busqueda de tecnofirmas en espectros de archivo: se invoca el modulo de familia correspondiente en modo espectral y el resultado queda registrado en `coverage.db`, de modo que un grupo de investigacion puede reanudar la busqueda sin repetir objetivos ya cubiertos.
-- Barrido de catalogos de radio: uso de los modulos de radio sobre relevamientos como VLASS, RACS o LoTSS para buscar emisiones de banda estrecha o firmas anomalas, con el registro de cobertura como control de progreso.
-- Analisis de series temporales de misiones espaciales: procesamiento de curvas de luz de TESS o Kepler buscando estructuras temporales compatibles con hipotesis de tecnofirmas, aprovechando el modulo de series temporales.
-- Auditoria y reproducibilidad de campanas de busqueda: `coverage.db` y `RESULTS.md` permiten reconstruir que se ejecuto, cuando y sobre que objetivos, algo exigido en publicaciones revisadas por pares y en la replicacion de resultados.
-- Vetting de candidatos: las guias de `docs/` y las recetas de `recipes/` sirven para descartar falsos positivos (interferencia, artefactos instrumentales, objetos naturales) antes de elevar un candidato a seguimiento.
-- Cruce con catalogos de referencia para descartar explicaciones naturales: el acceso a SIMBAD, VizieR, el catalogo de pulsares ATNF, la base de datos de estrellas dobles de Washington o el JPL Small-Body Database permite contrastar cualquier deteccion con objetos conocidos.
-- Estudio de objetos evanescentes (vanishing objects) y asteroides: la integracion con el archivo SVO y con el JPL SBDB cubre lineas de investigacion distintas de la busqueda clasica de radio.
-- Ejecucion automatizada en servidores de calculo: la configuracion por variables de entorno o por archivo externo al repositorio facilita despliegues en colas de trabajo o contenedores sin modificar el codigo.
-- Docencia y formacion: la inclusion de articulos, metodos y recetas permite usar el repositorio como material practico en cursos de astrofisica computacional o de radioastronomia.
-- Reutilizacion de componentes: los clientes de archivo y las utilidades de marcos de referencia en reposo son aprovechables por otros proyectos que no realicen busquedas de tecnofirmas.
+- Reproducción de búsquedas publicadas de tecnomarcas: el repositorio incluye en `papers/` los artículos, sus fuentes y los datos que respaldan sus cifras, de modo que un investigador puede reejecutar un enfoque concreto con `python -I seti.py <family> <approach> <mode>` y comparar el resultado con el publicado.
+- Auditoría de cobertura antes de lanzar una búsqueda nueva: `core.covered(target, approach)` responde antes de descargar datos y `store card <target>` lista todas las ejecuciones que cubrieron un objetivo, lo que evita repetir análisis y duplicar consumo de archivo.
+- Búsqueda de líneas espectrales estrechas en espectros de alta resolución: el método de división por un modelo incapaz de sostener una línea sin resolver permite aislar excesos compatibles con emisión artificial en objetivos seleccionados por distancia o clase estelar.
+- Análisis de señales de radio en datos de Breakthrough Listen: los fragmentos se almacenan en caché y las búsquedas en streaming reparten la lista de objetivos entre procesos para ajustarse a los límites de `max_procs` y `max_connections`.
+- Búsqueda de destellos y tránsitos anómalos en curvas de luz de TESS y Kepler: el acceso al espejo de AWS de STScI y los detectores validados en `selftest` (destello de Kepler, fibra de cielo, corrientes de meteoros) permiten ejecutar pruebas de inyección sobre datos sintéticos antes de aplicar el detector a datos reales.
+- Gestión de falsos positivos en un flujo de producción científica: toda detección descartada debe llevar un código de vetado de `setitools/core.py` y una nota; el sistema rechaza explicaciones sin código y también identificadores que representan valores ausentes (`gaia_dr3:-1`, `star:--`), lo que mantiene la base de datos limpia.
+- Verificación de integridad de resultados antes de publicar: `store verify` comprueba la coherencia entre `coverage.db`, `LEDGER.md` y los códigos de vetado, y `store table` regenera `RESULTS.md` a partir de ambos, de modo que las cifras del artículo y las del registro no pueden divergir sin detectarse.
+- Reutilización de infraestructura astronómica en otros proyectos: los clientes de archivo, el acceso HTTP y TAP, los marcos de referencia, los tests espectrales, de radio y de series temporales, la fotometría y los lectores de catálogos están separados en el paquete `setitools` y son importables de forma independiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de precision, recall ni comparativas cuantitativas de deteccion en la informacion proporcionada, y no procede aplicar metricas de modelos de lenguaje (MMLU, HumanEval, GSM8K u otras) a una herramienta de analisis astronomico.
+No se han publicado resultados de benchmarks en la información disponible. Al no ser un modelo de lenguaje, no aplican métricas como MMLU, HumanEval o GSM8K. La única validación descrita es `python -I seti.py selftest`, que comprueba el paquete y ejecuta los detectores de fibra de cielo, destello de Kepler y corrientes de meteoros sobre datos sintéticos con señales inyectadas, negativos duros y ruido puro; no se proporcionan cifras de sensibilidad, precisión ni exhaustividad de esas pruebas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. No hay un modelo con pesos que cargar; el consumo depende enteramente de los datos astronomicos procesados y de las rutas de codigo que se activen.
-- GPU recomendadas: no disponible. El repositorio declara `torch` solo para las rutas de GPU, sin especificar modelos de tarjeta ni minimos.
-- Ejecucion en CPU: viable para las rutas que no usan `torch`; el requisito declarado es Python 3.11 o superior con `requirements.txt` instalado.
-- Idoneidad en GPU de consumo: no disponible; no se documenta que rutas concretas se benefician de GPU ni con que ganancia.
-- Opciones de despliegue: ejecucion directa como script de linea de comandos en un entorno Python; no se menciona soporte de servidores de inferencia tipo vLLM, TGI, Ollama o llama.cpp, que no aplican a este tipo de herramienta.
-- Almacenamiento: el repositorio ocupa 1,1 GB; a esto hay que anadir el espacio de `SETI_DATA`, `SETI_CACHE` y `SETI_RESULTS`, cuyo volumen no esta especificado.
-- Latencia y throughput: no disponible. Dependen del archivo consultado, del enfoque y del modo.
+- VRAM: no aplica para la mayor parte del código; `torch` con CUDA solo se usa en las rutas de GPU, y no se especifica qué enfoques las requieren ni cuánta memoria consumen.
+- GPU recomendadas: no disponibles. La documentación solo indica que el trabajo en GPU se ejecuta mediante `torch` con CUDA.
+- GPU de consumo: no se documenta compatibilidad con tarjetas concretas como RTX 4090; la mayoría de las búsquedas son de CPU y de red.
+- Almacenamiento: el repositorio ocupa 1,3 GB, pero los datos de trabajo se descargan aparte en `SETI_DATA` (descargas masivas), `SETI_WORK` (ficheros temporales), `SETI_CACHE` (índices y fragmentos de Breakthrough Listen) y `SETI_RESULTS` (salidas de cada búsqueda), por lo que el espacio necesario depende del conjunto de datos elegido y no se cuantifica.
+- Red: el acceso a archivos astronómicos, al espejo de AWS de STScI y a servicios TAP es obligatorio; el número de conexiones simultáneas se limita con `max_connections` (valor de ejemplo en la configuración: 32) y el de procesos con `max_procs` (ejemplo: 8).
+- Despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI. La ejecución es mediante Python 3.11 o superior con `requirements.txt` y el punto de entrada `python -I seti.py`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparativas con otras herramientas o proyectos del mismo ambito, ni datos de rendimiento que permitan establecer una comparacion cuantitativa. El repositorio no es un modelo de lenguaje, por lo que la comparacion con modelos de pesos no seria pertinente. Las busquedas web realizadas no devolvieron resultados relacionados con este repositorio: los enlaces obtenidos corresponden al eon geologico Fanerozoico (Wikipedia, Britannica, ScienceDirect, LibreTexts, Wikipedia en frances) y no guardan relacion con la herramienta, mas alla de la coincidencia de nombre con el usuario que la publica.
+No disponible. No se han proporcionado modelos comparables en la información de la búsqueda, y el repositorio no es un modelo de lenguaje sino un paquete de herramientas de búsqueda astronómica, por lo que una comparativa con modelos de parámetros y contexto no sería pertinente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona, no admite prompts ni dispone de capacidades de tool calling o de agentes. Cualquier evaluacion debe hacerse como software cientifico.
-- Validacion comunitaria nula: 0 descargas y 0 likes en el momento de la consulta, sin senales de uso o revision por terceros.
-- Fechas incoherentes: la creacion se registra el 16 de octubre de 2026 y la ultima actualizacion el 17 de octubre de 2026, posteriores a la fecha habitual de consulta; conviene verificar la vigencia real del repositorio antes de depender de el.
-- Dependencia de servicios externos: la mayoria de las funciones requieren acceso a archivos astronomicos de terceros (MAST, IRSA, CDS, ESO, NRAO y otros). Caidas, cambios de API o modificaciones de politica de acceso afectan directamente a la herramienta.
-- Riesgo de falsos positivos: en busquedas de tecnofirmas los artefactos instrumentales, la interferencia por radiofrecuencia y los objetos naturales mal caracterizados son causas frecuentes de candidatos espurios; el propio repositorio incluye material de vetting, lo que sugiere que el filtrado es un paso necesario y no automatico.
-- Licencia dual que exige atencion: el codigo es MIT, pero los articulos, la documentacion y el almacen de cobertura estan bajo CC BY 4.0. Un uso comercial o una redistribucion deben respetar ambas condiciones y la atribucion correspondiente.
-- Idiomas soportados: no disponible. La documentacion visible esta en ingles.
-- Ausencia de benchmarks: no hay datos publicados de sensibilidad, tasa de falsos positivos ni comparacion con otras implementaciones, por lo que no es posible estimar su rendimiento relativo.
-- Requisitos de configuracion: necesita definir variables de entorno o un archivo de configuracion externo; una instalacion sin esa configuracion no funcionara correctamente.
-- Sesgos: no aplica el concepto de sesgo estadistico de un modelo entrenado; si existe un sesgo de seleccion propio de los catalogos astronomicos utilizados, que solo cubren las regiones, epocas y rangos de sensibilidad observados.
+- No es un modelo de lenguaje: no genera texto, no razona, no escribe código y no admite tool calling ni uso como agente. Cualquier expectativa en ese sentido es un error de categoría.
+- La documentación disponible está truncada en la sección de métodos (la descripción de líneas estrechas queda cortada), por lo que no se puede verificar el detalle de todos los enfoques.
+- No se especifican los idiomas soportados por la documentación ni por la interfaz; los textos están en inglés.
+- La licencia es compuesta (`mit-and-cc-by-4.0`, con `license: other` en los metadatos). Antes de uso comercial hay que revisar el fichero `LICENSE` para determinar qué parte del repositorio queda bajo MIT y qué parte bajo CC-BY-4.0, ya que los artículos y los datos asociados suelen tener condiciones distintas al código.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en octubre de 2026, por lo que no hay evidencia de uso externo ni de revisión por terceros.
+- El flujo de trabajo impone restricciones fuertes: toda detección descartada necesita un código de vetado y una nota, y se rechazan identificadores que representan valores ausentes. Esto es una garantía de calidad, pero también un coste de integración para quien quiera reutilizar el almacén.
+- Los umbrales, la sensibilidad y el nulo estadístico se registran por ejecución, pero no se publican valores de referencia ni curvas de sensibilidad en la información disponible, de modo que la comparabilidad entre ejecuciones depende de que el usuario consulte `RESULTS.md` y `LEDGER.md`.
+- El consumo de red y de disco es significativo: las descargas masivas y los fragmentos de Breakthrough Listen se almacenan en directorios configurables, y no se documentan tamaños típicos ni estrategias de limpieza.
+- No hay información sobre sesgos, alucinación ni limitaciones de contexto, porque no aplican a un paquete de software; el riesgo equivalente es el de falsos positivos astronómicos, que el sistema mitiga con el vetado codificado pero no elimina.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/phanerozoic/seti-tools
-- Archivo de licencia: `LICENSE` dentro del repositorio (MIT y CC BY 4.0)
-- Ejemplo de configuracion: `local_config.example.json` dentro del repositorio
-- Documentacion y metodos: directorios `docs/` y `recipes/` dentro del repositorio
-- Articulos y fuentes: directorio `papers/` dentro del repositorio
-- Resultados por enfoque: archivo `RESULTS.md` dentro del repositorio
-- Paper, blog o demo adicionales: no disponible
-- Resultados de busqueda web: sin enlaces relevantes; los devueltos corresponden al eon geologico Fanerozoico y no estan relacionados con el repositorio
+- Fichero de licencia: https://huggingface.co/phanerozoic/seti-tools/blob/main/LICENSE
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información de la búsqueda.

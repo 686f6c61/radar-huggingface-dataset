@@ -2,70 +2,85 @@
 
 ## Resumen
 
-El modelo `penclaw-GLM-5.3-abliterated` es una variante del modelo de lenguaje GLM-5.3, publicada por el usuario `audnai` en Hugging Face. La designación "abliterated" indica que se trata de una versión modificada para eliminar las restricciones de seguridad y alineación del modelo original, orientada a usos como ciberseguridad ofensiva, red teaming y pruebas de penetración. El repositorio asociado `penclaw` se describe como un asistente personal "abliterated" que funciona en cualquier sistema operativo y sin objeciones a las peticiones del usuario.
+`audnai/penclaw-GLM-5.3-abliterated` es un modelo de lenguaje de gran escala publicado por el usuario audnai en Hugging Face, derivado de GLM-5.3 y sometido a un proceso de "abliteration" (eliminación selectiva de direcciones de activación asociadas a rechazos) para producir una variante sin censura. El modelo se distribuye en formato `safetensors` bajo la librería `transformers` y emplea la arquitectura `glm_moe_dsa`, un transformer de mezcla de expertos (MoE) con atención dispersa (DSA, *DeepSeek Sparse Attention* o similar según la nomenclatura del tag).
 
-A pesar de que el modelo lleva el nombre de GLM-5.3, la ficha de Hugging Face no proporciona información técnica detallada: no se especifican parámetros, arquitectura, licencia ni idiomas. Los metadatos muestran cero descargas y una única interacción, lo que sugiere que es un lanzamiento reciente o de baja difusión. La información disponible en la web apunta a que el modelo base GLM-5.3 es un desarrollo de Z.ai, con mejoras en codificación y tareas de largo alcance respecto a su predecesor, pero no se han publicado especificaciones concretas de esta variante abliterada.
+Los metadatos del Hub indican 753.329.940.480 parámetros totales (aproximadamente 753 mil millones) y un tamaño de repositorio de 3773,6 GB, lo que lo sitúa en la categoría de modelos frontera de muy gran escala. Su relevancia radica en combinar esa escala con una variante "uncensored/warlock" orientada a usos conversacionales sin las restricciones de rechazo típicas de los modelos alineados, lo que atrae a desarrolladores que necesitan evaluar comportamiento sin filtros o investigar los efectos del abliteration a gran escala.
+
+El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. La licencia figura como "other", sin que se detallen sus términos en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | glm_moe_dsa (transformer MoE con atención dispersa) |
+| Parametros totales | 753.329.940.480 (~753B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible |
+| Licencia | other (términos no detallados; acceso gated) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion tecnica sobre la arquitectura, el proceso de entrenamiento o los datos utilizados para esta variante especifica. El nombre sugiere que se parte del modelo GLM-5.3 de Z.ai, del cual se conoce (por el repositorio oficial) que emplea una arquitectura transformer con atencion por ventanas y que ha sido optimizado mediante post-entrenamiento para mejorar capacidades de codificacion y razonamiento de largo alcance. Sin embargo, no hay datos publicos sobre como se realizo el proceso de "abliteration" en este caso concreto, ni sobre el dataset empleado.
+El tag de arquitectura `glm_moe_dsa` indica un transformer de mezcla de expertos con atención dispersa, coherente con la familia GLM de Zhipu AI. En un MoE de este tipo, cada token activa solo un subconjunto de expertos, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño total. La atención dispersa (DSA) reduce el coste cuadrático de la atención al restringir qué posiciones atiende cada token, lo que suele emplearse para habilitar ventanas de contexto largas con menor huella de memoria.
+
+El modelo es un derivado "abliterated" de GLM-5.3: se ha aplicado una técnica de edición de pesos que identifica y neutraliza las direcciones de activación responsables de los comportamientos de rechazo, manteniendo el resto de capacidades. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo RLHF/DPO ni sobre la metodología exacta de abliteration empleada. Tampoco se detallan innovaciones técnicas adicionales como decodificación especulativa o modos de razonamiento.
 
 ## Capacidades
 
-- Las capacidades exactas del modelo no estan documentadas en la informacion disponible.
-- Por su denominacion, se espera que herede las capacidades del GLM-5.3 base: generacion de texto, razonamiento, codificacion, matematicas y soporte multilingue.
-- La modificacion "abliterated" implica la eliminacion de filtros de seguridad, por lo que el modelo podria generar contenido que el modelo original rechazaria, incluyendo instrucciones para actividades ofensivas.
-- No se confirma soporte de tool calling, agentes o modos especiales de pensamiento.
+- Generación de texto conversacional multi-turno, según el tag `conversational`.
+- Razonamiento y resolución de tareas complejas, heredados de la base GLM-5.3 (no verificable con datos concretos en la información disponible).
+- Generación de código y matemáticas: capacidad esperable en un modelo de esta familia y escala, aunque no se documenta explícitamente.
+- Comportamiento sin censura: la variante abliterated está diseñada para reducir rechazos ante peticiones que un modelo alineado declinaría.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles (los idiomas no están listados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Red teaming y pruebas de penetracion: el modelo puede generar vectores de ataque, exploits o tecnicas de evasion para evaluar la seguridad de sistemas propios.
-- Investigacion en ciberseguridad: analisis de vulnerabilidades y generacion de PoC (proof of concept) en entornos controlados.
-- Simulacion de adversarios: generacion de contenido malicioso para entrenar sistemas de deteccion y respuesta.
-- Evaluacion de politicas de seguridad: comprobacion de la robustez de sistemas de moderacion y filtrado de contenido.
-- Sintesis de datos sinteticos para entrenamiento de modelos de defensa.
-- Investigacion academica sobre alineacion y seguridad de modelos de lenguaje.
-
-Es importante senalar que, al no existir documentacion oficial, estos casos de uso son inferencias basadas en la naturaleza del modelo y no estan confirmados por el autor.
+- Investigación sobre alineación y abliteration: comparar el comportamiento de GLM-5.3 base frente a esta variante para medir cuánto cambian las tasas de rechazo y la calidad de las respuestas tras la edición de pesos.
+- Evaluación de robustez en entornos controlados: usar el modelo como caso de estudio para diseñar filtros de seguridad externos, ya que un modelo sin rechazos internos exige salvaguardas a nivel de sistema.
+- Generación de texto creativo sin restricciones de contenido: escritura de ficción, guiones o narrativa donde los modelos alineados suelen aplicar rechazos innecesarios.
+- Red teaming y pruebas de seguridad: generar prompts adversarios y respuestas para auditar sistemas de moderación propios.
+- Investigación académica sobre MoE a gran escala: estudiar el comportamiento de un MoE de ~753B parámetros con atención dispersa en tareas de razonamiento, siempre que se disponga de la infraestructura adecuada.
+- Experimentación con cuantización de modelos frontera: evaluar técnicas de compresión sobre un MoE de gran tamaño y medir la degradación de calidad.
+- Desarrollo de asistentes conversacionales de nicho: en dominios donde el filtrado excesivo perjudica la utilidad (por ejemplo, análisis de contenido sensible en contextos legales o médicos), con las salvaguardas y la revisión legal oportunas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No se dispone de datos sobre requisitos de hardware, VRAM estimada, GPUs recomendadas o opciones de despliegue. Dado que el modelo base GLM-5.3 es de gran tamano (se estima que podria superar los 100 mil millones de parametros, aunque no se confirma), se requeriria hardware de alta gama para inferencia, como GPUs A100 o H100 con al menos 40 GB de VRAM, o el uso de cuantizacion para reducir requisitos. Sin informacion oficial, estas cifras son especulativas y deben tomarse con cautela.
+- VRAM estimada para inferencia: con ~753B parámetros totales, en precisión BF16 se requerirían aproximadamente 1,5 TB de VRAM (2 bytes por parámetro). En cuantización de 8 bits, ~753 GB; en 4 bits, ~377 GB. Estos cálculos son estimaciones basadas en el número de parámetros, no datos publicados.
+- GPU recomendadas: no es viable en una GPU consumer. Requeriría clústeres multi-GPU de clase enterprise (A100 80GB, H100 80GB, H200) en número elevado; el número exacto de tarjetas no está disponible.
+- Cabe en consumer GPU: no, en ninguna configuración realista.
+- Opciones de despliegue: no disponibles en la información proporcionada. Por arquitectura (`glm_moe_dsa`, `transformers`), cabría esperar soporte vía `transformers` y potencialmente vLLM/TGI si la arquitectura está integrada, pero no se confirma.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable. El modelo base GLM-5.3 (de Z.ai) compite con otros modelos abiertos como Llama 3.1 405B o Qwen 2.5 72B, pero no hay datos publicos de rendimiento de la version abliterated. Se recomienda consultar los benchmarks oficiales de GLM-5.3 en el repositorio de Z.ai para una referencia aproximada.
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| audnai/penclaw-GLM-5.3-abliterated | ~753B | no disponible | other (gated) | Hugging Face, acceso restringido |
+| GLM-5.3 (base, Zhipu AI) | no disponible en la información | no disponible | no disponible | no disponible |
+| Otros MoE frontera (p. ej. DeepSeek-V3, Qwen3-MoE) | no disponible en la información | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se conocen parametros, contexto, idiomas ni licencia, lo que impide evaluar su idoneidad para produccion.
-- Riesgo de alucinacion y generacion de contenido incorrecto: al ser una version abliterated, puede producir respuestas no verificadas o peligrosas.
-- Uso potencialmente ilegal: la generacion de contenido ofensivo puede violar leyes locales e internacionales, y su uso en sistemas reales sin autorizacion es delito.
-- Sesgos no mitigados: al eliminar la alineacion, se eliminan tambien los mecanismos de reduccion de sesgos, aumentando el riesgo de respuestas discriminatorias u ofensivas.
-- Sin soporte ni garantias: al ser un proyecto de un unico autor con cero descargas, no hay comunidad ni mantenimiento.
-- Licencia desconocida: no se puede determinar si su uso comercial esta permitido.
+- Al ser una variante abliterated, el modelo puede producir contenido que los modelos alineados rechazarían; no debe desplegarse en producción orientada al público sin salvaguardas externas.
+- Riesgo de alucinación: no cuantificado en la información disponible; los modelos de gran escala sin datos de evaluación publicados no permiten estimar su fiabilidad.
+- La edición de pesos por abliteration puede degradar capacidades de razonamiento o coherencia; no hay benchmarks que lo confirmen o descarten.
+- Licencia "other": los términos no están detallados en la información disponible; es imprescindible revisar el acuerdo de acceso antes de cualquier uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la distribución.
+- Idiomas y longitud de contexto no documentados: no se puede garantizar el rendimiento multilingüe ni el manejo de contextos largos.
+- Tamaño de repositorio de 3773,6 GB: la descarga y el almacenamiento exigen infraestructura muy considerable.
+- No hay información sobre sesgos conocidos ni sobre el proceso de entrenamiento de la base GLM-5.3.
 
 ## Enlaces
 
-- [Hugging Face - penclaw-GLM-5.3-abliterated](https://huggingface.co/audnai/penclaw-GLM-5.3-abliterated)
-- [Hugging Face - penclaw-GLM-5.3-abliterated-for-offensive-cyber](https://huggingface.co/audnai/penclaw-GLM-5.3-abliterated-for-offensive-cyber)
-- [GitHub - audn-ai/penclaw](https://github.com/audn-ai/penclaw)
-- [GitHub - zai-org/GLM-5 (modelo base)](https://github.com/zai-org/GLM-5)
-- [Sitio web abliteration.ai](https://abliteration.ai/)
+- Hugging Face: https://huggingface.co/audnai/penclaw-GLM-5.3-abliterated

@@ -2,86 +2,94 @@
 
 ## Resumen
 
-sr_decoder_iclr es un artefacto de modelo publicado en Hugging Face por el usuario raesrreseach bajo el identificador raesrreseach/sr_decoder_iclr. El nombre sugiere un decodificador asociado a una publicacion para la conferencia ICLR, pero la model card publicada no contiene ninguna descripcion tecnica: unicamente incluye la declaracion de licencia apache-2.0. No hay informacion publica sobre el problema que resuelve, la tarea para la que fue entrenado ni el dominio de aplicacion.
+RAESR es un paquete de publicacion de modelos de superresolucion de imagen en una sola pasada, asociado a un paper (ICLR, segun el identificador del repositorio). El autor, raesrreseach, libera dos variantes: RAESR, que combina un latente fusionado de DINOv3-L/16 congelado con un decodificador ViT-XL con RoPE, y RAESR-D, que sustituye el encoder grande por DINOv3-S/16+ congelado mas un frontend aprendido (proyector) que alimenta al mismo decodificador liberado.
 
-El repositorio ocupa 1,7 GB e incluye la etiqueta region:us, sin pipeline declarado, sin idiomas especificados y sin resultados de benchmarks. En el momento de redactar esta ficha acumula 0 descargas y 0 likes, y las fechas de creacion y actualizacion (24 de septiembre de 2026) corresponden a un unico ciclo de subida sin revisiones posteriores.
+El protocolo es fijo: la imagen RGB de entrada se redimensiona por interpolacion bicubica a 512x512, se realiza una unica pasada forward y se aplica un ajuste de color por medias en el dominio float antes de cuantizar a PNG. El repositorio incluye el checkpoint del decodificador (Stage 3, seed 42, step-600 EMA), los pesos del frontend de RAESR-D, el runtime, scripts de inferencia, verificacion de artefactos y un conjunto de benchmark con metricas del paper.
 
-Por todo ello, esta ficha no puede certificar capacidades, calidad ni idoneidad para produccion. Se trata de un repositorio de investigacion sin documentacion asociada, y cualquier evaluacion seria requiere inspeccionar los pesos, el codigo de configuracion y, en su caso, el articulo de ICLR al que hace referencia el nombre.
+Es relevante para investigadores que quieran reproducir resultados de superresolucion con un pipeline determinista y verificable (hashes SHA-256 de artefactos y manifiestos por ejecucion), aunque su uso practico esta limitado por la licencia no comercial y por la dependencia de pesos de DINOv3 que no se redistribuyen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Decodificador ViT-XL con RoPE 2D; encoder congelado DINOv3-L/16 (RAESR) o DINOv3-S/16+ con frontend proyector aprendido (RAESR-D) |
 | Parametros totales | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-| Tamano del repositorio | 1,7 GB |
-| Pipeline declarado | no disponible |
-| Region declarada | us |
-| Descargas acumuladas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-09-24 |
-| Ultima actualizacion | 2026-09-24 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, entrada fija 512x512) |
+| Tipos de cuantizacion | no disponible (checkpoints en PyTorch `.pt`; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
+| Licencia | CC-BY-NC-4.0 (los pesos de DINOv3 se rigen por la DINOv3 License de Meta) |
+| Formato de pesos | PyTorch `.pt` (`ema_decoder.pt`, `weights/raesr_d_frontend.pt`); pesos DINOv3 en `.pth` |
+| Pipeline | image-to-image |
+| Resolucion de entrada/salida | 512x512 (entrada redimensionada bicubicamente, salida 512x512) |
+| Tamano del repositorio | 1.9 GB |
+| SHA-256 del decodificador | `2e4de5df246172f067e0437f2346d17ca719a8dd12146624df0042983c580cb3` |
+| Entorno de referencia | Python 3.10, PyTorch 2.7.1, torchvision 0.22.1 (CUDA 12.8) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. El identificador incluye el termino "decoder", lo que sugiere una arquitectura de tipo decoder-only, habitual en modelos generativos autorregresivos, pero no hay confirmacion documental de si se trata de un transformer denso, una mezcla de expertos (MoE), un modelo de espacio de estados (SSM) o una arquitectura hibrida.
+RAESR es un sistema de superresolucion de una sola pasada. El encoder es un DINOv3 congelado (ViT-L/16 en RAESR, ViT-S/16+ en RAESR-D) que produce un latente fusionado; en RAESR-D ese latente pasa por un frontend aprendido (proyector) antes de entrar al decodificador. El decodificador es un ViT-XL con RoPE 2D, entrenado y liberado como checkpoint Stage 3, seed 42, step-600 EMA. Las capas del encoder se indexan desde 0 en codigo y manifiestos (capas 1..23 para RAESR y 1..11 para RAESR-D), que corresponden a las capas 2-24 y 2-12 en la notacion 1-indexada del paper.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas concretas. El tamano del repositorio (1,7 GB) es el unico indicio cuantitativo disponible y resulta compatible con pesos en precision reducida o con un modelo de parametros moderados, pero no permite inferir el numero de parametros ni la precision de almacenamiento sin inspeccionar los ficheros.
+El protocolo de inferencia esta fijado y documentado: imagen RGB, redimensionado bicubico a 512x512, una pasada forward y ajuste de color por medias por canal en dominio float, `clamp(sr - mean(sr,H,W) + mean(lr,H,W), 0, 1)`, antes de cuantizar a PNG. No hay alineacion de color oculta, postprocesado adicional ni modelo de respaldo implicito. La formula queda registrada en cada manifiesto de ejecucion. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si se empleo RLHF o DPO; el material disponible no los detalla.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad en la informacion disponible.
-- No hay evidencia publica de soporte de tool calling ni function calling.
-- No hay evidencia publica de soporte de agentes ni de razonamiento multi-paso.
-- No se han declarado capacidades multilingues ni idiomas concretos.
-- No se ha declarado ningun modo especial (thinking, vision, audio u otros).
-- La unica funcion verificable del repositorio es la distribucion de pesos bajo licencia apache-2.0.
+- Superresolucion de imagen en una sola pasada (single-pass) con salida fija de 512x512.
+- Entrada RGB redimensionada bicubicamente a 512x512; soporta PNG, JPEG, BMP, TIFF y WebP.
+- Dos variantes: RAESR (encoder DINOv3-L/16) y RAESR-D (DINOv3-S/16+ con frontend aprendido).
+- Ajuste de color determinista por medias por canal en dominio float antes de la cuantizacion a PNG.
+- Inferencia por carpetas con reanudacion de salidas validas, sobrescritura selectiva y reparto en shards por GPU (`--num-shards`, `--shard-index`).
+- Manifiestos por ejecucion con hashes, versiones de runtime, entradas, salidas y protocolo fijo.
+- Verificacion de integridad de artefactos mediante SHA-256 (`verify_artifacts.py`).
+- Evaluacion reproducible sobre datos emparejados (LSdir, RealSR, DRealSR, DIV2K) con el conjunto de metricas del paper.
+- No se documentan capacidades de texto, codigo, tool calling, agentes, vision general ni audio.
 
 ## Casos de uso
 
-- Evaluacion comparativa de investigacion: el repositorio puede clonarse y cargarse en un entorno aislado para reproducir los experimentos del articulo de ICLR asociado, siempre que se localice dicho articulo y el codigo de evaluacion correspondiente.
-- Auditoria de pesos: inspeccionar los ficheros del repositorio (1,7 GB) permite determinar la arquitectura real, el numero de parametros, la precision de almacenamiento y el tokenizador, datos que hoy no estan documentados.
-- Reproducibilidad academica: util como punto de partida para verificar afirmaciones de un paper, comparando el comportamiento del checkpoint publicado con el descrito en la publicacion.
-- Base para fine-tuning experimental: si la licencia apache-2.0 cubre los pesos, puede servir como inicializacion en experimentos de ajuste, asumiendo el coste de caracterizar previamente el modelo.
-- Analisis de tokenizador y vocabulario: extraer el tokenizador para estudiar la cobertura linguistica y comprobar si el modelo soporta castellano de forma razonable.
-- Pruebas de infraestructura de despliegue: usar el checkpoint como carga de trabajo de tamano moderado para validar pipelines de servido (vLLM, TGI, llama.cpp) antes de pasar a modelos mayores.
-- Docencia: ilustrar en un curso el ciclo completo de publicacion de un modelo en Hugging Face, incluida la diferencia entre disponer de pesos y disponer de documentacion suficiente.
-
-Ninguno de estos casos implica que el modelo sea adecuado para tareas de produccion; se limitan a usos de investigacion, auditoria y docencia.
+- Reproduccion de resultados de investigacion: el repositorio incluye `verify_paper_reproduction.py`, manifiestos con metricas de referencia del paper y un runner de benchmark, lo que permite replicar las cifras publicadas sobre LSdir, RealSR, DRealSR y DIV2K con el protocolo exacto.
+- Evaluacion comparativa de decodificadores de superresolucion: al fijar el protocolo de entrada (bicubico 512x512) y el ajuste de color por medias, se pueden comparar RAESR y RAESR-D de forma controlada sin variaciones de preprocesado.
+- Restauracion y mejora de imagenes de baja resolucion en flujos academicos: el modelo produce una salida 512x512 en una unica pasada, adecuado para experimentos donde la latencia de un pipeline multi-etapa no es aceptable.
+- Procesado por lotes en carpetas: `infer.py` acepta directorios de entrada, reanuda salidas existentes y permite lanzar workers disjuntos por GPU con `--num-shards`, util para evaluar conjuntos grandes en maquinas multi-GPU.
+- Auditoria y trazabilidad de experimentos: cada ejecucion escribe un manifiesto con hashes de artefactos, versiones de runtime y la formula de ajuste de color, lo que facilita la revision por pares y la deteccion de deriva entre ejecuciones.
+- Investigacion sobre encoders congelados y proyectores: RAESR-D permite estudiar el efecto de sustituir un encoder grande (DINOv3-L/16) por uno pequeno (DINOv3-S/16+) con un frontend aprendido, manteniendo el mismo decodificador.
+- Validacion de integridad en entornos reproducibles: `smoke_test.py` y `verify_artifacts.py` permiten comprobar contratos de imagen, salida y paquete sin descargar pesos ni cargar modelo en GPU, util en CI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye manifiestos con metricas de referencia del paper y scripts para ejecutar el conjunto de metricas sobre LSdir, RealSR, DRealSR y DIV2K, pero los valores numericos no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El unico dato objetivo es el tamano del repositorio (1,7 GB), que no equivale al consumo en memoria en tiempo de ejecucion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada. Un repositorio de 1,7 GB sugiere, en principio, que la carga de pesos cabria en GPUs consumer con 8-12 GB de VRAM, pero esta afirmacion no puede verificarse sin conocer la arquitectura y el contexto maximo.
-- Opciones de despliegue: no disponibles. No hay confirmacion de soporte para vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponibles. No se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio pesa 1.9 GB y el entorno de referencia usa CUDA 12.8; el decodificador es un ViT-XL y el encoder DINOv3-L/16, por lo que se requiere una GPU con memoria suficiente para ambos, pero no se publica una cifra concreta.
+- GPU recomendadas: no disponible. El script de inferencia acepta `--device cuda` y el runner de benchmark acepta `--gpu-ids` con asignacion determinista de shards por GPU fisica.
+- Compatibilidad con GPU de consumo: no disponible; no se documenta si cabe en RTX 4090 u otras tarjetas consumer.
+- Opciones de despliegue: runtime propio en PyTorch (`raesr/`, `scripts/infer.py`, `benchmark/run_raesr_benchmark.py`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Dependencias de entorno: Python 3.10, PyTorch 2.7.1, torchvision 0.22.1 (ruedas CUDA 12.8), mas paquetes fijados en `environment/requirements-runtime.txt` y `environment/requirements-metrics.txt`.
+- Requiere el checkout nativo de DINOv3 (`hubconf.py`) y los pesos canonicos de Meta, que no se redistribuyen en el repositorio.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre parametros, contexto, arquitectura y rendimiento impide establecer una comparacion fundamentada con alternativas de la misma categoria.
+No disponible. La informacion proporcionada no incluye modelos comparables de superresolucion de una sola pasada con los que contrastar parametros, contexto, rendimiento, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Documentacion inexistente: la model card solo contiene la licencia, por lo que no hay informacion sobre entrenamiento, datos, sesgos ni uso previsto.
-- Riesgo de alucinacion: no evaluable, ya que no se ha caracterizado el comportamiento generativo del modelo.
-- Sesgos conocidos: no disponibles. Al desconocerse la composicion del dataset de entrenamiento, no puede estimarse el sesgo en dominios como genero, idioma o tematica.
-- Limitaciones de contexto e idioma: no disponibles; no se ha declarado ventana de contexto ni cobertura linguistica.
-- Licencia: apache-2.0 permite uso comercial y modificacion con atribucion, pero se desconoce si existen restricciones adicionales derivadas de los datos de entrenamiento o de terceros.
-- Advertencia sobre los resultados de busqueda web: las consultas realizadas devolvieron exclusivamente resultados de sitios para adultos sin ninguna relacion con el modelo. No se ha localizado informacion tecnica externa, articulo, repositorio de codigo ni demo asociados al identificador.
-- Ausencia de validacion de la comunidad: 0 descargas y 0 likes implican que el modelo no ha sido probado ni contrastado por terceros.
-- Recomendacion para produccion: no utilizar este checkpoint en entornos productivos sin una evaluacion previa completa, incluida la verificacion de la procedencia de los datos y de la validez de la licencia.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial de los pesos liberados.
+- Los pesos de DINOv3 no se redistribuyen y se rigen por la DINOv3 License de Meta; es necesario obtenerlos por separado desde el repositorio oficial de facebookresearch/dinov3.
+- Entrada y salida fijas a 512x512: no se documenta soporte para otras resoluciones.
+- El protocolo impone redimensionado bicubico de la entrada y ajuste de color por medias; cualquier variacion en el preprocesado altera los resultados y rompe la comparabilidad con el paper.
+- No hay modelo de respaldo implicito ni postprocesado adicional; los resultados dependen estrictamente de la formula registrada en el manifiesto.
+- Riesgo de artefactos propios de la superresolucion (texturas sinteticas, halos, perdida de detalle fino) no cuantificado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no aplica (modelo de imagen); no se documenta sesgo geografico o cultural del dataset de entrenamiento.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de adopcion ni de soporte de la comunidad.
+- El identificador del repositorio contiene la errata "raesrreseach" en el nombre de usuario; conviene verificar la URL canonica antes de automatizar descargas.
+- Las capas del encoder se indexan desde 0 en codigo y manifiestos, mientras que el paper usa indexacion 1; mezclar ambas notaciones puede inducir errores al configurar experimentos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/raesrreseach/sr_decoder_iclr
-- No se han encontrado enlaces relevantes adicionales (paper, blog, repositorio de codigo o demo) en la busqueda web realizada.
+- DINOv3 (codigo y pesos canonicos de Meta): https://github.com/facebookresearch/dinov3
+- Documentacion de reproducibilidad del repositorio: `docs/REPRODUCIBILITY.md` (dentro del repositorio de Hugging Face)
+- Scripts de inferencia y benchmark: `scripts/infer.py`, `benchmark/run_raesr_benchmark.py` (dentro del repositorio de Hugging Face)
+- Manifiestos de artefactos y metricas de referencia: `manifests/` (dentro del repositorio de Hugging Face)

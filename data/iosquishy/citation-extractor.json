@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "ioSquishy/citation-extractor",
+  "slug": "iosquishy-citation-extractor",
+  "author": "ioSquishy",
+  "url": "https://huggingface.co/ioSquishy/citation-extractor",
+  "created_at": "2026-12-15T07:04:35.000Z",
+  "updated_at": "2026-12-15T07:06:31.000Z",
+  "license": "odc-by",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "modernbert",
+    "license:odc-by",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 16863746,
+  "parameters_human": "16.9M",
+  "storage_bytes": 67465001,
+  "storage_human": "67 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

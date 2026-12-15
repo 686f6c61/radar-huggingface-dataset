@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "agkoodanga/glm-4-9b-chat-abliterated-q4_k_m-imatrix",
+  "slug": "agkoodanga-glm-4-9b-chat-abliterated-q4_k_m-imatrix",
+  "author": "agkoodanga",
+  "url": "https://huggingface.co/agkoodanga/glm-4-9b-chat-abliterated-q4_k_m-imatrix",
+  "created_at": "2026-12-15T12:32:39.000Z",
+  "updated_at": "2026-12-15T12:33:56.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "imatrix",
+    "abliterated",
+    "en",
+    "zh",
+    "base_model:bartowski/glm-4-9b-chat-abliterated-GGUF",
+    "base_model:quantized:bartowski/glm-4-9b-chat-abliterated-GGUF",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9399951360,
+  "parameters_human": "9.40B",
+  "storage_bytes": 6253876224,
+  "storage_human": "6.3 GB",
+  "context_length": 131072,
+  "base_model": "byroneverson/glm-4-9b-chat-abliterated, bartowski/glm-4-9b-chat-abliterated-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

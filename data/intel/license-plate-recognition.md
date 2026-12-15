@@ -2,51 +2,54 @@
 
 ## Resumen
 
-License Plate Recognition es un pipeline compuesto publicado por Intel en Hugging Face que combina dos modelos especializados para localizar matrículas de vehículos en vídeo y leer su contenido alfanumérico. El primer componente es un detector YOLOv8 afinado para localizar matrículas como cajas orientadas; el segundo es el reconocedor de texto PaddleOCR PP-OCRv4, que convierte cada recorte en una cadena de texto. Ambos se distribuyen como modelos OpenVINO IR en FP32 y se orquestan mediante DLStreamer y GstAnalytics sobre GStreamer.
+License Plate Recognition es un pipeline de vision por computador publicado por Intel en Hugging Face bajo el identificador `Intel/license-plate-recognition`. No es un modelo generativo de lenguaje, sino una solucion de analitica de video (categoria Metro Analytics) que combina dos modelos especializados: un detector YOLOv8 ajustado para localizar matriculas como cajas orientadas y un reconocedor OCR PaddleOCR PP-OCRv4 que transcribe el texto de cada region recortada. El conjunto se distribuye en formato OpenVINO IR (FP32) y esta pensado para ejecutarse sobre CPU, GPU o NPU de Intel mediante el framework DLStreamer y GStreamer.
 
-El modelo no es un LLM ni un transformer generativo, sino una solución de visión por computador orientada a despliegue en el edge. Está pensado para ejecutarse en CPU, GPU y NPU de Intel a través de OpenVINO, lo que permite integrarlo en infraestructuras de videovigilancia, peajes y control de accesos sin depender de aceleradores de gran formato. Su relevancia actual radica en la madurez del stack OpenVINO 2026 y DLStreamer, que ya derivan automáticamente el decodificador CTC para el reconocedor PaddleOCR incluido.
+El pipeline resuelve un problema concreto de vision industrial: detectar y leer matriculas de vehiculos en flujos de video en tiempo real, devolviendo la cadena de texto reconocida como metadatos `GstAnalytics` asociados a cada deteccion. Es relevante ahora porque Intel lo integra en su stack Edge AI (OpenVINO 2026 y DLStreamer 2026.0+), que auto-deriva el decodificador CTC del reconocedor PaddleOCR sin necesidad de ficheros `model-proc` externos, lo que simplifica el despliegue en entornos de borde.
 
-La ficha se basa únicamente en la información publicada en la model card y en los metadatos de Hugging Face; los datos no presentes se marcan como no disponibles.
+El repositorio tiene un tamano declarado de 0.0 GB (los pesos se descargan mediante un script `export_and_quantize.sh` desde el proyecto Intel Edge AI Resources), 159 descargas y 12 likes en el momento de la consulta. La licencia es MIT y el idioma declarado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos etapas: detector YOLOv8 (detección de objetos) + reconocedor PaddleOCR PP-OCRv4 (CTC de reconocimiento de texto) |
+| Arquitectura | Pipeline de dos etapas: detector YOLOv8 (deteccion de objetos con cajas orientadas) + reconocedor PaddleOCR PP-OCRv4 (modelo de secuencia CTC) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | FP32 únicamente en el paquete distribuido; el script de exportación no realiza cuantización |
-| Idiomas soportados | en (etiqueta de idioma declarada); el reconocedor PP-OCRv4 es multilingüe según PaddleOCR, pero el pipeline se documenta en inglés |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; entrada de imagen/video) |
+| Tipos de cuantizacion | FP32 (se distribuye sin cuantizar; el script de descarga no realiza cuantizacion) |
+| Idiomas soportados | en (el reconocedor PP-OCRv4 es multilingue segun PaddleOCR, pero la model card declara solo ingles) |
 | Licencia | MIT |
-| Formato de pesos | OpenVINO IR (.xml + .bin); modelos originales en PyTorch (YOLOv8) y PaddlePaddle (PP-OCRv4) |
+| Formato de pesos | OpenVINO IR (`.xml` + `.bin`); modelos fuente en PyTorch (Ultralytics YOLOv8) y PaddlePaddle (PP-OCRv4) |
+| Framework de inferencia | OpenVINO |
+| Hardware soportado | CPU, GPU, NPU |
+| Libreria | openvino |
+| Pipeline tag | object-detection |
 
 ## Arquitectura y entrenamiento
 
-El pipeline se compone de dos redes independientes encadenadas. La primera es un YOLOv8 (variante yolov8n según la ruta del archivo `yolov8n_retrained.xml`) reentrenado para detectar matrículas como cajas delimitadoras orientadas; devuelve una caja por matrícula. La segunda es `ch_PP-OCRv4_rec_infer`, el reconocedor de texto de PaddleOCR PP-OCRv4, que actúa como clasificador downstream sobre cada región recortada y produce la cadena de caracteres. La decodificación CTC la deriva automáticamente DLStreamer 2026.0 o superior, que expone el texto reconocido como metadato `GstAnalytics.ClsMtd` con relación `CONTAIN` respecto a la detección.
+El sistema se compone de dos modelos encadenados. El primero es `yolov8_license_plate_detector`, un YOLOv8 (variante `yolov8n_retrained`) ajustado para localizar matriculas como cajas delimitadoras orientadas; devuelve una caja por matricula. El segundo es `ch_PP-OCRv4_rec_infer`, el reconocedor de texto multilingue de PaddleOCR PP-OCRv4, que actua como clasificador aguas abajo sobre la region recortada de cada matricula y convierte el recorte en una cadena de texto. La salida se adjunta como metadatos de inferencia (`GstAnalytics.ClsMtd` con relacion `CONTAIN` respecto a la deteccion) sobre el fotograma.
 
-No se detallan en la model card el número de tokens de entrenamiento ni la composición exacta del dataset. Sí se indica que el detector fue entrenado principalmente con matrículas europeas y estadounidenses, y que su precisión depende de la distribución regional de los datos; para otras regiones se recomienda reentrenar el YOLOv8 con un conjunto representativo. No se menciona el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión. La innovación técnica destacable es la integración con DLStreamer y GstAnalytics para construir el pipeline completo con elementos GStreamer (`gvadetect`, `gvaclassify`, `gvawatermark`) sin necesidad de un `model-proc` externo para esta variante concreta.
+La model card no proporciona detalles sobre el numero de tokens, composicion del dataset de entrenamiento ni si hubo RLHF o DPO (no aplica, al no ser un modelo de lenguaje). Si se indica que el detector incluido fue entrenado principalmente con matriculas europeas y estadounidenses, y que para otras regiones es necesario reentrenar el detector YOLOv8 con un dataset representativo. La integracion con DLStreamer 2026.0+ auto-deriva el decodificador CTC del reconocedor PaddleOCR, de modo que no se requiere un `model-proc` externo para el ejemplo incluido; para otras variantes de PaddleOCR o conjuntos de caracteres no latinos hay que suministrar un `model-proc` personalizado con el diccionario de caracteres correspondiente.
 
 ## Capacidades
 
-- Detección de matrículas de vehículos en flujos de vídeo mediante cajas orientadas.
-- Reconocimiento óptico de caracteres sobre cada matrícula detectada, con salida como cadena de texto.
-- Ejecución sobre CPU, GPU y NPU de Intel mediante OpenVINO.
-- Integración nativa con DLStreamer y GStreamer para pipelines de analítica de vídeo en tiempo real.
-- Exposición del texto reconocido como metadato GstAnalytics para su consumo por etapas posteriores.
-- Soporte de vídeo de entrada con decodificación estándar (`decodebin3`) y salida anotada con marca de agua y muxado H.264 mediante OpenH264.
-- No dispone de tool calling, razonamiento multi-paso ni modo thinking: no es un modelo de lenguaje.
-- Capacidades multilingües limitadas por el diccionario de caracteres del reconocedor; para alfabetos no latinos se requiere un `model-proc` personalizado.
+- Deteccion de matriculas de vehiculos en flujos de video mediante cajas delimitadoras orientadas (YOLOv8).
+- Reconocimiento optico de caracteres (OCR) sobre cada region de matricula detectada, con transcripcion a cadena de texto.
+- Ejecucion como pipeline de GStreamer/DLStreamer con los elementos `gvadetect` (deteccion) y `gvaclassify` (OCR).
+- Adjuncion de la cadena reconocida como metadatos `GstAnalytics` sobre el fotograma, accesibles mediante una sonda de buffer.
+- Soporte de aceleracion por hardware en CPU, GPU y NPU de Intel a traves de OpenVINO.
+- Salida de video anotado con marca de agua (`gvawatermark`) y multiplexado a H.264 (OpenH264).
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multimodales generativas.
 
 ## Casos de uso
 
-- Peajes y control de accesos: el pipeline lee matrículas en puertas, depósitos y entradas de aparcamiento en tiempo real, encadenando detección y OCR sobre el flujo de cámara.
-- Búsqueda de vehículos y forense: indexación de las matrículas observadas en una estación para consultas investigativas posteriores, gracias a la salida estructurada como metadatos.
-- Monitorización de flotas y autobuses: correlación de matrículas detectadas con horarios operativos para verificar la presencia y puntualidad de vehículos.
-- Aparcamientos inteligentes: registro automático de entradas y salidas con lectura de matrícula en el edge, sin enviar vídeo a la nube.
-- Control de accesos a instalaciones privadas: verificación de matrículas autorizadas en barreras y garajes con inferencia local sobre CPU o NPU Intel.
-- Analítica de tráfico urbano: conteo y clasificación de vehículos por matrícula en despliegues de videovigilancia municipal con OpenVINO sobre hardware Intel existente.
-- Despliegue en dispositivos de borde: al ejecutarse en CPU, GPU y NPU Intel, encaja en cajas de videovigilancia y equipos industriales sin GPU dedicada de gran formato.
+- Peajes y control de acceso: lectura automatica de matriculas en puertas, garajes y accesos de parking; el pipeline detecta la matricula y transcribe el texto en tiempo real sobre el flujo de video, lo que permite abrir barreras o registrar entradas sin intervencion humana.
+- Busqueda de vehiculos y forense: indexacion de las matriculas observadas en una estacion para consultas de investigacion posteriores; la cadena reconocida se adjunta como metadato por fotograma y puede persistirse en una base de datos.
+- Monitorizacion de flotas y autobuses: correlacion de matriculas detectadas con horarios operativos para verificar que los vehiculos cumplen sus rutas.
+- Analitica de trafico en el borde: despliegue en dispositivos Intel con NPU o GPU integrada para contar y clasificar vehiculos por matricula en camaras de calle, aprovechando la ejecucion en OpenVINO sin depender de la nube.
+- Control de aparcamiento y ocupacion: identificacion de vehiculos en parkings para calcular tiempos de estancia y ocupacion por matricula.
+- Integracion en pipelines de videovigilancia existentes: al construirse sobre GStreamer y DLStreamer, el pipeline se inserta en cadenas `decodebin3 ! gvadetect ! gvaclassify ! gvawatermark` ya desplegadas en entornos de borde de Intel.
+- Pruebas de concepto de analitica de video: el script `export_and_quantize.sh` descarga el video de ejemplo `ParkingVideo.mp4` y los modelos, lo que permite validar el pipeline completo en local con `python3 dlstreamer_sample.py`.
 
 ## Benchmarks y rendimiento
 
@@ -54,32 +57,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Al ejecutarse en FP32 con OpenVINO sobre CPU, GPU y NPU Intel, no se especifican requisitos de memoria de vídeo.
-- GPU recomendadas: no se detallan modelos concretos; la model card indica soporte para GPU Intel a través de OpenVINO.
-- Cabe en GPU de consumo: no disponible como dato explícito; el soporte declarado es CPU, GPU y NPU Intel, no GPU de consumo de otros fabricantes.
-- Opciones de despliegue: OpenVINO 2026, DLStreamer 2026.0 o superior, GStreamer con bindings de Python, y el script `export_and_quantize.sh` para descargar modelos y vídeo de muestra.
-- Latencia y throughput: no disponibles.
-- Requisitos de software: Python 3.11 o superior, entorno virtual con `--system-site-packages`, `setupvars.sh` de OpenVINO y `setup_dls_env.sh` de DLStreamer, además de exportar `PYTHONPATH` con las rutas de DLStreamer.
+- VRAM/RAM estimada para inferencia: no disponible en la model card; los modelos se distribuyen en FP32 y el detector es la variante `yolov8n` (la mas ligera de la familia YOLOv8), pero no se indica el consumo de memoria.
+- GPU recomendadas: no se especifican modelos concretos; la model card indica soporte para CPU, GPU y NPU, lo que en la practica corresponde a hardware Intel con OpenVINO (GPU integrada o Arc, NPU de Intel Core Ultra).
+- Cabe en GPU de consumo: si, al ejecutarse en CPU, GPU integrada o NPU de Intel mediante OpenVINO, aunque no se detallan requisitos minimos.
+- Opciones de despliegue: OpenVINO (runtime), DLStreamer 2026.0+ sobre GStreamer, Python 3.11+ con bindings de GStreamer; el ejemplo se ejecuta con `python3 dlstreamer_sample.py`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, el pipeline se apoya en componentes ampliamente extendidos: YOLOv8 de Ultralytics para detección y PaddleOCR PP-OCRv4 para reconocimiento, ambos con versiones upstream públicas, pero no se aportan métricas comparativas frente a otras soluciones de reconocimiento de matrículas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Intel/license-plate-recognition | Pipeline deteccion + OCR (YOLOv8 + PP-OCRv4) | no disponible | no aplica | MIT | Hugging Face (OpenVINO IR) |
+| YOLOv8 (Ultralytics) | Detector de objetos generico | no disponible en esta ficha | no aplica | AGPL-3.0 / comercial Ultralytics | Repositorio Ultralytics |
+| PaddleOCR PP-OCRv4 | Reconocedor OCR | no disponible en esta ficha | no aplica | Apache 2.0 (PaddleOCR) | Repositorio PaddlePaddle |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la informacion proporcionada; la comparativa se limita a tipo de tarea, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La precisión del detector depende de la distribución regional de los datos de entrenamiento; fue entrenado principalmente con matrículas europeas y estadounidenses y requiere reentrenamiento para otras regiones.
-- El paquete distribuido es FP32 y el script de exportación no realiza cuantización, lo que puede limitar el rendimiento en hardware modesto.
-- El reconocedor PP-OCRv4 es un modelo CTC; para variantes distintas o alfabetos no latinos se necesita un `model-proc` personalizado con el diccionario de caracteres adecuado.
-- La model card advierte de que la validación previa se realizó con el stack de desarrollo RC1, por lo que pueden existir diferencias con versiones estables.
-- El módulo Python de DLStreamer no está en `sys.path` por defecto; es necesario exportar `PYTHONPATH` manualmente.
-- No se documentan sesgos específicos, tasas de alucinación (no aplica a un modelo de OCR) ni restricciones adicionales de licencia MIT para uso comercial.
-- Al ser un pipeline de dos etapas, los errores del detector (matrículas no localizadas o cajas imprecisas) se propagan al OCR y producen lecturas vacías o incorrectas.
+- La precision del detector depende de la distribucion regional de los datos de entrenamiento: el detector incluido se entreno principalmente con matriculas europeas y estadounidenses; para otras regiones hay que reentrenar el YOLOv8 con un dataset representativo.
+- El reconocedor PP-OCRv4 es un modelo de secuencia CTC; para variantes distintas o conjuntos de caracteres no latinos es necesario suministrar un `model-proc` personalizado con el diccionario de caracteres correspondiente.
+- Los modelos se distribuyen en FP32 sin cuantizar; no se ofrecen variantes cuantizadas en el repositorio, lo que puede afectar al rendimiento en hardware limitado.
+- La model card declara unicamente el idioma ingles, aunque el reconocedor PP-OCRv4 de PaddleOCR es multilingue; el soporte real de otros idiomas no esta verificado en esta ficha.
+- Requiere el stack OpenVINO 2026 y DLStreamer 2026.0+ con sus drivers y dependencias de Python; la validacion previa se realizo con la pila de desarrollo RC1.
+- El modulo Python de DLStreamer no esta en `sys.path` por defecto, por lo que hay que exportar `PYTHONPATH` manualmente.
+- No se proporcionan datos de benchmarks, latencia ni consumo de memoria, por lo que no es posible evaluar su rendimiento en produccion a partir de la informacion disponible.
+- La licencia MIT del repositorio no exime de revisar las licencias de los modelos fuente subyacentes (Ultralytics YOLOv8 y PaddleOCR) antes de un uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Intel/license-plate-recognition
-- Script de exportación y descarga: https://huggingface.co/Intel/license-plate-recognition/resolve/main/export_and_quantize.sh
-- Detector YOLOv8 de matrículas (Intel Edge AI Resources): https://github.com/open-edge-platform/edge-ai-resources
-- PaddleOCR PP-OCRv4: https://github.com/PaddlePaddle/PaddleOCR
-- Ejemplo DLStreamer de reconocimiento de matrículas: https://github.com/open-edge-platform/dlstreamer/blob/main/samples/gstreamer/gst_launch/license_plate_recognition/license_plate_recognition.sh
+- Hugging Face: https://huggingface.co/Intel/license-plate-recognition
+- Script de descarga y exportacion: https://huggingface.co/Intel/license-plate-recognition/resolve/main/export_and_quantize.sh
+- Intel Edge AI Resources (detector YOLOv8 de matriculas): https://github.com/open-edge-platform/edge-ai-resources
+- PaddleOCR (PP-OCRv4): https://github.com/PaddlePaddle/PaddleOCR
+- Guia de instalacion de OpenVINO GenAI: https://docs.openvino.ai/2026/get-started/install-openvino/install-openvino-genai.html
+- Guia de instalacion de DLStreamer en Ubuntu: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/install/install_guide_ubuntu.html
 - Referencia de `model_proc` de DLStreamer: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/dev_guide/model_proc_file.html
+- Ejemplo DLStreamer de reconocimiento de matriculas: https://github.com/open-edge-platform/dlstreamer/blob/main/samples/gstreamer/gst_launch/license_plate_recognition/license_plate_recognition.sh
+- Pagina principal de Intel: https://www.intel.com/content/www/us/en/homepage.html
+- Centro de descargas de drivers de Intel: https://www.intel.fr/content/www/fr/fr/download-center/home.html

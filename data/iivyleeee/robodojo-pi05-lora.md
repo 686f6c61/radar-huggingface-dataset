@@ -2,48 +2,49 @@
 
 ## Resumen
 
-RoboDojo Pi0.5 LoRA es una coleccion de checkpoints de ajuste fino mediante LoRA sobre el modelo fundacional de robotica Pi0.5, publicados en formato Orbax para la libreria OpenPI. El autor, IIvyLEEee, los ha entrenado para la configuracion de acciones conjuntas del brazo robotico ARX-X5 y los distribuye como parte del ecosistema RoboDojo, un marco de evaluacion de politicas de robotica. El repositorio no contiene pesos completos de un modelo de lenguaje, sino los adaptadores y el estado de entrenamiento necesarios para reproducir politicas de manipulacion en tareas concretas.
+RoboDojo Pi0.5 LoRA es una colección de checkpoints de ajuste fino mediante LoRA sobre el modelo de robotica Pi0.5 de OpenPI, orientada a tareas de manipulacion robotica en el entorno RoboDojo. Lo publica el usuario IIvyLEEee en Hugging Face y cubre varias tareas concretas: insertar tubos, enchufar un cargador, apretar tornillos y insertar una llave, sobre una configuracion de acciones conjuntas ARX-X5.
 
-Cada ejecucion incluye el directorio de checkpoint original, la receta de entrenamiento (`training.json`) y el manifiesto de particiones de LeRobot, ademas de las estadisticas de normalizacion en `checkpoint/assets/<task>/norm_stats.json`. Se cubren cuatro combinaciones de tarea y variante de ajuste: `insert_tubes` con LoRA solo en el experto de acciones, y `insert_tubes`, `plug_in_charger` y `fasten_screws` con doble LoRA (experto de vision-lenguaje y experto de acciones).
+El repositorio no contiene un modelo de lenguaje generalista, sino pesos de politica robotica (formato Orbax de OpenPI) entrenados para control de brazos roboticos en tareas de precision. Cada ejecucion incluye el directorio de checkpoint original, la receta de entrenamiento y el manifiesto de particiones de LeRobot, con estadisticas de normalizacion por tarea en `norm_stats.json`.
 
-La relevancia de esta publicacion es practica: permite a laboratorios con un ARX-X5 reproducir politicas de manipulacion entrenadas con el stack OpenPI sin reentrenar desde cero, y sirve como referencia de como estructurar checkpoints LoRA en RoboDojo. No obstante, la informacion publica es muy escasa: no se declaran licencia, idiomas ni resultados de evaluacion, y el tamano del repositorio (22,7 GB) corresponde mayoritariamente a los checkpoints completos en Orbax, no a los adaptadores LoRA aislados.
+Su relevancia es practica para quienes investigan o despliegan politicas de manipulacion con OpenPI y LeRobot: ofrece variantes con LoRA solo en el experto de acciones y variantes con LoRA dual (VLM y experto de acciones), lo que permite comparar estrategias de ajuste fino con un coste de almacenamiento de 28,4 GB en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (checkpoints LoRA sobre Pi0.5, modelo fundacional vision-lenguaje-accion de OpenPI) |
+| Arquitectura | Politica robotica Pi0.5 (OpenPI) con adaptadores LoRA; configuracion de acciones conjuntas ARX-X5 |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato de entrenamiento en precision completa para Orbax) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | Orbax (checkpoints OpenPI); adaptadores LoRA y estado de entrenamiento |
+| Formato de pesos | Checkpoints Orbax de OpenPI (directorio `checkpoint/`), con manifiesto LeRobot y `norm_stats.json` |
 
 ## Arquitectura y entrenamiento
 
-Los checkpoints se generan con OpenPI, el stack de entrenamiento e inferencia de Physical Intelligence para la familia Pi0. Pi0.5 es un modelo fundacional de robotica que combina un backbone de vision-lenguaje con un experto de acciones que genera comandos motores; en esta publicacion el ajuste se aplica mediante LoRA, ya sea unicamente sobre el experto de acciones (`expert`) o de forma dual sobre el experto de vision-lenguaje y el de acciones (`vlm_expert`). La configuracion de acciones es de tipo conjunto (joint-action) para el robot ARX-X5.
+El material describe checkpoints finales de OpenPI Orbax para la configuracion de acciones conjuntas ARX-X5. Se distinguen dos variantes de ajuste: una con LoRA aplicado solo al experto de acciones (`insert_tubes/expert/seed0/19999/`) y otra con LoRA dual sobre el VLM y el experto de acciones (`vlm_expert`), presente en las tareas `insert_tubes`, `plug_in_charger`, `fasten_screws` e `insert_key`.
 
-El entrenamiento se realizo sobre particiones de datos gestionadas con LeRobot, con manifiestos de split incluidos en el repositorio y 19999 pasos por ejecucion (carpeta `19999/`). No se especifican en la model card el volumen de datos, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales; la receta exacta debe consultarse en el `training.json` de cada ejecucion. Las estadisticas de normalizacion por tarea se almacenan en `checkpoint/assets/<task>/norm_stats.json` y son necesarias para la inferencia correcta.
+Cada ejecucion incluye la receta de entrenamiento y el manifiesto de particiones de LeRobot, y las estadisticas de normalizacion se guardan por tarea en `checkpoint/assets/<task>/norm_stats.json`. No se proporcionan en la informacion disponible datos sobre numero de tokens, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas adicionales mas alla del esquema LoRA y la integracion con OpenPI.
 
 ## Capacidades
 
-- Control de robot manipulador: genera acciones conjuntas para el brazo ARX-X5 en tareas de insercion y ensamblaje.
-- Manipulacion guiada por vision y lenguaje: al derivar de Pi0.5, hereda la capacidad de condicionar acciones a instrucciones y observaciones visuales, aunque no se detalla en la model card.
-- Ejecucion de tareas especificas: insercion de tubos (`insert_tubes`), conexion de cargador (`plug_in_charger`) y atornillado (`fasten_screws`).
-- Ajuste eficiente con LoRA: adaptadores de bajo rango sobre el modelo base, lo que reduce el coste de entrenamiento frente a un ajuste completo.
-- Reproducibilidad: incluye receta de entrenamiento, manifiesto de datos y estadisticas de normalizacion.
-- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingues: no disponible en la informacion proporcionada.
+- Control de robotica de manipulacion en tareas de insercion y ensamblaje: insertar tubos, enchufar un cargador, apretar tornillos e insertar una llave.
+- Prediccion de acciones conjuntas para la configuracion ARX-X5.
+- Ajuste fino parametrizado eficiente mediante LoRA, con variantes de LoRA solo en el experto de acciones y LoRA dual (VLM y experto de acciones).
+- Integracion con el ecosistema OpenPI y LeRobot para carga de checkpoints y particiones de datos.
+- Normalizacion por tarea incluida en el repositorio (`norm_stats.json`).
+- No se documentan capacidades de generacion de texto, codigo, vision general, tool calling, agentes ni multilingues en la informacion disponible.
 
 ## Casos de uso
 
-- Reproduccion de experimentos en RoboDojo: cargar los checkpoints con la configuracion Pi0.5 y las revisiones indicadas en `training.json` para replicar los resultados de las tareas `insert_tubes`, `plug_in_charger` y `fasten_screws` en un ARX-X5.
-- Despliegue de politicas de insercion de tubos: usar la ejecucion `insert_tubes/expert/seed0/19999/` como politica lista para evaluar en un montaje de laboratorio, aplicando las estadisticas de normalizacion de la tarea.
-- Comparacion de estrategias de ajuste: contrastar el LoRA solo en el experto de acciones frente al doble LoRA en la misma tarea (`insert_tubes`) para medir el impacto del ajuste del experto de vision-lenguaje.
-- Base para ajuste posterior: partir de estos adaptadores como inicializacion para nuevas tareas del mismo robot, reduciendo el numero de pasos necesarios frente a entrenar desde el modelo base.
-- Validacion de pipelines OpenPI: usar los checkpoints como casos de prueba para verificar la integracion de OpenPI, LeRobot y Orbax en una infraestructura propia.
-- Investigacion en manipulacion fina: estudiar el comportamiento de un modelo fundacional en tareas de precision como `fasten_screws` y `plug_in_charger`, donde los errores de posicionamiento son criticos.
+- Insercion de tubos en entorno industrial: usar `insert_tubes/vlm_expert/seed0/19999/` o la variante `expert` como politica de control para tareas de ensamblaje con tolerancias ajustadas, aprovechando las estadisticas de normalizacion incluidas.
+- Enchufado de cargadores en celdas de prueba: emplear `plug_in_charger/vlm_expert/seed0/19999/` para automatizar pruebas de conectores en bancos de validacion.
+- Apriete de tornillos en linea de montaje: desplegar `fasten_screws/vlm_expert/seed0/19999/` para tareas repetitivas de fijacion con control de par mediante la politica entrenada.
+- Insercion de llaves en cerraduras o mecanismos: usar `insert_key/vlm_expert/seed0/19999/` en escenarios de manipulacion fina.
+- Investigacion comparativa de estrategias LoRA: comparar la variante `expert` frente a `vlm_expert` en la misma tarea (`insert_tubes`) para evaluar el impacto de ajustar tambien el VLM.
+- Reproduccion de experimentos: cargar los checkpoints con la configuracion Pi0.5 y las revisiones registradas en `training.json` para replicar los resultados de entrenamiento.
+- Integracion en pipelines de robotica con LeRobot: utilizar el manifiesto de particiones incluido para reentrenar o evaluar sobre los mismos splits.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del tamano del modelo base Pi0.5, que no se declara.
-- GPU recomendadas: no disponible en la informacion proporcionada; por el tipo de modelo (vision-lenguaje-accion) se requiere una GPU con soporte para inferencia en precision completa o mixta, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: OpenPI con checkpoints Orbax; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 28,4 GB, lo que da una cota superior del almacenamiento de pesos, pero no de la memoria de inferencia.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante la libreria `openpi` con checkpoints Orbax; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RoboDojo Pi0.5 LoRA (este) | no disponible | no disponible | no disponible | no disponible | Hugging Face, 0 descargas, 0 likes |
+| Pi0.5 base (OpenPI) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| Alternativas de politica robotica comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor antes de cualquier despliegue productivo.
-- Especificidad de hardware: los checkpoints estan entrenados para la configuracion de acciones conjuntas del ARX-X5; no son transferibles directamente a otros robots sin reentrenamiento o recalibracion.
-- Dependencia de las estadisticas de normalizacion: omitir `norm_stats.json` o usar las de otra tarea invalida las acciones generadas.
-- Ausencia de evaluacion publicada: no hay metricas de exito por tarea, lo que impide estimar la fiabilidad en produccion.
-- Riesgo de sobreajuste a las condiciones de entrenamiento: al ser ajustes LoRA sobre tareas concretas, el comportamiento fuera de la distribucion de datos de LeRobot no esta caracterizado.
-- Repositorio de gran tamano (22,7 GB): requiere espacio de almacenamiento y ancho de banda considerables para su descarga.
-- Sin informacion sobre sesgos, idiomas o alucinacion del componente de vision-lenguaje: no disponible.
+- La licencia no esta declarada en la informacion disponible, por lo que no se puede confirmar el uso comercial.
+- El repositorio tiene 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
+- Los checkpoints estan especializados en tareas concretas (insertar tubos, enchufar cargador, apretar tornillos, insertar llave) y en la configuracion ARX-X5; no se documenta generalizacion a otras tareas o robots.
+- Es necesario usar la configuracion Pi0.5 y las revisiones registradas en `training.json`; una configuracion incorrecta puede invalidar la carga del checkpoint.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma porque el modelo no es de lenguaje generalista.
+- No se proporcionan datos de rendimiento, latencia ni requisitos de hardware, lo que dificulta la planificacion de despliegue en produccion.
+- El tamano del repositorio (28,4 GB) implica requisitos de almacenamiento y transferencia considerables.
 
 ## Enlaces
 
-- [Hugging Face: IIvyLEEee/robodojo-pi05-lora](https://huggingface.co/IIvyLEEee/robodojo-pi05-lora)
+- Hugging Face: https://huggingface.co/IIvyLEEee/robodojo-pi05-lora
 - No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

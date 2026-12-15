@@ -2,76 +2,82 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/ironic-mirror` no contiene un modelo de inteligencia artificial generativa, sino un conjunto de investigación sobre "sovereign compute" (computación soberana). Según su model card, explora sistemas experimentales que aplican mecanismos de optimización (atención, recomendación, computación autónoma) sobre sí mismos, con un enfoque en la auto-observación, la verificación formal y la invariante central de que el sistema debe dar cuenta de su propio comportamiento computacional. El proyecto es poliglota, abarcando lenguajes como Common Lisp, Janet, Lean, Q#, Circom, Clash, SystemVerilog, Rust, C, Agda, Scala, Starlark y Haskell, e integra componentes de atención GPU (Triton), computación cuántica (Q#), verificación formal (Lean, Agda) y monitoreo de carga de hardware.
+Ironic Mirror es un repositorio de investigación alojado en Hugging Face por el usuario Snapkitty, descrito por su autor como un "sistema de investigación de cómputo soberano" que reúne cinco subsistemas experimentales: kernels de atención en GPU (Triton/CUDA), computación cuántica (Q#), verificación formal (Lean 4, Agda, Haskell), agentes auto-modificables con monitorización de carga hardware y diseño de sistemas guiado por invariantes. No es un modelo de lenguaje entrenado con pesos publicados: el repositorio tiene un tamaño de 0,0 GB, cero descargas y cero likes, y la model card no documenta parámetros, arquitectura de red neuronal, datos de entrenamiento ni resultados de evaluación.
 
-No se proporcionan especificaciones de modelo (parámetros, contexto, arquitectura de red neuronal, etc.) porque no se trata de un modelo de lenguaje, sino de un repositorio de código y documentación de investigación. La ficha que sigue refleja esta realidad: los campos técnicos de modelo están "no disponibles" y se documenta lo que sí se conoce del repositorio.
+La propuesta conceptual del proyecto es invertir la lógica habitual de los sistemas de recomendación, atención y agentes autónomos para que el sistema observe y modifique su propio comportamiento computacional, con un bucle explícito de entrada, cómputo, observación, transformación y verificación. Se distribuye bajo una licencia propietaria denominada `snapkitty-proprietary` y está etiquetado como material de investigación en Python.
 
-## Especificaciones técnicas
+Para un desarrollador o investigador que busque un modelo desplegable, la ficha debe leerse como lo que es: un artefacto de investigación sin pesos ni pipeline declarado, no un modelo de inferencia listo para producción.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no es un modelo de red neuronal; es un repositorio de investigación con múltiples subsistemas) |
+| Arquitectura | No disponible (el repositorio describe subsistemas heterogéneos: kernels Triton/CUDA, Q#, Lean 4, Agda, Haskell, Rust, C, Common Lisp, Janet, Circom, Clash, SystemVerilog; no se declara una arquitectura de red neuronal) |
 | Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (el repositorio contiene código fuente, no pesos) |
+| Idiomas soportados | No disponible |
+| Licencia | snapkitty-proprietary (etiqueta `license: other`, enlace a LICENSE en el repositorio) |
+| Formato de pesos | No disponible (tamaño del repositorio: 0,0 GB; no se listan ficheros de pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre arquitectura de modelo, datos de entrenamiento ni proceso de optimización. La model card describe el repositorio como un sistema de investigación compuesto por cinco módulos: Marlborg-WORM (agente auto-modificable con monitoreo de carga cognitiva de hardware), XREX Unified Attention (kernels de atención mosaico en Triton), Black Hole Engine (estimación de fase cuántica multi-backend), XREX Invariants (verificación formal de comportamiento de kernels) e Ironic Mirror Core (la capa formal más profunda, en Agda y Lean 4). El hilo conductor es el estudio de invariantes: qué propiedades debe preservar un sistema computacional cuando se observa y modifica a sí mismo. No hay entrenamiento en el sentido clásico de ML; el proyecto es de ingeniería de software y matemáticas formales.
+No se ha publicado información sobre arquitectura de modelo, número de parámetros, tokens de entrenamiento, composición del dataset ni métodos de alineación (RLHF, DPO u otros). La model card describe en su lugar una arquitectura de repositorio con cinco componentes: Marlborg-WORM (agente auto-modificable con monitorización de "estrés cognitivo" hardware, implementado en Common Lisp, Janet, Lean, Q#, Circom, Clash, SystemVerilog, Rust y C), XREX Unified Attention (kernels de atención "mosaic" en Triton, CUDA y Python), Black Hole Engine (estimación de fase cuántica multi-backend con Q# para IBM, IonQ y Quantinuum), XREX Invariants (verificación formal en Agda, Scala, Starlark y Haskell) e Ironic Mirror Core (capa formal en Agda y Lean 4).
+
+La innovación declarada es metodológica, no de modelado: tratar el propio comportamiento computacional como superficie de verificación, con un invariante central que encadena especificación, invariante, prueba formal, implementación, runtime y observación. No hay evidencia en la información proporcionada de que exista un modelo entrenado, un checkpoint o un pipeline de inferencia asociado.
 
 ## Capacidades
 
-- No es un modelo generativo; no genera texto, código ni respuestas.
-- El repositorio contiene implementaciones de kernels de atención GPU (Triton/CUDA) para investigación sobre descomposición y fusión de atención.
-- Incluye un sistema de verificación formal de invariantes (Agda, Lean 4, Scala, Starlark, Haskell) que comprueba propiedades matemáticas sobre el comportamiento de los kernels.
-- Implementa un agente auto-modificable (Marlborg-WORM) que puede reescribir sus propias reglas y monitorizar la carga computacional resultante (strain observation).
-- Proporciona un módulo de estimación de fase cuántica (Black Hole Engine) con soporte para backends de IBM, IonQ y Quantinuum.
-- No ofrece capacidades de tool calling, agentes conversacionales, visión ni audio.
+- No se declara ninguna capacidad de generación de texto, razonamiento, código, matemáticas o visión propia de un modelo de lenguaje.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes en el sentido de un LLM; el componente Marlborg-WORM describe un agente auto-modificable, pero sin especificar el motor de decisión ni si emplea un modelo subyacente.
+- No se documenta capacidad multilingüe.
+- Capacidades técnicas descritas a nivel de repositorio: kernels de atención en Triton/CUDA, flujos de estimación de fase cuántica en Q#, verificación formal de invariantes en Lean 4 y Agda, y monitorización de carga hardware en un agente auto-modificable.
+- No se mencionan modos de razonamiento extendido, etiquetas think, visión ni audio.
 
 ## Casos de uso
 
-- Investigación en verificación formal de sistemas de atención: los kernels de XREX Unified Attention pueden usarse para estudiar cómo descomponer la atención estándar y verificar formalmente que las variantes preservan propiedades de invariancia.
-- Desarrollo de agentes auto-modificables con límites observables: Marlborg-WORM permite experimentar con agentes que cambian su propio código y validan que el cambio no exceda un presupuesto de carga de hardware.
-- Estudio de computación cuántica como sustrato alternativo: Black Hole Engine ofrece un flujo de estimación de fase multi-backend para comparar ejecución en IBM, IonQ y Quantinuum.
-- Enseñanza de verificación formal aplicada a sistemas de ML: el módulo XREX Invariants demuestra cómo expresar invariantes de kernels en Agda/Lean y comprobar su preservación.
-- Exploración de "computación soberana": el repositorio sirve como referencia para arquitecturas que integran observación, transformación y verificación en un mismo bucle.
-- Investigación sobre kernels de atención en GPU: los kernels Triton incluidos pueden servir como base para experimentos de fusión y reordenamiento de operaciones de atención.
+- Investigación en kernels de atención: el componente XREX Unified Attention permite experimentar con descomposición, reordenación y fusión de atención a nivel de kernel en Triton y CUDA, útil para grupos que estudian implementaciones alternativas de atención en GPU.
+- Verificación formal de kernels: XREX Invariants y Ironic Mirror Core sirven para explorar cómo expresar y demostrar propiedades invariantes de un kernel en Lean 4 y Agda, separando especificación de implementación.
+- Prototipado de agentes auto-modificables: Marlborg-WORM puede emplearse como banco de pruebas para estudiar agentes que modifican su propio estado computacional con un límite observable y monitorización de carga, en entornos de investigación controlados.
+- Experimentación con computación cuántica multi-backend: Black Hole Engine permite probar flujos de estimación de fase cuántica sobre IBM, IonQ y Quantinuum desde una abstracción Q# común.
+- Estudio de sistemas guiados por invariantes: el bucle entrada, cómputo, observación, transformación y verificación puede usarse como marco docente o de investigación para diseñar sistemas donde la corrección se trata como objeto matemático.
+- Análisis de "cómputo soberano": el repositorio puede servir como referencia conceptual para proyectos que quieran integrar verificación formal, monitorización hardware y ejecución en sustratos heterogéneos (GPU, CPU, cuántico) en una misma arquitectura.
+- No es adecuado para casos de uso de producción con LLM (chat, generación de código, RAG, atención al cliente), ya que no hay modelo ni pesos publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no presenta métricas de rendimiento de inferencia, latencia, throughput ni precisión en tareas de ML estándar (MMLU, HumanEval, etc.). Tampoco se comparan tiempos de ejecución de los kernels o del sistema cuántico.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la información proporcionada.
-- Los kernels Triton requieren una GPU NVIDIA compatible con CUDA y Triton (p. ej., RTX 30xx/40xx, A100, H100), pero no se indican requisitos mínimos de VRAM.
-- El módulo cuántico (Q#) requiere acceso a backends cuánticos externos (IBM, IonQ, Quantinuum) o un simulador local.
-- Las capas de verificación formal (Agda, Lean 4, Haskell) se ejecutan en CPU; el consumo de memoria depende de la complejidad de las pruebas.
-- No hay opciones de despliegue tipo vLLM, Ollama o TGI porque no es un modelo de lenguaje.
+- VRAM estimada para inferencia: no disponible; no hay pesos ni modelo que cargar.
+- GPU recomendadas: no disponible. El componente de kernels Triton/CUDA requiere GPU compatible con CUDA para ejecutarse, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni ningún servidor de inferencia.
+- Latencia y throughput estimados: no disponible.
+- Requisitos adicionales de los subsistemas: Q# requiere un entorno de ejecución cuántica o simulador; Lean 4, Agda y Haskell requieren sus respectivas cadenas de herramientas; los kernels Triton requieren Python y CUDA.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es comparable con modelos de lenguaje o visión. No existen modelos similares en el sentido de ML; su categoría es la de investigación en sistemas de computación auto-reflexiva y verificación formal.
+No disponible. El artefacto no es un modelo de lenguaje con parámetros y contexto comparables; no se identifican alternativas equivalentes en la información proporcionada. Como referencias conceptuales del mismo espacio de investigación podrían citarse proyectos de verificación formal de kernels o de agentes auto-modificables, pero no se aportan datos comparativos en la model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA utilizable para tareas de generación, razonamiento o análisis; es un repositorio de código de investigación.
-- No hay datos de rendimiento, benchmarks ni validación externa publicada.
-- La licencia no está especificada; no se puede garantizar permisos de uso comercial o modificación.
-- El proyecto está en fase experimental; los componentes pueden no estar listos para producción.
-- La model card contiene terminología especulativa (p. ej., "sovereign compute") sin definiciones formales publicadas.
-- No se proporcionan instrucciones de instalación ni documentación de uso en la información disponible.
+- El repositorio tiene 0,0 GB y cero descargas: no contiene pesos ni artefactos de modelo utilizables para inferencia.
+- La licencia es propietaria (`snapkitty-proprietary`); cualquier uso comercial requiere revisar el fichero LICENSE del repositorio, y no se garantiza permiso de uso, modificación ni redistribución.
+- No hay información sobre sesgos, alucinación o limitaciones de idioma porque no hay modelo de lenguaje documentado.
+- La model card es fundamentalmente un manifiesto conceptual; no incluye métricas, resultados reproducibles ni instrucciones de instalación o ejecución verificables.
+- Los subsistemas dependen de múltiples lenguajes y cadenas de herramientas (Lean 4, Agda, Q#, Triton, Rust, C, Haskell, Common Lisp, Janet, Circom, Clash, SystemVerilog), lo que eleva considerablemente el coste de reproducción.
+- No se declara pipeline ni tarea en Hugging Face, por lo que la plataforma no puede ejecutar el artefacto como modelo.
+- Cualquier afirmación sobre capacidades de agente o de auto-modificación debe tratarse como hipótesis de investigación, no como funcionalidad validada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Snapkitty/ironic-mirror
-- Repositorio Marlborg-WORM: https://github.com/SNAPKITTYWEST/marlborg-worm
-- Repositorio XREX Unified Attention: https://github.com/SNAPKITTYWEST/xrex-unified-attention
-- Repositorio Black Hole Engine: https://github.com/SNAPKITTYWEST/black-hole-engine
-- Repositorio XREX Invariants Formal: https://github.com/SNAPKITTYWEST/xrex-invariants-formal
-
-No se han encontrado papers, blogs o demos adicionales en la información proporcionada.
+- Licencia: https://huggingface.co/Snapkitty/ironic-mirror/blob/main/LICENSE
+- marlborg-worm: https://github.com/SNAPKITTYWEST/marlborg-worm
+- xrex-unified-attention: https://github.com/SNAPKITTYWEST/xrex-unified-attention
+- black-hole-engine: https://github.com/SNAPKITTYWEST/black-hole-engine
+- xrex-invariants-formal: https://github.com/SNAPKITTYWEST/xrex-invariants-formal

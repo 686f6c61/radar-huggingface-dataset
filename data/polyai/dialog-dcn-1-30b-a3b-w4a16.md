@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Dialog-DCN-1-30B-A3B-W4A16 es la versión cuantizada a 4 bits del modelo de decisión sobre audio Dialog-DCN-1-30B-A3B, desarrollado por PolyAI (laboratorio PolyAI-LDN). No es un modelo generativo de texto al uso: es un modelo de decisión (decision model) entrenado para responder preguntas de elección múltiple sobre audio, como una llamada telefónica, directamente a partir de la señal de voz. Se puede consultar una grabación o formular preguntas de forma continua mientras una llamada en directo se está transmitiendo, lo que lo orienta a agentes de voz en producción.
+Dialog-DCN-1-30B-A3B-W4A16 es la version cuantizada a 4 bits (GPTQ W4A16, group size 32) de Dialog-DCN-1-30B-A3B, un modelo de decision sobre audio desarrollado por PolyAI. A diferencia de un asistente conversacional generico, el modelo responde preguntas de opcion multiple sobre audio (por ejemplo, una llamada telefonica) directamente a partir de la senal de audio, tanto sobre grabaciones completas como en streaming sobre llamadas en vivo. Su pipeline declarado es `audio-classification`.
 
-El modelo deriva de Qwen3-Omni-30B-A3B-Instruct, por lo que hereda una arquitectura MoE multimodal (texto, audio e imagen) con 31.719 millones de parámetros totales y aproximadamente 3.000 millones activos por token (de ahí el sufijo A3B). Esta variante concreta aplica cuantización GPTQ W4A16 con tamaño de grupo 32 mediante compressed-tensors, reduciendo el repositorio a 20,5 GB frente a los pesos bf16 originales.
+El modelo base deriva de Qwen3-Omni-30B-A3B-Instruct, una arquitectura MoE multimodal de Qwen, y se ha ajustado especificamente para tareas de decision con audio. La familia Dialog-DCN-1 se publica en cuatro tamanos (1.7B, 7B, E4B y 30B-A3B), con pesos bf16 y 4-bit en los tres mayores; PolyAI recomienda los pesos 4-bit sobre vLLM para inferencia en produccion.
 
-Su relevancia actual radica en que PolyAI publica la familia completa (7B, 30B-A3B y E4B) bajo licencia Apache 2.0, con pesos abiertos y un servidor de streaming en su repositorio de GitHub, lo que permite desplegar decisiones sobre audio en tiempo real sin depender de APIs cerradas. La recomendación del autor es usar precisamente estos pesos de 4 bits sobre vLLM.
+La relevancia actual es doble: por un lado, cubre un nicho poco poblado de modelos open-weight orientados a voz y agentes de voz con decision en streaming; por otro, su licencia Apache 2.0 y su base Qwen3-Omni lo hacen desplegable en infraestructura propia sin restricciones comerciales adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (hereda de Qwen3-Omni-30B-A3B-Instruct); familia qwen3_omni_moe |
-| Parametros totales | 31.719.205.488 (31,7 mil millones) |
-| Parametros activos | Aproximadamente 3 mil millones por token (sufijo A3B) |
+| Arquitectura | MoE multimodal derivada de Qwen3-Omni-30B-A3B-Instruct (transformers, `qwen3_omni_moe`) |
+| Parametros totales | 30B (segun el nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (segun el sufijo A3B del nombre; recuento no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ W4A16, 4 bits, group size 32; el modelo base dispone de pesos bf16 |
+| Tipos de cuantizacion | GPTQ W4A16, 4-bit, group size 32 (compressed-tensors) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Formato de pesos | safetensors (repo de 20.5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen3-Omni-30B-A3B-Instruct, un transformer con mezcla de expertos (MoE) y capacidades multimodales de audio, texto e imagen. La variante aquí descrita conserva esa arquitectura y aplica cuantización de solo pesos a 4 bits (W4A16) con GPTQ y group size 32, empaquetada con compressed-tensors para su carga en transformers y en vLLM. El repositorio ocupa 20,5 GB.
+El modelo es un ajuste fino del checkpoint Qwen3-Omni-30B-A3B-Instruct, por lo que hereda la arquitectura MoE multimodal de Qwen3-Omni: un transformer con mezcla de expertos y torre de audio, orientado a entrada de audio y salida de decisiones. La variante publicada aqui aplica cuantizacion GPTQ W4A16 con group size 32 mediante `compressed-tensors`, reduciendo los pesos a 4 bits con activaciones en 16 bits. El repositorio ocupa 20.5 GB, coherente con un checkpoint 4-bit de un modelo de 30B totales.
 
-El entrenamiento específico de PolyAI convierte el modelo base en un decisor de elección múltiple sobre audio: en lugar de generar texto libre, el modelo puntúa opciones y su respuesta es la opción con mayor probabilidad, según se detalla en la model card. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La model card menciona un detalle técnico relevante para la variante E4B (pesos k_proj, v_proj y k_norm de las capas KV-shared 24 a 41 que transformers no usa pero vLLM necesita); en esta variante de 30B-A3B no se documenta un aviso equivalente.
+PolyAI no detalla en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Si se indica que el modelo responde preguntas de opcion multiple sobre audio y que la respuesta se obtiene eligiendo la opcion con mayor probabilidad, lo que implica un enfoque de clasificacion sobre opciones mas que de generacion libre. La familia se evalua con EARS-bench, AudioDecisionBench, MMAU, MMSU y MMAR. Para el modelo E4B se documenta un detalle tecnico: al cargar bf16 en Transformers aparecen 54 pesos no usados (`k_proj`, `v_proj` y `k_norm` de las capas KV-shared 24 a 41), necesarios para vLLM pero no para Transformers, y el aviso es seguro de ignorar.
 
 ## Capacidades
 
-- Respuesta a preguntas de elección múltiple sobre audio, incluyendo llamadas telefónicas y grabaciones.
-- Procesamiento de audio en streaming: permite formular preguntas de forma continua mientras la llamada se transmite en directo.
-- Comprensión de habla y audio (pipeline declarado: audio-classification; tags de speech y audio).
-- Capacidades multimodales heredadas del modelo base Qwen3-Omni (texto, audio e imagen), aunque el uso documentado es la decisión sobre audio.
-- Integración con vLLM mediante pesos cuantizados W4A16, con endpoints compatibles según los tags del repositorio.
-- Soporte de tool calling, agentes, modo thinking o multilingüismo: no disponible en la información proporcionada.
+- Decision sobre audio: responde preguntas de opcion multiple a partir del audio, eligiendo la opcion con mayor probabilidad.
+- Procesamiento de audio en streaming: puede mantener preguntas mientras una llamada en vivo se transmite, segun la model card.
+- Analisis de grabaciones: consultas sobre llamadas telefonicas o grabaciones ya almacenadas.
+- Clasificacion de audio: pipeline declarado `audio-classification`.
+- Integracion con agentes de voz: etiquetado como `voice-agents` y `decision-model`.
+- Compatibilidad con endpoints: etiqueta `endpoints_compatible` en Hugging Face.
+- Capacidades de generacion de texto libre, codigo, matematicas o tool calling: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento de llamadas en centros de contacto: el modelo puede decidir, a partir del audio de la llamada, la categoría o intención del cliente eligiendo entre opciones predefinidas, lo que encaja con el pipeline de audio-classification y con la orientación de PolyAI a conversaciones empresariales críticas.
-- Control de calidad en tiempo real: durante una llamada en streaming, se pueden lanzar preguntas de elección múltiple para detectar incumplimientos de guion o tono sin esperar a la transcripción completa.
-- Verificación de identidad y autenticación por voz: responder preguntas cerradas sobre el audio (por ejemplo, si se han solicitado ciertos datos) como señal auxiliar en flujos de verificación.
-- Análisis posterior de grabaciones: procesar lotes de llamadas grabadas para clasificar motivos de contacto o resultados mediante preguntas de elección múltiple, aprovechando la licencia Apache 2.0 para uso comercial.
-- Moderación y detección de riesgo: formular preguntas cerradas sobre el contenido de una conversación (tono, amenazas, solicitudes sensibles) y usar la opción de mayor probabilidad como señal de alerta.
-- Agentes de voz con lógica de decisión: integrar el modelo como componente decisor dentro de un agente conversacional, combinándolo con un modelo generativo para la respuesta y dejando al DCN-1 la tarea de elegir entre acciones o estados.
-- Investigación en evaluación de audio: usar los pesos abiertos y el benchmark EARS-bench para reproducir o ampliar experimentos de decisión sobre audio.
+- Enrutamiento de llamadas en atencion al cliente: el modelo escucha la llamada y decide, entre opciones predefinidas, a que departamento o flujo debe ir el cliente, usando la senal de audio directamente en lugar de una transcripcion intermedia.
+- Control de calidad en centros de contacto: se pregunta al modelo si una llamada cumple criterios concretos (saludo, verificacion de identidad, resolucion) y se obtiene una opcion por probabilidad, lo que permite puntuar miles de grabaciones de forma automatica.
+- Deteccion de intencion en agentes de voz en tiempo real: al operar sobre audio en streaming, el modelo puede alimentar la logica de un agente telefonico que necesita decidir el siguiente paso mientras la conversacion sigue en curso.
+- Moderacion y compliance de audio: clasificar llamadas o mensajes de voz frente a un conjunto de categorias (fraude, abuso, solicitud sensible) eligiendo la opcion mas probable.
+- Analisis de encuestas de voz: dado un audio con respuesta abierta y un conjunto de opciones de codificacion, asignar la categoria correspondiente sin pipeline ASR separado.
+- Investigacion en evaluacion de audio: usar el modelo como evaluador de sistemas de voz o como referencia en benchmarks de decision sobre audio (EARS-bench, AudioDecisionBench).
+- Despliegue en produccion con vLLM: al ser la variante 4-bit recomendada por el autor para vLLM, encaja en servicios de inferencia con requisitos de memoria contenidos frente al bf16.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (accuracy, mayor es mejor). La respuesta del modelo es la opción con mayor probabilidad; AudioDecisionBench se evalúa sobre sus 1.989 preguntas públicas y MMAU sobre su conjunto test-mini de 1.000 preguntas.
+Resultados publicados por el autor (accuracy, mayor es mejor). La respuesta del modelo es la opcion con mayor probabilidad. AudioDecisionBench se puntua sobre sus 1.989 preguntas publicas y MMAU sobre su conjunto test-mini de 1.000 preguntas.
 
 | Modelo | Overall | EARS-bench | AudioDecisionBench | MMAU | MMSU | MMAR |
 |---|---|---|---|---|---|---|
-| Dialog-DCN-1-30B-A3B | 0,786 | 0,911 | 0,817 | 0,727 | 0,814 | 0,662 |
-| Dialog-DCN-1-7B | 0,754 | 0,890 | 0,813 | 0,695 | 0,760 | 0,614 |
-| Dialog-DCN-1-E4B | 0,669 | 0,877 | 0,769 | 0,569 | 0,671 | 0,457 |
+| Dialog-DCN-1-30B-A3B | 0.786 | 0.911 | 0.817 | 0.727 | 0.814 | 0.662 |
+| Dialog-DCN-1-7B | 0.754 | 0.890 | 0.813 | 0.695 | 0.760 | 0.614 |
+| Dialog-DCN-1-1.7B | 0.711 | 0.881 | 0.784 | 0.642 | 0.693 | 0.556 |
+| Dialog-DCN-1-E4B | 0.669 | 0.877 | 0.769 | 0.569 | 0.671 | 0.457 |
 
-No se han publicado en la información disponible resultados específicos de esta variante cuantizada W4A16; los datos anteriores corresponden al modelo base en bf16 según la model card.
+Los datos corresponden al modelo base 30B-A3B; la model card no publica una tabla separada para la variante W4A16, por lo que no se dispone de la degradacion exacta por cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio cuantizado ocupa 20,5 GB, por lo que se necesita al menos ese espacio en memoria más margen para el runtime y la caché KV; con pesos bf16 el requisito sería notablemente mayor (no cuantificado en la información disponible).
-- GPU recomendadas: por tamaño de pesos, encajan GPU de 24 GB o más (RTX 4090, L40S, A6000) para la variante 4 bits, y A100/H100 para despliegues con mayor concurrencia o para los pesos bf16.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB o más, como la RTX 4090, usando los pesos W4A16.
-- Opciones de despliegue: vLLM es la opción recomendada por el autor para los pesos de 4 bits; el repositorio también es cargable con transformers. No se documentan en la información disponible soportes de llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el repositorio de pesos 4-bit ocupa 20.5 GB, por lo que se necesita al menos ese espacio mas overhead de KV cache y activaciones; el valor exacto no esta publicado.
+- GPU recomendadas: no disponibles de forma explicita; el autor recomienda vLLM para los pesos 4-bit, lo que apunta a GPU de datacenter (A100, H100, L40S) como objetivo principal.
+- Cabe en GPU de consumo: no disponible; 20.5 GB de pesos exceden la VRAM de tarjetas de 16 GB y de 24 GB si se anade overhead, aunque no hay confirmacion del autor.
+- Opciones de despliegue: vLLM (recomendado por el autor), Transformers, y servidor de streaming propio publicado en el repositorio de GitHub. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Overall (benchmarks del autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Overall (5 benchmarks) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dialog-DCN-1-30B-A3B (esta variante W4A16) | 31,7 mil millones totales, ~3 mil millones activos | no disponible | 0,786 | Apache 2.0 | Hugging Face, pesos bf16 y 4 bits |
-| Dialog-DCN-1-7B | 7 mil millones | no disponible | 0,754 | Apache 2.0 | Hugging Face, pesos bf16 y 4 bits |
-| Dialog-DCN-1-E4B | no disponible | no disponible | 0,669 | Apache 2.0 | Hugging Face, pesos bf16 y 4 bits |
-| Qwen3-Omni-30B-A3B-Instruct (modelo base) | 30B-A3B | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Dialog-DCN-1-30B-A3B (esta variante W4A16) | 30B totales, 3B activos | no disponible | 0.786 | Apache 2.0 | Hugging Face, vLLM |
+| Dialog-DCN-1-7B | 7B | no disponible | 0.754 | Apache 2.0 | Hugging Face |
+| Dialog-DCN-1-1.7B | 1.7B | no disponible | 0.711 | Apache 2.0 | Hugging Face |
+| Dialog-DCN-1-E4B | E4B (Gemma 4) | no disponible | 0.669 | Apache 2.0 | Hugging Face |
 
-La comparativa con modelos de otras familias orientados a decisión sobre audio no está disponible en la información proporcionada.
+La comparativa interna muestra una ganancia de 0.032 en Overall del 30B-A3B frente al 7B, y de 0.075 frente al 1.7B, a cambio de un checkpoint 4-bit de 20.5 GB. No se dispone de comparativas con modelos de otras familias en la informacion proporcionada; la model page de PolyAI indica que alli se comparan con otros modelos, pero esos datos no estan incluidos.
 
 ## Limitaciones y advertencias
 
-- El modelo es un decisor de elección múltiple, no un generador de texto libre: su salida es la opción con mayor probabilidad, lo que limita su uso fuera de ese paradigma.
-- No se documentan en la información disponible los idiomas soportados, lo que impide garantizar cobertura multilingüe en producción.
-- No se especifica la longitud de contexto, un dato crítico para llamadas largas o streaming prolongado.
-- La cuantización W4A16 puede introducir degradación de precisión respecto a los pesos bf16; no se han publicado métricas de esta variante cuantizada.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al tratarse de un modelo derivado de Qwen3-Omni, pueden heredarse sesgos del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el archivo NOTICE del repositorio, que nombra el modelo base y su licencia.
-- El modelo tiene muy poca tracción pública (5 descargas y 0 likes en el momento de la consulta), por lo que la validación comunitaria es escasa.
-- Para audio en producción conviene verificar el comportamiento del servidor de streaming del repositorio de GitHub, ya que la model card remite a él para el arranque rápido.
+- El modelo esta disenado para responder preguntas de opcion multiple sobre audio; no es un generador de texto general ni un asistente conversacional.
+- Riesgo de alucinacion: al elegir siempre la opcion mas probable, puede forzar una respuesta aunque ninguna opcion sea correcta; no hay mecanismo de abstenccion documentado.
+- Sesgos conocidos: no disponibles; no se documenta composicion del dataset ni evaluacion de sesgos por acento, idioma o genero.
+- Idiomas soportados: no disponibles en la model card.
+- Longitud de contexto: no disponible, lo que impide planificar llamadas largas sin validacion empirica.
+- Los benchmarks publicados corresponden al modelo base bf16; no hay tabla especifica para la cuantizacion W4A16, por lo que la perdida de precision real no esta cuantificada.
+- Licencia Apache 2.0, permisiva para uso comercial; el modelo base (Qwen3-Omni-30B-A3B-Instruct) tambien es Apache 2.0 segun la model card.
+- El recuento de parametros (30B totales, 3B activos) proviene del nombre del modelo y no ha sido verificado.
+- Al cargar bf16 en Transformers aparecen 54 pesos no usados en las capas KV-shared 24 a 41 (documentado para E4B); el aviso es seguro de ignorar segun el autor, pero conviene verificarlo en la variante 30B.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/PolyAI/Dialog-DCN-1-30B-A3B-W4A16
 - Modelo base: https://huggingface.co/PolyAI/Dialog-DCN-1-30B-A3B
-- Colección Dialog-DCN-1: https://huggingface.co/collections/PolyAI/dialog-dcn-1-6b17202d7673b011a1c72912
+- Modelo del que deriva el base: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Codigo y servidor de streaming: https://github.com/PolyAI-LDN/dialog-dcn-1
+- Pagina del modelo: https://poly.ai/dialog-dcn-1
+- Coleccion de todos los tamanos: https://huggingface.co/collections/PolyAI/dialog-dcn-1-6b17202d7673b011a1c72912
 - Benchmark EARS-bench: https://huggingface.co/datasets/PolyAI/EARS-bench
-- Código y servidor de streaming: https://github.com/PolyAI-LDN/dialog-dcn-1
-- Página del modelo: https://poly.ai/dialog-dcn-1
-- Modelo base original Qwen3-Omni-30B-A3B-Instruct: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
-- Sitio de PolyAI: https://poly.ai/
-- Sobre PolyAI: https://poly.ai/about

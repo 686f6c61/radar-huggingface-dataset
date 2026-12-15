@@ -2,112 +2,116 @@
 
 ## Resumen
 
-UltiMed v2.1 es un ajuste fino especializado en dictado médico en francés del modelo de reconocimiento automático del habla Parakeet TDT 0.6B v3. Parte de los pesos de `moondream/parakeet-ultra` (post-entrenamiento en precisión completa de `nvidia/parakeet-tdt-0.6b-v3`) y se distribuye en formato ONNX para inferencia en navegador y CPU. Lo desarrolla Olicorne, un autor independiente que mantiene el ecosistema UltiMed (dataset, modelo y reglas de corrección regex) con financiación propia.
+UltiMed v2.1 es un ajuste fino en dominio médico en francés del modelo de reconocimiento automático del habla (ASR) Parakeet Ultra de Moondream, a su vez un post-entrenamiento en precisión completa de `nvidia/parakeet-tdt-0.6b-v3`. Lo publica el autor independiente Olicorne bajo licencia CC-BY-4.0, y está exportado a ONNX para inferencia en navegador y CPU, con varias precisiones de encoder en el mismo repositorio.
 
-El modelo resuelve un problema concreto: la transcripción de dictados médicos densos en francés, donde los modelos ASR genéricos fallan sistemáticamente en nombres de fármacos y terminología clínica. La versión v2.1 es un reentrenamiento sobre el mismo dataset que v2 (`Olicorne/UltiMed-ASR-FR-v2`, más de 3.300 horas de dictado médico francés) pero con la receta de entrenamiento de v1: tasa de aprendizaje cinco veces menor y repetición (rehearsal) de Common Voice en seis idiomas. El objetivo declarado es corregir la regresión de v2 en voz real, donde el modelo se apoyaba en las plantillas de frase vistas en entrenamiento en lugar de en el audio.
+El modelo resuelve un problema concreto: la transcripción de dictado médico en francés, donde los modelos ASR generalistas fallan sistemáticamente en nombres de fármacos y terminología clínica. Se entrenó sobre el dataset `Olicorne/UltiMed-ASR-FR-v2` (más de 3.300 horas de dictado médico francés) y se acompaña de reglas regex de corrección post-decodificación. La versión 2.1 es un reentrenamiento que corrige la regresión de v2 en voz real: v2 sobreajustaba a las plantillas de frase del corpus y transcribía mal audio real; v2.1 vuelve a la receta de v1 (learning rate 5 veces menor y repetición con Common Voice en 6 idiomas).
 
-Arquitectura NeMo Conformer con decodificación TDT (Token-and-Duration Transducer) de 0,6 mil millones de parámetros. El repositorio incluye varias precisiones del encoder (fp32, int8, etc.) en carpetas separadas, con un tamaño total de 21,4 GB. La licencia es CC-BY-4.0 y el único idioma declarado es el francés, aunque el modelo conserva cierta capacidad multilingüe residual por el rehearsal con Common Voice.
+Con 0,6B parámetros y arquitectura NeMo Conformer-TDT, es un modelo compacto pensado para despliegue local y privacidad: la app Parakeet Web transcribe íntegramente en cliente, sin enviar audio a servidores.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | NeMo Conformer con decodificador TDT (Token-and-Duration Transducer) |
-| Parametros totales | 0,6 mil millones (600M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR; soporta pasada única de audio largo, p. ej. 10 minutos en VoxPopuli) |
-| Tipos de cuantizacion | fp32 e int8 (carpetas separadas en el repo); otras precisiones del encoder según layout |
-| Idiomas soportados | francés (declarado); retención multilingüe residual por rehearsal con Common Voice en 6 idiomas |
+| Arquitectura | NeMo Conformer-TDT (transducer con Token-and-Duration Transducer) |
+| Parámetros totales | 0,6B (según nomenclatura del modelo base `parakeet-tdt-0.6b-v3`) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | Varias precisiones de encoder en el mismo repo (fp32 dividido en dos shards, int8, entre otras; detalle exacto por carpeta no disponible) |
+| Idiomas soportados | Francés (etiqueta `fr`); el entrenamiento incluyó repetición con Common Voice en 6 idiomas |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (exportación para onnx-asr y app de navegador) |
+| Formato de pesos | ONNX (compatible con `onnx-asr` y Parakeet Web) |
+| Tamaño del repositorio | 21,4 GB |
+| Modelo base | `moondream/parakeet-ultra` (post-train de `nvidia/parakeet-tdt-0.6b-v3`) |
+| Pipeline | automatic-speech-recognition |
+| Dataset de entrenamiento | `Olicorne/UltiMed-ASR-FR-v2` (3.300+ horas de dictado médico francés) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Conformer de 600M parámetros con decodificador TDT, la misma arquitectura que `nvidia/parakeet-tdt-0.6b-v3`. El entrenamiento parte de la reconstrucción en NeMo de los pesos de `moondream/parakeet-ultra` (publicada en `Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx`) y se ajusta sobre el dataset `Olicorne/UltiMed-ASR-FR-v2`, con más de 3.300 horas de dictado médico francés. La receta de v2.1 replica la de v1: tasa de aprendizaje cinco veces menor que v2 y rehearsal con Common Voice en seis idiomas para mitigar el olvido catastrófico y la dependencia de plantillas de frase.
+El modelo es un NeMo Conformer-TDT: un encoder Conformer acoplado a un decoder transducer con predicción conjunta de token y duración (TDT), lo que permite decodificación no autorregresiva eficiente en CPU. Los pesos de partida son la reconstrucción NeMo publicada en `Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx`, derivada del post-entrenamiento en precisión completa de Moondream sobre `nvidia/parakeet-tdt-0.6b-v3`.
 
-La innovación principal de esta versión es la corrección del sesgo de plantillas detectado en v2: en uso real, v2 producía salidas como "la prescription devant l'accès" en lugar de "la prescription venlafaxine", apoyándose en patrones textuales del entrenamiento en vez de en la señal acústica. v2.1 reentrena con la receta más conservadora de v1 para forzar al modelo a atender al audio. La exportación a ONNX está pensada para `onnx-asr` y para la app de navegador Parakeet Web, con el encoder fp32 dividido en dos shards (`encoder-model.onnx.data.000` y `.data.001`) que ONNX resuelve relativos al grafo. Los modelos v1, v2 y v2.1 comparten arquitectura, tokenizer (`vocab.txt`), `config.json` y layout de ficheros, por lo que el intercambio es directo cambiando solo el id del modelo.
+El ajuste fino se hizo sobre el dataset UltiMed-ASR-FR-v2 (más de 3.300 horas de dictado médico en francés). La versión 2.1 reentrena con la receta de v1: learning rate 5 veces menor que v2 y repetición con Common Voice en 6 idiomas para evitar que el modelo se apoye en las plantillas de frase del corpus médico en lugar del audio. El resultado se exporta a ONNX con varias precisiones de encoder en carpetas separadas, manteniendo el mismo `vocab.txt`, `config.json` y estructura de ficheros que v1 y v2, de modo que el cambio entre versiones es solo cambiar el model id.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en francés, especializado en dictado médico denso.
-- Transcripción de audio largo en una sola pasada (validado con 10 minutos de VoxPopuli en francés).
+- Reconocimiento automático del habla en francés, orientado a dictado médico y terminología clínica.
+- Transcripción de audio largo en una sola pasada (se documenta una prueba de 10 minutos con VoxPopuli en francés).
 - Decodificación greedy y beam search (beam 5 con MAES).
-- Phrase boosting para sesgar la decodificación hacia términos concretos (nombres de fármacos, terminología clínica).
-- Inferencia en navegador y en CPU gracias a la exportación ONNX; transcripción íntegramente en cliente sin envío de audio a servidores.
-- Compatibilidad con reglas de corrección regex post-decodificación (UltiMed regex fixes) para corregir nombres de fármacos.
-- Retención multilingüe residual (inglés y otros idiomas de Common Voice) pese a estar especializado en francés.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente ASR.
+- Phrase boosting (sesgo léxico hacia términos médicos y nombres de fármacos).
+- Compatibilidad con reglas regex de corrección post-decodificación (`UltiMed-ASR-FR-v2-regex-fixes`) que corrigen nombres de fármacos y términos médicos.
+- Inferencia en navegador y CPU mediante ONNX, sin envío de audio a servidores.
+- Retención multilingüe parcial (evaluada en FLEURS; el modelo está etiquetado solo como `fr`).
 
 ## Casos de uso
 
-- Dictado médico clínico en francés: transcripción de notas de consulta, prescripciones e informes donde los nombres de fármacos son críticos; el ajuste fino y el phrase boosting reducen errores en terminología que los modelos genéricos fallan.
-- Integración en aplicaciones de navegador con privacidad estricta: al ejecutarse vía ONNX en el cliente (Parakeet Web), el audio del paciente no sale de la máquina, lo que facilita el cumplimiento de requisitos de protección de datos en entornos sanitarios.
-- Post-procesado de transcripciones en pipelines clínicos: combinado con las reglas regex de UltiMed, se aplica sustitución de texto tras la decodificación para corregir nombres de fármacos a coste casi nulo.
-- Transcripción de audio largo sin segmentar: una pasada única de hasta 10 minutos permite procesar dictados completos o sesiones clínicas sin trocear el audio ni perder contexto entre fragmentos.
-- Evaluación y benchmarking de ASR médico: el dataset UltiMed-ASR-FR-v2 y este modelo sirven para medir y comparar sistemas ASR en francés clínico con CER/WER normalizados.
-- Despliegue en CPU o hardware modesto: la cuantización int8 y el formato ONNX permiten servir transcripción médica en servidores sin GPU o en estaciones de trabajo clínicas.
-- Investigación en adaptación de dominio ASR: sirve como caso de estudio de ajuste fino con rehearsal multilingüe para evitar olvido catastrófico y sesgo de plantillas.
+- Dictado clínico en consulta: transcribir notas médicas dictadas en francés con terminología de fármacos, usando phrase boosting y las reglas regex para corregir nombres de medicamentos antes de guardar la nota en el historial del paciente.
+- Aplicación web de transcripción privada: integrar los ficheros ONNX en una app de navegador (como Parakeet Web) para que el audio se procese en el cliente y no salga del dispositivo, útil en entornos sanitarios con requisitos de privacidad.
+- Evaluación y entrenamiento de ASR médico: usar el dataset UltiMed-ASR-FR-v2 y este modelo como referencia para medir WER/CER de otros sistemas en dominio médico francés.
+- Transcripción de audio largo: procesar grabaciones de consultas o sesiones de formación de hasta 10 minutos en una sola pasada, reduciendo la fragmentación y los errores de concatenación.
+- Despliegue en CPU sin GPU: servir la transcripción en servidores modestos o portátiles con ONNX Runtime, aprovechando las precisiones int8 para reducir huella de memoria.
+- Pipeline de corrección post-ASR: combinar la salida del modelo con las reglas regex de UltiMed para producir transcripciones limpias de nombres de fármacos en sistemas de historia clínica electrónica.
+- Investigación en ASR de dominio específico: comparar recetas de ajuste fino (v1 frente a v2 frente a v2.1) sobre el mismo dataset y arquitectura para estudiar sobreajuste a plantillas de frase.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (v2.1 salvo indicación):
+Datos publicados en la model card (conjunto de prueba de voz real retenido: un hablante, 352 grabaciones):
 
-| Prueba | Modelo | Resultado |
-|---|---|---|
-| Voz real, 147 clips, un hablante (WER) | v2.1 | 9,7 % |
-| Voz real, 147 clips, un hablante (WER) | v1 | 11,3 % |
-| Voz real, francés (WER) | v2.1 | 10,2 % |
-| Voz real, francés (WER) | v2 | 9,4 % (dentro del ruido a este tamaño) |
-| Voz real, inglés (WER) | v2.1 | 5,7 % |
-| Voz real, inglés (WER) | v2 | 9,1 % |
-| Voz real, nombres de fármacos | v2.1 | no mejor que v1 ni v2 |
-| Voz real, CER normalizado, beam 5 (medido sobre v2) | modelo base | 4,9 % |
-| Voz real, CER normalizado, beam 5 (medido sobre v2, int8) | v2 | 2,5 % |
-| Voz real, CER normalizado, beam 5 (medido sobre v2, phrase boosting + reglas) | v2 | 2,4 % |
+| Modelo | WER global | WER francés | WER inglés | Nombres de fármacos |
+|---|---|---|---|---|
+| UltiMed v1 | 14,0 % | no disponible | no disponible | no disponible |
+| UltiMed v2 | no disponible | 8,8 % | 13,5 % | no mejor que v1 ni v2.1 |
+| UltiMed v2.1 | 9,5 % | 9,8 % | 8,4 % | no mejor que v1 ni v2.1 |
+| v2.1 + reglas + phrase boosting | 7,6 % | no disponible | no disponible | no disponible |
 
-Nota: las cifras de CER sobre el modelo base y v2 no se reejecutaron para v2.1. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) por tratarse de un modelo ASR.
+Prueba de estrés de voz real (10 dictados médicos densos, 15 grabaciones, CER normalizado, beam 5; medido sobre v2, no re-ejecutado para v2.1):
+
+| Configuración | CER normalizado |
+|---|---|
+| Modelo base | 4,9 % |
+| v2 int8 | 2,5 % |
+| v2 int8 + phrase boosting + reglas | 2,4 % |
+
+Otras evaluaciones mencionadas en la model card sin cifras detalladas en la información proporcionada: decodificación greedy, beam 5 (MAES), retención multilingüe en FLEURS y audio largo de 10 minutos en VoxPopuli francés.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 600M parámetros, la inferencia en fp32 requiere del orden de 2,5-3 GB y en int8 alrededor de 1-1,5 GB (estimación por tamaño, no publicada por el autor).
-- GPU recomendadas: cualquier GPU con suficiente memoria para el encoder en la precisión elegida; el autor entrena en una única GPU de consumo y solicita una RTX 5090 para acelerar el desarrollo.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más en int8; también en CPU.
-- Opciones de despliegue: ONNX Runtime vía `onnx-asr`, app de navegador Parakeet Web; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este modelo ASR).
+- VRAM estimada: no disponible de forma explícita; con 0,6B parámetros el modelo es muy ligero, y las precisiones int8 reducen aún más la huella (el repo completo ocupa 21,4 GB por incluir varias precisiones).
+- GPU recomendadas: no se especifican; el autor entrena con una única GPU de consumo y solicita una RTX 5090 para acelerar el desarrollo.
+- Cabe en GPU de consumo: sí, por tamaño (0,6B parámetros); no se detallan modelos concretos.
+- Opciones de despliegue: ONNX Runtime, `onnx-asr`, Parakeet Web (navegador), Plumed; inferencia en CPU documentada.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Notas |
+| Modelo | Parámetros | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| UltiMed v2.1 (este) | 600M | pasada única hasta 10 min | fr (residual multilingüe) | CC-BY-4.0 | Ajuste médico francés, ONNX, WER voz real 9,7 % |
-| UltiMed v1 | 600M | pasada única | fr | CC-BY-4.0 | Predeterminado médico en Parakeet Web y Plumed; WER voz real 11,3 % |
-| UltiMed v2 | 600M | pasada única | fr | CC-BY-4.0 | Mejor en francés (9,4 %) pero regresión en voz real por sesgo de plantillas |
-| nvidia/parakeet-tdt-0.6b-v3 (base) | 600M | pasada única | multilingüe | no disponible en la información | Modelo base sin ajuste médico; CER 4,9 % en voz real (medido sobre v2) |
+| UltiMed v2.1 (este) | 0,6B | fr | CC-BY-4.0 | ONNX | Ajuste médico francés; WER 9,5 % en voz real |
+| UltiMed v1 | 0,6B | fr | CC-BY-4.0 | ONNX | Versión anterior; WER 14,0 % en voz real; opción por defecto en Parakeet Web y Plumed |
+| `nvidia/parakeet-tdt-0.6b-v3` | 0,6B | multilingüe | no disponible | NeMo | Modelo base de NVIDIA |
+| `moondream/parakeet-ultra` | 0,6B | no disponible | no disponible | no disponible | Post-entrenamiento en precisión completa del anterior |
 
 ## Limitaciones y advertencias
 
-- Especializado en francés: el rendimiento en otros idiomas es residual y no está garantizado, aunque el rehearsal con Common Voice mitiga el olvido.
-- Sesgo de plantillas: v2 mostraba dependencia de plantillas de frase del entrenamiento; v2.1 lo corrige parcialmente, pero el riesgo persiste en dominios poco representados.
-- Nombres de fármacos: v2.1 no mejora a v1 ni a v2 en esta categoría según las mediciones del autor; se recomienda combinar con phrase boosting y las reglas regex de UltiMed.
-- Riesgo de alucinación: como todo modelo ASR, puede generar texto plausible no presente en el audio, especialmente en pasajes ruidosos o con terminología fuera de dominio.
-- Métricas limitadas: las cifras de voz real provienen de un único hablante y 147 clips, por lo que la significancia estadística es baja ("dentro del ruido a este tamaño").
-- Licencia CC-BY-4.0: permite uso comercial con atribución; no se indican restricciones adicionales, pero conviene verificar los términos del modelo base `moondream/parakeet-ultra` y de `nvidia/parakeet-tdt-0.6b-v3`.
-- Uso clínico: no se declara validación regulatoria ni clínica; no debe usarse como dispositivo médico sin evaluación independiente.
-- Tamaño del repo (21,4 GB): incluye varias precisiones del encoder, lo que puede complicar el despliegue en entornos con almacenamiento limitado.
+- Sesgo de dominio: entrenado específicamente para dictado médico francés; el rendimiento fuera de ese dominio no está garantizado.
+- Riesgo de sobreajuste a plantillas de frase: documentado en v2, donde el modelo transcribía según plantillas del corpus en lugar del audio; v2.1 lo mitiga pero no elimina el riesgo.
+- Nombres de fármacos: v2.1 no mejora a v1 ni a v2 en esta categoría; se recomienda combinar con las reglas regex y phrase boosting para alcanzar el 7,6 % de WER.
+- Idiomas: etiquetado solo como francés; la retención multilingüe se evaluó en FLEURS pero no se garantiza su calidad.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; verificar obligaciones de atribución en producción.
+- Tamaño del repo: 21,4 GB por incluir múltiples precisiones; seleccionar solo la carpeta de precisión necesaria para el despliegue.
+- Cambios de versión: los ids antiguos redirigen a v1; actualizar enlaces y referencias.
+- Proyecto autofinanciado: el mantenimiento depende de un único autor con una GPU de consumo; no hay garantías de soporte continuado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx
-- Modelo v1: https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx
+- Modelo en Hugging Face: https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx
+- Versión anterior (v1): https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx
 - Dataset UltiMed-ASR-FR-v2: https://huggingface.co/datasets/Olicorne/UltiMed-ASR-FR-v2
-- Modelo base moondream/parakeet-ultra: https://huggingface.co/moondream/parakeet-ultra
-- Modelo original nvidia/parakeet-tdt-0.6b-v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Pesos base en ONNX: https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx
-- Reglas regex UltiMed: https://github.com/UltiMed-Org/UltiMed-ASR-FR-v2-regex-fixes
+- Modelo base Moondream: https://huggingface.co/moondream/parakeet-ultra
+- Modelo base NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Reconstrucción NeMo ONNX: https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx
+- Reglas regex de corrección: https://github.com/UltiMed-Org/UltiMed-ASR-FR-v2-regex-fixes
 - Organización UltiMed: https://github.com/UltiMed-Org
 - App Parakeet Web: https://parakeetweb.olicorne.org/
 - Código de Parakeet Web: https://github.com/thiswillbeyourgithub/parakeet_web
-- Proyecto Plumed: https://github.com/PlumedOrg/Plumed
-- onnx-asr: https://github.com/istupakov/onnx-asr
+- Plumed: https://github.com/PlumedOrg/Plumed
+- Librería onnx-asr: https://github.com/istupakov/onnx-asr
 - Sitio del autor: https://olicorne.org
-- Prueba de estrés con voz real: REAL_VOICE_STRESS_TEST.md (en el repositorio del modelo)

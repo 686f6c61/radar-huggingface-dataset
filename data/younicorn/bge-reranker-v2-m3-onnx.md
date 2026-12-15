@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Younicorn/bge-reranker-v2-m3-ONNX es una distribucion en formato ONNX del modelo de reranking BAAI/bge-reranker-v2-m3, desarrollado originalmente por el Beijing Academy of Artificial Intelligence (BAAI). Este repositorio, publicado por el usuario Younicorn, no introduce un modelo nuevo: empaqueta el mismo reranker en multiples grafos ONNX con distintas precisiones (fp16, fp8, int8, mxfp4, q4f16, q8 y q8f16) para facilitar su despliegue en entornos heterogeneos sin depender de PyTorch.
+`Younicorn/bge-reranker-v2-m3-ONNX` es una colección de grafos ONNX del modelo de reranking `BAAI/bge-reranker-v2-m3`, publicado por el usuario Younicorn. El modelo base es un cross-encoder basado en arquitectura XLM-RoBERTa que puntúa pares consulta-documento para reordenar resultados de búsqueda. Este repositorio empaqueta múltiples precisiones (fp16, fp8, int8, mxfp4, q4f16 y q8) en un único lugar, con pesos externos (`*.onnx_data`) junto a cada grafo.
 
-El modelo base es un cross-encoder basado en la arquitectura XLM-RoBERTa que puntua pares consulta-documento para reordenar resultados de recuperacion. La version ONNX mantiene esa funcion y anade portabilidad: los grafos se cargan directamente con ONNX Runtime desde Python, C++, C# o transformers.js, lo que simplifica su integracion en pipelines de busqueda y RAG.
+La relevancia de esta publicación radica en que permite ejecutar el reranker en cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT, NPU), sin depender de PyTorch. El autor publica métricas de fidelidad frente al grafo float32 de referencia y de rendimiento medidas en una RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29.
 
-La relevancia de esta ficha radica en que ofrece una via practica para ejecutar un reranker multilingue de calidad en produccion con distintas restricciones de hardware, desde CPU hasta GPU con FP4 o NPU. El repositorio ocupa 5,9 GB e incluye pesos externos junto a cada grafo.
+El repositorio ocupa 6,5 GB en total, pero cada precisión individual pesa entre 570 MB y 1.364 MB. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en XLM-RoBERTa (modelo base BAAI/bge-reranker-v2-m3) |
+| Arquitectura | XLM-RoBERTa (cross-encoder para reranking) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int8 estatico (W8A8), mxfp4 (bloques de 32), q4f16, q8 dinamico, q8f16 |
-| Idiomas soportados | no disponible (el modelo base es multilingue, pero la model card no lo detalla) |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int8 (W8A8 estatico), mxfp4 (4-bit float, bloques de 32), q4f16 (pesos 4-bit, computo fp16), q8 (int8 dinamico) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Libreria | onnx |
+| Modelo base | BAAI/bge-reranker-v2-m3 |
+| Tamano del repositorio | 6,5 GB |
+| Descargas | 34 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un cross-encoder de la familia XLM-RoBERTa que recibe un par (consulta, documento) y produce una puntuacion de relevancia. A diferencia de los bi-encoders, que generan embeddings independientes, el cross-encoder procesa ambos textos conjuntamente, lo que mejora la precision del reordenamiento a costa de un mayor coste computacional por par evaluado.
+El modelo subyacente, `BAAI/bge-reranker-v2-m3`, es un cross-encoder basado en XLM-RoBERTa que recibe un par (consulta, documento) y produce una puntuación de relevancia. Este repositorio no entrena un modelo nuevo: exporta y cuantiza el modelo base a formato ONNX en seis precisiones distintas. Los grafos float32 de referencia se usaron para construir las variantes cuantizadas, pero no se publican.
 
-La model card de este repositorio no documenta el proceso de entrenamiento del modelo base: no se indican numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La innovacion de esta publicacion es exclusivamente de empaquetado: se generan grafos ONNX en siete precisiones a partir de un grafo float32 de referencia que no se publica, y se descartan las variantes que perdian calidad. Las precisiones cubren desde GPU y WebGPU (fp16, q4f16) hasta CPU (q8), pasando por CUDA/TensorRT (fp8, mxfp4) y NPU (int8).
+El autor indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas y no se listan. Cada precisión se caracteriza por su tamaño, las plataformas donde se ejecuta, la fidelidad de salida (similitud coseno frente al grafo float32 en entradas reales) y el rendimiento medido. La fidelidad se reporta mediante NDCG@10 en dos tareas de reranking: bitext-fr-en y squad-en.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento: asigna una puntuacion de relevancia a cada par, apto para reordenar resultados de un retriever inicial.
-- Evaluacion de calidad de recuperacion: util para medir ndcg10 en tareas de reranking sobre datasets como bitext-fr-en y squad-en.
-- Ejecucion multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, wasm y WebGPU.
-- Despliegue en CPU, GPU, NPU y aceleradores con soporte de FP4 o FP8, segun la precision elegida.
-- Soporte multilingue heredado del modelo base (no detallado en la model card).
-- No se documentan capacidades de generacion de texto, tool calling, agentes ni vision: es un modelo de scoring, no generativo.
+- Reranking de pares consulta-documento para búsqueda y recuperación de información.
+- Puntuación de relevancia en pipelines de RAG (generación aumentada por recuperación).
+- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js.
+- Despliegue en GPU (CUDA, TensorRT), CPU, NPU, WebGPU y WASM.
+- Seis precisiones intercambiables en un mismo repositorio para ajustar calidad, memoria y velocidad.
+- No se documentan capacidades de generación de texto, tool calling ni agentes: es un modelo de reranking, no un modelo generativo.
 
 ## Casos de uso
 
-- RAG en produccion: reordenar los documentos recuperados por un retriever vectorial antes de pasarlos al LLM, usando la variante fp16 en GPU para minimizar latencia y mantener precision.
-- Busqueda empresarial en CPU: desplegar la variante q8 en servidores sin GPU para reordenar resultados de un buscador interno, con ndcg10 de 97,74 % en squad-en.
-- Sistemas embebidos y edge: usar q4f16 o q8f16 con WebGPU o wasm para reranking en el navegador o en dispositivos con recursos limitados.
-- Pipelines de evaluacion offline: integrar los grafos ONNX en scripts de evaluacion de recuperacion para medir ndcg10 de forma reproducible sin depender de PyTorch.
-- Servicios multilingues de atencion al cliente: reranking de respuestas candidatas en varios idiomas aprovechando la base XLM-RoBERTa.
-- Despliegue en aceleradores especializados: emplear int8 en NPU o mxfp4/fp8 en TensorRT para maximizar throughput en infraestructura dedicada.
-- Integracion en aplicaciones .NET o C++: cargar los grafos directamente con ONNX Runtime en entornos donde no se dispone de Python.
+- Reranking en pipelines RAG: tras una recuperación inicial con un modelo de embeddings, el cross-encoder puntúa y reordena los documentos candidatos para mejorar la precisión de los fragmentos que se pasan al LLM. La precisión `fp16` en GPU ofrece 16,4 queries/s con 1.311 MB de memoria.
+- Búsqueda empresarial en producción: desplegado con ONNX Runtime sobre CPU o NPU usando `int8` o `q8`, con consumo de memoria de 316-325 MB, adecuado para entornos con recursos limitados aunque con menor throughput (0,14-0,18 queries/s).
+- Aplicaciones web en el navegador: las precisiones `fp16`, `q4f16`, `int8` y `q8` se ejecutan en WebGPU o WASM, permitiendo reranking del lado del cliente con transformers.js sin backend dedicado.
+- Servicios de alto rendimiento con TensorRT: la precisión `fp8` ofrece 21,7 queries/s (ganancia sobre `fp16` en TensorRT) con 570 MB de tamaño y 1.019 MB de memoria, para cargas con muchas consultas por segundo.
+- Búsqueda multilingüe: el modelo base es XLM-RoBERTa y la evaluación incluye la tarea bitext-fr-en, lo que respalda su uso en reranking bilingüe francés-inglés; el resto de idiomas no está documentado en esta ficha.
+- Evaluación de relevancia en conjuntos de datos: la métrica NDCG@10 reportada por precisión permite elegir la variante que mantiene calidad (fp16, int8, mxfp4, q4f16 y q8 alcanzan 100,00 % en bitext-fr-en) frente a la que ahorra memoria.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29, salvo las precisiones solo para CPU. La calidad se expresa como ndcg10 (mayor es mejor).
+Métricas reportadas por el autor (NDCG@10 y velocidad medidas en RTX 4070 Ti 12 GB e Intel i7-8700K con ONNX Runtime 1.29):
 
-| Precision | Tamano | Ejecuta en | Calidad (bitext-fr-en / squad-en) | Velocidad | VRAM |
-|---|---|---|---|---|---|
-| fp16 | 1.136 MB | GPU, WebGPU | 100,00 % / 97,50 % | 13,7 items/s | 2.000 MB |
-| fp8 | 570 MB | CUDA, TensorRT | 99,82 % / 97,58 % | no disponible | no disponible |
-| int8 | 1.364 MB | NPU, TensorRT, CPU | 100,00 % / 96,59 % | no disponible | no disponible |
-| mxfp4 | 691 MB | TensorRT (FP4), compiladores | 100,00 % / 97,12 % | no disponible | no disponible |
-| q4f16 | 702 MB | GPU, WebGPU | 100,00 % / 97,15 % | 12,8 items/s | 1.326 MB |
-| q8 | 570 MB | CPU | 100,00 % / 97,74 % | no disponible | no disponible |
-| q8f16 | 853 MB | GPU, wasm | 100,00 % / 97,32 % | 10,8 items/s | 1.463 MB |
+| Precision | Tamano | Ejecuta en | Calidad (bitext-fr-en) | Calidad (squad-en) | Velocidad | Memoria |
+|---|---|---|---|---|---|---|
+| fp16 | 1.136 MB | GPU, CPU, WebGPU, WASM | 100,00 % | 97,50 % | 16,4 queries/s (GPU) | 1.311 MB |
+| fp8 | 570 MB | TensorRT, CUDA | 99,82 % | 97,58 % | 21,7 queries/s | 1.019 MB |
+| int8 | 1.364 MB | NPU, TensorRT, CPU, WebNN, WASM | 100,00 % | 96,59 % | 0,14 queries/s | 325 MB |
+| mxfp4 | 691 MB | TensorRT, CPU | 100,00 % | 97,12 % | no medido | no medido |
+| q4f16 | 702 MB | GPU, CPU, WebGPU, WASM | 100,00 % | 97,15 % | 15,9 queries/s (GPU) | 891 MB |
+| q8 | 570 MB | CPU, WASM | 100,00 % | 97,74 % | 0,18 queries/s | 316 MB |
+
+Notas del autor: la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. Los valores vacíos no se midieron en las condiciones propias de esa precisión. La memoria corresponde a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2.000 MB para fp16, 1.326 MB para q4f16 y 1.463 MB para q8f16, segun las mediciones del autor.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para fp16; RTX 4070 Ti fue el hardware de referencia. Para fp8 y mxfp4 se requiere hardware con soporte de FP8 o FP4 (TensorRT).
-- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna con 2 GB o mas de VRAM; las variantes q4f16 y q8f16 reducen aun mas el consumo.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js, wasm y WebGPU; TensorRT para fp8 y mxfp4; NPU para int8.
-- Latencia y throughput: 13,7 items/s en fp16, 12,8 items/s en q4f16 y 10,8 items/s en q8f16 (RTX 4070 Ti). No se publican cifras para fp8, int8, mxfp4 ni q8.
+- VRAM estimada: entre 316 MB (`q8`) y 1.311 MB (`fp16`) según precisión, en carga ligera.
+- GPU recomendadas: RTX 4070 Ti (12 GB) fue el hardware de medida; cualquier GPU con CUDA suficiente para 1,3 GB de memoria puede ejecutar `fp16` y `q4f16`. `fp8` requiere TensorRT o CUDA.
+- Cabe en GPU de consumo: sí, todas las precisiones caben en GPU de consumo; `int8` y `q8` están orientadas a CPU, NPU y WASM.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), TensorRT, WebGPU, WASM, WebNN, transformers.js.
+- Throughput estimado: 16,4 queries/s (`fp16` en GPU), 15,9 queries/s (`q4f16` en GPU), 21,7 queries/s (`fp8` en TensorRT); 0,14-0,18 queries/s en CPU para `int8` y `q8`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Formato | Precisiones | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/bge-reranker-v2-m3-ONNX | no disponible | no disponible | ONNX (multiples precisiones) | apache-2.0 | Hugging Face |
-| BAAI/bge-reranker-v2-m3 | no disponible | no disponible | safetensors (PyTorch) | apache-2.0 | Hugging Face |
-| BAAI/bge-reranker-v2-m3 (otras conversiones ONNX de terceros) | no disponible | no disponible | ONNX | apache-2.0 | Hugging Face |
+| Younicorn/bge-reranker-v2-m3-ONNX | XLM-RoBERTa cross-encoder | ONNX | fp16, fp8, int8, mxfp4, q4f16, q8 | Apache 2.0 | Hugging Face (34 descargas) |
+| BAAI/bge-reranker-v2-m3 | XLM-RoBERTa cross-encoder | PyTorch | no disponible | Apache 2.0 | Hugging Face (modelo base) |
+| Otras exportaciones ONNX de bge-reranker-v2-m3 | XLM-RoBERTa cross-encoder | ONNX | no disponible | Apache 2.0 | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otros rerankers en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de scoring, no generativo: no produce texto, codigo ni respuestas.
-- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma del modelo base.
-- No se detalla la longitud de contexto soportada; conviene consultar la model card de BAAI/bge-reranker-v2-m3.
-- Las variantes fp8 y mxfp4 requieren hardware especifico (TensorRT, GPU con FP4/FP8); no son portables a cualquier entorno.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria.
-- La licencia apache-2.0 permite uso comercial, pero se hereda del modelo base y conviene verificar sus terminos.
-- El grafo float32 de referencia no se publica, lo que limita la reproducibilidad de las conversiones.
-- Al ser una conversion de terceros, no hay garantia de mantenimiento ni de paridad exacta con el modelo original.
+- Es un modelo de reranking, no generativo: no produce texto ni responde preguntas por sí mismo.
+- Los grafos float32 de referencia no se publican; la fidelidad se mide frente a ellos pero no son reproducibles por el usuario.
+- Los idiomas soportados no están documentados en esta ficha; solo se evalúa bitext-fr-en y squad-en.
+- La longitud de contexto y el número de parámetros no están disponibles en la información proporcionada.
+- Las métricas de velocidad y memoria se midieron en un hardware concreto (RTX 4070 Ti, i7-8700K, ONNX Runtime 1.29) y en carga ligera; no son extrapolables sin validación.
+- `int8` y `q8` en CPU tienen throughput muy bajo (0,14-0,18 queries/s), no aptos para cargas de alta concurrencia.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `BAAI/bge-reranker-v2-m3`.
+- Repositorio con 34 descargas y 0 likes: poca validación comunitaria; conviene auditar los grafos antes de usarlos en producción.
 
 ## Enlaces
 

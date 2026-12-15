@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Ternary-Bonsai-2-27B-NInfer-v3",
   "created_at": "2026-09-22T08:42:14.000Z",
-  "updated_at": "2026-12-06T23:26:09.000Z",
+  "updated_at": "2026-12-15T08:35:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 22,
-  "downloads_30d": 15999,
+  "downloads_30d": 14933,
   "trending_score": 11,
   "parameters": null,
   "parameters_human": null,
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "WaveCut/Ternary-Bonsai-2-27B-NInfer-all",
+  "renamed_at": "2026-12-15T09:17:38.113Z",
   "benchmarks": [],
   "sources": []
 }

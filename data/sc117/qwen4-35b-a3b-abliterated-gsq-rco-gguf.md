@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF es una cuantizacion GGUF de la familia Qwen4, concretamente del checkpoint Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token. El autor del repo, SC117, parte del modelo ya cuantizado por ISTA-DASLab (Qwen4-35B-A3B-GSQ-RCO-GGUF) y aplica una tecnica de "abliteracion" quirurgica sobre 78 tensores de las capas intermedias (L8-L33), reescribiendolos en BF16 sin perdida y recodificandolos a tipos GGML RCO exactos por tensor.
+Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF es una distribucion cuantizada en formato GGUF del modelo Qwen4-35B-A3B, un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token. La publica el usuario SC117 sobre el modelo base ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, aplicando una modificacion conocida como "abliteration" que elimina o reduce los mecanismos de rechazo del modelo original, dando lugar a una variante sin censura ("uncensored").
 
-El resultado son dos builds de baja VRAM: IQ3_XXS de 14,03 GB en GPU (pensado para tarjetas de 16 GB) e IQ2_S de 11,88 GB en GPU (para tarjetas de 12 GB). El resto de tensores (833 de 911) se mantiene byte-identico al modelo upstream, incluida la capa MTP (multi-token prediction) de 30 tensores en Q4_K, lo que permite decodificacion especulativa nativa en llama.cpp. La licencia es Apache 2.0 y los idiomas soportados declarados son ingles y chino.
+La relevancia de esta ficha radica en que combina tres tecnicas: cuantizacion de precision mixta GSQ (probablemente "Group-wise Scaled Quantization"), reordenacion de canales RCO y un transplante de tensores ("tensor-transplant") para producir una version abliterated del modelo. El modelo esta orientado a generacion de texto en ingles y chino, se distribuye bajo licencia Apache-2.0 y esta pensado para su uso con llama.cpp y otras herramientas compatibles con GGUF.
 
-La relevancia de esta ficha radica en que permite ejecutar un MoE de 35B con contexto amplio en GPUs de consumo, con una variante "uncensored" (abliterada) que elimina el rechazo sistematico del modelo base, y con una sincronizacion reciente (2026-12-07) de los pesos MTP oficiales de Qwen. Es una opcion practica para despliegues locales donde se prioriza control total sobre el modelo y bajo consumo de VRAM.
+Con 442.248 descargas y 174 "likes" en el momento de la consulta, el modelo ha tenido una adopcion notable dentro de la comunidad de modelos locales, probablemente por su tamano manejable (3B activos) y su naturaleza sin censura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con capa MTP |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; incluye MTP (multi-token prediction) segun tags |
+| Parametros totales | 35B (segun el nombre del modelo) |
+| Parametros activos | 3B (A3B, segun el nombre del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_XXS (14,03 GB), IQ2_S (11,88 GB); tensores RCO exactos por tensor; MTP en Q4_K |
+| Tipos de cuantizacion | GGUF con cuantizaciones mixtas GSQ; se mencionan IQ3_XXS e IQ2_S en la model card |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (repo de 58,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 35B parametros totales y 3B activos, lo que reduce el coste computacional por token a pesar del tamano del checkpoint. Incluye una capa de multi-token prediction (MTP) de 30 tensores, que permite decodificacion especulativa dentro de llama.cpp y acelera la generacion. La cuantizacion upstream GSQ-RCO de ISTA-DASLab aplica tipos GGML RCO exactos por tensor y conserva el token_embd en BF16.
+El modelo sigue una arquitectura Mixture-of-Experts (MoE) de tipo transformer, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Los tags de la model card mencionan explicitamente "moe", "mixture-of-experts", "mixed-precision" y "mtp" (multi-token prediction), lo que sugiere que el modelo base incorpora prediccion multi-token como innovacion de decodificacion. El modelo base es ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF, y esta version concreta anade la modificacion "abliterated" y un "tensor-transplant".
 
-Sobre esa base, SC117 realiza una "abliteracion" selectiva: proyecta 78 tensores residuales de las capas L8-L33 desde BF16 sin perdida usando una receta Rank-2 fijada (P3), y los recodifica a tipos RCO exactos. El resto (833/911 tensores) queda byte-identico al upstream, incluyendo los pesos GSQ fuera de L8-L33, el embedding BF16 y la capa MTP. La sincronizacion del 2026-12-07 injerta los pesos MTP oficiales de Qwen/Qwen4-35B-A3B en blk.40.* (30/30 coincidentes, ±0 B), manteniendo la integridad blake2b de los 882 tensores no-MTP. No se detallan en la informacion disponible los datos de entrenamiento originales (numero de tokens, composicion del dataset, RLHF/DPO).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo original. Tampoco se detallan las caracteristicas tecnicas de GSQ (cuantizacion de precision mixta) ni de RCO (reordenacion de canales), mas alla de lo que indican los nombres y los tags. La modificacion "abliterated" se aplica tipicamente mediante tecnicas de ortogonalizacion de direcciones de rechazo en los pesos, pero la model card no proporciona detalles del procedimiento concreto empleado.
 
 ## Capacidades
 
 - Generacion de texto en ingles y chino.
-- Razonamiento y codigo (heredados del modelo base Qwen4).
-- Decodificacion especulativa mediante la capa MTP integrada, compatible con llama.cpp.
-- Variante abliterada: elimina el rechazo sistematico del modelo base, permitiendo respuestas sin filtros de seguridad en las capas modificadas.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo thinking explicito: no confirmado en la informacion disponible.
+- Razonamiento y generacion de codigo (capacidades esperables en un modelo Qwen4, aunque no se detallan en la model card).
+- Soporte de decodificacion con prediccion multi-token (MTP) segun los tags.
+- Variante "uncensored": el proceso de abliteration elimina o reduce los rechazos del modelo, permitiendo generar contenido que el modelo original rechazaria.
+- Compatible con llama.cpp y el ecosistema GGUF.
+- No se documenta soporte explicito de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local en GPU de 16 GB: el build IQ3_XXS (14,03 GB en GPU) permite ejecutar un MoE de 35B en tarjetas como RTX 4080 o 4090 con 16 GB, algo inviable con el checkpoint completo en BF16.
-- Despliegue en GPU de 12 GB: el build IQ2_S (11,88 GB en GPU) cabe en tarjetas como RTX 3060 12 GB o RTX 4070, habilitando inferencia de un modelo grande en hardware de consumo.
-- Generacion de texto sin filtros: la abliteracion de L8-L33 permite usar el modelo en tareas creativas, roleplay o investigacion sobre sesgos donde el rechazo del modelo base resulta limitante.
-- Investigacion sobre alineacion y seguridad: comparar el comportamiento del modelo abliterado frente al original permite estudiar como se codifican los rechazos en las capas residuales intermedias.
-- Procesamiento bilingue ingles-chino: traduccion, resumen y generacion en ambos idiomas declarados.
-- Aceleracion con decodificacion especulativa: la capa MTP en Q4_K permite usar draft heads nativos en llama.cpp para aumentar el throughput en produccion local.
-- Prototipado de agentes y pipelines: al ser GGUF compatible con llama.cpp, se integra en herramientas como Ollama o servidores OpenAI-compatibles para pruebas rapidas.
+- Generacion de texto creativo sin restricciones: la variante abliterated permite generar narrativa, dialogos o contenido que el modelo original rechazaria por politicas de seguridad, util en proyectos de escritura creativa o investigacion sobre comportamiento de modelos.
+- Investigacion sobre seguridad y alineamiento: comparar el comportamiento del modelo abliterated frente al original permite estudiar como la eliminacion de direcciones de rechazo afecta a la utilidad, la coherencia y la tendencia a generar contenido danino.
+- Despliegue local en equipos de consumo: al ser un MoE con 3B parametros activos y cuantizaciones GGUF de baja precision (IQ2_S, IQ3_XXS), el modelo puede ejecutarse en GPUs consumer con VRAM limitada mediante llama.cpp.
+- Procesamiento de texto bilingue ingles-chino: el soporte nativo de ambos idiomas lo hace adecuado para tareas de traduccion, resumen o generacion en entornos donde se mezclan ambos idiomas.
+- Evaluacion de tecnicas de cuantizacion: la combinacion GSQ + RCO + tensor-transplant permite estudiar el impacto de estas tecnicas en la calidad del modelo frente a cuantizaciones estandar.
+- Prototipado rapido de aplicaciones de generacion de texto: la disponibilidad en GGUF y su integracion con llama.cpp facilitan la experimentacion en local sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
@@ -54,43 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: IQ3_XXS 14,03 GB en GPU; IQ2_S 11,88 GB en GPU (cifras del autor, "On-GPU").
-- GPU recomendadas para IQ3_XXS: RTX 4080, RTX 4090, RTX 5080, A4000 (16 GB o mas).
-- GPU recomendadas para IQ2_S: RTX 3060 12 GB, RTX 4070, RTX 4070 Ti (12 GB).
-- Cabe en GPU de consumo: si, en tarjetas de 12 GB y 16 GB segun el build.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, servidores compatibles con llama.cpp; vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput: no disponibles; la capa MTP deberia mejorar la velocidad de decodificacion respecto a un GGUF sin MTP, pero no se aportan cifras.
+- VRAM estimada: depende de la cuantizacion. Con cuantizaciones IQ2_S o IQ3_XXS de un modelo de 35B parametros, el peso en disco y en VRAM se situa aproximadamente entre 12 y 16 GB, aunque la model card no proporciona cifras exactas por archivo.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del modelo, cabria esperar que quepa en GPUs consumer de gama alta (por ejemplo, RTX 4090 de 24 GB) en cuantizaciones bajas, y en GPUs de datacenter (A100, H100) sin problema, pero no hay datos confirmados.
+- Cabe en consumer GPU: probablemente si en cuantizaciones IQ2_S/IQ3_XXS, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: llama.cpp (mencionado en los tags), y por extension cualquier runtime compatible con GGUF (Ollama, LM Studio, etc.).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | apache-2.0 | GGUF, 2 builds |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (upstream) | 35B totales / 3B activos | no disponible | apache-2.0 | GGUF |
-| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / 3B activos | no disponible | apache-2.0 | GGUF 4-bit+ |
-| SC117/Qwen4-35B-A3B-abliterated-Strata | 35B totales / 3B activos | no disponible | apache-2.0 | GGUF (Strata v1.2) |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B | 3B | no disponible | Apache-2.0 | GGUF en Hugging Face |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (base) | 35B | 3B | no disponible | Apache-2.0 (segun base) | GGUF en Hugging Face |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B | 3B | no disponible | Apache-2.0 | GGUF en Hugging Face |
+| SC117/Qwen4-35B-A3B-abliterated-Strata | 35B | 3B | no disponible | Apache-2.0 | Hugging Face |
+| SC117/Qwen4-35B-A3B-abliterated-Basalt | 35B | 3B | no disponible | Apache-2.0 | Hugging Face |
 
 No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los rechazos del modelo base, lo que puede producir contenido inapropiado, ofensivo o peligroso; no es apto para aplicaciones publicas sin moderacion externa.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para esta variante.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni evaluado.
-- Longitud de contexto no documentada en la informacion disponible.
-- Solo se ofrecen dos cuantizaciones de baja precision (IQ3_XXS e IQ2_S); la perdida de calidad respecto al BF16 no esta cuantificada.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterado en produccion.
-- El repo ocupa 58,8 GB; la descarga completa requiere espacio en disco considerable.
-- La sincronizacion MTP depende del checkpoint oficial Qwen/Qwen4-35B-A3B; cambios futuros en upstream podrian requerir resincronizacion manual.
+- La variante abliterated elimina o reduce los mecanismos de rechazo del modelo original, lo que incrementa el riesgo de generar contenido danino, sesgado o inapropiado; no es adecuada para aplicaciones en produccion orientadas al publico sin filtros adicionales.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar informacion falsa con apariencia de veracidad; no hay datos especificos sobre su tasa de alucinacion.
+- La modificacion abliterated puede degradar la calidad general del modelo respecto al original, aunque no hay datos cuantitativos que lo confirmen.
+- Idiomas limitados a ingles y chino; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y las tecnicas de abliteration pueden tener implicaciones eticas y legales que el usuario debe evaluar.
+- La cuantizacion de baja precision (IQ2_S, IQ3_XXS) puede degradar la calidad de las respuestas frente a pesos en precision completa.
+- No se documentan limitaciones de contexto porque la longitud de contexto no esta disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
-- Modelo base (upstream): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Variante UD-GGUF (4-bit+): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
-- Variante Strata v1.2: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata
-- Variante Basalt NVFP4: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt
+- Modelo base: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Variante UD: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Variante Strata: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Strata
+- Variante Basalt: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-Basalt
+- Variante Swift: https://huggingface.co/SC117/Swift-Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
 - README en chino: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF/blob/main/README.zh-CN.md
-- Paper referenciado (arXiv:2604.18556): https://arxiv.org/abs/2604.18556
-- Paper referenciado (arXiv:2605.00649): https://arxiv.org/abs/2605.00649
-- Modelo oficial Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B

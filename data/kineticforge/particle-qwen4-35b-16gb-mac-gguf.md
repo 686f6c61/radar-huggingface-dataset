@@ -2,118 +2,116 @@
 
 ## Resumen
 
-Particle Qwen4 35B — 16GB Mac Edition es una cuantizacion GGUF experimental del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo mixture-of-experts (MoE) desarrollado por el equipo Qwen de Alibaba. La publica el usuario kineticforge bajo el identificador kineticforge/Particle-Qwen4-35B-16GB-Mac-GGUF. El objetivo declarado es permitir ejecutar un modelo MoE de gran tamano en Macs con 16 GB de memoria unificada, algo inviable con las cuantizaciones convencionales de 4 bits o incluso de 1 bit estandar.
+Particle Qwen4 35B 16GB Mac GGUF es una cuantizacion experimental en formato GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario kineticforge. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 56.376.690.560 parametros totales segun los metadatos del Hub, aunque la model card se refiere a el como "35B-A3B" (35.000 millones totales con 3.000 millones activos). La cuantizacion IQ1_S reduce el peso en disco a 12,63 GB, lo que permite ejecutarlo en Macs con 16 GB de memoria unificada mediante llama.cpp con backend Metal.
 
-La innovacion principal es la sustitucion de la tabla de embeddings por capa (PLE, per-layer embedding) del modelo base por una version binaria Q1_0, manteniendo el cuerpo principal en el formato UD-IQ1_S de Unsloth. El resultado es un unico fichero GGUF de 12,63 GB que, segun el autor, ahorra 8,64 GB en disco frente al UD-IQ1_S original de 21,27 GB. Esta pensado para usarse con llama.cpp y Metal en Apple Silicon, y tambien se ha probado en LM Studio y en una RTX 5090.
+El objetivo concreto de esta publicacion es ofrecer una build que quepa en un M4 Mac mini de 16 GB ahorrando un 64 % de espacio frente a la version UD-Q4_K_M de Unsloth (35,18 GB). El autor documenta el compromiso: se pierde precision, especialmente en codigo Python, donde la build IQ1_S agota el limite de salida en 15 de 50 problemas frente a 3 en Q4. La licencia es Apache 2.0 y el repo ocupa 12,6 GB.
 
-El modelo base declara 56.376.690.560 parametros totales en safetensors, aunque el nombre comercial indica 35B y una variante A3B (probablemente 3B activos). La licencia es Apache 2.0. La relevancia actual radica en que demuestra que es posible servir un MoE de este tamano en hardware de consumo con memoria muy limitada, a costa de velocidad de procesamiento de contexto y de una calidad ligeramente inferior en algunas tareas.
+La relevancia actual radica en que demuestra una via practica para ejecutar modelos MoE de decenas de miles de millones de parametros en hardware de consumo con memoria muy limitada, a costa de una degradacion medible y documentada en tareas de razonamiento y generacion de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), transformer; cuantizacion GGUF con tabla PLE binaria Q1_0 |
-| Parametros totales | 56.376.690.560 (segun safetensors del modelo base) |
-| Parametros activos | no disponible (el nombre A3B sugiere ~3B activos, sin confirmar) |
-| Longitud de contexto | 16.384 tokens probados; 65.536 configurable, ventana completa no testeada |
-| Tipos de cuantizacion | IQ1_S para el cuerpo + Q1_0 binaria para la tabla PLE (un unico GGUF de 12,63 GB) |
+| Arquitectura | Transformer mixture-of-experts (MoE); modelo base Qwen/Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); etiquetado como 35B-A3B en la model card |
+| Parametros activos | 3B (segun la nomenclatura A3B del modelo base; no se detalla en la model card) |
+| Longitud de contexto | 16.384 tokens por defecto en el script de ejecucion; 65.536 configurable (ventana completa no probada) |
+| Tipos de cuantizacion | IQ1_S (12,63 GB, con tabla de lookup binaria PLE integrada); el autor referencia tambien IQ2_M (17,97 GB) y UD-Q4_K_M (35,18 GB) como builds alternativas |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), compatible con Metal y LM Studio |
+| Formato de pesos | GGUF (llama.cpp); el checkpoint original BF16 en safetensors ocupa 113,65 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura mixture-of-experts. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO. El autor de la cuantizacion no aporta informacion sobre el entrenamiento original; su contribucion se limita al proceso de cuantizacion.
+El modelo base Qwen4-35B-A3B es un transformer de tipo mixture-of-experts con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura del identificador. La model card no aporta detalles sobre el dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO; esa informacion corresponde al modelo base y no se reproduce aqui.
 
-La innovacion tecnica de esta build es concreta: se conserva el cuerpo del modelo en UD-IQ1_S de Unsloth y se reemplaza unicamente la tabla de embeddings por capa (PLE) por una version binaria Q1_0. Solo esa tabla de lookup es binaria. El runner estandar de llama.cpp ya puede leer ambas tablas de forma lazy, de modo que el ahorro de disco no se traduce directamente en ahorro de RAM. El autor indica que el modelo usa etiquetas think y admite el parametro reasoning_effort en la plantilla de chat. La build requiere llama.cpp b12977 o superior con soporte Metal.
+La innovacion tecnica de esta publicacion concreta es la cuantizacion IQ1_S con tabla de lookup binaria para los embeddings por capa (PLE, per-layer embeddings). El autor indica que la build ahorra 8,64 GB en disco frente a la UD-IQ1_S de Unsloth y que usa un formato de lookup distinto al de la build original de 21,27 GB. El script de ejecucion emplea `-ot per_layer_token_embd=CPU` y `--lazy-mode on` para mantener los embeddings por capa en CPU y leerlos de forma perezosa, lo que reduce el pico de memoria del proceso. Tambien se documenta soporte opcional de prediccion multi-token integrada mediante `--spec-type draft-mtp --spec-draft-n-max 3`, que no requiere descarga adicional y eleva la generacion de 35,5 a 42,0 tokens/s en tareas JSON cortas sobre un M4 de 16 GB.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con etiquetas think y modo de razonamiento configurable mediante reasoning_effort.
-- Razonamiento y resolucion de preguntas tipo MMLU-Pro (38/50 en el subset probado por el autor).
-- Generacion de codigo Python, evaluada con LiveCodeBench (27/50 en la prueba del autor).
-- Recuperacion de informacion en documentos largos: el autor reporta respuestas con citas correctas en 39/50 casos sinteticos.
-- Soporte de plantilla Jinja y chat template con preservacion de contexto de razonamiento (preserve_thinking).
-- Compatibilidad con endpoints OpenAI a traves de llama-server (flag endpoints_compatible).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio y tool calling: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional en formato chat, con plantilla Jinja y soporte de parametros de razonamiento (`reasoning_effort`, `preserve_thinking`).
+- Razonamiento con modo de pensamiento configurable (etiquetas think), activable o desactivable por peticion.
+- Generacion de codigo, evaluada en la model card con LiveCodeBench Python sobre un subconjunto de 50 problemas.
+- Conocimiento general y razonamiento, evaluado con MMLU-Pro sobre 50 preguntas.
+- Salida estructurada en JSON: en las pruebas del autor, 31 de 50 tareas JSON devolvieron exactamente la estructura solicitada.
+- Procesamiento de documentos largos: se probo una consulta de aproximadamente 53.000 tokens y una ventana de 16.384 tokens con reutilizacion de cache.
+- Decodificacion especulativa mediante cabeza draft integrada (multi-token prediction) en llama.cpp b12977.
+- Capacidades de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; los idiomas no estan declarados en el repo.
+- Vision y audio: no disponibles; el pipeline declarado es text-generation.
 
 ## Casos de uso
 
-- Consulta de documentos largos en local: con -c 65536 y unos 53K tokens de entrada, el autor midio 224 segundos para la primera respuesta y 2,64 segundos para la siguiente reutilizando cache. Adecuado para buscar y citar pasajes en contratos, informes o manuales en un Mac de 16 GB.
-- Asistente de codigo en Python para prototipado: la build obtiene 27/50 en LiveCodeBench, superior al UD-IQ1_S de Unsloth (24/50) en la misma prueba, lo que la hace util para autocompletar y explicar codigo en un portatil Apple Silicon.
-- Chat local con razonamiento explicito: el modo reasoning_effort alto y las etiquetas think permiten obtener cadenas de razonamiento auditables en tareas de analisis, util en entornos donde no se puede enviar datos a la nube.
-- Servidor de inferencia domestico con llama-server: el flag endpoints_compatible permite exponer una API compatible con OpenAI en 127.0.0.1:8080 para integrarla en scripts o interfaces propias.
-- Procesamiento por lotes de preguntas cortas en GPU de consumo: en una RTX 5090 el autor midio 8,52 segundos por respuesta correcta en MMLU-Pro con 13.591 MiB de VRAM pico, viable para evaluaciones y clasificacion.
-- Despliegue en LM Studio para pruebas de concepto: el autor verifico comparaciones de precios con valores correctos y 11,14 GiB de RSS pico, util para validar flujos antes de moverlos a produccion.
-- Analisis de documentos con memoria limitada: al mantenerse por debajo de 11,4 GiB de RSS sin incremento de swap en el M4 de 16 GB, sirve para tareas de extraccion y resumen en equipos de gama de entrada.
+- Asistente local en Mac de 16 GB: el modelo cabe en memoria unificada con un pico de proceso de 10,15 GiB y sin incremento de swap, lo que permite mantener un servidor llama-server en segundo plano entre preguntas. Es adecuado para consultas interactivas de un solo usuario.
+- Analisis de documentos largos con cache de contexto: con `-c 65536` y unos 53.000 tokens de entrada, la primera respuesta tardo 224 segundos (incluyendo carga y procesamiento) y la siguiente 2,64 segundos reutilizando la cache. Sirve para preguntas repetidas sobre un mismo documento.
+- Generacion de codigo Python en entornos con poco disco: aunque el autor recomienda IQ2 o Q4 si caben, la build IQ1_S resuelve 27 de 50 problemas de LiveCodeBench Python con un limite de 10.000 tokens, suficiente para prototipado y scripts auxiliares, no para produccion critica.
+- Extraccion de datos estructurados en JSON: en 31 de 50 tareas JSON cortas devolvio exactamente la estructura pedida, con 42,0 tokens/s usando decodificacion especulativa. Util para pipelines ligeros de extraccion en local.
+- Razonamiento con modo de pensamiento en tareas de clasificacion y respuesta corta: el script habilita `reasoning_effort: high` y `preserve_thinking: true`, adecuado para preguntas que requieren cadena de razonamiento en un portatil Apple Silicon.
+- Evaluacion comparativa de cuantizaciones: el repo documenta tiempos y tasas de acierto frente a IQ2_M y UD-Q4_K_M en el mismo hardware, lo que lo convierte en una referencia practica para decidir que cuantizacion desplegar segun el presupuesto de disco y la tolerancia a errores.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card. Cada subset es una unica pasada, por lo que las diferencias no establecen ventaja de calidad segun el propio autor.
+Resultados publicados por el autor sobre un subconjunto de 50 preguntas por tarea, con limite de 10.000 tokens incluyendo razonamiento, ejecutados en una RTX 5090:
 
-| Prueba (RTX 5090) | Particle 12,63 GB | Unsloth IQ1_S 21,27 GB |
-|---|---:|---:|
-| MMLU-Pro subset | 38/50 | 39/50 |
-| LiveCodeBench Python | 27/50 | 24/50 |
-| Respuestas con citas correctas (ledger sintetico) | 39/50 | 39/50 |
-
-| Modelo | Total GB | Correctas /50 | Capped | Tokens generados | Segundos por correcta | VRAM pico MiB |
-|---|---:|---:|---:|---:|---:|---:|
-| Particle IQ1_S + Q1 | 12,63 | 38 | 2 | 61.208 | 8,52 | 13.591 |
-| Unsloth UD-IQ1_S | 21,27 | 39 | 4 | 84.322 | 11,10 | 13.367 |
-| Particle IQ2_M + Q1 | 17,97 | 36 | 0 | 23.035 | 3,62 | 18.344 |
-| Unsloth UD-Q4_K_M | 35,18 | 40 | 0 | 31.800 | 4,43 | 26.251 |
-
-Rendimiento en M4 Mac mini (16 GB, Metal):
-
-| Prueba | Tokens de entrada | Primera respuesta | Respuesta completa | tok/s decodificacion | RSS pico |
+| Build | Descarga | Ahorro vs Q4 | MMLU-Pro | LiveCodeBench Python | Tiempo por solucion Python |
 |---|---:|---:|---:|---:|---:|
-| Documento nuevo | 52.863 | 222,20 s | 223,94 s | 30,68 | 11,38 GiB |
-| Mismo chat | 52.995 | 0,94 s | 2,64 s | 30,76 | 11,38 GiB |
-| Prueba 16K, primera peticion | 10.245 | — | 40,85 s | — | 10,15 GiB |
-| Prueba 16K, seguimiento | 10.377 | — | 2,20 s | — | 10,15 GiB |
+| Particle IQ1_S (esta build) | 12,63 GB | 64 % | 38/50 | 27/50 | 35,43 s |
+| Particle IQ2_M | 17,97 GB | 49 % | 36/50 | 34/50 | 25,59 s |
+| Unsloth UD-Q4_K_M | 35,18 GB | — | 40/50 | 41/50 | 12,96 s |
 
-Arranque del servidor: 6,89 a 7,17 segundos. Sin incremento de swap en ninguna prueba. No se han publicado resultados de benchmarks estandarizados (MMLU completo, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento en Apple M4 Mac mini de 16 GB (llama.cpp b12977 con Metal, contexto 2K, decodificacion greedy):
+
+| Metrica | Valor |
+|---|---|
+| Generacion en caliente (explicacion de dos frases) | 35,0 tokens/s |
+| Pico de RSS del proceso | 9,54 GiB |
+| Incremento de swap | ninguno |
+| Generacion con decodificacion especulativa (50 tareas JSON) | 42,0 tokens/s (frente a 35,5 sin ella) |
+| Tiempo total en 50 tareas JSON | 118 s con especulativa frente a 131 s sin ella |
+| Primera peticion de 10.245 tokens | 40,85 s (37,81 s procesando entrada) |
+| Seguimiento de 10.377 tokens con cache | 2,20 s (0,31 s procesando entrada) |
+
+El autor advierte que estos resultados son subconjuntos con una generacion por pregunta y que las diferencias pequenas de razonamiento son inciertas.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 11,4 GiB de RSS pico en Mac de 16 GB; 13.591 MiB de VRAM pico en RTX 5090 con la build IQ1_S.
-- GPU recomendadas: Apple Silicon M4 (16 GB unificados) probado; RTX 5090 probada. Otras GPU no documentadas.
-- Cabe en GPU de consumo: si, en RTX 5090 (24 GB) y en Macs de 16 GB de memoria unificada. En GPU con menos de 16 GB no hay datos.
-- Opciones de despliegue: llama.cpp b12977 con Metal (recomendado), LM Studio con motor Metal 2.86.1 (contexto 8K, un slot). Ollama 0.40.22 importa el fichero pero el autor reporta presion de memoria elevada y la prueba se detuvo antes de responder; no recomendado en 16 GB.
-- Throughput: 30,68 tok/s de decodificacion en M4 para contexto de 53K; 8,52 s por respuesta correcta en RTX 5090 en MMLU-Pro.
-- Latencia de procesamiento de contexto: 37,81 s para 10.245 tokens de entrada en M4; 222 s para 52.863 tokens. La cache reutiliza 52.964 tokens en la segunda peticion.
+- VRAM o memoria unificada estimada: pico de proceso de 9,54 a 10,30 GiB en pruebas con contexto 2K y 16K; 11,38 GiB en la prueba de documento de 53K tokens. El archivo en disco pesa 12,63 GB.
+- GPU recomendadas: Apple Silicon con Metal (probado en M4 Mac mini de 16 GB). Para comparativas de cuantizacion se uso una RTX 5090, aunque no se documenta el consumo de VRAM en esa GPU.
+- Cabe en GPU de consumo: si, en Macs con 16 GB de memoria unificada. No hay datos de ejecucion en GPUs NVIDIA de consumo.
+- Opciones de despliegue: llama.cpp b12977 con `llama-server` (build Metal), LM Studio. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 35,0 tokens/s en generacion caliente con contexto 2K; 42,0 tokens/s con decodificacion especulativa en tareas JSON cortas; arranque del servidor en 7,17 s.
+- Nota: el script recomienda `-ngl 99 -c 16384 --fit on --fit-target 2048` y `--cache-ram 0` para ajustar el uso de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Particle Qwen4 35B 16GB Mac (esta ficha) | 56,4B totales (MoE) | 16K probado / 64K configurable | Apache 2.0 | GGUF en HF | PLE binaria, 12,63 GB |
-| Unsloth UD-IQ1_S (Qwen4-35B-A3B) | 56,4B totales (MoE) | no disponible | Apache 2.0 | GGUF en HF | 21,27 GB, sin PLE binaria |
-| Particle IQ2_M + Q1 | 56,4B totales (MoE) | no disponible | Apache 2.0 | GGUF en HF | 17,97 GB, mejor latencia en GPU, peor MMLU-Pro |
-| Unsloth UD-Q4_K_M | 56,4B totales (MoE) | no disponible | Apache 2.0 | GGUF en HF | 35,18 GB, 40/50 en MMLU-Pro, requiere mas VRAM |
+| Modelo | Parametros | Contexto | MMLU-Pro (subconjunto) | LiveCodeBench Python | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Particle Qwen4 35B IQ1_S (esta build) | 56.376.690.560 totales | 16.384 por defecto; 65.536 configurable | 38/50 | 27/50 | Apache 2.0 | GGUF, 12,63 GB |
+| Particle Qwen4 35B IQ2_M | no disponible | no disponible | 36/50 | 34/50 | Apache 2.0 | GGUF, 17,97 GB |
+| Unsloth UD-Q4_K_M (Qwen4-35B-A3B) | no disponible | no disponible | 40/50 | 41/50 | Apache 2.0 | GGUF, 35,18 GB |
+| Qwen4-35B-A3B BF16 (original) | 56.376.690.560 totales | no disponible | no evaluado por el autor | no evaluado por el autor | Apache 2.0 | safetensors, 113,65 GB |
 
 ## Limitaciones y advertencias
 
-- Build experimental: el autor la recomienda solo si el espacio en disco es limitado y se puede mantener el servidor en marcha entre preguntas. Para codigo en Python sugiere IQ2 o Q4 si caben.
-- Calidad: las diferencias frente a UD-IQ1_S (38 vs 39 en MMLU-Pro) no son estadisticamente concluyentes segun el propio autor, con una sola pasada por subset.
-- Contexto: la ventana completa de 65.536 tokens no ha sido testeada; solo se probaron unos 53K tokens de entrada con un unico usuario.
-- Rendimiento de contexto largo: procesar 52.863 tokens de entrada tarda 222 segundos en M4, lo que limita su uso interactivo con documentos nuevos.
-- Formato de salida: en las pruebas con LM Studio el modelo anadio bloques Markdown pese a una instruccion de JSON estricto.
-- Ollama en 16 GB: el autor reporta presion de memoria elevada y prueba abortada; usar llama.cpp o LM Studio.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion proporcionada; aplican los del modelo base Qwen4-35B-A3B.
-- Idiomas: no se especifican los idiomas soportados.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y la build deben verificarse por separado; la model card no detalla restricciones adicionales.
-- El ahorro de disco (8,64 GB) no implica ahorro proporcional de RAM, ya que ambas tablas se leen de forma lazy.
+- Degradacion clara en codigo Python: la build IQ1_S agota el limite de salida en 15 de 50 problemas frente a 3 en Q4, y resuelve 27/50 frente a 41/50. El autor recomienda IQ2 o Q4 para programacion en Python.
+- Rendimiento inferior en MMLU-Pro (38/50) frente a Q4 (40/50); las diferencias pequenas son inciertas segun el propio autor.
+- Cuantizacion extrema IQ1_S: la perdida de precision es intrinseca y puede afectar tareas no evaluadas.
+- La ventana completa de 65.536 tokens no ha sido probada; solo se valido una consulta de unos 53.000 tokens.
+- En tareas JSON, 19 de 50 respuestas no devolvieron exactamente la estructura solicitada (por ejemplo, envolviendo una lista en un objeto).
+- Los benchmarks son subconjuntos de 50 preguntas con una generacion por pregunta, no evaluaciones completas.
+- Los idiomas soportados no estan declarados; no hay garantia documentada de calidad multilingue.
+- El RSS del proceso no captura asignaciones de GPU ni memoria mapeada desde archivos, por lo que el consumo real puede ser mayor.
+- Requiere una version concreta de llama.cpp (b12977) y una tabla de lookup integrada; no es compatible con el formato de lookup de la build original de Unsloth.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado para confirmar condiciones.
+- Riesgo de alucinacion: no se documenta en la model card; es una limitacion general de los modelos de lenguaje y la cuantizacion agresiva puede acentuarla.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kineticforge/Particle-Qwen4-35B-16GB-Mac-GGUF
-- GGUF principal: https://huggingface.co/kineticforge/Particle-Qwen4-35B-16GB-Mac-GGUF/resolve/main/Particle-Qwen4-35B-A3B-BinaryPLE-IQ1_S.gguf
-- Script de arranque: https://huggingface.co/kineticforge/Particle-Qwen4-35B-16GB-Mac-GGUF/raw/main/run-mac.sh
+- Repositorio Hugging Face: https://huggingface.co/kineticforge/Particle-Qwen4-35B-16GB-Mac-GGUF
+- Archivo GGUF: https://huggingface.co/kineticforge/Particle-Qwen4-35B-16GB-Mac-GGUF/resolve/main/Particle-Qwen4-35B-A3B-BinaryPLE-IQ1_S.gguf
+- Script de ejecucion: https://huggingface.co/kineticforge/Particle-Qwen4-35B-16GB-Mac-GGUF/raw/main/run-mac.sh
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion IQ2 alternativa: https://huggingface.co/kineticforge/Particle-Qwen4-35B-A3B-IQ2-Q1-PLE
-- Cuerpo UD-IQ1_S de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/85a51187d937d87d799be9a10fa30732ee31432c/UD-IQ1_S
+- Checkpoint BF16 original: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/849378c8db0d4537b7c6731738147378729d8920
+- Build alternativa Particle IQ2_M: https://huggingface.co/kineticforge/Particle-Qwen4-35B-A3B-IQ2-Q1-PLE
+- Build UD-Q4_K_M de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/85a51187d937d87d799be9a10fa30732ee31432c/UD-Q4_K_M
 - Release de llama.cpp b12977: https://github.com/ggml-org/llama.cpp/releases/tag/b12977
-- Documentacion de importacion en LM Studio: https://lmstudio.ai/docs/cli/local-models/import

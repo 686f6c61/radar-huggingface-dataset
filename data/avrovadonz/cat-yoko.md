@@ -2,111 +2,109 @@
 
 ## Resumen
 
-CAT-YOKO-12B es un modelo de lenguaje experimental publicado por el usuario AvrovaDonz en Hugging Face (repositorio AvrovaDonz/CAT-YOKO). Se trata de un *upcycling* del modelo denso openbmb/MiniCPM5-2B-Base (arquitectura tipo Llama con GQA, licencia Apache-2.0) hacia una arquitectura MoE con encoder-decoder causal de estilo YOCO: 42 capas (16 de encoder y 26 de decoder), dimensión oculta 2048, vocabulario de 130.560 tokens y 12.250.381.312 parámetros almacenados (≈12,25B).
+CAT-YOKO-12B es un modelo experimental de lenguaje causal de tipo encoder-decoder con mezcla de expertos (MoE), desarrollado por el usuario AvrovaDonz y publicado en Hugging Face. Se construye mediante "upcycling" a partir de `openbmb/MiniCPM5-2B-Base` (arquitectura Llama con GQA y pesos no atados), ampliando el grafo hasta 12,25 mil millones de parámetros almacenados distribuidos en 42 capas: 16 de encoder y 26 de decoder.
 
-El atractivo del proyecto es de investigación: combina la reducción del coste de KV cache que propone YOCO (un encoder que procesa el contexto completo y un decoder autorregresivo que reutiliza esa representación) con mezcla de expertos (1 experto compartido + 20 enrutados, top-k 7 en el encoder y 10 en el decoder). El tokenizer, el vocabulario y los pesos de partida proceden de MiniCPM5-2B.
+El modelo adopta un diseño YOCO (You Only Cache Once), orientado a reducir el coste de caché KV en inferencia de contexto largo al separar el procesamiento entre un encoder causal y un decoder. La implementación del grafo no es un `AutoModelForCausalLM` estándar de Hugging Face, sino una implementación PyTorch propia en el repositorio `cat_yoko`, por lo que el soporte de herramientas de terceros es limitado.
 
-En el momento de redactar esta ficha el repositorio no contiene el modelo entrenado: solo se ha subido `checkpoints/b0/trainable.pt`, resultado de una ejecución de prueba (`--try`) de 32 pasos sobre una RTX 6000D (sm_120), con pico de 24.244 MiB y gate 0,301, muy lejos del presupuesto de 50.000 millones de tokens del currículum C1. No hay puntuaciones de evaluación públicas y la arquitectura no es cargable con `AutoModelForCausalLM`: requiere el código propio `cat_yoko` del autor.
+El estado publicado corresponde a un snapshot intermedio de la fase B0 (paso 81864), con el encoder congelado y solo módulos nuevos entrenables. No existe todavía un checkpoint completo de 12B entrenado en las fases B1 o B2, lo que lo convierte en un artefacto de investigación más que en un modelo listo para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | YOCO (causal encoder-decoder) con MoE; 16 capas encoder + 26 capas decoder |
-| Parámetros totales | 12.250.381.312 (≈12,25B) almacenados |
-| Parámetros activos | Encoder ≈2,03B por token de entrada; decoder ≈4,33B por token de salida |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (solo pesos `.pt`; no hay GGUF, AWQ, GPTQ ni FP8 publicados) |
+| Arquitectura | YOCO-style causal encoder-decoder MoE (base Llama GQA, untied) |
+| Parametros totales | 12.250.381.312 (≈12,25B almacenados) |
+| Parametros activos | ≈2,03B por token de entrada (encoder) / ≈4,33B por token de salida (decoder) |
+| Longitud de contexto | no disponible (entrenamiento empaquetado a 4096 tokens) |
+| Tipos de cuantizacion | NVFP4 (E2M1/16, TE `NVFP4BlockScaling`), FP8, BF16; emulación NVFP4 en sm_120 |
 | Idiomas soportados | en, zh |
-| Licencia | BSD-3-Clause (código y pesos derivados); modelo base Apache-2.0 |
-| Formato de pesos | PyTorch `.pt` (`checkpoints/b0/trainable.pt`); no hay safetensors |
-| Dimensión del modelo (d) | 2048 |
-| Tamaño de vocabulario (V) | 130.560 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PyTorch `.pt` (overlays `trainable.pt` / `weights-only.pt`); no se publica el grafo completo de 12B |
+| Dimension del modelo (d) | 2048 |
+| Vocabulario (V) | 130560 |
 | Capas (L) | 42 (16 encoder + 26 decoder) |
-| Atención | 16 cabezas Q / 2 cabezas KV, `head_dim=128` (GQA) |
-| FFN | SwiGLU con dimensión intermedia 6144 |
-| MoE | 1 experto compartido + 20 expertos enrutados; top-k 7 (encoder) / 10 (decoder) |
-| Tokenizer | openbmb/MiniCPM5-2B |
+| Atencion | 16 Q / 2 KV, head_dim=128 |
+| FFN | SwiGLU, intermedio 6144 |
+| MoE | 1 experto compartido + 20 enrutados; top-k encoder 7 / decoder 10 |
 | Modelo base | openbmb/MiniCPM5-2B-Base |
-| Tamaño del repositorio | 0,4 GB |
-| Biblioteca declarada | transformers (solo para convención de tokenizer y shards) |
+| Tamano del repo | 18,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal con dos bloques diferenciados: un encoder de 16 capas que consume el contexto completo y un decoder de 26 capas que genera de forma autorregresiva. Este esquema sigue la idea YOCO, en la que el decoder reutiliza la representación calculada por el encoder en lugar de mantener un KV cache propio por capa, lo que en teoría reduce la memoria de inferencia en contextos largos. La atención usa 16 cabezas de consulta y solo 2 de clave/valor con `head_dim=128`, y las FFN son SwiGLU con dimensión intermedia 6144. La capa MoE combina un experto compartido con 20 expertos enrutados, activando 7 en el encoder y 10 en el decoder por token, lo que explica la diferencia entre los 12,25B parámetros almacenados y los ≈2,03B/≈4,33B activos.
+La arquitectura es un transformer causal con separación encoder-decoder al estilo YOCO: el encoder procesa la secuencia de entrada y el decoder genera los tokens de salida, compartiendo una caché KV reducida (16 cabezas de consulta frente a 2 de clave/valor, con `head_dim=128`). La FFN es SwiGLU con dimensión intermedia 6144 y la capa MoE combina 1 experto compartido con 20 enrutados, activando top-7 en el encoder y top-10 en el decoder. El modelo base MiniCPM5-2B se "recicla" (upcycling) añadiendo módulos nuevos en lugar de entrenar desde cero.
 
-El entrenamiento previsto sigue un currículum C1 en tres subetapas: B0 (8.000 millones de tokens, encoder congelado, solo se entrenan los módulos nuevos), B1 (27.000 millones de tokens, encoder congelado, se entrenan decoder, `lm_head` y la RMSNorm final) y B2 (15.000 millones de tokens, encoder entrenable y todos los pesos actualizables). Los datos son Ultra-FineWeb (inglés y chino) más UltraData-Math. No se documenta ningún proceso de RLHF, DPO ni ajuste por instrucciones. El autor publica un "libro de contabilidad" de wall-clock teórico sobre un sobre de 50.000 millones de tokens, que **no** es una medición real y que corresponde a un entrenador que todavía es un *placeholder* de autocast en bf16, con kernels NVFP4 no implementados:
+El currículo de entrenamiento C1 se divide en tres fases: B0 (8B tokens, encoder congelado, solo módulos nuevos entrenables), B1 (27B tokens, encoder congelado, decoder + `lm_head` + RMSNorm final entrenables) y B2 (15B tokens, todo entrenable). La mezcla de datos publicada es Ultra-FineWeb en 55% / zh 30% + UltraData-Math 10% + StarCoder 5%; el piloto real-text actual usa Ultra-FineWeb en 60% / zh 30% + UltraData-Math L2 10%, sin porción de código, con 79.998.976 tokens de entrenamiento únicos y 999.424 de validación empaquetados a 4096. El tokenizador es el de MiniCPM5-2B-Base.
 
-| Receta | H100-h | Papel declarado |
-|---|---:|---|
-| C1 + NVFP4 | 571 | Wall-clock publicado; B0 en bf16, GEMMs de B1/B2 en NVFP4 |
-| C1 + FP8 | 729 | Reserva para Hopper / Ada |
-| bf16 conjunto | 1325 | Línea base al 100 % |
-
-Los pesos publicados actualmente corresponden a `checkpoints/b0/trainable.pt`: 32 pasos de prueba, *upcycling* real desde MiniCPM5-2B-Base, gate 0,301 y pico de 24.244 MiB en una RTX 6000D (sm_120). No se han subido ni el grafo completo ni pesos del sobre de 8.000 millones de tokens.
+Como innovación técnica destacable, el autor documenta un "ledger" de horas de reloj teóricas sobre un sobre de 50B tokens (no una ejecución medida): 571 H100-h con receta C1+NVFP4, 729 H100-h con C1+FP8 y 1325 H100-h con BF16 conjunto. En B200/SM100 se usan GEMMs lineales admitidos con `TeNvfp4Linear` (TE `NVFP4BlockScaling`); sin TE o en sm_120 se recurre a emulación E2M1/16. Las softmax de atención y SDPA se mantienen en fp32.
 
 ## Capacidades
 
-- Generación de texto causal en inglés y chino, heredada del tokenizer y del modelo base MiniCPM5-2B.
-- Arquitectura MoE con enrutado diferenciado por bloque (top-k 7 en encoder, 10 en decoder), orientada a eficiencia de cómputo por token.
-- Diseño encoder-decoder que busca reducir el KV cache en generación de secuencias largas.
-- No hay evidencia de soporte de *tool calling* ni de *function calling*: no está ajustado por instrucciones.
-- No hay evidencia de capacidades de agente, razonamiento multi-paso o modo de pensamiento (*thinking*).
-- No hay soporte multimodal (ni visión ni audio); el pipeline declarado es `text-generation`.
-- El checkpoint publicado no ha completado ninguna fase del currículum más allá de B0 en modo de prueba, por lo que sus capacidades reales de generación no están validadas.
+- Generación de texto causal en inglés y chino.
+- Razonamiento y matemáticas: el currículo incluye UltraData-Math (10% de la mezcla publicada, 10% en el piloto actual).
+- Generación de código: el plan publicado contempla un 5% de StarCoder, aunque el piloto real-text actual no incluye porción de código.
+- Soporte de tool calling / function calling: no disponible (no se documenta en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas a en y zh según los tags del modelo.
+- Capacidades especiales: no se documentan modo "thinking", visión ni audio.
+- Estado de entrenamiento: solo hay snapshot B0 con encoder congelado; no hay checkpoints B1/B2 entrenados publicados.
 
 ## Casos de uso
 
-- Investigación en arquitecturas YOCO: el repositorio permite reproducir la separación encoder/decoder y medir el ahorro real de KV cache frente a un transformer causal denso de tamaño comparable, usando el código `cat_yoko` incluido.
-- Estudio de *upcycling* denso a MoE: sirve como banco de pruebas para analizar cómo se comporta un modelo Llama GQA de 2B al convertirse en un MoE de 1 experto compartido + 20 enrutados con top-k 7/10.
-- Experimentación con currículos de congelación progresiva: las subetapas B0, B1 y B2 están definidas de forma explícita (módulos nuevos, decoder + `lm_head` + RMSNorm, y modelo completo), lo que permite replicar o alterar el orden y medir el efecto.
-- Comparación de recetas de precisión mixta: el autor publica cifras de wall-clock para NVFP4, FP8 y bf16, de modo que el modelo sirve para contrastar el coste teórico de cada receta, teniendo en cuenta que los kernels NVFP4 aún no existen.
-- Evaluación de tokenizers multilingües en/zh: al reutilizar el vocabulario de 130.560 tokens de MiniCPM5-2B, es un caso útil para medir eficiencia de tokenización y cobertura en ambos idiomas dentro de una arquitectura MoE.
-- Docencia y formación técnica: el repositorio es un ejemplo compacto (0,4 GB) de grafo personalizado con atención GQA, MoE y separación encoder/decoder, adecuado para explicar estos componentes en un curso avanzado.
-- Base para futuros *fine-tunings* experimentales: una vez completadas las fases B1 y B2, el modelo podría servir como punto de partida para ajustes supervisados en inglés o chino, aunque hoy no existe esa versión.
-- No se recomienda su uso en producción: no hay pesos completos, no hay evaluaciones y no es compatible con *runtimes* estándar de inferencia.
+- Investigación sobre arquitecturas YOCO y MoE: el modelo sirve como banco de pruebas para estudiar el upcycling de un transformer denso (MiniCPM5-2B) a un encoder-decoder MoE de 12B con caché KV reducida, comparando el coste de atención frente a un decoder-only equivalente.
+- Experimentación con cuantización NVFP4/FP8: el repositorio documenta recetas de entrenamiento e inferencia con `TeNvfp4Linear` y emulación E2M1/16, útil para validar pipelines de cuantización de baja precisión en B200/SM100 y sm_120.
+- Estudio de currículos de entrenamiento por fases: el currículo C1 (B0/B1/B2) con encoder congelado y luego descongelado permite analizar el efecto del congelado de capas en modelos MoE de nueva creación.
+- Reproducción de mezclas de datos en en/zh: la mezcla Ultra-FineWeb + UltraData-Math permite reproducir experimentos de preentrenamiento bilingüe con proporciones documentadas (55/30/10/5 o 60/30/10).
+- Evaluación de pérdida (NLL) en conjuntos fijos: el autor publica NLL en filas fijas de validación (7,2911 en filas 0-31; 7,3880 en filas 32-63), útil como referencia para comparar variantes de entrenamiento.
+- Desarrollo de kernels y operadores: el repositorio `CAT-YOKO-KERNEL` y los informes ROCm (RX 7900 XTX) documentan implementaciones de operadores, lo que permite usar el modelo como caso de prueba para kernels personalizados en PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card afirma explícitamente que no hay puntuaciones de evaluación públicas ("No eval scores"), y la búsqueda web asociada no devolvió ningún resultado relacionado con el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La única métrica de rendimiento publicada es la pérdida (NLL) en validación: en el paso 81864, las filas fijas 0-31 tienen NLL 7,29112438273621 (32 batches, 130.877,0 tokens válidos) y las filas 32-63 tienen NLL 7,387959246989646 (32 batches). No hay comparación con MMLU, HumanEval, GSM8K ni otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (cálculo aritmético a partir de los 12.250.381.312 parámetros almacenados, no una medición del autor):
-  - bf16/fp16: ≈24,5 GB solo en pesos, más activaciones y overhead, en torno a 30-40 GB según lote y longitud de secuencia.
-  - int8/FP8: ≈12,3 GB en pesos.
-  - 4 bits: ≈6,1 GB en pesos (teórico; no existe ninguna cuantización publicada, habría que generarla).
-- GPU recomendadas: H100 80 GB o A100 80 GB para bf16 sin cuantizar; A100 40 GB solo con cuantización; el único hardware documentado por el autor es una RTX 6000D (sm_120) en AutoDL, con un pico de 24.244 MiB durante la ejecución de prueba.
-- GPU de consumo: en bf16 los pesos (≈24,5 GB) superan los 24 GB de una RTX 4090 o RTX 3090, por lo que no cabe sin cuantizar; con cuantización a 4 bits sería viable en 24 GB, aunque no hay artefactos publicados.
-- Opciones de despliegue: el grafo vive en la implementación propia `cat_yoko`, no en `AutoModelForCausalLM`, así que no es cargable directamente con vLLM, TGI, llama.cpp, Ollama ni transformers estándar. El despliegue exige el código PyTorch del autor.
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo ni de latencia por petición.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 12,25B parámetros almacenados, en BF16 el grafo completo rondaría los 24,5 GB, en FP8 unos 12,25 GB y en NVFP4 unos 6,1 GB, pero el autor no publica el grafo completo de 12B (el repo contiene overlays parciales).
+- GPU recomendadas: B200/SM100 para NVFP4 con TE; Hopper/Ada para FP8; el autor documenta entrenamiento en RTX 6000D, RTX 3090 (BF16) y ROCm RX 7900 XTX.
+- Cabe en consumer GPU: sí, en el caso de las fases B0 con overlays parciales; el snapshot B0 se entrenó en RTX 3090 en BF16 y en RX 7900 XTX con ROCm. Para el grafo completo de 12B no hay datos de consumo.
+- Opciones de despliegue: no hay soporte estándar de vLLM, llama.cpp, Ollama o TGI documentado; el grafo es una implementación PyTorch propia (`cat_yoko`) y los pesos se publican como `.pt` con overlays que requieren upcycling desde MiniCPM5-2B-Base.
+- Latencia y throughput estimados: no disponible. El autor publica horas de reloj teóricas de entrenamiento (571 H100-h con C1+NVFP4, 729 H100-h con C1+FP8, 1325 H100-h en BF16), no medidas de inferencia.
 
 ## Comparativa con modelos similares
 
-No hay datos públicos de un modelo comparable (upcycling denso a MoE con arquitectura YOCO) en la información disponible. La única referencia verificable es el modelo base:
-
-| Modelo | Parámetros | Activos | Contexto | Licencia | Rendimiento publicado | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CAT-YOKO-12B | 12,25B almacenados | ≈2,03B (encoder) / ≈4,33B (decoder) | no disponible | BSD-3-Clause (base Apache-2.0) | no disponible | Solo checkpoint `.pt` de prueba |
-| MiniCPM5-2B-Base | no disponible en la información proporcionada | denso (no aplica) | no disponible | Apache-2.0 | no disponible en la información proporcionada | Pesos publicados en Hugging Face |
-| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| CAT-YOKO-12B | 12,25B (≈2,03B/4,33B activos) | no disponible (entrenado a 4096) | Apache-2.0 | Solo overlay B0, sin grafo completo | Encoder-decoder MoE YOCO, en/zh |
+| openbmb/MiniCPM5-2B-Base | ≈2B | no disponible | Apache-2.0 | Completo en Hugging Face | Modelo base denso del que deriva |
+| MiniCPM5-2B fine-tunes | ≈2B | no disponible | Apache-2.0 | Múltiples en Hub | Alternativas densas de menor tamaño |
+| Otros MoE upcycled de investigación | no disponible | no disponible | variable | variable | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El repositorio **no contiene un modelo entrenado**: únicamente `checkpoints/b0/trainable.pt`, con 32 pasos de prueba en modo `--try`. Cualquier uso generativo dará resultados sin valor práctico.
-- No existen evaluaciones publicadas de ningún tipo, ni del modelo ni de las subetapas del currículum.
-- Las cifras de wall-clock (571 / 729 / 1325 H100-h) son teóricas sobre un sobre de 50.000 millones de tokens y **no** se han medido; los kernels NVFP4 no están implementados y el entrenador sigue siendo un *placeholder* de autocast en bf16.
-- La arquitectura no es compatible con `AutoModelForCausalLM` ni con los *runtimes* habituales; requiere el código `cat_yoko` del autor, lo que limita la portabilidad y aumenta el coste de integración.
-- Idiomas limitados a inglés y chino. No hay datos de rendimiento en castellano ni en otros idiomas.
-- Al ser un modelo base sin ajuste por instrucciones ni RLHF/DPO, no sigue instrucciones y no se debe esperar comportamiento conversacional alineado.
-- Riesgo de alucinación y de sesgos: no evaluado; el corpus Ultra-FineWeb (en/zh) y UltraData-Math no está documentado en cuanto a composición, filtrado ni sesgos en la información disponible.
-- Licencia: el repositorio y los pesos derivados son BSD-3-Clause, permisiva para uso comercial, pero el modelo base MiniCPM5-2B es Apache-2.0 y sus condiciones siguen aplicando a los componentes derivados. Conviene revisar ambas licencias antes de cualquier uso comercial.
-- El autor indica que el repositorio de GitHub ya no almacena pesos ni usa Git LFS, por lo que la disponibilidad de artefactos depende exclusivamente de Hugging Face.
+- El modelo no está completamente entrenado: solo existe el snapshot B0 (paso 81864) con encoder congelado; no hay checkpoints B1 ni B2, por lo que su calidad de generación es propia de una fase temprana.
+- No se publica el grafo completo de 12B (el repo tiene 18,4 GB y el autor indica que el grafo completo de 23 GiB no está incluido); los pesos son overlays que requieren MiniCPM5-2B-Base y el código `cat_yoko` para reconstruir el modelo.
+- El modelo no es compatible con `AutoModelForCausalLM` de Hugging Face; `library_name: transformers` solo indica la convención de tokenizador y shards.
+- Idiomas limitados a inglés y chino; no hay soporte documentado de otros idiomas.
+- El piloto real-text actual no incluye porción de código, aunque el plan publicado sí contempla StarCoder al 5%; el rendimiento en código no está verificado.
+- La pérdida de validación (NLL ≈7,29-7,39) es alta en términos absolutos, coherente con un entrenamiento parcial.
+- Riesgo de alucinación y sesgos: no hay evaluación de sesgos ni de seguridad publicada.
+- Licencia Apache-2.0: permite uso comercial, pero la ausencia de un modelo entrenado completo y de benchmarks limita su uso en producción.
+- Las horas de reloj del "ledger" son teóricas sobre un sobre de 50B tokens, no ejecuciones medidas; no deben interpretarse como rendimiento real.
+- No hay soporte documentado de tool calling, agentes, visión ni audio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AvrovaDonz/CAT-YOKO
-- Código de entrenamiento en GitHub: https://github.com/AvrovaDonz2026/CAT-YOKO
+- Hugging Face: https://huggingface.co/AvrovaDonz/CAT-YOKO
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B-Base
-- Tokenizer: https://huggingface.co/openbmb/MiniCPM5-2B
-- La búsqueda web realizada no devolvió ningún enlace relacionado con este modelo (los resultados obtenidos correspondían a foros de videojuegos sin relación).
+- Código de entrenamiento: https://github.com/AvrovaDonz2026/CAT-YOKO
+- Kernels y evidencia: https://huggingface.co/AvrovaDonz/CAT-YOKO-KERNEL
+- Snapshot B0 (instrucciones): https://huggingface.co/AvrovaDonz/CAT-YOKO/blob/main/checkpoints/b0-rocm-realtext/step-81864/README.md
+- Manifiesto del snapshot: https://huggingface.co/AvrovaDonz/CAT-YOKO/blob/main/checkpoints/b0-rocm-realtext/step-81864/release.json
+- Pesos del snapshot (trainable): https://huggingface.co/AvrovaDonz/CAT-YOKO/blob/main/checkpoints/b0-rocm-realtext/step-81864/trainable.pt
+- Pesos del snapshot (weights-only): https://huggingface.co/AvrovaDonz/CAT-YOKO/blob/main/checkpoints/b0-rocm-realtext/step-81864/weights-only.pt
+- Logs B200: https://github.com/AvrovaDonz2026/CAT-YOKO/tree/main/artifacts/vast-b200
+- Logs RTX 6000D: https://github.com/AvrovaDonz2026/CAT-YOKO/tree/main/artifacts/autodl-rtx6000d
+- Logs RTX 3090: https://github.com/AvrovaDonz2026/CAT-YOKO/tree/main/artifacts/autodl-rtx3090
+- Informes ROCm (entrenamiento real-text): https://github.com/AvrovaDonz2026/CAT-YOKO/tree/main/artifacts/rocm-rx7900xtx
+- Comprobaciones de operadores ROCm: https://github.com/AvrovaDonz2026/CAT-YOKO/tree/main/operators/rocm

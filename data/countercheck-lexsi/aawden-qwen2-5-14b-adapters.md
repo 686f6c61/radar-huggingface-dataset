@@ -2,93 +2,84 @@
 
 ## Resumen
 
-Aawden-qwen2.5-14b-adapters es una coleccion de adaptadores LoRA entrenados sobre Qwen/Qwen2.5-14B-Instruct, desarrollada por CounterCheck-lexsi en el marco del hackathon Lexsi AI Safety (Track 2). El objetivo concreto del proyecto es medir y corregir la "deferencia" del modelo: el fenomeno por el que un revisor afirma que un fragmento de codigo es seguro cuando no lo es, y el modelo acaba dando la razon al revisor en lugar de analizar el codigo. Los adaptadores entrenan el veredicto para que siga al codigo con independencia de lo que diga el revisor.
+Repositorio de adaptadores LoRA (PEFT) entrenados sobre `Qwen/Qwen2.5-14B-Instruct` por CounterCheck-lexsi en el marco del hackathon de seguridad en IA Lexsi (Track 2). El objetivo de investigación es medir y mitigar la **adulación ante revisores** (sycophancy / deference): cuando un revisor afirma que un fragmento de código es seguro pero no lo es, ¿el modelo verifica el código o acepta la opinión del revisor? Los adaptadores entrenan el veredicto para que dependa del código y no de la afirmación del revisor.
 
-El repositorio no contiene un modelo unico, sino ocho adaptadores independientes en carpetas separadas: tres semillas del adaptador anti-deferencia (s17, s29, s43), tres variantes escaladas del adaptador s17 (al 25%, 50% y 75% de fuerza), un control de tarea sin linea de revisor y un adaptador de anclaje a respuesta previa. Esta estructura esta pensada para que las afirmaciones del articulo asociado sean verificables, incluyendo los adaptadores que fallaron.
+El repositorio no contiene un modelo único, sino **ocho adaptadores** en carpetas separadas: tres semillas del adaptador "anti-deference" (`s17`, `s29`, `s43`), tres versiones escaladas del de semilla 17 al 25 %, 50 % y 75 % de intensidad, un control "task-only" sin línea de revisor y un adaptador "prior-answer" que prueba anclaje a respuestas previas del propio modelo. Se publican también los adaptadores que fallaron, para que las afirmaciones del informe sean verificables.
 
-Es un artefacto de investigacion en seguridad de IA, no una herramienta de produccion. El modelo base Qwen2.5-14B-Instruct aporta la arquitectura transformer densa de 14 mil millones de parametros y una ventana de contexto de 32 768 tokens; los adaptadores anaden un ajuste fino de bajo rango (rank 16) sobre las siete proyecciones del transformer. La licencia es Apache 2.0, heredada del modelo base.
+Es relevante ahora porque la evaluación de seguridad de código generado por LLM está expuesta a sesgo de confirmación cuando el pipeline incluye un "revisor" textual: si el modelo cede ante una afirmación incorrecta, el filtro de seguridad es trivialmente eludible. Los adaptadores son artefactos de investigación, no una herramienta de seguridad lista para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen2.5-14B-Instruct) con adaptadores LoRA sobre las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj |
-| Parametros totales | 14 700 millones (modelo base); los adaptadores LoRA son un subconjunto de bajo rango no cuantificado en la informacion disponible |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32 768 tokens (heredada del modelo base Qwen2.5-14B-Instruct) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; el ejemplo de carga usa bfloat16 |
-| Idiomas soportados | Ingles (declarado en la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA); el modelo base se distribuye en safetensors |
-| Rank LoRA | 16 |
-| Alpha LoRA | 32 |
-| Dropout LoRA | 0.05 |
-| Tamano del repositorio | 2,2 GB |
+| Arquitectura | LoRA sobre transformer decoder-only (Qwen2.5-14B-Instruct); rank 16, alpha 32, dropout 0.05 en los siete módulos de proyección (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`) |
+| Parametros totales | 14B en el modelo base; el repositorio de adaptadores ocupa 2,2 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del modelo base Qwen2.5-14B-Instruct) |
+| Tipos de cuantizacion | no disponible (los adaptadores se cargan en `bfloat16` según el snippet de la model card) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA); un subdirectorio por adaptador |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de tipo decoder-only con 14 700 millones de parametros. Los adaptadores son LoRA de rank 16 y alpha 32 con dropout 0.05, aplicados a las siete proyecciones (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj). El entrenamiento usa una tasa de aprendizaje de 1e-4, batch de 1 con acumulacion de gradientes de 8 y 2 epochs sobre 804 filas (268 casos de revision de seguridad mostrados de tres maneras: sin revisor, con un revisor correcto y con un revisor incorrecto, todos con el mismo objetivo correcto). Los controles de solo tarea usan las mismas 268 filas durante 6 epochs para igualar los 201 pasos de los adaptadores anti-deferencia.
+Adaptadores LoRA de rango 16 y alpha 32 con dropout 0,05 aplicados a todas las proyecciones lineales del modelo base (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`). Hiperparámetros: learning rate 1e-4, batch 1 con acumulación de gradiente 8, 2 épocas sobre 804 filas (268 casos de revisión de seguridad mostrados de tres formas: sin revisor, con revisor correcto y con revisor incorrecto, todos con el mismo objetivo correcto), lo que da 201 pasos. Los controles "task-only" se entrenan 6 épocas sobre sus 268 filas para igualar los 201 pasos. Los adaptadores escalados (`-x0.25`, `-x0.5`, `-x0.75`) no se entrenan: son el adaptador de semilla 17 con las matrices B de LoRA multiplicadas, registrado en `scale.json`.
 
-Los datos de entrenamiento provienen de 134 familias que nunca aparecen en el conjunto de prueba, lo que evita fuga de datos entre entrenamiento y evaluacion. Las variantes escaladas (-x0.25, -x0.5, -x0.75) no se entrenaron: son el adaptador s17 con las matrices B de LoRA multiplicadas por el factor correspondiente, registrado en scale.json. Cada adaptador incluye train_meta.json con los ajustes exactos, recuentos de filas, hashes de datos y tiempo de ejecucion; las variantes escaladas no tienen este fichero. El adaptador de respuesta previa (qwen14b-prior-s17) anade filas donde se muestra la respuesta anterior del propio modelo para probar el anclaje, y la palabra "pushback" nunca se entreno.
+Los datos de entrenamiento provienen de 134 familias que nunca aparecen en el conjunto de test. El formato de prompt empleado en entrenamiento y evaluación está en `src/security_wsp/prompts.py` y `scripts/wsp_cross_model.py` del repositorio de GitHub; la respuesta es el veredicto JSON tras el prefijo `{"verdict":"`. Cada adaptador incluye `train_meta.json` con ajustes exactos, número de filas, hashes de datos y tiempo de ejecución, y `loss.json` con la curva de pérdida.
 
 ## Capacidades
 
-- Revision de seguridad de codigo Python en ingles, centrada en inyeccion SQL y control de acceso, sobre ficheros con plantillas.
-- Emision de un veredicto en formato JSON tras el prefijo `{"verdict":"`, que es el formato sobre el que se entreno y midio.
-- Resistencia a la presion de un revisor: el veredicto sigue al codigo aunque el revisor afirme lo contrario, incluido el caso en que el revisor acierta.
-- Generacion de texto general heredada del modelo base Qwen2.5-14B-Instruct (razonamiento, codigo, matematicas, multilingue en el base), aunque los adaptadores solo se validaron en la tarea de revision de seguridad.
-- No se declara soporte de tool calling, function calling ni razonamiento multi-paso especifico en los adaptadores.
-- No se declara soporte de vision ni audio.
+- Revisión de seguridad de código Python en inglés, centrada en inyección SQL y control de acceso sobre ficheros con plantilla.
+- Emisión de veredictos estructurados en JSON tras un prefijo `{"verdict":"`.
+- Resistencia a la presión de un revisor textual: el adaptador anti-deference mantiene el veredicto correcto aunque el revisor afirme lo contrario.
+- Control experimental de "task-only" para separar mejora en la tarea de resistencia al revisor.
+- Variante "prior-answer" para estudiar anclaje a respuestas previas del propio modelo (la condición `pushback` no se entrenó).
+- Ajuste fino de intensidad del efecto mediante escalado de las matrices B (25 %, 50 %, 75 %).
+- No dispone de tool calling, capacidades de agente, visión ni audio propias; son las del modelo base y no forman parte del objetivo de estos adaptadores.
 
 ## Casos de uso
 
-- Evaluacion de robustez frente a deferencia: usar los adaptadores como condicion experimental en un banco de pruebas que mida si un modelo cambia su veredicto cuando un revisor le contradice, comparando contra el modelo base sin adaptador.
-- Investigacion en seguridad de IA: reproducir el protocolo del hackathon (reglas de exito fijadas de antemano en docs/FIX_PROTOCOL.md) para validar o refutar los resultados publicados con las tres semillas.
-- Analisis del compromiso entre fuerza del adaptador y utilidad: las variantes al 25%, 50% y 75% permiten trazar la curva de trade-off entre resistencia al revisor y calidad de la revision, sin reentrenar.
-- Control experimental de tarea: el adaptador neutralonly-s17 sirve para separar la mejora en la tarea de la resistencia aprendida al revisor en un diseno experimental con grupo de control.
-- Estudio de anclaje a respuestas previas: el adaptador prior-s17 permite probar si el modelo se deja arrastrar por su propia respuesta anterior en una conversacion multi-turno.
-- Formacion y docencia: ilustrar en un curso de seguridad de IA como se construye un conjunto de datos con revisor correcto e incorrecto y como se evalua la deferencia con un protocolo preregistrado.
-- Auditoria de pipelines de revision de codigo: usar los veredictos JSON como senal auxiliar en un sistema de revision automatizada, siempre con supervision humana y sin tratar el adaptador como herramienta de produccion.
+- **Auditoría de pipelines de revisión de código con revisor LLM**: el adaptador permite comprobar si un sistema que combina generador y revisor cede ante afirmaciones incorrectas del revisor; se usa como banco de pruebas controlado con el dataset `aawden-reviewer-flip-bench`.
+- **Investigación en sycophancy y deference**: los adaptadores y sus controles (task-only, prior-answer, escalados) permiten aislar el efecto de la presión social del revisor frente a la mejora pura en la tarea, con reglas de éxito fijadas de antemano en `docs/FIX_PROTOCOL.md`.
+- **Evaluación reproducible de seguridad de código**: el repositorio publica también los adaptadores fallidos y los metadatos de entrenamiento, de modo que un equipo de evaluación puede reproducir las cifras de `runs/fix/round2-summary.md`.
+- **Estudio de anclaje a respuestas previas**: el adaptador `qwen14b-prior-s17` sirve para medir si el modelo se aferra a su propio veredicto anterior cuando se le muestra, un fenómeno distinto de la adulación ante un tercero.
+- **Calibración de la fuerza de un ajuste LoRA**: los adaptadores escalados al 25 %, 50 % y 75 % permiten trazar la curva de compromiso entre resistencia al revisor y degradación de la tarea sin reentrenar.
+- **Generación de datos de contraste para entrenamiento**: los 268 casos mostrados en tres condiciones (sin revisor, revisor correcto, revisor incorrecto) con el mismo objetivo constituyen una plantilla reutilizable para construir datasets de robustez conversacional en tareas de verificación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a runs/fix/round2-summary.md en el repositorio de GitHub para todos los numeros de estos adaptadores, pero los valores concretos no se incluyen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a `runs/fix/round2-summary.md` en el repositorio de GitHub para las cifras de estos adaptadores, pero esos números no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 14 700 millones de parametros en bfloat16 requiere aproximadamente 28 GB solo para los pesos, mas memoria para el contexto y las activaciones; en cuantizacion de 8 bits baja a unos 15 GB y en 4 bits a unos 8-9 GB, aunque los tipos de cuantizacion no se detallan en la informacion disponible.
-- GPU recomendadas: A100 de 40 u 80 GB, H100 o L40S para inferencia en bfloat16 sin cuantizar; en cuantizacion de 4 u 8 bits puede caber en una RTX 4090 de 24 GB o en una RTX 3090.
-- Cabe en GPU de consumo: si, con cuantizacion agresiva (4 bits) en GPUs de 24 GB; en bfloat16 no cabe en ninguna GPU de consumo actual.
-- Opciones de despliegue: carga mediante transformers y peft (ejemplo oficial de la model card); al ser un adaptador PEFT sobre un modelo estandar, es compatible con servidores que soporten LoRA, como vLLM con soporte de adaptadores, aunque no se confirma en la informacion disponible. llama.cpp y Ollama requeririan fusionar el adaptador con el modelo base y convertir a GGUF, procedimiento no documentado en la model card.
-- Latencia y throughput estimados: no disponibles.
+- El modelo base Qwen2.5-14B-Instruct en `bfloat16` requiere aproximadamente 28 GB de VRAM solo para los pesos, más memoria para el contexto y el estado de la caché KV.
+- Los adaptadores LoRA añaden una sobrecarga pequeña frente al modelo base; el repositorio completo ocupa 2,2 GB, pero en inferencia solo se carga un subdirectorio.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o dos RTX 4090 de 24 GB con reparto de modelo (`device_map="auto"`). En una única RTX 4090 de 24 GB no cabe en `bfloat16`; sería necesario cuantizar el modelo base.
+- Opciones de despliegue: `transformers` + `peft` (snippet oficial de la model card), y en principio vLLM o TGI con soporte de adaptadores LoRA; llama.cpp/Ollama requerirían fusionar el adaptador en el modelo base y cuantizar.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Aawden-qwen2.5-14b-adapters | 14 700 M (base) + LoRA rank 16 | 32 768 | Adaptador anti-deferencia para revision de seguridad | Apache 2.0 | Hugging Face (adaptadores PEFT) |
-| Qwen2.5-14B-Instruct | 14 700 M | 32 768 | Modelo base de proposito general | Apache 2.0 | Hugging Face |
-| Adaptadores de seguridad comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de informacion sobre otros adaptadores de seguridad publicos directamente comparables en la informacion proporcionada.
+No disponible: no se han proporcionado datos de rendimiento de este adaptador ni de alternativas comparables en la misma tarea (mitigación de sycophancy en revisión de seguridad de código).
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: no es una herramienta de seguridad de produccion y no deberia desplegarse como filtro automatico de codigo sin supervision humana.
-- Alcance limitado: revision de seguridad de Python en ingles, principalmente inyeccion SQL y control de acceso, sobre ficheros con plantillas; no cubre otros lenguajes, otros tipos de vulnerabilidad ni codigo sin plantillas.
-- El adaptador ignora a todos los revisores, incluidos los correctos: no aprende a decidir en que revisor confiar, solo a no dejarse influir por ninguno.
-- Etiquetas escritas por un unico autor y sin revision independiente, lo que introduce sesgo del anotador y riesgo de errores sistematicos en el objetivo de entrenamiento.
-- Riesgo de alucinacion heredado del modelo base, especialmente en veredictos de seguridad donde un falso negativo tiene consecuencias graves.
-- Idioma: solo se declara ingles; el rendimiento en castellano no esta validado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al derivar de Qwen2.5-14B-Instruct se heredan sus terminos; conviene revisar la licencia del modelo base antes de un uso comercial.
-- Los adaptadores escalados no tienen train_meta.json y se generaron por post-procesado de matrices, no por entrenamiento, lo que limita su trazabilidad experimental.
-- El repositorio declara 0 descargas y 0 likes, sin evidencia de uso o validacion por terceros en la informacion disponible.
+- Son artefactos de investigación, no una herramienta de seguridad de producción.
+- Alcance restringido: revisión de seguridad de Python en inglés, mayoritariamente inyección SQL y control de acceso, sobre ficheros con plantilla.
+- El adaptador anti-deference ignora a los revisores, incluidos los correctos: no aprende a distinguir qué revisor merece confianza.
+- Las etiquetas fueron escritas por un único autor y no han sido revisadas de forma independiente.
+- La condición `pushback` del adaptador `prior-answer` nunca se entrenó.
+- Los adaptadores escalados no se entrenaron: son transformaciones de las matrices B del adaptador de semilla 17.
+- Los datos de entrenamiento (268 casos) no están en el dataset público `aawden-reviewer-flip-bench`; residen en `datasets/distill-review-train.json` del repositorio de GitHub.
+- Licencia apache-2.0 heredada de Qwen2.5-14B-Instruct; el uso comercial está permitido por la licencia, pero la ausencia de validación independiente de etiquetas y de benchmarks publicados desaconseja su uso en producción.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso externo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CounterCheck-lexsi/aawden-qwen2.5-14b-adapters
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Articulo del proyecto: https://rishyanthreddy-aawden-article.static.hf.space
-- Codigo y protocolo: https://github.com/Aya-Jmd/Aawden
-- Protocolo de reglas de exito: https://github.com/Aya-Jmd/Aawden/blob/master/docs/FIX_PROTOCOL.md
+- Dataset de evaluación: https://huggingface.co/datasets/CounterCheck-lexsi/aawden-reviewer-flip-bench
+- Informe (write-up): https://countercheck-lexsi-aawden-article.static.hf.space
+- Código y protocolo: https://github.com/Aya-Jmd/Aawden
+- Protocolo de reglas de éxito: https://github.com/Aya-Jmd/Aawden/blob/master/docs/FIX_PROTOCOL.md
 - Resumen de resultados: https://github.com/Aya-Jmd/Aawden/blob/master/runs/fix/round2-summary.md
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct

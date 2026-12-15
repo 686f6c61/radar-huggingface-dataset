@@ -2,101 +2,101 @@
 
 ## Resumen
 
-DPDP-Shield v1 es un adaptador LoRA sobre Qwen/Qwen3.5-2B, desarrollado por el usuario swaggerlatino, especializado en la extraccion de datos personales de India (PII) en textos con mezcla de ingles, hindi e hinglish. El modelo recibe un texto y devuelve una lista JSON corta con los elementos personales detectados, empleando etiquetas como AADHAAR, PAN, PHONE, EMAIL, UPI, ACCOUNT, CARD, OTP, NAME, ADDRESS, DOB, CVV y EXPIRY. Es relevante para equipos que necesitan cumplir con la normativa india DPDP (Digital Personal Data Protection Act) y que trabajan con texto real de atencion al cliente, tickets y registros en hinglish o devanagari.
+obscura-india v1 es un adaptador LoRA entrenado sobre el modelo base Qwen/Qwen3.5-2B (2.000 millones de parametros, arquitectura transformer) que detecta y extrae datos personales de texto en hinglish (mezcla de hindi e ingles) y devanagari. Lo desarrolla el usuario swaggerlatino como componente del proyecto obscura-india, un sistema de anonimizacion de PII orientado al cumplimiento de la normativa india de proteccion de datos (DPDP Act). El adaptador devuelve una lista JSON corta con los fragmentos sensibles encontrados y su etiqueta de tipo.
 
-El adaptador no se plantea como un detector autonomo, sino como una pieza dentro de un pipeline hibrido: las reglas y validadores de checksum (Verhoeff, Luhn, patron PAN) resuelven los identificadores estructurados y el modelo aporta valor en nombres, direcciones y fechas de nacimiento, ademas de desempatar numeros que las reglas no pueden decidir. Este diseno reduce falsos positivos y limita el riesgo de que el modelo reescriba caracteres no personales.
+Su relevancia radica en el enfoque hibrido: el modelo no sustituye a las reglas deterministas, sino que las complementa. Las expresiones regulares y los validadores de checksum (Verhoeff, Luhn, patron PAN) detectan identificadores estructurados, mientras que el adaptador decide sobre entidades no estructuradas como nombres, direcciones y fechas de nacimiento. Esta combinacion reduce el porcentaje de valores sensibles que quedan visibles al 2,9% en el benchmark propio del proyecto, frente al 42,5% de las reglas solas.
 
-El modelo base Qwen3.5-2B es un transformer de 2.000 millones de parametros con capacidades multimodales (la model card usa `AutoModelForImageTextToText`), y el adaptador anade unos 0,1 GB de pesos LoRA con r=32 y alpha=64 sobre todas las proyecciones de atencion y MLP. La licencia Apache 2.0 facilita su integracion comercial, aunque el autor advierte explicitamente de que no debe usarse como unica salvaguarda de cumplimiento.
+El adaptador ocupa 0,1 GB, se distribuye en formato safetensors con licencia Apache 2.0 y esta pensado para ejecutarse junto a un pipeline de validacion que verifica que cada fragmento devuelto aparece literalmente en el texto de entrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer Qwen3.5-2B (atencion y MLP) |
-| Parametros totales | 2.000 millones (modelo base) + adaptador LoRA (~0,1 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite las cuantizaciones habituales de Qwen3.5-2B) |
-| Idiomas soportados | en, hi (con textos hinglish y devanagari) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Arquitectura | Transformer (Qwen3.5-2B) con adaptador LoRA (r=32, alpha=64, todas las proyecciones de atencion y MLP) |
+| Parametros totales | 2.000 millones (modelo base); adaptador LoRA de 0,1 GB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el ejemplo usa bfloat16) |
+| Idiomas soportados | Ingles (en) e hindi (hi), incluyendo hinglish y devanagari |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con PEFT/LoRA sobre Qwen3.5-2B, con rango r=32, alpha=64 y modulos objetivo en todas las proyecciones de atencion y MLP. El modelo base es un transformer de 2.000 millones de parametros con capacidad multimodal (procesa texto e imagenes a traves de `AutoModelForImageTextToText`), aunque el adaptador esta especializado unicamente en extraccion de PII textual. La inferencia recomendada es greedy (temperatura 0) con `max_new_tokens=128` y `enable_thinking=False`.
+El adaptador se aplica sobre Qwen/Qwen3.5-2B, un transformer de 2.000 millones de parametros. El LoRA tiene rango 32 y alpha 64, y se aplica a todas las proyecciones de atencion y MLP del modelo base. El entrenamiento se realizo con AutoScientist de Adaption en formato de instrucciones, con 3 iteraciones y una duracion aproximada de 105 minutos. Segun la model card, el juez propio de Adaption otorgo un win rate del 55,0% frente al modelo base, aunque el autor aclara que esa es una medida de Adaption y no la precision del modelo.
 
-El entrenamiento se realizo con la herramienta Adaption AutoScientist en formato de instrucciones, con 3 iteraciones y aproximadamente 105 minutos. El conjunto de datos es el DPDP-Shield Hinglish PII training set, compuesto por 12.979 filas sinteticas generadas a partir de 1.635 plantillas escritas con Adaption Invent y rellenadas localmente con datos falsos que pasan los checksums correspondientes. El autor indica que una version v2 con 35.176 filas y 2.793 plantillas mas dificiles obtuvo peores resultados en el conjunto de test, por lo que se publica y sirve la v1. El juez interno de Adaption otorgo un win rate del 55,0% frente al modelo base, metrica que el propio autor advierte que no equivale a la precision del sistema.
+Los datos de entrenamiento proceden del conjunto sintetico Hinglish PII de obscura-india: 12.979 filas generadas a partir de 1.635 plantillas escritas con Adaption Invent y rellenadas localmente con valores falsos que pasan los checksums correspondientes. Se subieron en bruto para que las etiquetas no fuesen reescritas. El autor indica que una version v2 entrenada con 35.176 filas y 2.793 plantillas mas dificiles obtuvo peores resultados en el conjunto de test, por lo que se publico y sirve la v1. Las etiquetas cubiertas son AADHAAR, PAN, PHONE, EMAIL, UPI, ACCOUNT, CARD, OTP, NAME, ADDRESS, DOB, CVV y EXPIRY.
 
 ## Capacidades
 
-- Extraccion de PII en formato JSON con etiquetas predefinidas: AADHAAR, PAN, PHONE, EMAIL, UPI, ACCOUNT, CARD, OTP, NAME, ADDRESS, DOB, CVV y EXPIRY.
-- Deteccion en textos mixtos hinglish, hindi en devanagari e ingles.
-- Discriminacion de numeros senuelo: el ejemplo de la model card muestra un order ID que pasa el checksum de Aadhaar y que el modelo correctamente omite.
-- Salida estructurada y corta (lista JSON), apta para post-procesado programatico.
-- No reescribe el texto original: los elementos devueltos deben aparecer literalmente en la entrada, lo que permite validacion exacta por codigo.
-- Capacidad de desempate sobre numeros que las reglas no pueden clasificar.
-- No soporta tool calling ni razonamiento multi-paso de forma nativa; es un modelo de tarea unica.
-- Cobertura limitada a hindi como unica lengua indic; no maneja numeros escritos con palabras.
+- Extraccion de PII en texto hinglish y devanagari, devolviendo una lista JSON con pares `type` y `text`.
+- Deteccion de identificadores estructurados indios: AADHAAR, PAN, PHONE, EMAIL, UPI, ACCOUNT, CARD, OTP, CVV y EXPIRY.
+- Deteccion de entidades no estructuradas: NAME, ADDRESS y DOB.
+- Discriminacion de senuelos: en el ejemplo de la model card, un ID de pedido que pasa el checksum de Aadhaar no se lista.
+- No reescribe el texto de entrada: solo devuelve fragmentos literales, lo que permite validacion posterior por coincidencia exacta.
+- Modo de generacion sin razonamiento (enable_thinking=False en el ejemplo) y decodificacion greedy con max_new_tokens=128.
+- Capacidades multilingues limitadas a ingles e hindi (incluido hinglish).
+- No se documentan capacidades de vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Redaccion de PII en tickets de soporte: el adaptador se ejecuta junto a regex y validadores para enmascarar Aadhaar, PAN, telefonos y correos antes de almacenar o enviar tickets a sistemas externos, con verificacion exacta de que el texto devuelto aparece en la entrada.
-- Cumplimiento DPDP en atencion al cliente: integrado en un gateway compatible con OpenAI, permite que los agentes conversacionales operen sobre texto ya saneado, reduciendo la exposicion de datos personales en logs y trazas.
-- Deteccion de nombres y direcciones en hinglish: alli donde las reglas fallan, el modelo aporta la clasificacion de NAME y ADDRESS, que en el benchmark conjunto dejan solo un 6,3% y un 1,9% de valores visibles respectivamente.
-- Saneado de registros y logs de aplicaciones: ejecutado en batch sobre lineas de log, filtra OTP, CVV, EXPIRY y numeros de tarjeta antes de enviarlos a sistemas de observabilidad.
-- Preprocesado para pipelines de analitica: la salida JSON permite tokenizar y anonimizar campos personales de forma determinista, manteniendo intactos los caracteres no personales (98,5% de texto intacto en el benchmark).
-- Filtro previo en aplicaciones de escritorio: el proyecto DPDP-Shield incluye una app de escritorio y un playground que sirven el adaptador en GPU y recurren a las reglas tras 8 segundos si el modelo no responde.
-- Evaluacion de proveedores de privacidad: sirve como referencia para comparar con OpenAI privacy filter o Presidio + reconocedores de India en terminos de valores dejados visibles y senuelos ocultos.
+- Anonimizacion previa al envio a modelos externos: el adaptador se ejecuta junto a reglas y checksums para enmascarar PII antes de pasar un ticket o log a un LLM de terceros, reduciendo el riesgo de fuga de datos personales.
+- Cumplimiento de la DPDP Act india en pipelines de datos: integrado en un gateway compatible con OpenAI, permite auditar y redactar identificadores indios en flujos de atencion al cliente o back-office.
+- Redaccion de registros de soporte: los logs de tickets en hinglish contienen nombres, telefonos y direcciones; el modelo extrae esos fragmentos para sustituirlos por marcadores antes de almacenarlos o compartirlos.
+- Validacion de formularios y documentos: combinado con reglas, verifica que los identificadores introducidos por un usuario (Aadhaar, PAN, telefono) tienen formato valido y detecta datos sensibles adicionales en campos de texto libre.
+- Enmascarado en aplicaciones de escritorio: el proyecto obscura-india incluye una app de escritorio que usa el adaptador en local para redactar texto antes de copiarlo o enviarlo.
+- Filtrado de datos en entornos de pruebas: al generar conjuntos sinteticos con PII realista, el modelo permite comprobar que los datos plantados se detectan correctamente y que los senuelos no se marcan como sensibles.
+- Preprocesado para analitica: antes de indexar conversaciones o correos en un motor de busqueda, el adaptador identifica y permite redactar nombres, direcciones y fechas de nacimiento que las reglas no cubren.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark congelado de PII en hinglish del proyecto (300 textos, 698 valores plantados, 324 senuelos, nunca usados en entrenamiento), extraidos de `ml/eval.py` y `data/results.json`:
+Los datos provienen del benchmark congelado de Hinglish PII del proyecto: 300 textos, 698 valores plantados y 324 senuelos, nunca usados en entrenamiento. Las cifras proceden de `ml/eval.py` (`data/results.json`).
 
 | Sistema | Valores visibles | Senuelos ocultos | Texto intacto | Latencia p50 |
 |---|---|---|---|---|
-| Reglas + este adaptador (L4 GPU, HTTP) | 2,4% | 9,9% | 98,5% | 3,6 s |
-| Este adaptador solo | 6,5% | 1,5% | 99,8% | 3,0 s |
-| Qwen3.5-2B sin fine-tuning | 100% | 0% | 100% | 6,1 s |
-| Solo reglas | 42,5% | 8,3% | 98,7% | <1 ms |
-| OpenAI privacy filter (CPU) | 12,0% | 88,3% | 80,9% | 231 ms |
-| Presidio + reconocedores India (CPU) | 33,8% | 54,9% | 80,2% | 9 ms |
+| Reglas + este adaptador (GPU L4, HTTP) | 2,9% | 6,5% | 99,0% | 3,0 s |
+| Este adaptador solo | 6,5% | 1,5% | 99,8% | 2,9 s |
+| Qwen3.5-2B sin ajustar | 100% | 0% | 100% | 6,1 s |
+| Solo reglas | 42,5% | 4,9% | 99,2% | <1 ms |
+| Filtro de privacidad de OpenAI (CPU) | 12,0% | 88,3% | 80,9% | 231 ms |
+| Presidio + reconocedores de India (CPU) | 33,8% | 54,9% | 80,2% | 9 ms |
 
-Desglose por etiqueta del sistema Reglas + adaptador (porcentaje de valores que quedan visibles): NAME 6,3%, PHONE 2,6%, ADDRESS 1,9%, EXPIRY 6,7%; el resto de etiquetas, 0%. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Con las reglas, los valores visibles por etiqueta son: NAME 6,3%, PHONE 2,6%, ADDRESS 1,9%, EXPIRY 6,7%; el resto de etiquetas, 0%.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base de 2.000 millones en bfloat16 requiere aproximadamente 4-5 GB; con cuantizacion de 8 bits baja a unos 2,5 GB y en 4 bits a unos 1,5 GB. El adaptador anade ~0,1 GB y puede fusionarse con `merge_and_unload()`.
-- GPU recomendadas: L4 (usada en el endpoint del proyecto), A10G, A100 y H100 para despliegues concurrentes; RTX 4090, RTX 3090, RTX 4070 Ti o superiores para uso en consumer.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bfloat16, y en 6 GB con cuantizacion de 8 bits.
-- Opciones de despliegue: transformers + PEFT (referencia oficial), vLLM con soporte de adaptadores LoRA, TGI, llama.cpp y Ollama tras convertir el modelo fusionado a GGUF. El proyecto original sirve el adaptador en Modal (`deploy/modal_app.py`) con un gateway compatible con OpenAI.
-- Latencia y throughput: p50 de 3,0 s para el adaptador solo y 3,6 s con reglas en L4 via HTTP, con `max_new_tokens=128` y decodificacion greedy. En CPU la latencia es alta y el proyecto recurre a las reglas tras 8 s.
+- VRAM estimada: no disponible de forma explicita; el modelo base tiene 2.000 millones de parametros y el ejemplo usa bfloat16, lo que situa la inferencia en torno a 4-5 GB de VRAM.
+- GPU recomendadas: el proyecto sirve el modelo en una GPU L4 (latencia p50 de 3,0 s por peticion HTTP). Tambien cabe en GPUs de consumo con suficiente VRAM.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 6-8 GB de VRAM en bfloat16 o cuantizado; no se documentan cuantizaciones especificas.
+- Opciones de despliegue: PEFT + transformers (ejemplo oficial), gateway compatible con OpenAI del proyecto obscura-india, despliegue en Modal (`deploy/modal_app.py`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 3,0 s p50 con reglas + adaptador en L4 via HTTP; 2,9 s p50 con el adaptador solo; 6,1 s p50 con el modelo base sin ajustar. En CPU es lento y el proyecto cae a las reglas tras 8 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (valores visibles) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DPDP-Shield v1 (este) | 2B + LoRA | no disponible | Extraccion PII India (hinglish, hindi) | apache-2.0 | Hugging Face |
-| Qwen3.5-2B base | 2B | no disponible | Modelo generalista multimodal | no disponible en la informacion | Hugging Face |
-| OpenAI privacy filter | no disponible | no disponible | Filtro de privacidad general | propietaria | API |
-| Presidio + reconocedores India | no aplica (reglas) | no aplica | Reglas y NER para PII | MIT (Presidio) | open source |
+| obscura-india v1 (LoRA sobre Qwen3.5-2B) | 2.000 M | No disponible | 2,9% con reglas; 6,5% solo | Apache 2.0 | Hugging Face (14 descargas) |
+| Qwen3.5-2B sin ajustar | 2.000 M | No disponible | 100% | Apache 2.0 | Hugging Face |
+| Filtro de privacidad de OpenAI | No disponible | No disponible | 12,0% | No disponible | No disponible |
+| Presidio + reconocedores de India | No disponible | No disponible | 33,8% | No disponible | No disponible |
 
-Frente al modelo base, el adaptador reduce los valores visibles del 100% al 6,5% en solitario y al 2,4% combinado con reglas, a costa de una latencia de 3-4 s. Frente a OpenAI privacy filter, deja menos valores visibles (2,4% frente a 12,0%) y preserva mucho mejor el texto (98,5% frente a 80,9%), aunque es mas lento. Frente a Presidio, mejora sustancialmente la deteccion en hinglish y devanagari, pero requiere GPU para una latencia aceptable.
+La comparativa se limita a los sistemas medidos en el benchmark del proyecto; no se dispone de datos de otros adaptadores de PII comparables.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente de que es una ayuda a la deteccion, no una herramienta de cumplimiento; no debe ser la unica salvaguarda.
-- Es lento en CPU; el proyecto lo sirve en GPU y recurre a las reglas tras 8 segundos.
-- Pierde algunos nombres (6,3% visibles con reglas) y trunca algunas direcciones.
-- Solo cubre hindi como lengua indic; no maneja numeros escritos con palabras.
-- Entrenado unicamente con texto sintetico generado por LLM, mas limpio que tickets y logs reales, lo que puede provocar degradacion en dominios reales.
-- Riesgo de alucinacion mitigado por el diseno: el codigo solo conserva elementos cuya `text` aparece exactamente en la entrada y que pasan los validadores, pero el adaptador por si solo no garantiza esta verificacion.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-2B debe verificarse por separado.
-- El adaptador se entreno contra una arquitectura publicada como Qwen/Qwen3.5-2B cuya configuracion referencia un mirror (`togethercomputer/Qwen3.5-2B`), lo que puede afectar a la reproducibilidad exacta.
+- Es lento en CPU; el proyecto lo sirve en GPU y recurre a las reglas si supera los 8 s.
+- Se le escapan algunos nombres (6,3% visibles incluso con reglas) y corta algunas direcciones antes de tiempo.
+- El hindi es el unico idioma indico cubierto; no maneja numeros escritos en palabras.
+- Entrenado solo con texto sintetico generado por LLM, mas limpio que tickets y logs reales, por lo que puede degradarse en produccion.
+- Es una ayuda a la deteccion, no una herramienta de cumplimiento; no debe usarse como unica salvaguarda.
+- La model card advierte explicitamente de que debe ejecutarse junto a reglas, nunca solo, y de que no se debe confiar en su salida tal cual: el codigo debe verificar coincidencia exacta y validadores de checksum.
+- El adaptador fue entrenado contra la arquitectura publicada como Qwen/Qwen3.5-2B, cuyo config nombra un espejo (togethercomputer/Qwen3.5-2B).
+- No se documentan sesgos concretos ni riesgo de alucinacion medido; el diseno de coincidencia exacta mitiga la reescritura del texto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el proyecto recomienda validacion adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/swaggerlatino/dpdp-shield-qwen3.5-2b-lora-v1
+- Hugging Face: https://huggingface.co/swaggerlatino/dpdp-shield-qwen3.5-2b-lora-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Repositorio del proyecto DPDP-Shield: https://github.com/devesh-narang/Hackathon-project
-- Mirror del modelo base referenciado en la config: https://huggingface.co/togethercomputer/Qwen3.5-2B
+- Repositorio del proyecto: https://github.com/devesh-narang/obscura-india
+- Demo en vivo: https://obscura-india.onrender.com

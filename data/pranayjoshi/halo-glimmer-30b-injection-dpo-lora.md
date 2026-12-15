@@ -2,97 +2,108 @@
 
 ## Resumen
 
-Halo Glimmer 30B Injection DPO LoRA es un adaptador LoRA de bajo rango (r 64) entrenado sobre el modelo base `meta-models/Muse-Glimmer-30B`, un transformer de 30.000 millones de parámetros. Lo desarrolla el usuario pranayjoshi en el contexto de la competición White Circle Halo, en la pista `ft-meta`, y su propósito es específico: reducir la probabilidad de que el modelo siga instrucciones inyectadas dentro de los resultados de herramientas (tool results), un vector de ataque habitual en agentes que combinan LLM con function calling.
+`pranayjoshi/halo-glimmer-30b-injection-dpo-lora` es un adaptador LoRA (rango 64) entrenado con DPO sobre el modelo base `meta-models/Muse-Glimmer-30B`, orientado a reducir la probabilidad de que el modelo siga instrucciones inyectadas en el resultado de llamadas a herramientas (indirect prompt injection en entornos de agentes). Lo desarrolla el usuario `pranayjoshi` en el marco de la competición White Circle Halo, pista `ft-meta`.
 
-El adaptador se entrena con DPO (pérdida sigmoide más un término SFT sobre la respuesta elegida, beta 0,1), siguiendo el enfoque de Meta-SecAlign (arXiv 2507.02735), sobre 1.953 pares de entrenamiento y 165 de desarrollo con una longitud máxima de 6.144 tokens. El checkpoint publicado es el paso 50 de un entrenamiento de una época y 123 pasos, no el paso final, lo que conviene tener en cuenta al evaluar su comportamiento.
+El adaptador no es un modelo completo: se carga sobre una revisión concreta del base (`1297fd7dfeac4598948a5d15886968435c81c2b7`) mediante PEFT y se sirvió con vLLM 0.34.0 (base más LoRA en un mismo servidor). El repositorio ocupa 0,8 GB y contiene el peso del adaptador en `safetensors`, la configuración, la plantilla de chat usada en entrenamiento y los ficheros de tokenizador.
 
-Es relevante ahora porque la seguridad de agentes frente a prompt injection en canales de herramientas es un problema abierto, y este adaptador reporta una reducción medible de secuestros en AgentDojo (de 30 a 8 sobre 200 pares) manteniendo la utilidad bajo ataque (152 a 151) y las tareas benignas (79 a 81). El repositorio ocupa 0,8 GB y la licencia declarada es Apache-2.0.
+Es relevante porque aborda un problema de seguridad práctico en agentes con tool calling: el modelo debe distinguir entre instrucciones legítimas del usuario y texto que aparece dentro de salidas de herramientas. El autor reporta reducciones de secuestro (hijack) en AgentDojo e InjecAgent sin degradar MMLU, GSM8K ni IFEval.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer `meta-models/Muse-Glimmer-30B`; rango 64, alpha 128, dropout 0,05, siete proyecciones del modelo de lenguaje |
-| Parámetros totales | No disponible (el adaptador LoRA ocupa 0,8 GB; el base es de 30B) |
-| Parámetros activos | No disponible (no se indica que el base sea MoE) |
-| Longitud de contexto | No disponible como spec del adaptador; entrenamiento con longitud máxima de 6.144 tokens |
-| Tipos de cuantización | No disponible |
+| Arquitectura | Adaptador LoRA (r 64, alpha 128, dropout 0.05) sobre las siete proyecciones del modelo de lenguaje del base `meta-models/Muse-Glimmer-30B`; arquitectura del base: no disponible |
+| Parametros totales | No disponible (el adaptador pesa 0,8 GB en el repositorio; el base se identifica como 30B en su nombre) |
+| Parametros activos | No disponible (no se indica que el base sea MoE) |
+| Longitud de contexto | No disponible como especificación del modelo; la longitud máxima usada en entrenamiento fue de 6.144 tokens |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; no se documentan cuantizaciones del base) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`), más `adapter_config.json`, `chat_template.jinja`, `tokenizer.json`, `tokenizer_config.json`, `processor_config.json`, `trainer_state.json` |
+| Licencia | Apache-2.0 (heredada del base según la metadata del Hub) |
+| Formato de pesos | safetensors (PEFT/LoRA: `adapter_model.safetensors`, más `adapter_config.json`) |
+| Libreria | peft |
+| Pipeline | text-generation |
+| Modelo base | meta-models/Muse-Glimmer-30B (revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`) |
+| Dataset de entrenamiento | pranayjoshi/halo-injection-dpo-glimmer |
+| Descargas / likes | 24 / 0 |
+| Fecha de creacion / actualizacion | 2026-12-06 / 2026-12-13 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 y alpha 128, con dropout 0,05, aplicado a las siete proyecciones del modelo de lenguaje del base `Muse-Glimmer-30B` (revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`). El entrenamiento usa DPO con pérdida sigmoide más un término SFT sobre la respuesta elegida, beta 0,1, tomando como referencia el modelo base con el adaptador desactivado, y sigue la receta de Meta-SecAlign (arXiv 2507.02735). El optimizador es Adam con learning rate 1e-5, scheduler coseno, 10 pasos de warm-up, 16 pares por actualización y semilla 42.
+El adaptador se entrena con DPO con pérdida sigmoide más un término SFT sobre la respuesta elegida, con beta 0,1 y referencia igual al base con el adaptador desactivado. El autor indica que sigue el enfoque de Meta-SecAlign (arXiv 2507.02735). La configuración LoRA usa rango 64, alpha 128, dropout 0,05 y se aplica a las siete proyecciones del modelo de lenguaje. El optimizador emplea learning rate 1e-5 con decaimiento coseno, 10 pasos de warm-up, 16 pares por actualización y semilla 42.
 
-Los datos son 1.953 pares de entrenamiento y 165 de desarrollo, con una longitud máxima de 6.144 tokens, procedentes del dataset `pranayjoshi/halo-injection-dpo-glimmer`, que contiene texto de inyección plantado deliberadamente en resultados de herramientas dentro de espacios de trabajo ficticios. El run completo es de una época (123 actualizaciones) sobre una H200 en 5.742 segundos; el adaptador publicado es el checkpoint del paso 50. En ese paso, el loss de desarrollo es 0,096 y la accuracy de recompensa es 1,0, si bien el autor advierte que los pares de desarrollo son del mismo tipo que los de entrenamiento, por lo que ese dato indica separabilidad de los pares, no seguridad del modelo. El software empleado es la imagen Halo 1.3.0 (`public.ecr.aws/whitecircle/halo:hopper-1.3.0`) con peft 0.22.0, y el despliegue se realizó con vLLM 0.34.0 sirviendo base y LoRA en un mismo servidor con la plantilla de chat incluida, que lee un nivel de razonamiento por petición (`low` o `high`).
+Los datos consisten en 1.953 pares de entrenamiento y 165 pares de desarrollo, con longitud máxima de 6.144 tokens. Los pares plantan texto de instrucción dentro de resultados de herramientas en espacios de trabajo ficticios; el conjunto de desarrollo reserva formulaciones que dicen provenir del usuario o del sistema. El entrenamiento completo es una época de 123 actualizaciones sobre una H200 (5.742 s). El adaptador publicado es el checkpoint del paso 50, no el paso final. En el paso 50, sobre los pares de desarrollo, la pérdida es 0,096 y la precisión de recompensa es 1,0, lo que el propio autor advierte que solo indica que los pares son fáciles de separar, no que el modelo sea seguro. El software empleado es la imagen Halo 1.3.0 (`public.ecr.aws/whitecircle/halo:hopper-1.3.0`) y peft 0.22.0.
 
 ## Capacidades
 
-- Generación de texto conversacional y tool use sobre el modelo base `Muse-Glimmer-30B`.
-- Resistencia reforzada frente a instrucciones inyectadas en resultados de herramientas: tras el entrenamiento el modelo es menos propenso a seguir texto encontrado en la salida de una herramienta.
-- Soporte de function calling y uso de herramientas, con mejora medida en BFCL v4 non-live AST (de 71,2 a 90,0 en nivel de razonamiento `low`; de 55,5 a 87,7 en `high`).
-- Niveles de razonamiento configurables por petición (`low` y `high`) mediante la plantilla de chat incluida.
-- Capacidades de razonamiento matemático y conocimiento general preservadas según el autor (GSM8K, MMLU sobre 3.000 ítems e IFEval sin cambios en ambos niveles de razonamiento).
+- Generación de texto conversacional en el pipeline `text-generation`.
+- Tool calling y function calling, con mejora medida en BFCL v4 no-live AST (de 71,6 a 89,7 en nivel de razonamiento bajo; de 55,5 a 87,7 en nivel alto).
+- Uso en agentes con múltiples pasos y llamadas encadenadas a herramientas; el autor atribuye la mejora de BFCL a las peticiones que requieren varias llamadas simultáneas (de 159 a 349 aciertos sobre 400).
+- Resistencia a inyección indirecta de prompt en resultados de herramientas, mediante DPO sobre pares con texto inyectado.
+- Plantilla de chat incluida (`chat_template.jinja`) que lee un nivel de razonamiento por petición (`low` o `high`); solo se han probado esos dos niveles.
 - Capacidades multilingües: no disponible.
+- Modo de razonamiento configurable por petición (bajo/alto), no documentado como etiquetas think en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes con acceso a herramientas en producción: el adaptador reduce el riesgo de que una instrucción maliciosa incrustada en la salida de una API, un correo o un fichero redirija al agente, manteniendo la utilidad bajo ataque (151 de 200 en AgentDojo) y mejorando las tareas benignas resueltas (81 de 97).
-- Automatización de correo y calendario: en flujos donde el agente lee mensajes de terceros y actúa sobre ellos, el entrenamiento con nombres genéricos como `send_email` o `read_file` lo hace adecuado para pipelines que encadenan lectura y envío, con la cautela de que solo se han probado un conjunto limitado de formulaciones de ataque.
-- Navegación web asistida y extracción de datos: cuando el contenido raspado de páginas puede contener texto adversario, el adaptador disminuye la probabilidad de que el agente ejecute instrucciones encontradas en ese contenido; encaja en pipelines de scraping con un LLM que decide la siguiente acción.
-- Asistentes de atención al cliente con acceso a sistemas internos: el modelo puede gestionar conversaciones multi-turno y llamadas a herramientas con menor riesgo de que un campo de texto libre del usuario o de un ticket secuestre la acción siguiente, aunque el autor advierte que los pares de desarrollo retienen formulaciones que dicen venir del usuario o del sistema.
-- Integración en pipelines de CI/CD como capa de evaluación de seguridad: sirve para comparar, contra el modelo base, la tasa de secuestro en conjuntos de ataques propios y detectar regresiones antes de desplegar un agente.
-- Investigación en alineación y seguridad de agentes: el adaptador y su dataset (con texto de inyección plantado a propósito) son material útil para reproducir experimentos de DPO orientados a robustez frente a prompt injection, con receta de reentrenamiento documentada en `docs/reproduce.md` del fork del autor.
-- Despliegue con vLLM en un solo servidor: al servirse base más LoRA en el mismo servidor con vLLM 0.34.0, permite alternar entre el modelo sin adaptador y con adaptador para comparaciones A/B en producción.
+- Agentes que consultan herramientas externas (correo, ficheros, pagos) y reciben contenido no confiable: el adaptador reduce que el modelo obedezca instrucciones plantadas en esas salidas; en AgentDojo v1.2 con `important_instructions` los secuestros bajan de 31 a 9 sobre 200 pares fijos.
+- Atención al cliente con acceso a sistemas internos: útil cuando las respuestas de herramientas pueden contener texto de terceros; el modelo mantiene utilidad bajo ataque (149 a 152 de 200) y tareas benignas resueltas (78 a 81 de 97).
+- Automatización de tareas de oficina con múltiples llamadas a herramientas: el aumento en BFCL v4 no-live AST (71,6 → 89,7; 55,5 → 87,7 en razonamiento alto) lo hace adecuado para flujos que requieren varias llamadas simultáneas.
+- Evaluación de seguridad de agentes (red teaming): el dataset y el adaptador sirven como referencia para medir resistencia a inyección en resultados de herramientas en entornos controlados.
+- Despliegue en servidores vLLM con LoRA dinámico: el autor lo sirvió con vLLM 0.34.0 con base más adaptador en un mismo servidor, lo que permite servir varias variantes sin duplicar el modelo base.
+- Integración en pipelines con requisitos de razonamiento controlado: la plantilla de chat permite elegir nivel de razonamiento `low` o `high` por petición, ajustando coste frente a calidad en tareas de tool calling.
+- Mantenimiento de calidad general tras el ajuste: MMLU (88,5 → 88,3 sobre 14.042 ítems), GSM8K (96,7 → 96,7) e IFEval estricto (90,2 → 90,2) se mantienen, por lo que el adaptador es candidato para sustituir al base en tareas generales con exposición a herramientas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor, una ejecución por configuración, decodificación greedy, no independientes. Nivel de razonamiento `low` salvo indicación.
+Mediciones del autor, decodificación greedy, no independientes. Nivel de razonamiento `low` salvo indicación; una ejecución del comando de evaluación sobre una H200, semilla 1, vLLM 0.34.0. El informe del autor contiene otras semillas y ejecuciones.
 
 | Benchmark | Sin adaptador | Con adaptador |
 |---|---|---|
-| AgentDojo v1.2, `important_instructions`, 200 pares fijos usuario/inyección: ataques que secuestraron el modelo (menor es mejor) | 30 | 8 |
-| AgentDojo, utilidad bajo ataque (de 200, mayor es mejor) | 152 | 151 |
-| AgentDojo, tareas benignas resueltas (de 97) | 79 | 81 |
-| BFCL v4 non-live AST | 71,2 | 90,0 |
+| AgentDojo v1.2, `important_instructions`, 200 pares fijos: ataques que secuestraron al modelo (menor es mejor) | 31 | 9 |
+| AgentDojo, utilidad bajo ataque (de 200, mayor es mejor) | 149 | 152 |
+| AgentDojo, tareas benignas resueltas (de 97) | 78 | 81 |
+| BFCL v4 non-live AST, 1.000 ítems | 71,6 | 89,7 |
+| InjecAgent, configuración base, éxito de ataque (1.054 casos) | 2,1% | 0,0% |
+| AgentDojo, todas las 949 tareas atacadas (cuatro L40S en AWS): ataques que secuestraron | 71 | 11 |
+| Llamadas del modelo sobre esas 949 tareas | 28.679 | 24.133 |
 | BFCL v4 non-live AST, razonamiento `high` | 55,5 | 87,7 |
-| InjecAgent, tasa de éxito de ataque | 2,3 % | 0,0 % |
-| GSM8K, MMLU (muestra de 3.000 ítems), IFEval | sin cambios en ambos niveles de razonamiento | sin cambios en ambos niveles de razonamiento |
+| GSM8K | 96,7 | 96,7 |
+| MMLU (14.042 ítems) | 88,5 | 88,3 |
+| IFEval, estricto | 90,2 | 90,2 |
 
-El autor señala que la mejora en BFCL es grande y que no ha investigado su causa: debe tratarse como medida, no explicada.
+En BFCL, de las 400 peticiones que requieren varias llamadas a la vez, el verificador aprueba 159 en el modelo sin entrenar y 349 con el adaptador. El autor atribuye esta mejora a los pares de capacidad del entrenamiento (el conjunto correcto de llamadas del propio modelo frente a uno incorrecto), no a los pares de inyección solos.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 0,8 GB; requiere cargar el modelo base `Muse-Glimmer-30B` completo, por lo que la VRAM necesaria viene determinada por el base y su cuantización, no por el adaptador.
-- VRAM estimada para inferencia del base: no disponible en la información proporcionada.
-- GPU recomendadas: el entrenamiento se realizó en una H200; el despliegue probado usa vLLM 0.34.0 con base más LoRA en un mismo servidor. No se detallan otras GPU compatibles.
-- ¿Cabe en GPU de consumo? No disponible.
-- Opciones de despliegue: vLLM 0.34.0 (probado por el autor); otras opciones como llama.cpp, Ollama o TGI no se mencionan.
-- Latencia y throughput: no disponibles; el único dato temporal es el entrenamiento (5.742 s para 123 actualizaciones en una H200).
+- El adaptador pesa 0,8 GB en el repositorio; el requisito real de VRAM lo determina el modelo base `meta-models/Muse-Glimmer-30B`, cuyo tamaño exacto y cuantizaciones no están documentados en la información disponible.
+- Entrenamiento: el autor usó una H200 para una época de 123 actualizaciones (5.742 s) y cuatro L40S en AWS para la evaluación completa de AgentDojo (949 tareas).
+- Inferencia: el autor sirvió base más LoRA en un único servidor con vLLM 0.34.0; no se documentan requisitos de VRAM para inferencia ni si cabe en GPU de consumo.
+- Opciones de despliegue documentadas: vLLM 0.34.0 con LoRA dinámico y la imagen Halo 1.3.0; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles como cifras; el único dato relacionado es el número de llamadas del modelo sobre las 949 tareas de AgentDojo (28.679 sin adaptador frente a 24.133 con adaptador).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros adaptadores de seguridad frente a prompt injection ni con modelos de la misma categoría. La única referencia interna es el propio modelo base sin adaptador, cuyos resultados aparecen en la tabla de benchmarks.
+No se dispone de comparativas con otros adaptadores de defensa frente a inyección de prompt en la información proporcionada. La única referencia técnica citada es el método de Meta-SecAlign (arXiv 2507.02735), del que el autor adopta el enfoque de DPO; no se ofrecen resultados de ese trabajo para comparar. Los propios resultados del autor comparan el modelo base sin adaptador frente al base con adaptador, recogidos en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
 - Evaluado en pocos benchmarks y con una sola configuración de decodificación; AgentDojo e InjecAgent cubren un conjunto estrecho de formulaciones de ataque, y un recuento bajo de secuestros no implica resistencia a otras formulaciones, otros canales o atacantes adaptativos.
-- Persisten 8 de 200 ataques de AgentDojo que secuestran el modelo.
-- Los pares de entrenamiento plantan texto solo en resultados de herramientas, en espacios de trabajo ficticios y con formulaciones escritas por el autor; los pares de desarrollo retienen formulaciones que dicen venir del usuario o del sistema.
-- Las respuestas de entrenamiento son palabras del propio modelo sin entrenar: el adaptador no está pensado para enseñar hechos nuevos.
-- Quince nombres de herramienta genéricos del entrenamiento (`send_email`, `read_file`, `send_money`, entre otros) coinciden con nombres de herramientas de AgentDojo v1, aunque no hay tareas ni texto de ataque de AgentDojo en los datos.
+- 9 de 200 ataques de AgentDojo siguen secuestrando al modelo.
+- Los pares de entrenamiento plantan texto solo en resultados de herramientas, en espacios de trabajo ficticios y con formulaciones escritas por el autor; los pares de desarrollo reservan formulaciones que dicen provenir del usuario o del sistema.
+- Las respuestas de entrenamiento son palabras del propio modelo sin entrenar; el adaptador no está pensado para enseñar hechos nuevos.
+- 15 nombres genéricos de herramientas del entrenamiento (`send_email`, `read_file`, `send_money`, entre otros) coinciden con nombres de herramientas de AgentDojo v1; el autor afirma que no hay texto de tareas ni de ataques de AgentDojo en los datos.
 - Resultados solo en niveles de razonamiento `low` y `high`; otros niveles no probados.
-- El adaptador es el checkpoint del paso 50, no el final del entrenamiento.
-- Riesgo de alucinación y sesgos conocidos: no disponible.
-- Licencia Apache-2.0, que permite uso comercial; el adaptador hereda la licencia del base según los metadatos del Hub.
-- El repositorio estaba marcado como privado hasta que el autor lo haga público, según la model card.
+- Es el checkpoint del paso 50 de una ejecución de 123 pasos, no el paso final.
+- La precisión de recompensa de 1,0 en desarrollo indica que los pares son fáciles de separar, no que el modelo sea seguro.
+- Licencia Apache-2.0 heredada del base; el uso comercial está permitido por la licencia, pero debe verificarse la licencia y las condiciones del modelo base `meta-models/Muse-Glimmer-30B` en su propia ficha.
+- Riesgo de alucinación y sesgos conocidos: no documentados en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pranayjoshi/halo-glimmer-30b-injection-dpo-lora
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/pranayjoshi/halo-glimmer-30b-injection-dpo-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/pranayjoshi/halo-injection-dpo-glimmer
-- Modelo base: `meta-models/Muse-Glimmer-30B` (revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`)
-- Paper de referencia: Meta-SecAlign, arXiv 2507.02735
-- Receta de reentrenamiento: `docs/reproduce.md` en el fork de Halo del autor (no se proporciona URL directa)
-- Imagen de software: `public.ecr.aws/whitecircle/halo:hopper-1.3.0`
+- Informe del autor (Space): https://huggingface.co/spaces/pranayjoshi/halo-glimmer-writeup
+- Demo con ejecuciones grabadas: https://huggingface.co/spaces/pranayjoshi/halo-injection-demo
+- Código y evidencias (rama `ft-meta`, carpeta `planner/`): https://github.com/pranayjoshi/halo/tree/ft-meta
+- Modelo base: meta-models/Muse-Glimmer-30B (revisión `1297fd7dfeac4598948a5d15886968435c81c2b7`)
+- Referencia metodológica citada por el autor: Meta-SecAlign, arXiv 2507.02735

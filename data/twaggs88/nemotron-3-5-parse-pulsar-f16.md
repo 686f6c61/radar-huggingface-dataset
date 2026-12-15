@@ -2,115 +2,96 @@
 
 ## Resumen
 
-Nemotron-3.5-Parse-pulsar-f16 es un contenedor listo para servir del motor de inferencia pulsar, publicado por el usuario twaggs88, que empaqueta el modelo nvidia/Nemotron-3.5-Parse con sus capas Lineales convertidas a f16. El modelo subyacente es un parser de documentos de NVIDIA: recibe la imagen de una página y devuelve su texto junto con clases de layout, cajas delimitadoras y orden de lectura. La arquitectura combina un codificador visual C-RADIOv4-SO400M con un decodificador mBART de 10 capas que consume la secuencia visual como prefijo causal. El total de parámetros es de 628.701.296 y el repositorio ocupa 1,3 GB.
+Nemotron-3.5-Parse-pulsar-f16 es un contenedor de inferencia listo para servir, empaquetado en formato pulsar, que contiene una cuantizacion a f16 del modelo nvidia/Nemotron-3.5-Parse. El modelo original es un sistema de vision-lenguaje para parsing de documentos: recibe la imagen de una pagina y devuelve su texto junto con clases de layout y cajas delimitadoras (bounding boxes). Combina un codificador de vision RADIO con un decodificador mBART, y el contenedor mantiene las capas Lineares (ViT, convoluciones del neck convertidas en Lineares y decodificador) en f16 redondeadas desde f32, mientras que normas, sesgos, tokens de clase y el campo de posicion se conservan en f32.
 
-La relevancia de esta ficha no esta en el modelo base (que NVIDIA publica por separado), sino en el formato de despliegue: es una conversión de terceros pensada para ejecutarse en GPUs Turing (sm_75) mediante pulsar, con todas las Lineales en f16 y el resto de tensores en f32 tal como los distribuye NVIDIA. El autor reporta haberlo servido en una Quadro RTX 5000 de 16 GB junto a dos contenedores de 8B, ocupando los tres 12,6 GB. Se trata de una pieza de infraestructura para pipelines de document intelligence y RAG, no de un modelo conversacional.
-
-El interés practico es que permite ejecutar un parser de documentos con salida estructurada en hardware consumer o de gama profesional antigua, con una velocidad reportada de 5,4 s por página y una fidelidad muy alta frente a la ejecución f32 de referencia en transformers (similitud media de Markdown de 0,9997 en 30 páginas de prueba). El contenedor es especifico de pulsar: no es un repositorio transformers estándar ni incluye pesos GGUF.
+El paquete pesa 1,3 GB y cuenta con 628.701.296 parametros en los metadatos del Hub. No incluye la cabeza MTP de un paso. El autor lo ha validado en una Quadro RTX 5000 (arquitectura Turing, sm_75) junto a otros dos contenedores pulsar (Embed-8B y Rerank-8B), ocupando 12,6 GB de los 16 GB de la tarjeta. La relevancia actual radica en que ofrece una via de despliegue ligera y autocontenida para OCR y parsing estructural de documentos en GPUs Turing, con una fidelidad respecto al modelo original en f32 muy alta (26 de 30 paginas con Markdown identico y similitud media de 0,9997).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador visual C-RADIOv4-SO400M + decodificador mBART de 10 capas (transformer encoder-decoder con prefijo visual causal) |
+| Arquitectura | Vision encoder RADIO + decodificador mBART (image-to-text) |
 | Parametros totales | 628.701.296 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la generación se limita a 9.000 tokens nuevos; entrada de imagen recomendada de 1664 × 2048) |
-| Tipos de cuantizacion | f16 en todas las Lineales (ViT, convoluciones del neck convertidas a Lineales, decodificador) y en el embedding/head atado; f32 en normas, sesgos, class tokens y campo de posiciones. No se distribuyen GGUF ni otras cuantizaciones en este repo |
-| Idiomas soportados | No disponible (el decodificador es mBART, multilingüe por diseño; el autor no detalla la lista de idiomas) |
-| Licencia | OpenMDW-1.1 (modelo); tokenizer MIT; avisos de terceros en THIRD_PARTY_NOTICES.md |
-| Formato de pesos | safetensors, empaquetados como contenedor de pulsar (1,3 GB), con SHA256SUMS |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | f16 (Lineares y embedding/head atados); f32 para normas, sesgos, tokens de clase y campo de posicion |
+| Idiomas soportados | no disponible |
+| Licencia | OpenMDW-1.1 (tokenizer MIT) |
+| Formato de pesos | safetensors (contenedor pulsar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un parser de documentos de NVIDIA con arquitectura encoder-decoder: un codificador visual C-RADIOv4-SO400M procesa la imagen de la página y un decodificador mBART de 10 capas genera la secuencia de salida consumiendo la secuencia visual como prefijo causal. La salida no es texto plano, sino un marcado propio del modelo que codifica texto, clases semánticas de layout y cajas delimitadoras; el autor indica que la conversión a Markdown se realiza a posteriori con `postprocess_document` del paquete `nemotron_parse` del repositorio de NVIDIA. El prompt por defecto son los tokens de tarea `<predict_bbox><predict_classes><output_markdown><predict_text_in_pic>`.
+El modelo base es un sistema de parsing de documentos compuesto por un codificador de vision RADIO y un decodificador mBART. El flujo es: imagen de pagina como entrada, salida de texto con clases de layout y cajas delimitadoras. En este contenedor pulsar, todas las capas Lineares (ViT, convoluciones del neck convertidas en Lineares y decodificador) junto con el embedding y la cabeza atados estan en f16, redondeadas desde los f32 originales de NVIDIA; las normas, sesgos, tokens de clase y el campo de posicion permanecen en f32 tal como los distribuye NVIDIA. La cabeza MTP de un paso no esta incluida.
 
-Esta conversión concreta no reentrena ni modifica la semántica: redondea a f16 todas las Lineales desde los f32 originales de NVIDIA y mantiene en f32 normas, sesgos, class tokens y el campo de posiciones. La cabeza MTP (multi-token prediction) de un paso no está incluida, por lo que no hay decodificación especulativa asociada. La decodificación es greedy con penalización de repetición de 1,1, siguiendo la receta de la model card original. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+La decodificacion sigue la receta de la model card: greedy, penalizacion de repeticion de 1,1 y hasta 9.000 tokens nuevos. El prompt por defecto son los tokens de tarea `<predict_bbox><predict_classes><output_markdown><predict_text_in_pic>`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Parseo de documentos: convierte la imagen de una página en texto estructurado con orden de lectura.
-- Predicción de layout: asigna clases semánticas a cada región (títulos, párrafos, tablas, figuras, entre otras) y cajas delimitadoras.
-- OCR: extrae el texto contenido en la página, incluido el texto embebido en imágenes cuando se activa `predict_text_in_pic`.
-- Salida en Markdown: mediante el prompt por defecto y el postprocesado con `postprocess_document`.
-- Manejo de tablas y gráficos: la documentación de terceros lo describe como capaz de procesar tablas y charts en documentos multilingües.
-- Multilingüe por construcción: el decodificador mBART está diseñado para múltiples idiomas, aunque la lista concreta no se publica en esta ficha.
-- Entrada de una sola página por petición: el endpoint `POST /v1/parse` acepta una imagen inline en base64.
-- No soporta tool calling, function calling, razonamiento multi-paso ni modo thinking: no es un modelo de instrucciones general.
+- Parsing de documentos: convierte la imagen de una pagina en texto con clases de layout y cajas delimitadoras.
+- OCR: extraccion de texto de imagenes de paginas.
+- Salida en Markdown: mediante el token de tarea `<output_markdown>` y el postprocesado `postprocess_document` del paquete `nemotron_parse` de NVIDIA.
+- Prediccion de bounding boxes y clases de layout: mediante los tokens `<predict_bbox>` y `<predict_classes>`.
+- Prediccion de texto dentro de imagenes: mediante el token `<predict_text_in_pic>`.
+- Servidor HTTP: expone `POST /v1/parse` con la imagen en linea (data URL base64) y devuelve `text`, `finish_reason`, `usage` y `timings`; admite los campos opcionales `prompt`, `max_tokens` y `return_ids`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking.
 
 ## Casos de uso
 
-- Digitalización de documentación técnica a Markdown: el modelo convierte páginas de normas y manuales (el autor prueba con MIL-HDBK-217F y MIL-STD-461H) en Markdown con orden de lectura, listo para versionar en un repositorio o publicar como documentación interna.
-- Ingesta para pipelines RAG: al devolver texto con clases de layout y cajas, permite trocear el documento por secciones reales en lugar de por longitud fija, mejorando la recuperación posterior en sistemas de búsqueda aumentada.
-- Extracción de tablas de datasheets: las páginas de hojas de características suelen mezclar tablas y notas al pie; el parseo con bounding boxes permite reconstruir la tabla y vincular cada celda a su región de origen.
-- Procesamiento de facturas y formularios escaneados: la combinación de texto y cajas delimitadoras sirve para localizar campos concretos y validar su posición antes de pasarlos a un sistema de contabilidad.
-- Enriquecimiento de archivos históricos escaneados: al ejecutarse en una Quadro RTX 5000 a 5,4 s por página, un lote de decenas de miles de páginas es viable en una sola GPU sin depender de servicios externos.
-- Accesibilidad documental: generar una versión con estructura semántica (títulos, párrafos, tablas) de PDFs no etiquetados para lectores de pantalla y para motores de indexación.
-- Extracción agentica de datos: integrado como paso previo en un agente que consulta documentos, el parser proporciona la representación estructurada sobre la que el agente razona después.
-- Cumplimiento y revisión documental on-premise: al ser un contenedor autocontenido de 1,3 GB, se puede desplegar en infraestructura propia sin enviar documentos sensibles a la nube.
+- Digitalizacion de documentacion tecnica: el modelo procesa paginas de manuales y estandares (el autor lo valida con MIL-HDBK-217F y MIL-STD-461H) y devuelve texto con layout y cajas, adecuado para pipelines de ingestion documental.
+- Extraccion de texto y estructura de datasheets: al recibir la imagen de una hoja de datos, devuelve el texto y las clases de layout, lo que permite poblar bases de datos tecnicas.
+- Conversion de presentaciones a Markdown: con el token `<output_markdown>` y el postprocesado `postprocess_document`, se obtiene Markdown a partir de imagenes de diapositivas.
+- OCR en entornos con GPU Turing: el contenedor esta pensado para Quadro RTX 5000 (sm_75) y ocupa 1,3 GB, por lo que encaja en despliegues con GPUs de gama media ya existentes.
+- Servicio de parsing como microservicio: el servidor pulsar expone `POST /v1/parse` en el puerto 8400, lo que permite integrarlo como endpoint HTTP en una arquitectura de servicios.
+- Procesamiento por lotes de paginas a 1664 x 2048: el autor recomienda renderizar las paginas a ese tamano maximo; con un rendimiento de 5,4 s por pagina en una RTX 5000 limitada a 125 W, es viable para lotes moderados.
+- Co-despliegue con modelos de embedding y reranking: el autor ejecuta este contenedor junto a Embed-8B y Rerank-8B en un mismo proceso pulsar, lo que habilita pipelines de recuperacion y parsing en una sola GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni métricas de OCR tipo OmniDocBench) en la información disponible. El autor sí publica una comparación de fidelidad frente a la ejecución de referencia de NVIDIA en f32 con transformers, sobre 30 páginas (MIL-HDBK-217F, MIL-STD-461H, datasheets y diapositivas):
+Evaluacion de calidad sobre 30 paginas (MIL-HDBK-217F, MIL-STD-461H, datasheets y diapositivas), comparada con el modelo de NVIDIA ejecutado en f32 con transformers:
 
-| Metrica | Este contenedor en pulsar | Modelo de NVIDIA en fp16 con transformers |
-|---|---|---|
-| Páginas con tokens idénticos | 24 / 30 | no reportado |
-| Páginas con Markdown idéntico | 26 / 30 | 27 / 30 |
-| Similitud media de Markdown (peor caso) | 0,9997 (0,9945) | 0,9990 (0,9762) |
+| Configuracion | Tokens identicos | Markdown identico | Similitud media de Markdown (peor caso) |
+|---|---|---|---|
+| Este contenedor en pulsar | 24 / 30 | 26 / 30 | 0,9997 (0,9945) |
+| Modelo de NVIDIA en fp16 con transformers | no disponible | 27 / 30 | 0,9990 (0,9762) |
 
-Rendimiento medido por el autor en una RTX 5000 limitada a 125 W:
-
-| Metrica | Valor |
-|---|---|
-| Tiempo medio por página | 5,4 s |
-| Tiempo de visión por página | ~2 s |
-| Velocidad de decodificación | 255-375 tokens/s |
-| Tokens nuevos máximos por página | 9.000 |
+Rendimiento en una RTX 5000 limitada a 125 W: 5,4 s por pagina de media, con unos 2 s para la parte de vision y una decodificacion de 255-375 tokens/s.
 
 ## Requisitos de hardware
 
-- VRAM: los pesos ocupan 1,3 GB en disco (f16 en Lineales, f32 en normas y sesgos); el consumo en ejecución no se detalla, pero el autor ejecuta este contenedor junto a dos modelos de 8B en un total de 12,6 GB de 16 GB, lo que deja un margen amplio para este componente.
-- GPU validadas: Quadro RTX 5000 (Turing, sm_75). El autor indica explícitamente que solo lo ha servido en Turing.
-- GPU consumer: cabe con holgura en cualquier GPU con 8 GB o más; no se han publicado pruebas en Ada, Ampere ni Hopper.
-- Compilación: requiere construir pulsar desde la rama `dev` (cualquier commit desde `5139ba62`) con `make pulsar-server CUDA_ARCH=sm_75` para Turing.
-- Despliegue: exclusivamente mediante `pulsar-server -m /ruta/al/repo --host 0.0.0.0 --port 8400`. No se distribuyen pesos para vLLM, TGI, llama.cpp ni Ollama; para esos motores habría que partir del modelo base de NVIDIA y su receta en transformers.
-- Memoria de imagen: renderizar las páginas a 1664 × 2048, el máximo recomendado por la model card, para evitar pérdida de calidad en el OCR.
-- Latencia: ~5,4 s por página en RTX 5000 a 125 W, con ~2 s de codificación visual y el resto de decodificación; no se reporta throughput con batching (el endpoint procesa una página por petición).
+- VRAM estimada: el contenedor pesa 1,3 GB; el autor lo ejecuta en una Quadro RTX 5000 de 16 GB junto a Embed-8B y Rerank-8B, ocupando 12,6 GB en total.
+- GPU recomendadas: el autor solo lo ha servido en Turing (sm_75), concretamente en una Quadro RTX 5000. No hay datos de otras arquitecturas.
+- Cabe en GPU consumer: si, en GPUs Turing con al menos 1,3 GB libres para este contenedor aislado; el co-despliegue con los otros dos modelos requiere 12,6 GB.
+- Opciones de despliegue: servidor pulsar (`make pulsar-server CUDA_ARCH=sm_75` y `pulsar-server -m /path/to/this/repo --host 0.0.0.0 --port 8400`), construido desde la rama `dev` de pulsar (commit `5139ba62` en adelante). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 5,4 s por pagina de media en RTX 5000 a 125 W; vision unos 2 s; decodificacion 255-375 tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Precision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| twaggs88/Nemotron-3.5-Parse-pulsar-f16 | 628,7 M | imagen 1664 × 2048, hasta 9.000 tokens nuevos | f16 (Lineales) + f32 | OpenMDW-1.1 | Contenedor pulsar, 1,3 GB, 0 descargas |
-| nvidia/Nemotron-3.5-Parse | 628,7 M (misma arquitectura) | misma | f32 / BF16 original | OpenMDW-1.1 | Pesos oficiales en Hugging Face, ejecutable con transformers |
-| twaggs88/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-pulsar-k4 | 120B totales, 12B activos (MoE) | no disponible | EXL3 4,0 bpw + drafter LiLiCorr | no disponible en la información | Contenedor pulsar para DGX Spark (GB10), 59 GB, marcado como experimental |
-| twaggs88/Nemotron-3.5-Embed-8B-pulsar-k4 y Rerank-8B-pulsar-k4 | 8B | no disponible | k4 (cuantizado) | no disponible en la información | Contenedores pulsar complementarios, pensados para compartir proceso con este parser |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nemotron-3.5-Parse-pulsar-f16 | 628.701.296 | no disponible | OpenMDW-1.1 | Contenedor pulsar en Hugging Face |
+| nvidia/Nemotron-3.5-Parse (original) | no disponible | no disponible | OpenMDW-1.1 | Modelo base en Hugging Face; ejecutable con transformers |
+| Nemotron-3.5-Embed-pulsar-k4 | no disponible | no disponible | no disponible | Contenedor pulsar; tarea de embedding, no de parsing |
+| Nemotron-3.5-Rerank-pulsar-k4 | no disponible | no disponible | no disponible | Contenedor pulsar; tarea de reranking, no de parsing |
 
-La comparación relevante es contra el modelo original de NVIDIA: misma arquitectura y mismo tamaño, pero aquel se distribuye en f32/BF16 para transformers y este en f16 para pulsar. Frente al contenedor Super-VL de 120B del mismo autor, este parser es dos órdenes de magnitud más pequeño y resuelve una tarea especializada (parseo de página) en lugar de visión-lenguaje general.
+No se dispone de datos de benchmarks comparativos frente a modelos de parsing de documentos de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: solo hace parseo de imagen de documento a texto estructurado; no mantiene conversaciones, no razona y no soporta tool calling.
-- Cabeza MTP excluida: no hay decodificación especulativa, por lo que la latencia es la de un decodificador autorregresivo de 10 capas sin aceleración adicional.
-- Validación limitada: la comparación de calidad cubre 30 páginas de un dominio concreto (documentación técnica militar, datasheets y diapositivas); no hay evidencia publicada sobre otros dominios, idiomas o calidad de escaneo.
-- Riesgo de alucinación en OCR: como todo modelo generativo aplicado a imagen, puede producir texto plausible que no aparece en la página, especialmente en escaneos ruidosos o tablas densas; conviene validar campos críticos contra la imagen.
-- Dependencia de un motor propio: el contenedor solo funciona con pulsar, compilado desde la rama `dev`; no hay soporte para vLLM, TGI o llama.cpp, lo que limita la portabilidad y añade riesgo de mantenimiento.
-- Madurez: repositorio con 0 descargas y 0 likes, creado y actualizado el mismo día; es una conversión de terceros no auditada por NVIDIA.
-- Licencia: OpenMDW-1.1 permite uso comercial según los términos publicados por OpenMDW, pero hay que revisar `LICENSE`, `TOKENIZER_ATTRIBUTION.md` y `THIRD_PARTY_NOTICES.md` antes de desplegar en producción; la model card de Hugging Face etiqueta la licencia como `other`.
-- Idiomas: la lista de idiomas soportados no está publicada; el comportamiento multilingüe se infiere del decodificador mBART, no de una evaluación.
-- Sin datos de sesgo: la información disponible no incluye evaluación de sesgos ni de privacidad; la model card de NVIDIA sobre sesgo, explicabilidad, privacidad y seguridad se conserva en `NVIDIA_MODEL_CARD.md` dentro del repositorio.
-- Límite de salida: 9.000 tokens nuevos por página; páginas muy densas pueden truncarse (`finish_reason` lo indicaría).
+- El contenedor solo se ha servido en GPUs Turing (sm_75); no hay validacion en otras arquitecturas.
+- La cabeza MTP de un paso no esta incluida.
+- La decodificacion esta fijada a la receta de la model card (greedy, penalizacion de repeticion 1,1, hasta 9.000 tokens nuevos); no se documentan otras estrategias.
+- Para obtener Markdown es necesario aplicar el postprocesado `postprocess_document` del paquete `nemotron_parse` de NVIDIA; la salida del servidor es texto en el marcado propio del modelo.
+- Se recomienda renderizar las paginas a 1664 x 2048 como tamano maximo de entrada.
+- La licencia OpenMDW-1.1 es de tipo "other"; es necesario revisar sus terminos para uso comercial. El tokenizer tiene licencia MIT.
+- El modelo base conserva secciones de sesgo, explicabilidad, privacidad y seguridad de NVIDIA en `NVIDIA_MODEL_CARD.md` y otros archivos `.md` del repositorio, que deben consultarse.
+- No se dispone de informacion sobre idiomas soportados ni sobre el riesgo de alucinacion en la informacion proporcionada.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no existe validacion de la comunidad.
 
 ## Enlaces
 
-- Repositorio del contenedor: https://huggingface.co/twaggs88/Nemotron-3.5-Parse-pulsar-f16
+- Contenedor en Hugging Face: https://huggingface.co/twaggs88/Nemotron-3.5-Parse-pulsar-f16
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Parse
 - Motor de inferencia pulsar: https://github.com/tylerwagler/pulsar
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Model card en NVIDIA NIM: https://build.nvidia.com/nvidia/nemotron-3.5-parse/modelcard
-- Artículo sobre el lanzamiento de la familia Nemotron 3.5: https://www.unite.ai/nvidia-debuts-open-nemotron-3-5-models-for-embedding-reranking-parsing/
-- Ficha en There's An AI For That: https://theresanaiforthat.com/model/nemotron-3-5-parse/
-- Contenedor hermano Super-VL 120B: https://huggingface.co/twaggs88/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-pulsar-k4
-- Contenedor hermano Embed-8B: https://huggingface.co/twaggs88/Nemotron-3.5-Embed-8B-pulsar-k4
-- Contenedor hermano Rerank-8B: https://huggingface.co/twaggs88/Nemotron-3.5-Rerank-8B-pulsar-k4
+- Contenedor relacionado Embed-8B: https://huggingface.co/ElytronSystems/Nemotron-3.5-Embed-pulsar-k4
+- Contenedor relacionado Rerank-8B: https://huggingface.co/ElytronSystems/Nemotron-3.5-Rerank-pulsar-k4

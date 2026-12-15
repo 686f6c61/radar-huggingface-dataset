@@ -48,5 +48,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Forum Retrotechnique - Radios anciennes, techniques audiovisuelles ...",
+      "url": "https://forum.retrotechnique.org/",
+      "snippet": "Forum Retrotechnique Le site des amateurs de radio, audio, techniques audiovisuelles anciennes"
+    },
+    {
+      "title": "Forum Retrotechnique - Radios anciennes, techniques audiovisuelles ...",
+      "url": "https://forum.retrotechnique.org/latest?page=1",
+      "snippet": "Dec 11, 2021 · Surcouf : quel jeu de lampes?"
+    },
+    {
+      "title": "Bienvenue sur le nouveau forum retrotechnique",
+      "url": "https://forum.retrotechnique.org/t/bienvenue-sur-le-nouveau-forum-retrotechnique/87033",
+      "snippet": "Dec 10, 2021 · Ce forum est la fusion du retro-forum (Radiofil) et du forum doctsf. C’est un grand plaisir de pouvoir rassembler dans …Read more"
+    },
+    {
+      "title": "Retrotechnique",
+      "url": "https://retrotechnique.org/",
+      "snippet": "Rétrotechnique créée par Doctsf et Radiofil vous propose divers espaces où vous trouverez l'immense contenu collecté au fil des …Read more"
+    },
+    {
+      "title": "Forum Retrotechnique",
+      "url": "https://forum.retrotechnique.org/top",
+      "snippet": "Pourquoi ais je sévi sur ce forum? Que pensez-vous de ma toute première restauration? L'AM, ça va loin! \"Voici votre téléviseur !\" …Read more"
+    }
+  ]
 }

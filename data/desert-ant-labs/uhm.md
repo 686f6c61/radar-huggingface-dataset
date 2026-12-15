@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Uhm es un modelo de deteccion de muletillas y disfluencias en audio ("uh", "um", "hmm") que funciona en dispositivo, desarrollado por Desert Ant Labs. A diferencia de los modelos de reconocimiento de voz, no necesita transcripcion: opera directamente sobre la senal acustica para localizar con precision de trama (hasta 20 ms) donde se producen las vacilaciones. Esta disenado para integrarse en pipelines de edicion de audio y video, transcripcion y accesibilidad.
+Uhm es un modelo de clasificación de audio desarrollado por Desert Ant Labs, especializado en la detección de muletillas y disfluencias del habla ("uh", "um", "hmm") con precisión de frame de 20 ms. Funciona íntegramente en el dispositivo (on-device), sin necesidad de transcripción previa, y está entrenado en inglés con transferencia acústica a español, francés, alemán y neerlandés.
 
-El modelo se distribuye en multiples formatos optimizados para despliegue local (Core ML, Core AI, LiteRT/TFLite, ONNX) con tamanos de entre 24 MB y 98 MB, lo que lo hace apto para moviles, navegador y sistemas de escritorio. Esta entrenado en ingles con transferencia acustica a espanol, frances, aleman y neerlandes, y su repo ocupa 0,4 GB.
+El modelo se distribuye como pesos int8 en formato Ant Kernels (25 MB) para las builds de Core ML en Apple y para Android, Linux, Windows, web y Node, acompañado de un clasificador Core ML opcional de 13 KB (`UhmLabel.mlmodel`) que etiqueta el tipo de muletilla en plataformas Apple. Su relevancia actual radica en que resuelve un problema concreto de producción —limpiar grabaciones de entrevistas, pódcasts o llamadas eliminando muletillas sin recortar palabras reales— con un modelo lo suficientemente pequeño para ejecutarse en móvil y navegador.
 
-Su relevancia actual radica en la creciente demanda de herramientas de postproduccion automatica de audio en tiempo real y sin conexion, donde el coste de enviar audio a la nube es prohibitivo. La licencia es source-available propia (desert-ant-labs-source-available), no open source estandar.
+El repositorio ocupa 0,4 GB en total y acumula 25.862 descargas y 18 likes en Hugging Face, con licencia source-available de Desert Ant Labs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo acustico de clasificacion por tramas; detalles no publicados) |
+| Arquitectura | no disponible (clasificador de audio por frames; pesos int8 en Ant Kernels) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa audio en streaming por tramas; ventana no especificada) |
-| Tipos de cuantizacion | fp16 (Core ML, Core AI, ONNX web), int8 weight-only (LiteRT), fp32 (ONNX referencia) |
+| Longitud de contexto | ventanas de audio de hasta 30 s; salida por frame de 20 ms |
+| Tipos de cuantizacion | int8 (pesos en `ant/uhm.antk`) |
 | Idiomas soportados | de, en, es, fr, nl |
-| Licencia | desert-ant-labs-source-available (no open source) |
-| Formato de pesos | Core ML (.mlmodelc), Core AI (.aimodel), LiteRT (.tflite), ONNX (.onnx) |
+| Licencia | desert-ant-labs-source-available (other) |
+| Formato de pesos | Ant Kernels (`.antk`), Core ML (`.mlmodel`) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura interna (tipo de red, numero de capas, atencion, etc.) en la informacion disponible. El modelo se presenta como un clasificador acustico de tramas que opera sobre audio mono a 16 kHz y produce spans con marcas de inicio, fin y confianza. La model card indica que esta entrenado en ingles con transferencia acustica a espanol, frances, aleman y neerlandes, lo que sugiere un entrenamiento multilingue parcial o un ajuste sobre representaciones acusticas compartidas.
+Uhm es un clasificador de audio que procesa audio mono a 16 kHz en ventanas de hasta 30 segundos y produce, para cada frame de 20 ms, una distribución softmax sobre 6 clases. Las clases corresponden a muletillas y categorías relacionadas; el etiquetado fino de tipo (`.uh`, `.um`, `.hmm`, `.and`, `.other`) lo realiza un clasificador Core ML separado (`UhmLabel.mlmodel`) que se apoya en el framework SoundAnalysis de Apple y solo está disponible en plataformas Apple.
 
-El sistema incluye un etiquetador de tipo de muletilla (.uh, .um, .hmm, .and, .other) que en Apple corre sobre SoundAnalysis, y fuera de Apple devuelve `type: null`. Tambien incorpora reconciliacion con transcripciones: dado un listado de palabras con marcas temporales, ajusta los rangos para recortar muletillas sin cortar palabras reales. No se especifican volumen de datos, composicion del dataset ni si hubo RLHF o DPO; estos datos no estan disponibles.
+El entrenamiento se realizó en inglés, con transferencia acústica a español, francés, alemán y neerlandés. No se han publicado en la información disponible el número de tokens o horas de audio de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se detalla la arquitectura interna de la red más allá de su naturaleza de clasificador por frames y su empaquetado en Ant Kernels con pesos int8.
 
 ## Capacidades
 
-- Deteccion de muletillas ("uh", "um", "hmm") con precision de hasta 20 ms sobre audio a 16 kHz.
-- Funcionamiento sin transcripcion: analiza la senal acustica directamente.
-- Clasificacion del tipo de muletilla en plataformas Apple (uh, um, hmm, and, other).
-- Reconciliacion con transcripciones para recorte sin perdida de palabras reales (ajuste, recorte y division de palabras).
-- Control de equilibrio precision/recall mediante presets (precision 0.75, balanced 0.65, recall 0.50) y duracion minima de span configurable (0.12 s por defecto).
-- Soporte multilingue por transferencia acustica: en, es, fr, de, nl.
-- Ejecucion en dispositivo en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
-- Progreso y cancelacion en analisis de archivos largos.
-- No realiza generacion de texto, razonamiento, codigo ni vision.
+- Detección de muletillas y disfluencias ("uh", "um", "hmm") con resolución temporal de 20 ms.
+- Funcionamiento on-device sin necesidad de transcripción previa.
+- Salida por frame con confianza (0 a 1) y marcas de inicio y fin en segundos.
+- Presets de sesgo (`precision` 0.75, `balanced` 0.65, `recall` 0.50) para ajustar el equilibrio entre precisión y exhaustividad.
+- Duración mínima de span configurable (0,12 s por defecto).
+- Etiquetado del tipo de muletilla en plataformas Apple mediante SoundAnalysis; en el resto de plataformas el tipo es nulo.
+- Reconciliación con transcripciones: ajusta los rangos de palabras del transcript para cortar muletillas sin recortar palabras reales (elimina palabras que corresponden a la muletilla, recorta palabras que se solapan y divide palabras que la contienen).
+- Soporte multiplataforma mediante SDK en Swift (iOS, macOS, tvOS, visionOS), Kotlin (Android) y JavaScript (navegador con WebAssembly y Node nativo para linux-x64, linux-arm64 y darwin-arm64).
+- Procesamiento de audio en memoria (`analyze(bytes:)`), desde fichero (`analyze(audioURL:)`) o PCM crudo (`analyze(samples:sampleRate:)`).
+- Seguimiento de progreso y cancelación de tareas largas.
 
 ## Casos de uso
 
-- Edicion automatica de podcasts y entrevistas: el modelo localiza cada muletilla con marcas de inicio y fin y, combinado con la reconciliacion de palabras, permite recortar el audio sin cortar palabras reales, reduciendo el tiempo de postproduccion manual.
-- Transcripcion limpia en pipelines ASR: integrado tras un reconocedor, elimina las muletillas del texto y del audio antes de publicar la transcripcion, mejorando la legibilidad sin necesidad de un editor humano.
-- Herramientas de accesibilidad y subtitulado: al detectar disfluencias en tiempo real en el dispositivo, permite generar subtitulos mas concisos y facilitar la lectura a personas con dificultades de procesamiento auditivo.
-- Aplicaciones moviles de practica de idiomas: mide la fluidez del usuario contando y localizando muletillas durante una conversacion, con inferencia local (24-45 MB) que preserva la privacidad del audio.
-- Analitica de calidad de llamadas en centros de atencion: procesa grabaciones en servidor con ONNX o LiteRT para cuantificar la tasa de muletillas por agente y sesion, sin enviar audio a servicios externos.
-- Edicion en navegador de grabaciones de voz: usando el build WebAssembly + LiteRT.js, un editor web puede marcar y eliminar vacilaciones en el cliente sin subir el audio a un servidor.
-- Preprocesado para entrenamiento de modelos de voz: limpia corpus de audio de muletillas antes de usarlos en ajuste fino de TTS o ASR.
-- Filtrado en dispositivos de grabacion (Linux/Windows/Android): integrado en el SDK nativo, marca disfluencias al vuelo durante la captura para su posterior revision.
+- Limpieza de entrevistas y pódcasts: el modelo localiza cada muletilla con precisión de 20 ms y, combinado con la reconciliación de palabras del transcript, permite cortar las muletillas sin dañar las palabras adyacentes. Es adecuado porque trabaja on-device y no requiere subir el audio a un servidor.
+- Edición automática de vídeo en móvil: integrado vía Swift o Kotlin, detecta disfluencias en la pista de audio y genera marcas de corte para una app de edición en iOS o Android, con la ventaja de que el modelo pesa 25 MB y cabe en el paquete de la aplicación.
+- Transcripción y subtitulado en navegador: la build JavaScript sobre WebAssembly permite marcar muletillas en el cliente antes de enviar el texto a un servicio de transcripción, reduciendo el ruido en los subtítulos finales.
+- Herramientas de accesibilidad y práctica de oratoria: una app puede analizar la grabación del usuario y señalar dónde aparecen muletillas, con el preset `recall` para no perder ninguna y revisión manual posterior.
+- Procesado por lotes en servidor: la build nativa de Node para linux-x64, linux-arm64 y darwin-arm64 permite ejecutar la detección sobre archivos largos en pipelines de postproducción, con seguimiento de progreso y cancelación.
+- Filtrado previo en sistemas de reconocimiento del habla: al eliminar o marcar muletillas antes de la transcripción, se mejora la calidad del texto resultante en aplicaciones de dictado o atención al cliente.
+- Análisis de calidad de llamadas: en un entorno empresarial, el modelo puede cuantificar la tasa de muletillas por agente o por llamada para métricas de formación, ejecutándose en el dispositivo sin enviar audio sensible a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de calidad aportada es la concordancia entre formatos: `uhm.tflite` (int8) coincide con `uhm.onnx` (fp32) en el 99,7-100 % de los argmax por trama, lo que indica una cuantizacion practicamente sin perdida en la decision por trama.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; los pesos ocupan entre 24 MB (LiteRT int8) y 98 MB (ONNX fp32), por lo que la huella de memoria es muy reducida y cabe en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; al ser un modelo pequeno, cualquier GPU moderna (RTX 3060 o superior, A100, H100) es sobredimensionada. En movil y navegador se ejecuta en CPU/NPU sin GPU dedicada.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU.
-- Opciones de despliegue: SDK nativo Swift (Core ML/Core AI), Kotlin (LiteRT), JavaScript (WebAssembly + LiteRT.js en navegador, core nativo en Node), ONNX Runtime en Python y servidor.
-- Latencia y throughput: no disponibles; la model card solo expone `phaseTimings.inferenceSec` para medir el tiempo de inferencia por ejecucion.
+- VRAM estimada: no aplica en el sentido habitual; los pesos int8 ocupan 25 MB (`ant/uhm.antk`) más 13 KB del clasificador opcional (`UhmLabel.mlmodel`).
+- GPU recomendadas: no se especifican; el modelo está diseñado para ejecutarse en CPU y aceleradores on-device (Core ML en Apple, Ant Kernels en Android, Linux, Windows, web y Node).
+- Cabe en cualquier dispositivo consumer: móviles iOS y Android, navegadores con WebAssembly, equipos de escritorio y servidores Node.
+- Opciones de despliegue: SDK oficial en Swift (paquete `desert-ant-core` desde 7.0.0), Kotlin (`ai.desertant:uhm` con BOM 7.0.0) y JavaScript (`@desert-ant-labs/uhm`, con subruta `/native` para Node).
+- Latencia y throughput: no disponibles; el SDK expone `phaseTimings.inferenceSec` para medir el tiempo de inferencia en cada ejecución.
+- Descarga de pesos: el SDK descarga los pesos desde Hugging Face en el primer uso y los cachea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Uhm (desert-ant-labs) | Deteccion de muletillas en audio | no disponible | no disponible | source-available | HF + SDK multiplataforma |
-| Whisper (OpenAI) | ASR | 39M-1.5B | 30 s de audio | MIT | Abierto, amplio ecosistema |
-| Silero VAD | Deteccion de actividad de voz | no disponible | por tramas | MIT | Abierto |
-| Wav2Vec2 (Meta) | Representaciones de audio / ASR | 95M-317M | variable | MIT/Apache | Abierto |
-
-Uhm no es comparable directamente con modelos ASR como Whisper porque no transcribe: su tarea es la deteccion de disfluencias, un nicho con pocos modelos publicos. Frente a Silero VAD, que solo detecta voz vs. silencio, Uhm clasifica muletillas concretas. La comparativa de rendimiento cuantitativo no esta disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Uhm es un clasificador especializado de muletillas on-device, una categoría muy específica para la que no se han aportado alternativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia source-available propia (desert-ant-labs-source-available), no open source: revisar los terminos en https://license.desertant.com/ antes de uso comercial.
-- Entrenado principalmente en ingles; el soporte de es, fr, de y nl es por transferencia acustica, por lo que la precision en esos idiomas puede ser inferior y no esta cuantificada.
-- La clasificacion del tipo de muletilla solo esta disponible en plataformas Apple (SoundAnalysis); en Kotlin y JavaScript el campo `type` es siempre `null`.
-- No transcribe ni genera texto: requiere un ASR externo si se necesita transcripcion.
-- Riesgo de falsos positivos en audio con ruido, musica o habla solapada; el preset de recall (0.50) aumenta las detecciones a costa de precision.
-- No se han publicado datos sobre sesgos por acento, genero o edad.
-- No hay informacion sobre el rendimiento en audio de baja calidad o con sample rate distinto de 16 kHz (el SDK remuestrea, pero el impacto no esta documentado).
-- El modelo descarga pesos desde Hugging Face en el primer uso; en entornos sin red o con restricciones de salida hay que precachear los ficheros.
+- Entrenado en inglés con transferencia acústica a español, francés, alemán y neerlandés: el rendimiento en los idiomas no ingleses puede ser inferior y no se han publicado métricas por idioma.
+- El etiquetado del tipo de muletilla (`.uh`, `.um`, `.hmm`, `.and`, `.other`) solo está disponible en plataformas Apple mediante SoundAnalysis; en JavaScript y Kotlin el campo `type` es nulo.
+- La licencia `desert-ant-labs-source-available` es source-available, no open source; es necesario revisar los términos en https://license.desertant.com/ antes de cualquier uso comercial.
+- El modelo procesa ventanas de hasta 30 segundos, por lo que archivos más largos deben segmentarse o gestionarse mediante el SDK.
+- No se han publicado datos de sesgos, tasas de alucinación ni evaluaciones de robustez frente a ruido, acentos o audio de baja calidad.
+- La detección se limita a muletillas y disfluencias; no realiza transcripción ni otras tareas de comprensión del habla.
+- El umbral de confianza y la duración mínima de span son configurables, pero no se documentan valores recomendados por caso de uso más allá de los tres presets de sesgo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/desert-ant-labs/uhm
-- Pesos v1.2.0: https://huggingface.co/desert-ant-labs/uhm/tree/v1.2.0
+- Pesos v1.2.1: https://huggingface.co/desert-ant-labs/uhm/tree/v1.2.1
 - Demo: https://desertant.com/models/uhm/
+- Repositorio SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
+- Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
+- Requisitos JavaScript y TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
+- Descargas y caché del modelo: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching
 - Licencia: https://license.desertant.com/
-- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
-- Documentacion del SDK (requisitos): https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md
-- Documentacion del modelo (fuente): https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/uhm.md
+- Documentación fuente de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/uhm.md

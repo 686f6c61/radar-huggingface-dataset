@@ -2,54 +2,53 @@
 
 ## Resumen
 
-penclaw-Kimi-K3.1-pro-unrestricted es un ajuste fino (fine-tune) del modelo moonshotai/Kimi-K3.1-Pro, publicado por el usuario audnai en Hugging Face. Se trata de una variante "abliterated" y "uncensored", es decir, un modelo al que se le han eliminado o atenuado los mecanismos de rechazo y alineación del modelo original, con el objetivo de que responda sin las restricciones de seguridad habituales. El modelo conserva la arquitectura Mixture-of-Experts (MoE) del original, con 2,78 billones de parámetros totales según los pesos en safetensors, y se distribuye en formato de 8 bits.
+`audnai/penclaw-Kimi-K3.1-pro-unrestricted` es una variante "abliterated" y sin censura del modelo Kimi-K3.1-Pro de Moonshot AI, publicada por el usuario audnai en Hugging Face. Se trata de un fine-tuning del modelo base orientado a eliminar las capas de rechazo y restricciones de contenido, manteniendo la arquitectura MoE del original. El repositorio ocupa 1561,4 GB y se distribuye en formato safetensors con cuantización de 8 bits.
 
-El modelo base, Kimi-K3.1-Pro, es un desarrollo de Moonshot AI orientado a generación de texto de gran escala. Al tratarse de un fine-tune no oficial, la información pública disponible es muy limitada: no se detallan los datos de entrenamiento del ajuste, los idiomas soportados ni resultados de benchmarks. El repositorio tiene un tamaño de 1.561,4 GB, lo que refleja la magnitud del modelo en precisión de 8 bits, y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face.
+El modelo está etiquetado como `moe`, `abliterated`, `uncensored` y `custom_code`, lo que implica que requiere código personalizado para su carga (probablemente `trust_remote_code=True`). Su acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo. La licencia declarada es `kimi-k3.1-pro`, heredada del modelo base.
 
-La relevancia de esta ficha radica en documentar de forma rigurosa un modelo de gran tamaño y con implicaciones éticas y legales importantes: al ser una versión "unrestricted", su uso en producción conlleva riesgos significativos y requiere una evaluación cuidadosa de la licencia y de las políticas de uso.
+Es relevante ahora porque las variantes abliterated de modelos MoE grandes están ganando tracción en la comunidad open source para casos de uso donde las restricciones de seguridad del modelo original resultan demasiado conservadoras. Sin embargo, la información pública disponible es escasa: no se publican detalles de entrenamiento, benchmarks ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), según tags del repositorio |
-| Parametros totales | 2.780.110.363.392 (2,78 billones) |
+| Arquitectura | MoE (Mixture of Experts), basada en Kimi-K3.1-Pro; requiere `custom_code` |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (según tags); no se detallan otras variantes |
+| Tipos de cuantizacion | 8-bit (según tags); otras no disponibles |
 | Idiomas soportados | no disponible |
-| Licencia | kimi-k3.1-pro (license:other) |
-| Formato de pesos | safetensors, custom_code |
-| Modelo base | moonshotai/Kimi-K3.1-Pro |
+| Licencia | kimi-k3.1-pro (licencia "other" heredada del modelo base) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 1561,4 GB |
 | Acceso | Restringido (gated) |
-| Tamano del repositorio | 1.561,4 GB |
-| Descargas | 825 |
-| Likes | 275 |
+| Modelo base | moonshotai/Kimi-K3.1-Pro |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo emplea una arquitectura Mixture-of-Experts (MoE), heredada del modelo base Kimi-K3.1-Pro de Moonshot AI. El recuento de parámetros totales asciende a 2,78 billones, aunque no se especifica el número de parámetros activos por token ni el número de expertos. El repositorio incluye código personalizado (custom_code), lo que sugiere que la implementación requiere módulos específicos para cargar y ejecutar el modelo.
+La arquitectura es MoE (Mixture of Experts) heredada de Kimi-K3.1-Pro de Moonshot AI. El tag `custom_code` indica que la implementación requiere código personalizado para cargar el modelo, probablemente definiciones de capas específicas del modelo base. El tag `abliterated` sugiere que se aplicó una técnica de abliteration (modificación de los pesos de las capas de rechazo) para eliminar la censura del modelo original, seguida de un fine-tuning adicional.
 
-No se dispone de información sobre los datos de entrenamiento del ajuste fino, el número de tokens utilizados, la composición del dataset ni si se emplearon técnicas de RLHF, DPO u otras. Tampoco se detallan innovaciones técnicas específicas del fine-tune más allá de la naturaleza "abliterated" y "uncensored" declarada en los tags, que implica la modificación de los comportamientos de rechazo del modelo original. Cualquier dato adicional sobre el proceso de entrenamiento debe considerarse no disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas específicas más allá de la propia abliteration. La cuantización a 8 bits es el único detalle de compresión disponible.
 
 ## Capacidades
 
-- Generación de texto: el modelo está etiquetado como text-generation y conserva la capacidad del modelo base para producir texto coherente y extenso.
-- Razonamiento y conocimiento general: al derivar de Kimi-K3.1-Pro, se espera que mantenga capacidades de razonamiento, aunque no se han publicado evaluaciones específicas del fine-tune.
-- Modo "unrestricted": el ajuste elimina o atenúa los rechazos de seguridad, lo que permite respuestas sin las restricciones típicas del modelo alineado.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; no se especifican idiomas.
+- Generación de texto en modo conversacional y de completado.
+- Razonamiento y matemáticas (heredadas del modelo base, sin datos verificables).
+- Generación de código (heredada del modelo base, sin datos verificables).
+- Modo "unrestricted": el fine-tuning elimina las capas de rechazo del modelo original, permitiendo generar contenido que el modelo base rechazaría.
+- Soporte de tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingües: no disponible (no se especifican idiomas).
 - Capacidades especiales (visión, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo puede utilizarse en entornos controlados para estudiar cómo varía el comportamiento de un modelo MoE de gran escala al eliminar los mecanismos de rechazo, comparando respuestas con el modelo base.
-- Generación de texto creativo sin restricciones temáticas: para proyectos de ficción, guiones o narrativa que requieran explorar temas sensibles sin los filtros habituales, siempre que se cumplan las obligaciones legales y éticas.
-- Experimentación académica con modelos de gran tamaño: investigadores con acceso a infraestructura de cómputo pueden emplearlo para estudiar el comportamiento de modelos de 2,78 billones de parámetros en tareas de generación abierta.
-- Pruebas de robustez y red-teaming: útil para evaluar la eficacia de filtros y sistemas de moderación frente a un modelo que carece de ellos, en entornos de laboratorio.
-- Análisis de sesgos y toxicidad: permite examinar qué tipos de contenido emergen cuando se retiran las salvaguardas, contribuyendo a la investigación sobre riesgos de modelos abiertos.
-- Desarrollo de pipelines de generación de texto a gran escala en entornos de investigación: con la infraestructura adecuada (múltiples GPU de alta gama), puede integrarse en flujos de trabajo experimentales que requieran un modelo MoE de gran capacidad.
+- **Investigación sobre seguridad en IA**: el modelo permite estudiar empíricamente el efecto de la abliteration sobre las capacidades y los sesgos de un modelo MoE grande. Es adecuado porque ofrece una contraparte "sin censura" del modelo base para comparaciones controladas.
+- **Generación de contenido creativo sin restricciones**: escritura de ficción, guiones o narrativa con temáticas que el modelo base rechazaría. Adecuado por su condición de "unrestricted", aunque requiere revisión humana por riesgos de contenido inapropiado.
+- **Red teaming y evaluación de vulnerabilidades**: probar cómo responde un modelo sin salvaguardas ante prompts adversarios, para diseñar mejores filtros y políticas. Adecuado porque reproduce el comportamiento de un modelo sin capas de rechazo.
+- **Generación de código en entornos de investigación**: experimentación con generación de código en pipelines internos donde las restricciones del modelo base interfieren. Adecuado si se dispone de infraestructura para un modelo de 1,5 TB.
+- **Fine-tuning posterior específico de dominio**: usar la variante abliterated como punto de partida para ajustes en dominios donde el modelo base es demasiado conservador. Adecuado por su naturaleza de base_model finetune.
+- **Evaluación comparativa de cuantizaciones**: comparar el rendimiento de la versión 8-bit frente al modelo base completo en tareas de razonamiento. Adecuado porque el repo ya incluye una cuantización de 8 bits.
 
 ## Benchmarks y rendimiento
 
@@ -57,34 +56,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 2,78 billones de parámetros en 8 bits, el modelo requiere aproximadamente 2,78 TB de memoria solo para los pesos, lo que excede con creces cualquier GPU individual. Se necesita un clúster multi-GPU o multi-nodo con agregación de memoria.
-- GPU recomendadas: no es viable en GPU de consumo. Se requieren soluciones de clase centro de datos como NVIDIA H100, A100 (80 GB) o superiores, en configuraciones de decenas de unidades para alojar los pesos y los estados de activación.
-- ¿Cabe en GPU de consumo? No. Ni siquiera en configuraciones multi-GPU de consumo (p. ej., varias RTX 4090) por la magnitud del modelo y el ancho de banda requerido.
-- Opciones de despliegue: el repositorio incluye custom_code, por lo que se requiere la implementación específica del autor. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: no disponible. Dado el tamaño, se espera un throughput bajo y una latencia alta incluso en clústeres dedicados.
+- **VRAM estimada**: el repositorio ocupa 1561,4 GB en safetensors; con cuantización de 8 bits, la inferencia requiere del orden de 1,5 TB de VRAM, lo que excede cualquier GPU consumer y requiere clústeres multi-GPU.
+- **GPU recomendadas**: no disponible de forma específica; por el tamaño, se necesitan nodos con múltiples H100 (80 GB) o A100 (80 GB) agregados.
+- **¿Cabe en GPU consumer?**: no. Ni siquiera en RTX 4090 (24 GB) ni en configuraciones multi-GPU de consumo.
+- **Opciones de despliegue**: no documentadas. Por el tag `custom_code`, se requiere `trust_remote_code=True`; vLLM o TGI podrían no soportarlo sin adaptaciones. llama.cpp/Ollama no son viables por el tamaño.
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Notas |
 |---|---|---|---|---|---|
-| penclaw-Kimi-K3.1-pro-unrestricted | 2,78 B (MoE) | no disponible | kimi-k3.1-pro (other) | Gated | Fine-tune "unrestricted" de Kimi-K3.1-Pro |
-| moonshotai/Kimi-K3.1-Pro (base) | no disponible | no disponible | no disponible | no disponible | Modelo original de Moonshot AI, con alineación de seguridad |
-| Otros modelos MoE de gran escala | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
+| audnai/penclaw-Kimi-K3.1-pro-unrestricted | no disponible (MoE) | no disponible | kimi-k3.1-pro | Gated | Variante abliterated 8-bit |
+| moonshotai/Kimi-K3.1-Pro | no disponible (MoE) | no disponible | kimi-k3.1-pro | no disponible | Modelo base original |
+| Otras variantes abliterated de MoE | no disponible | no disponible | variable | variable | No se dispone de datos comparables |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas. Los datos del modelo base Kimi-K3.1-Pro no se detallan en la información proporcionada.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" y "abliterated": carece de los mecanismos de rechazo del modelo original, lo que implica un riesgo elevado de generar contenido dañino, ilegal o éticamente problemático. No es apto para aplicaciones de cara al público sin moderación adicional.
-- Sesgos conocidos: no se han documentado sesgos específicos del fine-tune, pero al derivar de un modelo entrenado con datos web a gran escala, es probable que herede sesgos sociales, culturales y de género. No disponible información oficial al respecto.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; los modelos de gran escala tienden a alucinar, y la ausencia de alineación puede agravar la confianza injustificada en respuestas erróneas.
-- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados, lo que impide garantizar un rendimiento adecuado en castellano u otros idiomas.
-- Restricciones de licencia: la licencia es "kimi-k3.1-pro" con etiqueta license:other, y el acceso es restringido (gated). Es imprescindible revisar los términos exactos en Hugging Face antes de cualquier uso comercial; el fine-tune no oficial puede estar sujeto a condiciones adicionales del modelo base.
-- Caveat para producción: el tamaño de 1.561,4 GB y la necesidad de custom_code complican el despliegue; no se confirma compatibilidad con frameworks estándar. Además, el acceso gated implica que no está disponible para uso inmediato sin aprobación.
-- Falta de documentación: no hay información sobre datos de entrenamiento, evaluación o mantenimiento, lo que dificulta la reproducibilidad y la auditoría.
+- **Sesgos y contenido inapropiado**: al ser una variante "uncensored", el modelo puede generar contenido dañino, ofensivo o ilegal; requiere filtros y supervisión humana en producción.
+- **Riesgo de alucinación**: no evaluado; al ser un fine-tuning sobre un MoE grande, el riesgo de alucinación es presumiblemente similar al del modelo base, pero no hay datos.
+- **Limitaciones de idioma**: no se especifican idiomas soportados; no se puede garantizar el rendimiento multilingüe.
+- **Restricciones de licencia**: la licencia `kimi-k3.1-pro` (other) puede imponer condiciones para uso comercial; es necesario revisar los términos del modelo base antes de desplegarlo.
+- **Acceso restringido**: requiere aceptar condiciones en Hugging Face; no es de descarga libre.
+- **Requisitos de hardware extremos**: 1,5 TB de pesos hacen inviable el despliegue fuera de infraestructura de clúster.
+- **Dependencia de código personalizado**: el tag `custom_code` implica que la carga requiere `trust_remote_code=True`, con los riesgos de seguridad asociados.
+- **Falta de documentación**: no hay model card detallada, benchmarks ni detalles de entrenamiento; la evaluación en producción es responsabilidad del usuario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/audnai/penclaw-Kimi-K3.1-pro-unrestricted
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

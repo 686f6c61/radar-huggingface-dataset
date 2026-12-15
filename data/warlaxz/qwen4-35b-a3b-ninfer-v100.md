@@ -2,116 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NInfer-V100 es un artefacto de inferencia publicado por WarlaxZ que empaqueta el modelo Qwen4-35B-A3B de Qwen (Alibaba) en el contenedor propietario `.ninfer` del motor NInfer-3090. No se trata de un checkpoint Transformers ni de un fichero GGUF convencional: es una reescritura del GGUF Q8_0 de Unsloth, junto con el drafter MTP y la torre de visión, optimizada para ejecutarse en una única Tesla V100 de 32 GB (sm_70) bajo Linux. El modelo base es un transformer híbrido con mezcla de expertos (MoE) de 35B parámetros totales y aproximadamente 3B activos por token, con una ventana de contexto de 1.048.576 tokens.
+Qwen4-35B-A3B-NInfer-V100 es un artefacto de inferencia derivado de Qwen4-35B-A3B, el modelo de mezcla de expertos (MoE) multimodal de Qwen con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Lo publica el usuario WarlaxZ y consiste en una reescritura del GGUF Q8_0 de Unsloth al contenedor propietario `.ninfer`, pensado exclusivamente para el motor NInfer-3090 (C++/CUDA) sobre una unica Tesla V100 de 32 GB con `sm_70`.
 
-La relevancia de este artefacto radica en que demuestra la viabilidad de servir un MoE multimodal de 35B con contexto de un millón de tokens en hardware de 2017 (V100), algo que habitualmente requiere GPUs mucho más modernas. Para ello combina atención lineal Gated DeltaNet, atención dispersa QSA, decodificación especulativa (MTP + DFlash2) y una tabla de n-gramas (engram) de 21,8 GB que se mantiene fuera de la GPU. El resultado son velocidades de decodificación de hasta 163 tok/s en código y 345 tok/s en escenarios de copia n-gram.
+El artefacto incluye el drafter MTP (NextN) y la torre de vision, de modo que acepta texto, imagenes y video, y mantiene la ventana completa de 1.048.576 tokens en una sola tarjeta de 32 GB. Su relevancia practica es que demuestra inferencia de un MoE multimodal de 35B con contexto de 1M en hardware de datacenter antiguo (V100), con decodificacion especulativa que alcanza entre 95 y 253 tok/s segun el tipo de prompt.
 
-El precio de esta optimización es una dependencia total del motor NInfer: los pesos no son cargables por vLLM, llama.cpp, Ollama ni Transformers, y la licencia Apache 2.0 del modelo base se mantiene, pero el formato y las herramientas de ejecución son específicos de este ecosistema.
+No es un checkpoint de Transformers ni un GGUF distribuible: requiere los ejecutables de NInfer y no funciona con vLLM, llama.cpp ni Ollama. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con Gated DeltaNet (atención lineal) + QSA (atención dispersa) y capa engram (per-layer embedding) |
-| Parametros totales | 35B |
-| Parametros activos | ~3B por token (256 expertos enrutados, top-8, más experto compartido) |
-| Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | Q8_0 (expertos, proyecciones de atención y GDN, shared experts, embeddings, head); BF16 para tensores pequeños (~1% del modelo) y torre de visión |
-| Idiomas soportados | No disponible (la model card menciona pruebas en inglés, chino y francés, pero no declara lista oficial) |
+| Arquitectura | MoE hibrida: bloques Gated DeltaNet (atencion lineal) y bloques QSA (atencion dispersa que lee el equivalente a 2.048 tokens de bloques KV seleccionados), con cuatro flujos de hyper-connection |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | Aproximadamente 3.000 millones por token (top 8 de 256 expertos enrutados mas un experto compartido) |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | Q8_0 (bloques ggml, conservados byte a byte desde el GGUF) y BF16 en tensores pequenos y en la torre de vision |
+| Idiomas soportados | no disponible (la model card no lista idiomas; se mencionan pruebas en chino y frances) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (contenedor propietario del motor NInfer-3090); derivado de GGUF Q8_0 |
+| Formato de pesos | `.ninfer` (contenedor propietario de NInfer), derivado de GGUF Q8_0; no es safetensors ni GGUF estandar |
+
+Otros datos tecnicos: tamano oculto 2048, vocabulario de 248.320 tokens, 40 bloques, un layer de per-layer-embedding (engram) con tabla n-gram en un volumen separado de 21,8 GB, drafter MTP de una capa (NextN) y torre de vision de la familia Qwen3.5 (27 bloques de ancho 1152, merger 2x2 a 2048). Tamano del repositorio: 68,8 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida de 40 bloques con una proporción de tres bloques Gated DeltaNet (atención lineal con estado recurrente) por cada bloque QSA (atención dispersa que selecciona bloques KV equivalentes a 2.048 tokens). El tamaño oculto es 2.048 y el vocabulario de 248.320 tokens. La capa MoE contiene 256 expertos enrutados con dimensión intermedia 512, top-8 por token, más un experto compartido. Incorpora además cuatro flujos de hiper-conexión y una capa engram (per-layer embedding) cuya tabla de n-gramas ocupa 21,8 GB en un volumen separado. Dispone de un drafter MTP (NextN) de una capa para decodificación especulativa y de una torre de visión de la familia Qwen3.5 (27 bloques de anchura 1.152 con merger 2x2 a 2.048).
+La arquitectura combina atencion lineal Gated DeltaNet con atencion dispersa QSA en una proporcion de tres bloques GDN por cada bloque QSA, lo que reduce el coste de atencion en contextos largos. El MoE tiene 256 expertos enrutados con intermedia 512, top-8 mas un experto compartido, y cuatro flujos de hyper-connection. La capa engram (per-layer-embedding) anade una tabla n-gram de 21,8 GB que se carga como volumen independiente. El drafter MTP de una capa habilita decodificacion especulativa, y en esta build se combina con el drafter DFlash2 de RadixArk.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en la información proporcionada. La conversión realizada por WarlaxZ preserva los bloques Q8_0 byte a byte para los tensores grandes, redondea una vez a BF16 los tensores pequeños (354M valores, ~1% del modelo) y mantiene la torre de visión íntegramente en BF16. El tokenizador y la plantilla de chat provienen del GGUF y se verificaron contra el `tokenizer.json` oficial de Qwen, resultando idénticos. La innovación técnica destacable es la integración de decodificación especulativa combinada (DFlash2 + MTP) y la gestión de la tabla engram y la torre de visión en RAM de host, liberando VRAM de GPU.
+La model card no detalla el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO). Respecto a la conversion realizada por el autor: los pesos de texto provienen de `Qwen4-35B-A3B-Q8_0-0000{1,2}-of-00002.gguf`; los expertos enrutados, las proyecciones de atencion y GDN, los expertos compartidos, el embedding y la cabeza de salida mantienen sus bloques Q8_0 byte a byte; cada capa agrupa sus expertos en un banco de registros por experto (`ggml_rec_q8_0_q8_0`) para que cada experto ocupe un rango contiguo de bytes. Los tensores pequenos que el motor lee en BF16 (mixers de hyper-connection, proyecciones alpha y beta de GDN, routers, proyecciones key y value del engram e indexador QSA; 354 millones de valores, en torno al 1% del modelo) se redondearon una vez de Q8_0 a BF16. El drafter MTP conserva sus expertos en Q8_0 y sus matrices en BF16 (49 millones de valores redondeados). La torre de vision se mantiene integramente en BF16. El tokenizador se verifico contra el `tokenizer.json` de Qwen y resulto identico.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 1.048.576 tokens.
-- Razonamiento con modo de pensamiento (thinking mode), con velocidades medidas de 163,1 tok/s en esa modalidad.
-- Generación de código: 163,2 tok/s en prompts de código y 345,6 tok/s en tareas de copia n-gram (devolver un fichero editado).
-- Matemáticas en modo greedy: 253,6 tok/s.
-- Procesamiento de imágenes (image-text-to-text): la torre de visión codifica una imagen en aproximadamente 0,3 s.
-- Procesamiento de vídeo (según la model card, acepta texto, imágenes y vídeo).
-- Capacidades multilingües: se reportan velocidades de 95,8 tok/s en chino y 108,5 tok/s en francés, lo que evidencia soporte funcional de esos idiomas.
-- Decodificación especulativa integrada mediante drafter MTP y DFlash2.
-- APIs compatibles con OpenAI y Anthropic a través del motor NInfer, lo que permite integrarlo con Claude Code, Codex, Cursor y Cline.
-- No se menciona soporte explícito de tool calling o function calling en la información disponible.
+- Generacion de texto conversacional multi-turno con plantilla de chat incluida.
+- Razonamiento con modo de pensamiento (etiquetas think) y decodificacion especulativa compatible con el.
+- Entrada multimodal: texto, imagenes y video mediante la torre de vision Qwen3.5.
+- Contexto largo real de hasta 1.048.576 tokens, con recuperacion verificada (needle) a 251K y 840K tokens.
+- Generacion de codigo, con rendimiento medido especificamente en prompts de codigo (163,2 tok/s).
+- Matematicas en modo greedy (253,6 tok/s).
+- Multilingue: se reportan velocidades en chino (95,8 tok/s) y frances (108,5 tok/s); la lista oficial de idiomas no esta disponible.
+- Copia n-gram para respuestas que repiten texto del prompt (por ejemplo, devolver un fichero editado), hasta 345,6 tok/s en greedy.
+- API compatible con OpenAI y Anthropic a traves de NInfer, lo que permite conectar Claude Code, Codex, Cursor, Cline y herramientas similares.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada (depende del modelo base y de la API del motor).
 
 ## Casos de uso
 
-- Análisis de repositorios completos: con 1M de tokens de contexto, el modelo puede ingerir un proyecto entero y responder preguntas sobre él sin fragmentación; los tests de needle a 251K y 840K tokens confirman la recuperación de información en posiciones lejanas.
-- Edición de ficheros en asistentes de código: la velocidad de 345,6 tok/s en escenarios de copia n-gram (devolver un fichero modificado) lo hace adecuado para integrarse en Cursor, Cline o Claude Code mediante las APIs compatibles del motor.
-- Atención al cliente con historial largo: la ventana de 1M tokens permite mantener conversaciones multi-turno con todo el histórico de tickets y documentación de producto en contexto, sin resúmenes intermedios.
-- Procesamiento de documentación técnica con imágenes: al aceptar image-text-to-text, puede analizar diagramas, capturas de pantalla o figuras junto con el texto que las acompaña en manuales y papers.
-- Inferencia en hardware legacy: organizaciones con Tesla V100 en sus racks pueden desplegar un MoE de 35B sin renovar GPU, con un rendimiento de 1,19x el mejor resultado single-card reportado para este modelo en V100 (llama.cpp, 103,8 tok/s).
-- Razonamiento matemático en producción: los 253,6 tok/s en modo greedy sobre matemáticas permiten servir evaluaciones o tutoría interactiva con baja latencia.
-- Análisis de vídeo y contenido multimodal: la torre de visión en RAM de host permite procesar imágenes y vídeo sin penalizar la decodificación de texto (medido igual con y sin torre).
+- Asistente de programacion local sobre V100: el artefacto alcanza 163,2 tok/s en codigo y expone API compatible con OpenAI y Anthropic, por lo que Cursor, Cline o Claude Code pueden apuntar a la GPU propia sin depender de servicios en la nube.
+- Analisis de repositorios completos: con 1M de tokens de contexto y prefill de 1.269-1.342 tok/s a 285K tokens, es viable cargar un arbol de codigo extenso y hacer preguntas sobre el sin trocear.
+- Procesamiento de documentos largos con imagenes: la torre de vision codifica imagenes en unos 0,3 s usando unos pocos cientos de MiB de VRAM temporales, lo que permite extraer informacion de PDF escaneados o capturas dentro de un mismo contexto largo.
+- Analisis de video: al aceptar video como entrada y mantener el coste de texto intacto, sirve para resumir o buscar eventos en grabaciones, aunque la model card no detalla limites de duracion o resolucion.
+- Razonamiento matematico por lotes en modo greedy: los 253,6 tok/s en matematicas greedy lo hacen adecuado para generar soluciones verificables en pipelines offline.
+- Edicion de ficheros y refactorizacion con copia n-gram: cuando la respuesta reproduce texto del prompt, la decodificacion sube a 345,6 tok/s, lo que acelera tareas de devolver un fichero modificado.
+- Despliegue en infraestructura legacy: organizaciones con Tesla V100 32 GB pueden servir un MoE multimodal de 35B con contexto de 1M sin adquirir GPUs nuevas, siempre que compilen NInfer desde fuente.
+- Recuperacion de informacion en contextos masivos (needle in a haystack): util para auditoria documental o busqueda de clausulas concretas en corpus de cientos de miles de tokens.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son medidas de throughput de inferencia, no de calidad en benchmarks académicos.
+La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Si publica metricas de inferencia en una Tesla V100 32 GB a 200 W:
 
 | Metrica | Valor |
 |---|---|
-| Decodificación en código (200 W, DFlash2 + MTP) | 163,2 tok/s |
-| Decodificación en thinking mode (temp. 0,6) | 163,1 tok/s |
-| Decodificación en matemáticas (greedy) | 253,6 tok/s |
-| Decodificación en relato | 105,2 tok/s |
-| Decodificación en chino | 95,8 tok/s |
-| Decodificación en francés | 108,5 tok/s |
-| Decodificación en código (solo MTP) | 139,7 tok/s |
-| Decodificación en relato (solo MTP) | 110,0 tok/s |
-| Copia n-gram (greedy) | 345,6 tok/s |
-| Prefill a 285K tokens | 1.269–1.342 tok/s |
-| Prefill a 840K tokens | 842 tok/s (build anterior) |
-| Codificación de imagen | ~0,3 s |
-| Comparativa vs. llama.cpp en V100 32 GB | 1,19x de media (103,8 tok/s de referencia) |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+| Decodificacion, codigo (DFlash2 + MTP) | 163,2 tok/s |
+| Decodificacion, modo pensamiento a temperatura 0,6 | 163,1 tok/s |
+| Decodificacion, matematicas greedy | 253,6 tok/s |
+| Decodificacion, relato | 105,2 tok/s |
+| Decodificacion, chino | 95,8 tok/s |
+| Decodificacion, frances | 108,5 tok/s |
+| Decodificacion con MTP solo, codigo | 139,7 tok/s |
+| Decodificacion con MTP solo, relato | 110,0 tok/s |
+| Copia n-gram, greedy | 345,6 tok/s |
+| Media DFlash2 + MTP frente a la mejor cifra single-card reportada (llama.cpp, 103,8 tok/s) | 1,19x |
+| Prefill a 285K tokens | 1.269-1.342 tok/s |
+| Prefill a 840K tokens (build anterior) | 842 tok/s |
+| Codificacion de imagen | aproximadamente 0,3 s por imagen |
+| Needle in a haystack | encontrado a 251K y 840K tokens |
 
 ## Requisitos de hardware
 
-- VRAM: una Tesla V100 de 32 GB es suficiente para el modelo completo con contexto de 1M tokens; la tabla engram (21,8 GB) y la torre de visión residen en RAM de host.
-- RAM de host: aproximadamente 32 GiB libres.
-- GPU recomendadas: Tesla V100 32 GB (sm_70, Linux, compilado desde fuente). La RTX 3090 no ha sido probada con este artefacto según la model card.
-- No cabe en GPUs de consumo con menos de 32 GB de VRAM en esta configuración.
-- Despliegue: exclusivamente mediante el motor NInfer-3090 (C++/CUDA, compilado desde fuente). No compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput: ver tabla de benchmarks; decodificación de 95,8 a 345,6 tok/s según tarea, prefill de 842 a 1.342 tok/s según longitud de contexto.
-- El motor expone APIs compatibles con OpenAI y Anthropic.
+- VRAM: una unica Tesla V100 de 32 GB (`sm_70`, Linux) es suficiente para el modelo completo, el drafter MTP, la torre de vision y el contexto de 1M tokens.
+- RAM de host: aproximadamente 32 GiB libres; la torre de vision reside en RAM de host y solo toma unos pocos cientos de MiB de VRAM mientras codifica.
+- GPU recomendadas: Tesla V100 32 GB (probada y objetivo de esta build). El motor NInfer-3090 esta construido y ajustado para RTX 3090 y V100 32 GB, pero la RTX 3090 no se ha ejecutado con este artefacto concreto.
+- GPU de consumo: no hay datos de ejecucion en GPUs consumer para este artefacto; la V100 es el unico hardware validado.
+- Almacenamiento: repositorio de 68,8 GB, mas el volumen n-gram de 21,8 GB para la capa engram.
+- Despliegue: exclusivamente NInfer-3090, compilado desde fuente. No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers. Ofrece APIs compatibles con OpenAI y Anthropic.
+- Latencia y throughput: ver la tabla de benchmarks; el prefill a 285K tokens ronda 1.300 tok/s y la decodificacion entre 95 y 253 tok/s segun tarea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en V100 32 GB | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NInfer-V100 (este) | 35B (3B activos) | 1.048.576 | 163,2 tok/s (código, DFlash2+MTP) | Apache 2.0 | `.ninfer` (solo NInfer) |
-| Qwen4-35B-A3B (GGUF Q8_0, llama.cpp) | 35B (3B activos) | 1.048.576 | 103,8 tok/s (referencia citada) | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (checkpoint original) | 35B (3B activos) | 1.048.576 | No disponible en V100 | Apache 2.0 | Safetensors |
+| Qwen4-35B-A3B (base) | 35B totales, ~3B activos | 1M (segun esta build) | Transformers / safetensors (no detallado) | no disponible en la informacion | Hugging Face |
+| Qwen4-35B-A3B Q8_0 GGUF (Unsloth) | 35B totales, ~3B activos | 1M | GGUF, llama.cpp | no disponible en la informacion | Hugging Face |
+| WarlaxZ/Qwen4-35B-A3B-NInfer-V100 | 35B totales, ~3B activos | 1.048.576 | `.ninfer`, NInfer-3090 | Apache 2.0 | Hugging Face |
 
-La comparativa se limita al mismo modelo base en distintos formatos y motores, ya que la información proporcionada no incluye datos de modelos alternativos de otros desarrolladores. No disponible para comparaciones con modelos de otros proveedores.
+Frente al GGUF de Unsloth ejecutado en llama.cpp, la model card reporta una mejora media de 1,19x en decodificacion (DFlash2 + MTP frente a 103,8 tok/s de llama.cpp en V100 32 GB). No se dispone de comparativas con otros modelos de la misma categoria (por ejemplo, otros MoE de ~30-40B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del motor NInfer-3090: los pesos no son cargables por herramientas estándar (vLLM, llama.cpp, Ollama, TGI, Transformers). Cualquier uso en producción requiere compilar y mantener ese motor.
-- Solo probado en Tesla V100 32 GB; la RTX 3090, pese a dar nombre al repositorio del motor, no ha sido validada con este artefacto.
-- El artefacto fue creado y actualizado en diciembre de 2026, con solo 2 likes y 1.900 descargas; es un proyecto de autor individual, no una distribución oficial de Qwen.
-- La model card no declara lista oficial de idiomas soportados; las pruebas en chino y francés son medidas de velocidad, no evaluaciones de calidad.
-- No se han publicado evaluaciones de calidad (MMLU, HumanEval, GSM8K) ni análisis de sesgos en la información disponible.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay datos específicos sobre tasas de alucinación de este artefacto.
-- La licencia Apache 2.0 del modelo base se mantiene, pero conviene verificar la licencia del motor NInfer-3090 para uso comercial.
-- El contexto de 1M tokens, aunque funcional, puede degradar la calidad en posiciones intermedias; los tests de needle solo confirman recuperación en 251K y 840K.
-- El repo ocupa 68,8 GB, lo que implica requisitos de almacenamiento considerables.
-- La información sobre tool calling y function calling no está confirmada en la documentación disponible.
+- Dependencia total de NInfer-3090: el formato `.ninfer` no es estandar y no funciona con vLLM, llama.cpp, Ollama, TGI ni Transformers; hay que compilar el motor desde fuente.
+- Hardware validado muy restringido: solo Tesla V100 32 GB con `sm_70` en Linux; la RTX 3090 no se ha probado con este artefacto.
+- Requiere aproximadamente 32 GiB de RAM de host libres ademas de la VRAM.
+- La cuantizacion Q8_0 con redondeo a BF16 de 354 millones de valores (en torno al 1% del modelo) introduce una perdida pequena pero no nula frente al modelo base en precision completa.
+- No se publican benchmarks academicos (MMLU, HumanEval, GSM8K), por lo que la calidad frente a otros modelos no esta cuantificada en la informacion disponible.
+- La lista oficial de idiomas soportados no esta disponible; solo hay mediciones de velocidad en chino y frances.
+- Riesgo de alucinacion no evaluado en la model card; el modo de pensamiento (etiquetas think) y la decodificacion especulativa pueden afectar a la fidelidad en tareas de recuperacion.
+- El soporte de tool calling no se documenta explicitamente; si se necesita, debe verificarse contra el modelo base y la API del motor.
+- La licencia Apache 2.0 se aplica al artefacto publicado, pero la model card no aclara las condiciones del modelo base Qwen4-35B-A3B; conviene verificar la licencia del base antes de uso comercial.
+- El repositorio ocupa 68,8 GB y la tabla n-gram anade 21,8 GB, lo que exige planificacion de almacenamiento.
+- El artefacto se actualizo por ultima vez el 14 de diciembre de 2026; el mantenimiento activo esta en el repositorio GitHub del motor, no en el propio modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WarlaxZ/Qwen4-35B-A3B-NInfer-V100
+- Modelo en Hugging Face: https://huggingface.co/WarlaxZ/Qwen4-35B-A3B-NInfer-V100
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de origen (Unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- GGUF Q8_0 de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Motor NInfer-3090 (GitHub): https://github.com/ashalliants/ninfer-3090
-- Guía de compilación para V100: https://github.com/ashalliants/ninfer-3090/blob/master/docs/tesla-v100.md
+- Guia para Tesla V100: https://github.com/ashalliants/ninfer-3090/blob/master/docs/tesla-v100.md
 - Issues del motor: https://github.com/ashalliants/ninfer-3090/issues
-- Releases: https://github.com/ashalliants/ninfer-3090/releases/latest
-- Hilo de Reddit sobre forks para V100: https://www.reddit.com/r/v100/comments/1yd216k/v100_forks/
+- Releases del motor: https://github.com/ashalliants/ninfer-3090/releases/latest
+- Licencia del motor: https://github.com/ashalliants/ninfer-3090/blob/master/LICENSE

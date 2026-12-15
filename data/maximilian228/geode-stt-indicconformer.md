@@ -2,59 +2,53 @@
 
 ## Resumen
 
-Geode-STT-indicconformer es un paquete de reconocimiento automático del habla (ASR) derivado de ai4bharat/indic-conformer-600m-multilingual, el modelo Conformer híbrido CTC-RNNT de AI4Bharat para lenguas de la India. Lo publica Maximilian228 como parte del proyecto Geode, una aplicación Android que ejecuta modelos de lenguaje y voz de forma totalmente local, sin nube ni cuenta de usuario. El paquete está convertido al formato de sherpa-onnx (transducer NeMo con encoder y prediction net compartidos y un joiner por idioma) y cuantizado a int8, de modo que puede ejecutarse en un teléfono móvil.
+Geode-STT-indicconformer es un paquete de reconocimiento automático del habla (ASR) en formato sherpa-onnx, derivado del modelo ai4bharat/indic-conformer-600m-multilingual de AI4Bharat. Lo publica el proyecto Geode (autor Maximilian228) para su aplicación Android homónima, que lo utiliza como motor de voz sin conexión. El modelo cubre nueve idiomas de la India y Pakistán: hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, panyabí y urdu.
 
-El modelo resuelve el problema del dictado y la transcripción offline en nueve idiomas del subcontinente indio: hindi, bengalí, tamil, telugu, marati, guyaratí, canarés, panyabí y urdu. Su relevancia actual reside en que demuestra un flujo de conversión reproducible desde pesos NeMo a sherpa-onnx con cuantización QUInt8, manteniendo un tamaño de repositorio de 0,7 GB y un consumo de memoria en dispositivo de unos 767 MB de RSS pico, con un factor de tiempo real (RTF) de 0,161 en un Snapdragon 720G.
+Técnicamente es un transducer (RNN-T) NeMo convertido a sherpa-onnx: un encoder compartido, una red de predicción compartida y un joiner por idioma que toma su rebanada de 257 tokens de la cabeza compartida. Los pesos están cuantizados a int8 (QUInt8) y el repositorio ocupa 0,7 GB, lo que permite ejecución en CPU de portátil y en teléfonos de gama media: en un Redmi Note 9 Pro (Snapdragon 720G) carga en 5,5 s y alcanza un RTF de 0,161 con 4 hilos y 767 MB de RSS pico.
 
-La arquitectura subyacente es un Conformer de 600 millones de parámetros con decodificación conjunta CTC y RNNT, adaptado aquí a un transducer puro de sherpa-onnx. La licencia es MIT tanto en el modelo base como en este paquete, lo que permite uso comercial sin restricciones adicionales.
+Su relevancia radica en ser un empaquetado listo para producción de un ASR multilingüe indio, con mediciones de WER publicadas por idioma y licencia MIT, pensado para despliegue offline en dispositivos con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer híbrido CTC-RNNT (modelo base); transducer NeMo en sherpa-onnx (paquete) |
-| Parámetros totales | 600 M (modelo base) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR por utterance; sin ventana de contexto declarada) |
-| Tipos de cuantización | int8 (QUInt8, formato de las releases NeMo de sherpa-onnx) |
+| Arquitectura | Conformer (transducer RNN-T de NeMo) |
+| Parametros totales | 600M (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio; ventana de entrada no especificada) |
+| Tipos de cuantizacion | int8 (QUInt8) |
 | Idiomas soportados | hi, bn, ta, te, mr, gu, kn, pa, ur |
 | Licencia | MIT |
-| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx por idioma, tokens.txt) |
-| Tamaño del repositorio | 0,7 GB |
-| Librería | sherpa-onnx |
-| Tipo de modelo sherpa-onnx | transducer |
-| Revisión del modelo base | 2a77d30503 |
+| Formato de pesos | ONNX (encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx por idioma) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, ai4bharat/indic-conformer-600m-multilingual, es un Conformer de 600 millones de parámetros entrenado por AI4Bharat para las lenguas programadas de la India. Emplea un esquema híbrido CTC-RNNT: una cabeza CTC y otra RNNT comparten el encoder, lo que permite decodificación sin modelo de lenguaje externo y con alineamiento implícito. La model card de este paquete no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste fino con RLHF o DPO; esos datos deben consultarse en la model card del modelo original.
+El modelo es un transducer RNN-T basado en Conformer, el modelo base ai4bharat/indic-conformer-600m-multilingual (revisión 2a77d30503) de AI4Bharat. La conversión a sherpa-onnx reorganiza las partes ONNX de NeMo en un transducer NeMo de sherpa-onnx: un encoder compartido entre idiomas, una red de predicción compartida y un joiner independiente por idioma, cada uno correspondiente a su rebanada de 257 tokens de la cabeza compartida. Todos los pesos están cuantizados a int8 con el esquema QUInt8 habitual de sherpa-onnx.
 
-La conversión realizada por el proyecto Geode transforma las partes ONNX de NeMo en un transducer NeMo para sherpa-onnx: un encoder compartido, una prediction net compartida y un joiner por idioma, cada uno con su slice de 257 tokens de la cabeza compartida. La cuantización int8 sigue el esquema QUInt8 de las releases NeMo de sherpa-onnx. El script de conversión es tools/stt/make_indic_sherpa.py. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste fino con RLHF o DPO en la información proporcionada. La conversión se realizó con el script tools/stt/make_indic_sherpa.py del proyecto Geode.
 
 ## Capacidades
 
-- Transcripción de voz a texto (ASR) en nueve idiomas: hindi, bengalí, tamil, telugu, marati, guyaratí, canarés, panyabí y urdu.
-- Funcionamiento completamente offline y en dispositivo, sin llamadas a servicios en la nube.
-- Decodificación transducer RNNT con joiner específico por idioma, lo que permite seleccionar el idioma en tiempo de ejecución cargando el joiner y los tokens correspondientes.
-- Integración con sherpa-onnx, lo que habilita uso desde CLI, aplicaciones Android y otros bindings de la librería.
-- Procesamiento por utterance con normalización de mayúsculas y puntuación en la evaluación; no se declaran capacidades de diarización, timestamps por palabra ni detección de idioma automática.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo exclusivamente de reconocimiento de voz.
+- Reconocimiento automático del habla (ASR) offline en nueve idiomas: hindi, bengalí, tamil, telugu, maratí, guyaratí, canarés, panyabí y urdu.
+- Ejecución en dispositivo (on-device) sin conexión a red, mediante sherpa-onnx.
+- Inferencia en CPU, con soporte para múltiples hilos (medido con 4 hilos).
+- Selección de idioma mediante el joiner correspondiente, sin recargar el encoder compartido.
+- No se ha documentado soporte de tool calling, agentes, visión, audio generativo ni modo de razonamiento; es un modelo exclusivamente de transcripción de voz a texto.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones Android: integrado mediante sherpa-onnx en la app Geode, transcribe en tiempo real con un RTF de 0,161 en un Snapdragon 720G, lo que permite dictado fluido sin conexión.
-- Transcripción de reuniones y notas de voz: el modelo procesa clips de audio locales en el dispositivo, con un consumo pico de 767 MB de RSS, adecuado para grabar y transcribir conversaciones sin enviar datos a terceros.
-- Subtitulado offline de vídeo: al ser un transducer con decodificación por utterance, puede alimentarse con segmentos de audio extraídos de un vídeo para generar subtítulos en cualquiera de los nueve idiomas soportados.
-- Asistentes de voz embebidos: el joiner por idioma permite fijar el idioma del usuario y mantener un pipeline de reconocimiento ligero dentro de un asistente local que combine ASR con un modelo de texto como los otros paquetes Geode (por ejemplo, Geode-LFM3-1.7B).
-- Aplicaciones de accesibilidad: transcripción de voz a texto para personas con dificultades auditivas o motoras, ejecutándose íntegramente en el teléfono y sin depender de conectividad.
-- Investigación en ASR multilingüe de bajo recurso: el paquete sirve como referencia reproducible de conversión NeMo a sherpa-onnx con cuantización int8, útil para comparar WER en los nueve idiomas con un coste de hardware mínimo.
-- Procesamiento por lotes en CPU de portátil: la evaluación del autor se realizó en CPU de portátil con sherpa-onnx, lo que indica que puede desplegarse en servidores modestos para transcripción por lotes sin GPU.
+- Dictado por voz en aplicaciones Android: integración como reconocedor en la app Geode para entrada de voz en el chat, conversación manos libres y lectura de respuestas, funcionando completamente offline gracias a los archivos ONNX int8 y al bajo consumo de memoria (767 MB pico medidos en un Snapdragon 720G).
+- Transcripción de reuniones o notas de voz en dispositivos sin conectividad: el modelo procesa audio en local con un RTF de 0,161 en CPU de portátil, lo que permite transcribir clips de forma más rápida que en tiempo real sin depender de servicios en la nube.
+- Subtitulado y accesibilidad en aplicaciones para usuarios de idiomas indios: al cubrir nueve idiomas con un único encoder compartido, una app puede ofrecer transcripción en hindi, tamil, telugu, etc. descargando solo el joiner y el vocabulario del idioma elegido.
+- Procesamiento por lotes de audio en servidores con CPU: el formato sherpa-onnx y la cuantización int8 permiten desplegar transcripción masiva de grabaciones en máquinas sin GPU, con un footprint de 0,7 GB de disco.
+- Investigación en ASR multilingüe de bajo recurso: el paquete sirve como punto de partida reproducible para evaluar el rendimiento del IndicConformer en los nueve idiomas con métricas de WER publicadas sobre FLEURS.
+- Integración en asistentes de voz embebidos o dispositivos IoT: la combinación de ONNX int8, ejecución en CPU y carga en 5,5 s lo hace viable en hardware modesto donde no cabe un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Resultados de WER medidos por el autor sobre FLEURS test (normalizado, sin mayúsculas ni puntuación), con sherpa-onnx y los ficheros del paquete en CPU de portátil, sobre 30 utterances por idioma:
+Error medido sobre el conjunto de test de FLEURS (normalizado: sin mayúsculas ni puntuación), con los archivos del paquete en sherpa-onnx sobre CPU de portátil, 30 enunciados por idioma:
 
-| Idioma | Métrica | Error % | Utterances |
+| Idioma | Metrica | Error % | Enunciados |
 |---|---|---|---|
 | hi | WER | 10,26 | 30 |
 | bn | WER | 14,52 | 30 |
@@ -66,9 +60,9 @@ Resultados de WER medidos por el autor sobre FLEURS test (normalizado, sin mayú
 | pa | WER | 19,07 | 30 |
 | ur | WER | 15,20 | 30 |
 
-Rendimiento en dispositivo (Redmi Note 9 Pro, Snapdragon 720G, sherpa-onnx v2.0.1 CLI, 4 hilos):
+Rendimiento en teléfono (Redmi Note 9 Pro, Snapdragon 720G, sherpa-onnx v2.0.1 CLI, 4 hilos):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | Tiempo de carga | 5,5 s |
 | RTF (clip de 10 s) | 0,161 |
@@ -78,37 +72,37 @@ No se han publicado resultados de benchmarks comparativos con otros modelos en l
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso de uso principal, que es CPU en dispositivo; el paquete está cuantizado a int8 y el repositorio completo ocupa 0,7 GB.
-- Memoria RAM: aproximadamente 767 MB de RSS pico medidos en un Snapdragon 720G con 4 hilos.
-- GPU recomendadas: no se declaran; el modelo está pensado para CPU. Cualquier GPU compatible con ONNX Runtime podría ejecutarlo, pero no hay datos de rendimiento publicados.
-- Cabe en GPU de consumo: sí, por tamaño (0,7 GB en int8), aunque no se han publicado mediciones en RTX 4090, A100 o H100.
-- Opciones de despliegue: sherpa-onnx (CLI, Android y bindings), ONNX Runtime; el formato es específico de sherpa-onnx y no se distribuye en GGUF ni en safetensors.
-- Latencia y throughput: RTF de 0,161 en un clip de 10 s con 4 hilos en Snapdragon 720G; tiempo de carga de 5,5 s. No hay datos de throughput por lotes ni de latencia en otros hardware.
+- VRAM: no aplica; el modelo está diseñado para inferencia en CPU con pesos int8. El repositorio completo ocupa 0,7 GB en disco.
+- Memoria RAM: 767 MB de RSS pico medidos en un Snapdragon 720G con 4 hilos.
+- GPU recomendadas: no disponibles; el despliegue documentado es en CPU (portátil y teléfono).
+- Cabe en hardware consumer: sí, en teléfonos de gama media como el Redmi Note 9 Pro y en CPU de portátil; no se documenta ejecución en GPU.
+- Opciones de despliegue: sherpa-onnx (formato nativo del paquete, CLI v2.0.1 documentada), integración en la app Android Geode. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput: RTF de 0,161 para clips de 10 s en Snapdragon 720G con 4 hilos; carga de 5,5 s. No se dispone de cifras de throughput en otros equipos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Formato | Licencia | Contexto / notas |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Geode-STT-indicconformer (este) | 600 M | 9 lenguas de la India | ONNX int8 (sherpa-onnx) | MIT | Paquete transducer con joiner por idioma; WER 10,26–28,57 % en FLEURS |
-| ai4bharat/indic-conformer-600m-multilingual | 600 M | Lenguas de la India | NeMo / ONNX | MIT | Modelo base híbrido CTC-RNNT; sin cuantización específica para móvil |
-| ai4bharat/indicconformer_stt_ta_hybrid_ctc_rnnt_large | no disponible | tamil | NeMo | no disponible en la información | Variante específica para tamil del mismo linaje IndicConformer |
+| Geode-STT-indicconformer | 600M (base) | 9 idiomas indios | ONNX int8 (sherpa-onnx) | MIT | Hugging Face |
+| ai4bharat/indic-conformer-600m-multilingual | 600M | Multilingüe indio | NeMo / ONNX | MIT | Hugging Face |
+| Whisper (large-v3) | 1550M | Multilingüe amplio | safetensors / GGUF | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+El paquete Geode es un derivado cuantizado y empaquetado del IndicConformer de AI4Bharat; frente al original, añade la estructura de transducer sherpa-onnx con joiner por idioma y pesos int8 listos para móvil. Frente a Whisper large-v3, ofrece un tamaño menor (600M frente a 1550M), ejecución en CPU de móvil y cobertura específica de nueve idiomas indios, aunque no se dispone de comparación directa de WER entre ambos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El WER es notablemente alto en tamil (28,57 %) y moderado en el resto (10,26–19,84 %), medido sobre solo 30 utterances por idioma, lo que reduce la significación estadística de las cifras.
-- El paquete no incluye modelo de lenguaje externo ni puntuación; la evaluación se hizo con normalización de mayúsculas y puntuación, por lo que la salida en producción puede carecer de formato natural.
-- No se documentan sesgos específicos, pero al derivar de un modelo entrenado principalmente con datos de lenguas de la India, el rendimiento fuera de ese dominio lingüístico y acústico no está caracterizado.
-- Riesgo de alucinación inherente a los modelos transducer en audio ruidoso o con acentos no representados en el entrenamiento; no hay datos de robustez publicados.
-- La licencia MIT permite uso comercial, pero se recomienda verificar la licencia y condiciones del modelo base ai4bharat/indic-conformer-600m-multilingual, también MIT según la model card.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en noviembre de 2026; no hay evidencia de validación independiente más allá de las mediciones del autor.
-- El formato es específico de sherpa-onnx; no hay pesos en safetensors ni GGUF, lo que limita su uso fuera de ese ecosistema.
+- Las métricas de WER se midieron con solo 30 enunciados por idioma, por lo que la precisión real puede variar y la estimación tiene alta incertidumbre estadística.
+- El tamil presenta el peor resultado (28,57 % de WER), notablemente superior al resto; conviene validar su calidad antes de usarlo en producción para ese idioma.
+- No hay información sobre sesgos del modelo, datos de entrenamiento ni comportamiento ante acentos o ruido fuera del conjunto FLEURS.
+- Riesgo de alucinación en transcripciones: como todo ASR, puede generar texto plausible en audio ruidoso o silencioso; no se han documentado mecanismos de mitigación.
+- La cobertura lingüística se limita a los nueve idiomas listados; no se documenta soporte de otros idiomas ni de cambio de idioma dentro de una misma frase.
+- La licencia MIT permite uso comercial, pero se recomienda conservar la atribución a AI4Bharat y al proyecto Geode indicada en la model card.
+- El paquete está orientado a sherpa-onnx; su uso fuera de ese runtime requeriría adaptar los archivos ONNX.
+- No se documentan requisitos de versión mínima de sherpa-onnx más allá de la v2.0.1 usada en las mediciones.
 
 ## Enlaces
 
-- Hugging Face del paquete: https://huggingface.co/Maximilian228/Geode-STT-indicconformer
+- Repositorio en Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-indicconformer
 - Modelo base: https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual
-- Colección IndicConformer de AI4Bharat: https://huggingface.co/collections/ai4bharat/indicconformer
-- Variante tamil IndicConformer: https://huggingface.co/ai4bharat/indicconformer_stt_ta_hybrid_ctc_rnnt_large
-- Otros paquetes Geode: https://huggingface.co/Maximilian228/Geode-Qwen3.6-35B-A3B, https://huggingface.co/Maximilian228/Geode-Supertonic-3, https://huggingface.co/Maximilian228/Geode-LFM3-1.7B
+- Aplicación Geode: https://geode.tifu.xyz
+- Geode en Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode

@@ -2,102 +2,95 @@
 
 ## Resumen
 
-halo-wf-materialized-fast es un artefacto derivado de Qwen/Qwen3-4B-Instruct-2507, publicado por el usuario Tonic en Hugging Face. No se trata de un modelo entrenado de forma convencional, sino de una reconstruccion ("materialized") de un subconjunto de pesos: 24 bloques de pesos muestreados (256 valores float32 cada uno, cuantizados a 4 bits) fueron emitidos por un modelo generador de bits denominado F y posteriormente decodificados e insertados en los pesos del modelo base. El resto de los pesos permanece intacto respecto a Qwen3-4B-Instruct-2507.
+`Tonic/halo-wf-materialized-fast` es un checkpoint de 4.022.468.096 parámetros derivado de `Qwen/Qwen3-4B-Instruct-2507` mediante una técnica experimental de "escritura en espacio de pesos" (weight-space) desarrollada en el contexto de la competición Halo y la colección EuskalQuant. El autor, Tonic, entrena dos adaptadores LoRA sobre el modelo base: un escritor W que genera kernels CUDA y un escritor F que emite los bits crudos de bloques de pesos a partir de coordenadas y estadísticas, que después se materializan en un checkpoint completo.
 
-El modelo se produce en el marco de la White Circle Halo Competition (track ft-hf, modelo de referencia Qwen/Qwen3-4B-Instruct-2507, fecha de corte 10 de diciembre de 2026), con @Josephrp como lider de equipo. Su proposito es demostrar la viabilidad de reconstruir pesos funcionales a partir de una representacion comprimida emitida por otro modelo, evaluando la fidelidad de la reconstruccion mediante perplejidad y generacion de sanity check.
-
-La relevancia es acotada: se trata de un experimento de weight-space dentro de una competicion, no de un modelo listo para produccion. La perplejidad del modelo materializado (1,10475) es practicamente identica a la del base (1,10459), y la generacion de sanity check pasa, pero las metricas de error relativo de reconstruccion reportadas son Infinity y el porcentaje de bloques dentro del 5% de error es 0,0. La arquitectura subyacente es la de Qwen3-4B-Instruct-2507: un transformer denso de aproximadamente 4.022 millones de parametros.
+El resultado es un modelo de la familia Qwen3 con arquitectura de 36 capas y dimensión oculta 2560, pesos en formato safetensors y licencia Apache 2.0. Su relevancia es metodológica más que de rendimiento: demuestra que la materialización de pesos generados por un adaptador produce un checkpoint funcional con una ratio de perplejidad de 0,9998 frente al ancestro, es decir, prácticamente sin degradación. La variante "fast" empareja el escritor F con el brazo de kernel `w-sft-fast`, que reporta una aceleración de 3,21x en el kernel evaluado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-4B-Instruct-2507) |
+| Arquitectura | Transformer Qwen3, 36 capas x 2560 de dimensión oculta |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-4B-Instruct-2507) |
-| Tipos de cuantizacion | Los bloques emitidos usan payloads cuantizados a 4 bits; los pesos materializados se almacenan en el checkpoint en safetensors (precision del base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el repo ocupa 8,1 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer denso de Qwen3-4B-Instruct-2507, con 4.022.468.096 parametros totales. No hay entrenamiento desde cero ni fine-tuning convencional: el proceso consiste en tomar 24 bloques de pesos muestreados del modelo base, cada uno de 256 valores float32, que fueron emitidos por el modelo F como payloads cuantizados a 4 bits, y decodificarlos de vuelta a los pesos mediante el script `competition/daytona_materialize.py materialize` ejecutado en una Daytona RTX 4090. Las filas de origen estan en `ab_f_final_emitted.jsonl` del repositorio `Tonic/halo-ws-f-ab`.
+El modelo parte de `Qwen/Qwen3-4B-Instruct-2507` y conserva su arquitectura: 36 capas con dimensión oculta de 2560, sin cambios en la forma del checkpoint (el fichero de pesos mide 8,045 GB, idéntico al del modelo original). La innovación no está en la arquitectura sino en el procedimiento de generación de pesos.
 
-La innovacion tecnica es de weight-space: se evalua si un modelo generador de bits puede emitir una representacion comprimida de pesos que, al materializarse, reproduzca el comportamiento del modelo original. La variante es "with_scale". Los pesos no muestreados son los originales del base sin modificar. La evaluacion se realiza con `python -m competition.ws_ab` y comparacion de perplejidad en `Tonic/halo-ws-f-ab/materialize_wf_fast.json`. No se dispone de informacion sobre datos de entrenamiento, RLHF o DPO, ya que el modelo no se entrena en este repositorio.
+Se entrenaron dos adaptadores LoRA con SFT de Halo sobre trayectorias generadas. El adaptador W (kernel-writer) recibe un prompt y emite un kernel CUDA para una primitiva de GPU, entrenado con pares (prompt, kernel de referencia + benchmark) y evaluado sobre un conjunto de kernels reservado. El adaptador F (weight-bit-writer) recibe coordenadas de bloque y estadísticas y emite los bits crudos de un bloque de pesos; el modo "stats-prompt" mantiene los bits bien formados con una tasa de parseo cercana al 100 %. Los bloques generados se parsean y se materializan en un checkpoint completo. Esta variante empareja el escritor F con los kernels `Tonic/halo-kernel-w-sft-fast`.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada de Qwen3-4B-Instruct-2507.
-- Razonamiento y matematicas basicas, segun las capacidades del modelo base.
-- Generacion de codigo, segun el modelo base.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para este artefacto; depende del base.
-- Soporte de agentes y razonamiento multi-paso: no confirmado para este artefacto.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: no confirmado; el base Qwen3-4B-Instruct-2507 puede incluir etiquetas think, pero no se detalla aqui.
-- Vision o audio: no soportado (modelo de texto).
+- Generación de texto conversacional heredada del modelo base Qwen3-4B-Instruct-2507.
+- Razonamiento y matemáticas: capacidades propias de la familia Qwen3 Instruct, no verificadas en la información proporcionada para este checkpoint.
+- Generación de código: el adaptador W produce kernels CUDA, pero esa capacidad reside en el adaptador, no necesariamente en el checkpoint materializado.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigacion en weight-space compression: el modelo sirve para estudiar si la emision de bits por parte de un modelo generador puede reconstruir pesos funcionales, comparando perplejidad y generacion de sanity check frente al base.
-- Validacion de pipelines de materializacion: util para probar el script `competition/daytona_materialize.py` y el flujo de decodificacion de payloads 4-bit en entornos con GPU consumer como la RTX 4090.
-- Reproducibilidad de experimentos de competicion: permite replicar la evaluacion `python -m competition.ws_ab` y comparar el JSON de perplejidad `materialize_wf_fast.json` con otras variantes del track ft-hf.
-- Benchmarking de fidelidad de reconstruccion: adecuado para medir error relativo por bloque, porcentaje de bloques dentro del 5% y divergencia de perplejidad entre base y materializado.
-- Estudio de robustez de cuantizacion 4-bit: al comparar los pesos emitidos con los originales, se puede analizar el impacto de la cuantizacion en bloques de 256 valores float32.
-- Docencia y divulgacion sobre weight-space y compresion de modelos: caso concreto y reproducible para explicar la diferencia entre fine-tuning, destilacion y reconstruccion de pesos.
-- Pruebas de integracion con transformers y text-generation-inference: al ser un checkpoint compatible con la libreria transformers y con endpoints, sirve para validar despliegues de artefactos derivados.
+- Investigación en técnicas de weight-space: el checkpoint sirve como referencia reproducible para estudiar si la materialización de pesos generados por un adaptador LoRA preserva el comportamiento del modelo base, con una ratio de perplejidad de 0,9998 como métrica de control.
+- Evaluación de kernels CUDA generados: el brazo `w-sft-fast` reporta una aceleración de 3,21x en el kernel evaluado, útil para experimentos de generación automática de kernels de GPU.
+- Reproducción de la competición Halo: el repositorio de código incluye scripts de materialización y evaluación head-to-head (`daytona_materialize.py`, `daytona_eval_h2h.py`) que permiten replicar el pipeline completo.
+- Generación de texto conversacional en entornos de desarrollo: al conservar la forma y el comportamiento del base Qwen3-4B-Instruct, puede usarse como sustituto en pruebas de integración con `transformers` y `device_map="auto"`.
+- Punto de partida para crear variantes propias: el Space EuskalQuant permite materializar nuevas variantes con este escritor, por lo que el checkpoint actúa como ejemplo de referencia del flujo.
+- Comparación de métodos de compresión y materialización: la tabla del autor frente al modelo original (mismo tamaño, misma forma, perplejidad casi idéntica) lo convierte en una línea base para comparar otras técnicas de espacio de pesos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Perplejidad base (ppl_base) | 1,1045949571331886 |
-| Perplejidad materializado (ppl_materialized) | 1,1047495742887588 |
-| Bloques muestreados (n_blocks) | 24 |
-| Error relativo medio (mean_rel_err) | Infinity |
-| Error relativo maximo (max_rel_err) | Infinity |
-| Porcentaje de bloques dentro del 5% (pass_5pct) | 0,0 |
-| Sanity generation OK | true |
-| Variante | with_scale |
+| Metrica | Materializado (este repo) | Modelo original | Delta |
+|---|---|---|---|
+| Tamano del fichero de pesos | 8,045 GB | 8,045 GB | identico |
+| Arquitectura | 36 capas x 2560 | 36 capas x 2560 | misma forma |
+| Perplejidad (ratio) | 0,9998 | 1,0 | -0,02 % |
+| Velocidad de kernel | brazo W fast (3,21x) | base | ver wf-v2 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Condiciones de evaluación: mismo harness, mismo conjunto de semillas, comparación head-to-head frente al ancestro de cada familia; los JSON están en el dataset `Tonic/halo-demo-v1`. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda 12-16 GB.
-- VRAM estimada en cuantizacion 4-bit: alrededor de 2,5-3 GB para pesos, mas overhead; cabe en GPUs consumer de 8 GB.
-- GPU recomendadas: RTX 4090 (usada en la materializacion), A100, H100 para despliegues de mayor throughput; RTX 3090/4080 validas para inferencia en cuantizacion.
-- Cabe en GPU consumer: si, en modelos con 8 GB o mas en cuantizacion 4-bit; en fp16 requiere 12-16 GB.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag endpoints_compatible), y potencialmente llama.cpp/Ollama si se generan GGUF (no confirmado en la informacion).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precisión completa (fp16/bf16): aproximadamente 8 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se recomienda al menos 10-12 GB.
+- GPU recomendadas: A100, H100 o L40S para inferencia en fp16 sin cuantizar; RTX 4090 (24 GB) para fp16 con margen amplio.
+- GPU de consumo: cabe en RTX 4090 y en GPUs de 16 GB en fp16 con contexto moderado; en GPUs de 8-12 GB sería necesario cuantizar, aunque no se documentan cuantizaciones publicadas para este checkpoint.
+- Opciones de despliegue: `transformers` con `device_map="auto"` (documentado en la model card), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el Hub), y en principio vLLM o llama.cpp si se generan conversiones GGUF, no documentadas en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| halo-wf-materialized-fast | 4.022.468.096 | no disponible | Apache 2.0 | Hugging Face (Tonic) | Artefacto de competicion, pesos parcialmente reconstruidos |
-| Qwen/Qwen3-4B-Instruct-2507 | ~4B | no disponible en esta ficha | Apache 2.0 | Hugging Face (Qwen) | Modelo base original, pesos intactos |
-| Otras variantes del track ft-hf | no disponible | no disponible | no disponible | no disponible | Resultados en `Tonic/halo-demo-v1` |
+| Tonic/halo-wf-materialized-fast | 4,02 B | no disponible | ppl ratio 0,9998 vs base; kernel 3,21x | apache-2.0 | Hugging Face (727 descargas) |
+| Qwen/Qwen3-4B-Instruct-2507 | 4,02 B | no disponible | modelo base de referencia | apache-2.0 | Hugging Face |
+| Variantes Halo del catalogo EuskalQuant | 4,02 B (derivadas) | no disponible | comparadas en `halo-demo-v1` | apache-2.0 | Coleccion EuskalQuant |
 
-No se dispone de datos de rendimiento comparativo mas alla de la perplejidad frente al base.
+La comparativa directa más relevante es frente a `Qwen/Qwen3-4B-Instruct-2507`: mismo tamaño, misma arquitectura y perplejidad prácticamente idéntica, con la diferencia del brazo de kernel rápido. No se dispone de comparación con modelos de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las metricas de reconstruccion reportan mean_rel_err y max_rel_err como Infinity y pass_5pct = 0,0, lo que indica que la reconstruccion de los bloques muestreados no es fiel en terminos de error relativo, pese a que la perplejidad global apenas cambia.
-- El modelo solo modifica 24 bloques de pesos; el resto es el base sin tocar, por lo que su comportamiento es practicamente el del base y no debe interpretarse como un modelo nuevo.
-- Riesgo de alucinacion: heredado del modelo base; no se han realizado evaluaciones especificas de factualidad en este artefacto.
-- Sesgos: no evaluados en la informacion disponible; se heredan los del base Qwen3-4B-Instruct-2507.
-- Idiomas soportados: no disponibles; no se confirma cobertura multilingue para este artefacto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un artefacto de competicion sin evaluacion de produccion, no se recomienda su uso en entornos reales sin validacion adicional.
-- La model card indica que los resultados de la competicion estan "in progress" y se actualizan automaticamente; los datos pueden cambiar.
-- No hay informacion sobre contexto maximo, tool calling ni modo thinking especificos para este artefacto; deben consultarse en la model card del base.
+- Es un artefacto experimental de competición: la model card no documenta evaluación estándar (MMLU, HumanEval, GSM8K), por lo que su calidad fuera del harness de evaluación no está verificada.
+- La perplejidad se reporta como ratio frente al ancestro en un harness concreto y un conjunto de semillas; no es una medida absoluta de calidad.
+- No se documentan idiomas soportados ni longitud de contexto; hereda presumiblemente los del base, pero no está confirmado en la información disponible.
+- Riesgo de alucinación: no evaluado en la información proporcionada.
+- Sesgos: no documentados.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- El procedimiento de materialización depende de adaptadores LoRA y de un Space concreto (EuskalQuant); la reproducibilidad fuera de ese entorno no está garantizada.
+- El repositorio tiene 0 likes y 727 descargas, lo que sugiere un uso muy limitado y poca validación comunitaria.
+- La fecha de creación indicada en el Hub (2026-12-12) debe tratarse con cautela como metadato.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tonic/halo-wf-materialized-fast
+- Hugging Face: https://huggingface.co/Tonic/halo-wf-materialized-fast
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Repositorio de origen de las filas emitidas: https://huggingface.co/Tonic/halo-ws-f-ab
-- Demo y resultados de la competicion: https://huggingface.co/Tonic/halo-demo-v1
-- Resultados de perplejidad: https://huggingface.co/Tonic/halo-ws-f-ab/materialize_wf_fast.json
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo; los resultados obtenidos corresponden a Tonic App, agua tonica y tonic water, sin relacion con este artefacto.
+- Dataset de evaluación: https://huggingface.co/datasets/Tonic/halo-demo-v1
+- Space EuskalQuant: https://huggingface.co/spaces/Tonic/euskalquant
+- Colección EuskalQuant: https://huggingface.co/collections/Tonic/euskalquant-halo-weight-space-assets
+- Código y explainer: https://github.com/Josephrp/halo-1/tree/submission
+- Explicación detallada: https://github.com/Josephrp/halo-1/tree/submission/EXPLAINER.md

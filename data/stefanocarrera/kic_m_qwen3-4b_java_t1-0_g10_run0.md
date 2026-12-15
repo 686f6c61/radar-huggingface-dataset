@@ -2,101 +2,82 @@
 
 ## Resumen
 
-`stefanocarrera/kic_M_Qwen3-4B_java_t1.0_g10_run0` es un ajuste fino (fine-tune) publicado en Hugging Face por el usuario stefanocarrera sobre `unsloth/Qwen3-4B-Base-unsloth-bnb-4bit`, es decir, sobre el modelo denso Qwen3-4B en su variante base y cuantizada en 4 bits. Se distribuye con licencia Apache 2.0, en formato safetensors y con la librería transformers, y incluye la etiqueta `text-generation-inference`, lo que indica compatibilidad con TGI para servir el modelo.
+`stefanocarrera/kic_M_Qwen3-4B_java_t1.0_g10_run0` es un ajuste fino (fine-tuning) del modelo Qwen3-4B en su variante base cuantizada a 4 bits, publicado por el usuario stefanocarrera en Hugging Face. El modelo parte de `unsloth/Qwen3-4B-Base-unsloth-bnb-4bit` y se ha entrenado con la librería Unsloth y el stack de TRL, lo que sugiere un proceso de entrenamiento optimizado para reducir el consumo de memoria y acelerar el ajuste (el autor indica en la model card que el entrenamiento fue "2x faster" con Unsloth).
 
-El interés del repositorio es limitado y fundamentalmente experimental: cuenta con 0 descargas y 0 likes, la model card es prácticamente la plantilla automática de Unsloth y no incluye información sobre datos de entrenamiento, hiperparámetros, evaluación ni formato del ajuste. El nombre del repositorio sugiere una especialización en código Java (`java`) con unos parámetros de generación anotados (`t1.0`, `g10`, `run0`), pero ni la model card ni los metadatos confirman esa especialización, por lo que debe tratarse como una hipótesis y no como un hecho.
+Por el nombre del repositorio (`java`, `t1.0`, `g10`, `run0`) y la naturaleza del ajuste, se trata de un experimento de fine-tuning orientado presumiblemente a código Java, aunque la model card no documenta el dataset, el objetivo ni los hiperparámetros concretos. El modelo se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors y un tamaño de repositorio de 0,3 GB, lo que indica que los pesos publicados están en cuantización de 4 bits (coherente con el modelo base BNB-4bit).
 
-Al derivar de Qwen3-4B, hereda la arquitectura y las capacidades del modelo base (transformer decoder-only denso de 4.000 millones de parámetros), pero al partir de la versión *Base* —no de la versión instruct— no hay garantía de que el resultado esté alineado para instrucciones ni de que conserve el modo *thinking*. El tamaño del repositorio, 0,1 GB, es coherente con un adaptador LoRA o con pesos cuantizados de forma agresiva, aunque esto tampoco se explicita.
+Es relevante como ejemplo de fine-tuning ligero de un modelo de 4 000 millones de parámetros en hardware modesto, aunque la ausencia de documentación técnica, benchmarks y descripción del dataset limita seriamente su evaluación. El número de descargas y likes es cero en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (familia Qwen3), heredada del modelo base |
-| Parámetros totales | 4,0 B en el modelo base; tamaño efectivo del ajuste publicado no disponible |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens nativos en Qwen3-4B, ampliables a 131.072 con YaRN; no verificado para este ajuste |
-| Tipos de cuantización | No disponible para el ajuste; el base se distribuye en 4 bits (bitsandbytes) |
-| Idiomas soportados | `en` declarado en la model card; el base Qwen3 declara cobertura de 119 idiomas |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer (familia Qwen3), segun modelo base |
+| Parametros totales | ~4 000 millones (Qwen3-4B, segun modelo base; no confirmado en la model card) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits (BNB, segun modelo base `unsloth/Qwen3-4B-Base-unsloth-bnb-4bit`); safetensors |
+| Idiomas soportados | en (ingles, segun la model card) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Tamaño del repositorio | 0,1 GB |
-| Librería y despliegue | transformers; etiquetas `text-generation-inference`, `unsloth`, `trl` |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación (metadatos) | 2026-10-24 |
-| Modelo base | `unsloth/Qwen3-4B-Base-unsloth-bnb-4bit` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B: un transformer decoder-only denso con atención de múltiples cabezas con consultas agrupadas (GQA), normalización RMSNorm, activación SwiGLU y embeddings de posición rotatorios (RoPE). El ajuste se ha realizado, según la model card, con Unsloth y TRL, un stack habitual para QLoRA sobre modelos cuantizados en 4 bits, que permite entrenar con dos veces menos memoria que un fine-tune convencional. No se especifica si el resultado publicado son pesos completos fusionados, un adaptador LoRA o una mezcla de ambos.
+El modelo hereda la arquitectura del Qwen3-4B Base de Alibaba, un transformer denso de aproximadamente 4 000 millones de parámetros. El ajuste se realizó sobre la versión cuantizada a 4 bits de Unsloth (`unsloth/Qwen3-4B-Base-unsloth-bnb-4bit`), lo que permite el fine-tuning con requisitos de VRAM reducidos. El autor menciona el uso de Unsloth y TRL, pero no se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-No hay información disponible sobre el volumen de tokens de entrenamiento, la composición del dataset, la presencia de RLHF/DPO/GRPO ni las hiperparámetros concretos (rango de LoRA, learning rate, épocas, precisión). Tampoco se documenta ninguna innovación técnica propia: el repositorio es un artefacto de entrenamiento sin memoria técnica asociada. El sufijo `t1.0_g10_run0` apunta a una ejecución de generación de datos sintéticos (temperatura 1.0, posiblemente *group size* 10) dentro de un pipeline mayor, pero no se detalla en la información proporcionada.
+El nombre del repositorio sugiere un ajuste orientado a Java (`java`), probablemente con una temperatura de muestreo de 1.0 (`t1.0`) y algún parámetro de generación o grupo (`g10`), pero estos extremos no están confirmados en la model card. No se describe ninguna innovación técnica adicional más allá del uso de Unsloth para acelerar el entrenamiento.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, idioma declarado en la model card.
-- Generación y manipulación de código, presumiblemente orientada a Java por el nombre del repositorio; **no confirmado** por el autor.
-- Capacidad multilingüe heredada de Qwen3-4B (119 idiomas en el modelo base), aunque el ajuste solo declara inglés.
-- Soporte potencial de *tool calling* y razonamiento multi-paso heredado del base, sujeto a que el ajuste no lo haya degradado.
-- Posible modo *thinking* heredado de la familia Qwen3, no verificado en esta variante.
-- Relleno de código (*fill-in-the-middle*) plausible si el entrenamiento usó ese objetivo, sin evidencia documentada.
-- No se declaran capacidades de visión, audio ni multimodales.
+- Generación de texto en inglés (único idioma declarado).
+- Razonamiento y generación de código, heredados del modelo base Qwen3-4B, presumiblemente orientados a Java por el nombre del repositorio, aunque no documentado.
+- Soporte de tool calling / function calling: no disponible (no documentado en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- **Autocompletado y generación de código Java en IDE**: si la especialización en Java se confirma, el modelo podría integrarse en extensiones tipo Continue o similar para completar métodos y clases, con la ventaja de su reducido tamaño frente a modelos de 7B o 13B.
-- **Generación de tests unitarios JUnit**: dado un fragmento de clase, producir casos de prueba; el contexto de 32.000 tokens permite incluir el fichero completo más sus dependencias.
-- **Revisión de *pull requests* asistida**: desplegado detrás de una API compatible con OpenAI (TGI o vLLM), analizando el *diff* y emitiendo comentarios; requiere validar previamente la calidad del ajuste, ya que no hay evaluación publicada.
-- **Migración de código entre versiones de Java**: reescritura de fragmentos con APIs obsoletas hacia equivalentes modernos, un caso donde un modelo pequeño especializado puede bastar sin recurrir a APIs de pago.
-- **Extracción de información estructurada en inglés**: convertir documentos técnicos en JSON con un esquema fijo, aprovechando el contexto largo para incluir varios ejemplos *few-shot*.
-- **Prototipado de agentes en local**: al caber en GPUs de consumo, sirve para experimentar con bucles de razonamiento y *tool calling* antes de escalar a modelos mayores.
-- **Investigación sobre QLoRA y evaluación de ajustes**: como artefacto de estudio de cómo un fine-tune sobre un base cuantizado en 4 bits afecta a la perplejidad y a la calidad del código.
-- **Base para un segundo ajuste**: punto de partida para un fine-tune instruct en Java, partiendo del conocimiento de dominio ya adquirido (si existe).
+- Generación asistida de código Java: el modelo puede emplearse como autocompletado o generador de fragmentos Java en editores, dado el presumible ajuste sobre código Java, aunque la falta de benchmarks impide garantizar calidad.
+- Prototipado de experimentos de fine-tuning: sirve como referencia para reproducir pipelines de ajuste con Unsloth y TRL sobre modelos Qwen3-4B en hardware con poca VRAM.
+- Evaluación comparativa de ajustes: puede usarse como punto de partida en estudios que comparen distintas configuraciones de fine-tuning (temperatura, grupos, runs) sobre el mismo modelo base.
+- Investigación académica sobre cuantización: al estar entrenado sobre una base BNB-4bit, es útil para estudiar el impacto del entrenamiento en precisión reducida.
+- Tareas de generación de texto en inglés: puede emplearse en aplicaciones de generación textual general en inglés, con las reservas propias de un modelo sin benchmarks publicados.
+- Base para nuevos ajustes: al ser un checkpoint intermedio con licencia Apache 2.0, puede servir como punto de partida para fine-tunings posteriores en dominios específicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, MBPP, GSM8K ni de ningún otro conjunto, y tampoco se aportan métricas de pérdida de validación ni comparaciones con el modelo base. Cualquier cifra que se atribuya a este ajuste sería una invención.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para los pesos**: en 4 bits, aproximadamente 2,5-3 GB; en 8 bits, 4,5-5 GB; en bf16, 8-9 GB. Son estimaciones para 4.000 millones de parámetros, no medidas sobre este repositorio.
-- **Caché KV**: para la configuración típica de Qwen3-4B (36 capas, 8 cabezas KV, dimensión de cabeza 128), el coste es de unos 0,14 GB por cada 1.000 tokens en bf16; con 32.768 tokens de contexto completo, del orden de 4,8 GB adicionales.
-- **GPU de consumo**: cabe en bf16 con contexto moderado en una RTX 4070 (12 GB) o RTX 4080/4090 (16-24 GB); en 4 bits funciona en una RTX 3060 de 12 GB o una RTX 4060 Ti de 16 GB.
-- **Contexto completo de 32K**: requiere aproximadamente 14 GB en bf16, por lo que conviene una RTX 4090, una L40S o una A100.
-- **GPU de datacenter**: A100 40/80 GB y H100 para servir en bf16 con lotes grandes o para reentrenamiento.
-- **Opciones de despliegue**: TGI (etiqueta declarada en el repo), vLLM, transformers con `device_map="auto"`, llama.cpp/Ollama previa conversión a GGUF, y Unsloth para carga y ajuste continuado.
-- **Latencia y throughput**: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 3 a 4 GB en cuantización de 4 bits (coherente con el tamaño de repositorio de 0,3 GB y el modelo base BNB-4bit); en fp16/bf16 se estimarían unos 8 GB, aunque no está confirmado.
+- GPU recomendadas: cualquier GPU consumer con al menos 4-6 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) para cuantización 4 bits; A100/H100 para despliegues de mayor escala o fine-tuning adicional.
+- Cabe en GPU consumer: sí, previsiblemente en GPUs con 4-6 GB o más en cuantización 4 bits.
+- Opciones de despliegue: transformers, text-generation-inference (TGI, segun tags), llama.cpp/Ollama si se convierte a GGUF (no confirmado), vLLM (no confirmado).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Evaluación publicada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este ajuste (`kic_M_Qwen3-4B_java...`) | 4,0 B (base) | No verificado (base: 32K/131K) | Apache 2.0 | Hugging Face, 0 descargas | No |
-| Qwen3-4B (base e instruct) | 4,0 B | 32K nativo, 131K con YaRN | Apache 2.0 | Hugging Face oficial, ampliamente usado | Sí, en la ficha oficial |
-| Llama 3.2 3B | 3,2 B | 128K | Llama 3.2 Community License | Hugging Face (Meta) | Sí |
-| Gemma 3 4B | 4,0 B aprox. | 128K | Gemma Terms of Use | Hugging Face (Google) | Sí |
-| Phi-4-mini | 3,8 B | 128K | MIT | Hugging Face (Microsoft) | Sí |
-
-Los datos de los modelos comparables provienen de sus fichas públicas y no se han verificado en la búsqueda realizada; para este ajuste no existe ninguna evaluación que permita situarlo frente a ellos. A igualdad de parámetros, la ventaja competitiva del repositorio es nula hasta que se demuestre su rendimiento en código Java.
+| stefanocarrera/kic_M_Qwen3-4B_java_t1.0_g10_run0 | ~4B (base Qwen3-4B) | no disponible | apache-2.0 | Hugging Face (0 descargas) | Fine-tuning experimental sin documentacion ni benchmarks |
+| Qwen/Qwen3-4B (base oficial) | ~4B | no disponible en esta ficha | apache-2.0 (segun familia Qwen3) | Hugging Face | Modelo base oficial con documentacion y benchmarks publicados por el autor original |
+| unsloth/Qwen3-4B-Base-unsloth-bnb-4bit | ~4B | no disponible en esta ficha | apache-2.0 | Hugging Face | Version cuantizada 4 bits del base, usada como punto de partida de este ajuste |
 
 ## Limitaciones y advertencias
 
-- **Ausencia total de evaluación**: sin benchmarks, sin métricas de pérdida y sin validación por parte de la comunidad (0 descargas, 0 likes).
-- **Model card mínima**: es la plantilla automática de Unsloth; no documenta datos, hiperparámetros ni el formato exacto de los pesos publicados.
-- **Parte de un modelo *Base***: no hay evidencia de alineación por instrucciones ni de RLHF/DPO, por lo que el comportamiento conversacional puede ser deficiente y el uso de plantillas de chat es una incógnita.
-- **Cuantización previa del base**: entrenar sobre un modelo cuantizado en 4 bits (QLoRA) puede introducir artefactos respecto a un fine-tune en bf16.
-- **Especialización no confirmada**: el sufijo `java` sugiere dominio de código Java, pero no se documenta el corpus; podría ser un ajuste sobre datos sintéticos generados automáticamente.
-- **Idioma**: solo se declara inglés; el rendimiento en castellano no está verificado aunque el base sea multilingüe.
-- **Riesgo de alucinación**: inherente a los modelos de 4.000 millones de parámetros, especialmente en código y en APIs que no existan en su corpus.
-- **Sesgos**: no se documenta ningún proceso de mitigación; los sesgos del corpus de Qwen3-4B se heredan sin control.
-- **Licencia**: Apache 2.0 permite uso comercial y modificación con atribución y sin garantías; conviene conservar el aviso de licencia y verificar las condiciones del modelo base de Unsloth.
-- **Metadatos anómalos**: la fecha de creación declarada (2026-10-24) es posterior a la de los modelos de referencia citados, lo que puede indicar un artefacto de sincronización o un entorno de prueba.
-- **No apto para producción** sin una evaluación propia previa en la tarea objetivo.
+- Documentación mínima: la model card no describe dataset, hiperparámetros, objetivo del ajuste ni métricas, lo que impide evaluar su calidad.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente al modelo base.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de 4B parámetros, agravado por la falta de evaluación.
+- Idioma: solo se declara inglés; el soporte de otros idiomas (incluido el español) no está garantizado.
+- Sesgos conocidos: no documentados; se heredan los del modelo base Qwen3-4B.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de la cuantización de Unsloth.
+- Uso en producción: no recomendado sin una evaluación previa propia, dado el estado experimental del checkpoint (0 descargas, 0 likes, sin documentación técnica).
+- Longitud de contexto: no disponible; no debe asumirse la del Qwen3-4B oficial sin verificación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stefanocarrera/kic_M_Qwen3-4B_java_t1.0_g10_run0
-- Modelo base (Unsloth, 4 bits): https://huggingface.co/unsloth/Qwen3-4B-Base-unsloth-bnb-4bit
-- Qwen3-4B oficial: https://huggingface.co/Qwen/Qwen3-4B
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Paper, blog o demo del ajuste: no disponible
+- Hugging Face: https://huggingface.co/stefanocarrera/kic_M_Qwen3-4B_java_t1.0_g10_run0
+- Modelo base (cuantizado): https://huggingface.co/unsloth/Qwen3-4B-Base-unsloth-bnb-4bit
+- Unsloth (repositorio): https://github.com/unslothai/unsloth

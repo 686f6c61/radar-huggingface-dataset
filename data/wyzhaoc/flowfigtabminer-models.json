@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Bing",
-      "url": "https://www.bing.com/RelatedSearch",
-      "snippet": ""
-    },
-    {
-      "title": "Bing",
-      "url": "https://www.bing.com/version",
-      "snippet": "Bing ... Versions"
-    },
-    {
-      "title": "Search - Microsoft Bing",
-      "url": "https://www2.bing.com/",
-      "snippet": "Search with Microsoft Bing and use the power of AI to find information, explore webpages, images, videos, maps, and more. A smart …"
-    },
-    {
-      "title": "Bing",
-      "url": "https://www.bing.com/version.aspx",
-      "snippet": "73528365bingux_20260917_735386732026.09.17.7352836562639d8829e9340f3b54b424ed635da9f0a6ef5f"
-    },
-    {
-      "title": "How to See All Bing Related Searches – Almaroof Inc",
-      "url": "https://almaroof.com/how-to-see-all-bing-related-searches-172/",
-      "snippet": "Jun 23, 2025 · Click on any related search term to perform a new Bing search based on that query. These suggestions appear at the …"
-    }
-  ]
+  "sources": []
 }

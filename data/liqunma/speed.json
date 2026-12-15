@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FBI-LLM: Scaling Up Fully Binarized LLMs from Scratch via ... - arXiv",
-      "url": "https://arxiv.org/pdf/2407.07093",
-      "snippet": "09.07.2024 ... Model: https://huggingface.co/LiqunMa/. ... To accelerate the model's convergence speed, we initialize α and β before training as following:."
-    }
-  ]
+  "sources": []
 }

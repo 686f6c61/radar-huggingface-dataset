@@ -1,98 +1,85 @@
 # ajgazin/Qwen4-35B-A3B-Unbound-Q8_0-Basalt
 
 ## Resumen
+Qwen4-35B-A3B-Unbound-Q8_0-Basalt es una conversión no oficial del modelo Qwen4-35B-A3B-Unbound (v1.2) de nokeep, empaquetada en un único archivo `.basalt` para el motor de inferencia Basalt. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parámetros totales y 3.000 millones activos, derivado de Qwen4-35B-A3B, con capacidades de visión (pipeline image-text-to-text) y un drafter DFlash 2 integrado para decodificación especulativa.
 
-Qwen4-35B-A3B-Unbound-Q8_0-Basalt es un empaquetado en formato `.basalt` del modelo Qwen4-35B-A3B-Unbound v1.2 desarrollado por nokeep, una variante "uncensored" del Qwen4-35B-A3B de Qwen que elimina la capa de seguridad del modelo original. Este paquete concreto lo publica el usuario ajgazin como conversión no oficial, orientada al motor de inferencia Basalt sobre GPUs NVIDIA Blackwell.
+La diferencia clave de este pack frente a las versiones oficiales de nokeep es que mantiene los expertos enrutados en cuantización Q8_0 (8 bits) en lugar de NVFP4 (4 bits), lo que produce salidas más cercanas al modelo en precisión completa a costa de un tamaño de 57,48 GiB. Está pensado para GPUs NVIDIA Blackwell (sm_120), como la RTX 5090, donde aproximadamente el 75 % de los expertos caben en la VRAM y el resto se ejecuta desde RAM del sistema.
 
-El modelo es un transformer de tipo MoE (mixture of experts) con 35 mil millones de parámetros totales y 3 mil millones activos por token, lo que explica el sufijo A3B. Incluye capacidades multimodales (image-text-to-text) mediante una torre de visión en BF16, y en este empaquetado se incorpora el drafter DFlash 2 para decodificación especulativa, además de una tabla n-gram de 20,3 GiB asociada a mecanismos de engram.
-
-La relevancia de esta ficha es doble: por un lado documenta un caso de cuantización Q8_0 de un MoE grande con soporte de visión y decodificación especulativa en una sola GPU de consumo (RTX 5090, 32 GB); por otro, advierte de que el modelo base ha sido deliberadamente descensurado, lo que tiene implicaciones directas para su uso en producción.
+Es relevante ahora porque muestra el ecosistema emergente de motores de inferencia especializados (Basalt) con formatos propios de empaquetado, decodificación especulativa integrada y soporte de tablas n-gram (engram) de gran tamaño (20,3 GiB) para mejorar la calidad de generación, todo dentro de una licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con torre de visión; hyper-connections; tabla n-gram (engram); drafter DFlash 2 |
-| Parametros totales | 35B (según nomenclatura del modelo base) |
-| Parametros activos | 3B (MoE, según nomenclatura A3B) |
-| Longitud de contexto | 81.920 tokens configurados en el ejemplo de ejecución (`--max-context 81920`) |
-| Tipos de cuantizacion | Q8_0 en expertos enrutados, proyecciones densas y tabla n-gram; BF16 en torre de visión y proyecciones de hyper-connection (con copias de 8 bits); Q8_0 en proyecciones del drafter |
-| Idiomas soportados | Inglés (`en`) declarado en la model card |
+| Arquitectura | Transformer MoE (Mixture of Experts) con hyper-connections y torre de visión |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | 81.920 tokens (configurado con `--max-context 81920`; probado con prompt de 68k tokens) |
+| Tipos de cuantizacion | Q8_0 (expertos enrutados, proyecciones densas, tabla n-gram), BF16 (torre de visión, hyper-connections), Q8_0 redondeado desde BF16 (drafter DFlash 2) |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (61.719.010.853 bytes, 57,48 GiB); origen GGUF Q8_0 + mmproj BF16 |
-| Tamano del repo | 61,7 GB |
-| Hardware requerido | NVIDIA Blackwell (`sm_120`), Basalt 0.7.2 o superior |
-| Checksum | sha256 `690fa9e787bb9bd50e425760dbb93b620c4f780c91f93c7832e82cebaea7444f` |
+| Formato de pesos | `.basalt` (archivo único, 61.719.010.853 bytes / 57,48 GiB) |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen4-35B-A3B, un transformer MoE con 35B parámetros totales y 3B activos por token. La variante Unbound (v1.2) de nokeep elimina la capa de seguridad del modelo original, de modo que sigue instrucciones dañinas que Qwen4-35B-A3B rechaza. El pack Basalt incluye además una torre de visión (mmproj-BF16) para entrada image-text-to-text, hyper-connections (303 proyecciones en BF16 con copias de 8 bits para la tarjeta), una tabla n-gram (engram) de 20,3 GiB en Q8_0, y un drafter DFlash 2 en Q8_0 para decodificación especulativa.
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE): 35B parámetros totales con 3B activos por token. La model card del empaquetado no detalla la composición del dataset de entrenamiento ni el número de tokens utilizados, ni confirma si hubo fases de RLHF o DPO. Lo que sí documenta es la estructura del pack: secciones separadas para texto (expertos, denso, tabla n-gram), hyper-connections, visión, drafter DFlash 2, tokenizer y plantilla de chat.
-
-La innovación técnica más destacable de este empaquetado es la integración de tres mecanismos: (1) una tabla n-gram (engram) de 20,3 GiB en Q8_0 que se lee bajo demanda desde disco o se carga entera en RAM con `--ple-io ram`; (2) hyper-connections con 303 proyecciones ensanchadas de Q8_0 a BF16 mediante `--compat-bf16`; y (3) decodificación especulativa con el drafter DFlash 2, incluido en el pack. La verificación `convert.py --verify` reporta 1.022 tensores sin diferencias respecto al GGUF de origen. No se incluye la capa MTP del GGUF original, por lo que `--drafter mtp` no está disponible.
+La conversión se realizó con Basalt v0.7.2 a partir del GGUF Q8_0 oficial de nokeep sin recuantizar los pesos de texto; la verificación con `convert.py --verify` reportó 1.022 tensores y 0 diferencias. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en inglés.
-- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`), con torre de visión en BF16.
-- Decodificación especulativa mediante drafter DFlash 2 integrado.
-- Contexto largo: verificado con un prompt de 68k tokens en una RTX 5090.
-- Modo "uncensored": el modelo sigue instrucciones dañinas que el Qwen4-35B-A3B original rechaza, sin capa de seguridad añadida.
-- Soporte de tool calling: no probado según la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas; solo se declara inglés.
-- Capacidades de audio: no disponibles.
+- Generación de texto en inglés con razonamiento y conocimiento general (modelo base Qwen4-35B-A3B).
+- Entrada multimodal image-text-to-text mediante torre de visión BF16.
+- Decodificación especulativa con drafter DFlash 2 integrado (sin capa MTP; `--drafter mtp` no está disponible).
+- Tabla n-gram (engram) de 20,3 GiB para mejorar la generación.
+- Modo "uncensored": sigue instrucciones dañinas que el modelo original rechaza, sin capa de seguridad añadida.
+- No se ha probado tool calling / function calling según la model card.
+- No se ha probado el uso con más de una GPU ni con GPUs distintas de la RTX 5090.
 
 ## Casos de uso
-
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un MoE descensurado frente a su versión original, útil para analizar qué instrucciones acepta y cómo varía la distribución de respuestas.
-- Evaluación de motores de inferencia: sirve como banco de pruebas para Basalt 0.7.2+ en Blackwell, midiendo el rendimiento de la decodificación especulativa con DFlash 2 y la gestión de expertos entre VRAM y RAM.
-- Procesamiento de documentos con imagen y texto: la torre de visión permite extraer información de capturas, diagramas o páginas escaneadas combinadas con instrucciones textuales, dentro de un contexto de hasta 80k tokens.
-- Análisis de corpus largos en inglés: con 81.920 tokens de contexto configurados y verificación a 68k, es adecuado para resumir o extraer información de documentos extensos en una sola pasada.
-- Desarrollo de prototipos de asistentes sin restricciones editoriales: en entornos controlados de investigación creativa o generación de contenido donde se requiere que el modelo no rechace peticiones por defecto.
-- Despliegue en una sola GPU de consumo: con aproximadamente el 75 % de los expertos en la RTX 5090 y el resto en CPU desde RAM paginada, permite ejecutar un MoE de 35B en hardware de escritorio.
-- Experimentación con cuantización Q8_0: útil para comparar la fidelidad de Q8_0 frente a BF16 en un MoE con visión, dado que el pack conserva los bytes del GGUF sin recuantizar.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un modelo sin capa de seguridad, útil para evaluar riesgos y diseñar filtros de moderación propios.
+- Generación de texto multimodal en local: con la torre de visión integrada se pueden procesar imágenes y texto en una sola pasada en una estación de trabajo con RTX 5090.
+- Evaluación de motores de inferencia: sirve como banco de pruebas para comparar el rendimiento de Basalt frente a otros motores (vLLM, llama.cpp) en formato `.basalt` con decodificación especulativa.
+- Experimentación con cuantización Q8_0 vs NVFP4: permite medir la diferencia de calidad y velocidad entre expertos en 8 bits y 4 bits en el mismo hardware.
+- Procesamiento de prompts largos: con contexto de hasta 81.920 tokens (probado con 68k) es adecuado para tareas de análisis de documentos extensos en inglés.
+- Desarrollo de pipelines de decodificación especulativa: el drafter DFlash 2 incluido permite estudiar y ajustar estrategias de speculative decoding en GPUs Blackwell.
+- Prototipado de asistentes sin restricciones para entornos controlados: siempre con una capa de moderación propia, dado el aviso de seguridad de nokeep.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el pack ocupa 57,48 GiB en disco; en una RTX 5090 (32 GB) caben aproximadamente el 75 % de los expertos, y el resto se ejecuta en CPU desde RAM paginada.
-- GPU recomendadas: NVIDIA Blackwell con `sm_120`; probado únicamente en RTX 5090. No se ha probado en otras GPUs ni en configuraciones multi-GPU.
-- RAM: 64 GB comprobados en Windows 11; con `--ple-io ram` la tabla n-gram de 20,3 GiB se carga entera en RAM y deja poco margen en una máquina de 64 GB.
-- Cabe en GPU de consumo: sí, en RTX 5090 con descarga parcial de expertos a CPU; no se documenta su funcionamiento en GPUs de menor VRAM.
-- Opciones de despliegue: exclusivamente el motor Basalt 0.7.2 o superior (`basalt serve`). No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI con este formato.
-- Latencia y throughput: no disponibles. Se advierte de que la salida greedy no se repite exactamente entre peticiones cuando algunos expertos se ejecutan en CPU, porque el motor mueve expertos entre tarjeta y RAM y los kernels de CPU redondean de forma distinta.
+- VRAM estimada: el archivo completo ocupa 57,48 GiB; en una RTX 5090 (32 GB) caben aproximadamente el 75 % de los expertos y el resto se ejecuta desde RAM del sistema mediante page-locked memory.
+- GPU recomendadas: NVIDIA Blackwell (sm_120), probado en RTX 5090 con 64 GB de RAM bajo Windows 11. No probado en otras GPUs.
+- No cabe completo en GPU de consumo; requiere al menos 32 GB de VRAM más RAM del sistema suficiente (se menciona una máquina de 64 GB de RAM).
+- Opciones de despliegue: motor Basalt 0.7.2 o posterior (`basalt serve --model ... --max-context 81920 --kv int8 --vision dynamic`). No es compatible con vLLM, llama.cpp ni Ollama en este formato.
+- Latencia y throughput: no disponibles; la model card indica que decodifica más lentamente que los packs NVFP4 porque parte de los expertos corren en CPU.
+- Nota: la salida greedy no se repite exactamente entre peticiones cuando algunos expertos se ejecutan en CPU, porque el motor mueve expertos entre tarjeta y RAM y los kernels de CPU redondean de forma distinta.
+- La tabla n-gram (20,3 GiB) se gestiona con `--ple-io`: por defecto lee filas del archivo; `--ple-io ram` la carga entera en RAM (más rápido pero deja poca RAM libre en una máquina de 64 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato / motor | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-Q8_0-Basalt (este) | 35B totales / 3B activos | 81.920 configurado | Sí | Apache 2.0 | `.basalt`, Basalt 0.7.2+, Blackwell | Descensurado, drafter DFlash 2, Q8_0 |
-| nokeepai/Qwen4-35B-A3B-Unbound (base) | 35B totales / 3B activos | no disponible | Sí | Apache 2.0 | GGUF / safetensors (no disponible) | Mismo modelo sin empaquetar; incluye capa MTP |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | Sí | Apache 2.0 | no disponible | Con capa de seguridad; rechaza instrucciones dañinas |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | Apache 2.0 | no disponible | Origen del drafter DFlash 2 incluido en este pack |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-Q8_0-Basalt (este) | 35B totales / 3B activos | 81.920 | `.basalt` (Q8_0) | Apache 2.0 | Expertos en 8 bits, drafter DFlash 2, visión |
+| nokeepai/Qwen4-35B-A3B-Unbound (packs Basalt oficiales) | 35B / 3B | no disponible | `.basalt` (NVFP4) | Apache 2.0 | Expertos en 4 bits NVFP4; más rápido y pequeño, salida algo menos fiel |
+| nokeepai/Qwen4-35B-A3B-Unbound-PLE-Q8_0 | 35B / 3B | no disponible | `.basalt` | Apache 2.0 | Solo la tabla n-gram en 8 bits; expertos en NVFP4 |
+| ajgazin/Qwen4-35B-A3B-Unbound-v1.4-Q8_0-Basalt | 35B / 3B | no disponible | `.basalt` (Q8_0) | Apache 2.0 | Versión v1.4 del mismo pack en repo separado |
 
 ## Limitaciones y advertencias
-
-- Modelo descensurado: sigue instrucciones dañinas que el Qwen4-35B-A3B original rechaza y no incorpora capa de seguridad. No debe exponerse directamente a usuarios finales sin moderación propia.
-- Solo inglés declarado; no hay evidencia de capacidades multilingües.
-- Tool calling no probado; no se garantiza su funcionamiento en este empaquetado.
-- No probado en más de una GPU ni en GPUs distintas de la RTX 5090.
-- Sin drafter MTP: el conversor de GGUF de Basalt omite la capa next-n, por lo que `--drafter mtp` no está disponible.
-- Determinismo limitado: cuando parte de los expertos se ejecuta en CPU, la salida greedy no se repite exactamente entre peticiones.
-- Requiere hardware Blackwell (`sm_120`) y Basalt 0.7.2+; no es portable a otros motores sin reconversión.
-- El archivo debe pasarse por ruta real, no por symlink, porque la caché de Hugging Face almacena los ficheros como enlaces simbólicos.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de los modelos generativos.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de capa de seguridad traslada al integrador toda la responsabilidad legal y ética sobre el contenido generado.
-- Conversión no oficial, no afiliada a nokeep ni a Qwen; los cambios respecto al original se limitan a los descritos en las secciones de precisión y notas.
+- Modelo "uncensored": sigue instrucciones dañinas que el modelo original rechaza y no tiene capa de seguridad. No exponerlo directamente a usuarios finales sin moderación propia.
+- Solo soporta inglés según la model card.
+- Requiere GPU NVIDIA Blackwell (sm_120) y el motor Basalt 0.7.2 o posterior; no es portable a otros motores en este formato.
+- El archivo debe pasarse por su ruta real, no mediante un symlink (la caché de Hugging Face almacena los archivos como symlinks).
+- No se ha probado tool calling, ni más de una GPU, ni GPUs distintas de la RTX 5090.
+- Sin capa MTP: `--drafter mtp` no está disponible; solo DFlash 2.
+- La salida greedy no es determinista cuando parte de los expertos corren en CPU.
+- Conversión no oficial, no afiliada a nokeep ni a Qwen.
+- Tamaño de 57,48 GiB: no cabe completo en GPUs de consumo; parte de los expertos se ejecuta desde RAM del sistema, con la consiguiente penalización de velocidad.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/ajgazin/Qwen4-35B-A3B-Unbound-Q8_0-Basalt
+- Hugging Face: https://huggingface.co/ajgazin/Qwen4-35B-A3B-Unbound-Q8_0-Basalt
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- GGUF de origen: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- GGUF oficial: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
 - Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repo v1.4: https://huggingface.co/ajgazin/Qwen4-35B-A3B-Unbound-v1.4-Q8_0-Basalt
+- nokeep: https://nokeep.ai

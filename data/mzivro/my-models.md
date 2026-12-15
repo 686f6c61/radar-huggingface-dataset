@@ -2,65 +2,74 @@
 
 ## Resumen
 
-El repositorio `mzivro/my-models` está publicado en Hugging Face bajo licencia MIT, pero no contiene información técnica disponible sobre el modelo. Según los metadatos del repositorio, no se han registrado descargas, likes, ni se especifica pipeline, arquitectura, tamaño o idiomas soportados. El tamaño del repositorio es de 0.0 GB, lo que sugiere que no contiene pesos ni archivos de modelo.
+`mzivro/my-models` es un repositorio de modelos publicado en Hugging Face por el usuario `mzivro`, distribuido bajo licencia MIT y alojado en la region `us`. El repositorio ocupa aproximadamente 0,2 GB y su model card se limita a la declaracion de licencia (`license: mit`), sin descripcion tecnica, arquitectura, datos de entrenamiento ni capacidades declaradas.
 
-Dada la ausencia de una model card con contenido sustancial y de resultados de búsqueda relevantes, no es posible identificar qué modelo se aloja en este repositorio ni determinar sus capacidades. Esta ficha documenta la falta de información pública, por lo que cualquier uso del repositorio en producción sería arriesgado sin verificar previamente su contenido.
+No se dispone de informacion sobre el pipeline de inferencia, los idiomas soportados, el numero de parametros ni la longitud de contexto. El repositorio no registra descargas ni likes en el momento de la consulta, lo que sugiere un proyecto personal o experimental sin adopcion publica documentada.
 
-## Especificaciones técnicas
+Dado que la model card no aporta especificaciones, esta ficha refleja unicamente los metadatos disponibles del repositorio y marca como "no disponible" cualquier dato tecnico no confirmado. Se recomienda precaucion antes de integrar este repositorio en entornos de produccion.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (tamano del repo: 0,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo, los datos de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO. La model card no contiene descripciones técnicas ni referencias a papers o documentación adicional.
+No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo de otro tipo.
+
+Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato objetivo es el tamano del repositorio (0,2 GB), que podria corresponder a pesos cuantizados o a un modelo de pequeno tamano, pero no permite inferir la arquitectura ni el numero de parametros con fiabilidad.
 
 ## Capacidades
 
-- No se han documentado capacidades específicas del modelo.
-- No hay información sobre generación de texto, razonamiento, código, matemáticas o visión.
-- No se indica soporte de tool calling, function calling, agentes o multi-step reasoning.
-- No se especifican capacidades multilingües ni modos especiales como thinking mode, visión o audio.
+- No se han documentado capacidades de generacion de texto, razonamiento, codigo, matematicas o vision.
+- No consta soporte de tool calling ni function calling.
+- No consta soporte para agentes ni razonamiento multi-paso.
+- No se especifican capacidades multilingues.
+- No se mencionan capacidades especiales como modo de razonamiento, vision o audio.
 
 ## Casos de uso
 
-- No se pueden recomendar casos de uso concretos debido a la falta de especificaciones y capacidades documentadas.
-- El repositorio no contiene información que permita evaluar su idoneidad para aplicaciones reales.
-- Cualquier intento de integración en sistemas productivos requeriría una inspección manual del contenido del repositorio y una validación previa del modelo.
+- Evaluacion exploratoria de repositorios personales: el modelo puede inspeccionarse para comprobar que artefactos contiene el repositorio (0,2 GB) antes de decidir si es reutilizable en un proyecto.
+- Prototipado interno con licencia permisiva: al estar bajo MIT, puede emplearse en experimentos internos sin restricciones de licencia, siempre que se valide su comportamiento.
+- Archivado y trazabilidad de experimentos: el repositorio puede servir como referencia de versionado de pesos o configuraciones de un autor concreto.
+- Pruebas de carga de pesos en pipelines de inferencia: util para verificar que frameworks como transformers o llama.cpp pueden cargar los artefactos, aunque el formato de pesos no esta confirmado.
+- Docencia y aprendizaje: como ejemplo de repositorio minimo en Hugging Face para explicar metadatos, licencias y estructura de model cards.
+- Integracion condicionada a auditoria previa: cualquier uso en produccion requeriria primero identificar arquitectura, formato y calidad mediante pruebas propias, dado que no hay benchmarks ni documentacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,2 GB) sugiere que los pesos podrian caber en GPU de consumo, pero no se confirma el formato ni la precision.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
+- Compatibilidad con GPU de consumo: no confirmada; no se puede afirmar que quepa en RTX 4090, RTX 3090 u otras sin conocer el formato de pesos.
+- Opciones de despliegue: no disponible; no consta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos al no existir información sobre la arquitectura, el tamaño o el rendimiento del modelo. Por tanto, no es posible establecer comparaciones con alternativas de la misma categoría.
+No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio presenta 0 descargas, 0 likes y un tamaño de 0.0 GB, lo que indica que probablemente no contiene un modelo utilizable.
-- La model card no incluye documentación técnica, ejemplos de uso ni instrucciones de carga.
-- La licencia MIT es permisiva, pero al no conocerse el contenido del repositorio, no se puede garantizar la seguridad ni la calidad del código o de los pesos.
-- No se recomienda su uso en producción sin una auditoría completa del repositorio.
-- Riesgo de alucinación, sesgos o limitaciones de contexto: no evaluables al no existir información.
+- Ausencia total de documentacion tecnica: la model card solo declara la licencia MIT, sin arquitectura, datos de entrenamiento ni evaluaciones.
+- Riesgo de alucinacion: no evaluable, ya que no se documentan capacidades ni comportamiento.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto o idioma: no disponibles.
+- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion y aviso de licencia; no obstante, la ausencia de documentacion sobre el origen de los datos de entrenamiento impide verificar su procedencia.
+- Caveat para produccion: sin benchmarks, sin formato de pesos confirmado y sin pipeline declarado, el repositorio no ofrece garantias para uso en produccion; se recomienda auditoria previa.
+- Repositorio sin adopcion publica (0 descargas, 0 likes) en el momento de la consulta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mzivro/my-models
-- No se han encontrado otros enlaces relevantes (papers, blogs, repos o demos) en la búsqueda web.
+- Repositorio en Hugging Face: https://huggingface.co/mzivro/my-models

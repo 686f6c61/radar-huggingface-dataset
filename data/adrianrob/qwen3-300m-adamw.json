@@ -5,7 +5,7 @@
   "author": "adrianrob",
   "url": "https://huggingface.co/adrianrob/qwen3-300m-adamw",
   "created_at": "2026-12-08T08:23:57.000Z",
-  "updated_at": "2026-12-08T08:24:35.000Z",
+  "updated_at": "2026-12-14T12:14:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 321059712,
   "parameters_human": "321.1M",

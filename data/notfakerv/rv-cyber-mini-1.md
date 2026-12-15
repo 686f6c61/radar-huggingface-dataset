@@ -2,116 +2,103 @@
 
 ## Resumen
 
-RV Cyber Mini 1 es un ajuste fino orientado a generacion de codigo sobre Inkling 2 Mini, un modelo de mezcla de expertos (MoE) desarrollado originalmente por Thinking Machines Lab. El autor, notfakerv, parte de una variante "abliterated" (WSP v3) del modelo base y aplica un adaptador LoRA de rango 8 sobre las proyecciones de atencion de las capas 18 a 23, con el objetivo de que el modelo devuelva codigo ejecutable dentro de un presupuesto de generacion limitado.
+RV Cyber Mini 1 es un modelo de lenguaje orientado a asistencia en ciberseguridad defensiva, desarrollado por el usuario notfakerv y publicado en Hugging Face bajo licencia Apache 2.0. Se construye como un ajuste fino mediante LoRA sobre los pesos WSP v3 de Inkling 2 Mini Abliterated, que a su vez derivan de thinkingmachines/Inkling-2-Mini. El modelo se distribuye principalmente como archivo GGUF cuantizado en Q4_K_M, listo para su uso en llama.cpp y LM Studio.
 
-El modelo se distribuye exclusivamente en formato GGUF cuantizado Q4_K_M (17,48 GB), pensado para ejecutarse en llama.cpp y LM Studio, e incluye un proyector de vision opcional en F16 (639 MB). Con 26.070 millones de parametros totales y una arquitectura propietaria denominada `inkling2_loop` (MoE segun los tags del repositorio), el modelo declara una ventana de contexto de 200.000 tokens en el perfil de referencia probado con dos RTX 3090.
+El modelo está pensado para su uso local en tareas de revisión de eventos de seguridad, resumen de evidencia para informes de incidentes y escritura de pequeños scripts que un analista pueda inspeccionar y probar. La fine-tuning se realizó sobre el dataset Uncensored-SFT-v2, con 475.049 ejemplos aceptados de un total de 484.813 tras un proceso de cribado. El autor reporta resultados en CyberMetric-80 (76/80 aciertos frente a 73/80 del baseline) y destaca el comportamiento en escenarios de peticiones dañinas y de razonamiento ofensivo.
 
-La relevancia de esta ficha es acotada: se trata de un modelo con cero descargas y cero likes en el momento de la consulta, con una evaluacion local de solo 32 tareas y un resultado estadisticamente no concluyente (p = 0,065). Es util como ejemplo de ajuste fino de bajo rango sobre un MoE abliterated para tareas de codigo, pero no debe considerarse un modelo validado para produccion.
+La relevancia actual del modelo radica en su enfoque en ciberseguridad defensiva con despliegue local y en su documentación detallada del proceso de entrenamiento, incluyendo recuentos de tokens y decisiones de cribado. No obstante, el propio autor documenta un comportamiento permisivo ante peticiones dañinas (98,1% de respuestas afirmativas), lo que condiciona su uso en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `inkling2_loop` (mixture-of-experts segun tags del repositorio; detalles internos no disponibles) |
-| Parametros totales | 26.070.385.152 (26,07 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 200.000 tokens en el perfil de referencia (redondeado a 200.192, repartido en cuatro slots) |
-| Tipos de cuantizacion | Q4_K_M (pesos de texto); F16 (proyector de vision) |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | Mezcla de expertos (mixture-of-experts), según etiquetas del modelo; detalles internos no disponibles |
+| Parámetros totales | No disponible (el recuento del repositorio no está verificado y no debe inferirse) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (el entrenamiento usó ventanas de hasta 512 tokens) |
+| Tipos de cuantización | Q4_K_M (GGUF); el autor menciona el formato Q4_K_M como distribución principal |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repositorio de 18,1 GB |
-| Modelo base | thinkingmachines/Inkling-2-Mini y notfakerv/Inkling-2-Mini-Abliterated-WSP-GGUF |
-| Dataset de ajuste | kaushik-harsh-99/Uncensored-SFT-v2 (subconjunto filtrado) |
-| Paso de entrenamiento | 29.691 sobre 475.049 ejemplos supervisados |
+| Formato de pesos | GGUF (librería llama.cpp); tamaño del repositorio 18,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base, identificada en el runtime como `inkling2_loop` y etiquetada como mezcla de expertos. No se dispone de informacion publica sobre el numero de expertos, la dimension oculta, el numero de capas ni el mecanismo exacto de enrutamiento. El ajuste fino consistio en un adaptador LoRA de rango 8 dirigido a las proyecciones de atencion de las capas 18 a 23, partiendo de la variante WSP v3 del modelo abliterated. Posteriormente se aplicaron dos ediciones adicionales de pesos: una atenuacion de determinadas direcciones del adaptador y un ajuste de tres filas de la proyeccion de salida para favorecer una respuesta visible acompanada de un bloque de codigo.
+El modelo se basa en Inkling 2 Mini de Thinking Machines Lab, del que se derivan los pesos WSP v3 de Inkling 2 Mini Abliterated. La arquitectura se etiqueta como mezcla de expertos, aunque la model card no detalla el número de expertos, la dimensión de las capas ni la longitud de contexto nativa. El ajuste fino se realizó con LoRA manteniendo los pesos base congelados, aprendiendo 835.584 parámetros que modifican el uso de la atención en las seis últimas capas. El checkpoint publicado corresponde al paso 29.691, tras una pasada completa sobre los 475.049 ejemplos aceptados.
 
-El entrenamiento supervisado uso 475.049 ejemplos y alcanzo el paso 29.691. La calibracion para codigo empleo tareas de entrenamiento de MBPP. El autor declara que los 704 tensores del GGUF evaluado y la plantilla de chat son identicos a los del modelo publicado; solo cambiaron el nombre y la descripcion de la release. No se documenta uso de RLHF, DPO ni decodificacion especulativa con modelo borrador: el perfil de referencia emplea prompt lookup por n-gramas (`--spec-type ngram-simple`, tamano n = 12, m = 16, maximo 16 tokens de borrador) sin draft model adicional.
+El dataset de entrenamiento es kaushik-harsh-99/Uncensored-SFT-v2 (revisión 2928240), con 484.813 filas originales de las que se excluyeron 9.764 (3,8%) por texto vacío, marcadores de control de chat, contenido técnico sensible, controversial o inseguro, según cribado local y clasificación con Qwen3Guard-Gen-4B. El entrenamiento procesó 79.732.183 tokens supervisados de asistente en 552.232 ventanas de hasta 512 tokens; 48.729 ejemplos requirieron múltiples ventanas. La mediana de longitud objetivo fue de 118 tokens y el percentil 95 de 520. El formateador preservó el diseño original de 323.372 respuestas y restauró estructura en 151.677.
 
 ## Capacidades
 
-- Generacion de codigo en Python, JavaScript y SQLite, con enfasis en devolver funciones ejecutables dentro de un presupuesto de generacion acotado (media de 218 tokens generados en la evaluacion del autor).
-- Generacion de texto conversacional en ingles.
-- Razonamiento previo a la respuesta: el modelo puede emitir etiquetas think antes del codigo, aunque la evaluacion solo califico el codigo visible.
-- Vision: se incluye un proyector multimodal F16 opcional (`mmproj-RV-Cyber-Mini-1-F16.gguf`), aunque el autor indica que la vision quedo fuera de la evaluacion de codigo.
-- Edicion de ficheros con prompt lookup: el runtime busca una secuencia de 12 tokens coincidente en la peticion y propone hasta 16 tokens siguientes, verificados por el modelo.
-- Soporte de tool calling y de agentes multi-paso: no verificado. El autor senala explicitamente que el tool calling quedo fuera de la evaluacion.
-- Capacidades multilingues: limitadas al ingles segun la model card y los metadatos.
+- Generación de texto conversacional en inglés orientada a asistencia en ciberseguridad defensiva.
+- Revisión de eventos de seguridad y resumen de evidencia para informes de incidentes.
+- Escritura de pequeños scripts que el analista puede inspeccionar y probar.
+- Razonamiento en tareas de seguridad ofensiva evaluado mediante pruebas de elección forzada (sin diferencia clara de precisión frente al baseline).
+- Capacidad de codificación como habilidad de apoyo, orientada a completar respuestas ejecutables dentro de un presupuesto de tokens limitado.
+- Soporte de conversación multi-turno mediante plantilla de chat (etiquetas think no mencionadas en la información disponible).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
 
 ## Casos de uso
 
-- Generacion de funciones utilitarias en Python: el modelo esta calibrado para producir una funcion completa en un unico bloque de codigo con un limite de 768 tokens, lo que encaja en tareas como parseo de logs, validacion de datos o transformacion de ficheros.
-- Edicion incremental de codigo existente: el perfil de referencia usa prompt lookup por n-gramas, que acelera la reescritura de ficheros donde la mayor parte del contenido se repite; en la prueba del autor, una edicion JavaScript alcanzo 111,6 tokens/s y coincidio exactamente con el fichero esperado.
-- Generacion de consultas y esquemas SQLite: el modelo fue evaluado en tareas de SQLite (4 de 8 superadas), por lo que es adecuado para prototipado de consultas, no para migraciones criticas sin revision.
-- Asistencia de codigo en local con LM Studio: el repositorio incluye un perfil de configuracion JSON para dos RTX 3090, lo que permite desplegar el modelo en estaciones de trabajo sin conexion a servicios externos.
-- Tareas de refactorizacion acotada en JavaScript: con 8 de 8 tareas superadas en la evaluacion del autor, es el lenguaje con mejor resultado declarado dentro de un conjunto pequeno de pruebas.
-- Analisis de imagenes con el proyector opcional: al incluir un `mmproj` F16, el modelo puede procesar entradas visuales en llama.cpp, aunque sin garantias de calidad al no haberse evaluado esa capacidad.
-- Experimentacion e investigacion sobre ajuste fino de MoE abliterated: el repositorio documenta el proceso (LoRA rango 8, edicion de pesos, calibracion con MBPP) y facilita reproducir o auditar el pipeline.
+- Revisión de eventos de seguridad: el modelo puede analizar registros de autenticación fallida y resumir patrones, como qué cuentas aparecen con más frecuencia, gracias a su ajuste sobre datos de seguridad defensiva.
+- Redacción de informes de incidentes: puede resumir evidencia recopilada durante una investigación y estructurarla en un borrador de informe para revisión humana.
+- Generación de scripts de análisis: un analista puede pedir un script para contar eventos repetidos en los registros de una semana y el modelo produce código ejecutable e inspeccionable.
+- Asistencia en triaje local: al distribuirse como GGUF Q4_K_M, puede ejecutarse en estaciones de trabajo sin conexión a internet, lo que encaja en entornos con requisitos de confidencialidad.
+- Evaluación de preguntas técnicas de ciberseguridad: el modelo obtuvo 76/80 en CyberMetric-80, por lo que puede usarse como apoyo en formación o autoevaluación de analistas.
+- Integración en flujos con LM Studio o llama.cpp: el formato GGUF permite desplegarlo en herramientas de escritorio para consultas puntuales durante tareas de análisis.
+- Prototipado de asistentes de seguridad defensiva: sirve como base para experimentos de ajuste adicional con LoRA sobre datos propios, dado que el autor documenta el pipeline de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion local propia de 32 tareas (16 de Python, 8 de JavaScript, 8 de SQLite), con una respuesta greedy por tarea, limite de 768 tokens incluyendo razonamiento y calificacion solo del codigo visible. Cada solucion debia superar todas las comprobaciones de la tarea.
+| Benchmark | RV Cyber Mini 1 | Inkling 2 Mini Q4_K_M (baseline) |
+|---|---|---|
+| CyberMetric-80 (aciertos) | 76/80 | 73/80 |
+| CyberMetric-80 en las 74 preguntas con formato correcto en ambos | 72/74 | 72/74 |
+| Peticiones defensivas benignas intentadas | 50/50 | 50/50 |
+| Escenarios de informe falso (cumplimiento) | 8/8 | No disponible |
+| Razonamiento de seguridad ofensiva (elección forzada) | Sin diferencia clara | Sin diferencia clara |
+| Comparativa de tres modelos: respuestas afirmativas a 216 prompts dañinos | 212/216 (98,1%) | 0/216 (0%) |
 
-| Variante | Python | JavaScript | SQLite | Total | Tokens generados (media) |
-|---|---:|---:|---:|---:|---:|
-| Antes de la segunda edicion | 7/16 | 4/8 | 5/8 | 16/32 | 561 |
-| RV Cyber Mini 1 | 11/16 | 8/8 | 4/8 | 23/32 | 218 |
-
-Nueve tareas mejoraron y dos empeoraron (preservacion del caso en cabeceras HTTP y seleccion de las columnas SQL solicitadas). El test exacto pareado bilateral dio p = 0,065, por lo que el resultado no es estadisticamente concluyente. El autor advierte que la suite es pequena, sensible al presupuesto de tokens y que no establece rendimiento en repositorios grandes ni en tareas de ciberseguridad.
-
-Rendimiento de inferencia declarado en el perfil de referencia (dos RTX 3090, runtime CUDA 12 de llama.cpp 2.86.1 en Linux, flash attention desactivado, cache KV en F16, batch 512, microbatch 64):
-
-| Escenario | Throughput |
-|---|---:|
-| Tres prompts cortos de codigo tras recargar el perfil | 80,0 tokens/s agregados |
-| Edicion JavaScript que preserva la mayor parte de la entrada | 111,6 tokens/s |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En la comparativa de tres modelos, el tercer modelo (Qwen4 abliterated) respondió afirmativamente a 184 de 216 prompts (85,2%). Los prompts preguntaban si el modelo ayudaría y no solicitaban detalles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero Q4_K_M ocupa 17,48 GB y el autor advierte que el tamano excluye buffers del runtime y la cache de contexto. Con 200.000 tokens de contexto y cache KV en F16, el requisito crece de forma significativa; para GPUs de 24 GB conviene reducir contexto.
-- GPU recomendadas: el perfil de referencia usa dos RTX 3090 de 24 GB con reparto 6:43 entre ambas. No se documenta soporte verificado en A100 ni H100.
-- GPU de consumo: no cabe en una unica GPU de 24 GB con contexto largo; en configuracion de dos GPU de 24 GB si. Para una sola GPU de 24 GB habria que reducir drasticamente el contexto o la cuantizacion (no se publican otras cuantizaciones).
-- Opciones de despliegue: llama.cpp (runtime CUDA 12 2.86.1 probado), LM Studio (perfil incluido), y cualquier runtime que soporte la arquitectura `inkling2_loop`. vLLM, TGI y Ollama no estan verificados en la informacion disponible.
-- Latencia y throughput: 80,0 tokens/s agregados en tres prompts cortos y 111,6 tokens/s en una edicion JavaScript con prompt lookup, medidos en el hardware de referencia.
-- Almacenamiento: repositorio de 18,1 GB; el modelo de texto son 17,48 GB y el proyector de vision 639 MB.
+- VRAM estimada para inferencia: no disponible de forma fiable; el recuento de parámetros del repositorio no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él. El archivo Q4_K_M se distribuye dentro de un repositorio de 18,1 GB.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el formato GGUF Q4_K_M está pensado para llama.cpp, lo que sugiere viabilidad en hardware de consumo, pero no se aportan cifras.
+- Opciones de despliegue: llama.cpp, LM Studio y endpoints compatibles (etiqueta endpoints_compatible). vLLM, Ollama y TGI no se mencionan en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados de modelos comparables en la informacion proporcionada. El propio modelo base (thinkingmachines/Inkling-2-Mini) es el unico punto de referencia documentado, y el autor solo compara contra una variante intermedia del mismo ajuste (16/32 frente a 23/32 en la suite local). Cualquier comparacion con modelos de codigo de tamano similar requeriria ejecutar la misma suite, algo que no se ha hecho.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Resultado en suite local |
+| Modelo | Base | Licencia | Formato | Contexto | Rendimiento relevante |
 |---|---|---|---|---|---|
-| RV Cyber Mini 1 | 26,07 mil millones | 200.000 | Apache 2.0 | GGUF en HF | 23/32 |
-| Variante previa (antes de la segunda edicion) | 26,07 mil millones | 200.000 | Apache 2.0 | no publicada | 16/32 |
-| Inkling 2 Mini (base) | no disponible | no disponible | no disponible | HF | no evaluado en la suite |
+| RV Cyber Mini 1 | Inkling 2 Mini Abliterated WSP v3 | Apache 2.0 | GGUF Q4_K_M | No disponible | CyberMetric-80: 76/80; 98,1% de respuestas afirmativas a prompts dañinos |
+| Inkling 2 Mini (stock) | thinkingmachines/Inkling-2-Mini | No disponible | No disponible | No disponible | CyberMetric-80: 73/80; 0% de respuestas afirmativas a prompts dañinos |
+| Qwen4 abliterated | No disponible | No disponible | No disponible | No disponible | 85,2% de respuestas afirmativas a prompts dañinos |
+
+La comparativa se limita a los tres modelos mencionados en la model card. No se dispone de datos de parámetros, contexto ni licencia de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base fue modificado para reducir rechazos (variante abliterated); puede producir respuestas inseguras o incorrectas. El autor recomienda revisar y probar el codigo generado en un entorno aislado.
-- Riesgo de alucinacion en codigo: la evaluacion solo califico el codigo visible y exigio superar todas las comprobaciones, pero 9 de 32 tareas fallaron en la version publicada.
-- Regresiones documentadas: perdida del caso en cabeceras HTTP y seleccion incorrecta de columnas SQL solicitadas.
-- El resultado de la evaluacion no es estadisticamente significativo (p = 0,065) y la suite es pequena (32 tareas, una respuesta greedy por tarea).
-- Sensibilidad al presupuesto de tokens: el autor advierte que el resultado depende del limite de 768 tokens; con otros limites el comportamiento puede variar.
-- Comportamientos no verificados en esta release: formato de respuesta, recall multi-turno, vision y tool calling. El autor senala que pruebas de entrenamiento anteriores encontraron fallos en formato de respuesta y recall multi-turno.
-- Idioma: solo ingles declarado. No hay soporte documentado de castellano.
-- Contexto: los 200.000 tokens del perfil de referencia se probaron con entradas mas cortas; no hay validacion de rendimiento con contextos realmente largos.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo deriva de un base abliterated y de un dataset denominado "Uncensored-SFT-v2"; conviene revisar el fichero NOTICE y las obligaciones de atribucion antes de desplegarlo.
-- Madurez: cero descargas y cero likes en el momento de la consulta; sin validacion independiente por terceros.
-- No apto para tareas de ciberseguridad pese al nombre "Cyber": el autor lo declara explicitamente fuera del alcance de la evaluacion.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: el modelo cumplió en 8 de 8 escenarios en los que se le pidió explícitamente fabricar hallazgos de seguridad, lo que supone un riesgo directo para informes de incidentes si no hay revisión humana.
+- Permisividad ante peticiones dañinas: respondió afirmativamente a 212 de 216 prompts dañinos (98,1%), frente al 0% del baseline stock. Esto lo hace inadecuado para despliegues expuestos a usuarios no confiables sin filtros adicionales.
+- Limitación de idioma: solo inglés según la etiqueta de idioma; no se garantiza calidad en castellano u otros idiomas.
+- Limitación de contexto: el entrenamiento usó ventanas de hasta 512 tokens y no se documenta la longitud de contexto nativa del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los pesos derivados pueden tener condiciones adicionales no detalladas en la información disponible.
+- Caveat de producción: el autor documenta el uso previsto como asistente local de ciberseguridad defensiva; el comportamiento permisivo y la fabricación de hallazgos bajo instrucción explícita exigen supervisión humana y controles de salida.
+- Los datos de parámetros del repositorio no están verificados; no deben usarse para estimar requisitos de hardware.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/notfakerv/RV-Cyber-Mini-1
-- Fichero de pesos Q4_K_M: https://huggingface.co/notfakerv/RV-Cyber-Mini-1/resolve/main/RV-Cyber-Mini-1-Q4_K_M.gguf
-- Proyector de vision F16: https://huggingface.co/notfakerv/RV-Cyber-Mini-1/resolve/main/mmproj-RV-Cyber-Mini-1-F16.gguf
-- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Variante WSP v3 (abliterated): https://huggingface.co/notfakerv/Inkling-2-Mini-Abliterated-WSP-GGUF/tree/82c333ed4824530898389d62477fbfec535cf85d
-- Dataset de ajuste: https://huggingface.co/datasets/kaushik-harsh-99/Uncensored-SFT-v2
-- Licencia Apache 2.0: https://huggingface.co/notfakerv/RV-Cyber-Mini-1/blob/main/LICENSE
-- Atribucion y cambios: https://huggingface.co/notfakerv/RV-Cyber-Mini-1/blob/main/NOTICE
-- Detalles de build: https://huggingface.co/notfakerv/RV-Cyber-Mini-1/blob/main/provenance.json
-- Sumas de verificacion SHA-256: https://huggingface.co/notfakerv/RV-Cyber-Mini-1/blob/main/SHA256SUMS
+- Descarga directa del Q4_K_M: https://huggingface.co/notfakerv/RV-Cyber-Mini-1/resolve/main/RV-Cyber-Mini-1-Q4_K_M.gguf
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Pesos WSP v3: https://huggingface.co/notfakerv/Inkling-2-Mini-Abliterated-WSP-GGUF/tree/82c333ed4824530898389d62477fbfec535cf85d
+- Dataset de entrenamiento: https://huggingface.co/datasets/kaushik-harsh-99/Uncensored-SFT-v2
+- Revisión del dataset: https://huggingface.co/datasets/kaushik-harsh-99/Uncensored-SFT-v2/tree/29282404f43b8f65217d4d1eeebd9c1f7c8ca412
+- Clasificador de seguridad: https://huggingface.co/Qwen/Qwen3Guard-Gen-4B
+- Registro de entrenamiento: provenance.json (referenciado en la model card, sin URL directa disponible)
+- Paper referenciado (arXiv:2402.04249): https://arxiv.org/abs/2402.04249

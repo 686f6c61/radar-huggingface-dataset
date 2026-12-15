@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "claroche1/sparse-nsnet2-checkpoints · Hugging Face",
-      "url": "https://huggingface.co/claroche1/sparse-nsnet2-checkpoints",
-      "snippet": "sparse-nsnet2 — checkpoints Best-PESQ checkpoints from the sparse-nsnet2 compression sweep: NSNet2 speech enhancement with the FC and GRU layers swappable between dense, Butterfly, and Monarch factorizations."
-    },
-    {
-      "title": "claroche1/sparse-nsnet2-checkpoints at main - Hugging Face",
-      "url": "https://huggingface.co/claroche1/sparse-nsnet2-checkpoints/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - LarocheC/eco8-neaixt",
-      "url": "https://github.com/LarocheC/eco8-neaixt/tree/main",
-      "snippet": "The NSNet2 branch explores whether structured linear transforms can reduce model size and runtime while preserving speech-enhancement quality after quantization."
-    },
-    {
-      "title": "All Models - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/en-US/models",
-      "snippet": "The platform for on-device AI, with optimized open source and licensed models, or bring your own. Validate performance on real Qualcomm devices."
-    },
-    {
-      "title": "[2308.16678] Dynamic nsNet2: Efficient Deep Noise Suppression with ...",
-      "url": "https://arxiv.org/abs/2308.16678",
-      "snippet": "Although deep learning has made strides in the field of deep noise suppression, leveraging deep architectures on resource-constrained devices still proved challenging. Therefore, we present an early-exiting model based on nsNet2 that provides several levels of accuracy and resource savings by halting computations at different stages. Moreover, we adapt the original architecture by splitting ..."
-    }
-  ]
+  "sources": []
 }

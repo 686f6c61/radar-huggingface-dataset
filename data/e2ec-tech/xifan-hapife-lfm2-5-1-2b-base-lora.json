@@ -5,7 +5,7 @@
   "author": "e2ec-tech",
   "url": "https://huggingface.co/e2ec-tech/XiFan-Hapife-lfm2.5-1.2b-base-lora",
   "created_at": "2026-11-18T10:34:50.000Z",
-  "updated_at": "2026-11-18T10:56:59.000Z",
+  "updated_at": "2026-12-15T09:14:05.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 69,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

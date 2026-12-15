@@ -1,91 +1,87 @@
 # Dijo-404/kavi-tts
 
 ## Resumen
+Kavi TTS es un paquete de voz para navegador que combina un checkpoint afinado de Qwen3-TTS-12Hz-0.6B-Base con un perfil de referencia de voz (grabacion y transcripcion) y lo compila a un bundle WebAssembly en cuantizacion Q7 mediante la libreria fusor-ai. Lo publica el usuario Dijo-404 y esta disenado para la libreria Kural TTS, que sintetiza voz en el CPU del navegador a partir de ese perfil.
 
-Kavi-tts es un paquete de voz para clonación de voz orientado a navegador, publicado por el usuario Dijo-404 sobre el modelo base Qwen/Qwen3-TTS-12Hz-0.6B-Base (revisión `5d83992436eae1d760afd27aff78a71d676296fc`). No se trata de un modelo entrenado desde cero ni de un fine-tune completo: el bundle reutiliza sin modificar los pesos del release Q7 de Fusor (qwen3-tts-12hz-0.6b-base-web) y añade un perfil de referencia de voz (`reference.json`) con la grabación y transcripción necesarias para la síntesis condicionada por referencia.
+El modelo resuelve la clonacion de voz ligera y desplegable en cliente: no requiere GPU ni backend de inferencia en servidor, ya que el bundle (`manifest.json`, `parts/`, `tokenizer.json`) se carga directamente en el navegador. El texto de chat se genera por separado (por ejemplo con OpenRouter) y Kural TTS solo se encarga de la sintesis de voz.
 
-El modelo resuelve un problema concreto: ejecutar síntesis de voz con clonación por referencia directamente en la CPU del navegador mediante WebAssembly, sin depender de GPU ni de PyTorch en el cliente. Para ello se apoya en el runtime `qwen3-tts-wasm` y en la aplicación Kural TTS, que descarga los pesos base públicos y recupera la referencia fijada por revisión, verificando su SHA-256 antes de la reproducción.
+Es relevante ahora porque demuestra un flujo completo de fine-tuning selectivo, exportacion a ONNX y compilacion a WebAssembly con pesos Q7 para un modelo TTS de 0,6B parametros y 12 Hz de tasa de frames, con verificacion de integridad SHA-256 del perfil de voz antes de la reproduccion. El repositorio ocupa 1,5 GB y tiene 0 descargas y 1 like en el momento de la consulta.
 
-La relevancia es acotada pero específica: demuestra un patrón de despliegue de TTS con clonación de voz totalmente en cliente, con el modelo de 0,6B parámetros cuantizado a Q7 y un tamaño de repositorio de 1,1 GB. El repositorio no presenta descargas ni interacciones y no publica datos de benchmarks, licencia explícita ni lista de idiomas soportados.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3-TTS, TTS condicionado por referencia) |
-| Parámetros totales | 0,6B (modelo base Qwen3-TTS-12Hz-0.6B-Base) |
-| Parámetros activos | no disponible |
+| Arquitectura | Modelo de texto a voz basado en Qwen3-TTS-12Hz-0.6B-Base (arquitectura interna no detallada) |
+| Parametros totales | 0,6B (segun el identificador del modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q7 (bundle de navegador) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible en los metadatos; el paquete incluye un archivo LICENSE que cubre los pesos del modelo base y no otorga permiso para redistribuir la referencia de voz personal |
-| Formato de pesos | bundle WebAssembly/ONNX para el runtime `qwen3-tts-wasm`; no cargable directamente en PyTorch |
-| Modelo base | Qwen/Qwen3-TTS-12Hz-0.6B-Base (revisión `5d83992436eae1d760afd27aff78a71d676296fc`) |
-| Librería | fusor-ai |
-| Pipeline | text-to-speech |
-| Tamaño del repositorio | 1,1 GB |
+| Tipos de cuantizacion | Q7 (unica cuantizacion publicada en este bundle) |
+| Idiomas soportados | no disponible (la pipeline Kural 4000 se describe como de entrenamiento en ingles) |
+| Licencia | no disponible en metadatos; la model card indica que se incluye la licencia del modelo base Qwen y que no concede permiso para redistribuir la referencia de voz personal |
+| Formato de pesos | Bundle Fusor Q7 para WebAssembly (`manifest.json`, `parts/`, `tokenizer.json`); checkpoint afinado tambien exportado a ONNX en el pipeline |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `Qwen/Qwen3-TTS-12Hz-0.6B-Base` en la revision `5d83992436eae1d760afd27aff78a71d676296fc`. Sobre esa base se realizo un fine-tuning selectivo y se exporto a ONNX dentro del pipeline Kural 4000, que usa Qwen3-TTS 1.7B Base como profesor, Whisper y Nemotron para el filtrado de contenido, y la misma revision de 0.6B Base para el ajuste. El checkpoint afinado resultante (`c66d7c43479e09a8af47c64336128dcb71f73a134c998119677e13b129385fe9`) se compilo con `qwen3-tts compile` de qwen3-tts-wasm (fusor-ai `33b1c20`) usando el perfil `q7`.
 
-El paquete no documenta la arquitectura interna del modelo base más allá de su identificador: Qwen3-TTS-12Hz-0.6B-Base, un modelo de texto a voz de 0,6B parámetros con representación a 12 Hz. Los pesos incluidos en este repositorio son una copia del release Q7 de Fusor para navegador, sin cambios en los pesos, empaquetados para el runtime WebAssembly `qwen3-tts-wasm`. La síntesis se condiciona mediante un perfil de referencia (`reference.json`) que contiene la grabación y su transcripción.
-
-Respecto al entrenamiento, la model card describe el pipeline Kural 4000, que emplea Qwen3-TTS 1.7B Base como profesor, Whisper y Nemotron para el filtrado de contenido, y la misma revisión de Qwen3-TTS 0.6B Base para un fine-tuning selectivo y exportación a ONNX. No obstante, el repositorio aloja únicamente la versión Q7 condicionada por referencia; el pipeline de entrenamiento en inglés es independiente y se ofrece como herramienta para futuros checkpoints de Kavi. No se especifican número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+En el piloto CUDA de Madhan se realizaron 40 actualizaciones de optimizador sobre Qwen3-TTS 0.6B Base, con una perdida de validacion que paso de 3,133192 a 2,929692 en 12 clips fijos; la revision auditiva concluyo que la semejanza era insuficiente y el checkpoint quedo en almacenamiento local. La sintesis se condiciona con un perfil de referencia (`reference.json`) que contiene grabacion y transcripcion, con SHA-256 `f5153086de4ac831bf6821c32841f1737a382a1b36aa520d8b826869498f747d`. No se detallan innovaciones como decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
-
-- Síntesis de voz (text-to-speech) condicionada por una referencia de voz para clonación.
-- Clonación de voz a partir de una grabación y transcripción incluidas en `reference.json`.
-- Ejecución en la CPU del navegador mediante WebAssembly, sin GPU en el cliente.
-- Integración con la aplicación Kural TTS, que gestiona la descarga de pesos base y la recuperación de la referencia fijada por revisión con verificación SHA-256.
-- Generación de texto de chat delegada externamente a OpenRouter (no forma parte del modelo de voz).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Sintesis de voz (text-to-speech) condicionada por un perfil de referencia de voz y transcripcion.
+- Clonacion de voz ligera a partir de una grabacion de referencia.
+- Ejecucion en el CPU del navegador mediante WebAssembly, sin GPU.
+- Carga de pesos Q7 empaquetados en un bundle Fusor con verificacion SHA-256 del perfil.
+- Integracion con Kural TTS, que descarga el bundle desde la carpeta `q7/` del repositorio afinado.
+- Generacion de texto de chat delegada a un servicio externo (por ejemplo OpenRouter); el modelo no genera texto.
+- No se documentan tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
-
-- Clonación de voz en aplicaciones web: el bundle se ejecuta en la CPU del navegador vía WebAssembly, de modo que la síntesis ocurre en el cliente y no requiere infraestructura de GPU para servir la voz.
-- Asistentes conversacionales con voz personalizada: combinando la generación de texto en OpenRouter con la síntesis local del bundle, se puede construir un chat por voz con una identidad sonora fija definida en `reference.json`.
-- Prototipado de interfaces de accesibilidad: lectura en voz alta de contenido web con una voz concreta, ejecutándose íntegramente en el navegador del usuario.
-- Demostraciones de TTS sin backend de inferencia: al no necesitar PyTorch ni un servidor de modelos, el paquete sirve para desplegar demos estáticas de voz con clonación.
-- Evaluación del runtime `qwen3-tts-wasm`: el bundle permite probar el rendimiento del modelo Q7 de 0,6B en hardware de cliente variado para medir latencia y calidad por dispositivo.
-- Integración en Kural TTS como perfil de voz: la aplicación descarga la referencia fijada por revisión y verifica su SHA-256 antes de la reproducción, lo que permite distribuir una voz concreta de forma controlada.
+- Asistente conversacional en navegador: Kural TTS carga el bundle Q7 en el cliente y sintetiza las respuestas generadas por un LLM externo, evitando coste de GPU en servidor.
+- Demo publica de voz personalizada: el repositorio incluye `samples/library-demo.mp3` y `.wav` para evaluar la voz Kavi antes de integrarla.
+- Prototipado de interfaces de voz sin backend: el bundle WebAssembly permite probar la sintesis en una pagina web estatica con el runtime qwen3-tts-wasm fijado.
+- Evaluacion de calidad de clonacion: el perfil `reference.json` y los samples permiten comparar la voz sintetizada con la referencia y decidir si cumple el requisito de semejanza.
+- Pipeline de formacion de voces: el flujo Kural 4000 (profesor 1.7B, filtrado con Whisper y Nemotron, ajuste selectivo de 0.6B y exportacion ONNX) sirve de plantilla para crear nuevos checkpoints de voz.
+- Verificacion de integridad en produccion: Kural TTS comprueba el SHA-256 del perfil fijado antes de la reproduccion, lo que permite auditar que la voz servida es la esperada.
+- Experiencias offline en cliente: al ejecutarse en CPU del navegador, puede funcionar en entornos con conectividad limitada una vez descargado el bundle.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo es la perdida de validacion del piloto CUDA (de 3,133192 a 2,929692 en 12 clips fijos), que no constituye un benchmark estandar.
 
 ## Requisitos de hardware
-
-- Inferencia en la CPU del navegador mediante WebAssembly; no requiere GPU en el cliente.
-- El modelo base es de 0,6B parámetros en cuantización Q7; el repositorio ocupa 1,1 GB.
-- VRAM estimada para inferencia en GPU: no disponible (el bundle no está pensado para ese escenario).
-- GPU recomendadas: no aplica para el flujo documentado.
-- Despliegue: runtime `qwen3-tts-wasm` junto con la aplicación Kural TTS; el bundle no se puede cargar directamente en PyTorch.
-- Latencia y throughput: no disponibles; la model card indica que los resultados varían según el texto y el hardware.
+- Inferencia en CPU del navegador mediante WebAssembly; no requiere GPU.
+- Tamano del repositorio: 1,5 GB, que incluye el bundle Q7, el perfil de referencia y los samples.
+- No se especifican GPU recomendadas porque el despliegue previsto es en cliente.
+- Opciones de despliegue: runtime qwen3-tts-wasm fijado y la libreria Kural TTS; el bundle no se puede cargar directamente en PyTorch.
+- Latencia y throughput: no disponibles; la model card indica que los resultados varian segun el texto y el hardware.
+- Para el reentrenamiento o exportacion se menciona un piloto CUDA, pero sin requisitos de VRAM detallados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kavi-tts (este) | 0,6B | no disponible | bundle WASM/ONNX Q7 | no disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen3-TTS-12Hz-0.6B-Base | 0,6B | no disponible | pesos del modelo base | según el modelo base | Hugging Face |
-| fusorlabs/qwen3-tts-12hz-0.6b-base-web | 0,6B | no disponible | bundle web Q7 | no disponible | Hugging Face |
-
-No se dispone de datos de rendimiento comparativos entre estas variantes en la información proporcionada.
+| Kavi TTS (este) | 0,6B | no disponible | Q7, bundle WebAssembly Fusor | no disponible (licencia Qwen base incluida) | Hugging Face, 0 descargas, 1 like |
+| Qwen3-TTS-12Hz-0.6B-Base | 0,6B | no disponible | safetensors (base) | licencia Qwen | Hugging Face (modelo base) |
+| Qwen3-TTS-12Hz-0.6B-Base Web (fusorlabs) | 0,6B | no disponible | Q7, bundle WebAssembly | no disponible | Hugging Face (release base Q7) |
+| Qwen3-TTS 1.7B Base | 1,7B | no disponible | no disponible | licencia Qwen | usado como profesor en Kural 4000 |
 
 ## Limitaciones y advertencias
-
-- El bundle no se puede cargar directamente en PyTorch; requiere el runtime `qwen3-tts-wasm` y la aplicación Kural TTS.
-- La licencia no está indicada en los metadatos; el archivo LICENSE incluido cubre los pesos del modelo base y no concede permiso para redistribuir la referencia de voz personal.
-- El `reference.json` público contiene la grabación y transcripción de la voz de referencia, lo que plantea consideraciones de privacidad sobre su descarga y uso.
-- La model card advierte de que las voces Q7 de navegador requieren revisión auditiva de similitud y ritmo, y que los resultados varían según el texto y el hardware.
-- No se documentan idiomas soportados, sesgos conocidos ni tasas de alucinación.
-- El repositorio no registra descargas ni interacciones, por lo que no hay evidencia de uso en producción.
-- La generación de texto del chat depende de OpenRouter, un servicio externo al modelo de voz.
+- La revision auditiva del piloto CUDA considero insuficiente la semejanza de la voz clonada; la calidad de la clonacion no esta garantizada.
+- Los resultados de la voz Q7 en navegador varian segun el texto y el hardware y requieren revision auditiva de semejanza y ritmo.
+- El bundle no se puede cargar directamente en PyTorch; solo funciona con el runtime qwen3-tts-wasm fijado.
+- La licencia del modelo base Qwen cubre los pesos, pero no concede permiso para redistribuir la referencia de voz personal.
+- El archivo `reference.json` publico contiene la grabacion y transcripcion de referencia, con implicaciones de privacidad.
+- No hay informacion sobre idiomas soportados ni sobre sesgos; el pipeline de entrenamiento se describe en ingles.
+- Riesgo de alucinacion no aplicable a la sintesis, pero el texto de chat lo genera un LLM externo y sus errores se transmiten a la voz.
+- Uso comercial: la licencia no esta disponible en los metadatos y debe consultarse la del modelo base antes de produccion.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Dijo-404/kavi-tts
-- Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
-- Release Q7 de Fusor para navegador: https://huggingface.co/fusorlabs/qwen3-tts-12hz-0.6b-base-web/tree/5b70db4fa8c56549063892c301a2d8131e7b5d07
+- Repositorio Hugging Face: https://huggingface.co/Dijo-404/kavi-tts
+- Checkpoint afinado: https://huggingface.co/Dijo-404/kavi-tts-finetuned
+- Release base Q7 de Fusor: https://huggingface.co/fusorlabs/qwen3-tts-12hz-0.6b-base-web/tree/5b70db4fa8c56549063892c301a2d8131e7b5d07
+- Repositorio qwen3-tts-wasm: https://github.com/fusor-rs/qwen3-tts-wasm/tree/815d5bebf53ab83b4c4ee75b7461bbd14cb38f5d
 - Kural TTS: https://github.com/Madan94/kural-tts
 - Pipeline Kural 4000: https://github.com/TheCoalitionOfPlanets/kural-4000
+- Piloto CUDA de Madhan: https://github.com/techytales/Voice_qwenSample/blob/246fa63830fa98612afab26af78944cfcb5c6399/docs/pilot-results.md#corrected-pilot
+- Sample de audio (MP3): https://huggingface.co/Dijo-404/kavi-tts/resolve/main/samples/library-demo.mp3
+- Sample de audio (WAV): https://huggingface.co/Dijo-404/kavi-tts/resolve/main/samples/library-demo.wav
+- Perfil de referencia: https://huggingface.co/Dijo-404/kavi-tts/blob/a97470c29a9e45206cd9331bb09b0f7fc304b840/reference.json
+- Muestra de voz entrenada: https://huggingface.co/Dijo-404/kavi-tts-finetuned/resolve/dda5a33e03a78f688afbc2b3ebea875be5f10582/samples/medium.wav

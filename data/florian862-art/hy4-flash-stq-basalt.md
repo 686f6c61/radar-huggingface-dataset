@@ -2,108 +2,110 @@
 
 ## Resumen
 
-Hy4-flash-STQ-Basalt es un pack experimental de cuantización del modelo multimodal `tencent/Hy4-flash`, publicado por el usuario comunitario `florian862-art`. No se trata de un modelo entrenado desde cero, sino de una reempaquetadura en formato `.basalt` que comprime los pesos del modelo base mediante la técnica STQ-Trellis `PAIR1` a 4.000 bits por peso (bpw). El objetivo es reducir el espacio en disco y la huella de memoria de un modelo MoE de gran tamaño para hacerlo ejecutable en configuraciones de doble GPU de consumo.
+Hy4-flash-STQ-Basalt es una cuantizacion experimental en formato STQ (`PAIR1` v8) del modelo multimodal tencent/Hy4-flash, publicada por el usuario florian862-art. Se trata de un empaquetado de tipo MoE con arquitectura de 4 streams (mHC) que comprime los 41 x 512 expertos enrutados a 4.000 bits por peso (bpw) mediante codificacion trellis estructurada sobre tiles rotados con Hadamard y compensacion de error sensible a activaciones. El resultado es un archivo `.basalt` de 138,59 GiB (69,55 GiB de expertos STQ mas un tronco denso en Q8_0/BF16 y un stream Engram F8_E4M3_RAW de 59,01 GiB).
 
-El modelo base es un transformer MoE multimodal (image-text-to-text) con 41 capas MoE y 512 expertos enrutados por capa, cada uno con matrices de 1536×1536 en una arquitectura Latent-MoE. Incluye un codificador visual SigLIP2, un drafter especulativo DFly2 y una tabla Engram de 4 capas en formato F8_E4M3_RAW. El pack cuantiza únicamente los expertos enrutados (69,55 GiB) y preserva bit a bit el resto de componentes.
+El pack esta disenado para ejecutarse sobre el runtime Basalt en estaciones de trabajo con GPU NVIDIA y PC, con kernels de decodificacion CUDA y AVX2 optimizados a mano. Su relevancia radica en que demuestra que la cuantizacion estructurada tipo trellis puede reducir el tamano de un MoE de gran escala manteniendo una calidad cercana a BF16 (KLD-100 de 0,1741 y Top-1 del 87,05% frente a BF16) y sin penalizar la velocidad de decodificacion, que esta limitada por ancho de banda de memoria en inferencia MoE local.
 
-La relevancia de este pack es doble: por un lado, demuestra que es posible ejecutar un MoE de estas dimensiones en hardware de consumo (2× RTX 5070 Ti de 16 GB) con decodificación especulativa; por otro, advierte de que el formato STQ `PAIR1` v8 aún no está soportado por la rama upstream del motor Basalt, por lo que requiere una rama experimental no fusionada. El autor lo clasifica explícitamente como build de pruebas, sin validación completa en dominios múltiples, contexto largo ni visión.
+No obstante, el propio autor advierte de que el pack es experimental y no existe todavia un PR publico en el motor upstream de Basalt que soporte `hy4flash` STQ `PAIR1` v8, por lo que no puede probarse ni desplegarse en produccion en el momento de publicacion de esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Latent-MoE, 41 capas, 512 expertos enrutados, Top-16) con encoder visual SigLIP2, drafter especulativo DFly2 y tabla Engram de 4 capas |
-| Parametros totales | No disponible (el autor indica 148,5B en pesos MoE activos/totales) |
-| Parametros activos | No disponible (Top-16 expertos por token; el autor no desglosa el total activo) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | STQ-Trellis `PAIR1` a 4.000 bpw (n=64/64) para expertos enrutados; Q8_0/BF16 para el tronco denso; F8_E4M3_RAW para la tabla Engram; KV cache en fp8 |
-| Idiomas soportados | Inglés, chino, alemán y multilingüe (según tags y model card) |
-| Licencia | Tencent Hy License, Version 1.0 (con cláusula adicional de términos comerciales para MaaS en la sección 10) |
-| Formato de pesos | `.basalt` (contenedor propio del motor Basalt); no se distribuyen safetensors ni GGUF |
+| Arquitectura | MoE (Mixture of Experts) con arquitectura de 4 streams mHC; 41 x 512 expertos enrutados |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se menciona prueba NIAH superada con 26K) |
+| Tipos de cuantizacion | STQ `PAIR1` v8 a 4.000 bpw en expertos; tronco denso en Q8_0/BF16; Engram en F8_E4M3_RAW |
+| Idiomas soportados | en, zh, de, multilingue |
+| Licencia | tencent-hy-license (Tencent Hy License v1.0) |
+| Formato de pesos | `.basalt` (pack STQ-Trellis para motor Basalt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `tencent/Hy4-flash` es un transformer MoE multimodal con 41 capas MoE, cada una con 512 expertos enrutados de geometría 1536×1536 en una disposición Latent-MoE y enrutamiento Top-16. Incorpora un acoplamiento residual multi-cabeza de 4 flujos (mHC) y un codificador visual SigLIP2 con proyector. El pack añade un drafter especulativo DFly2 para decodificación especulativa y una tabla Engram de 4 capas en F8_E4M3_RAW de 59,01 GiB que se transmite directamente desde SSD.
+El modelo base tencent/Hy4-flash emplea una arquitectura MoE con 41 capas y 512 expertos enrutados por capa, organizada en 4 streams mHC (multi-head/stream architecture). Esta cuantizacion STQ `PAIR1` v8 actua exclusivamente sobre los expertos enrutados, comprimiendolos desde pesos BF16 originales mediante un pipeline Hessian-calibrado con compensacion de error de activacion de extremo a extremo. La codificacion trellis estructurada sobre tiles de pesos rotados con Hadamard permite alcanzar 4.000 bpw preservando la sensibilidad de la arquitectura mHC de 4 streams.
 
-La cuantización se realiza directamente desde BF16 puro mediante Full-LDLQ con compensación secuencial SwiGLU Ridge-centered-at-`W` (clamp=10,0) y shrinkage bayesiano de expertos fríos (τ=2048), usando calibración Hessiana de 65K tokens. El autor justifica el uso de 4.000 bpw porque el cuello de botella Latent-MoE de Hy4-flash es aproximadamente 6 veces más sensible por unidad de NMSE que DeepSeek-V4.1; por debajo de 3,25 bpw la degradación de KLD es rápida. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si se aplicó RLHF o DPO.
+El pack mantiene un tronco denso en Q8_0/BF16 al 100% y un stream Engram en F8_E4M3_RAW de 59,01 GiB que se transmite desde NVMe con `--engram-io direct` sin consumo adicional de RAM ni VRAM. El autor no proporciona datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO en el modelo base. Como innovacion tecnica destacable, el pack integra decodificacion especulativa DFly2, kernels AVX2 de decodificacion ancha y enrutamiento por niveles de VRAM.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal image-text-to-text, gracias al encoder SigLIP2 preservado.
-- Procesamiento de imágenes y texto combinados en una sola entrada.
-- Capacidades multilingües en inglés, chino y alemán, con soporte multilingüe adicional según los tags.
-- Decodificación especulativa mediante el drafter DFly2, con tasas de aceptación medidas del 69,9% en conversación, 98,7% en estructuras y 60,6% en prosa.
-- Razonamiento matemático y generación de código Python: el autor reporta smoke tests en vivo con 0 bucles de repetición.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking con etiquetas think: no disponible en la información proporcionada.
+- Generacion de texto multimodal (pipeline image-text-to-text): acepta imagenes y texto como entrada.
+- Razonamiento y generacion de texto en contexto largo (prueba NIAH superada con 26K tokens, sin bucles).
+- Capacidades multilingues: ingles, chino, aleman y otros idiomas.
+- Soporte de modo vision (`--vision`) en el runtime Basalt.
+- Inferencia MoE con decodificacion especulativa DFly2.
+- Ejecucion multi-GPU con `--gpu-mode split` y `--gpu-mode peer`.
+- Soporte de KV cache en FP8 (`--kv fp8`).
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local de un MoE multimodal en hardware de consumo: el pack permite ejecutar Hy4-flash en 2× RTX 5070 Ti de 16 GB con 192 GB de RAM, colocando el 28,3% de los slots de expertos en VRAM y el 71,2% en RAM de host, sin spill a disco.
-- Prototipado de pipelines image-text-to-text: al preservar el encoder SigLIP2 y el proyector bit a bit, se puede usar para tareas de descripción de imágenes, VQA o extracción de información de documentos en entornos de pruebas.
-- Evaluación de técnicas de cuantización: sirve como banco de pruebas para comparar STQ-Trellis `PAIR1` frente a otras cuantizaciones, con métricas reproducibles de KLD (0,1741), Top-1 (87,05%) y perplejidad WikiText-2 (19,66 frente a 18,42 en BF16).
-- Generación de código en Python en local: los smoke tests del autor reportan funcionamiento correcto con 0 bucles de repetición, adecuado para asistentes de código en entornos sin conexión.
-- Procesamiento multilingüe EN/DE/ZH: útil para traducción o atención al cliente en estos idiomas, aunque sin validación completa según el propio autor.
-- Investigación en decodificación especulativa: el drafter DFly2 con aceptación del 98,7% en estructuras y 6,25 tokens por pasada en modo struct lo convierte en un caso de estudio para técnicas de speculative decoding.
-- Servicio de inferencia con throughput medido: prefill de 1.265,5 tok/s en pp8192 y decode de 58,4 tok/s en conversación, 102,5 tok/s en estructuras y 61,9 tok/s en prosa, sobre la configuración de doble GPU indicada.
+- Evaluacion de tecnicas de cuantizacion trellis en MoE: el pack sirve como referencia experimental para investigadores que quieran medir la degradacion de calidad (KLD-100, Top-1, PPL) de STQ `PAIR1` frente a BF16 en un MoE de 41 x 512 expertos.
+- Investigacion en inferencia local de MoE de gran escala: permite estudiar el equilibrio entre ancho de banda de memoria, colocacion en VRAM y decodificacion especulativa en configuraciones de 2 x 16 GB.
+- Desarrollo de kernels CUDA y AVX2: los PR asociados al motor Basalt (#1793, #1887, #2215, #2422) documentan optimizaciones de decodificacion que pueden reutilizarse en otros modelos MoE.
+- Pruebas de streaming de pesos desde NVMe: el stream Engram F8_E4M3_RAW con `--engram-io direct` es un caso de estudio para cargar componentes de modelo sin consumir RAM ni VRAM adicional.
+- Benchmarking de decodificacion especulativa DFly2: el pack reporta throughput medido (102,5 tok/s en struct, 58,4/61,9 tok/s en conv/prose) que puede compararse con otras estrategias de aceleracion.
+- Validacion de calidad multimodal: la prueba `--vision` con NIAH a 26K permite verificar que la cuantizacion no degrada la atencion sobre contexto largo en tareas imagen-texto.
 
 ## Benchmarks y rendimiento
 
+Datos medidos por el autor en 2 x RTX 5070 Ti 16 GB, Linux, `--gpu-mode split --kv fp8`, DFly2 activado:
+
 | Metrica | Valor |
 |---|---|
-| BF16 KLD-100 (mediana) | 0,1741 (desviación 0,0241) |
+| BF16 KLD-100 (mediana) | 0,1741 (0,0241) |
 | BF16 Top-1 | 87,05% |
-| WikiText-2 PPL (BF16 referencia 18,42) | 19,66 |
+| WikiText-2 PPL | 19,66 (BF16: 18,42) |
 | Prefill pp8192 | 1.265,5 tok/s |
-| Decode conv (DFly2) | 58,4 tok/s |
-| Decode struct (DFly2) | 102,5 tok/s |
-| Decode prose (DFly2) | 61,9 tok/s |
-| Aceptación DFly2 conv | 69,9% (2,05 tok/pass) |
-| Aceptación DFly2 struct | 98,7% (6,25 tok/pass) |
-| Aceptación DFly2 prose | 60,6% (1,76 tok/pass) |
+| Decode struct | 102,5 tok/s |
+| Decode conv / prose | 58,4 / 61,9 tok/s |
+| NIAH 26K | PASS (0 loops) |
+| Tamano de archivo | 138,59 GiB (expertos: 69,55 GiB) |
+| bpw medio | 4,000 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores corresponden a la validación del pack de cuantización, no a evaluaciones de capacidades del modelo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack completo ocupa 138,59 GiB en disco; en la configuración medida se usan 5.945 de 20.992 slots de expertos en VRAM (28,3%) y 71,2 GiB de arena de expertos en RAM de host.
-- GPU recomendadas: 2× RTX 5070 Ti de 16 GB es la configuración validada por el autor; para el modelo completo sin cuantizar se requeriría hardware muy superior (no especificado).
-- Cabe en GPU de consumo: sí, en la configuración de doble RTX 5070 Ti de 16 GB con 192 GB de RAM de sistema y Linux.
-- Opciones de despliegue: motor Basalt (rama experimental no fusionada para STQ `PAIR1` v8); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 1.265,5 tok/s en pp8192; decode de 58,4 tok/s (conv), 102,5 tok/s (struct) y 61,9 tok/s (prose) con DFly2.
-- Almacenamiento: se recomienda SSD para el streaming directo de la tabla Engram (`--engram-io direct`).
+- VRAM estimada: el pack ocupa 138,59 GiB en disco; los expertos STQ (69,55 GiB) se colocan parcialmente en VRAM (5.945 slots de experto caben en 2 x 16 GB) y la arena de expertos activos (71,2 GiB) permanece residente en RAM de 128 GB con 0% de spill a disco.
+- GPU recomendadas: el autor reporta funcionamiento en 2 x RTX 5070 Ti 16 GB; no se documentan pruebas en A100, H100 ni otras GPU.
+- Cabe en consumer GPU: si, en configuracion multi-GPU de 2 x 16 GB con 128 GB de RAM.
+- Opciones de despliegue: motor Basalt (runtime STQ-Trellis) con soporte CUDA y AVX2; no se menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 1.265,5 tok/s de prefill (pp8192); 102,5 tok/s en struct, 58,4 tok/s en conversacion y 61,9 tok/s en prosa con DFly2.
+- Estado: experimental, sin PR publico en el motor upstream; no descargar para produccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| Hy4-flash-STQ-Basalt (este pack) | 148,5B MoE (41 capas × 512 expertos) | No disponible | STQ-Trellis 4.000 bpw | Tencent Hy License 1.0 | `.basalt` |
-| tencent/Hy4-flash (base) | 148,5B MoE | No disponible | BF16 | Tencent Hy License 1.0 | No disponible |
-| DeepSeek-V4.1 (referencia del autor) | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-El autor cita DeepSeek-V4.1 únicamente como referencia de sensibilidad a la cuantización (Hy4-flash sería ~6× más sensible por unidad de NMSE), sin ofrecer una comparativa de rendimiento. No se dispone de datos suficientes para comparar con alternativas de la misma categoría en parámetros, contexto o benchmarks.
+| Hy4-flash-STQ-Basalt (este) | no disponible (MoE 41x512) | no disponible (NIAH 26K) | STQ PAIR1 4.000 bpw | Tencent Hy v1.0 | Experimental, sin PR publico |
+| Hy4-flash-Hybrid-Q4_K-Q3_K-Basalt | no disponible | no disponible | Q4_K/Q3_K | Tencent Hy v1.0 | Disponible para ejecutar hoy |
+| Hy4-flash-Hybrid-Q6_K-NVFP4-Basalt | no disponible | no disponible | Q6_K/NVFP4 | Tencent Hy v1.0 | Disponible para ejecutar hoy |
+| tencent/Hy4-flash (base) | no disponible | no disponible | BF16 | Tencent Hy v1.0 | Modelo base oficial |
 
 ## Limitaciones y advertencias
 
-- Build experimental sin validación completa: el autor indica explícitamente que no ha pasado validación multi-dominio, contexto largo, visión ni benchmarks de producción; solo superó el gate KLD-100 y smoke tests EN/DE/Python.
-- No soportado por la rama upstream de Basalt: requiere una rama experimental no fusionada del motor, lo que implica riesgo de inestabilidad y falta de soporte.
-- Sensibilidad a la cuantización: por debajo de 3,25 bpw la degradación de KLD es rápida en este modelo, lo que limita opciones de compresión adicional.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo base sin validación completa, no se recomienda su uso en producción sin pruebas propias.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Limitaciones de idioma: solo se validaron smoke tests en inglés, alemán y Python; el chino y otros idiomas multilingües no tienen verificación reportada.
-- Restricciones de licencia: Tencent Hy License 1.0 incluye términos comerciales adicionales en la sección 10 para grandes negocios de Model-as-a-Service (MaaS); es necesario revisar el LICENSE y el NOTICE antes de un uso comercial.
-- Huella de memoria elevada: 138,59 GiB en disco y 71,2 GiB en RAM de host, lo que exige una máquina con al menos 192 GB de RAM para la configuración validada.
-- Dependencia de SSD para la tabla Engram: el streaming directo desde disco condiciona el rendimiento y requiere almacenamiento rápido.
-- No afiliado a Tencent, Basalt ni al autor del formato STQ; es una reempaquetadura comunitaria sin endorsement.
+- Estado experimental: no existe PR publico en el motor upstream de Basalt que soporte `hy4flash` STQ `PAIR1` v8; el pack no puede probarse ni desplegarse en produccion actualmente.
+- El autor recomienda explicitamente no descargarlo para produccion ni pruebas generales hasta que se publique el PR upstream.
+- Licencia Tencent Hy v1.0: es necesario revisar las restricciones de uso comercial del modelo base antes de cualquier despliegue.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se documentan evaluaciones especificas de factualidad.
+- No se dispone de datos sobre sesgos conocidos, numero de tokens de entrenamiento ni composicion del dataset.
+- La longitud de contexto oficial no esta documentada; solo se reporta una prueba NIAH superada con 26K tokens.
+- El rendimiento medido corresponde a una configuracion concreta (2 x RTX 5070 Ti 16 GB, `--gpu-mode split --kv fp8`, DFly2); en otros hardware los resultados pueden variar.
+- El despliegue requiere 128 GB de RAM y 2 x 16 GB de VRAM como minimo documentado, ademas de un NVMe para el stream Engram.
 
 ## Enlaces
 
-- Hugging Face del pack: https://huggingface.co/florian862-art/Hy4-flash-STQ-Basalt
+- Hugging Face: https://huggingface.co/florian862-art/Hy4-flash-STQ-Basalt
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Licencia del modelo base: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
-- Licencia del pack: https://huggingface.co/florian862-art/Hy4-flash-STQ-Basalt/blob/main/LICENSE
-- NOTICE del pack: https://huggingface.co/florian862-art/Hy4-flash-STQ-Basalt/blob/main/NOTICE
-- Motor Basalt: https://github.com/jesdga95/basalt
-- Formato STQ y codebook trellis: https://huggingface.co/beamster
-- Framework EXL3 Hadamard-128 LDLQ: https://github.com/turboderp-org/exllamav3
+- Licencia: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
+- Repositorio Basalt: https://github.com/jesdga95/basalt
+- PR #1793: https://github.com/jesdga95/basalt/pull/1793
+- PR #1887: https://github.com/jesdga95/basalt/pull/1887
+- PR #2215: https://github.com/jesdga95/basalt/pull/2215
+- PR #2422: https://github.com/jesdga95/basalt/pull/2422
+- PRs del autor: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
+- Alternativa ejecutable: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q4_K-Q3_K-Basalt
+- Alternativa ejecutable: https://huggingface.co/florian862-art/Hy4-flash-Hybrid-Q6_K-NVFP4-Basalt
+- Perfil del autor: https://huggingface.co/florian862-art
+- Ko-fi: https://ko-fi.com/florian862art

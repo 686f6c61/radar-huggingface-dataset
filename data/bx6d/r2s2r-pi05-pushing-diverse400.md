@@ -2,111 +2,99 @@
 
 ## Resumen
 
-`bx6d/r2s2r-pi05-pushing-diverse400` es un ajuste fino completo del modelo base pi0.5 de openpi (implementación en PyTorch) sobre las 400 demostraciones del dataset `bx6d/r2s2r-pushing-diverse400`. pi0.5 es un modelo visión-lenguaje-acción: recibe dos cámaras de 224x224 y ocho posiciones articulares reales, y devuelve 20 objetivos absolutos de articulación y pinza a 20 Hz (un segundo de trayectoria por llamada). Lo publica el usuario `bx6d` dentro de la serie r2s2r, centrada en reproducir experimentos de imitación con un brazo xArm6 en simulación.
+`bx6d/r2s2r-pi05-pushing-diverse400` es un ajuste fino completo del modelo base pi0.5 de OpenPI (implementación en PyTorch), orientado a robótica de manipulación mediante aprendizaje por imitación. Lo publica el usuario bx6d y resuelve un problema muy concreto: un único modelo debe ejecutar cuatro tareas de empuje con un brazo xArm6 en simulación (empujar una pelota de tenis de 65 mm a la izquierda o derecha de un cubo o de un cuenco), seleccionando la tarea mediante instrucción en lenguaje natural.
 
-El modelo resuelve una familia concreta de tareas de empuje: llevar una pelota de tenis de 65 mm a la izquierda o a la derecha de un cubo o de un cuenco. Un único conjunto de pesos cubre las cuatro tareas y la instrucción en lenguaje natural selecciona cuál se ejecuta, con 100 demostraciones por tarea. El entrenamiento usa la pérdida nativa de flow matching condicional del base.
+El entrenamiento emplea las 400 demostraciones del dataset `bx6d/r2s2r-pushing-diverse400` (100 por tarea), generadas en MuJoCo con renderizado Blender EEVEE. La principal innovación técnica del release es el checkpoint recomendado `relative_step_010000`, que predice los objetivos de las articulaciones como desplazamientos relativos respecto a las posiciones observadas, en lugar de valores absolutos; según el autor, esto corrige el estancamiento en los empujes hacia la derecha y eleva el éxito en bucle cerrado de 83/100 a 97/100 en diseños vistos y de 73/100 a 91/100 en diseños desplazados.
 
-Su interés ahora es de reproducibilidad: publica tres checkpoints tempranos (1.000, 1.500 y 2.500 pasos), las tasas de éxito en lazo cerrado sobre layouts vistos y desplazados, y el protocolo de evaluación completo. Todo el trabajo es simulación (demostraciones ejecutadas con actuadores MuJoCo y renderizadas con Blender EEVEE); el autor recomienda `step_002500`, con un 83% de éxito en layouts vistos y un 73% en desplazados (100 ensayos por suite).
+Es relevante ahora porque documenta de forma cuantitativa un fallo típico de los modelos de flujo condicional con tokens de estado discretizados (la resolución de cuantización impide representar crept moves submilimétricos) y propone una solución reproducible con evaluación estadística (McNemar, p = 6e-6). El repo ocupa 57,9 GB y los pesos en FP32 pesan 14,5 GB por checkpoint.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo visión-lenguaje-acción pi0.5 (openpi, PyTorch) con pérdida de flow matching condicional; tokenizador PaliGemma; módulos de Transformers parcheados por openpi |
-| Parámetros totales | No disponible (los pesos publicados en FP32 ocupan 14,5 GB; `lm_head` atado a los embeddings) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (solo se publican pesos FP32; no hay GGUF, INT8 ni FP8) |
-| Idiomas soportados | No disponible; las cuatro instrucciones del dataset están en inglés |
-| Licencia | No disponible (el repositorio no declara licencia; los modelos base pi0 y pi0.5 de openpi se distribuyen bajo Apache-2.0) |
-| Formato de pesos | `model.safetensors` (FP32), más `norm_stats.json` (normalización q01/q99 calculada solo con el train) y `config.json` |
-| Entradas | Cámara de mesa y cámara de muñeca a 224x224, más 8 posiciones articulares reales, más instrucción de texto |
-| Salidas | 20 objetivos absolutos de articulación y pinza por llamada |
-| Frecuencia de control | 20 Hz (un chunk = 1 s de trayectoria) |
-| Dominio | Manipulación robótica en simulación (brazo xArm6, MuJoCo + Blender EEVEE) |
-| Tamaño del repositorio | 43,4 GB |
+| Arquitectura | pi0.5 (OpenPI), transformer de flujo condicional con pérdida nativa de flow matching |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (entrada: dos cámaras 224x224 + 8 posiciones articulares; salida: 20 objetivos a 20 Hz) |
+| Tipos de cuantizacion | no disponible (pesos publicados en FP32) |
+| Idiomas soportados | no disponible (instrucciones en inglés en la model card) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (FP32, 14,5 GB por checkpoint; lm_head atado a los embeddings) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del base pi0.5 de openpi y se ajusta de forma completa (todos los pesos, sin LoRA ni adaptadores) con la pérdida nativa de flow matching condicional, que modela la distribución de chunks de acción continuos condicionada por las observaciones visuales, el estado propioceptivo y la instrucción textual. La interfaz es de troceado de acciones: cada inferencia produce 20 consignas absolutas de articulación y pinza que se ejecutan a 20 Hz, de modo que el bucle de control debe renovar el chunk antes de agotar el segundo de trayectoria.
+El modelo es un ajuste fino completo de pi0.5 base en PyTorch con su pérdida nativa de flow matching condicional. La entrada son las dos cámaras (tabla y muñeca) a 224x224 más ocho posiciones articulares reales; la salida es un bloque de 20 objetivos absolutos de articulación y pinza a 20 Hz (un segundo de horizonte). El estado articular se tokeniza en 256 bins, lo que equivale a unos 3 mrad para la mayoría de las articulaciones del brazo.
 
-Los datos son 400 episodios de simulación, 100 por tarea, generados ejecutando demostraciones con los actuadores de posición de MuJoCo y renderizando las dos cámaras con Blender EEVEE. El autor indica que los 1.500 pasos de optimización equivalen aproximadamente a un cuarto de época, lo que sitúa una época completa en torno a los 6.000 pasos; el checkpoint recomendado (2.500 pasos) corresponde por tanto a una fracción pequeña del entrenamiento. No se documentan número de tokens, composición del dataset más allá de los 400 episodios, ni fases de RLHF o DPO. Los estados del optimizador no se incluyen, por lo que el entrenamiento no puede reanudarse desde estos ficheros.
+El entrenamiento usa las 400 demostraciones del dataset `bx6d/r2s2r-pushing-diverse400`, 100 por tarea, ejecutadas con actuadores de posición de MuJoCo y renderizadas con Blender EEVEE. El release incluye tres checkpoints con objetivos absolutos (1k, 1,5k y 2,5k pasos) y el recomendado `relative_step_010000` (10.000 pasos), que predice los objetivos del brazo como offsets respecto a las articulaciones observadas mientras mantiene la orden de la pinza en absoluto. El autor documenta que con objetivos absolutos los empujes hacia la derecha se atascan porque las demostraciones arrancan con movimientos de 0,7 mm en los primeros 2 s (frente a 2 mm en los empujes a la izquierda), por debajo de un bin de cuantización; con offsets, un desplazamiento pequeño y constante produce un avance constante. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Ejecución de cuatro tareas de empuje seleccionadas por instrucción: "Push the tennis ball to the left of the cube", "…to the right of the cube", "…to the left of the bowl" y "…to the right of the bowl".
-- Política multi-tarea con un único juego de pesos: no requiere un modelo por tarea, solo cambiar la instrucción.
-- Fusión de dos vistas de cámara (mesa y muñeca) con propiocepción de 8 articulaciones en un único espacio de representación.
-- Generación de acciones continuas en chunks de 20 pasos a 20 Hz, con consignas absolutas de articulación y pinza.
-- Control en lazo cerrado: las cámaras se vuelven a renderizar antes de cada chunk durante la evaluación.
-- Robustez moderada a desplazamientos: el modelo funciona con la pelota y el objeto de referencia movidos 2-3 cm respecto a los layouts de entrenamiento (73% de éxito agregado en esa suite).
-- No dispone de tool calling, function calling, razonamiento multi-paso, capacidades de agente, matemáticas, generación de código ni otras modalidades (audio, vídeo). No hay evidencia de soporte multilingüe: solo se han probado instrucciones en inglés.
+- Generación de acciones robóticas multi-tarea: un solo modelo ejecuta las cuatro tareas de empuje y la instrucción en lenguaje natural selecciona la tarea.
+- Aprendizaje por imitación con flow matching condicional.
+- Control en bucle cerrado a 20 Hz con horizonte de predicción de 20 pasos (1 segundo) por chunk.
+- Entrada multimodal: dos cámaras RGB a 224x224 (tabla y muñeca) más estado propioceptivo de 8 articulaciones.
+- Predicción de objetivos articulares en modo relativo (offsets) o absoluto según checkpoint.
+- Generalización limitada a perturbaciones: funciona con la pelota y el objeto de referencia desplazados 2-3 cm dentro del rango de entrenamiento.
+- No disponible: tool calling, agentes, razonamiento multi-paso, capacidades multilingües, visión general, audio o modo de razonamiento.
 
 ## Casos de uso
 
-- Reproducción de experimentos VLA en simulación: sirve como referencia para validar una instalación de `rlinf-openpi==0.1.1` con torch 2.7.1 y el tokenizador PaliGemma, ya que incluye `inference_example.py` y el comando de demostración listo para ejecutar.
-- Punto de partida para ajuste fino con robot real: al ser un fine-tune completo y no un adaptador, puede servir de inicialización para un xArm6 físico, aunque las extrínsecas de cámara y la dinámica real no están validadas y habría que recoger datos propios.
-- Evaluación de robustez ante distribución desplazada: la suite `shifted` (objetos movidos 2-3 cm) permite medir degradación de una política sin necesidad de diseñar escenarios nuevos, comparando checkpoints con el mismo protocolo.
-- Estudio de movimientos de precisión: el fallo documentado en los empujes a la derecha (la mano se queda a 7,7 cm de la pelota en vez de acercarse lentamente) es un caso concreto para investigar límites de precisión en políticas de flow matching.
-- Docencia y divulgación sobre imitación multi-tarea: el repositorio incluye las curvas de éxito por checkpoint y el protocolo de éxito completo (`relation_definition`), lo que permite explicar métricas de evaluación en robótica con datos reales.
-- Comparación de políticas en un pipeline interno de CI: la carpeta `evaluation/` contiene ambas suites y los resúmenes por paso, de modo que se puede integrar como test de regresión de una política antes de desplegarla en otro entorno simulado.
-- Generación de datos sintéticos como currículum: los 400 episodios y el esquema de cuatro tareas con 100 demostraciones cada una sirven de plantilla para construir variantes (otros objetos de referencia, otros tamaños de pelota) con el mismo contrato de observación y acción.
+- Empuje de precisión en manipulación de mesa: el modelo sirve para empujar una pelota de tenis de 65 mm a un lado concreto de un cubo o un cuenco, con el lado seleccionado por instrucción; es adecuado porque el éxito en bucle cerrado es del 97% en diseños vistos y del 91% en diseños desplazados 2-3 cm.
+- Base para ajuste fino en tareas de pushing: el checkpoint `relative_step_010000` es un punto de partida para nuevos datasets de empuje con xArm6, ya que la receta de objetivos relativos está documentada y resuelve el estancamiento en movimientos lentos.
+- Evaluación de políticas robóticas en simulación: permite montar un banco de pruebas en MuJoCo con renderizado Blender EEVEE y medir éxito con el criterio `relation_definition` (separación de centros ≥ 8 cm, holgura de borde ≥ 2 cm, referencia desplazada ≤ 3 mm).
+- Investigación sobre tokenización de estado: el release cuantifica el efecto de la discretización en 256 bins sobre el control fino, útil para diseñar esquemas de representación de estado en modelos de flujo.
+- Generación de trayectorias de referencia para controladores: el modelo devuelve 20 objetivos articulares por chunk a 20 Hz, que pueden usarse como consigna para un controlador de posición en simulación.
+- Estudio comparativo de checkpoints: los cuatro checkpoints publicados permiten reproducir la comparación entre objetivos absolutos y relativos con los mismos ensayos y semillas de ruido.
 
 ## Benchmarks y rendimiento
 
-Éxitos sobre 25 ensayos por tarea y suite. Los totales se expresan como porcentaje con intervalo de confianza de Wilson al 95%.
+Resultados de éxito en bucle cerrado publicados en la model card (totales sobre 100 con intervalos de confianza de Wilson al 95%; por tarea, sobre 50):
 
-| Tarea | 1k visto | 1k desplazado | 1,5k visto | 1,5k desplazado | 2,5k visto | 2,5k desplazado |
-|---|---:|---:|---:|---:|---:|---:|
-| Izquierda del cubo | 15/25 | 12/25 | 22/25 | 20/25 | 25/25 | 25/25 |
-| Derecha del cubo | 11/25 | 10/25 | 4/25 | 3/25 | 24/25 | 19/25 |
-| Izquierda del cuenco | 13/25 | 8/25 | 19/25 | 14/25 | 20/25 | 19/25 |
-| Derecha del cuenco | 1/25 | 2/25 | 1/25 | 2/25 | 14/25 | 10/25 |
-| **Las cuatro** | 40% (31-50) | 32% (24-42) | 46% (37-56) | 39% (30-49) | **83% (74-89)** | **73% (64-81)** |
+| Checkpoint | Objetivos | Vistos | Desplazados | Izq. cubo | Der. cubo | Izq. cuenco | Der. cuenco |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `step_001000` | absolutos | 40 (31-50) | 32 (24-42) | 27 | 21 | 21 | 3 |
+| `step_001500` | absolutos | 46 (37-56) | 39 (30-49) | 42 | 7 | 33 | 3 |
+| `step_002500` | absolutos | 83 (74-89) | 73 (64-81) | 50 | 43 | 39 | 24 |
+| `relative_step_010000` | relativos | 97 (92-99) | 91 (84-95) | 49 | 50 | 40 | 49 |
 
-Notas del autor sobre la evaluación: "visto" significa 25 layouts de entrenamiento por tarea con su cámara, iluminación y posición inicial de brazo registradas; el release no incluye episodios reservados (held-out). "Desplazado" significa otros 25 layouts de entrenamiento con la pelota y el objeto de referencia movidos 2-3 cm en una dirección aleatoria, dentro del rango de entrenamiento, y no verificado por un experto programado. Un cuarto checkpoint (3.500 pasos) obtuvo 95/200 y no se incluye. No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K) en la información disponible, ni tendrían sentido para una política de acción.
+- Comparación emparejada en los mismos ensayos y semillas de ruido: 41 ensayos solo tienen éxito con `relative_step_010000` y 9 solo con `step_002500` (McNemar exacto, p = 6e-6).
+- El run relativo ya alcanzaba 187 de 200 a 3,5k y a 5k pasos (resúmenes en `evaluation/`).
+- Validación de la reconstrucción del entorno: reproducir las demostraciones en bucle abierto reproduce las trayectorias de la pelota con un error máximo mediano de 0,5-1,2 mm por tarea; los fotogramas re-renderizados coinciden con los grabados con ~46 dB de PSNR.
+- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 14,5 GB solo para los pesos FP32; con activaciones, dos imágenes de 224x224, estado propioceptivo y tokenizador, el margen realista se sitúa en 18-24 GB. No hay cifras oficiales de consumo publicado.
-- GPU recomendadas: A100 (40 u 80 GB), H100 (80 GB) o L40S (48 GB) para dejar margen y ejecutar varias instancias; RTX 4090 o RTX 3090 (24 GB) son viables pero muy ajustadas.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB y con una sola instancia por GPU. No es razonable en tarjetas de 16 GB o menos sin cuantizar por cuenta propia, algo que el repositorio no documenta ni soporta.
-- Opciones de despliegue: el contrato oficial es Python 3.11, torch 2.7.1, `rlinf-openpi==0.1.1` con los módulos de Transformers parcheados de openpi, el tokenizador PaliGemma y `JAX_PLATFORMS=cpu`; se incluye `inference_example.py` como wrapper autónomo con demo por línea de comandos. No hay soporte para vLLM, TGI, llama.cpp, Ollama ni formatos GGUF, porque se trata de una política de acción y no de un modelo de lenguaje generativo.
-- Latencia y throughput: no documentados. Como referencia de diseño, cada inferencia cubre un chunk de 20 acciones a 20 Hz (1 s de trayectoria), por lo que la latencia por llamada debe quedar por debajo de ese segundo para no vaciar el buffer durante el control en lazo cerrado.
-- Almacenamiento: 43,4 GB de repositorio completo; cada checkpoint son 14,5 GB de pesos más los ficheros de normalización y configuración.
+- VRAM estimada para inferencia: no disponible de forma explícita; los pesos en FP32 ocupan 14,5 GB por checkpoint, por lo que se necesita al menos ~16 GB de VRAM para cargarlos sin cuantizar.
+- GPU recomendadas: no disponible. Por tamaño de pesos, encajan A100, H100, L40S o RTX 4090 (24 GB); en GPUs de 16 GB el margen es mínimo.
+- Cabe en GPU de consumo: sí, en RTX 4090 o superiores con 24 GB, siempre que se cargue un solo checkpoint.
+- Opciones de despliegue: el repo incluye `inference_example.py` para inferencia en PyTorch; la evaluación se realiza en MuJoCo con renderizado Blender EEVEE. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de política robótica).
+- Latencia y throughput: no disponible; la salida es de 20 objetivos a 20 Hz (un chunk = 1 s de trayectoria) y la evaluación usa un tiempo de espera simulado de 90 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Tareas | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `bx6d/r2s2r-pi05-pushing-diverse400` (este) | Fine-tune completo de pi0.5 | No disponible (14,5 GB FP32) | No disponible | 4 tareas de empuje, simulación | No disponible | Pesos FP32 + evaluación |
-| pi0.5 base (openpi) | VLA base | No disponible | No disponible | Propósito general, ajustable | Apache-2.0 | Repositorio openpi |
-| `bx6d/r2s2r-pi05-six-tasks-diverse600` | Fine-tune de pi0.5 | No disponible | No disponible | 6 tareas | No disponible | Pesos + evaluación |
-| `bx6d/r2s2r-pi05-blue-cube-to-bowl-stage1` | Fine-tune de pi0.5 | No disponible | No disponible | 1 tarea (pick-and-place) | No disponible | Pesos + evaluación |
+| `bx6d/r2s2r-pi05-pushing-diverse400` | Política robótica (pi0.5 ajustado) | no disponible (pesos FP32 de 14,5 GB) | no disponible | 97/100 vistos, 91/100 desplazados | no disponible | Hugging Face |
+| `bx6d/r2s2r-pi05-blue-cube-to-bowl-stage1` | Política robótica (pi0.5 ajustado) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| pi0.5 base (OpenPI) | Política robótica generalista | no disponible | no disponible | no disponible | no disponible | OpenPI |
 
-La comparación relevante es con los otros fine-tunes de la misma serie: comparten contrato de inferencia (dos cámaras 224x224, 8 articulaciones, chunks de 20 acciones a 20 Hz), entorno de ejecución y origen de datos sintético, y se diferencian en el número y la naturaleza de las tareas y en el número de episodios (400 aquí, 600 en la variante de seis tareas). Frente al base pi0.5, este modelo está especializado y no conserva capacidades generales verificadas. No se dispone de datos de benchmarks comparables entre estos modelos en la información proporcionada.
+La comparativa con alternativas de la misma categoría no está disponible más allá de los modelos citados en la propia model card; no se aportan datos de parámetros, contexto ni rendimiento de pi0.5 base ni de `stage1`.
 
 ## Limitaciones y advertencias
 
-- Solo simulación: las demostraciones se ejecutaron con actuadores MuJoCo y se renderizaron con Blender EEVEE. Las extrínsecas de cámara físicas y la dinámica del robot real no están validadas, por lo que el rendimiento en un xArm6 físico es desconocido.
-- Sin episodios reservados: la suite "visto" usa los mismos layouts que el entrenamiento, así que el 83% no es una medida de generalización. La suite "desplazado" sí mueve objetos, pero dentro del rango de entrenamiento y sin verificación por un experto programado.
-- Checkpoints tempranos: 2.500 pasos equivalen aproximadamente a un 40% de una época. El propio autor califica los resultados de frágiles en los empujes a la derecha y documenta que un checkpoint posterior (3.500 pasos) rindió peor y no se publica.
-- Fallo característico en empujes a la derecha: el modelo se detiene a 7,7 cm de la pelota o se aleja en lugar de acercarse. En el mejor checkpoint, los 7 fallos de "derecha del cubo" y 12 de los 26 fallos de "derecha del cuenco" nunca llegaron a tocar la bola.
-- Fallo parcial en tareas de cuenco: la mayoría de los fallos que sí tocan la pelota la desplazan 8 cm o más lateralmente pero dejan menos de 2 cm entre la pelota y el cuenco de 17 cm, es decir, se quedan cerca del criterio de éxito sin cumplirlo.
-- Sesgo de dominio evidente: un único robot, un único tipo de pelota, dos objetos de referencia, una mesa y un conjunto cerrado de cuatro instrucciones en inglés. Cualquier variación de instruscción, idioma u objeto queda fuera de la distribución.
-- Riesgo de "alucinación" trasladado al dominio motor: la política puede generar trayectorias plausibles que no completan la tarea o que rozan el objeto de referencia; el autor verifica que la referencia se mueve como máximo 3 mm y que la pelota no se eleva más de 6 mm, pero el modelo no reporta incertidumbre ni señal de fallo.
-- Licencia no declarada en el repositorio: no se puede asumir uso comercial. El base pi0.5 de openpi es Apache-2.0, pero esa licencia no se hereda automáticamente a este fine-tune sin una declaración explícita del autor.
-- No hay estados del optimizador ni cuantizaciones publicadas: no se puede reanudar el entrenamiento ni reducir la huella de memoria sin trabajo adicional no documentado.
-- Contrato de inferencia frágil: depende de una versión concreta de `rlinf-openpi` (0.1.1), torch 2.7.1 y de los módulos parcheados de Transformers; cambios de versión pueden romper la carga de pesos.
+- Entrenamiento y evaluación son exclusivamente en simulación (MuJoCo + Blender EEVEE); las extrínsecas de cámara físicas y la dinámica del robot real no están validadas.
+- El release no incluye episodios de validación reservados: los 25 diseños "vistos" por tarea son diseños de entrenamiento con su cámara, iluminación y posición inicial registradas.
+- Los diseños "desplazados" no están verificados por un experto programado; solo se comprobó que la pelota y la referencia se mueven 2-3 cm dentro del rango de entrenamiento.
+- Fallos restantes de `relative_step_010000`: 10 de sus 12 fallos son casi-aciertos en izquierda de cuenco (la pelota acaba a 0,2-1,9 cm del borde, cuando se exigen 2 cm); un empuje a la izquierda del cubo se detiene con 7,7 cm de separación (se exigen 8 cm) y un ensayo de derecha de cuenco no llega a tocar la pelota. No hubo abortos de seguridad.
+- La generalización fuera del rango de desplazamiento de 2-3 cm no está medida.
+- Las instrucciones están en inglés y limitadas a cuatro frases; no se documenta soporte multilingüe.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor y a la licencia de pi0.5 base.
+- Riesgo de alucinación no aplicable en el sentido habitual de LLM, pero sí existe riesgo de acciones fuera de distribución o inestabilidad del simulador, que se contabilizan como fallos.
+- El repo pesa 57,9 GB por incluir cuatro checkpoints; conviene descargar solo `relative_step_010000`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bx6d/r2s2r-pi05-pushing-diverse400
 - Dataset de entrenamiento: https://huggingface.co/datasets/bx6d/r2s2r-pushing-diverse400
-- Dataset relacionado (pick-and-place): https://huggingface.co/datasets/bx6d/r2s2r-blue-cube-to-bowl-diverse400
-- Fine-tune previo de seis tareas: https://huggingface.co/bx6d/r2s2r-pi05-six-tasks-diverse600
-- Fine-tune previo de una tarea: https://huggingface.co/bx6d/r2s2r-pi05-blue-cube-to-bowl-stage1
-- Repositorio openpi (modelos base pi0, pi0-FAST y pi0.5, Apache-2.0): https://github.com/Physical-Intelligence/openpi
-- Artículo sobre Physical Intelligence, pi0/pi0.5 y openpi (octubre de 2026): https://physicalailab.io/en/physical-intelligence-pi-models-openpi-api/
-- Implementación de pi0.5 para dispositivos Qualcomm: https://github.com/qualcomm/ai-hub-models/tree/main/src/qai_hub_models/models/pi05
-- Código base de openpi para el reto BEHAVIOR 2025: https://github.com/mli0603/openpi-comet
+- Checkpoint relacionado: https://huggingface.co/bx6d/r2s2r-pi05-blue-cube-to-bowl-stage1
+- OpenPI (proyecto base de pi0.5): no disponible en la información proporcionada

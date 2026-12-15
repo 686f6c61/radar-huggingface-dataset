@@ -1,93 +1,86 @@
 # TheFireHacker/bubblspace-moe0.9b-a0.2b-training-states
 
 ## Resumen
+BubblSpace MoE-0.9B-A0.2B es un modelo de lenguaje de arquitectura mixture-of-experts (MoE) desarrollado por TheFireHacker, con aproximadamente 0,9 mil millones de par\u00e1metros totales y 0,2 mil millones activos por token. El repositorio documentado aqu\u00ed no contiene los pesos de inferencia, sino el conjunto completo de estados de entrenamiento (checkpoints con pesos, estado del optimizador, schedulers, contador de pasos y estado RNG) que permiten reanudar o ramificar el entrenamiento de forma exacta.
 
-BubblSpace MoE-0.9B-A0.2B es un modelo de lenguaje de arquitectura mezcla de expertos (MoE) desarrollado por TheFireHacker (AIEDX Private Limited). Con aproximadamente 915,6 millones de parametros totales y unos 211 millones de parametros activos por token, se posiciona como un modelo compacto de tipo sparse que busca ofrecer capacidad de razonamiento y generacion con un coste computacional de inferencia reducido. Emplea 16 capas, dimension de modelo 1024, atencion con GQA 16/4, QK-norm y compuerta de salida, junto con un MoE SwiGLU de 64 expertos con top-8 y embeddings atados, sobre un vocabulario de 49.280 tokens (tokenizer de SmolLM2 extendido con 12 tokens especiales).
+El modelo se entren\u00f3 en cuatro fases secuenciales que suman aproximadamente 40 mil millones de tokens: preentrenamiento en ingl\u00e9s con FineWeb-Edu (10B tokens en Fase 1), ampliaci\u00f3n con datos de c\u00f3digo, tool calls y binding (hasta 22B tokens en Fase 2), una fase intermedia de conocimiento y relaciones (hasta 38B tokens en Fase 2.5a) y una extensi\u00f3n de contexto a 16k tokens (Fase 2.5b). Posteriormente se aplic\u00f3 SFT (Fase 3) y RL con GRPO (Fase 4).
 
-El repositorio que nos ocupa no contiene el modelo para inferencia, sino los estados completos de entrenamiento en tres puntos concretos del run: pesos en fp32 mas estado del optimizador (momentum de Muon y momentos de AdamW), planificadores de tasa de aprendizaje, contador de pasos y estado de los generadores aleatorios. Esto permite reanudar o ramificar el entrenamiento de forma exacta, no solo ejecutar inferencia. Para inferencia, el autor remite al repositorio principal de pesos (~3,7 GB).
+Su relevancia radica en que expone p\u00fablicamente el estado interno del entrenamiento, algo poco com\u00fan, lo que permite reproducir, auditar o ramificar el proceso de entrenamiento. Para inferencia debe usarse el repositorio de pesos separado, de aproximadamente 3,7 GB.
 
-Es relevante ahora porque expone de forma abierta y auditable el proceso de entrenamiento de un MoE pequeno, con exportaciones verificadas mediante round-trip bit-exacto y sin pickles (todo en safetensors o JSON), lo que reduce el riesgo de ejecucion de codigo al cargar los ficheros. El entrenamiento se realizo en una unica H100: aproximadamente 32 horas para la fase 1 y 40 horas para la fase 2, lo que lo convierte en un caso practico de referencia para reproducir y estudiar pipelines MoE a baja escala.
+## Especificaciones t\u00e9cnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Par\u00e1metro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con GQA, QK-norm y compuerta de salida |
-| Parametros totales | ~915,6 M |
-| Parametros activos | ~211 M |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos del repositorio estan en fp32) |
-| Idiomas soportados | no disponible (fase 1 entrenada solo en ingles; fase 2 anade codigo y datos agenticos) |
+| Arquitectura | Mixture-of-experts (MoE), transformer |
+| Par\u00e1metros totales | 0,9B (aproximado, seg\u00fan nombre del modelo) |
+| Par\u00e1metros activos | 0,2B (aproximado, seg\u00fan nombre del modelo) |
+| Longitud de contexto | 16k tokens (Fase 2.5b en adelante) |
+| Tipos de cuantizaci\u00f3n | no disponible |
+| Idiomas soportados | Ingl\u00e9s (Fase 1, FineWeb-Edu); no disponibles para el resto |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo, optimizador y RNG) y JSON (trainer_state) |
+| Formato de pesos | safetensors (checkpoints de entrenamiento con estado del optimizador) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura mixture-of-experts con 0,9B par\u00e1metros totales y 0,2B activos. El entrenamiento se organiza en fases con checkpoints nombrados seg\u00fan el esquema `<fase>-step<N>-tokens<X>B`, donde cada paso procesa 524.288 tokens. La Fase 1 (10B tokens, FineWeb-Edu, solo ingl\u00e9s) us\u00f3 warmup y decaimiento coseno; la Fase 2 (hasta 22B tokens) incorpor\u00f3 datos de c\u00f3digo, tool calls y binding; la Fase 2.5a (hasta 38B tokens) a\u00f1adi\u00f3 conocimiento, relaciones y c\u00f3digo nuevo; y la Fase 2.5b extendi\u00f3 el contexto a 16k tokens.
 
-El modelo es un transformer de 16 capas con d_model de 1024, atencion con grouped-query attention de 16 cabezas de consulta y 4 de clave/valor, QK-norm y compuerta de salida. La capa de alimentacion hacia delante es un MoE SwiGLU de 64 expertos con enrutamiento top-8, lo que explica la relacion entre los ~915,6 M de parametros totales y los ~211 M activos. Usa ZeroCenteredRMSNorm y embeddings atados, con vocabulario de 49.280 tokens basado en el tokenizer de SmolLM2 extendido con 12 tokens especiales. El entrenamiento combina Muon y AdamW.
-
-El proceso consta de dos fases documentadas. La fase 1 consumio 10.000 millones de tokens de FineWeb-Edu (solo ingles) con un schedule de warmup mas coseno, y termino en el paso 19.073. La fase 2 anadio aproximadamente 10.000 millones de tokens de ingles, codigo, datos agenticos y datos contrastivos con un schedule WSD (warmup-stable-decay): una meseta a tasa de aprendizaje constante de 2,4e-4 hasta el paso 19.000 (fin de la etapa 2A) y un anneal lineal hasta 6e-6 a lo largo de 3.815 pasos, finalizando en el paso 22.888. En el paso 19.000 se cambio la mezcla de la etapa 2B (FineWeb-Edu se mantuvo en ~5,7 % y el corpus contrastivo paso de v1 a v2). El checkpoint `phase2-step22888` se entreno con esa version. Cada checkpoint incluye el estado completo de Muon y AdamW, los dos planificadores de tasa de aprendizaje, el contador de pasos y el estado RNG de CPU y CUDA, con round-trip bit-exacto verificado.
+El optimizador combina Muon (momentum) y AdamW (momentos), y los checkpoints incluyen el estado completo del optimizador, los schedulers de learning rate, el contador de pasos y el estado RNG. La Fase 3 consisti\u00f3 en SFT en dos ejecuciones (run 01 y run 02b, esta \u00faltima con datos de rechazo rebalanceados) y la Fase 4 aplic\u00f3 RL con GRPO, partiendo del checkpoint final de la Fase 3 run 02b.
 
 ## Capacidades
-
-- Generacion de texto en ingles: entrenado sobre FineWeb-Edu en la fase 1 y reforzado con datos adicionales en la fase 2.
-- Generacion de codigo: la fase 2 incorpora datos de codigo, aunque no se especifica la proporcion ni el rendimiento.
-- Datos agenticos: la fase 2 incluye datos de tipo agentico, si bien no se detalla el formato ni el soporte efectivo de tool calling.
-- Datos contrastivos: se empleo un corpus contrastivo (v1 y luego v2) durante la fase 2.
-- Capacidades multilingues: no disponibles; la fase 1 fue exclusivamente en ingles y no se documentan otros idiomas.
-- Tool calling / function calling: no disponible como capacidad declarada; solo se mencionan datos agenticos en el entrenamiento.
-- Razonamiento multi-paso y agentes: no disponible como capacidad verificada.
-- Modo thinking, vision o audio: no disponible.
-- Reproducibilidad del entrenamiento: capacidad destacada del repositorio, que permite reanudar o ramificar el entrenamiento de forma exacta.
+- Generaci\u00f3n de texto en ingl\u00e9s (idioma principal de entrenamiento).
+- Razonamiento y conocimiento general adquirido en las fases de preentrenamiento y conocimiento.
+- Generaci\u00f3n de c\u00f3digo, incorporado expl\u00edcitamente en Fase 2 y ampliado en Fase 2.5a.
+- Soporte de tool calls / function calling, seg\u00fan los datos de Fase 2.
+- Capacidad de reanudar o ramificar entrenamiento de forma exacta gracias a los estados completos incluidos.
+- Contexto de hasta 16k tokens en los checkpoints de Fase 2.5b en adelante.
+- Ajuste con SFT y RL (GRPO) en las fases finales.
+- Capacidades multiling\u00fces: no disponibles m\u00e1s all\u00e1 del ingl\u00e9s documentado.
+- Capacidades de visi\u00f3n o audio: no disponibles.
 
 ## Casos de uso
-
-- Reanudacion exacta de entrenamiento: cargar `phase2-step22888` con `--resume` reconstruye el estado completo (pesos, Muon, AdamW, planificadores, contador de pasos y RNG) y continua el run sin divergencias, util para recuperar jobs interrumpidos en clusters.
-- Ramificacion de schedules de anneal: desde `phase2-step19000` se puede lanzar un anneal alternativo (otra mezcla de datos, otra longitud de decaimiento) sin repetir la meseta de 19.000 pasos, lo que abarata la experimentacion con schedules WSD.
-- Investigacion sobre Muon frente a AdamW: los estados de ambos optimizadores permiten analizar la evolucion de los momentos y comparar dinamicas de actualizacion en un MoE pequeno con top-8.
-- Estudio de mezclas de datos: los checkpoints antes y despues del cambio de corpus contrastivo v1 a v2 (paso 19.000) permiten aislar el efecto de esa modificacion sobre el modelo final.
-- Reproduccion de pipelines MoE a baja escala: con ~72 horas totales en una sola H100, sirve como referencia para validar recetas de entrenamiento MoE antes de escalar a modelos mayores.
-- Formacion y docencia: el formato sin pickles (safetensors y JSON) y el script `restore_checkpoint.py` facilitan explicar el ciclo completo de un entrenamiento con estados de optimizador de forma segura.
-- Continual training y SFT: `phase2-step22888` es el punto de partida documentado para la fase 3 (SFT) o para entrenamiento continuado con `--init_from`.
+- Reanudaci\u00f3n exacta de entrenamiento: cargar un checkpoint con pesos, estado de Muon y AdamW, scheduler y RNG permite continuar el entrenamiento sin p\u00e9rdida de reproducibilidad, algo \u00fatil en entornos de investigaci\u00f3n con interrupciones frecuentes.
+- Ramificaci\u00f3n de experimentos: desde el checkpoint `phase2-step19000-tokens20B` se puede lanzar un anneal alternativo y comparar curvas de aprendizaje frente al annealing original.
+- Auditor\u00eda de reproducibilidad: los estados completos permiten verificar que un entrenamiento publicado es reproducible paso a paso, incluyendo el estado aleatorio.
+- Estudio de din\u00e1mica de optimizadores: al incluir momentos de Muon y AdamW, se pueden analizar trayectorias de actualizaci\u00f3n y comparar comportamientos entre fases.
+- An\u00e1lisis de fases de SFT y RL: los checkpoints de Fase 3 (run 01 y run 02b) y Fase 4 (RL v1 con GRPO) permiten estudiar el efecto del rebalanceo de datos de rechazo y del RL sobre el modelo base.
+- Investigaci\u00f3n sobre modelos MoE peque\u00f1os: con 0,9B totales y 0,2B activos, sirve como banco de pruebas para estudiar enrutamiento de expertos y eficiencia en modelos compactos.
+- Docencia y formaci\u00f3n: el conjunto de checkpoints intermedios con estados completos es material did\u00e1ctico para explicar el ciclo de vida de un entrenamiento moderno (preentrenamiento, SFT, RL).
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la informaci\u00f3n disponible.
 
 ## Requisitos de hardware
-
-- VRAM para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de ~915,6 M de parametros en fp32 ocupa unos 3,66 GB de pesos; en fp16 serian ~1,83 GB y en cuantizacion de 8 bits ~0,92 GB, sin contar el estado de activacion ni el contexto. Estos calculos son estimaciones, no datos del autor.
-- VRAM para reanudar entrenamiento: cada checkpoint ocupa ~7,5 GB (pesos fp32 ~3,66 GB mas estado del optimizador ~3,87 GB), a lo que hay que sumar el estado RNG y el JSON. El entrenamiento original se hizo en una unica H100.
-- GPU recomendadas: H100 para entrenamiento (segun el autor); para inferencia, cualquier GPU consumer con suficiente VRAM para el formato elegido.
-- GPU consumer: probablemente cabe en GPUs de 8 GB o mas en fp16 o cuantizacion, aunque no hay datos oficiales que lo confirmen.
-- Opciones de despliegue: no disponible. El autor remite al repositorio principal de pesos para inferencia y al repositorio de GitHub para el codigo de entrenamiento. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia: no disponible en la informaci\u00f3n proporcionada; el repositorio de pesos de inferencia ocupa aproximadamente 3,7 GB, lo que sugiere que cabe en GPUs de consumo con cuantizaci\u00f3n o en FP16/BF16 en GPUs de gama media, pero no se confirma.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible de forma expl\u00edcita; el tama\u00f1o de pesos de inferencia (3,7 GB) es compatible con GPUs de consumo t\u00edpicas, pero no se detalla.
+- Opciones de despliegue: no disponible; el repositorio es de estados de entrenamiento, no de inferencia.
+- Latencia y throughput: no disponibles.
+- Nota: este repositorio ocupa 146 GB e incluye estado del optimizador; no est\u00e1 pensado para inferencia.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informaci\u00f3n proporcionada. Como referencia estructural, el propio autor cita el esquema de nombres de checkpoints de OLMo, pero no se aportan comparativas de rendimiento.
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
+| Modelo | Par\u00e1metros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| BubblSpace MoE-0.9B-A0.2B | ~915,6 M / ~211 M | no disponible | Apache 2.0 | MoE top-8 de 64 expertos; repositorio de estados de entrenamiento |
-| SmolLM2 (familia) | no disponible en la informacion | no disponible | no disponible | Su tokenizer es la base del de este modelo |
-| Alternativas MoE de ~1B | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion proporcionada |
-
-No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables en la informacion proporcionada; la comparativa se limita a lo documentado.
+| BubblSpace MoE-0.9B-A0.2B | 0,9B totales / 0,2B activos | 16k | Apache 2.0 | Pesos de inferencia y estados de entrenamiento en HF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El repositorio contiene estados de entrenamiento (pesos mas optimizador), no un modelo listo para inferencia; para uso practico debe emplearse el repositorio principal de pesos.
-- La reanudacion exacta requiere el codigo del repositorio de GitHub y el script `restore_checkpoint.py`; sin ellos los ficheros no son directamente utilizables.
-- La fase 1 se entreno solo en ingles y no se documentan capacidades multilingues; el rendimiento en castellano es desconocido.
-- No hay benchmarks publicados, por lo que no puede evaluarse su calidad frente a alternativas.
-- Riesgo de alucinacion y sesgos: no documentados por el autor; al entrenarse sobre FineWeb-Edu y datos web, es previsible que herede sesgos de esas fuentes, aunque no se cuantifican.
-- Longitud de contexto no especificada: no puede garantizarse el comportamiento en conversaciones o documentos largos.
-- Licencia Apache 2.0: permite uso comercial, pero el autor declara el modelo "for learning and research purposes only" y lo entrega "AS IS" sin garantia, sin responsabilidad de AIEDX Private Limited sobre las salidas.
-- Los pesos estan en fp32; no se ofrecen versiones cuantizadas oficiales, lo que limita el despliegue en hardware modesto sin conversion manual.
-- El modelo es de escala reducida (~211 M activos); no debe esperarse un rendimiento comparable al de modelos de decenas de miles de millones de parametros.
+- Este repositorio contiene estados de entrenamiento, no un modelo listo para inferencia; para uso pr\u00e1ctico debe emplearse el repositorio de pesos separado.
+- El tama\u00f1o del repositorio (146 GB) y la inclusi\u00f3n de estado del optimizador lo hacen inadecuado para despliegue en producci\u00f3n.
+- Idioma: el preentrenamiento documentado es solo en ingl\u00e9s; el rendimiento en otros idiomas no est\u00e1 garantizado.
+- Riesgo de alucinaci\u00f3n: no evaluado en la informaci\u00f3n disponible; modelos de este tama\u00f1o suelen presentar alucinaciones frecuentes.
+- Sesgos conocidos: no documentados.
+- La Fase 3 run 01 present\u00f3 sobre-rechazo de comandos inofensivos, seg\u00fan la model card; la run 02b rebalance\u00f3 los datos de rechazo, pero no se detallan resultados.
+- Licencia Apache 2.0: permite uso comercial, pero no se aportan garant\u00edas de calidad ni evaluaciones de seguridad.
+- No hay datos de benchmarks, latencia ni requisitos de hardware verificados.
 
 ## Enlaces
-
-- Repositorio de Hugging Face (estados de entrenamiento): https://huggingface.co/TheFireHacker/bubblspace-moe0.9b-a0.2b-training-states
-- Repositorio principal del modelo (solo pesos): https://huggingface.co/TheFireHacker/bubblspace-moe0.9b-a0.2b
-- Codigo, configuraciones y recetas de datos: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B
-- Config base de la fase 1: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B/blob/main/configs/base.yaml
-- Config de la fase 2: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B/blob/main/configs/phase2.yaml
+- Repositorio de estados de entrenamiento: https://huggingface.co/TheFireHacker/bubblspace-moe0.9b-a0.2b-training-states
+- Repositorio de pesos de inferencia: https://huggingface.co/TheFireHacker/bubblspace-moe0.9b-a0.2b
+- C\u00f3digo, configuraciones y recetas de datos: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B
+- Configuraci\u00f3n base: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B/blob/main/configs/base.yaml
+- Configuraci\u00f3n Fase 2: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B/blob/main/configs/phase2.yaml
+- Configuraci\u00f3n Fase 2.5a: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B/blob/main/configs/phase25a.yaml
+- Configuraci\u00f3n Fase 2.5b: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B/blob/main/configs/phase25b.yaml
+- Configuraci\u00f3n Fase 3: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B/blob/main/configs/phase3.yaml
+- Configuraci\u00f3n Fase 3 run 02b: https://github.com/thefirehacker/bubblspace-MoE-0.9B-A0.2B/blob/main/configs/phase3_run02b.yaml

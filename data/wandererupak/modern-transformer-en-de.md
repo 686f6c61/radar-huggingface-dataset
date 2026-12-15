@@ -2,89 +2,87 @@
 
 ## Resumen
 
-modern-transformer-en-de es un modelo de traducción automática inglés-alemán desarrollado por el usuario wandererupak (Rupak Tiwari, Kathmandu University) y publicado en Hugging Face bajo licencia MIT. Se trata de un experimento de entrenamiento desde cero ("from scratch") sobre el corpus WMT14, con 200.000 pares de frases inglés-alemán, y no de un modelo derivado de un checkpoint preentrenado de gran escala.
+`wandererupak/modern-transformer-en-de` es un modelo de traduccion automatica ingles-aleman entrenado desde cero por el autor `wandererupak`. Se trata de un experimento de investigacion que combina una pila decoder-only con tecnicas modernas: Pre-RMSNorm, RoPE (rotary position embeddings), grouped-query attention, QK-norm y una mezcla de expertos top-2 con activacion SwiGLU. El entrenamiento se realizo sobre 200.000 pares del corpus WMT14 ingles-aleman.
 
-La arquitectura es un transformer decoder-only con un conjunto de decisiones técnicas propias de los modelos lingüísticos modernos: Pre-RMSNorm, embeddings posicionales rotatorios (RoPE), atención con consultas agrupadas (grouped-query attention, GQA), normalización QK y una mezcla de expertos (MoE) de tipo top-2 con expertos SwiGLU. La model card no especifica el número de parámetros, la longitud de contexto ni la composición exacta de la mezcla de expertos.
+El modelo es relevante como referencia educativa y de investigacion sobre arquitecturas transformer modernas aplicadas a traduccion, no como solucion de produccion. Su tamano de repositorio es de 0,2 GB, lo que sugiere un modelo pequeno (probablemente por debajo de 100 millones de parametros, aunque el dato exacto no esta disponible). La licencia MIT facilita su reutilizacion y estudio.
 
-El modelo es relevante como referencia educativa y de investigación: demuestra cómo aplicar técnicas de arquitectura contemporáneas a una tarea de traducción supervisada con un presupuesto de datos reducido. En el momento de redactar esta ficha no se han publicado métricas de evaluación finales (BLEU, chrF, COMET) ni resultados de benchmarks, y el repositorio registra cero descargas y cero likes.
+No se dispone de informacion sobre el pipeline de inferencia ni de la longitud de contexto, y las metricas publicadas (BLEU 0,6676, chrF 17,895) indican un rendimiento modesto, coherente con un entrenamiento desde cero sobre un conjunto de datos reducido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con Pre-RMSNorm, RoPE, grouped-query attention, QK-norm y MoE top-2 con expertos SwiGLU |
+| Arquitectura | Transformer decoder-only con Pre-RMSNorm, RoPE, grouped-query attention, QK-norm y MoE top-2 con SwiGLU |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (arquitectura MoE top-2, pero sin cifra publicada) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) y alemán (de) |
+| Idiomas soportados | ingles (en), aleman (de) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (librería declarada: pytorch; no se confirma safetensors ni GGUF) |
+| Formato de pesos | PyTorch (libreria `pytorch`; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una pila decoder-only, es decir, sin encoder separado, lo que lo aleja del transformer encoder-decoder clásico de traducción (Vaswani et al., 2017) y lo acerca a los diseños de modelos lingüísticos generativos actuales. Incorpora Pre-RMSNorm (normalización previa a cada subcapa con RMS en lugar de LayerNorm), RoPE para codificar la posición relativa mediante rotaciones en el espacio de queries y keys, grouped-query attention para reducir el coste de memoria del KV cache, QK-norm para estabilizar la atención, y una mezcla de expertos con enrutamiento top-2 sobre expertos SwiGLU. La model card no detalla el número de capas, la dimensión oculta, el número de cabezas ni el número de expertos.
+El modelo emplea una pila decoder-only con normalizacion Pre-RMSNorm, embeddings posicionales rotatorios (RoPE), atencion con grouped-query attention y normalizacion QK para estabilizar el entrenamiento. La capa de alimentacion hacia delante es una mezcla de expertos (MoE) con seleccion top-2 y activacion SwiGLU, una combinacion poco habitual en modelos de traduccion de este tamano.
 
-El entrenamiento se realizó desde cero sobre 200.000 pares de frases del corpus WMT14 inglés-alemán. No se documenta el número total de tokens procesados, la composición exacta del dataset, ni si hubo fases de ajuste fino supervisado adicional, RLHF o DPO. Las curvas de entrenamiento están publicadas en Weights & Biases (proyecto transformer-scratch, run 3yd8wmzn), donde el autor indica que ambas arquitecturas comparadas registran en el mismo proyecto para poder superponer curvas. La evaluación final no había concluido en el momento de la publicación.
+El entrenamiento se realizo desde cero sobre 200.000 pares de frases del dataset WMT14 ingles-aleman. No se indica el numero total de tokens procesados, la composicion detallada del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Las curvas de entrenamiento estan disponibles publicamente en Weights & Biases (enlaces en la seccion final).
 
 ## Capacidades
 
-- Traducción automática directa inglés-alemán, entrenada específicamente para ese par de idiomas.
-- Generación de texto condicionada por el prompt de origen en el marco decoder-only.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas a inglés y alemán; no se declaran otros idiomas.
-- Modo thinking, visión o audio: no disponible.
-- Capacidad de instrucción conversacional: no documentada; el modelo está orientado a traducción, no a diálogo general.
+- Traduccion automatica de ingles a aleman (y potencialmente en sentido inverso, aunque la model card no lo especifica).
+- Generacion de texto autoregresiva en el dominio de traduccion.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingue limitada a los dos idiomas declarados (en, de).
+- No se documentan capacidades especiales como modo thinking, vision o audio.
 
 ## Casos de uso
 
-- Traducción de documentación técnica EN-DE: el modelo puede traducir manuales, guías y textos de referencia entre inglés y alemán, aprovechando el dominio WMT14, que incluye textos de diversa procedencia. Adecuado para prototipos y experimentos, no para producción sin evaluación previa.
-- Investigación en arquitecturas MoE para traducción: sirve como banco de pruebas para estudiar el efecto de Pre-RMSNorm, RoPE, GQA y QK-norm en una tarea supervisada de traducción con datos limitados.
-- Reproducción de experimentos desde cero: el autor publica curvas en Weights & Biases y el checkpoint en Hugging Face, lo que permite replicar el pipeline de entrenamiento y comparar configuraciones.
-- Generación de pares paralelos sintéticos: puede usarse para aumentar corpus EN-DE en pipelines de datos, siempre que la calidad se valide con métricas automáticas y revisión humana.
-- Evaluación comparativa de tokenizadores y estrategias de decodificación: al ser un modelo pequeño y entrenado desde cero, es útil para medir el impacto de decisiones de tokenización y decodificación en BLEU/chrF.
-- Docencia y formación: ejemplo práctico de implementación de un transformer moderno con MoE en PyTorch para cursos de aprendizaje automático.
-- Traducción de textos breves en entornos de bajo recursos: si el modelo cabe en GPU de consumo (dato no confirmado), podría desplegarse localmente para traducciones puntuales.
+- Estudio de arquitecturas modernas: el modelo sirve como referencia para analizar el efecto de Pre-RMSNorm, RoPE, GQA, QK-norm y MoE top-2 en tareas de traduccion, comparando curvas de entrenamiento publicas.
+- Experimentos academicos de traduccion automatica: util como linea base desde cero sobre WMT14 para comparar con modelos preentrenados.
+- Prototipado de pipelines de traduccion en entornos de investigacion con licencia MIT.
+- Analisis de mezclas de expertos en tareas seq2seq: permite estudiar el enrutamiento top-2 en un contexto controlado y de bajo coste computacional.
+- Docencia y formacion: ejemplo reproducible de entrenamiento desde cero con registro publico en Weights & Biases.
+- Evaluacion de metricas: util para practicar con BLEU, chrF, chrF++ y METEOR sobre un modelo propio.
+- No se recomienda su uso en produccion de traduccion por su rendimiento modesto y la falta de documentacion sobre contexto y cuantizacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la evaluación no ha finalizado y que las métricas declaradas en los tags (BLEU, chrF, COMET) corresponden a la configuración prevista, no a resultados medidos.
+| Metrica | Valor |
+|---|---|
+| BLEU | 0,6676 |
+| chrF | 17,8950 |
+| chrF++ | 16,3248 |
+| METEOR | 0,0866 |
+| Perplejidad | 417,9556 |
+
+No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del número de parámetros, que no se ha publicado.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no confirmada; sin cifra de parámetros no puede determinarse.
-- Opciones de despliegue: la librería declarada es PyTorch; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI, ni la disponibilidad de pesos en GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; el tamano del repositorio (0,2 GB) sugiere que el modelo cabe holgadamente en GPU consumer, pero no se especifica la precision de los pesos.
+- GPU recomendadas: no disponible; por el tamano del repositorio, previsiblemente cualquier GPU con al menos 1-2 GB de VRAM seria suficiente.
+- Cabe en GPU consumer: probablemente si, aunque no se confirma.
+- Opciones de despliegue: no se documentan; al usar PyTorch puro, seria necesario cargar los pesos con la libreria `pytorch` y el codigo de arquitectura del autor.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| modern-transformer-en-de | no disponible | no disponible | MIT | Hugging Face (0 descargas) | Entrenado desde cero en WMT14 EN-DE, decoder-only con MoE |
-| Helsinki-NLP/opus-mt-en-de | no disponible en esta ficha | no disponible | CC-BY-4.0 (habitual en OPUS-MT) | Hugging Face, ampliamente usado | Encoder-decoder Marian, entrenado en corpus OPUS; referencia consolidada para EN-DE |
-| facebook/mbart-large-50 | 610M (aproximado, según model card pública) | 1024 tokens | MIT | Hugging Face | Multilingüe, encoder-decoder; cubre EN-DE entre 50 idiomas |
-| google/mt5-small | 300M (aproximado) | 512 tokens | Apache 2.0 | Hugging Face | Multilingüe encoder-decoder; base para ajuste fino en traducción |
-
-Los datos de los modelos comparativos provienen de sus model cards públicas; los de modern-transformer-en-de no están disponibles, por lo que la comparación cuantitativa no puede completarse.
+No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia cualitativa, modelos de traduccion en-de populares como MarianMT o NLLB son preentrenados y de mayor tamano, pero no se han encontrado cifras en esta busqueda para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Ausencia de métricas de evaluación publicadas: no hay BLEU, chrF ni COMET medidos, por lo que no puede afirmarse su calidad frente a alternativas establecidas.
-- Entrenamiento con solo 200.000 pares: corpus reducido para traducción de calidad; es probable un rendimiento inferior a modelos entrenados con millones de pares.
-- Sesgos: no documentados; al entrenarse sobre WMT14, hereda los sesgos de dominio y estilo de ese corpus (noticias y textos web).
-- Riesgo de alucinación: no evaluado; en un decoder-only sin evaluación, la fidelidad de la traducción no está garantizada.
-- Limitaciones de idioma: solo inglés y alemán; no se declara soporte para otros idiomas ni para variantes dialectales.
-- Restricciones de licencia: MIT permite uso comercial y modificación, pero el autor no ofrece garantías ni soporte; conviene verificar la procedencia de los datos WMT14 para usos derivados.
-- Estado del repositorio: cero descargas y cero likes, sin pipeline declarado; no hay evidencia de uso en producción.
-- Formato de pesos no confirmado: la ausencia de safetensors o GGUF documentados complica el despliegue con herramientas estándar.
-- Caveat para producción: no recomendado para sistemas en producción sin una evaluación independiente y una comparación con modelos de traducción consolidados.
+- Entrenado desde cero sobre solo 200.000 pares, lo que limita la calidad y generalizacion de la traduccion.
+- Perplejidad alta (417,9556) y BLEU bajo (0,6676 en escala 0-1, equivalente a 66,76 si se expresara en porcentaje), indicativos de un rendimiento modesto.
+- No se documenta la longitud de contexto soportada, lo que impide conocer el limite de frases o parrafos.
+- No se documentan sesgos; al entrenarse solo con WMT14, puede heredar sesgos del corpus.
+- Riesgo de alucinacion en traducciones fuera de dominio.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias.
+- No se documenta cuantizacion ni formatos GGUF, por lo que el despliegue en herramientas como llama.cpp u Ollama no esta soportado de forma directa.
+- No hay informacion sobre el pipeline de inferencia ni sobre el codigo de carga del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wandererupak/modern-transformer-en-de
-- Curvas de entrenamiento (run concreto): https://wandb.ai/rupaktiwari-kathmandu-university/transformer-scratch/runs/3yd8wmzn
-- Proyecto de Weights & Biases: https://wandb.ai/rupaktiwari-kathmandu-university/transformer-scratch
-- Dataset WMT14: no disponible enlace directo en la información proporcionada
+- Hugging Face: https://huggingface.co/wandererupak/modern-transformer-en-de
+- Curvas de entrenamiento (run): https://wandb.ai/rupaktiwari-kathmandu-university/transformer-scratch/runs/3yd8wmzn
+- Proyecto Weights & Biases: https://wandb.ai/rupaktiwari-kathmandu-university/transformer-scratch

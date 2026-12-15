@@ -1,112 +1,88 @@
 # XHToken/Spark-X2.6-1.7B-GGUF
 
 ## Resumen
+Spark-X2.6-1.7B es un modelo de lenguaje compacto de 1.976 millones de parametros desarrollado por XHToken, disenado para inferencia en dispositivo (on-device). Se trata de la segunda entrega de la serie Spark-X2.6, tras el modelo de 4B, y supone una evolucion del anterior Spark-X2.5-1.7B del que hereda exactamente la misma arquitectura, mejorando sus capacidades mediante un post-entrenamiento mas refinado en codigo, uso de agentes, contexto largo, multilingue y razonamiento.
 
-Spark-X2.6-1.7B es un modelo de lenguaje compacto de tipo transformer decoder-only desarrollado por XHToken, segundo miembro de la serie Spark-X2.6 tras el Spark-X2.6-4B. Está diseñado específicamente para despliegue en dispositivo (on-device) y constituye una actualización del Spark-X2.5-1.7B, del que conserva exactamente la misma arquitectura: las mejoras de capacidad provienen íntegramente de un post-entrenamiento refinado. Con 1.976.092.672 parámetros, se posiciona en la franja de los modelos de ~2B orientados a inferencia local eficiente.
-
-El modelo pone el foco en tres ejes: capacidades reforzadas de código, uso de herramientas y razonamiento agéntico multi-paso; soporte de contexto largo (la configuración de servicio de referencia de SGLang apunta a 1.048.576 tokens); y un presupuesto de razonamiento configurable en tres niveles (ninguno, bajo, alto) que permite ajustar latencia, coste y calidad de forma dinámica. Según el autor, ofrece el mejor throughput de decodificación entre modelos de tamaño comparable en sus evaluaciones, con una implementación optimizada de llama.cpp.
-
-La relevancia actual del modelo radica en su combinación de licencia Apache 2.0, pesos en GGUF para inferencia local y soporte bilingüe inglés-chino, lo que lo hace apto para integración comercial sin restricciones adicionales y para escenarios de borde donde no es viable depender de una API en la nube.
+El modelo esta orientado a desarrolladores que necesitan un LLM ligero y eficiente para despliegue local, con un presupuesto de razonamiento configurable (none, low, high) que permite equilibrar calidad, latencia y coste de inferencia. La version publicada en este repositorio es una cuantizacion GGUF del modelo base, lista para ejecutarse con llama.cpp y runtimes compatibles. Su licencia Apache 2.0 y el soporte de ingles y chino lo hacen adecuado para prototipado y produccion en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (misma arquitectura que Spark-X2.5-1.7B; detalles internos no disponibles) |
-| Parametros totales | 1.976.092.672 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 1.048.576 tokens en la configuración de servicio de referencia (SGLang); contexto nativo de entrenamiento no disponible |
-| Tipos de cuantizacion | GGUF (el repositorio distribuye pesos cuantizados; niveles concretos no disponibles) |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Arquitectura | Transformer (misma arquitectura que Spark-X2.5-1.7B) |
+| Parametros totales | 1.976.092.672 (~1.7B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones no detalladas; el repositorio incluye 12.3 GB de pesos) |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo -GGUF); el modelo base se distribuye para transformers |
-| Tamano del repositorio | 12,3 GB |
-| Libreria | transformers (version requerida: 4.57.1) |
-| Pipeline | text-generation |
-| Compatibilidad | endpoints_compatible, conversational |
+| Formato de pesos | GGUF (repositorio de cuantizacion); pesos base en safetensors en el modelo original |
 
 ## Arquitectura y entrenamiento
+Spark-X2.6-1.7B mantiene la misma arquitectura transformer que su predecesor Spark-X2.5-1.7B, sin cambios estructurales. Las mejoras de capacidad provienen exclusivamente del post-entrenamiento, que segun el autor refuerza el rendimiento en programacion, uso de herramientas, planificacion multi-paso, razonamiento sobre contextos extensos y tareas multilingues.
 
-El modelo mantiene la arquitectura del Spark-X2.5-1.7B sin cambios, según declara el autor. No se especifica en la información disponible el tipo exacto de atención, la composición de capas ni si incorpora mecanismos híbridos (SSM, atención lineal u otros). Las ganancias de capacidad respecto a la versión anterior se atribuyen exclusivamente a un post-entrenamiento mejorado, que según la model card incide en código, comportamiento agéntico, contexto largo, multilingüismo y razonamiento. No se detalla el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF, DPO u otras técnicas de alineación.
-
-La innovación técnica más destacable es el presupuesto de razonamiento controlable en tres niveles (none, low, high). El autor cuantifica el compromiso: al pasar de high a low, la puntuación media cae 4,0 puntos mientras la longitud media de salida se reduce un 37,3 % (frente a 1,7 puntos y 22,0 % en el Spark-X2.6-4B). Además, el autor mantiene una implementación optimizada de llama.cpp que, según sus mediciones en RTX 4090, amplía la ventaja de throughput en todas las longitudes de contexto evaluadas.
+Una innovacion destacable es el presupuesto de razonamiento configurable con tres niveles (none, low, high). Segun los datos del autor, pasar de high a low reduce la puntuacion media en 4.0 puntos pero recorta la longitud media de salida un 37.3% en el modelo de 1.7B (frente a 1.7 puntos y 22.0% en el 4B). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno, con plantilla de chat propia (`apply_chat_template`) y soporte del flag `enable_thinking`.
-- Razonamiento con presupuesto configurable: tres niveles (none, low, high) que permiten equilibrar calidad, latencia y coste.
-- Generación de código y tareas de ingeniería de software, con mejoras sustanciales declaradas respecto a Spark-X2.5-1.7B.
-- Uso de herramientas (tool calling / function calling) y razonamiento agéntico multi-paso, incluyendo planificación compleja.
-- Razonamiento sobre contextos extensos (long-context), con configuración de servicio de hasta 1.048.576 tokens.
-- Capacidades matemáticas y de conocimiento general evaluadas en los benchmarks del autor.
-- Multilingüe limitado a inglés y chino.
-- Inferencia eficiente en dispositivo, con decodificación de alto throughput según las evaluaciones del autor.
-- Compatibilidad con endpoints conversacionales y despliegue en SGLang (NVIDIA y Ascend NPU).
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento con presupuesto configurable (none, low, high) para ajustar latencia y calidad.
+- Programacion y tareas de ingenieria de software.
+- Uso de herramientas (tool use) y function calling en escenarios agenticos.
+- Planificacion multi-paso y razonamiento sobre contextos largos.
+- Capacidades matematicas y de conocimiento general.
+- Inferencia eficiente en dispositivo con decodificacion de alto rendimiento.
+- Compatible con endpoints y runtimes tipo llama.cpp (implementacion optimizada publicada por el autor).
 
 ## Casos de uso
-
-- Asistente de código en local: el modelo puede generar y completar código en un IDE o pipeline de CI/CD sin salir del equipo del desarrollador, aprovechando sus mejoras específicas en ingeniería de software y su licencia Apache 2.0 para integración comercial.
-- Agente autónomo de múltiples pasos: con tool calling y planificación multi-paso, encaja en orquestadores que encadenan llamadas a APIs, consultas a bases de datos y acciones sobre ficheros, ajustando el nivel de razonamiento según la complejidad de cada paso.
-- Atención al cliente bilingüe (inglés/chino): gestión de conversaciones multi-turno con contexto largo, adecuado para soporte técnico donde el historial de incidencia es extenso y se requiere mantener coherencia a lo largo de muchos turnos.
-- Análisis de documentos extensos en el borde: resumen, extracción y preguntas sobre contratos, informes o expedientes que superan la ventana típica de modelos pequeños, gracias a la configuración de contexto de hasta 1.048.576 tokens.
-- Procesamiento en dispositivo sin conectividad: asistentes embebidos en portátiles, estaciones de trabajo o equipos industriales donde no hay acceso a la nube, con cuantización GGUF para reducir requisitos de memoria.
-- Enrutamiento y clasificación de consultas con razonamiento ligero: usando el nivel de pensamiento "none" o "low" para tareas de alta frecuencia y baja latencia, reservando el nivel "high" para casos ambiguos.
-- Generación aumentada por recuperación (RAG) local: combinación con un índice vectorial en el propio dispositivo para responder sobre documentación interna, manteniendo los datos fuera de servicios externos.
+- Asistentes locales en dispositivo: el modelo cabe en GPU de consumo y ofrece alta velocidad de decodificacion en contextos cortos, ideal para asistentes embebidos en portatiles o equipos sin GPU dedicada de gran capacidad.
+- Generacion de codigo asistida: con soporte de tool calling y mejoras en programacion, puede integrarse en editores o pipelines de CI/CD para autocompletado, revision de fragmentos y generacion de pruebas.
+- Agentes multi-paso: su capacidad de planificacion y uso de herramientas permite construir agentes que encadenan llamadas a APIs o comandos locales con un presupuesto de razonamiento ajustable segun la tarea.
+- Atencion al cliente bilingue (ingles/chino): conversaciones multi-turno en ambos idiomas con latencia baja, adecuado para despliegue en entornos con restricciones de coste.
+- Extraccion y verificacion de informacion: con el nivel de razonamiento desactivado para extraccion corta o activado en low para verificacion puntual, puede procesar documentos y devolver datos estructurados.
+- Analisis de trazas y errores en desarrollo: el autor menciona un caso de uso de localizacion de errores (Error Locator) con trazas adjuntas, aunque advierte que el modelo de 1.7B puede asignar confianza alta sin evidencia suficiente en algunos casos.
+- Procesamiento en el borde (edge): despliegue en dispositivos con recursos limitados gracias al formato GGUF y a las cuantizaciones disponibles.
 
 ## Benchmarks y rendimiento
+El autor publica graficas de benchmarks (agent, code, math, general, knowledge) comparando con Qwen3.5-2B, MiniCPM-2B y LFM2.5-2.6B, afirmando resultados state-of-the-art en la mayoria de tareas para su tamano. Sin embargo, en la informacion proporcionada no se incluyen valores numericos concretos de esos benchmarks, por lo que no es posible reproducir una tabla con cifras.
 
-El autor declara resultados state-of-the-art entre modelos open source de tamaño comparable en tareas de agente, código, matemáticas, conocimiento general y contexto largo, y publica gráficas comparativas (`images/all_benchmark.svg`) frente a modelos on-device similares. Sin embargo, en la información proporcionada no se incluyen los valores numéricos de dichos benchmarks.
-
-No se han publicado resultados de benchmarks con cifras en la informacion disponible.
-
-Datos cuantitativos sí disponibles en la información:
-
-| Metrica | Valor |
-|---|---|
-| Caida media de puntuacion al pasar de high a low (Spark-X2.6-1.7B) | 4,0 puntos |
-| Reduccion de longitud media de salida al pasar de high a low (Spark-X2.6-1.7B) | 37,3 % |
-| Caida media de puntuacion al pasar de high a low (Spark-X2.6-4B) | 1,7 puntos |
-| Reduccion de longitud media de salida al pasar de high a low (Spark-X2.6-4B) | 22,0 % |
-| Modelos comparados en eficiencia de decodificacion | Qwen3.5-2B, MiniCPM-2B, LFM2.5-2.6B |
-| Hardware de las pruebas de throughput | RTX 4090 |
+Datos cuantitativos disponibles del propio autor:
+- Reduccion de longitud media de salida al pasar de high a low: 37.3% (1.7B) frente a 22.0% (4B).
+- Caida de puntuacion media asociada: 4.0 puntos (1.7B) frente a 1.7 puntos (4B).
+- Rendimiento de decodificacion superior a Qwen3.5-2B, MiniCPM-2B y LFM2.5-2.6B en contextos cortos segun sus evaluaciones, con ventaja ampliada usando su implementacion optimizada de llama.cpp en RTX 4090.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa por tamaño (1,98B parámetros): ~4 GB en FP16, ~2-2,5 GB en cuantización de 8 bits y ~1,2-1,5 GB en cuantizaciones de 4 bits; estas cifras son estimaciones por parámetros, no datos publicados por el autor.
-- El repositorio GGUF ocupa 12,3 GB, lo que sugiere que incluye múltiples niveles de cuantización en un mismo repo.
-- GPU recomendadas: RTX 4090 para las pruebas de throughput publicadas; el autor también documenta despliegue en aceleradores Ascend NPU (A2 y A3) mediante imágenes SGLang.
-- Cabe holgadamente en GPU de consumo: cualquier GPU con 4-8 GB de VRAM debería poder ejecutar las cuantizaciones de 4 y 8 bits; no se dispone de lista oficial de GPUs validadas.
-- Opciones de despliegue: transformers 4.57.1 (con `trust_remote_code=True`), SGLang (imagen `lmsysorg/sglang:nightly-dev-cu13-20260827-20621aa1` para NVIDIA; imágenes `quay.io/ascend/sglang` para Ascend), y llama.cpp mediante la implementación optimizada del autor (`github.com/XHToken/llama.cpp`). Compatible con endpoints conversacionales.
-- Latencia y throughput: el autor afirma liderar el throughput de decodificación en contextos cortos frente a Qwen3.5-2B, MiniCPM-2B y LFM2.5-2.6B, con ventaja ampliada en todas las longitudes probadas sobre RTX 4090. No se publican cifras de tokens por segundo en la información disponible.
+- VRAM estimada: no disponible de forma explicita; para un modelo de ~1.7B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 1-2 GB y las de 8 bits alrededor de 2-3 GB, pero el autor no publica cifras por cuantizacion.
+- GPU recomendadas: el autor evalua en RTX 4090; por tamano, cabe en GPU de consumo como RTX 3060, 4060 o superiores, y en GPUs de datacenter (A100, H100) sin problema.
+- Cabe en consumer GPU: si, dado su tamano de ~1.7B y formato GGUF.
+- Opciones de despliegue: llama.cpp (con implementacion optimizada del autor), runtimes compatibles con GGUF, y Transformers (se indica transformers==4.57.1 para el modelo base).
+- Latencia y throughput: el autor reporta liderazgo en velocidad de decodificacion en contextos cortos frente a modelos comparables; no se publican cifras absolutas de tokens por segundo en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Spark-X2.6-1.7B | 1,98B | hasta 1.048.576 (config. SGLang) | Apache 2.0 | HF (GGUF y base), SGLang, llama.cpp | Presupuesto de razonamiento en 3 niveles; bilingüe en/zh |
-| Qwen3.5-2B | no disponible | no disponible | no disponible | no disponible | Citado por el autor como referencia de eficiencia on-device |
-| MiniCPM-2B | no disponible | no disponible | no disponible | no disponible | Citado por el autor como referencia de eficiencia on-device |
-| LFM2.5-2.6B | no disponible | no disponible | no disponible | no disponible | Citado por el autor como referencia de eficiencia on-device |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Spark-X2.6-1.7B | ~1.7B | no disponible | Apache 2.0 | Presupuesto de razonamiento configurable; en/zh |
+| Qwen3.5-2B | ~2B | no disponible | no disponible | Comparado por el autor en benchmarks e inferencia |
+| MiniCPM-2B | ~2B | no disponible | no disponible | Comparado por el autor en inferencia |
+| LFM2.5-2.6B | ~2.6B | no disponible | no disponible | Comparado por el autor en inferencia |
 
-Los datos de los modelos comparables no figuran en la información proporcionada; solo se mencionan como términos de comparación en las evaluaciones de throughput del autor. No se dispone de una comparativa de rendimiento en benchmarks con cifras.
+El autor situa a Spark-X2.6-1.7B por delante de estos modelos en la mayoria de benchmarks de su evaluacion y en velocidad de decodificacion en contextos cortos, aunque no se aportan cifras detalladas en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Idiomas limitados a inglés y chino; el rendimiento en castellano u otras lenguas no está evaluado ni declarado.
-- Riesgo de alucinación inherente a modelos de 2B parámetros; no se han publicado tasas de factualidad ni evaluaciones de calibración.
-- Sesgos conocidos: no se documenta ningún análisis de sesgo, toxicidad o seguridad en la información disponible.
-- El contexto de 1.048.576 tokens corresponde a una configuración de servicio en SGLang que, según la propia model card, requiere recursos suficientes; no equivale necesariamente al contexto nativo de entrenamiento ni garantiza calidad uniforme en toda la ventana.
-- El modelo requiere `trust_remote_code=True` en transformers, lo que implica ejecutar código del repositorio; conviene auditar el código remoto antes de usarlo en producción.
-- Dependencia de una versión concreta de transformers (4.57.1) para el flujo de referencia.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero no se ofrece garantía ni indemnización por parte del autor.
-- Las afirmaciones de rendimiento (state-of-the-art, liderazgo en throughput) proceden del propio autor y no se acompañan de cifras verificables en la información disponible.
-- No hay datos publicados sobre estabilidad en generaciones muy largas, comportamiento con tool calling en producción ni tasas de error en agentes multi-paso.
+- Riesgo de alucinacion y falsa confianza: el autor documenta que, en dos casos del baseline Error Locator, el modelo de 1.7B reconocio la falta de traceback pero asigno confianza global alta y solicito sondas de terminal; conviene validar sus salidas en tareas de diagnostico.
+- Respuestas vacias o cortes por longitud: el autor advierte que un limite de generacion mal ajustado puede producir respuestas finales vacias o paradas por longitud, requiriendo reintentos o manejo de errores a nivel de aplicacion.
+- Presupuesto de razonamiento: el nivel low reduce calidad (4.0 puntos de media en 1.7B) a cambio de un 37.3% menos de tokens; no debe asumirse equivalencia con high.
+- Idiomas: solo se declaran ingles y chino; no hay soporte declarado para castellano ni otros idiomas.
+- Contexto: la longitud de contexto no esta disponible en la informacion proporcionada; debe verificarse antes de disenar aplicaciones que dependan de ventanas largas.
+- Licencia Apache 2.0: permite uso comercial, pero deben verificarse las condiciones de los modelos base y de las cuantizaciones derivadas.
+- Verificacion de plantilla y herramientas: el autor recomienda comprobar la plantilla aplicada y el comportamiento de las herramientas con la cuantizacion y el runtime concretos que se vayan a desplegar.
 
 ## Enlaces
-
-- Modelo GGUF en Hugging Face: https://huggingface.co/XHToken/Spark-X2.6-1.7B-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/XHToken/Spark-X2.6-1.7B
-- Implementación optimizada de llama.cpp: https://github.com/XHToken/llama.cpp
+- Repositorio Hugging Face (GGUF): https://huggingface.co/XHToken/Spark-X2.6-1.7B-GGUF
+- Modelo base: https://huggingface.co/XHToken/Spark-X2.6-1.7B
+- Guia de presupuesto de razonamiento: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/THINKING-BUDGET.md
+- Problemas conocidos de subagentes: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/SUBAGENT-KNOWN-ISSUES.md
+- Implementacion optimizada de llama.cpp: https://github.com/XHToken/llama.cpp
 - Slack: https://join.slack.com/t/tokenspark/shared_invite/zt-432qf8l2f-5~dLyXv8uETr0P0UuC07nw
 - Discord: https://discord.gg/kTDE2Hg8aw
 - YouTube: https://www.youtube.com/@SparkLLM
@@ -114,4 +90,3 @@ Los datos de los modelos comparables no figuran en la información proporcionada
 - Bluesky: https://bsky.app/profile/sparkllm.bsky.social
 - X: https://x.com/sparkllm
 - Zhihu: https://www.zhihu.com/people/zhiikz7qh7m
-- Paper, blog técnico y demo: no disponibles en la información proporcionada.

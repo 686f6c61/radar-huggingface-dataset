@@ -2,101 +2,94 @@
 
 ## Resumen
 
-Gemma-4-12B-it-hermes-adapted es un ajuste fino por refuerzo (RL) del modelo multimodal google/gemma-4-12B-it, publicado por el usuario Sawata97 en Hugging Face. El objetivo es convertir el modelo base en un agente de codigo y terminal de alta eficiencia, pensado para operar detras de Hermes Agent sobre entornos reales en contenedores. El autor empaqueta en un unico repositorio los pesos GGUF cuantizados (Q4_K_M y Q8_0), el proyector multimodal mmproj en BF16 y el adaptador LoRA en crudo para servir con vLLM o Transformers.
+`Gemma-4-12B-it-hermes-adapted` es una adaptación mediante aprendizaje por refuerzo (RL) del modelo multimodal `google/gemma-4-12B-it` (Gemma 4 12B Unified), desarrollada por el usuario Sawata97. El objetivo es convertir el modelo base en un agente de programación eficiente que opere detrás de Hermes Agent en entornos reales de ingeniería de software y terminal, es decir, contenedores con ejecución real de código y comandos.
 
-La arquitectura subyacente es la del modelo base Gemma 4 12B Unified, un transformer multimodal de tipo image-text-to-text con 11.907.350.576 parametros totales segun los safetensors del repositorio. El ajuste se realiza mediante LoRA (r=32, alpha=64) entrenado con TRL y GRPO asincrono sobre los datasets harness-hub/scale800-harbor y harness-hub/termgrade-train-harbor. La licencia declarada es Apache 2.0, con enlace a la licencia especifica de Gemma 4 de Google.
+La adaptación se ha realizado con LoRA (`r=32`, `alpha=64`) y técnicas de GRPO asíncrono sobre dos conjuntos de datos orientados a agentes (`harness-hub/scale800-harbor` y `harness-hub/termgrade-train-harbor`). El repositorio empaqueta tanto el adaptador PEFT original como pesos GGUF cuantizados listos para desplegar (`Q4_K_M` de 7,63 GB y `Q8_0` de 12,67 GB), además de un proyector multimodal `mmproj-BF16.gguf` de 175 MB para visión y audio.
 
-Su relevancia actual radica en el enfoque de eficiencia: el autor reporta mejoras de hasta 1,80x en la tasa de resolucion fuera de dominio sobre SWE-bench Pro, con reducciones de tokens de hasta el 48% en tareas compartidas, manteniendo paridad con el modelo base en razonamiento general y matematicas. El repositorio tiene 85 descargas y 0 likes en el momento de la consulta, y fue creado el 25 de noviembre de 2026.
+Su relevancia radica en que mejora la tasa de resolución de tareas de ingeniería fuera de dominio en SWE-bench Pro de un 12,50 % a un 22,50 % (1,80×) reduciendo el consumo de tokens entre un 16 % y un 48 %, sin degradar el razonamiento general en AIME 2026 o MMLU-Pro. El modelo está publicado bajo licencia Apache 2.0 y soporta inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), base Gemma 4 12B Unified |
-| Parametros totales | 11.907.350.576 |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (7,63 GB) y Q8_0 (12,67 GB); adaptador LoRA en BF16; evaluacion en FP8 (fp8_e4m3) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 (con license_link a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors, GGUF, adaptador PEFT LoRA |
+| Arquitectura | Transformer multimodal (image-text-to-text) con adaptación LoRA sobre Gemma 4 12B Unified |
+| Parametros totales | No disponible (el modelo base es de 12B; el adaptador LoRA ocupa 557 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF `Q4_K_M` (7,63 GB) y `Q8_0` (12,67 GB); adaptador LoRA en precisión original; evaluación en FP8 |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4) |
+| Formato de pesos | Safetensors (PEFT LoRA), GGUF (`Q4_K_M`, `Q8_0`, `mmproj-BF16.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-12B-it, un transformer multimodal que procesa texto e imagen (pipeline image-text-to-text). Sobre esa base se aplica un ajuste LoRA con r=32 y alpha=64, entrenado con TRL y una variante de GRPO asincrono (async-grpo) sobre entornos de ejecucion reales. Los datasets empleados son harness-hub/scale800-harbor y harness-hub/termgrade-train-harbor, orientados a tareas de ingenieria de software y terminal. El entrenamiento se realizo, segun los badges de la model card, en Colab G4 con Gemini 4 Neon.
+El modelo parte de `google/gemma-4-12B-it`, un transformer multimodal de 12B parámetros con capacidad de procesar imagen y texto. Sobre él se aplica un adaptador LoRA con rango 32 y alpha 64, entrenado mediante GRPO asíncrono (async-grpo) con la librería TRL. El entrenamiento se realiza en entornos de ejecución reales (contenedores) a través del framework Harbor y OpenEnv, usando los datasets `harness-hub/scale800-harbor` y `harness-hub/termgrade-train-harbor`, orientados a tareas de agente de software y terminal.
 
-La innovacion principal es el uso de RL sobre entornos containerizados reales para inducir un estilo de razonamiento conciso que se transfiere al modo de pensamiento (`<|think|>`). El autor reporta que este estilo reduce el consumo de tokens sin degradar el rendimiento en benchmarks de razonamiento general, e incluso lo mejora bajo presupuestos de tokens ajustados. El repositorio incluye un proyector multimodal mmproj-BF16.gguf de 175 MB para vision y audio, verificado con llama.cpp, LM Studio y Hermes Agent. No se detalla en la informacion disponible el numero total de tokens de entrenamiento ni la composicion completa del dataset.
+La innovación principal es el ajuste por refuerzo en entornos ejecutables reales, que enseña al modelo a razonar de forma más concisa y a usar menos llamadas a herramientas sin perder capacidad de razonamiento general. Según la model card, el estilo de razonamiento conciso se transfiere al modo de etiquetas think, mejorando AIME 2026 con presupuesto de 16k en +11,67 pp y MMLU-Pro con 4k en +5,00 pp. El adaptador se entrenó en Colab G4 con Gemini 4 Neon según las insignias de la model card.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (texto e imagen) heredados del modelo base Gemma 4 12B.
-- Razonamiento matematico, con mejoras reportadas en AIME 2026 bajo presupuestos ajustados de tokens.
-- Agente de codigo y terminal: resolucion de tareas de ingenieria de software en repositorios reales (TypeScript, Node.js, Python).
-- Soporte de tool calling y uso de herramientas en entornos de agente (Hermes harness), con reduccion reportada del 35,3% en llamadas a herramientas en tareas compartidas.
-- Razonamiento multi-paso y modos de pensamiento (`<|think|>`) con control de presupuesto de tokens.
-- Capacidades multilingues limitadas a ingles y chino segun la model card.
-- Procesamiento de audio mediante el proyector multimodal mmproj (segun la descripcion del repositorio).
+- Generación de texto y razonamiento multimodal (image-text-to-text).
+- Razonamiento matemático y de propósito general (evaluado en AIME 2026 y MMLU-Pro).
+- Agentes de programación y uso de terminal en entornos contenerizados.
+- Soporte de tool calling y uso de herramientas (verificado con Hermes Agent).
+- Razonamiento multi-paso con modo de etiquetas think y presupuestos de tokens ajustables.
+- Capacidades multilingües limitadas a inglés y chino.
+- Procesamiento de visión y audio mediante el proyector `mmproj-BF16.gguf`.
+- Compatible con despliegue en vLLM (LoRA), llama.cpp y LM Studio.
 
 ## Casos de uso
 
-- Agente de ingenieria de software automatizado: el modelo puede operar sobre repositorios reales en contenedores para localizar y corregir fallos, con una tasa de exito fuera de dominio reportada del 22,5% en SWE-bench Pro frente al 12,5% del base.
-- Automatizacion de terminal y tareas de sistema: integrado en Hermes Agent, ejecuta comandos y resuelve tareas de terminal con un tiempo de pared mediano un 15,5% menor en Terminal-Bench 2.1.
-- Asistente de codigo en pipelines de CI/CD: el soporte de tool calling y la reduccion de tokens (hasta 48% en tareas compartidas) lo hacen adecuado para flujos con coste por token controlado.
-- Razonamiento matematico con presupuesto limitado: bajo un limite de 16k tokens alcanza un 67,5% en AIME 2026, util en entornos con restricciones de latencia y coste.
-- Procesamiento de documentos con imagen: el proyector multimodal permite tareas image-text-to-text en ingles y chino, como extraccion de informacion de capturas o diagramas.
-- Despliegue en hardware de consumo: los GGUF Q4_K_M (7,63 GB) permiten ejecucion local con llama.cpp u Ollama en GPU consumer, adecuado para prototipado y agentes de escritorio.
-- Ajuste fino posterior: el adaptador LoRA en crudo (557 MB) permite seguir entrenando o servir con vLLM sin partir del modelo completo.
+- Agente de corrección de bugs en repositorios reales: el modelo puede operar en contenedores con ejecución de código y comandos de terminal, resolviendo tareas de SWE-bench Pro con una tasa de éxito del 22,5 % y un 37,7 % menos de tokens en tareas compartidas, lo que lo hace adecuado para pipelines de CI/CD de reparación automática.
+- Automatización de tareas de terminal: con Terminal-Bench 2.1 reduce el tiempo de pared mediano un 15,5 %, útil para agentes que ejecutan comandos y verifican resultados en entornos de shell.
+- Asistente de programación con tool calling: integrable en Hermes Agent para invocar herramientas, editar archivos y ejecutar pruebas dentro de un bucle agéntico.
+- Razonamiento matemático con presupuesto de tokens ajustado: en AIME 2026 con 16k de presupuesto alcanza 67,5 % (frente a 55,8 % del base), adecuado para entornos con límite de cómputo.
+- Evaluación y clasificación de código en múltiples lenguajes: el adaptador mejora tareas en TypeScript, Node.js y Python, útil para análisis estático asistido o revisión de código.
+- Despliegue local en hardware de consumo: los GGUF `Q4_K_M` (7,63 GB) y `Q8_0` (12,67 GB) permiten ejecución en llama.cpp y LM Studio con el proyector multimodal incluido.
+- Servicio de inferencia con LoRA dinámico: el adaptador PEFT (557 MB) se puede cargar en vLLM sobre el modelo base para servir múltiples adaptadores sin duplicar pesos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion pareada en FP8 (vLLM, `--quantization fp8 --kv-cache-dtype fp8_e4m3`) frente al modelo base.
-
 | Benchmark | Protocolo | Base FP8 | Hermes-Adapted FP8 | Delta | Eficiencia |
 |---|---|---|---|---|---|
-| SWE-bench Pro | 44 estratificadas (11 repos, 40 puntuadas, step_limit=50) | 12,50% (5/40) | 22,50% (9/40) | +10,00 pp (1,80x) | Tokens totales -16,0%; compartidas -37,7% |
-| Scale800 Held-Out | 40 tareas retenidas (Hermes harness) | 22,50% (9/40) | 27,50% (11/40) | +5,00 pp | Tokens compartidas -48,1%; herramientas -35,3% |
-| Terminal-Bench 2.1 | 89 tareas (87 emparejadas) | 16,09% (14/87) | 14,94% (13/87) | -1,15 pp (p=1,0) | Tiempo mediano -15,5% |
-| AIME 2026 (48k) | 30x4=120, Thinking=True, temp=1.0 | 83,33% (100/120) | 84,17% (101/120) | +0,84 pp | Tokens medianos -9,7% |
-| AIME 2026 (16k) | 30x4=120, limite 16.384 | 55,83% (67/120) | 67,50% (81/120) | +11,67 pp | pass@4 +13,33 pp |
-| MMLU-Pro (32k) | — | 77,29% | 77,86% | +0,57 pp | — |
-| MMLU-Pro (4k) | — | 51,0% | 56,0% | +5,00 pp | — |
+| SWE-bench Pro | 40 tareas, 11 repos, step_limit=50 | 12,50 % | 22,50 % | +10,00 pp (1,80×) | Tokens totales -16,0 %; compartidos -37,7 % |
+| Scale800 Held-Out | 40 tareas | 22,50 % | 27,50 % | +5,00 pp | Tokens compartidos -48,1 %; herramientas -35,3 % |
+| Terminal-Bench 2.1 | 87 tareas emparejadas | 16,09 % | 14,94 % | -1,15 pp (p=1,0) | Tiempo de pared mediano -15,5 % |
+| AIME 2026 (48k) | 30×4=120, thinking, temp=1,0 | 83,33 % | 84,17 % | +0,84 pp | Tokens medianos -9,7 % |
+| AIME 2026 (16k) | 30×4=120, tope 16.384 | 55,83 % | 67,50 % | +11,67 pp | — |
+| MMLU-Pro (4k) | tope 4k | 51,0 % | 56,0 % | +5,00 pp | — |
+| MMLU-Pro (32k) | tope 32k | 77,29 % | 77,86 % | +0,57 pp | — |
 
-El modelo base FP8 reproduce la model card oficial de Google DeepMind (MMLU-Pro 77,29% frente a 77,2%; LiveCodeBench v6 71,43% frente a 72,0%), lo que el autor usa como calibracion. La referencia oficial BF16 de AIME 2026 es 77,5% y la de MMLU-Pro 77,2%.
+La evaluación se realizó en FP8 (`--quantization fp8 --kv-cache-dtype fp8_e4m3`) en vLLM, con el base reproduciendo los valores oficiales BF16 de Google DeepMind (MMLU-Pro 77,29 % frente a 77,2 % oficial; LiveCodeBench v6 71,43 % frente a 72,0 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8-9 GB para GGUF Q4_K_M (7,63 GB de pesos) y unos 13-14 GB para Q8_0 (12,67 GB), mas overhead de contexto y del proyector mmproj (175 MB).
-- GPU recomendadas: A100 o H100 para servicio con vLLM en FP8 con concurrencia; RTX 4090 (24 GB) para Q8_0 o Q4_K_M con contexto amplio.
-- GPU consumer: Q4_K_M cabe en GPUs de 8-12 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB); Q8_0 requiere 16 GB o mas.
-- Opciones de despliegue: vLLM con LoRA o pesos fusionados (evaluado en FP8), llama.cpp, LM Studio y Ollama (via GGUF), Transformers con PEFT.
-- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; se reporta una reduccion del 15,5% en tiempo de pared mediano en Terminal-Bench 2.1 y reducciones de tokens de hasta el 48,1% en tareas compartidas.
+- VRAM estimada: los GGUF `Q4_K_M` (7,63 GB) y `Q8_0` (12,67 GB) indican un consumo aproximado de 8-9 GB y 13-14 GB respectivamente, incluyendo overhead de contexto y el proyector multimodal de 175 MB.
+- GPU recomendadas: no especificadas en la información disponible; por tamaño, cabría en RTX 4090 (24 GB) en `Q8_0` y en GPUs de 12 GB en `Q4_K_M`; para el modelo base en BF16 se requerirían GPUs de 24 GB o superiores (A100, H100).
+- Cabe en GPU de consumo: sí, en `Q4_K_M` en GPUs de 12 GB o más; en `Q8_0` en GPUs de 16 GB o más.
+- Opciones de despliegue: vLLM con LoRA, llama.cpp, LM Studio y Hermes Agent (verificado end-to-end).
+- Latencia y throughput: no disponibles de forma directa; el modelo reduce tokens y tiempo de pared (hasta -48,1 % en tokens compartidos y -15,5 % en tiempo de pared mediano en Terminal-Bench).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Gemma-4-12B-it-hermes-adapted | 11,9B | no disponible | SWE-bench Pro 22,5%; AIME 2026 (48k) 84,17% | apache-2.0 | Hugging Face (GGUF + LoRA) |
-| google/gemma-4-12B-it (base) | 11,9B | no disponible | SWE-bench Pro 12,5%; AIME 2026 (48k) 83,33% | licencia Gemma 4 | Hugging Face |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La informacion proporcionada solo permite comparar de forma directa con el modelo base. No se dispone de datos de otros modelos comparables de la misma categoria en el material consultado.
+| Gemma-4-12B-it-hermes-adapted | 12B (base) + LoRA | No disponible | Apache 2.0 | Hugging Face (PEFT + GGUF) | Adaptado para agentes de programación; 22,5 % en SWE-bench Pro |
+| google/gemma-4-12B-it (base) | 12B | No disponible | Gemma 4 | Hugging Face | Base multimodal; 12,5 % en SWE-bench Pro, 83,33 % en AIME 2026 (48k) |
+| Alternativas de agentes de código de 12B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card declara solo ingles y chino; el rendimiento en castellano no esta verificado y podria degradarse respecto al base.
-- Alucinacion: no se documentan evaluaciones de factualidad; el ajuste RL sobre tareas de codigo no garantiza fiabilidad en dominios abiertos.
-- Regresion en Terminal-Bench 2.1: ligera caida de -1,15 pp (no significativa, p=1,0) respecto al base, aunque con menor tiempo de ejecucion.
-- Contexto: la longitud de contexto no se especifica en la informacion disponible; los presupuestos de evaluacion llegan a 48k tokens, pero no se confirma el maximo soportado.
-- Licencia: aunque se declara apache-2.0, el enlace apunta a la licencia de Gemma 4 de Google; conviene revisar los terminos de uso comercial del modelo base antes de produccion.
-- Madurez: repositorio con 85 descargas y 0 likes, creado y actualizado el mismo dia (25 de noviembre de 2026); no hay evidencia de validacion independiente de los resultados.
-- Evaluacion: las cifras provienen del autor y se basan en servidores FP8 con graders propios; la reproducibilidad externa no esta confirmada.
+- Sesgos conocidos: no documentados en la información disponible; al estar entrenado principalmente en inglés y chino, el rendimiento en otros idiomas puede degradarse.
+- Riesgo de alucinación: no cuantificado en la model card; como modelo de 12B, puede generar código o comandos incorrectos en entornos reales.
+- Limitaciones de contexto: la longitud de contexto no está especificada; los benchmarks usan presupuestos de hasta 48k tokens en razonamiento.
+- Restricciones de licencia: Apache 2.0, pero con enlace a la licencia de Gemma 4, que puede imponer condiciones adicionales al uso del modelo base.
+- Caveats para producción: la evaluación se realizó en FP8 y con harness específico (Hermes Agent); el rendimiento puede variar en otros entornos. Terminal-Bench 2.1 muestra una ligera caída (-1,15 pp, no significativa con p=1,0). El adaptador LoRA requiere cargar el modelo base para servir en vLLM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sawata97/Gemma-4-12B-it-hermes-adapted
+- Hugging Face: https://huggingface.co/Sawata97/Gemma-4-12B-it-hermes-adapted
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Hermes Agent: https://github.com/NousResearch/hermes-agent
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Hermes Agent (NousResearch): https://github.com/NousResearch/hermes-agent
-- Dataset scale800-harbor: https://huggingface.co/datasets/harness-hub/scale800-harbor
-- Dataset termgrade-train-harbor: https://huggingface.co/datasets/harness-hub/termgrade-train-harbor
-- Notas de entrenamiento: TRAINING_NOTES.md (referenciado en la model card del repositorio)
+- Notas de entrenamiento: `TRAINING_NOTES.md` (referenciado en la model card del repositorio)

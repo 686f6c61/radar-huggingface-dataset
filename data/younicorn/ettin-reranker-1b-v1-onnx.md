@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Ettin-reranker-1b-v1-ONNX es la distribucion en formato ONNX del modelo cross-encoder/ettin-reranker-1b-v1, un reranker de 1.000 millones de parametros desarrollado originalmente por el equipo de cross-encoder y empaquetado en ONNX por el usuario Younicorn. El repositorio agrupa en un unico lugar todas las precisiones del grafo (fp16, fp8, int16, mxfp4, q4, q4f16 y q8f16), con pesos externos al lado de cada fichero `.onnx`, de modo que cualquier programa basado en ONNX Runtime (Python, C++, C#, transformers.js) puede cargarlas directamente sin conversion adicional.
+Younicorn/ettin-reranker-1b-v1-ONNX es una conversión a formato ONNX del modelo cross-encoder/ettin-reranker-1b-v1, un cross-encoder de 1.000 millones de parámetros basado en la arquitectura ModernBERT y diseñado para tareas de reranking (reordenación de resultados de búsqueda o recuperación). Lo publica el usuario Younicorn y su aportación principal es empaquetar en un único repositorio el grafo ONNX en seis precisiones distintas (fp16, fp8, int16, mxfp4, q4 y q4f16), de modo que cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlo directamente sin necesidad de conversión previa.
 
-El modelo resuelve la tarea de reranking: dado un par consulta-documento, produce una puntuacion de relevancia que permite reordenar los resultados de un retriever en un pipeline RAG o de busqueda. La arquitectura subyacente es ModernBERT, segun la etiqueta `modernbert` del repositorio, con aproximadamente 1.000 millones de parametros y licencia Apache 2.0, lo que facilita su uso comercial.
+El modelo resuelve el problema de desplegar un reranker de calidad en entornos heterogéneos: desde GPU con CUDA o TensorRT hasta CPU, WebGPU, WASM o NPU. La fidelidad de cada precisión frente al grafo fp32 de referencia se mantiene por encima del 97 % en NDCG@10 sobre el conjunto SQuAD en inglés, incluso en las variantes de 4 bits. Es relevante ahora porque los pipelines RAG y de búsqueda necesitan rerankers ligeros que puedan ejecutarse en producción con latencia baja y requisitos de memoria modestos.
 
-La relevancia de esta publicacion es practica: elimina la friccion de convertir un reranker de transformers a ONNX y ofrece variantes cuantizadas con calidad medida (ndcg10 entre 97,16 % y 97,59 % en el dataset squad-en) y consumos de VRAM que van de 1.947 MB a 2.675 MB en GPU, lo que permite desplegar el modelo en tarjetas consumer como una RTX 4070 Ti.
+El repositorio ocupa 7,8 GB e incluye los pesos externos (`*.onnx_data`) junto a cada grafo. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (cross-encoder para reranking) |
-| Parametros totales | aproximadamente 1.000 millones (segun el nombre del modelo base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | ModernBERT (cross-encoder) |
+| Parametros totales | 1.000 millones (según el nombre del modelo base; no se detalla en la model card) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), mxfp4 (bloques de 32), q4, q4f16, q8f16 |
-| Idiomas soportados | no disponible (el unico benchmark publicado es en ingles, squad-en) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int16 (A16W8), mxfp4 (4-bit float, bloques de 32), q4 (4-bit pesos, cómputo fp32), q4f16 (4-bit pesos, cómputo fp16) |
+| Idiomas soportados | no disponibles (la evaluación de calidad se hizo sobre SQuAD en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX (grafo + pesos externos `*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un cross-encoder basado en ModernBERT de aproximadamente 1.000 millones de parametros. Un cross-encoder procesa conjuntamente la consulta y el documento en una sola pasada del transformer y emite una puntuacion de relevancia, a diferencia de los bi-encoders que generan embeddings independientes. Esta formulacion es mas costosa por par evaluado pero habitualmente mas precisa, por lo que se emplea en la segunda fase de un pipeline de recuperacion.
+El modelo base es `cross-encoder/ettin-reranker-1b-v1`, un cross-encoder basado en ModernBERT de 1.000 millones de parámetros. Un cross-encoder procesa conjuntamente la consulta y el documento candidato para producir una puntuación de relevancia, a diferencia de los bi-encoders que generan embeddings independientes. ModernBERT incorpora mejoras sobre BERT clásico como atención con rotación posicional (RoPE), alternancia de capas de atención local y global, y mayor eficiencia de entrenamiento.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. El repositorio ONNX no incluye detalles del entrenamiento original; unicamente documenta el proceso de exportacion y cuantizacion. La innovacion destacable de esta publicacion es la cobertura de precisiones: se conservan solo las variantes que no perdieron calidad respecto al grafo float32 de referencia (que no se publica), y se documenta la fidelidad de cada una mediante la similitud coseno con las salidas float32 en entradas reales.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del repositorio ONNX no detalla el proceso de entrenamiento del modelo base; únicamente documenta el proceso de conversión a ONNX y las mediciones de fidelidad y rendimiento de cada precisión. La conversión se realizó con ONNX Runtime 1.29 y las mediciones se tomaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K.
 
 ## Capacidades
 
-- Reranking de pares consulta-documento: produce una puntuacion de relevancia para reordenar resultados de un retriever.
-- Evaluacion de calidad medida en reranking sobre squad-en con ndcg10 entre 97,16 % y 97,59 % segun la precision.
-- Ejecucion multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, wasm y NPU.
-- Variantes para CPU (q4), GPU (fp16, q4f16, q8f16), TensorRT (fp8, mxfp4) y NPU (int16).
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio: es un modelo discriminativo de reranking.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Reranking de resultados de búsqueda o recuperación: puntúa pares consulta-documento para reordenar candidatos.
+- Evaluación de relevancia en pipelines RAG: selecciona los fragmentos más pertinentes antes de pasarlos a un modelo generativo.
+- Ejecución multiplataforma mediante ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, WASM, NPU.
+- Seis precisiones disponibles en un mismo repositorio para adaptarse a distintos presupuestos de memoria y hardware.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio; es un modelo de puntuación, no generativo.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras la recuperacion inicial con un bi-encoder, el modelo reordena los candidatos por relevancia real antes de pasarlos al LLM generador, mejorando la precision del contexto inyectado.
-- Busqueda empresarial sobre documentacion interna: se integra en el backend de busqueda para puntuar pares consulta-documento y ordenar resultados; la variante q4 permite ejecutarlo en CPU sin GPU dedicada.
-- Filtrado de articulos en agregadores de noticias: puntuar la relevancia de cada noticia respecto a los intereses del usuario y descartar las de baja puntuacion antes de la fase de resumen.
-- Reranking en el navegador con transformers.js: la variante q4f16 o q8f16 con WebGPU permite ejecutar el modelo en cliente sin enviar las consultas a un servidor.
-- Atencion al cliente con base de conocimiento: reordenar los articulos de ayuda recuperados para una consulta de usuario y seleccionar los tres mas relevantes para la respuesta.
-- Despliegue en edge o NPU: la variante int16 (A16W8) esta pensada para aceleradores neuronales, util en dispositivos con restricciones de energia.
-- Evaluacion offline de sistemas de recuperacion: usar el reranker como juez de relevancia para medir la calidad de un retriever durante el desarrollo.
+- Reranking en pipelines RAG: tras una recuperación inicial (por ejemplo, con un bi-encoder o búsqueda léxica), el cross-encoder puntúa cada par consulta-fragmento y reordena los resultados para que el modelo generativo reciba los fragmentos más relevantes. La variante q4f16 (711 MB) permite ejecutarlo en GPU consumer con latencia de 3,3 consultas por segundo.
+- Búsqueda empresarial y motores de búsqueda internos: integrado como etapa de reranking sobre los resultados de un motor BM25 o vectorial, mejora la precisión de los primeros puestos (NDCG@10 del 97,36 % en SQuAD con q4f16).
+- Despliegue en CPU sin GPU: la variante q4 (862 MB, 854 MB de memoria) está pensada para CPU y WASM, adecuada para entornos sin acelerador donde el throughput (0,021 consultas/s) es aceptable en cargas por lotes o de baja concurrencia.
+- Ejecución en navegador con transformers.js: las variantes fp16, q4f16, int16 y q4 son compatibles con WebGPU y WASM, lo que permite reranking local en aplicaciones web sin servidor.
+- Despliegue en NPU o WebNN: la variante int16 (1.306 MB) está orientada a NPU, CPU, WebNN y WASM, útil en dispositivos con aceleradores neuronales dedicados.
+- Inferencia con TensorRT: las variantes fp8 (1.034 MB) y mxfp4 (682 MB) están orientadas a TensorRT y CUDA, para maximizar el rendimiento en GPUs NVIDIA en producción.
+- Filtrado de candidatos en sistemas de recomendación o deduplicación semántica: el cross-encoder puntúa pares y permite ordenar o descartar elementos según su relevancia respecto a una consulta.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden a la tarea de reranking sobre squad-en (ndcg10, mayor es mejor) y a mediciones de velocidad y VRAM en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29.
+La model card proporciona métricas de calidad (NDCG@10 sobre reranking SQuAD en inglés, en porcentaje) y de velocidad/memoria medidas en una RTX 4070 Ti (12 GB) con un Intel i7-8700K y ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo fp32 de referencia.
 
-| Precision | Tamano | Calidad (ndcg10 squad-en) | Velocidad | VRAM |
+| Precisión | Tamaño | Calidad (NDCG@10, %) | Velocidad | Memoria |
 |---|---|---|---|---|
-| fp16 | 2.064 MB | 97,59 % | 3,6 items/s | 2.675 MB |
-| fp8 | 1.034 MB | 97,39 % | no disponible | no disponible |
-| int16 | 1.306 MB | 97,16 % | no disponible | no disponible |
-| mxfp4 | 682 MB | 97,57 % | no disponible | no disponible |
-| q4 | 862 MB | 97,33 % | no disponible | no disponible |
-| q4f16 | 711 MB | 97,36 % | 3,4 items/s | 1.947 MB |
-| q8f16 | 1.182 MB | 97,59 % | 3,4 items/s | 2.440 MB |
+| fp16 | 2.064 MB | 97,59 | 3,4 consultas/s (GPU) | 2.383 MB |
+| fp8 | 1.034 MB | 97,39 | no medida | no medida |
+| int16 | 1.306 MB | 97,16 | no medida | no medida |
+| mxfp4 | 682 MB | 97,57 | no medida | no medida |
+| q4 | 862 MB | 97,33 | 0,021 consultas/s (CPU) | 854 MB |
+| q4f16 | 711 MB | 97,36 | 3,3 consultas/s (GPU) | 1.033 MB |
 
-No se han publicado resultados de benchmarks en la informacion disponible para tareas distintas del reranking en ingles.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo es un reranker y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1.947 MB (q4f16) y 2.675 MB (fp16) medidos en una RTX 4070 Ti.
-- GPU recomendadas: cualquier GPU con al menos 3 GB de VRAM libre para las variantes fp16 y q8f16; las variantes fp8 y mxfp4 requieren hardware con soporte FP8 o FP4 (TensorRT).
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060, RTX 4060, RTX 4070 Ti o superiores; la variante q4 funciona en CPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js con WebGPU o wasm, TensorRT para fp8 y mxfp4, y ejecucion en NPU para int16.
-- Latencia y throughput medidos: 3,6 items/s en fp16 y 3,4 items/s en q4f16 y q8f16 sobre RTX 4070 Ti; no hay datos para el resto de precisiones ni para CPU.
-- Tamano total del repositorio: 7,8 GB, al incluir todas las precisiones y sus pesos externos.
+- VRAM estimada para inferencia: entre 682 MB (mxfp4) y 2.064 MB (fp16) de pesos; el consumo de proceso medido en carga ligera va de 854 MB (q4) a 2.383 MB (fp16).
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) fue la GPU de referencia para las mediciones; las variantes fp8 y mxfp4 requieren TensorRT o CUDA.
+- Cabe en GPU consumer: sí, todas las precisiones caben en GPUs consumer con 4 GB o más; las variantes q4f16 (711 MB) y mxfp4 (682 MB) son las más ligeras.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU, WASM, WebNN, TensorRT, CUDA, NPU.
+- Latencia y throughput estimados: 3,4 consultas/s en GPU con fp16 y 3,3 consultas/s en GPU con q4f16; 0,021 consultas/s en CPU con q4. No se midieron velocidades para fp8, int16 ni mxfp4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Younicorn/ettin-reranker-1b-v1-ONNX | aproximadamente 1.000 M | no disponible | ONNX (7 precisiones) | Apache 2.0 | Este modelo; calidad ndcg10 97,16-97,59 % en squad-en |
-| cross-encoder/ettin-reranker-1b-v1 | aproximadamente 1.000 M | no disponible | safetensors (transformers) | Apache 2.0 | Modelo base del que se exporta este repositorio |
-| BAAI/bge-reranker-v2-m3 | no disponible | no disponible | safetensors, ONNX | Apache 2.0 | Reranker multilingue de referencia; no se dispone de comparacion de rendimiento en la informacion proporcionada |
+| Younicorn/ettin-reranker-1b-v1-ONNX | 1.000 M (base) | no disponible | Apache 2.0 | ONNX (6 precisiones) | Conversión ONNX del cross-encoder Ettin |
+| cross-encoder/ettin-reranker-1b-v1 | 1.000 M | no disponible | Apache 2.0 | safetensors (modelo base) | Modelo original en PyTorch |
+| cross-encoder/ms-marco-MiniLM-L-6-v2 | ~22 M | 512 tokens (típico) | Apache 2.0 | safetensors | Reranker mucho más pequeño, menor calidad |
+| BAAI/bge-reranker-v2-m3 | ~568 M | no disponible | MIT (según su model card) | safetensors | Reranker multilingüe popular |
 
-No se dispone de datos de rendimiento de los modelos alternativos en la informacion proporcionada que permitan una comparacion cuantitativa directa.
+La comparativa se limita a modelos de la misma categoría (cross-encoders de reranking). No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se ha medido la calidad en un unico dataset (squad-en) y en una unica tarea (reranking); no hay evidencia publicada de su comportamiento en otros dominios o idiomas.
-- Los idiomas soportados no se documentan; el unico benchmark disponible es en ingles, por lo que el rendimiento en castellano es desconocido.
-- La longitud de contexto no se especifica en la informacion disponible; conviene consultar la model card del modelo base antes de usarlo con documentos largos.
-- Es un modelo discriminativo: no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
-- El repositorio no publica los grafos float32 de referencia, solo las variantes cuantizadas; la fidelidad se declara mediante similitud coseno pero no se ofrecen los valores numericos.
-- Las cifras de velocidad y VRAM solo estan medidas en una RTX 4070 Ti con ONNX Runtime 1.29; el rendimiento en otro hardware puede diferir.
-- El repositorio pesa 7,8 GB al incluir todas las precisiones; en produccion conviene descargar unicamente la variante necesaria.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base y citar adecuadamente.
-- Riesgo de alucinacion no aplicable en sentido estricto al ser un reranker, pero si puede asignar puntuaciones altas a documentos irrelevantes en dominios alejados de los datos de entrenamiento.
+- Sesgos conocidos: no se documentan en la model card; al ser un modelo entrenado principalmente para inglés (evaluado en SQuAD-en), su rendimiento en otros idiomas no está verificado.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede asignar puntuaciones de relevancia incorrectas en dominios fuera de su distribución de entrenamiento.
+- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; los idiomas soportados no están disponibles. La evaluación de calidad se realizó únicamente sobre SQuAD en inglés.
+- Restricciones de licencia para uso comercial: Apache 2.0 permite uso comercial con atribución y sin garantías; hereda la licencia del modelo base.
+- Caveats para producción: el repositorio ocupa 7,8 GB porque incluye todas las precisiones; en producción conviene descargar solo la variante necesaria. Las variantes fp8 y mxfp4 requieren TensorRT o CUDA y no se midieron en velocidad ni memoria. El grafo fp32 de referencia no se publica. La velocidad en CPU (q4) es muy baja (0,021 consultas/s), inadecuada para cargas interactivas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/ettin-reranker-1b-v1-ONNX
 - Modelo base: https://huggingface.co/cross-encoder/ettin-reranker-1b-v1
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos para esta publicacion.

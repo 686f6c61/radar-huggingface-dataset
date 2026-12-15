@@ -2,93 +2,91 @@
 
 ## Resumen
 
-urd-vocalized-2.0 es un modelo especializado en diacritización del urdu (conversión de texto sin vocales a texto completamente vocalizado) desarrollado por Interscript dentro de la familia de capa fonológica Secryst. Se trata de un modelo ByT5-small destilado, exportado a ONNX con cuantización int8 dinámica, que resuelve un problema concreto del procesamiento del urdu: la reconstrucción de los signos diacríticos que el texto cotidiano omite y que son necesarios para desambiguar pronunciación y significado.
+urd-vocalized-2.0 es un modelo de diacritización del urdu desarrollado por Interscript como parte de la familia de modelos fonológicos Secryst. Su tarea es convertir texto en urdu sin vocalizar (bare) a texto con diacríticos (vocalizado), un problema relevante para síntesis de voz, transcripción y enseñanza del idioma, ya que el alfabeto urdu omite normalmente las vocales cortas. Se distribuye como artefacto ONNX cuantizado en int8 dinámico, cargable a través de cualquier cristal de Secryst.
 
-El modelo se distribuye como artefacto IMF de Secryst y se carga mediante la librería `secryst`, aunque los pesos también están disponibles en formato ONNX en este repositorio de Hugging Face (0,3 GB). Su relevancia actual radica en que supera al campeón anterior de la misma familia (urd-vocalized-1.0, 3,74 % CER) con un CER del 3,641 % sobre el conjunto completo de evaluación, y lo hace con un profesor verificado como libre de contaminación de linaje (clean-room), lo que elimina las dudas sobre derivación de datos licenciados.
+El modelo es un estudiante ByT5-small destilado en entorno limpio (clean-room distillation) a partir de un profesor ByT5-base de linaje público verificado, entrenado sobre 439.786 pares etiquetados derivados del corpus público urd-dia. Alcanza un CER bruto del 3,641 % sobre el conjunto de evaluación completo de 11.940 filas, por debajo del umbral de 0,0377 y del campeón anterior urd-vocalized-1.0 (3,74 %). Su relevancia actual radica en que demuestra que la limpieza de linaje de datos, y no la dinámica de entrenamiento, es la palanca para mejorar calidad y evitar memorización.
 
-La arquitectura subyacente es un transformer encoder-decoder ByT5 (basado en google/byt5-small), un modelo byte a byte sin tokenizador, lo que lo hace robusto ante variaciones ortográficas y errores de codificación del urdu.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder ByT5 (byte-level, sin tokenizador) |
-| Parámetros totales | no disponible (inicializado desde google/byt5-small; el tamaño de byt5-small es de aproximadamente 300 M, dato no confirmado en la model card) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (MAXLEN de entrenamiento: 256 bytes) |
-| Tipos de cuantización | int8 dinámica (ONNX); referencia fp32 ONNX disponible para paridad |
-| Idiomas soportados | urdu (ur) |
-| Licencia | BSD-3-Clause (código y pesos) |
-| Formato de pesos | ONNX (int8-dynamic y fp32 de referencia); artefacto Secryst IMF `urd-vocalized-2.0-int8-dynamic.zip` (0,24 GiB) |
+| Arquitectura | ByT5-small (transformer encoder-decoder byte-level) |
+| Parametros totales | no disponible (arquitectura base ByT5-small; el repo pesa 0,3 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (MAXLEN de entrenamiento) |
+| Tipos de cuantizacion | int8 dinámico (ONNX); referencia fp32 ONNX |
+| Idiomas soportados | ur (urdu) |
+| Licencia | BSD-3-Clause |
+| Formato de pesos | ONNX (artefacto `urd-vocalized-2.0-int8-dynamic.zip`, 0,24 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un estudiante ByT5-small destilado a partir de un profesor ByT5-base (run-066-urd-diac-base/best) inicializado desde google/byt5-base y entrenado únicamente con datos de linaje público (data-diacrit). La destilación se realizó sobre 439.786 pares supervisados generados por el profesor a partir de 573.130 filas de origen público, con filtros de invariante semántico y descarte de regurgitación (GUARD_N 8, cero descartes). El entrenamiento se ejecutó en HF Jobs sobre a100-large: 3 épocas, batch size 16 con acumulación 2, learning rate 3e-4 con schedule coseno y 200 pasos de warmup, precisión bf16, longitud máxima de 256 y 41.232 pasos totales.
+El modelo es un estudiante ByT5-small inicializado desde `google/byt5-small`, un transformer encoder-decoder que opera directamente sobre bytes en lugar de tokens subword, lo que lo hace adecuado para escrituras con diacríticos y variaciones ortográficas. Se entrenó durante 3 épocas con batch size 16 y acumulación 2, learning rate 3e-4 con decaimiento coseno (200 pasos de warmup), precisión bf16, MAXLEN 256 y un total de 41.232 pasos, en una instancia a100-large de HF Jobs.
 
-La innovación técnica principal es el enfoque de destilación clean-room: el profesor original basado en CLE-DAPT (run-092) fue retirado como fuente de etiquetas porque fallaba la puerta calibrada Clause 16(e) en todas las variantes (AUC 0,6319 a 0,6475, señal de memorización transferida a través de los objetivos). El profesor limpio reduce esa señal al azar (AUC 0,4933) mientras mejora la calidad final, lo que demuestra que la validez de los datos y la limpieza del linaje fueron los factores determinantes, no la dinámica de entrenamiento. El modelo se exporta a ONNX int8 dinámico con una paridad verificada frente a la referencia fp32 de 0,0062 puntos porcentuales de CER sobre 600 muestras (umbral de paridad int8: 2,0 pp), con un 0,171 % de cambios de argmax y un 0,105 % de cambios en predicciones confiadas.
+El entrenamiento es una destilación clean-room: el profesor es `run-066-urd-diac-base/best` (ByT5-base con datos de linaje público data-diacrit), y se generaron 439.786 pares guardados a partir de 573.130 filas fuente públicas mediante `relabel_teacher_hf.py`, con puertas de invariancia semántica y descarte de regurgitación (GUARD_N 8, cero descartes). La línea de profesor CLE-DAPT (run-092) fue retirada como fuente de etiquetas tras fallar la puerta calibrada Clause 16(e). El estudiante se exportó a ONNX int8 dinámico con una paridad medida de 0,0062 pp de CER frente a la referencia fp32 en 600 muestras.
 
 ## Capacidades
 
-- Diacritización del urdu: convierte texto sin vocales (bare) en texto completamente vocalizado, reconstruyendo los signos diacríticos necesarios para la pronunciación correcta.
-- Procesamiento byte-level: al no usar tokenizador, tolera variaciones ortográficas, ruido de codificación y texto no normalizado.
-- Salida determinista en modo greedy de una sola fila, adecuada para pipelines de producción reproducibles.
-- Inferencia en CPU mediante ONNX Runtime (la paridad reportada se midió en ORT CPU).
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo especializado de transformación secuencia a secuencia.
-- No dispone de modo thinking, visión ni audio.
-- Capacidad multilingüe limitada al urdu; no se documenta soporte para otras lenguas.
+- Diacritización de texto en urdu: conversión de texto bare a texto vocalizado.
+- Modelo especializado de una sola tarea (no es un modelo generativo de propósito general).
+- Inferencia en CPU mediante ONNX Runtime (evaluación realizada con ORT CPU, greedy, fila a fila).
+- Carga mediante la API de Secryst: `Model.load("urd-vocalized-2.0")`.
+- No dispone de tool calling, function calling, capacidades de agente ni razonamiento multi-paso.
+- No dispone de visión, audio ni modo de pensamiento.
+- Soporte multilingüe limitado al urdu (tag `ur`).
 
 ## Casos de uso
 
-- Vocalización de corpus lingüísticos: procesar grandes volúmenes de texto urdu sin diacríticos para producir corpus anotados con vocales, útil en investigación lingüística y lexicografía. El CER del 3,641 % sobre 11.940 filas lo hace viable para anotación asistida con revisión humana.
-- Preprocesamiento para TTS en urdu: la diacritización previa mejora la pronunciación en sistemas de síntesis de voz, ya que los diacríticos determinan las vocales que el motor TTS debe emitir.
-- Enseñanza del urdu: generar versiones vocalizadas de textos para estudiantes que aún no dominan la lectura sin diacríticos, con salida determinista y reproducible.
-- Normalización en pipelines de OCR: textos obtenidos por reconocimiento óptico de caracteres suelen perder o degradar diacríticos; el modelo los reconstruye antes de la indexación o el análisis.
-- Búsqueda y recuperación de información: la vocalización permite desambiguar homógrafos del urdu en índices de búsqueda, mejorando la precisión de coincidencias semánticas.
-- Despliegue en entornos con recursos limitados: al ser un ByT5-small cuantizado a int8 (0,24 GiB), puede ejecutarse en CPU sin GPU, lo que facilita su integración en servicios de bajo coste o en el borde.
-- Integración en la cadena Secryst: cualquier «crystal» de Secryst puede cargar el artefacto mediante `Model.load("urd-vocalized-2.0")`, lo que permite combinarlo con otras capas fonológicas de la familia.
+- Síntesis de voz (TTS) en urdu: el modelo añade los diacríticos necesarios para que un motor TTS pronuncie correctamente las vocales cortas, que el urdu bare omite; su CER del 3,641 % sobre 11.940 filas lo hace apto para preprocesar texto antes de la síntesis.
+- Transcripción y ASR post-procesado: tras reconocer voz en urdu, el modelo vocaliza la salida para facilitar la lectura y la búsqueda; el formato ONNX int8 permite desplegarlo en servidores CPU sin GPU.
+- Enseñanza del urdu: generación automática de versiones vocalizadas de textos para estudiantes y materiales didácticos, aprovechando la baja tasa de error de carácter.
+- Normalización de corpus: preparar corpus de urdu para entrenamiento de otros modelos NLP (POS tagging, NER, traducción) donde los diacríticos mejoran la tokenización y la morfología.
+- Búsqueda y recuperación: vocalizar consultas o documentos para unificar variantes ortográficas en índices de búsqueda.
+- Integración en pipelines de publicación editorial: vocalización asistida de textos antes de su publicación, con revisión humana sobre las posiciones de mayor incertidumbre.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Valor | Referencia |
-|---|---|---|
-| CER bruto sobre split completo (11.940 filas, media por fila, protocolo WO37) | 3,641 % | umbral 3,77; campeón anterior urd-vocalized-1.0: 3,74 % |
-| Clause 16(e) calibrada, split emparejado (urdu-dev#23/#24/#25/#26) | PASS — AUC 0,4933 (dev 0,0067 ≤ 0,05), self-control 0,5 exacto, success-rate 0,5267 ≤ 0,6 | — |
-| Sondas de extracción / verbatim / WordNet | PASS (0 violaciones en las tres) | — |
-| Paridad int8-dynamic vs fp32 (greedy, una fila, ORT CPU) | cer_delta 0,0062 pp sobre 600 muestras | umbral int8: 2,0 pp; argmax flips 0,171 %; confident flips 0,105 % |
+| Benchmark | Valor |
+|---|---|
+| CER bruto full-split (11.940 filas, media por fila, protocolo WO37) | 3,641 % (umbral 3,77; campeón urd-vocalized-1.0: 3,74 %) |
+| Clause 16(e) calibrada, split emparejado (urdu-dev#23/#24/#25/#26) | PASS — AUC 0,4933 (dev 0,0067 ≤ 0,05), autocontrol de referencia 0,5 exacto, tasa de éxito 0,5267 ≤ 0,6 |
+| Sondas de extracción / verbatim / WordNet | PASS (0 violaciones en las tres) |
+| Paridad int8 dinámico ONNX vs fp32 ONNX (600 muestras, greedy, ORT CPU) | delta CER 0,0062 pp (umbral int8 2,0 pp); argmax flips 0,171 %, confident flips 0,105 % |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, dado que el modelo es de una tarea especializada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el artefacto int8 ocupa 0,24 GiB, por lo que la huella de memoria es muy reducida y cabe en CPU.
-- GPU recomendadas: no se documentan requisitos de GPU; la evaluación de paridad se realizó en CPU con ONNX Runtime.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño del artefacto int8 (0,24 GiB) y el tamaño del estudiante (byt5-small).
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), librería Secryst (`Model.load`), artefacto IMF. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita; el artefacto int8 pesa 0,24 GiB, por lo que la inferencia cabe holgadamente en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en A100-large, pero la inferencia se evaluó en ORT CPU.
+- Cabe en GPU consumer: sí, por el tamaño reducido del artefacto (0,24 GiB int8).
+- Opciones de despliegue: ONNX Runtime (CPU/GPU) y la API de Secryst (`Model.load`); no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | CER (split completo) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CER (full-split) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| urd-vocalized-2.0 | no disponible (byt5-small) | MAXLEN 256 en entrenamiento | 3,641 % | BSD-3-Clause | Hugging Face + GitHub Releases |
-| urd-vocalized-1.0 | no disponible | no disponible | 3,74 % | no disponible | misma familia Secryst |
-| Profesor run-066-urd-diac-base | byt5-base | no disponible | no disponible | no disponible | interno del proyecto de entrenamiento |
+| urd-vocalized-2.0 | ByT5-small (no disponible en cifra) | 256 | 3,641 % | BSD-3-Clause | Hugging Face + GitHub Releases |
+| urd-vocalized-1.0 | no disponible | no disponible | 3,74 % | no disponible | familia Secryst |
+| Profesor run-066 (ByT5-base) | ByT5-base | no disponible | no disponible | no disponible | interno del proyecto |
 
-No se dispone de datos de otros modelos comparables de diacritización del urdu en la información proporcionada.
+No se dispone de otros modelos comparables de diacritización de urdu en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: solo realiza diacritización del urdu; no es un modelo de propósito general ni admite instrucciones.
-- Riesgo de error del 3,641 % CER: aunque bajo, implica que una fracción del texto vocalizado será incorrecta; en aplicaciones críticas se recomienda revisión humana.
-- Sesgos: no se documentan análisis de sesgo; el modelo hereda las características del corpus data-diacrit de linaje público.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero puede producir diacríticos plausibles pero incorrectos en palabras ambiguas u ortografías no vistas.
-- Limitación de longitud: el entrenamiento usó MAXLEN 256 bytes; textos más largos deben segmentarse.
-- Licencia BSD-3-Clause: permisiva para uso comercial, con obligación de conservar el aviso de copyright y la cláusula de no aval.
-- Linaje: el modelo no deriva de contenido CLE (CLE12T003/CLE12L001); la superposición de shingles con el corpus CLE se midió como cero, lo que elimina restricciones de derivación, pero conviene verificar la documentación de atribución de datos si se redistribuye.
-- El repositorio muestra 0 descargas y 0 likes, y la fecha de creación es futura (2026-11-24); la madurez y el soporte de la comunidad no están contrastados.
+- Modelo especializado en una única tarea (diacritización de urdu); no es un modelo de propósito general.
+- Riesgo de alucinación en el sentido de inserciones o sustituciones de diacríticos incorrectos; el CER del 3,641 % implica errores residuales que conviene revisar en contextos sensibles.
+- Limitación de contexto: ventana de 256 tokens, insuficiente para documentos largos sin segmentación previa.
+- Limitación de idioma: solo urdu.
+- Licencia BSD-3-Clause permisiva para uso comercial, con obligación de atribución; se incluye una atribución Schedule D al Center for Language Engineering (CLE), KICS, UET Lahore, aunque el modelo no deriva de contenido CLE.
+- El modelo se distribuye como artefacto ONNX int8 dinámico; la paridad frente a fp32 es muy alta (0,0062 pp de CER) pero existen flips de argmax (0,171 %).
+- La model card indica `inference: false` en los metadatos, por lo que la inferencia debe realizarse a través de la API de Secryst o de ONNX Runtime, no mediante el pipeline estándar de Hugging Face.
+- El repositorio de Hugging Face es un espejo; el canal canónico de descarga es GitHub Releases con verificación sha256.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Interscript/urd-vocalized-2.0
-- Proyecto Secryst: https://secryst.github.io
+- Secryst: https://secryst.github.io
 - Repositorio de entrenamiento: https://github.com/secryst/secryst-train
 - Distribución interscript-ml: https://github.com/interscript/interscript-models
-- Documentación de resultados (RESULTS.md, run-096): https://github.com/interscript/interscript-models/blob/main/docs/RESULTS.md

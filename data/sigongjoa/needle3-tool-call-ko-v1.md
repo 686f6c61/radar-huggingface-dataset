@@ -1,86 +1,103 @@
 # SigongJoa/needle3-tool-call-ko-v1
 
 ## Resumen
+`needle3-tool-call-ko-v1` (publicado en el repositorio como `electra-tool-call-ko-v1`) es un modelo encoder-only de tipo ELECTRA, con unos 14,1 millones de parámetros, especializado en tool calling en coreano e inglés. Lo desarrolla el usuario SigongJoa y parte del modelo base `Cactus-Compute/needle3`. En lugar de generar texto libre, predice directamente la herramienta y los argumentos a partir de los tramos literales de la consulta, devolviendo JSON con la llamada a ejecutar.
 
-Needle3-tool-call-ko-v1 es un ajuste fino (fine-tune) del modelo base Cactus-Compute/needle3, publicado por el usuario SigongJoa en Hugging Face. El modelo base es una foundation model de Cactus Compute diseñada especificamente para dispositivos de borde (moviles, wearables, robots, domotica, automocion y microcontroladores), con un peso total de entre 8 y 29 MB en un unico fichero. Este fine-tune concreto esta orientado a la invocacion de herramientas (tool calling / function calling) en coreano e ingles.
+Su relevancia radica en el enfoque: un modelo no generativo, entrenado desde cero (tokenizador BPE de 32.768 tokens e encoder ELECTRA de 12 capas, hidden 256, 4 cabezas de atención, contexto máximo de 512 tokens) y ejecutable en CPU. Está pensado para asistentes de dispositivo con un conjunto reducido de herramientas fijas (abrir apps, crear notas, poner temporizadores), donde la latencia y el coste importan más que la capacidad generativa.
 
-La relevancia de este modelo radica en su extrema ligereza: el autor del modelo base afirma que, renunciando a capacidad de chat general, supera a modelos 10 veces mas grandes en tool calls para movil y empata con modelos 2-3 veces mayores en tareas de extraccion. Este fine-tune anade un corpus especifico de tool calling en coreano, lo que lo hace interesante para despliegues de agentes en dispositivos con recursos muy limitados dentro del mercado coreano.
-
-La informacion publicada es escasa: la model card no incluye detalles de arquitectura, numero de parametros, contexto ni resultados de evaluacion. Los datos de la ficha se limitan a lo declarado en los metadatos de Hugging Face y a la informacion publica del modelo base.
+La versión actual (actualizada el 23 de noviembre de 2026) añade un modo de herramientas de aplicación fijas (`--app-tools`) con reglas de contrato para unidades, alias y valores por defecto, y mejora notablemente la precisión en su evaluación interna: de 42/317 a 268/317 coincidencias exactas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el modelo base ocupa 8-29 MB en disco) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (ko), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | ELECTRA discriminador encoder-only (12 capas, hidden 256, embedding 128, 4 cabezas de atención) |
+| Parametros totales | ~14,1 millones (encoder ~13,77 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (entrada combinada de consulta y definiciones de herramientas) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y grafos ONNX; no se documentan cuantizaciones) |
+| Idiomas soportados | coreano (ko), inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, ONNX, PyTorch (custom code) |
 
 ## Arquitectura y entrenamiento
+El modelo es un encoder ELECTRA entrenado desde inicialización aleatoria, sin reutilizar pesos preentrenados públicos. La fase de preentrenamiento empleó un generador pequeño (hidden 64) para sustituir tokens y un discriminador de 12 capas que aprende a detectarlos; tras el preentrenamiento se conserva solo el encoder del discriminador. El tokenizador es un BPE coreano-inglés de 32.768 tokens creado específicamente, que preserva Unicode y espacios del texto original. El corpus de preentrenamiento consta de unos 620.000 documentos web educativos y material paralelo coreano-inglés, con aproximadamente 1.900 millones de tokens vistos en 29.184 pasos.
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Cactus-Compute/needle3 ni de este fine-tune. El modelo base se describe como una foundation model para dispositivos de borde cuyo binario completo ocupa entre 8 y 29 MB, lo que sugiere un diseno extremadamente compacto, probablemente con cuantizacion agresiva o una arquitectura reducida, pero no se confirma el tipo de transformer ni si emplea tecnicas como MoE, SSM o modelos hibridos.
-
-El entrenamiento de este fine-tune se realizo sobre el modelo base Cactus-Compute/needle3 y utiliza los siguientes conjuntos de datos declarados en la model card: HuggingFaceFW/fineweb-edu, Moo/korean-parallel-corpora, eliceai/korean-webtext-edu, MadeAgents/xlam-irrelevance-7.5k, Team-ACE/ToolACE, argilla/Synth-APIGen-v0.1, ibm-research/ToolRM-train-data, jaeyong2/Ko-functioncall, palette-lab/songgot-tools-ko y waylake/ko-agentic-sft. La combinacion incluye corpus generales en ingles y coreano, datos de tool calling multilingue (ToolACE, Synth-APIGen, xLAM) y datasets especificos de function calling en coreano. No se especifica el numero de tokens de entrenamiento, la composicion exacta ni si se emplearon tecnicas de RLHF o DPO.
+Sobre el encoder se añaden cabezas que predicen estado, herramienta y tramos de argumento, entrenadas con datos públicos de tool calling en coreano e inglés. La versión actual se obtuvo partiendo de los pesos anteriores (`94a7849`) y entrenando 3.500 pasos adicionales con 60.000 solicitudes sintéticas de herramientas de aplicación fija generadas por reglas, mezcladas con 60.000 ejemplos de la fase previa. Se añadió un embedding del número de caracteres del token para reducir errores de recorte en el último carácter de los valores. No hay RLHF ni DPO documentados; el modelo no genera texto y no recibe historial de conversación ni resultados previos de herramientas.
 
 ## Capacidades
-
-- Generacion de texto en coreano e ingles, segun los idiomas declarados.
-- Tool calling / function calling: el ajuste esta especificamente orientado a la invocacion de herramientas, con datasets como ToolACE, Synth-APIGen y Ko-functioncall.
-- Manejo de irrelevancia en tool calling: el dataset xlam-irrelevance-7.5k sugiere entrenamiento para decidir cuando no invocar ninguna herramienta.
-- Razonamiento agéntico multi-paso: el dataset waylake/ko-agentic-sft apunta a flujos de agente con multiples pasos.
-- Capacidades multilingues limitadas a coreano e ingles.
-- No se declaran capacidades de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Predicción de llamadas a herramientas en JSON (nombre + argumentos) a partir de una consulta y un esquema de herramientas.
+- Clasificación del estado de la petición: `ok`, `needs_information`, `unsupported` y `no_call`.
+- Extracción de tramos literales de la consulta como argumentos (span extraction), sin generación libre.
+- Soporte de dos modos: herramientas generales definidas por el usuario (hasta 8 herramientas, 24 campos, 512 tokens de entrada) y herramientas de aplicación fija con contrato de reglas (`open_app`, `create_note`, `set_timer`).
+- Conversión de unidades y alias en el modo de aplicación fija mediante código de reglas del host (por ejemplo, "3분 30초" → 210 segundos, "Notes" → `메모`).
+- Capacidad multilingüe limitada a coreano e inglés.
+- Ejecución en CPU; el modelo no ejecuta las herramientas, solo decide la llamada.
 
 ## Casos de uso
-
-- Asistentes de voz en dispositivos moviles: el modelo puede gestionar la invocacion de funciones del sistema (llamadas, alarmas, mensajes) en coreano con un peso de pocos megabytes, adecuado para integrarse en aplicaciones Android o iOS sin depender de la nube.
-- Domotica y smart home: invocacion de herramientas para controlar dispositivos del hogar mediante comandos en coreano, con latencia baja al ejecutarse en el propio dispositivo.
-- Agentes en automocion: integracion en sistemas de infoentretenimiento con recursos limitados para interpretar comandos del conductor y traducirlos en llamadas a APIs del vehiculo.
-- Robots y wearables: ejecucion local de function calling para tareas de extraccion de parametros y seleccion de acciones, sin conexion a internet.
-- Extraccion de datos estructurados: el modelo base iguala a modelos 2-3 veces mayores en tareas de extraccion, por lo que este fine-tune puede emplearse para convertir texto libre en coreano en JSON o llamadas a API.
-- Atencion al cliente en coreano con backend de herramientas: el modelo decide que API invocar (consultar pedido, cambiar direccion, abrir incidencia) y con que argumentos, delegando la respuesta final a un sistema externo.
-- Pipelines de agentes en microcontroladores: despliegue en dispositivos con memoria muy restringida donde no caben modelos de varios gigabytes.
+- Asistente de voz o texto en dispositivos móviles: el modelo decide en CPU y con baja latencia si una frase debe abrir una app, crear una nota o poner un temporizador, devolviendo JSON que el host ejecuta tras validar el esquema.
+- Control de aplicaciones con herramientas fijas: el modo `--app-tools` está entrenado para `open_app`, `create_note` y `set_timer`, con reglas de contrato (título por defecto igual al cuerpo, nombre de temporizador por defecto `타이머`, pantallas desconocidas devuelven `unsupported`).
+- Enrutado de comandos en asistentes domésticos o de automoción: el modelo filtra peticiones que no requieren acción (`no_call`) o que piden información faltante (`needs_information`), evitando ejecuciones erróneas antes de invocar herramientas.
+- Integración en pipelines de agentes ligeros: como primer clasificador que decide qué herramienta invocar a partir de un catálogo JSON, delegando la ejecución y el razonamiento multi-paso al orquestador.
+- Filtrado de seguridad previo a la ejecución: la clasificación `unsupported` y `no_call` permite descartar peticiones prohibidas o fuera de catálogo antes de que lleguen a la capa de ejecución.
+- Prototipado y evaluación de esquemas de herramientas: el repositorio incluye `examples/` con definiciones de herramientas y catálogos de alias, y `evaluation/` con 317 solicitudes etiquetadas, útil para medir la precisión de un contrato propio antes de desplegarlo.
+- Despliegue en entornos con recursos limitados: al ser un encoder de ~14 M de parámetros y ejecutarse en CPU, encaja en dispositivos sin GPU y en contenedores con presupuesto de memoria reducido.
 
 ## Benchmarks y rendimiento
+Los datos disponibles son evaluaciones internas del propio proyecto, no benchmarks públicos estandarizados (no hay MMLU, HumanEval ni GSM8K).
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia cualitativa es la del autor del modelo base, que afirma superar a modelos 10 veces mas grandes en tool calls para movil y empatar con modelos 2-3 veces mayores en extraccion, pero no se aportan cifras concretas ni para el modelo base ni para este fine-tune.
+Herramientas de aplicación fija, 317 solicitudes escritas a mano (`evaluation/eval_v1.jsonl`):
+
+| Metrica | Pesos anteriores | Pesos actuales |
+|---|---:|---:|
+| Coincidencia exacta | 42 / 317 | 268 / 317 |
+| Solicitudes que requieren ejecución | 27 / 191 | 158 / 191 |
+| Ejecuciones indebidas en solicitudes que no deben ejecutarse | 44 / 126 | 4 / 126 |
+| Solicitudes con al menos una llamada incorrecta | 166 / 317 | 25 / 317 |
+
+Tool calling general (material de regresión del desarrollo previo):
+
+| Metrica | Pesos anteriores | Pesos actuales |
+|---|---:|---:|
+| Coincidencia exacta DEV | 883 / 1.304 | 898 / 1.304 |
+| Coincidencia exacta auditoría de apps y música | 462 / 586 | 486 / 586 |
+| Llamadas en solicitudes que no deben llamar (DEV / auditoría) | 24 / 5 | 37 / 31 |
+| Nombres de app nuevos sintéticos, nombre literal en la consulta | 23 / 108 | 52 / 108 |
+| Nombres de app nuevos sintéticos, alias a nombre canónico | 12 / 24 | 1 / 24 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precision; el modelo base ocupa entre 8 y 29 MB en disco, por lo que la huella en memoria es del orden de decenas de megabytes.
-- GPU recomendadas: no disponible; por tamano, el modelo esta pensado para CPU y aceleradores de borde (NPU de movil, microcontroladores) mas que para GPU de datacenter.
-- Cabe en GPU de consumo: con toda probabilidad si, dado el tamano del binario, aunque no se confirma el runtime soportado.
-- Opciones de despliegue: no se especifican en la model card; el ecosistema del modelo base (Cactus Compute) esta orientado a despliegue en dispositivos, no a servidores de inferencia tradicionales como vLLM o TGI.
+- VRAM estimada: no aplica en inferencia CPU; el repositorio ocupa 0,2 GB y los pesos del encoder rondan decenas de MB en float32.
+- GPU recomendadas: no se documentan; el modelo está diseñado para CPU y el autor indica que funciona en CPU.
+- Cabe en cualquier GPU consumer e incluso en dispositivos sin GPU.
+- Opciones de despliegue: `runtime/infer.py` (PyTorch, Python 3.12) y grafos ONNX en `onnx/` (solo la red neuronal, sin la lógica de reglas). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SigongJoa/needle3-tool-call-ko-v1 | no disponible (8-29 MB) | no disponible | Tool calling ko/en en borde | Apache 2.0 | Hugging Face |
-| Cactus-Compute/needle3 | no disponible (8-29 MB) | no disponible | Foundation model para dispositivos | no disponible en la informacion | Hugging Face |
-| Modelos de tool calling de proposito general (p. ej. familias de 1-7B) | 1.000-7.000 M | 4k-128k | Tool calling en servidor | varía | Hugging Face |
+| needle3-tool-call-ko-v1 | ~14,1 M | 512 tokens | ELECTRA encoder, tool calling no generativo | Apache-2.0 | Hugging Face |
+| Cactus-Compute/needle3 (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Modelos generativos de tool calling (familia Qwen, Llama, etc.) | miles de millones | miles de tokens | LLM generativo con function calling | variable | Hugging Face |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria; los datos de parametros y contexto del modelo base no estan publicados en la informacion disponible.
+No se dispone de cifras comparativas de rendimiento frente a alternativas; la diferencia principal con los LLM generativos es el tamaño (tres órdenes de magnitud menor), la ausencia de generación de texto y la ejecución en CPU.
 
 ## Limitaciones y advertencias
-
-- La model card no documenta sesgos conocidos; al entrenarse con corpus web (fineweb-edu, korean-webtext-edu) es probable que herede sesgos presentes en esos datos.
-- Riesgo de alucinacion en la seleccion de herramientas y en los argumentos generados; el dataset xlam-irrelevance-7.5k mitiga parcialmente la invocacion innecesaria, pero no se han publicado evaluaciones.
-- Cobertura linguistica limitada a coreano e ingles; no se declara soporte para castellano ni otros idiomas.
-- El modelo base renuncia explicitamente a capacidad de chat general segun su autor, por lo que no es adecuado como asistente conversacional generico.
-- No se documentan limitaciones de contexto porque la longitud de contexto no esta publicada.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero se recomienda verificar las licencias de los datasets de entrenamiento, algunos de ellos con posibles restricciones de uso.
-- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad para produccion.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta, sin validacion por parte de la comunidad.
+- Las 317 frases de evaluación no pasaron revisión humana; las escribió el mismo agente de lenguaje que generó las plantillas de entrenamiento, por lo que la precisión es mayor en solicitudes parecidas a las de entrenamiento (69/94 en el tramo más lejano, 45/47 en el más cercano).
+- En la evaluación de herramientas de aplicación fija, alrededor del 8 % (25/317) produce llamadas incorrectas; se recomienda validar la salida o pedir confirmación al usuario antes de ejecutar.
+- En tool calling general aumentaron las llamadas en solicitudes que no debían llamar (auditoría: de 5 a 31).
+- El manejo de alias de aplicaciones empeoró en esta versión: de 12/24 a 1/24 en el conjunto sintético; si los alias son importantes, el autor recomienda los pesos anteriores (`94a7849`).
+- En el modo de aplicación fija, solicitudes muy cortas como "타이머 맞춰줘" pueden devolver `unsupported` en lugar de `needs_information`.
+- Errores residuales en límites de argumentos (separación de título y cuerpo, último carácter del valor), en frases narrativas interpretadas como peticiones y en peticiones que requieren llamar dos veces a la misma herramienta.
+- El entrenamiento usó una sola semilla; no se recibe historial de conversación ni resultados previos de herramientas.
+- Licencia Apache-2.0, pero el autor advierte de que algunas condiciones de publicación de los datos de origen están pendientes de confirmar (véase `THIRD_PARTY_NOTICES.md`).
+- El script `infer.py` verifica la integridad de `runtime/` contra `package_manifest.json`; cualquier modificación o `__pycache__` provoca el rechazo de la ejecución, por lo que debe lanzarse con `-I -B`.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/SigongJoa/needle3-tool-call-ko-v1
+- Hugging Face: https://huggingface.co/SigongJoa/needle3-tool-call-ko-v1
 - Modelo base: https://huggingface.co/Cactus-Compute/needle3
-- Pagina del modelo base en Cactus: https://cactuscompute.com/needle
+- Revisión anterior de los pesos: https://huggingface.co/SigongJoa/electra-tool-call-ko-v1/tree/94a7849
+- Evaluación: https://huggingface.co/SigongJoa/needle3-tool-call-ko-v1/blob/main/evaluation/README.md
+- Conjunto de evaluación: https://huggingface.co/SigongJoa/needle3-tool-call-ko-v1/blob/main/evaluation/eval_v1.jsonl
+- Licencia: https://huggingface.co/SigongJoa/needle3-tool-call-ko-v1/blob/main/LICENSE
+- Avisos de terceros: https://huggingface.co/SigongJoa/needle3-tool-call-ko-v1/blob/main/THIRD_PARTY_NOTICES.md

@@ -2,122 +2,121 @@
 
 ## Resumen
 
-ModelBook es un sistema de adaptadores de conocimiento en espacio de pesos para `llama.cpp`, publicado por el usuario siasadar en Hugging Face. No se trata de un modelo de lenguaje completo, sino de un compilador que transforma documentos de texto en cartuchos de habilidad (skill cartridges) en formato `.gguf` nativo, que se montan sobre un modelo base ya cuantizado sin consumir celdas de contexto (`n_ctx`) ni inyectar tokens en el prompt.
+ModelBook es un proyecto de investigación publicado por el usuario siasadar que compila documentos de texto en adaptadores LoRA nativos en formato GGUF para `llama.cpp`. A diferencia de aproximaciones como Doc-to-LoRA, SHINE o Cache2LoRA, la compilación se realiza mediante álgebra lineal en forma cerrada, sin retropropagación ni preentrenamiento auxiliar, lo que permite montar "habilidades" dinámicamente a mitad de conversación sin reiniciar la caché KV activa.
 
-La propuesta resuelve un problema concreto: incorporar conocimiento nuevo a un modelo durante una conversación sin reiniciar la caché KV ni gastar ventana de contexto. Frente a generadores de hiperredes como Doc-to-LoRA, SHINE o Cache2LoRA, ModelBook emplea álgebra lineal en forma cerrada (sin retropropagación ni preentrenamiento auxiliar), lo que permite compilar adaptadores de forma determinista y montarlos en mitad de una conversación.
+El repositorio no contiene un modelo base propio, sino el código del compilador (`modelbook_compiler.py`), un parche para `llama.cpp-1.0.0` y los resultados de evaluación sobre dos modelos base: `Qwen3.8-9B-Q5_K_M.gguf` y `gemma-4-E4B-it-Q4_K_M.gguf`. La propuesta técnica es relevante porque reduce el consumo de ventana de contexto a cero celdas `n_ctx` para el conocimiento inyectado, algo útil en despliegues con ventanas limitadas o en agentes que necesitan cambiar de dominio sin perder el historial.
 
-El repositorio incluye el compilador (`modelbook_compiler.py`), un parche para `llama.cpp-1.0.0` y resultados verificados en CUDA sobre dos modelos base: `Qwen3.8-9B-Q5_K_M.gguf` y `gemma-4-E4B-it-Q4_K_M.gguf`. Los adaptadores ocupan entre 9 y 24 MiB según cuantización, y el proyecto se distribuye bajo licencia MIT.
+La ficha describe el sistema tal como aparece en la model card y los resultados publicados. No se dispone de información sobre pipeline, idiomas ni parámetros del modelo base más allá de lo indicado en los benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA en espacio de pesos sobre capas `ffn_down` densas del modelo base; compilación en forma cerrada (Woodbury, cuantización GGML nativa) |
-| Parametros totales | No disponible (depende del modelo base; los adaptadores son de rango bajo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No consume contexto: 0 celdas de `n_ctx` por cartucho montado |
-| Tipos de cuantizacion | F16, Q8_0, Q4_0, Q3_K, Q2_K |
+| Arquitectura | Adaptadores LoRA sobre capas `blk.<l>.ffn_down.weight` de modelos transformer densos; compilación en forma cerrada con descomposición de Woodbury |
+| Parametros totales | No disponible (depende del modelo base; el adaptador ocupa entre 9,1 MiB y 23,4 MiB según cuantización) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No definida por el adaptador; los benchmarks usan `n_ctx=256` y `n_ctx=1024` en el modelo base |
+| Tipos de cuantizacion | `F16`, `Q8_0`, `Q4_0`, `Q3_K`, `Q2_K` (bloques nativos GGML) |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (adaptadores nativos para `llama.cpp`); incluye parche `llama_cpp_modelbook.patch` |
+| Formato de pesos | GGUF (adaptadores LoRA nativos para `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-ModelBook no entrena un modelo desde cero ni ajusta con descenso de gradiente. El pipeline consta de cuatro etapas: (1) introspección agnóstica a la arquitectura que descubre capas `blk.<l>.ffn_down.weight` y normas post-FFN en tiempo de ejecución y destila pares Q&A atómicos más paráfrasis sin respuesta; (2) blanqueamiento conjunto Woodbury invariante al historial, que ortogonaliza los subespacios de activación frente al conocimiento general `K_0`, los disparadores de otros cartuchos y la deriva de historial multi-turno; (3) cuantización GGML nativa "A-first", que expande el rango a bloques alineados y resuelve `B` en el espacio de activaciones cuantizadas; y (4) conformado radial seguro por escala de capa con enrutamiento Softmax competitivo Null-Anchor implementado en `build_lora_mm`.
+El sistema se compone de cuatro etapas. Primero, una introspección agnóstica de arquitectura descubre capas `blk.<l>.ffn_down.weight` y normas post-FFN en tiempo de ejecución, y destila pares pregunta-respuesta atómicos junto con paráfrasis sin respuesta mediante dos prompts de compilación. Segundo, un blanqueado conjunto invariante al historial (Woodbury) ortogonaliza los subespacios de disparo frente al conocimiento general `K_0`, los disparos de otros cartuchos y la deriva de historial multiturno. Tercero, se expande el rango de `V_trig` a bloques alineados con matrices dual-ortogonales, se cuantiza `A` primero en bloques GGML nativos y se resuelve `B` en el espacio de activaciones cuantizado con regularización por `K_0` y deriva. Cuarto, se aplica un modelado radial seguro por escala de capa y un enrutado Softmax competitivo con ancla nula dentro de `build_lora_mm`.
 
-Los adaptadores se compilan sobre capas objetivo concretas: 8 capas `[17, 19, 21, 23, 25, 27, 29, 31]` para `qwen35` y 10 capas `[23, 25, 27, 29, 31, 33, 35, 37, 39, 41]` para `gemma4`. No hay retropropagación, ni RLHF, ni DPO; el compilador y el parche no contienen ramas específicas de modelo o benchmark, según el autor.
+No hay datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO, porque el método no entrena: compila documentos mediante álgebra lineal. La innovación destacable es que el adaptador no consume celdas de contexto (`prompt_tokens_used_by_book == 0`, `has_text_kv == False`) y permite montaje JIT a mitad de conversación sin limpiar la caché KV.
 
 ## Capacidades
 
-- Inyección de conocimiento documental sin consumir tokens de prompt ni celdas de contexto.
-- Montaje dinámico de habilidades en mitad de una conversación sin reiniciar la caché KV.
-- Montaje paralelo de varios cartuchos (probado con tres simultáneos: `Reception + CodingSDK + WebSkill`).
-- Compilación de documentos de 386 a 839 tokens en adaptadores de 9 a 24 MiB.
-- Cuantización nativa GGML con degradación controlada entre F16, Q8_0, Q4_0, Q3_K y Q2_K.
-- Compatibilidad con modelos base densos que expongan capas `ffn_down` (probado con Qwen3.8-9B y Gemma-4-E4B).
-- Enrutamiento competitivo entre cartuchos con salvaguarda de unidad y calibración entre capas.
-- No disponible: tool calling, function calling, agentes multi-paso, visión, audio o modo thinking (no documentados).
+- Inyección de conocimiento documental en forma de adaptadores LoRA GGUF cuantizables.
+- Montaje dinámico de "habilidades" a mitad de conversación sin reiniciar la caché KV.
+- Montaje paralelo de varios cartuchos (3 dominios simultáneos evaluados en `Q4_0`).
+- Enrutado competitivo entre cartuchos mediante Softmax con ancla nula.
+- Compilación agnóstica de arquitectura sobre capas FFN densas.
+- Compatibilidad con cuantizaciones nativas GGML (`F16`, `Q8_0`, `Q4_0`, `Q3_K`, `Q2_K`).
+- Ejecución sobre `llama.cpp` parcheado (versión 1.0.0) con GPU NVIDIA (CUDA 12.0, `--ngl 99`).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistencia técnica con base de conocimiento cambiante: compilar manuales o FAQs en cartuchos de ~14 MiB y montarlos sobre el modelo base sin reentrenar ni ampliar el contexto, manteniendo la conversación activa.
-- Agentes conversacionales de larga duración: montar habilidades específicas (por ejemplo, `CodingSDK`) a mitad de sesión sin borrar la caché KV, preservando el historial previo (`PriorMem = True`).
-- Despliegue en entornos con VRAM limitada: los adaptadores Q2_K ocupan entre 9,1 y 13,6 MiB, lo que permite acumular decenas de dominios sobre un mismo modelo base.
-- Sistemas multi-dominio con enrutamiento: cargar en paralelo cartuchos de recepción, SDK de código y web y dejar que el enrutamiento Softmax competitivo seleccione el adecuado por consulta.
-- Sustitución de RAG con ventana de contexto restringida: cuando `n_ctx` es pequeño (el benchmark usa `n_ctx=256` y `n_ctx=1024`), el cartucho evita el desbordamiento que provocaría la inyección completa del documento.
-- Personalización por cliente: compilar la documentación propia de cada cliente en un cartucho aislado y montarlo solo durante su sesión, sin interferir con el conocimiento general (`K_0`).
-- Prototipado rápido de dominios verticales: el compilador en forma cerrada produce adaptadores en una sola pasada, sin necesidad de infraestructura de entrenamiento.
+- Atención al cliente con manuales internos: compilar el SOP de triage en un cartucho `Q4_0` de ~17 MiB y montarlo sobre un modelo base de 9B permite responder consultas del manual sin gastar ventana de contexto; en los benchmarks, `Front-Desk Triage SOP` alcanza 80% en preguntas vistas y 50% en no vistas con `Q4_0`.
+- Agentes que cambian de dominio a mitad de sesión: el montaje JIT con `n_ctx=1024` y 121 tokens KV previos logra 7/9 (77,78%) en tres intercambios secuenciales sin limpiar la caché, adecuado para asistentes que alternan entre soporte, facturación y operaciones.
+- Documentación de SDK y CLI en herramientas para desarrolladores: un cartucho `Q4_0` de ~17,4 MiB sobre Qwen3.8-9B mantiene 88,9% en preguntas vistas y 60% en no vistas, útil para asistentes de ayuda offline en IDE o terminal.
+- Despliegue en dispositivos con VRAM limitada: los cartuchos `Q2_K` ocupan 9,1–13,6 MiB, lo que permite cargar varios dominios en GPUs de consumo sin ampliar el modelo base.
+- Sistemas multi-dominio con enrutado automático: el montaje paralelo de tres cartuchos en `Q4_0` alcanza 5/6 (83,33%) en preguntas no vistas a 105,91 tok/s, aplicable a asistentes corporativos que atienden varias áreas con un solo modelo base.
+- Evaluación de conocimiento interno sin reentrenamiento: el compilador convierte manuales de operaciones (404–839 tokens por dominio) en adaptadores en minutos, evitando ciclos de fine-tuning para actualizaciones frecuentes de documentación.
+- Sustitución de RAG en entornos con ventana corta: al no consumir `n_ctx`, el sistema resulta adecuado cuando el modelo base tiene contexto reducido (por ejemplo, `n_ctx=256` en los benchmarks) y no se puede ampliar.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados en CUDA 12.0 sobre RTX 6000 Ada con `--ngl 99`, según `benchmark_results.json`. Cada libro supera la ventana de un solo turno (386-839 tokens frente a `n_ctx=256`), y la auditoría confirma `prompt_tokens_used_by_book == 0`.
+Resultados publicados en la model card sobre RTX 6000 Ada, CUDA 12.0, `--ngl 99`. Se compara el rendimiento del cartucho montado frente a la línea base sin montar (0% en visto, 2% en no visto para `qwen35`; 0% en ambos para `gemma4`).
 
 **Qwen3.8-9B-Q5_K_M.gguf (`qwen35`, 8 capas objetivo)**
 
-| Dominio | Tok. fuente | Seen F16 / Q4_0 / Q2_K | Unseen F16 / Q4_0 / Q2_K | Tamano Q4_0 / Q2_K | Decode Q4_0 | ICL contexto completo |
-|---|---|---|---|---|---|---|
-| WebSkill | 665 | 100,0% / 100,0% / 100,0% | 40,0% / 50,0% / 40,0% | 17,8 / 13,6 MiB | 103,5 tok/s | 80,0% |
-| CodingSDK | 625 | 88,9% / 88,9% / 88,9% | 60,0% / 60,0% / 60,0% | 17,4 / 13,2 MiB | 100,7 tok/s | 80,0% |
-| Reception | 831 | 80,0% / 80,0% / 80,0% | 30,0% / 50,0% / 50,0% | 17,8 / 13,6 MiB | 103,8 tok/s | 100,0% |
-| Hoshimi | 712 | 90,0% / 90,0% / 90,0% | 50,0% / 50,0% / 50,0% | 17,8 / 13,6 MiB | 104,1 tok/s | 100,0% |
-| BlindKestrel | 404 | 100,0% / 100,0% / 100,0% | 50,0% / 60,0% / 50,0% | 10,2 / 9,1 MiB | 93,3 tok/s | 100,0% |
-| Media | — | 91,8% / 91,8% / 91,8% | 46,0% / 54,0% / 50,0% | — | 93-104 tok/s | 92,0% |
+| Dominio | Tok fuente | Visto F16/Q4_0/Q2_K | No visto F16/Q4_0/Q2_K | Tamaño Q4_0/Q2_K | Decode Q4_0 | ICL contexto completo |
+|---|---:|---|---|---|---:|---:|
+| Web Ops SOP | 665 | 100,0% / 100,0% / 100,0% | 40,0% / 50,0% / 40,0% | 17,8 / 13,6 MiB | 103,5 tok/s | 80,0% |
+| SDK & CLI Reference | 625 | 88,9% / 88,9% / 88,9% | 60,0% / 60,0% / 60,0% | 17,4 / 13,2 MiB | 100,7 tok/s | 80,0% |
+| Front-Desk Triage SOP | 831 | 80,0% / 80,0% / 80,0% | 30,0% / 50,0% / 50,0% | 17,8 / 13,6 MiB | 103,8 tok/s | 100,0% |
+| Facility Ops Manual | 712 | 90,0% / 90,0% / 90,0% | 50,0% / 50,0% / 50,0% | 17,8 / 13,6 MiB | 104,1 tok/s | 100,0% |
+| Blind Technical Holdout | 404 | 100,0% / 100,0% / 100,0% | 50,0% / 60,0% / 50,0% | 10,2 / 9,1 MiB | 93,3 tok/s | 100,0% |
+| Media | — | 91,8% / 91,8% / 91,8% | 46,0% / 54,0% / 50,0% | — | 93–104 tok/s | 92,0% |
 
-- `K_0` retenido: 12/12 (100,0%) en F16, Q4_0 y Q2_K sobre WebSkill.
-- Montaje JIT a mitad de conversación (`n_ctx=1024`, 121 tokens KV previos, sin limpiar KV): 7/9 (77,78%); `PriorMem = True`, `Leak = False`.
-- Montaje paralelo de 3 cartuchos en Q4_0: 5/6 (83,33%) unseen a 105,91 tok/s; `K_0` = 11/12 (91,67%).
+- `K_0` general retenido: 12/12 (100,0%) en `F16`, `Q4_0` y `Q2_K` con un solo cartucho montado.
+- Montaje JIT a mitad de conversación: 7/9 (77,78%) en tres intercambios, `PriorMem = True`, `Leak = False`.
+- Montaje paralelo de 3 cartuchos en `Q4_0`: 5/6 (83,33%) en no visto a 105,91 tok/s; `K_0 = 11/12` (91,67%).
 
 **gemma-4-E4B-it-Q4_K_M.gguf (`gemma4`, 10 capas objetivo)**
 
-| Dominio | Tok. fuente | Seen F16 / Q4_0 / Q2_K | Unseen F16 / Q4_0 / Q2_K | Tamano Q4_0 / Q2_K | Decode Q4_0 | ICL contexto completo |
-|---|---|---|---|---|---|---|
-| WebSkill | 677 | 100,0% / 100,0% / 100,0% | 50,0% / 50,0% / 50,0% | 14,1 / 10,2 MiB | 143,7 tok/s | 100,0% |
-| CodingSDK | 645 | 100,0% / 100,0% / 100,0% | 30,0% / 30,0% / 30,0% | 14,3 / 10,3 MiB | 133,8 tok/s | 80,0% |
-| Reception | 839 | 60,0% / 60,0% / 50,0% | 40,0% / 40,0% / 40,0% | 16,6 / 12,2 MiB | 142,7 tok/s | 100,0% |
-| Hoshimi | 715 | 80,0% / 80,0% / 80,0% | 70,0% / 60,0% / 70,0% | 10,4 / 10,7 MiB | 145,4 tok/s | 100,0% |
-| BlindKestrel | 386 | 100,0% / 100,0% / 100,0% | 40,0% / 40,0% / 50,0% | 14,4 / 9,7 MiB | 136,6 tok/s | 100,0% |
-| Media | — | 88,0% / 88,0% / 86,0% | 46,0% / 44,0% / 48,0% | — | 133-145 tok/s | 96,0% |
+| Dominio | Tok fuente | Visto F16/Q4_0/Q2_K | No visto F16/Q4_0/Q2_K | Tamaño Q4_0/Q2_K | Decode Q4_0 | ICL contexto completo |
+|---|---:|---|---|---|---:|---:|
+| Web Ops SOP | 677 | 100,0% / 100,0% / 100,0% | 50,0% / 50,0% / 50,0% | 14,1 / 10,2 MiB | 143,7 tok/s | 100,0% |
+| SDK & CLI Reference | 645 | 100,0% / 100,0% / 100,0% | 30,0% / 30,0% / 30,0% | 14,3 / 10,3 MiB | 133,8 tok/s | 80,0% |
+| Front-Desk Triage SOP | 839 | 60,0% / 60,0% / 50,0% | 40,0% / 40,0% / 40,0% | 16,6 / 12,2 MiB | 142,7 tok/s | 100,0% |
+| Facility Ops Manual | 715 | 80,0% / 80,0% / 80,0% | 70,0% / 60,0% / 70,0% | 10,4 / 10,7 MiB | 145,4 tok/s | 100,0% |
+| Blind Technical Holdout | 386 | 100,0% / 100,0% / 100,0% | 40,0% / 40,0% / 50,0% | 14,4 / 9,7 MiB | 136,6 tok/s | 100,0% |
+| Media | — | 88,0% / 88,0% / 86,0% | 46,0% / 44,0% / 48,0% | — | 133–145 tok/s | 96,0% |
 
-- `K_0` retenido: 11/12 (91,67%) en F16, Q4_0 y Q2_K sobre WebSkill.
-- Montaje JIT a mitad de conversación (`n_ctx=1024`, 109 tokens KV previos): 5/9 (55,56%); `PriorMem = True`, `Leak = False`.
-- Barrido completo de 5 cuantizaciones: WebSkill 100,0% seen / 50,0% unseen en todas las anchuras (Q8_0 a 23,4 MiB, Q3_K a 11,9 MiB).
+- `K_0` general retenido: 11/12 (91,67%) en `F16`, `Q4_0` y `Q2_K`.
+- Montaje JIT a mitad de conversación: 5/9 (55,56%) en tres intercambios con 109 tokens KV previos.
+- Barrido de 5 cuantizaciones en 2 dominios: se mantiene 100,0% en visto y 50,0% en no visto con `Q8_0` (23,4 MiB) y `Q3_K` (11,9 MiB).
 
 ## Requisitos de hardware
 
-- VRAM adicional por cartucho: 9,1-13,6 MiB en Q2_K, 10,2-17,8 MiB en Q4_0, hasta 23,4 MiB en Q8_0 (según el modelo base).
-- La VRAM dominante es la del modelo base: los adaptadores son marginales frente a un 9B en Q5_K_M o un E4B en Q4_K_M.
-- GPU validadas: RTX 6000 Ada con CUDA 12.0 y `--ngl 99`. No se documentan pruebas en A100, H100 ni RTX 4090.
-- Compatibilidad con GPU de consumo: probable mientras el modelo base quepa; no verificado en la información disponible.
-- Despliegue: requiere `llama.cpp-1.0.0` parcheado con `patches/llama_cpp_modelbook.patch`. No se mencionan vLLM, TGI ni Ollama.
-- Throughput medido con cartucho montado: 93-104 tok/s en Qwen3.8-9B y 133-145 tok/s en Gemma-4-E4B (Q4_0).
-- Base sin montar: 122,64 tok/s (Qwen3.8-9B) y 164,09 tok/s (Gemma-4-E4B).
+- VRAM del adaptador: 9,1–23,4 MiB por cartucho según modelo base, dominio y cuantización (`Q2_K` en el extremo inferior, `Q8_0` en el superior).
+- VRAM total: la del modelo base más el adaptador. Los benchmarks se ejecutaron con `Qwen3.8-9B-Q5_K_M.gguf` y `gemma-4-E4B-it-Q4_K_M.gguf` en una RTX 6000 Ada con `--ngl 99` (descarga completa en GPU).
+- GPU recomendadas: RTX 6000 Ada (verificado). No se publican mediciones en A100, H100 ni RTX 4090.
+- GPU de consumo: no hay datos específicos, pero el adaptador es lo bastante pequeño para no alterar los requisitos del modelo base; un modelo de 9B en `Q5_K_M` requiere aproximadamente 6–7 GB de VRAM.
+- Despliegue: `llama.cpp-1.0.0` parcheado con `patches/llama_cpp_modelbook.patch`; no se documenta soporte en vLLM, TGI ni Ollama.
+- Latencia y throughput observados: 93–104 tok/s con Qwen3.8-9B `Q5_K_M` y 133–145 tok/s con gemma-4-E4B `Q4_K_M` en RTX 6000 Ada, con `Q4_0`.
 
 ## Comparativa con modelos similares
 
-| Sistema | Enfoque | Contexto consumido | Entrenamiento | Formato | Licencia |
-|---|---|---|---|---|---|
-| ModelBook | LoRA en espacio de pesos, forma cerrada | 0 celdas de `n_ctx` | Ninguno (álgebra lineal) | GGUF nativo | MIT |
-| Doc-to-LoRA (arXiv 2602.15902) | Hiperred generadora de LoRA | No disponible | Preentrenamiento auxiliar | No disponible | No disponible |
-| SHINE (arXiv 2602.06358) | Hiperred de adaptadores | No disponible | Preentrenamiento auxiliar | No disponible | No disponible |
-| Cache2LoRA (arXiv 2610.24107) | LoRA derivada de caché | No disponible | No disponible | No disponible | No disponible |
+No se dispone de comparativas numéricas en la información. La model card menciona tres sistemas relacionados sin ofrecer tabla comparativa:
 
-La ventaja declarada por el autor frente a las alternativas es la compilación sin retropropagación ni preentrenamiento auxiliar, junto con el montaje sin reinicio de la caché KV. No se dispone de comparaciones numéricas directas entre ModelBook y estos sistemas en la información proporcionada.
+| Sistema | Método | Notas |
+|---|---|---|
+| ModelBook (este) | Álgebra lineal en forma cerrada, sin retropropagación | Adaptadores GGUF cuantizables, montaje JIT sin limpiar KV |
+| Doc-to-LoRA | Generador hiperred | Referenciado en arXiv:2602.15902; sin datos comparativos |
+| SHINE | Generador hiperred | Referenciado en arXiv:2602.06358v4; sin datos comparativos |
+| Cache2LoRA | Generador hiperred | Referenciado en arXiv:2610.24107v1; sin datos comparativos |
 
 ## Limitaciones y advertencias
 
-- El repositorio registra 0 descargas y 0 likes en Hugging Face; no hay validación externa independiente.
-- El rendimiento en preguntas no vistas (unseen) es moderado: 44,0-54,0% de media, frente a 86,0-91,8% en preguntas vistas. No equivale a un ajuste fino supervisado.
-- El montaje JIT a mitad de conversación cae al 55,56% en Gemma-4-E4B (5/9), notablemente por debajo del 77,78% de Qwen3.8-9B.
-- Requiere un `llama.cpp` parcheado específicamente; no es compatible con builds estándar ni con otros runners sin adaptación.
-- Depende de que el modelo base exponga capas `ffn_down` densas; arquitecturas MoE o sin esas capas no están cubiertas.
-- Los benchmarks usan ventanas pequeñas (`n_ctx=256` y `n_ctx=1024`) y dominios sintéticos (`WebSkill`, `CodingSDK`, `Reception`, `Hoshimi`, `BlindKestrel`).
-- No se documentan idiomas soportados ni evaluación multilingüe.
-- No hay datos sobre sesgos, alucinación o robustez en producción.
-- La licencia MIT permite uso comercial, pero el parche de `llama.cpp` hereda la licencia del proyecto original.
+- El repositorio no incluye un modelo base; el adaptador depende del modelo sobre el que se compile y de sus capas FFN.
+- Los benchmarks son de dominios pequeños (386–839 tokens por documento) y de un conjunto reducido (5 dominios por modelo); la generalización a documentos largos no está medida.
+- El recall en preguntas no vistas es moderado (46–54% de media en Qwen3.8-9B y 44–48% en gemma-4-E4B), sensiblemente inferior al rendimiento en preguntas vistas (86–92%).
+- En `gemma-4-E4B` el montaje JIT a mitad de conversación cae a 55,56%, frente al 77,78% de `qwen35`.
+- Requiere un parche específico de `llama.cpp-1.0.0`; no es compatible con versiones sin parchear ni con otros motores de inferencia documentados.
+- No hay información sobre sesgos, idiomas soportados, alucinación ni comportamiento fuera de los dominios evaluados.
+- La licencia es MIT, sin restricciones comerciales declaradas, pero el uso en producción depende también de la licencia del modelo base sobre el que se monte.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación externa.
+- La fecha de creación indicada (2026-11-23) es posterior a la fecha habitual de publicación; no hay información adicional que permita verificar el estado del proyecto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/siasadar/modelbook-llamacpp
-- Paper de referencia Doc-to-LoRA: https://arxiv.org/pdf/2602.15902
-- Paper SHINE: https://arxiv.org/html/2602.06358v4
-- Paper Cache2LoRA: https://arxiv.org/html/2610.24107v1
+- Hugging Face: https://huggingface.co/siasadar/modelbook-llamacpp
+- Doc-to-LoRA (referencia citada): https://arxiv.org/pdf/2602.15902
+- SHINE (referencia citada): https://arxiv.org/html/2602.06358v4
+- Cache2LoRA (referencia citada): https://arxiv.org/html/2610.24107v1

@@ -2,99 +2,96 @@
 
 ## Resumen
 
-PP-OCRv6 Medium Detection 640×640 es un modelo de detección de regiones de texto (text detection) derivado del checkpoint oficial `PaddlePaddle/PP-OCRv6_medium_det_onnx`. Lo publica el usuario anan19990108 como artefacto optimizado para aceleradores hardware, concretamente el Hexagon Tensor Processor (HTP) v73 del SoC Qualcomm QCS8550. No es un modelo de lenguaje ni un OCR completo: es únicamente la etapa de detección de cajas de texto sobre imágenes de 640×640 píxeles.
+`anan19990108/pp-ocrv6-medium-det-640-htp` es un modelo de deteccion de regiones de texto derivado del checkpoint `inference.onnx` de `PaddlePaddle/PP-OCRv6_medium_det_onnx`, publicado por el usuario anan19990108. No es un modelo generativo ni un reconocedor de texto: es un detector de objetos (pipeline `object-detection`) que localiza cajas o poligonos de texto en imagenes de 640 x 640, y cuya salida debe decodificarse en el host.
 
-El interés del repositorio no reside en el modelo base (que proviene de la familia PP-OCRv6 de PaddlePaddle, ampliamente usada en pipelines OCR de producción), sino en el trabajo de conversión y cuantización: ofrece el mismo detector en formato ONNX FP32, TFLite de referencia, TFLite INT8, contextos QNN nativos INT8 para Android y Linux, y ONNX INT8 con QDQ W8A8. Todos los artefactos están pensados para ejecutarse en el HTP del QCS8550 con QAIRT 2.47.
+Su relevancia practica esta en el empaquetado: el repositorio distribuye el mismo detector en ONNX FP32, ONNX INT8 (W8A8 QDQ), TFLite de referencia en coma flotante, TFLite INT8 y contextos nativos QNN para el HTP v73 del SoC Qualcomm QCS8550, tanto en Android como en Linux aarch64. Esto permite ejecutar la deteccion en aceleradores NPU de dispositivos embebidos con latencias del orden de 13-32 ms por imagen segun el backend, frente a unos 65-111 ms en coma flotante.
 
-La relevancia actual es de nicho pero clara: permite desplegar detección de texto OCR en dispositivos embebidos Qualcomm con aceleración NPU, algo poco habitual en el ecosistema PP-OCR, donde la mayoría de artefactos publicados son ONNX CPU o modelos Paddle originales. El repositorio ocupa 0,3 GB y se distribuye bajo licencia Apache-2.0.
+El modelo base esta licenciado bajo Apache-2.0 y el derivado mantiene la misma licencia. El tamano del repositorio es de aproximadamente 0,3 GB y los ficheros individuales van de 16,23 MB (ONNX INT8) a 61,99 MB (ONNX FP32).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de detección de texto (heredera de la rama de detección de PP-OCRv6; arquitectura interna detallada no disponible) |
-| Parametros totales | no disponible (pesos FP32 de 61,99 MB en ONNX) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 640×640) |
-| Tipos de cuantizacion | FP32, INT8 (W8A8 QDQ en ONNX; INT8 nativo en TFLite y QNN) |
-| Idiomas soportados | no disponible (detección de texto independiente del idioma; no se declara cobertura) |
+| Arquitectura | no disponible (detector de regiones de texto de la familia PP-OCRv6; el repositorio no detalla la topologia interna) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica; entrada de imagen fija de 640 x 640 |
+| Tipos de cuantizacion | FP32, INT8 W8A8 (QDQ en ONNX), INT8 en TFLite y contextos QNN nativos |
+| Idiomas soportados | no disponible (el modelo detecta regiones de texto, no reconoce caracteres) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (FP32 e INT8), TFLite (float e INT8), QNN context bin (Android y Linux) |
+| Formato de pesos | ONNX (`model.onnx`, `model_int8.onnx`), TFLite (`model.tflite`, `model_int8.tflite`), QNN (`context_qnn.bin`, `context_int8.bin`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es la etapa de detección de texto de PP-OCRv6 en su variante "medium", exportada a ONNX desde el checkpoint oficial de PaddlePaddle. La model card no detalla la arquitectura interna (backbone, cabeza de detección, tipo de representación de regiones), por lo que no es posible confirmar si emplea un esquema tipo DB (Differentiable Binarization) u otro. La entrada es una imagen de 640×640 y la salida son regiones de texto que el host decodifica en polígonos; el preprocesado de imagen y la decodificación de polígonos se ejecutan fuera del modelo, en CPU.
+El modelo es una version cuantizada y reempaquetada del checkpoint `inference.onnx` de `PaddlePaddle/PP-OCRv6_medium_det_onnx` (revision `61323801669c338b7891481ec7bac61ce31b576a`), que a su vez pertenece a la familia PP-OCRv6 de PaddlePaddle. La model card no describe la arquitectura interna (backbone, cabezas de deteccion, mecanismo de postprocesado de poligonos), ni el numero de parametros, ni los datos de entrenamiento, ni si hubo fases de ajuste fino o cuantizacion consciente del entrenamiento. Toda esa informacion figura como no disponible.
 
-No se proporciona información sobre el dataset de entrenamiento, número de tokens (no aplica), composición de datos ni procesos de ajuste (RLHF/DPO no aplican a un detector). La innovación técnica del repositorio es el pipeline de conversión y cuantización: se ofrecen builds FP32 e INT8 para TFLite, contextos QNN nativos para Android y Linux, y ONNX INT8 con cuantización QDQ W8A8 manteniendo entradas/salidas en FP32. Los artefactos están fijados a QAIRT 2.47.0.260601, TFLite C 2.11.1 y ORT 1.24.4 con QNN EP.
+Lo que si se documenta es el proceso de conversion: se generan variantes ONNX FP32 e INT8 con cuantizacion W8A8 en formato QDQ y entradas/salidas en FP32, variantes TFLite de referencia e INT8, y contextos QNN compilados para el HTP v73 del QCS8550 con QAIRT 2.47.0.260601. El preprocesado de imagen y la decodificacion de poligonos se ejecutan en el host, no dentro del grafo. El repositorio incluye `SHA256SUMS`, `config.json` con la especificacion de entrada/salida y postprocesado, y `evaluation/results.json` con el hash SHA-256 del checkpoint original y el metodo de verificacion.
 
 ## Capacidades
 
-- Detección de regiones de texto en imágenes de 640×640 píxeles.
-- Salida de cajas/polígonos de texto que el host decodifica (la decodificación no forma parte del modelo).
-- Ejecución en CPU vía ONNX Runtime (build FP32).
-- Ejecución acelerada en NPU Hexagon HTP v73 del QCS8550 vía QNN (contextos nativos Android y Linux).
-- Ejecución en TFLite con delegado QNN (float e INT8).
-- Cuantización INT8 con pérdida de calidad mínima según los resultados publicados.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es exclusivamente un detector visual.
-- Capacidades multilingües: no declaradas; la detección de regiones es en principio independiente del idioma, pero no se documenta cobertura.
+- Deteccion de regiones de texto en imagenes de 640 x 640, con salida en forma de cajas o poligonos que el host debe decodificar.
+- Ejecucion en CPU via ONNX Runtime, en dispositivos Linux aarch64 via TFLite C 2.11.1 y en el HTP v73 del QCS8550 via QNN (contextos nativos y ONNX Runtime QNN Execution Provider).
+- Variantes cuantizadas a INT8 con perdida de calidad marginal segun las mediciones publicadas.
+- No realiza reconocimiento de texto (OCR de caracteres): solo localiza regiones. Requiere un modelo de reconocimiento posterior para extraer el contenido textual.
+- No dispone de tool calling, generacion de texto, razonamiento, capacidades de agente ni soporte multilingue, al no ser un modelo de lenguaje.
+- No incluye modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Digitalización de documentos en dispositivos embebidos: el detector localiza regiones de texto en escaneos o fotos de 640×640 antes de pasarlas a un reconocedor OCR; encaja en pipelines PP-OCR donde se sustituye la etapa de detección por una versión acelerada en NPU.
-- OCR en terminales industriales con QCS8550: lectura de etiquetas, códigos y paneles en entornos de fábrica o logística, aprovechando la latencia INT8 de ~13-31 ms por imagen en HTP.
-- Procesamiento de tickets y facturas en dispositivos Android: el contexto QNN para Android permite detectar regiones de texto en la propia NPU del terminal, reduciendo el consumo energético frente a CPU.
-- Extracción de texto en cámaras de vigilancia o lectura de matrículas (previa adaptación): la detección de regiones es el primer paso; con 640×640 de entrada y latencias de decenas de milisegundos es viable en flujos de vídeo de baja/media cadencia.
-- Preprocesado en pipelines de accesibilidad: localización de texto en capturas de pantalla para lectores de pantalla o traducción automática en dispositivos móviles.
-- Automatización de archivo documental en edge: detección de regiones de texto en lotes de imágenes dentro de un dispositivo Linux aarch64 con QCS8550, sin depender de la nube.
-- Integración en aplicaciones de escaneo móvil: el build TFLite INT8 (16,41 MB) permite incluir el detector en apps Android con delegado QNN y un footprint reducido.
+- Digitalizacion de documentos en dispositivos moviles: el modelo localiza lineas y bloques de texto en capturas de 640 x 640 antes de pasar cada region a un reconocedor, aprovechando la variante TFLite INT8 (16,41 MB) para reducir huella en memoria.
+- Pipelines de OCR en servidores sin GPU: la variante ONNX FP32 (61,99 MB) se ejecuta en ONNX Runtime CPU y sirve como etapa de deteccion previa a un modelo de reconocimiento, con un coste de integracion bajo.
+- Procesamiento en el borde con NPU Qualcomm: los contextos QNN para QCS8550 HTP v73 permiten ejecutar la deteccion en Android o Linux aarch64 con latencias p50 de 13,45 ms (TFLite QNN INT8) o 30,88 ms (ONNX QNN EP INT8), adecuadas para captura continua de camara.
+- Extraccion de texto en facturas y formularios escaneados: el detector aisla las regiones de interes y el sistema posterior aplica reglas o un reconocedor especializado por campo.
+- Indexacion de archivos PDF escaneados: la deteccion por pagina permite segmentar el contenido antes de aplicar OCR completo, reduciendo el area procesada por el reconocedor.
+- Sistemas de lectura de matricula o carteleria en camaras fijas: con imagenes redimensionadas a 640 x 640, el detector sirve como primera etapa para localizar el texto y descartar fotogramas sin contenido textual.
+- Validacion de calidad de escaneos: contar y localizar regiones de texto permite detectar paginas en blanco, cortadas o con orientacion incorrecta antes de enviarlas a un OCR completo.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor comparan FP32 frente a INT8 sobre un subconjunto de 50 imágenes de validación del ejemplo upstream. La calidad absoluta es baja (Hmean ~38 %), lo que el propio autor atribuye al subconjunto de evaluación; los tiempos excluyen preprocesado y decodificación del host y usan 10 calentamientos.
+Las mediciones publicadas corresponden a un subconjunto de 50 imagenes del conjunto de validacion de ejemplo upstream, con 10 calentamientos y excluyendo el preprocesado y la decodificacion en host. Las columnas de calidad muestran el paso de coma flotante a INT8.
 
-| Backend (Linux HTP) | Subset | Precision (float → INT8) | Recall (float → INT8) | Hmean (float → INT8) | p50 / p95 ms (float → INT8) |
-|---|---|---|---|---|---|
-| ONNX QNN EP `Session.Run` | 50 imágenes | 46,15 % → 46,81 % | 32,84 % → 32,84 % | 38,37 % → 38,60 % | 111,325 / 112,237 → 30,884 / 31,904 |
-| QNN native backend execute | 50 imágenes | 46,15 % → 46,81 % | 32,84 % → 32,84 % | 38,37 % → 38,60 % | 111,332 / 112,042 → 31,026 / 31,246 |
-| TFLite QNN `Invoke` | 50 imágenes | 46,15 % → 45,83 % | 32,84 % → 32,84 % | 38,37 % → 38,26 % | 65,938 / 66,390 → 13,450 / 14,527 |
+| Backend Linux HTP | Precision | Recall | Hmean | p50 / p95 (ms), float → INT8 |
+|---|---|---|---|---|
+| ONNX QNN EP `Session.Run` | 46,15% → 46,81% | 32,84% → 32,84% | 38,37% → 38,60% | 111,325 / 112,237 → 30,884 / 31,904 |
+| QNN native backend execute | 46,15% → 46,81% | 32,84% → 32,84% | 38,37% → 38,60% | 111,332 / 112,042 → 31,026 / 31,246 |
+| TFLite QNN `Invoke` | 46,15% → 45,83% | 32,84% → 32,84% | 38,37% → 38,26% | 65,938 / 66,390 → 13,450 / 14,527 |
 
-La cuantización INT8 reduce la latencia entre 3,5× y 4,9× según backend, con una variación de calidad prácticamente nula (diferencias de Hmean de ±0,23 puntos). No se han publicado resultados comparativos con otros detectores (por ejemplo, variantes de PP-OCRv5 u otros modelos de detección) en la información disponible.
+El propio autor advierte de que el Hmean absoluto es bajo en ese subconjunto, por lo que estos numeros sirven para comparar backends y precisiones entre si, no como referencia de calidad del detector en produccion. No se han publicado resultados de benchmarks estandar (por ejemplo, sobre ICDAR o datasets publicos de deteccion de texto) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el modelo es pequeño; el ONNX FP32 ocupa 61,99 MB y el INT8 16,23 MB. En ejecución, el consumo de memoria es bajo, pero no se publican cifras de memoria pico.
-- GPU recomendadas: no aplica; el modelo está orientado a NPU Hexagon HTP v73 del QCS8550 y a CPU. No se documenta soporte CUDA.
-- Consumer GPU: no se documenta; el modelo puede ejecutarse en CPU vía ONNX Runtime, pero no está optimizado para GPU de escritorio.
-- Despliegue: ONNX Runtime (CPU y QNN EP 1.24.4), TFLite C 2.11.1 con delegado QNN, QAIRT 2.47.0.260601 para contextos QNN nativos. No se mencionan vLLM, llama.cpp ni Ollama (no aplican).
-- Latencia: p50 de 13,45 ms (TFLite QNN INT8) a 31,03 ms (QNN nativo INT8) en QCS8550 HTP v73; en FP32, de 65,94 ms a 111,33 ms. p95 entre 14,53 y 112,24 ms según backend y precisión.
-- Throughput: no disponible de forma explícita; a partir de las latencias p50 se puede estimar del orden de 32-74 imágenes/s en INT8, pero el autor no lo declara.
+- VRAM o memoria: no aplica GPU dedicada; el modelo esta orientado a CPU y NPU. El fichero ONNX FP32 ocupa 61,99 MB y el ONNX INT8 16,23 MB; los contextos QNN ocupan 40,62 MB (float) y 19,62-19,96 MB (INT8).
+- GPU recomendadas: no disponible. No se documenta ejecucion en CUDA ni en GPUs de escritorio.
+- Compatibilidad con GPU de consumo: no disponible; el objetivo declarado son CPUs y el HTP v73 del Qualcomm QCS8550.
+- Opciones de despliegue: ONNX Runtime CPU (FP32 e INT8), ONNX Runtime con QNN Execution Provider (ORT 1.24.4), TFLite C 2.11.1 en Linux aarch64 y contextos QNN nativos en Android y Linux aarch64 con QAIRT 2.47.0.260601.
+- Latencia estimada: p50 de 13,45 ms y p95 de 14,527 ms con TFLite QNN INT8; p50 de 30,884 ms y p95 de 31,904 ms con ONNX QNN EP INT8; p50 de 111,325 ms y p95 de 112,237 ms en coma flotante con ONNX QNN EP. El throughput no se publica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros / tamaño | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Entrada | Formatos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| anan19990108/pp-ocrv6-medium-det-640-htp (este) | Detección de texto, builds ONNX/TFLite/QNN | 61,99 MB FP32 / 16,23 MB INT8 | 640×640 | Apache-2.0 | Hugging Face |
-| PaddlePaddle/PP-OCRv6_medium_det_onnx | Detección de texto, ONNX | no disponible | 640×640 (según checkpoint base) | Apache-2.0 | Hugging Face |
-| Otros detectores PP-OCR (v5/v6, variantes) | Detección de texto | no disponible | variable | Apache-2.0 (habitual) | Hugging Face / PaddleOCR |
+| `anan19990108/pp-ocrv6-medium-det-640-htp` | Detector de regiones de texto | 640 x 640 | ONNX, TFLite, QNN | Apache-2.0 | Hugging Face, 194 descargas |
+| `PaddlePaddle/PP-OCRv6_medium_det_onnx` | Detector de regiones de texto (modelo base) | no disponible | ONNX | Apache-2.0 | Hugging Face |
+| Otros detectores de texto de la familia PP-OCR | Detector de regiones de texto | no disponible | Paddle, ONNX | Apache-2.0 | Hugging Face / PaddlePaddle |
 
-La comparativa se limita al modelo base y a la familia PP-OCR; no se dispone de datos de benchmarks de alternativas en la información proporcionada. La diferencia principal de este repositorio frente al checkpoint base es la disponibilidad de artefactos cuantizados y optimizados para HTP.
+La comparativa se limita al modelo base y a la familia PP-OCR porque la informacion disponible no incluye datos de modelos alternativos de deteccion de texto (parametros, contexto, rendimiento). No se dispone de cifras comparativas de rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- Solo detección: no reconoce texto ni genera transcripciones; requiere un modelo de reconocimiento posterior.
-- Calidad absoluta baja en el subconjunto de evaluación publicado (Hmean ~38 %); el autor lo atribuye al subconjunto, pero no hay evaluación sobre un benchmark estándar que permita confirmar el rendimiento real.
-- Dependencia fuerte de hardware y versiones: los contextos QNN están fijados a QCS8550 HTP v73 y QAIRT 2.47.0.260601; no son portables a otros SoC ni versiones sin recompilar.
-- Preprocesado y decodificación de polígonos en host: el modelo no es autónomo de extremo a extremo.
-- Idiomas no declarados: aunque la detección de regiones suele ser independiente del idioma, no se documenta cobertura ni sesgos por script.
-- Riesgo de alucinación no aplica (no es generativo), pero sí puede producir falsos positivos/negativos en regiones de texto.
-- Licencia Apache-2.0 permite uso comercial, pero deben respetarse las licencias de terceros incluidas en `THIRD_PARTY_LICENSES.txt` y las condiciones de QAIRT/TFLite.
-- Repositorio con pocas descargas (38) y sin likes: madurez y soporte comunitario limitados.
-- Fecha de creación indicada como 2026-11-10 (posterior a la fecha habitual de referencia); conviene verificar la integridad de los artefactos con `SHA256SUMS`.
+- El Hmean absoluto medido en el subconjunto de evaluacion es bajo (38,37% en coma flotante, 38,60% en INT8 con ONNX QNN EP), por lo que la calidad del detector en produccion debe validarse en el dominio concreto antes de adoptarlo.
+- La evaluacion se realizo sobre solo 50 imagenes de un subconjunto de validacion upstream; no hay benchmarks publicos independientes.
+- El modelo solo detecta regiones de texto; no reconoce caracteres. Cualquier caso de uso de OCR requiere un modelo de reconocimiento adicional.
+- El preprocesado de imagen y la decodificacion de poligonos se ejecutan en el host, por lo que la latencia extremo a extremo sera mayor que las cifras de inferencia publicadas.
+- Los contextos QNN estan compilados especificamente para el HTP v73 del QCS8550 con QAIRT 2.47.0.260601; no son portables a otros SoC ni a otras versiones del SDK sin recompilacion.
+- Las variantes TFLite se validaron en Linux aarch64 con TFLite C 2.11.1; no se documenta compatibilidad con otras plataformas.
+- No se documentan sesgos, limitaciones de idioma ni comportamiento con textos en alfabetos no latinos, al no ser un modelo de reconocimiento.
+- La licencia Apache-2.0 permite uso comercial, pero el repositorio incluye `NOTICE` y `THIRD_PARTY_LICENSES.txt` que deben revisarse y conservarse en la redistribucion.
+- El modelo base pertenece a PaddlePaddle; conviene verificar la cadena de licencias y atribuciones del checkpoint original antes de un despliegue comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anan19990108/pp-ocrv6-medium-det-640-htp
+- Repositorio en Hugging Face: https://huggingface.co/anan19990108/pp-ocrv6-medium-det-640-htp
+- Repositorio con los ficheros descargables: https://huggingface.co/anan19990108/pp-ocrv6-medium-det-640-htp-onnx-tflite-qnn
 - Modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det_onnx
-- Checkpoint upstream (revisión fijada): https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det_onnx/blob/61323801669c338b7891481ec7bac61ce31b576a/inference.onnx
-- Resultados completos: https://huggingface.co/anan19990108/pp-ocrv6-medium-det-640-htp/blob/095d85f5888884c2522c527f45d9f811b1255c93/evaluation/results.json
-- README detallado: https://huggingface.co/anan19990108/pp-ocrv6-medium-det-640-htp/blob/095d85f5888884c2522c527f45d9f811b1255c93/README.md
+- Checkpoint original: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_det_onnx/blob/61323801669c338b7891481ec7bac61ce31b576a/inference.onnx
+- README detallado con resultados previos: https://huggingface.co/anan19990108/pp-ocrv6-medium-det-640-htp-onnx-tflite-qnn/blob/095d85f5888884c2522c527f45d9f811b1255c93/README.md

@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Xylolabs/Depth-Anything-V2-Small-QC",
+  "slug": "xylolabs-depth-anything-v2-small-qc",
+  "author": "Xylolabs",
+  "url": "https://huggingface.co/Xylolabs/Depth-Anything-V2-Small-QC",
+  "created_at": "2026-12-15T08:26:06.000Z",
+  "updated_at": "2026-12-15T08:26:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "depth-estimation",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "qualcomm",
+    "hexagon",
+    "qnn",
+    "onnxruntime-qnn",
+    "depth-estimation",
+    "en",
+    "base_model:depth-anything/Depth-Anything-V2-Small-hf",
+    "base_model:quantized:depth-anything/Depth-Anything-V2-Small-hf",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 73942720,
+  "storage_human": "74 MB",
+  "context_length": null,
+  "base_model": "depth-anything/Depth-Anything-V2-Small-hf",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Apple M2 MacBook Air Review | Hands-on Testing, Benchmarks",
+      "url": "https://appleinsider.com/articles/22/07/16/macbook-air-with-m2-processor-review-the-sweet-spot-for-mac-portables-in-2022",
+      "snippet": "Jul 16, 2022 · Hands-on MacBook Air review with Apple's M2 chip. In-depth analysis, should you buy, benchmarks & more."
+    }
+  ]
+}

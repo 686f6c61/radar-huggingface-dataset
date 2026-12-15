@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Gemma 4 26B-A4B KTQ-v1 es una cuantización de precisión mixta del modelo multimodal `google/gemma-4-26B-A4B-it` de Google, publicada por el usuario keptn. Se distribuye en formato `.rad`, propietario del runtime Radiance, y está específicamente optimizada para GPUs AMD RDNA 4 (RX 9070 de 16 GiB y Radeon AI PRO R9700 de 32 GiB) sobre ROCm. El modelo base es un transformer MoE con 30 capas, 128 expertos enrutados con top-8 activo, atención híbrida 5:1 deslizante/global con `K=V` y una ventana de contexto nativa de 262.144 tokens.
+`keptn/gemma-4-26b-a4b-exl3` es una cuantizacion del modelo multimodal `google/gemma-4-26B-A4B-it` (familia Gemma 4, arquitectura MoE) publicada por el usuario keptn. El modelo base es un transformer condicional de 30 capas con 128 expertos enrutados y top-8 activos, atencion hibrida 5:1 entre ventana deslizante y atencion global con `K=V`, y una longitud de contexto nativa de 262.144 tokens. La cuantizacion esta etiquetada como EXL3 v3, con pesos en formato KTQ-v1 (Knapsack Trellis Quant) y empaquetado en contenedores `.rad` para el runtime Radiance sobre GPUs AMD RDNA 4 (RX 9070 de 16 GiB y Radeon AI PRO R9700 de 32 GiB).
 
-La cuantización emplea KTQ-v1 (Knapsack Trellis Quant), una asignación asimétrica por experto con pasos de 1/8 y 17 niveles, que preserva el tronco denso y de atención en `K6.0` mientras comprime los expertos enrutados entre `K2.5` y `K5.5` con prioridad en la proyección descendente. Incluye además el torreón de visión y vídeo en BF16 completo y un borrador especulativo DFlash empaquetado (`z-lab/gemma-4-26B-A4B-it-DFlash`, `i8`, profundidad 15) que acelera la decodificación entre 2,3x y 2,6x.
+El interes practico de esta ficha es que demuestra que un MoE multimodal de 26B parametros totales puede ejecutarse en tarjetas de consumo AMD con cuantizacion agresiva (entre 3,125 y 5,000 bits por peso), manteniendo una torre de vision y video en BF16 y un drafter especulativo DFlash embebido. El repositorio ocupa 93,6 GB e incluye varios niveles de cuantizacion seleccionables segun el presupuesto de VRAM disponible.
 
-Es relevante porque demuestra que un modelo MoE multimodal de 26B puede servirse con contexto completo de 262k en una GPU de consumo de 16 GiB, con una degradación de calidad medida y acotada (delta KL de +0,01566 frente a BF16 en el tier `m325`). El repositorio ocupa 165,3 GB e incluye cinco variantes de cuantización con presupuestos de VRAM documentados.
+La relevancia actual radica en que el ecosistema de cuantizacion para RDNA 4 y ROCm sigue siendo escaso frente a CUDA, y este paquete cubre ese hueco con metricas de divergencia KL publicadas y una receta reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Gemma4ForConditionalGeneration), 30 capas, 128 expertos enrutados top-8, atención híbrida 5:1 deslizante/global con `K=V` |
-| Parametros totales | 26B (modelo base) |
-| Parametros activos | A4B (aproximadamente 4B activos por token) |
+| Arquitectura | Transformer MoE multimodal (`Gemma4ForConditionalGeneration`), 30 capas, 128 expertos enrutados con top-8 activos, atencion hibrida 5:1 ventana deslizante/global con `K=V` |
+| Parametros totales | 26B (segun el identificador del modelo base `gemma-4-26B-A4B-it`) |
+| Parametros activos | A4B, aproximadamente 4B activos por token |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | KTQ-v1 (Knapsack Trellis Quant) en cinco tiers: `m312` (3,125 bpw), `m325` (3,250 bpw), `m425` (4,250 bpw), `m475` (4,750 bpw), `m500` (5,000 bpw); caché KV en `i8` o `bf16` |
+| Tipos de cuantizacion | EXL3 v3 / KTQ-v1 con asignacion asimetrica MoE de 17 niveles en pasos de 1/8; niveles publicados: `m312` (3,125 bpw), `m325` (3,250 bpw), `m425` (4,250 bpw), `m475` (4,750 bpw), `m500` (5,000 bpw). Torre de vision y video en BF16. KV cache en `i8` o `bf16` |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma (términos de licencia de Google) |
-| Formato de pesos | `.rad` (runtime Radiance), con torreón de visión/vídeo en BF16 y borrador DFlash en `i8` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Contenedor `.rad` (runtime Radiance); drafter DFlash en `i8`; `token_embd.weight` en BF16 y `output.weight` en `i8` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 30 capas, 128 expertos enrutados y activación top-8, lo que resulta en aproximadamente 4B parámetros activos sobre 26B totales. Emplea una atención híbrida con proporción 5:1 entre ventanas deslizantes y atención global, y en la atención global la matriz de claves y valores es la misma (`K=V`), lo que reduce el coste de memoria de la caché KV. La ventana de contexto nativa es de 262.144 tokens. El modelo es multimodal: procesa imagen y vídeo mediante identificadores `image_token_id` y `video_token_id`.
+El modelo base es un transformer multimodal de tipo MoE con 30 capas, 128 expertos enrutados y 8 expertos activos por token. Combina atencion de ventana deslizante con atencion global en una proporcion 5:1 y emplea una variante de atencion global con `K=V`, lo que reduce el coste de memoria de la cache KV. La torre de vision y video se mantiene integra en BF16 en todos los contenedores, con `image_token_id` y `video_token_id` para entrada de imagenes y video.
 
-La model card del autor no detalla la composición del dataset de entrenamiento ni si hubo fases de RLHF o DPO; esa información corresponde al modelo base de Google y no está disponible en la información proporcionada. La innovación de esta publicación es la cuantización KTQ-v1: una asignación de precisión asimétrica por experto con 17 niveles y pasos de 1/8, que mantiene el tronco denso y de atención en `K6.0` y comprime los expertos enrutados entre `K2.5` y `K5.5` priorizando la proyección descendente. Se añade decodificación especulativa mediante un borrador DFlash empaquetado con profundidad 15, que aporta una aceleración de decodificación de 2,3x a 2,6x.
+La cuantizacion aplicada es KTQ-v1 (Knapsack Trellis Quant), que asigna presupuesto de bits de forma asimetrica: el tronco denso y de atencion recibe `K6.0` en todos los niveles, mientras que los expertos enrutados reciben entre `K2.5` y `K5.5`, con prioridad en las proyecciones de bajada. Los contenedores incluyen ademas un drafter de bloques DFlash (`z-lab/gemma-4-26B-A4B-it-DFlash`, `i8`, profundidad 15) para decodificacion especulativa, con una aceleracion declarada de 2,3x a 2,6x en decodificacion. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto de hasta 262.144 tokens.
-- Comprensión de imagen y vídeo mediante el torreón multimodal completo en BF16.
-- Procesamiento de entradas `image-text-to-text` (pipeline declarado en Hugging Face).
-- Decodificación especulativa integrada mediante el borrador DFlash, con ganancia de velocidad de 2,3x a 2,6x.
-- Soporte de caché KV en `i8` o `bf16`, con configuración por sesión y por hardware.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multimodal: el pipeline declarado es `image-text-to-text`, con soporte explicito de imagenes y video mediante torre de vision en BF16.
+- Razonamiento de multiples pasos y modo de pensamiento: el modelo base es la variante `-it` (instruction tuned); no se detalla en la informacion disponible si expone etiquetas think.
+- Codigo y matematicas: capacidades propias de la familia Gemma 4, sin datos especificos de benchmarks en esta ficha.
+- Tool calling y function calling: no disponible como dato explicito en la informacion proporcionada.
+- Soporte de agentes: no disponible como dato explicito.
+- Capacidades multilingues: no disponible; el campo de idiomas del repositorio no esta poblado.
+- Decodificacion especulativa integrada mediante el drafter DFlash embebido en cada contenedor.
+- Contexto largo de 262.144 tokens, con atencion hibrida que reduce el coste de la cache KV.
 
 ## Casos de uso
 
-- Análisis de documentos largos con imágenes: el modelo puede procesar contratos, informes o expedientes de cientos de miles de tokens junto con sus figuras escaneadas, gracias a la ventana nativa de 262.144 tokens y al torreón de visión en BF16.
-- Descripción y resumen de vídeo: el soporte nativo de `video_token_id` permite generar transcripciones descriptivas, resúmenes de escenas o índices de contenido audiovisual en un único pase.
-- Asistencia técnica sobre GPUs AMD RDNA 4: el paquete incluye configuraciones de servicio mantenidas y recetas por tier, lo que lo hace adecuado para desplegar un asistente especializado en ROCm y Radiance en una RX 9070 de 16 GiB.
-- Servicio de chat con contexto largo en una sola GPU de consumo: con el tier `m325` y caché `i8`, cabe en 16 GiB con los 262k tokens completos, lo que permite sesiones de conversación muy prolongadas sin truncar el historial.
-- Despliegue en estación de trabajo con Radeon AI PRO R9700: el tier `m475` con caché `bf16` ocupa 17,78 GiB estáticos y sostiene 281.200 tokens de caché KV, adecuado para entornos de desarrollo e investigación con privacidad de datos local.
-- Procesamiento por lotes con dos GPUs: el tier `m500` en `TP2` reduce el uso estático a 8,89 GiB por tarjeta y alcanza 362,0 t/s de decodificación, útil para pipelines de generación masiva de descripciones multimodales.
-- Evaluación comparativa de cuantizaciones: la escalera completa de KL permite a un investigador medir el compromiso entre tamaño y fidelidad antes de fijar un tier para producción.
+- Analisis de video en local sobre GPU de consumo: la torre de vision y video en BF16 permite procesar fotogramas y video con `video_token_id` en una RX 9070 de 16 GiB usando el nivel `m325`, con la torre de vision colocada en RAM (`vision-tower-placement: ram`) para ahorrar 1,08 GiB de VRAM.
+- Asistente multimodal de contexto largo: con 262.144 tokens nativos se pueden cargar documentos extensos, transcripciones o registros de conversacion completos y hacer preguntas sobre ellos; en una R9700 de 32 GiB el nivel `m475` con KV en `bf16` admite 281.200 tokens de cache KV segun la model card.
+- Servicio de generacion con throughput alto en produccion: el drafter DFlash embebido ofrece entre 2,3x y 2,6x de aceleracion en decodificacion, con 230,1 t/s en TP1 y 374,3 t/s en TP2 para el nivel `m475` en RDNA 4.
+- Despliegue en infraestructura AMD/ROCm: el paquete esta pensado para entornos ROCm sobre RDNA 4 (RX 9070 y Radeon AI PRO R9700), cubriendo un nicho donde las alternativas cuantizadas para CUDA no son directamente portables.
+- Evaluacion de calidad de cuantizacion en pipelines de investigacion: los niveles `m312` a `m500` publican metricas de KL, Top-1 y PPL frente a referencia `fp32`, lo que permite elegir el nivel segun tolerancia a perdida de calidad.
+- Procesamiento por lotes de imagenes y video con memoria limitada: el nivel `m312` (14,68 GiB) deja margen para multiples secuencias concurrentes en una tarjeta de 16 GiB.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de fidelidad de cuantización (KL frente a la referencia FP32) y velocidades de decodificación medidas en RDNA 4 (R9700) con Radiance 2.7.0 y ktq-2.7.0-r0.6.3. La referencia sin cuantizar Radiance BF16 registra KL 0,00126 y 99,17 % de Top-1 con caché `bf16`.
+Los datos publicados en la model card son metricas de fidelidad de cuantizacion (divergencia KL de vocabulario completo, `kl-mtb4`, 42.283 posiciones, vocabulario de 262.144, referencia `fp32` con PPL 3,1305) y rendimiento de decodificacion, no benchmarks de tarea como MMLU o HumanEval.
 
-| Tier | Tamano `.rad` | KV recomendada | Delta KL vs BF16 | Top-1 | Decodificacion (300 W) |
-|---|---:|---|---:|---:|---:|
-| `m325` | 15,04 GiB | `i8` | +0,01566 | 96,62 % | 236,5 t/s (TP1) |
-| `m425` | 17,94 GiB | `bf16` | +0,00418 | 98,08 % | ~230 t/s (TP1) |
-| `m475` | 19,39 GiB | `bf16` | +0,00256 | 98,45 % | 230,1 t/s (TP1) / 374,3 t/s (TP2) |
-| `m500` | 20,12 GiB | `bf16` | +0,00209 | 98,60 % | 362,0 t/s (TP2) |
+| Nivel | Tamano `.rad` | KV recomendada | Delta KL vs BF16 (misma KV) | Top-1 | Decodificacion (300 W) |
+|---|---|---|---|---|---|
+| `m500` | 20,12 GiB | `bf16` | +0,00209 | 98,60% | 362,0 t/s (TP2) |
+| `m475` | 19,39 GiB | `bf16` | +0,00256 | 98,45% | 230,1 t/s (TP1) / 374,3 t/s (TP2) |
+| `m425` | 17,94 GiB | `bf16` | +0,00418 | 98,08% | no disponible |
+| `m325` | 15,04 GiB | `i8` | +0,01566 | 96,62% | 236,5 t/s (TP1) |
+| `m312` | 14,68 GiB | `i8` | no disponible | no disponible | no disponible |
 
-Con `m475` y DFlash activo, una tarjeta de 32 GiB alberga 281.200 tokens de caché KV en `bf16`; el prefill a 64k alcanza 5.113 t/s frente a 5.004 t/s con caché `i8`. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+Referencia sin cuantizar: Radiance BF16 con KL 0,00126 y Top-1 99,17% en KV `bf16`. Con KV `i8`, la KL de referencia sube a 0,00237. El nivel `m475` con KV `bf16` reduce la KL un 21% respecto a KV `i8` y rinde ligeramente mas rapido (230,1 frente a 225,3 t/s; prefill 64k de 5.113 frente a 5.004 t/s).
 
 ## Requisitos de hardware
 
-- VRAM estática: 12,23 GiB (`m312`, con visión y embeddings en RAM), 12,57 GiB (`m325`), 16,33 GiB (`m425`), 17,78 GiB (`m475` en TP1) y 18,50 GiB (`m500` en TP1); en TP2, 8,53 GiB (`m475`) y 8,89 GiB (`m500`) por tarjeta.
-- GPUs objetivo: AMD RX 9070 de 16 GiB y Radeon AI PRO R9700 de 32 GiB, ambas RDNA 4 sobre ROCm.
-- Cabe en GPU de consumo: sí, en una RX 9070 de 16 GiB con el tier `m325` o `m312` y caché `i8`.
-- Despliegue: exclusivamente mediante el runtime Radiance con el plugin radiance-ktq; no hay formato GGUF, safetensors ni compatibilidad declarada con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 230,1 t/s de decodificación en TP1 con `m475` y 374,3 t/s en TP2; 236,5 t/s con `m325`; prefill de 64k a 5.113 t/s con `m475` y caché `bf16`.
-- El torreón de visión puede ubicarse en RAM (`vision-tower-placement: ram`) para ahorrar 1,08 GiB de VRAM.
+- VRAM estatica en inferencia (con DFlash activo y torre de vision en RAM): 12,23 GiB (`m312`, TP1), 12,57 GiB (`m325`, TP1), 16,33 GiB (`m425`, TP1), 17,78 GiB (`m475`, TP1) y 18,50 GiB (`m500`, TP1); en TP2 bajan a 8,53 GiB (`m475`) y 8,89 GiB (`m500`).
+- GPUs objetivo: AMD RDNA 4, concretamente RX 9070 de 16 GiB y Radeon AI PRO R9700 de 32 GiB. No se indica compatibilidad con NVIDIA/CUDA en la informacion disponible.
+- Cabe en GPU de consumo: si, en RX 9070 de 16 GiB con los niveles `m312` y `m325` y KV en `i8`.
+- Opciones de despliegue: runtime Radiance (libreria declarada `radiance`) con el plugin `radiance-ktq` (version `ktq-2.7.0-r0.6.3` en las mediciones) sobre ROCm. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 236,5 t/s en `m325` (TP1), 230,1 t/s en `m475` (TP1) y 374,3 t/s en `m475` (TP2); prefill de 64k a 5.113 t/s con `m475` y KV `bf16`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| keptn/gemma-4-26b-a4b-exl3 (esta ficha) | 26B totales, ~4B activos | 262.144 | `.rad` (Radiance) | Gemma | Hugging Face, 10 descargas |
-| google/gemma-4-26B-A4B-it (base) | 26B totales, ~4B activos | 262.144 | safetensors (BF16) | Gemma | Hugging Face |
-| Otras cuantizaciones del mismo base | 26B totales, ~4B activos | 262.144 | según runtime | Gemma | no disponible en la información proporcionada |
+| `keptn/gemma-4-26b-a4b-exl3` (esta ficha) | 26B totales, ~4B activos (MoE) | 262.144 | `.rad` KTQ-v1 / EXL3 v3, 3,125 a 5,000 bpw | Apache 2.0 | Hugging Face, 30 descargas |
+| `google/gemma-4-26B-A4B-it` (base) | 26B totales, ~4B activos (MoE) | 262.144 | BF16 original (52,15 GiB en Radiance) | Apache 2.0 | Hugging Face |
+| `z-lab/gemma-4-26B-A4B-it-DFlash` | drafter especulativo | no disponible | `i8`, profundidad 15 | no disponible | Hugging Face |
 
-La comparación con alternativas de otros fabricantes o tamaños no está disponible en la información proporcionada. Frente al modelo base, esta versión reduce el peso de 52,15 GiB (BF16 en TP2) a entre 14,68 y 20,12 GiB según tier, con una pérdida de fidelidad medida y acotada.
+No se dispone de datos de benchmarks de tarea para comparar directamente con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime Radiance y del plugin radiance-ktq: no es utilizable con las pilas de inferencia habituales (vLLM, llama.cpp, Ollama, TGI).
-- El formato `.rad` es propietario y no estándar; la portabilidad a otros entornos exige reconvertir desde el modelo base.
-- La cuantización introduce degradación medible: incluso el tier más preciso (`m500`) pierde un 0,57 % de Top-1 frente a BF16, y el tier `m325` baja al 96,62 %.
-- El soporte de hardware está restringido a GPUs AMD RDNA 4; no se declara compatibilidad con NVIDIA ni con generaciones anteriores de AMD.
-- La licencia Gemma impone restricciones de uso comercial que deben revisarse en los términos oficiales de Google antes de desplegar en producción.
-- No se dispone de información sobre sesgos, riesgo de alucinación específico de esta cuantización ni cobertura de idiomas; deben evaluarse sobre el modelo base.
-- El repositorio tiene un volumen de 165,3 GB y solo 10 descargas, por lo que la validación comunitaria es prácticamente inexistente.
-- Las cifras de rendimiento proceden del autor y están medidas en un único entorno (R9700, Radiance 2.7.0); no hay verificación independiente.
+- Dependencia de un runtime especifico: los contenedores `.rad` solo funcionan con Radiance y el plugin `radiance-ktq` sobre ROCm/RDNA 4; no son portables a llama.cpp, vLLM ni a GPUs NVIDIA.
+- Perdida de calidad medible: incluso el nivel mas preciso (`m500`) presenta un delta de KL de +0,00209 y un Top-1 de 98,60% frente al 99,17% del BF16; el nivel `m325` baja al 96,62% de Top-1, lo que puede degradar tareas sensibles a precision.
+- La cuantizacion de la cache KV en `i8` incrementa la divergencia (KL de referencia 0,00237 frente a 0,00126 en `bf16`); en configuraciones de 16 GiB es una concesion obligada.
+- El repositorio pesa 93,6 GB porque agrupa todos los niveles; la descarga debe hacerse seleccionando un unico archivo `.rad`.
+- No hay informacion sobre idiomas soportados ni sobre sesgos conocidos del modelo base.
+- Riesgo de alucinacion propio de los modelos generativos multimodales: no se han publicado evaluaciones de fidelidad factual en la informacion disponible.
+- La licencia Apache 2.0 del repositorio de cuantizacion no sustituye a las condiciones de uso del modelo base `google/gemma-4-26B-A4B-it`; conviene verificar la licencia y los terminos de uso de Gemma 4 antes de un despliegue comercial.
+- Repositorio con muy poca adopcion (30 descargas, 0 likes) y creado en diciembre de 2026: el soporte y el mantenimiento no estan garantizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/keptn/gemma-4-26b-a4b-exl3
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Repositorio de pesos referenciado en la model card: https://huggingface.co/keptn/gemma-4-26b-a4b-ktq
+- Hugging Face: https://huggingface.co/keptn/gemma-4-26b-a4b-exl3
+- Repositorio de contenedores KTQ: https://huggingface.co/keptn/gemma-4-26b-a4b-ktq
 - Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
 - Plugin radiance-ktq: https://codeberg.org/keptn42/radiance-ktq
-- Ejemplos y configuraciones de servicio: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples
+- Ejemplos y configuraciones de serving: https://codeberg.org/keptn42/radiance-ktq/src/branch/main/examples
 - Releases del plugin: https://codeberg.org/keptn42/radiance-ktq/releases
-- Borrador especulativo DFlash: https://huggingface.co/z-lab/gemma-4-26B-A4B-it-DFlash
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Drafter DFlash: https://huggingface.co/z-lab/gemma-4-26B-A4B-it-DFlash

@@ -2,107 +2,89 @@
 
 ## Resumen
 
-`Kentucky-ai/september-floor-model` es un paquete de componentes de investigacion para la segmentacion y clasificacion de planos de planta, no un modelo de lenguaje. Lo publica el usuario Kentucky-ai y contiene los cinco checkpoints originales de septiembre empleados por el pipeline combinado de suelos denominado SFG, preservados de forma separada respecto a los experimentos de mejora de octubre. El objetivo es poner a disposicion de la comunidad los pesos y el codigo de caracteristicas reutilizables para tareas de vision aplicada a planos vectoriales en PDF.
+`Kentucky-ai/september-floor-model` es un repositorio de componentes de modelos de visión por computador orientados a la segmentación de planos de planta (floor plans) en PDF vectorial. Lo publica el usuario Kentucky-ai y no se trata de un modelo único, sino de un paquete de cinco checkpoints originales de la serie "September" que formaban parte de un pipeline combinado de segmentación de suelos (SFG combined floor pipeline). El repositorio ocupa 0,3 GB e incluye el código de carga y verificación, pero no los archivos de pesos, que el autor mantiene en un repositorio privado.
 
-El repositorio incluye dos redes neuronales de segmentacion (DeepLabV3 con backbone ResNet50 para contexto visual y SegFormer B2 para contexto de muros) y tres clasificadores serializados con scikit-learn (clasificador vectorial de muros de 36 caracteristicas, clasificador de sellos de puerta y un veto de regiones no muro con contexto visual). Cada checkpoint lleva un checksum SHA-256 en `MANIFEST.json`. El tamano del repositorio es de 0,3 GB y no registra descargas ni likes en el momento de la consulta.
+Los componentes cubren tres tareas: segmentación semántica de contexto visual con DeepLabV3 ResNet50 (clases background, wall, fixture, annotation y hatch), segmentación de contexto de muros con SegFormer B2 y clasificadores de características vectoriales serializados con scikit-learn 1.9.0 (clasificador de muros de 36 características, clasificador de sellado de vanos y un veto de no-muro con umbral 0,95). El pipeline completo incluye además construcción de polígonos nativos, etapas de completado de suelos, asignación de propiedad y una aplicación de takeoff, que no están incluidas en esta release.
 
-Es relevante ahora porque expone componentes de un sistema de "takeoff" (medicion y despiece de planos) habitualmente cerrado, con umbrales de decision explicitos y preprocesado detallado. Ahora bien, el propio autor advierte de que no se trata de una instalacion portable del pipeline completo: no se incluyen la construccion nativa de poligonos, las etapas de completado de suelo, la asignacion final de propiedad ni la aplicacion de takeoff, por lo que cargar los pesos por si solos no reproduce las estancias del sistema retenido. No hay datos publicados sobre parametros totales, contexto ni idiomas, ya que el modelo no opera sobre texto.
+La relevancia es limitada y de nicho: se trata de un release de investigación/evaluación, sin pesos descargables, sin métricas de precisión publicadas y con licencia restrictiva para el componente derivado de SegFormer (uso solo de investigación/evaluación). No es un modelo de propósito general ni un asistente conversacional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto heterogeneo: DeepLabV3 con backbone ResNet50 (`roles-e070b.pt`), SegFormer B2 (`walls-e068.pt`) y tres clasificadores scikit-learn serializados en pickle |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la ventana de trabajo es de tiles de 1024 pixeles con stride de 768) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica; la entrada es imagen raster de planos) |
-| Licencia | `september-component-licenses` (identificador `other`); el componente E068 deriva de NVIDIA SegFormer y conserva su licencia de solo investigacion/evaluacion |
-| Formato de pesos | PyTorch (`.pt`) para las redes visuales y pickle de scikit-learn (`.pkl`) para los clasificadores |
-| Pipeline declarado en Hugging Face | image-segmentation |
-| Clases de contexto visual | background, wall, fixture, annotation, hatch |
-| Umbrales de decision publicados | Veto de no muro: 0,95; admision de muro: 0,35; admision de sello: 0,5 |
-| Preprocesado requerido | RGB, normalizacion ImageNet, escala fisica de 32 pixeles por pie, tiles de 1024 pixeles con stride de 768 |
-| Version de scikit-learn | 1.9.0 |
-| Tamano del repositorio | 0,3 GB |
+| Arquitectura | Híbrida: DeepLabV3 ResNet50 (segmentación semántica), SegFormer B2 (segmentación de muros) y clasificadores scikit-learn (muros, sellado de vanos, veto de no-muro) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (no se distribuyen pesos) |
+| Idiomas soportados | No disponibles (no es modelo de lenguaje) |
+| Licencia | `september-component-licenses` (licencia propia); el componente E068 deriva de NVIDIA SegFormer y retiene licencia research/evaluation-only |
+| Formato de pesos | No distribuidos en el repositorio (referenciados como `.pt` y `.pkl`; pesos en repositorio privado) |
 
 ## Arquitectura y entrenamiento
 
-El paquete combina tres familias de modelos. Por un lado, `roles-e070b.pt` es una red DeepLabV3 con backbone ResNet50 que produce contexto visual sobre cinco clases: fondo, muro, instalacion o elemento fijo, anotacion y tramado. Por otro, `walls-e068.pt` es una SegFormer B2 especializada en segmentacion de contexto de muro. Ambos son modelos densos de vision, no transformers de lenguaje, y se cargan con los cargadores incluidos en `load_original.py` sobre PyTorch.
+El repositorio documenta cinco componentes: `roles-e070b.pt` (DeepLabV3 ResNet50 para contexto visual con cinco clases: background, wall, fixture, annotation, hatch), `walls-e068.pt` (SegFormer B2 para segmentación de contexto de muros), `wall_v0_noband.pkl` (clasificador vectorial de muros con 36 características), `seal_v0.pkl` (clasificador de sellado de vanos emparejados) y `expanded_head.pkl` (veto de no-muro sobre contexto visual, con clasificador de muros congelado). Las características que recibe el clasificador de no-muro son agregados de segmento (`role_wall`, `role_fixture`, `role_annotation`, `role_hatch`, `role_wall_frac`), no las probabilidades crudas de las cinco clases. Los umbrales documentados son 0,95 para el veto, 0,35 para admisión de muro y 0,5 para admisión de sellado.
 
-La capa de decision se apoya en tres clasificadores serializados con scikit-learn 1.9.0: `wall_v0_noband.pkl` (clasificador vectorial de muros de 36 caracteristicas), `seal_v0.pkl` (clasificador de sellos de puerta emparejados) y `expanded_head.pkl` (veto de regiones no muro con contexto visual, que incluye el clasificador de muros congelado). Las caracteristicas que recibe el clasificador de no muro son `role_wall`, `role_fixture`, `role_annotation`, `role_hatch` y `role_wall_frac`, y son agregados por segmento, no las cinco probabilidades brutas de clase. La card indica que los mapas de muro y de roles emplean agregaciones de solape distintas, de modo que una pasada directa sobre la imagen completa no reproduce una hoja completa.
-
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO (tecnicas no aplicables a este tipo de modelos). Tampoco se distribuyen dibujos privados, etiquetas, matrices de entrenamiento, geometria de proyecto exportada, credenciales ni capturas de revision de clientes. La validacion declarada se limita a un smoke test en una Lambda A10: los tres clasificadores cargan y las dos redes visuales cargan de forma estricta y producen salidas finitas, segun `CLOUD-VALIDATION.json`. Esa prueba valida compatibilidad de checkpoints, no precision sobre hojas completas.
+El preprocesado visual exige RGB, normalización ImageNet, escala física de 32 píxeles por pie, teselas de 1024 píxeles y stride de 768. Los mapas de muro y de roles usan agregación de solapamiento distinta, de modo que una pasada directa sobre la imagen no reproduce una hoja completa. Los clasificadores se serializaron con scikit-learn 1.9.0. No se publican datos de entrenamiento: el autor indica explícitamente que no se distribuyen dibujos privados, etiquetas, arrays de entrenamiento, geometría exportada ni capturas de revisión de clientes. No hay información sobre número de tokens, composición del dataset ni si hubo RLHF/DPO (no aplica a modelos de visión de este tipo).
 
 ## Capacidades
 
-- Segmentacion semantica de contexto visual de planos en cinco clases: fondo, muro, instalacion, anotacion y tramado.
-- Segmentacion de contexto de muro especifica mediante SegFormer B2.
-- Clasificacion vectorial de muros a partir de 36 caracteristicas derivadas de segmentos.
-- Clasificacion de sellos de puerta emparejados (`seal_v0.pkl`).
-- Veto de regiones no muro con contexto visual y umbral configurable de 0,95.
-- Admision de muro y de sello con umbrales explicitos de 0,35 y 0,5 respectivamente.
-- Extraccion de caracteristicas de rol por segmento (`role_wall`, `role_fixture`, `role_annotation`, `role_hatch`, `role_wall_frac`) para inspeccion e integracion en pipelines propios.
-- Soporte de tool calling / function calling: no disponible (no aplica).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingues: no disponible (no aplica).
-- Capacidades especiales: modo de pensamiento, vision generativa o audio no disponibles; la vision se limita a las cabezas de segmentacion entrenadas.
+- Segmentación semántica de contexto visual en planos: fondo, muro, elemento fijo (fixture), anotación y tramado (hatch).
+- Segmentación de contexto de muros mediante SegFormer B2.
+- Clasificación vectorial de muros a partir de 36 características de segmento.
+- Clasificación de sellado de vanos emparejados.
+- Veto de no-muro sobre el contexto visual con umbral configurable (0,95 por defecto).
+- Verificación de integridad mediante SHA-256 de cada checkpoint en `MANIFEST.json`.
+- Carga de checkpoints mediante `load_original.py` (funciones `load_classifier`, `load_visual`, `score_named_features`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- No incluye construcción de polígonos nativos, completado de suelos, asignación de propiedad ni aplicación de takeoff.
 
 ## Casos de uso
 
-- Vectorizacion de planos de planta en PDF: el componente `walls-e068` delimita contexto de muro y alimenta al clasificador vectorial de 36 caracteristicas para reconstruir la geometria de muros en un pipeline propio.
-- Digitalizacion para arquitectura tecnica: la combinacion de mapa de roles y mapa de muros permite separar muro, instalacion y anotacion antes de calcular superficies utiles.
-- Medicion y despiece (takeoff) como componente previo: los checkpoints sirven de etapa de percepcion dentro de un sistema de medicion, siempre que el desarrollador implemente por su cuenta el completado de suelo y la asignacion de propiedad.
-- Deteccion de huecos y puertas: `seal_v0.pkl` clasifica sellos de puerta emparejados, util para inventariar accesos entre estancias en lotes de planos.
-- Filtrado de falsos positivos de muro: `expanded_head.pkl` aplica un veto con umbral 0,95 sobre regiones que parecen muro pero pertenecen a otras clases, reduciendo ruido antes de un postprocesado geometrico.
-- Investigacion en segmentacion de planos: los cinco checkpoints y el codigo de caracteristicas permiten reproducir experimentos y comparar contra alternativas sobre el mismo preprocesado (32 pixeles por pie, tiles de 1024 con stride 768).
-- Analisis por lotes de planos vectoriales: el preprocesado por tiles con solape del 75 por ciento facilita el procesamiento sistematico de colecciones de planos en GPU.
-- Integracion como dependencia de un sistema propio: `load_classifier` y `load_visual` permiten cargar los componentes por separado y sustituir etapas aguas abajo segun las necesidades del proyecto.
+- Extracción de muros en planos de planta vectoriales: usar `walls-e068.pt` (SegFormer B2) sobre teselas de 1024 píxeles con stride 768 para obtener mapas de contexto de muro que alimenten etapas posteriores de vectorización.
+- Clasificación de segmentos candidatos a muro: aplicar `wall_v0_noband.pkl` sobre las 36 características de segmento para discriminar muros reales frente a otros elementos, con umbral de admisión de 0,35.
+- Detección de vanos y sellado de puertas: emplear `seal_v0.pkl` para clasificar pares de vanos y decidir si deben sellarse, con umbral de admisión de 0,5.
+- Filtrado de falsos positivos de muro: usar `expanded_head.pkl` como veto de no-muro sobre el contexto visual (umbral 0,95) antes de aceptar un segmento como muro.
+- Investigación en segmentación de planos: los checkpoints se publican como activos de investigación/evaluación para reproducir experimentos de la serie September y comparar con la serie October.
+- Integración en pipelines de takeoff (con desarrollo adicional): los componentes sirven como base para construir un sistema de medición de superficies, aunque el autor advierte que esta release no es una instalación portable del pipeline completo.
+- Auditoría de integridad de modelos: el `MANIFEST.json` con SHA-256 permite verificar que los checkpoints cargados son los originales antes de usarlos en evaluación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion declarada es un smoke test en una Lambda A10 recogido en `CLOUD-VALIDATION.json`, que confirma que los tres clasificadores y las dos redes visuales cargan correctamente y emiten salidas finitas. El autor indica expresamente que no se reclama ninguna precision de estancia del 95 por ciento medida de forma independiente.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se hace ninguna afirmación de precisión de habitaciones del 95 % medida de forma independiente, y que la validación en la nube (Lambda A10) solo comprueba compatibilidad de checkpoints (carga estricta y salidas finitas), no precisión sobre hojas completas ni el pipeline combinado.
 
 ## Requisitos de hardware
 
-- Espacio en disco: 0,3 GB para los pesos y el codigo del repositorio.
-- VRAM estimada para inferencia: no disponible con cifras concretas en la informacion proporcionada.
-- GPU validada: Lambda A10, donde se ejecuto el smoke test de carga y salida finita de los cinco componentes.
-- GPU recomendadas: no disponible (no se especifican modelos alternativos).
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: cargadores PyTorch incluidos en `load_original.py` (`load_classifier`, `load_visual`, `score_named_features`) y scikit-learn 1.9.0 para los ficheros pickle; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
-- Instalacion: `pip install -r requirements.txt` tras descargar con `hf download Kentucky-ai/september-floor-model --local-dir september-floor-model`.
-- Latencia y throughput estimados: no disponible. Conviene tener en cuenta que el preprocesado por tiles de 1024 pixeles con stride de 768 implica un solape alto y, por tanto, un coste de computo considerable por hoja.
-- Nota de seguridad: los clasificadores son ficheros pickle; el propio autor recomienda cargarlos unicamente desde este repositorio de confianza y verificar antes sus hashes.
+- VRAM estimada para inferencia: no disponible (los pesos no se distribuyen, por lo que no se puede estimar con precisión; el repositorio ocupa 0,3 GB sin pesos).
+- GPU recomendadas: el autor documenta una prueba de humo en Lambda A10 con carga en CUDA (`device='cuda'`) de ambos modelos visuales y los tres clasificadores.
+- Cabe en GPU consumer: no disponible (no se especifican requisitos mínimos).
+- Opciones de despliegue: carga mediante `load_original.py` con PyTorch y scikit-learn 1.9.0; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria, ni datos de rendimiento frente a alternativas. Como referencia arquitectonica, los componentes derivan de DeepLabV3 con ResNet50 y de SegFormer B2, pero no se facilitan cifras de parametros, precision ni contexto que permitan una comparacion cuantitativa.
+No disponible. No se han identificado en la información proporcionada modelos comparables de segmentación de planos de planta con los que establecer una comparativa de parámetros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- No es una instalacion portable del pipeline completo: faltan la construccion nativa de poligonos, las etapas de completado de suelo, la asignacion final de propiedad y la aplicacion de takeoff.
-- Cargar los pesos por si solos no reproduce las estancias del sistema retenido.
-- Fallos conocidos del pipeline: estancias fusionadas, intrusion de muros y elementos fijos que se convierten en regiones de suelo independientes.
-- No se reclama ninguna precision de estancia del 95 por ciento medida de forma independiente; es un activo de investigacion y evaluacion, no un sistema de takeoff certificado.
-- No se distribuyen dibujos privados, etiquetas, matrices de entrenamiento, geometria exportada, credenciales ni capturas de revision de clientes, por lo que no es posible auditar el entrenamiento con los datos publicados.
-- La licencia `september-component-licenses` es de tipo `other` y la descarga publica no implica uso comercial sin restricciones; el componente E068 deriva de NVIDIA SegFormer y mantiene su licencia de solo investigacion y evaluacion.
-- El componente E068 incorpora ademas la licencia BSD de torchvision, cuyos terminos se recogen en `licenses/torchvision-BSD.txt`.
-- Los clasificadores estan serializados con scikit-learn 1.9.0; versiones distintas pueden provocar incompatibilidades de carga.
-- El preprocesado es obligatorio y estricto: RGB, normalizacion ImageNet, 32 pixeles por pie, tiles de 1024 y stride de 768. Sin respetarlo, los resultados no son validos.
-- Los mapas de muro y de rol usan agregaciones de solape diferentes; una pasada directa sobre la imagen completa no equivale a la reproduccion de una hoja.
-- Riesgo de alucinacion y sesgos: no disponible (no aplica a un modelo generativo); el riesgo equivalente es la clasificacion erronea de regiones, cubierta por los fallos conocidos citados.
-- Las unicas cifras de validacion publicadas corresponden a un smoke test en Lambda A10 y no a una evaluacion de precision sobre hojas completas.
+- Los archivos de pesos no se distribuyen en el repositorio; están en un repositorio privado. Cargar los pesos no reproduce por sí solo el sistema completo.
+- Esta release no incluye construcción de polígonos nativos, etapas de completado de suelos, asignación final de propiedad ni la aplicación de takeoff.
+- Fallos conocidos del pipeline: habitaciones fusionadas, intrusión de muros y elementos fijos que se convierten en regiones de suelo separadas.
+- No se hace ninguna afirmación de precisión de habitaciones del 95 % medida de forma independiente; los checkpoints son activos de investigación/evaluación, no un sistema de takeoff certificado.
+- La licencia `september-component-licenses` no implica uso comercial irrestricto: la descarga pública no equivale a permiso de uso comercial.
+- El componente E068 deriva de NVIDIA SegFormer y retiene su licencia research/evaluation-only; también hay una licencia BSD de torchvision en `licenses/torchvision-BSD.txt`.
+- Los clasificadores pickle solo deben cargarse desde este repositorio de confianza y verificando antes sus hashes SHA-256.
+- El preprocesado es estricto (RGB, normalización ImageNet, 32 píxeles por pie, teselas de 1024, stride 768, agregación de solapamiento distinta para muros y roles); una pasada directa sobre la imagen no reproduce una hoja completa.
+- No se distribuyen datos privados de entrenamiento, etiquetas ni geometría exportada, lo que impide auditar el entrenamiento.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni multilingüismo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kentucky-ai/september-floor-model
-- Licencia del repositorio: `LICENSE.md` (incluido en el repositorio)
-- Licencia de NVIDIA SegFormer: `licenses/NVIDIA-SegFormer.txt`
-- Licencia BSD de torchvision: `licenses/torchvision-BSD.txt`
-- Manifiesto de checksums SHA-256: `MANIFEST.json`
-- Informe de validacion en la nube: `CLOUD-VALIDATION.json`
-- Script de carga de componentes: `load_original.py`
+- Hugging Face: https://huggingface.co/Kentucky-ai/september-floor-model
+- Licencia: `LICENSE.md` (referenciado en el repositorio)
+- Licencia NVIDIA SegFormer: `licenses/NVIDIA-SegFormer.txt`
+- Licencia torchvision BSD: `licenses/torchvision-BSD.txt`
+- Manifiesto de checksums: `MANIFEST.json`
+- Validación en nube: `CLOUD-VALIDATION.json`
+- Script de carga y verificación: `load_original.py`
 - Dependencias: `requirements.txt`
-- Resultados de la busqueda web: no se han encontrado enlaces relevantes al modelo; los resultados devueltos corresponden al estado estadounidense de Kentucky y a la marca Kentucky Horsewear, sin relacion con este repositorio.

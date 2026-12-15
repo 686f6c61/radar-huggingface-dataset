@@ -2,93 +2,88 @@
 
 ## Resumen
 
-`samsonn/HuggingFaceDownloader` no es un modelo de inteligencia artificial, sino una aplicación de escritorio para Windows que permite descargar modelos, datasets y otros ficheros alojados en repositorios de Hugging Face. La publica el usuario `samsonn` en el Hub, dentro de un repositorio de 0,2 GB con 0 descargas y 1 like en el momento de la consulta. Su función es ofrecer una interfaz gráfica que sustituye al uso de la línea de comandos para explorar el contenido de un repositorio, seleccionar ficheros concretos y gestionar las descargas.
+HuggingFace Downloader es una aplicación de escritorio gratuita y portable para Windows 10/11 (64 bits) que permite explorar repositorios de Hugging Face y descargar modelos de IA, ficheros GGUF, safetensors, datasets y otros ficheros de gran tamano mediante una interfaz gráfica, sin depender de herramientas de linea de comandos. La desarrolla el usuario samsonn y se distribuye como ejecutable unico autocontenido, por lo que no requiere instalacion ni un runtime .NET separado.
 
-Según la descripción del repositorio, está desarrollada en C# con WPF y se distribuye como aplicación portable y autocontenida para Windows. Es decir, el problema que resuelve es de ergonomía y acceso: permite a usuarios que no quieren o no pueden usar `huggingface-cli`, `git-lfs` o scripts de Python navegar por los ficheros de un repo y bajar solo los que necesitan, algo relevante cuando un modelo ocupa decenas o cientos de gigabytes y no interesa descargar el snapshot completo.
+El proyecto esta construido con C#, WPF y .NET 10, y esta orientado especificamente a descargas grandes: incorpora reanudacion de transferencias interrumpidas, verificacion de integridad mediante SHA-256, limitacion automatica de la carga de escritura en disco y gestion de repositorios que requieren autorizacion. La version documentada es la 2.2.1.
 
-No hay información pública sobre arquitectura de modelo, tamaño en parámetros, ventana de contexto, datos de entrenamiento ni benchmarks, porque no aplica: el artefacto es una herramienta de escritorio. Cualquier evaluación debe hacerse, por tanto, sobre su utilidad como cliente de descargas y no sobre capacidades de inferencia.
+Es relevante porque buena parte del flujo habitual de trabajo con modelos open source implica descargar pesos de varios gigabytes desde Hugging Face, y esta herramienta cubre ese paso con una alternativa grafica portable para Windows, con reanudacion y comprobacion de integridad, sin necesidad de instalar Python ni el cliente `huggingface-cli`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; según la descripción, aplicación de escritorio en C# con WPF) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (la herramienta descarga ficheros, no cuantiza) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (la herramienta puede descargar cualquier formato alojado en el Hub; no se especifica ninguno) |
-
-Otros datos del repositorio: ID `samsonn/HuggingFaceDownloader`, autor `samsonn`, etiqueta `region:us`, pipeline no disponible, 0 descargas, 1 like, creado el 2026-10-26 y actualizado el mismo día, tamaño del repo 0,2 GB.
+| Arquitectura | No aplica (aplicacion de escritorio, no es un modelo de IA). Tecnologias: C#, WPF, .NET 10, Windows x64 |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica al software; descarga ficheros GGUF y safetensors ya cuantizados por terceros |
+| Idiomas soportados | No disponible (interfaz en ingles segun la documentacion) |
+| Licencia | No disponible |
+| Formato de pesos | No aplica; el ejecutable se distribuye como unico fichero portable `.exe` |
+| Version | 2.2.1 |
+| Plataforma | Windows 10 / 11 (64 bits) |
+| Tamano del repositorio | 0,2 GB |
+| Descargas | 0 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual del término. La descripción del repositorio indica que la aplicación está construida con C# y WPF (Windows Presentation Foundation) y que se distribuye como ejecutable portable y autocontenido para Windows, lo que implica que incluye el runtime necesario y no requiere instalación de .NET por parte del usuario. La arquitectura interna del software, sus dependencias, el mecanismo de descarga (HTTP directo, reanudación, verificación de integridad) y la gestión de concurrencia no están documentados en la información disponible.
+No se trata de un modelo de lenguaje, sino de una aplicacion cliente de escritorio. Su arquitectura es la de una app WPF sobre .NET 10 compilada como ejecutable unico autocontenido para Windows x64, lo que elimina la necesidad de instalar el runtime de .NET por separado.
 
-No existe información sobre datos de entrenamiento, proceso de alineación (RLHF, DPO) ni innovaciones técnicas, ya que no hay un modelo entrenado detrás. Tampoco se documentan aspectos relevantes para una herramienta de este tipo, como el soporte de descargas reanudables, la verificación de checksums, la gestión de tokens privados para repos con acceso restringido o el uso de CDN y caché.
+Funcionalmente, la aplicacion se conecta a la API de Hugging Face para listar repositorios y ficheros, permite seleccionar ficheros individuales y gestiona la descarga con reanudacion de transferencias parciales, reintentos ante interrupciones de red, verificacion SHA-256 del contenido descargado y regulacion automatica de la escritura en disco. Tambien contempla repositorios con acceso restringido que requieren autorizacion. La documentacion menciona una bateria de 141 casos de prueba automatizados en la version 2.2.1.
 
 ## Capacidades
 
-- Descarga de modelos, datasets y otros ficheros desde repositorios de Hugging Face mediante interfaz gráfica.
-- Exploración del árbol de ficheros de un repositorio y selección de ficheros individuales, en lugar de forzar la descarga del snapshot completo.
-- Gestión de descargas desde la propia aplicación, sin necesidad de usar la línea de comandos.
-- Distribución portable y autocontenida para Windows: no requiere instalación de dependencias ni de Python.
-- Soporte de tool calling / function calling: no disponible (no aplica).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no aplica).
-- Capacidades multilingües del modelo: no disponibles (la interfaz se describe en inglés).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles (no aplica).
+- Exploracion de repositorios de Hugging Face desde interfaz grafica y seleccion de ficheros individuales.
+- Descarga de modelos de IA en formatos GGUF y safetensors, datasets y ficheros grandes en general.
+- Reanudacion de descargas interrumpidas conservando los ficheros parciales.
+- Verificacion de integridad mediante SHA-256.
+- Limitacion automatica de la carga de escritura en disco.
+- Reintentos ante interrupciones de red.
+- Soporte de repositorios que requieren autorizacion.
+- Distribucion portable en un unico ejecutable, sin instalacion.
+- No incluye inferencia, generacion de texto ni ninguna capacidad propia de un modelo de IA.
 
 ## Casos de uso
 
-- Descarga selectiva de un único fichero GGUF de un repo grande: en lugar de clonar todo el repositorio con `git-lfs`, el usuario navega por el árbol de ficheros y descarga solo la cuantización que necesita para su hardware, ahorrando ancho de banda y espacio en disco.
-- Puesta en marcha en equipos Windows sin Python: investigadores o desarrolladores que trabajan en máquinas corporativas con políticas restrictivas pueden obtener pesos sin instalar `transformers`, `huggingface_hub` ni configurar entornos virtuales.
-- Docencia y formación: en talleres introductorios de IA open source, el alumnado puede descargar un modelo pequeño y sus ficheros de tokenizador con una interfaz gráfica, reduciendo el tiempo dedicado a resolver problemas de entorno.
-- Descarga de datasets para análisis exploratorio: selección de ficheros Parquet o JSONL concretos de un dataset en lugar del conjunto completo, útil cuando solo se necesita una partición o un subconjunto.
-- Obtención de ficheros auxiliares de un repo: configuraciones, `tokenizer.json`, plantillas de chat o `README` sin arrastrar los pesos, algo habitual al preparar un despliegue con vLLM o llama.cpp.
-- Actualización controlada de artefactos en un flujo de trabajo offline: en entornos con conectividad intermitente o air-gapped, trasladar los ficheros descargados en un equipo con acceso a red y copiarlos al servidor de inferencia.
+- Descarga de pesos de modelos en un equipo Windows sin entorno Python: un usuario que quiera probar un modelo GGUF en Ollama o llama.cpp puede localizar el repositorio, seleccionar el fichero cuantizado concreto y descargarlo desde la interfaz, sin instalar `huggingface-cli` ni dependencias de Python.
+- Descargas de varios gigabytes con red inestable: la reanudacion de transferencias y los reintentos automaticos evitan reiniciar descargas de decenas de GB cuando se corta la conexion, algo frecuente con modelos de gran tamano.
+- Verificacion de integridad en entornos de produccion: la comprobacion SHA-256 permite confirmar que los pesos descargados coinciden con los publicados antes de desplegarlos en un servidor de inferencia.
+- Preparacion de datasets para investigacion: el soporte de descarga de datasets y de seleccion de ficheros individuales permite bajar solo los splits o ficheros necesarios, ahorrando ancho de banda y espacio en disco.
+- Acceso a repositorios privados o con acceso restringido: la gestion de autorizacion permite descargar modelos gated, como los que requieren aceptar una licencia en Hugging Face, sin recurrir a herramientas de linea de comandos.
+- Uso en estaciones de trabajo con Windows corporativo: al ser portable y no requerir instalacion ni permisos de administrador, se puede ejecutar desde una carpeta o unidad extraible en equipos con restricciones de software.
+- Mitigacion de saturacion de disco en HDD o unidades lentas: la regulacion automatica de la escritura reduce el impacto de descargas concurrentes de ficheros grandes sobre el resto del sistema.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al no tratarse de un modelo de IA, no existen métricas de MMLU, HumanEval, GSM8K ni similares. Tampoco se han publicado métricas de rendimiento de la aplicación (velocidad de descarga, consumo de memoria, tamaño del ejecutable o tiempo de arranque).
+No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de IA, no aplican metricas como MMLU, HumanEval o GSM8K. La unica cifra de calidad mencionada en la documentacion es la existencia de 141 casos de prueba automatizados en la version 2.2.1; no se proporcionan datos de velocidad de descarga ni de consumo de recursos.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible; no requiere GPU, ya que no ejecuta modelos.
-- GPU recomendadas: no aplica (A100, H100, RTX 4090 u otras no son necesarias para la herramienta).
-- Compatibilidad con GPU de consumo: no aplica para la herramienta; el límite práctico lo impone el modelo que el usuario decida descargar.
-- Sistema operativo: Windows, según la descripción del repositorio; no se documenta soporte de Linux ni macOS.
-- Espacio en disco: el repositorio ocupa 0,2 GB; el espacio necesario durante el uso depende del tamaño de los ficheros descargados, que puede ir de unos megabytes (tokenizadores, configuraciones) a cientos de gigabytes (pesos en precisión completa).
-- Opciones de despliegue: ejecutable portable autocontenido para Windows; no aplican vLLM, llama.cpp, Ollama ni TGI, que son motores de inferencia para modelos.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica; la aplicacion no ejecuta modelos, solo descarga ficheros.
+- GPU: no requiere GPU. Cualquier equipo Windows 10/11 de 64 bits con .NET 10 autocontenido en el ejecutable.
+- Almacenamiento: depende del modelo o dataset descargado; el repositorio de la propia aplicacion ocupa 0,2 GB. Se recomienda espacio libre suficiente para el mayor fichero individual, ya que la reanudacion conserva ficheros parciales.
+- Memoria RAM: no disponible en la documentacion; al ser una aplicacion WPF de gestion de descargas, el consumo esperado es moderado, pero no se publican cifras.
+- Despliegue: ejecutable portable `.exe` descargable directamente desde el repositorio; no requiere instalacion ni runtime .NET separado.
+- Latencia y throughput: no disponibles. No se publican mediciones de velocidad de descarga.
 
 ## Comparativa con modelos similares
 
-La categoría correcta no es "modelos" sino "clientes de descarga del Hub". La información disponible solo describe con detalle esta herramienta, por lo que los datos de las alternativas se marcan como no verificados.
-
-| Herramienta | Tipo de interfaz | Requiere Python | Licencia | Datos verificados en la información disponible |
-|---|---|---|---|---|
-| samsonn/HuggingFaceDownloader | Gráfica (WPF, Windows) | No, según la descripción | no disponible | 0 descargas, 1 like, 0,2 GB |
-| `huggingface-cli` / `huggingface_hub` | Línea de comandos y API Python | Sí | no verificada en la información disponible | no disponible |
-| `git` + `git-lfs` | Línea de comandos | No (requiere Git y Git LFS) | no verificada en la información disponible | no disponible |
-| Interfaz web de Hugging Face | Web | No | no verificada en la información disponible | no disponible |
+No disponible como modelo de IA. Como herramienta de descarga, las alternativas habituales del ecosistema son el cliente oficial `huggingface-cli` (multiplataforma, linea de comandos, requiere Python), `huggingface_hub` como biblioteca, y gestores graficos de terceros. La documentacion proporcionada no incluye comparativas con esas herramientas, por lo que no se presentan datos comparativos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, no razona, no escribe código ni procesa imágenes. Cualquier expectativa en ese sentido es un error de interpretación del nombre del repositorio.
-- Licencia no disponible: sin un fichero de licencia explícito, el uso comercial, la redistribución o la modificación del binario quedan en un limbo legal. Conviene contactar con el autor antes de integrarlo en un producto.
-- Ausencia de adopción verificable: 0 descargas y 1 like en el momento de la consulta, con creación y última actualización el mismo día. No hay evidencia de mantenimiento, comunidad ni historial de correcciones.
-- Sin documentación técnica publicada: no se detalla el mecanismo de descarga, la gestión de reanudación, la verificación de integridad de los ficheros ni el tratamiento de repositorios privados o con gating.
-- Plataforma limitada: la descripción habla de una aplicación Windows, lo que excluye servidores Linux, donde suele ejecutarse la inferencia.
-- Superficie de riesgo: ejecutar un binario de terceros de autor desconocido y sin licencia clara implica confiar en el ejecutable. Se recomienda analizarlo en un entorno aislado y contrastar los checksums de los ficheros descargados.
-- Riesgo de alucinación y sesgos: no aplica, al no existir componente generativo.
-- El tamaño de 0,2 GB del repositorio puede incluir el binario autocontenido; no se especifica qué contiene exactamente.
+- No es un modelo de IA: no genera texto, no hace inferencia y no debe evaluarse con criterios de modelos de lenguaje.
+- La licencia no esta indicada en la informacion disponible, lo que impide confirmar si el uso comercial esta permitido; conviene verificarla antes de redistribuir el ejecutable.
+- Solo funciona en Windows 10/11 de 64 bits; no hay version para Linux ni macOS.
+- La interfaz y la documentacion estan en ingles; no se indica soporte de otros idiomas.
+- El repositorio registra 0 descargas y 2 likes, por lo que no hay evidencia publica de adopcion ni de incidencias reportadas por la comunidad.
+- El ejecutable se distribuye como binario cerrado descargado desde el propio repositorio; no se indica en la documentacion la disponibilidad del codigo fuente ni un proceso de firma de codigo, lo que supone un riesgo de cadena de suministro a evaluar antes de usarlo en entornos corporativos.
+- No se documentan tasas de error ni limites de tamano maximo de fichero soportado.
+- La fecha de creacion del repositorio indicada en los metadatos (2026-10-26) es posterior a la fecha actual, lo que sugiere un posible error en los metadatos; conviene verificar la procedencia del artefacto.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/samsonn/HuggingFaceDownloader
-- Catálogo de modelos de Hugging Face: https://huggingface.co/models
-- Guía de descarga y ejecución de modelos (AI/TLDR): https://ai-tldr.dev/learn/local-open-models/open-model-ecosystem/run-first-hugging-face-model/
-- Guía de Hugging Face, modelos, datasets e Inference API (2026): https://myengineeringpath.dev/tools/hugging-face/
-- Noticia sobre el incidente de seguridad en Hugging Face: https://thehackernews.com/2026/07/worlds-largest-ai-model-repository.html
+- Descarga directa del ejecutable 2.2.1: https://huggingface.co/samsonn/HuggingFaceDownloader/resolve/main/HuggingFaceDownloader.exe?download=true
+- Capturas de pantalla incluidas en el repositorio: `Screenshot.png`, `Screenshot_1.png`, `Screenshot_2.png`

@@ -2,92 +2,101 @@
 
 ## Resumen
 
-Student-Paced Curriculum es un modelo compacto de gradient boosting publicado por el usuario ericflo en Hugging Face. Su función no es generar texto, sino puntuar pasajes de crawl de 112 tokens según su dificultad de lectura para un estudiante "Stet" en fase temprana, comparándolos con los de un estudiante completamente entrenado. El curador del sistema utiliza estas puntuaciones para intercambiar pasajes completos de igual longitud en tokens, preservando el número de veces que se ve cada fuente.
+Stet Student-Paced Curriculum es un modelo compacto de gradient boosting publicado por el usuario ericflo en Hugging Face, diseñado como curador de dificultad de lectura para un estudiante temprano de Stet (un sistema de aprendizaje de modelos de lenguaje) en relación con un estudiante completamente entrenado. No es un modelo generativo de lenguaje, sino un modelo de learning-to-rank que puntúa pasajes de 112 tokens procedentes de rastreos web (Common Crawl) según su dificultad de lectura, comparando pasajes dentro del mismo idioma y forma.
 
-El modelo se enmarca en el proyecto Stet, un entorno de investigación sobre learning-to-rank y curriculum learning. Las etiquetas de entrenamiento provienen de dos estudiantes estándar de Stet a 768 pasos y de sus checkpoints totalmente entrenados, de modo que el modelo aprende a estimar la dificultad relativa de un pasaje respecto a un currículo ya maduro. Se entrenó con 1.710 pasajes de entrenamiento y 210 de desarrollo extraídos de dos muestras públicas de Common Crawl, con 570 pasajes adicionales reservados para evaluación.
+El modelo se entrenó con 1.710 pasajes de entrenamiento y 210 de desarrollo procedentes de dos muestras públicas de práctica de Common Crawl, con 570 pasajes adicionales reservados para evaluación. Las etiquetas provienen de dos estudiantes estándar de Stet a 768 pasos y de los checkpoints completamente entrenados correspondientes. Su relevancia radica en que permite construir currículos de aprendizaje adaptados al ritmo del estudiante, seleccionando pasajes de dificultad adecuada sin necesidad de reentrenar el modelo principal.
 
-Su relevancia es acotada pero específica: demuestra cómo un modelo ligero de ranking puede guiar la selección de datos en un pipeline de entrenamiento por currículo, sin necesidad de un LLM generativo. No hay información pública sobre arquitectura exacta, número de parámetros ni longitud de contexto, más allá de la ventana fija de 112 tokens de los pasajes que puntúa.
+En la muestra reservada, el modelo alcanzó una correlación de Spearman macro de 0,525 y coincidió con ambos profesores en el 69,6 % de 5.549 comparaciones del mismo idioma y forma donde los profesores coincidían y la brecha media era de al menos 0,17 bits por token.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting (modelo de ranking compacto) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 112 tokens por pasaje (ventana fija de puntuación) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (el autor indica comparaciones entre pasajes del mismo idioma, sin enumerar idiomas) |
+| Arquitectura | Gradient boosting (modelo de scoring/ranking, no generativo) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 112 tokens por pasaje evaluado |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (el modelo compara pasajes dentro del mismo idioma) |
 | Licencia | MIT |
 | Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un gradient-boosted ranker de tipo learning-to-rank, no un transformer. Puntúa pasajes de 112 tokens según su dificultad de lectura para un estudiante Stet temprano en relación con uno completamente entrenado. El curador compara pasajes del mismo idioma y misma forma, y sustituye pasajes completos de anchura de tokens igual, manteniendo constante el número de veces que se ve cada fuente.
+El modelo es un gradient-boosted model compacto orientado a learning-to-rank. Su tarea es puntuar la dificultad de lectura de pasajes de 112 tokens para un estudiante temprano de Stet frente a un estudiante completamente entrenado. El curador compara pasajes dentro del mismo idioma y forma, intercambiando pasajes completos de igual anchura en tokens mientras preserva el número de veces que se ve cada fuente.
 
-Las etiquetas se obtuvieron de dos estudiantes estándar de Stet a 768 pasos y de los checkpoints totalmente entrenados correspondientes. El conjunto de entrenamiento consta de 1.710 pasajes y el de desarrollo de 210, ambos procedentes de dos muestras públicas de práctica de Common Crawl; una muestra de práctica separada aportó 570 pasajes reservados para evaluación. El entrenamiento excluyó las URL de ambos corpus docentes y los datos no contenían pasajes publicados de exámenes Stet. No se dispone de información sobre hiperparámetros, número de árboles, profundidad ni función de pérdida.
+Las etiquetas de entrenamiento se generaron a partir de dos estudiantes estándar de Stet a 768 pasos y de los checkpoints completamente entrenados correspondientes. El conjunto de entrenamiento incluyó 1.710 pasajes y 210 de desarrollo procedentes de dos muestras públicas de práctica de Common Crawl, excluyendo las URL de ambos corpus de profesores. Los datos no contenían pasajes de exámenes publicados de Stet. Se reservó una muestra de práctica separada con 570 pasajes para evaluación.
 
 ## Capacidades
 
-- Puntuación de dificultad de lectura de pasajes de 112 tokens para un estudiante Stet temprano frente a uno totalmente entrenado.
-- Ranking de pasajes mediante comparación de pares del mismo idioma y misma forma.
-- Selección de datos para currículos de entrenamiento: intercambio de pasajes completos a igual anchura de tokens preservando el recuento de visitas por fuente.
-- Estimación de la ganancia esperada de un currículo frente a alternativas de mezcla (Multilingual Structure Mix, GLiDE Exact Replay).
-- Evaluación de correlación de ranking (Spearman macro) sobre muestras reservadas.
-- No soporta generación de texto, tool calling, agentes, visión ni audio.
+- Puntuación de dificultad de lectura de pasajes de 112 tokens para un estudiante temprano de Stet.
+- Comparación de pasajes dentro del mismo idioma y forma (learning-to-rank).
+- Selección de currículos adaptados al ritmo del estudiante (student-paced curriculum).
+- Intercambio de pasajes completos de igual anchura en tokens preservando la frecuencia de cada fuente.
+- Evaluación mediante correlación de Spearman macro y acuerdo con profesores.
+- No es un modelo generativo: no produce texto, código ni razonamiento.
 
 ## Casos de uso
 
-- Curaduría de currículos de entrenamiento: el modelo puntúa cada pasaje de 112 tokens y el curador intercambia pasajes de igual longitud para equilibrar la dificultad del currículo sin alterar el recuento de visitas por fuente.
-- Selección de datos de Common Crawl para entrenamiento temprano: permite filtrar y ordenar pasajes de crawl según su dificultad relativa para un estudiante en fase inicial, reduciendo el coste de entrenar con datos demasiado difíciles.
-- Comparación de estrategias de mezcla de datos: sus puntuaciones permiten estimar la ganancia de un currículo frente a Multilingual Structure Mix o GLiDE Exact Replay en bits por byte, como muestran las tablas del autor.
-- Control de calidad de corpus multilingüe: al comparar solo pasajes del mismo idioma y forma, sirve para detectar desequilibrios de dificultad dentro de un mismo idioma antes de mezclar fuentes.
-- Investigación en curriculum learning: proporciona una señal reproducible (Spearman macro de 0,525 en la muestra reservada) para estudiar cómo la dificultad de los datos afecta al entrenamiento de estudiantes pequeños.
-- Prototipado rápido de pipelines de ranking: al ser un modelo compacto de gradient boosting con licencia MIT, puede integrarse en scripts de preprocesado sin infraestructura de GPU.
+- Construcción de currículos de aprendizaje adaptados: el modelo puntúa pasajes de 112 tokens para ordenarlos por dificultad y alimentar un plan de estudio progresivo para un estudiante temprano de Stet, ajustándose a su ritmo.
+- Selección de datos de preentrenamiento: permite filtrar y ordenar pasajes de Common Crawl según su dificultad relativa, priorizando material adecuado para las etapas iniciales del entrenamiento.
+- Comparación de curadores: sirve para contrastar directamente dos estrategias de curaduría (por ejemplo, frente a Multilingual Structure Mix o GLiDE Exact Replay) sobre el mismo examen y con el mismo scoring en CPU.
+- Evaluación de ganancias en bits por byte: los resultados del modelo permiten medir mejoras de +0,07252 y +0,07213 bits por byte en los exámenes primary y fresh del corpus s2-p00000.
+- Control de mezcla de fuentes: al intercambiar pasajes de igual anchura en tokens, el modelo ayuda a mantener la proporción de veces que se ve cada fuente en el corpus de entrenamiento.
+- Investigación en curriculum learning: proporciona una señal cuantitativa (correlación de Spearman de 0,525) para estudiar cómo el orden de los datos afecta al aprendizaje de un modelo pequeño.
+- Validación cruzada entre corpus: el modelo se evaluó en un tercer corpus separado (s2-p00002), mostrando ganancias de +0,00169 y +0,00433 bits por byte frente a Multilingual Structure Mix en los exámenes primary y fresh.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados en bits por byte sobre exámenes primarios y frescos de dos corpus estándar, comparando la ganancia del currículo con dos alternativas.
+| Metrica | Valor |
+|---|---|
+| Correlacion de Spearman macro (muestra reservada) | 0,525 |
+| Acuerdo con ambos profesores | 69,6 % de 5.549 comparaciones |
+| Brecha media en comparaciones evaluadas | al menos 0,17 bits por token |
 
-| Corpus estándar | Examen | Ganancia | vs. Multilingual Structure Mix | vs. GLiDE Exact Replay |
+Ganancias en bits por byte de las ejecuciones estándar emparejadas:
+
+| Corpus estandar | Examen | Ganancia | vs. Multilingual Structure Mix | vs. GLiDE Exact Replay |
 |---|---|---:|---:|---:|
 | s2-p00000 | primary | +0,07252 | +0,00436 | +0,00040 |
 | s2-p00000 | fresh | +0,07213 | +0,00386 | +0,00074 |
 | s2-p00001 | primary | +0,06988 | +0,00311 | +0,00225 |
 | s2-p00001 | fresh | +0,06703 | +0,00280 | +0,00535 |
 
-En la muestra reservada, el modelo alcanzó una correlación de Spearman macro de 0,525 y coincidió con ambos docentes en el 69,6% de 5.549 comparaciones del mismo idioma y forma en las que los docentes coincidían y la brecha media era de al menos 0,17 bits por token.
+Comparación directa de curadores en el tercer corpus (s2-p00002), con el mismo examen y scoring en CPU:
+
+| Examen | vs. Multilingual Structure Mix, bits por byte |
+|---|---:|
+| Primary | +0,00169 |
+| Fresh | +0,00433 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ser un modelo de gradient boosting, es probable que se ejecute en CPU, pero el autor no publica requisitos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (modelo de gradient boosting compacto; el scoring se realizó en CPU según la model card).
+- GPU recomendadas: no disponible; el modelo está pensado para ejecutarse en CPU.
+- Cabe en consumer GPU: sí, previsiblemente en cualquier GPU consumer o incluso en CPU, dado su carácter compacto; no se especifican requisitos concretos.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; el scoring se hace en CPU).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Student-Paced Curriculum (ericflo) | Gradient boosting para ranking de dificultad | no disponible | 112 tokens por pasaje | MIT | Hugging Face |
-| Multilingual Structure Mix | Estrategia de mezcla de datos (referencia del autor) | no aplica | no aplica | no disponible | no disponible |
-| GLiDE Exact Replay | Estrategia de repetición de datos (referencia del autor) | no aplica | no aplica | no disponible | no disponible |
-
-No se dispone de información sobre otros modelos de ranking de dificultad comparables en la documentación proporcionada.
+| Stet Student-Paced Curriculum | Gradient boosting (ranking) | 112 tokens | Spearman macro 0,525; +0,07252 bits/byte en s2-p00000 primary | MIT | Hugging Face |
+| Multilingual Structure Mix | Curador (baseline) | no disponible | Referencia comparativa; el modelo lo supera en +0,00436 bits/byte (s2-p00000 primary) | no disponible | no disponible |
+| GLiDE Exact Replay | Curador (baseline) | no disponible | Referencia comparativa; el modelo lo supera en +0,00040 bits/byte (s2-p00000 primary) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una tarea muy concreta (ranking de dificultad de pasajes de 112 tokens); no es un modelo de propósito general ni genera texto.
-- La correlación de Spearman macro en la muestra reservada es de 0,525, lo que indica una capacidad predictiva moderada.
-- Las etiquetas dependen de dos estudiantes Stet concretos a 768 pasos y de sus checkpoints totalmente entrenados; el modelo puede no generalizar a otros estudiantes o configuraciones.
-- Los datos de entrenamiento provienen de dos muestras públicas de Common Crawl, con los sesgos y ruido propios de ese corpus.
-- No se documentan idiomas soportados; el autor solo indica que las comparaciones se hacen entre pasajes del mismo idioma y forma.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de puntuaciones erróneas en pasajes atípicos.
-- Licencia MIT: permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de entrenamiento.
-- No se publican detalles de arquitectura, hiperparámetros ni formato de pesos, lo que dificulta la reproducibilidad.
+- No es un modelo generativo: no produce texto, código ni respuestas; solo puntúa dificultad de lectura.
+- La correlación de Spearman macro de 0,525 indica un acuerdo moderado con los profesores, no perfecto.
+- El acuerdo con ambos profesores se limita al 69,6 % de las comparaciones evaluadas.
+- El modelo está especializado en pasajes de 112 tokens; no se ha validado para longitudes distintas.
+- Los datos de entrenamiento excluyeron las URL de ambos corpus de profesores y no contenían pasajes de exámenes publicados de Stet, lo que puede limitar la generalización a dominios no representados.
+- Los idiomas soportados no están especificados; el modelo compara pasajes dentro del mismo idioma, pero no se detalla la cobertura lingüística.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los corpus de Common Crawl subyacentes.
+- No se han publicado requisitos de hardware, formatos de pesos ni opciones de despliegue, lo que dificulta su integración en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ericflo/stet-student-paced-curriculum
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/ericflo/stet-student-paced-curriculum

@@ -5,7 +5,7 @@
   "author": "Kyoumei-Ai",
   "url": "https://huggingface.co/Kyoumei-Ai/stella_gemma4_12b-Q8_0.gguf",
   "created_at": "2026-12-13T00:57:41.000Z",
-  "updated_at": "2026-12-13T21:00:43.000Z",
+  "updated_at": "2026-12-14T07:28:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -19,7 +19,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 189,
+  "downloads_30d": 271,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

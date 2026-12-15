@@ -2,112 +2,75 @@
 
 ## Resumen
 
-adamchanna/bdp-plunkett-qwen3 es un repositorio de modelo publicado en Hugging Face por el usuario adamchanna. La única información verificable del repositorio es su licencia (apache-2.0), la etiqueta de región (region:us) y las fechas de creación y actualización, ambas idénticas (10 de septiembre de 2026). No se ha publicado model card con descripción, arquitectura, datos de entrenamiento o resultados de evaluación: el README se limita a repetir la declaración de licencia.
+`adamchanna/bdp-plunkett-qwen3` es un repositorio de pesos alojado en Hugging Face por el usuario adamchanna, distribuido en formato safetensors bajo licencia Apache 2.0. El nombre del repositorio sugiere que se trata de una variante o ajuste derivado de la familia Qwen3, aunque la model card publicada no aporta ninguna descripción del modelo, su propósito ni sus características técnicas.
 
-El nombre del repositorio sugiere una relación con la familia Qwen3 (el sufijo "qwen3" apunta a un ajuste fino, una fusión o una variante derivada), pero esta relación no está confirmada por ninguna documentación del autor, por lo que debe tratarse como una hipótesis no verificada y no como un hecho.
+El repositorio ocupa 105,6 GB, un tamaño compatible con pesos de un modelo de gran escala (en el orden de decenas de miles de millones de parámetros en precisión completa o bf16), pero no se dispone de información oficial sobre el número exacto de parámetros, la arquitectura concreta ni el proceso de entrenamiento. El pipeline declarado y los idiomas soportados figuran como no disponibles.
 
-En el momento de redactar esta ficha, el repositorio acumula 0 descargas y 0 "likes", carece de pipeline declarado y no declara idiomas soportados. Por tanto, no existe evidencia pública de validación por parte de la comunidad ni de evaluación reproducible. Cualquier decisión de adopción debería posponerse hasta que el autor publique una model card completa y resultados de evaluación.
+Su relevancia actual es limitada desde el punto de vista de evaluación técnica: se trata de un repositorio sin descargas ni likes, con una model card vacía más allá de la declaración de licencia, por lo que cualquier uso en producción requeriría una inspección directa de los archivos de pesos y de la configuración del modelo.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (el nombre sugiere derivado de Qwen3) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (el repositorio no declara idiomas en sus metadatos) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-| Autor | adamchanna |
-| Fecha de creación | 2026-09-10 |
-| Fecha de actualización | 2026-09-10 |
-| Descargas | 0 |
-| Likes | 0 |
-| Pipeline declarado | no disponible |
-| Etiquetas del repositorio | license:apache-2.0, region:us |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors en el repo) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No disponible. El repositorio no incluye información sobre la arquitectura (transformer, MoE, SSM, híbrida u otra), el número de parámetros, la composición del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron técnicas de alineación como RLHF, DPO o PPO.
+No se ha publicado información sobre la arquitectura en la model card. El identificador del repositorio incluye "qwen3", lo que apunta a una adaptación, fine-tuning o variante de la familia Qwen3 de Alibaba, pero no hay confirmación oficial en los metadatos disponibles sobre si se trata de un modelo denso o de mezcla de expertos (MoE), ni sobre el número de capas, dimensiones ocultas o mecanismo de atención.
 
-Tampoco se documenta ninguna innovación técnica (decodificación especulativa, atención lineal, atención con ventana deslizante, cuantización nativa, etc.). El nombre del repositorio incluye la cadena "qwen3", lo que sugiere que podría tratarse de un ajuste o derivado de un modelo de la familia Qwen3, pero al no existir model card ni ficha técnica asociada, esta afirmación no puede darse por válida.
+Tampoco se dispone de datos sobre el entrenamiento: número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO) o innovaciones técnicas como decodificación especulativa o atención lineal. El tamaño del repositorio (105,6 GB) es el único indicio cuantitativo, consistente con pesos en precisión bf16 o fp16 de un modelo de decenas de miles de millones de parámetros, pero se trata de una inferencia no verificada.
 
 ## Capacidades
 
-No disponible. No se ha publicado ninguna descripción funcional del modelo, por lo que no es posible confirmar ni descartar las siguientes capacidades:
-
-- Generación de texto, razonamiento, código o matemáticas: no verificable.
-- Soporte de tool calling o function calling: no verificable.
-- Soporte de agentes y razonamiento multi-paso: no verificable.
-- Capacidades multilingües: no verificable (el repositorio no declara idiomas).
-- Capacidades especiales (modo "thinking", visión, audio, etc.): no verificable.
+- No se han documentado capacidades específicas en la información disponible.
+- No hay confirmación de soporte de tool calling o function calling.
+- No hay confirmación de capacidades de agente o razonamiento multi-paso.
+- No hay confirmación de capacidades multilingües.
+- No hay confirmación de modo de razonamiento extendido (etiquetas think), visión, audio u otras modalidades.
+- Al estar basado presumiblemente en Qwen3, cabría esperar generación de texto y código, pero este extremo no está verificado en la model card.
 
 ## Casos de uso
 
-No es posible definir casos de uso concretos y realistas a partir de la información disponible, ya que se desconoce el tamaño, la arquitectura, el contexto y el rendimiento del modelo. Cualquier aplicación práctica requeriría una evaluación previa por parte del usuario. Los siguientes escenarios son **hipotéticos y están condicionados** a que el modelo resulte ser un LLM de propósito general derivado de Qwen3 con capacidades equivalentes a las de su familia base; no deben interpretarse como capacidades confirmadas:
-
-- Asistente conversacional de dominio general: solo sería viable si el modelo conserva la capacidad de mantener diálogo multi-turno; se desconoce la ventana de contexto real y, por tanto, la longitud máxima de conversación soportada.
-- Generación de código en pipelines de integración continua: requeriría verificar previamente la calidad de generación en lenguajes concretos y la estabilidad de la salida; sin benchmarks publicados, no hay evidencia de que sea adecuado para producción.
-- Extracción estructurada de información (JSON, formularios, clasificación de documentos): dependería de la capacidad de seguir instrucciones de formato, no documentada.
-- Resumen de documentos largos: condicionado a la longitud de contexto efectiva, dato no disponible.
-- Prototipado y experimentación en investigación: el repositorio podría servir como punto de partida para pruebas locales, siempre que se auditen los pesos antes de cargarlos.
-- Evaluación comparativa interna: podría utilizarse como baseline adicional en una batería de evaluación propia, aunque sin model card los resultados serían difíciles de interpretar o reproducir.
-
-En todos los casos, el despliegue en producción sin una evaluación independiente previa no está justificado con la información actual.
+- Evaluación interna de pesos: el repositorio puede inspeccionarse para determinar la arquitectura real cargando la configuración y los safetensors en un entorno controlado antes de considerar cualquier uso.
+- Experimentación en investigación: útil como punto de partida para estudiar variantes de Qwen3 si se confirma que los pesos derivan de esa familia, comparando comportamientos con el modelo base.
+- Fine-tuning posterior: si los pesos resultan ser un checkpoint completo de Qwen3, podrían servir como base para ajuste supervisado en tareas específicas, siempre que se verifique la licencia y la procedencia.
+- Reproducción de experimentos: el tamaño del repositorio permite descargar los pesos para reproducir resultados de terceros que citen este identificador.
+- Benchmarking comparativo: una vez identificada la arquitectura, podría incluirse en evaluaciones comparativas frente a otros checkpoints de la misma familia.
+- Despliegue experimental en clúster: con 105,6 GB de pesos, el modelo requeriría hardware de gama alta (múltiples GPU) para inferencia, lo que lo hace adecuado solo para entornos de laboratorio con recursos suficientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se han encontrado datos de MMLU, HumanEval, GSM8K, MT-Bench, Arena-Hard ni de ninguna otra prueba estandarizada asociados a este repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-No disponible. Al desconocerse el número de parámetros, no es posible calcular la VRAM necesaria, recomendar GPU concretas, confirmar si cabe en tarjetas de consumo ni estimar latencia o throughput.
-
-A modo de **referencia genérica y no verificada** para modelos de la familia Qwen3 (aproximaciones habituales de la literatura, no aplicables a este repositorio en concreto):
-
-| Tamaño hipotético | VRAM aproximada FP16 | VRAM aproximada Q4 |
-|---|---|---|
-| 0,6B | ~1,5 GB | ~0,5 GB |
-| 1,7B | ~3,5 GB | ~1,2 GB |
-| 4B | ~8 GB | ~3 GB |
-| 8B | ~16 GB | ~5 GB |
-| 14B | ~28 GB | ~9 GB |
-| 32B | ~64 GB | ~20 GB |
-
-Opciones de despliegue habituales para modelos de este tipo (llama.cpp, Ollama, vLLM, TGI, SGLang) no pueden confirmarse sin conocer el formato de pesos publicado, que no se especifica en el repositorio.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 105,6 GB de pesos en safetensors, la carga en bf16 requeriría del orden de 106 GB de VRAM, lo que exige múltiples GPU.
+- GPU recomendadas: no disponible; por el tamaño de los pesos, serían necesarias configuraciones multi-GPU de gama alta (por ejemplo, varias A100 o H100 de 80 GB), aunque no hay confirmación oficial.
+- ¿Cabe en consumer GPU?: no es probable en su precisión original; solo cabría en GPU de consumo si se cuantizara a 4 bits o inferior, algo no documentado en el repositorio.
+- Opciones de despliegue: no disponible; al no haber pesos GGUF ni documentación de inferencia, no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable: se desconocen los parámetros, el contexto y el rendimiento de este repositorio, por lo que cualquier tabla comparativa incluiría celdas vacías en la práctica totalidad de las filas relevantes.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| adamchanna/bdp-plunkett-qwen3 | no disponible | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| Alternativas de la familia Qwen3 | no aplicable a esta comparación | no disponible | no disponible | no disponible |
-| Otras alternativas comparables | no disponible | no disponible | no disponible | no disponible |
-
-La comparación con modelos de la misma categoría requeriría, como mínimo, conocer el tamaño del modelo. Si finalmente se confirma que deriva de Qwen3, la referencia natural sería la propia familia Qwen3 en el tamaño correspondiente, pero esa comparación no puede realizarse con los datos actuales.
+No disponible. No se han identificado en la información proporcionada modelos comparables con datos verificables, ni se conoce la arquitectura exacta de este repositorio para establecer una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentación sobre arquitectura, entrenamiento, datos utilizados ni uso previsto.
-- Procedencia no verificada: el nombre apunta a Qwen3, pero no existe confirmación del autor ni enlace al modelo base.
-- Sin validación comunitaria: 0 descargas y 0 likes implican que no hay evidencia de que el modelo haya sido probado por terceros.
-- Riesgo de seguridad en la carga de pesos: si el repositorio no publica pesos en formato safetensors, existe riesgo asociado a formatos serializados tipo pickle. Conviene auditar los ficheros antes de cargarlos y hacerlo siempre en un entorno aislado.
-- Riesgo de alucinación: inherente a cualquier modelo generativo, pero aquí no cuantificable por falta de evaluaciones.
-- Sesgos: desconocidos, ya que no se documenta la composición del dataset de entrenamiento.
-- Limitaciones de idioma: no se declaran idiomas soportados, por lo que no puede garantizarse un rendimiento adecuado en castellano ni en ninguna otra lengua.
-- Licencia: aunque la licencia declarada es apache-2.0 (permisiva y apta para uso comercial), si el modelo deriva de un modelo base con condiciones adicionales, esas condiciones podrían seguir aplicándose. Debe verificarse la licencia del modelo original antes de cualquier uso comercial.
-- Fecha de creación anómala: el repositorio figura creado y actualizado el 10 de septiembre de 2026, lo que constituye una anomalía temporal que conviene contrastar con la fuente original.
-- Recomendación operativa: no utilizar en producción sin evaluación propia previa sobre el caso de uso concreto.
+- La model card está prácticamente vacía: no hay descripción, instrucciones de uso ni aviso de limitaciones.
+- No se conoce la procedencia exacta de los pesos ni si derivan realmente de Qwen3, por lo que no se puede garantizar su comportamiento.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados.
+- No hay información sobre idiomas soportados ni longitud de contexto, lo que impide planificar su uso en producción.
+- Aunque la licencia declarada es Apache 2.0, la ausencia de documentación sobre el modelo base y el proceso de entrenamiento introduce incertidumbre sobre la cadena de licencias.
+- El repositorio no registra descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
+- El tamaño de 105,6 GB implica costes de almacenamiento y transferencia significativos, además de requisitos de hardware elevados.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/adamchanna/bdp-plunkett-qwen3
-- Model card del autor: no disponible (el README solo contiene la declaración de licencia)
-- Paper o informe técnico: no disponible
-- Repositorio de código asociado: no disponible
-- Demo o espacio de inferencia: no disponible
-- Búsqueda web: no se han encontrado resultados relevantes sobre este modelo. Las consultas devolvieron únicamente páginas sin relación con el repositorio (foros sobre ome.tv y hilos sobre hojas de cálculo en Zhihu), por lo que no se incluye ningún enlace adicional.

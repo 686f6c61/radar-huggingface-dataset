@@ -2,56 +2,59 @@
 
 ## Resumen
 
-BiRefNet-V2-COD es un modelo de segmentación de imágenes especializado en detección de objetos camuflados (Camouflaged Object Detection, COD). Lo desarrolla ZhengPeng7 como parte del proyecto BiRefNet-V2, presentado en el artículo "BiRefNet-V2: Rethinking Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (arXiv:2611.11272). El modelo parte de un backbone DINOv3-L (ViT-Large de timm) y añade la arquitectura de referencia bilateral característica de la familia BiRefNet, orientada a generar máscaras de alta resolución con bordes precisos.
+BiRefNet-V2-COD es un modelo de segmentacion de imagenes especializado en deteccion de objetos camuflados (Camouflaged Object Detection, COD), desarrollado por ZhengPeng7 como parte de la familia BiRefNet-V2. Se trata de un checkpoint de la arquitectura BiRefNet-V2 —que reformula la referencia bilateral para segmentacion dicotomica de alta resolucion— equipado con un backbone DINOv3-L (ViT-Large, patch 16) de Meta. El modelo genera mascaras binarias de alta precision para separar objetos camuflados del fondo en escenas naturales.
 
-El problema que resuelve es la separación de objetos que se confunden visualmente con el fondo (animales camuflados, objetos con bajo contraste, escenas naturales complejas), una tarea más exigente que la eliminación de fondo convencional. Con 312 millones de parámetros y un repositorio de 3,2 GB, es un modelo de tamaño medio pensado para inferencia en producción, con soporte para transformers, ONNX y transformers.js.
+El modelo resuelve un problema particularmente dificil dentro de la segmentacion: localizar y delimitar objetos que se confunden deliberadamente con su entorno (animales camuflados, objetos artificiales, personas ocultas). Con 312 millones de parametros y un backbone ViT-Large preentrenado con DINOv3, alcanza valores de S-measure superiores a 0,92 en los cuatro conjuntos de test reportados (TE-CAMO, TE-COD10K, NC4K y CHAMELEON), lo que lo situa como un referente en la tarea.
 
-Es relevante ahora porque la detección de objetos camuflados tiene aplicaciones directas en visión artificial industrial, búsqueda y rescate, agricultura de precisión y análisis de imágenes médicas, y porque el modelo se distribuye con licencia MIT y pesos en safetensors, lo que facilita su integración en pipelines existentes.
+Es relevante ahora porque BiRefNet-V2 incorpora el backbone DINOv3 de Meta y ofrece pesos en formatos safetensors y ONNX, con soporte para transformers.js, lo que facilita su despliegue tanto en servidor como en navegador. Su licencia MIT permite uso comercial del modelo, aunque los conjuntos de datos de evaluacion tienen restricciones propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-Large (DINOv3-L) con módulo de referencia bilateral BiRefNet-V2 |
+| Arquitectura | BiRefNet-V2 (transformer con backbone ViT-Large DINOv3, patch 16) |
 | Parametros totales | 312.370.807 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, sin contexto de texto) |
-| Tipos de cuantizacion | no disponible (pesos safetensors y ONNX; cuantizaciones INT8/FP16 no documentadas en la información disponible) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos safetensors y ONNX; cuantizacion no documentada) |
+| Idiomas soportados | no disponible (modelo de vision, independiente del idioma) |
 | Licencia | MIT |
 | Formato de pesos | safetensors, ONNX |
+| Tamano del repositorio | 3,2 GB |
 | Modelo base | timm/vit_large_patch16_dinov3.lvd1689m |
 | Pipeline | image-segmentation |
-| Tamano del repositorio | 3,2 GB |
+| Libreria | transformers (custom_code), transformers.js |
+| Tarea | Camouflaged Object Detection (COD), Dichotomous Image Segmentation (DIS), Salient Object Detection (SOD), background removal, mask generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un backbone ViT-Large preentrenado con DINOv3 (variante `vit_large_patch16_dinov3.lvd1689m` de timm) con la arquitectura BiRefNet-V2, que introduce referencias bilaterales para refinar la segmentación de alta resolución. Esta combinación permite generar máscaras dicotómicas (objeto frente a fondo) con bordes finos, algo crítico en escenarios de camuflaje donde el contraste entre objeto y fondo es mínimo.
+BiRefNet-V2-COD emplea la arquitectura BiRefNet-V2, una red de segmentacion bicapa que reformula el mecanismo de referencia bilateral para segmentacion dicotomica de alta resolucion. El backbone es un ViT-Large con patch de 16 pixeles preentrenado con DINOv3 (variante `vit_large_patch16_dinov3.lvd1689m` de timm), lo que aporta representaciones visuales densas y robustas. El modelo tiene 312.370.807 parametros totales y produce mascaras binarias de alta resolucion.
 
-El entrenamiento se realizó sobre los conjuntos COD10K-TR y CAMO-TR, con un total de 4.040 imágenes, durante 30 épocas según el schedule de `scripts/train.sh` del repositorio oficial. Los pesos publicados corresponden a la época 12 (`cod--epoch_12`). No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo puramente de visión. Tampoco se detalla la composición exacta del dataset más allá de las fuentes citadas.
+El entrenamiento se realizo sobre los conjuntos COD10K-TR y CAMO-TR, con un total de 4.040 imagenes, durante 30 epocas segun el plan de entrenamiento del repositorio de codigo (`scripts/train.sh`). Los pesos publicados corresponden a la epoca 12. No se dispone en la informacion proporcionada de detalles sobre el numero total de tokens o pasos, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables a un modelo de vision). El modelo forma parte del paper "BiRefNet-V2: Rethinking Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (arXiv:2611.11272).
 
 ## Capacidades
 
-- Segmentación de imágenes para detección de objetos camuflados (COD), con generación de máscaras binarias objeto/fondo.
-- Segmentación de objetos destacados (Salient Object Detection, SOD), según las etiquetas del repositorio.
-- Generación de máscaras de alta resolución con bordes precisos, orientada a eliminación de fondo (background removal).
-- Soporte de inferencia vía transformers, ONNX y transformers.js (ejecución en navegador).
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni multilingüismo.
-- No dispone de modo thinking, visión multimodal, audio ni otras capacidades generativas.
+- Segmentacion de imagenes para deteccion de objetos camuflados (COD) en escenas naturales.
+- Segmentacion dicotomica de alta resolucion (DIS) y generacion de mascaras binarias.
+- Deteccion de objetos salient (SOD) y eliminacion de fondo (background removal).
+- Generacion de mascaras para objetos que se confunden con el entorno (animales, objetos artificiales, personas ocultas).
+- Inferencia en navegador mediante transformers.js gracias a los pesos ONNX.
+- Integracion con la libreria transformers de Hugging Face (requiere `custom_code`).
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni procesamiento de audio.
 
 ## Casos de uso
 
-- Eliminación de fondo en fotografía de producto: el modelo genera máscaras precisas incluso cuando el producto tiene bajo contraste con el fondo, lo que lo hace adecuado para catálogos de e-commerce donde otros modelos fallan.
-- Búsqueda y rescate en entornos naturales: detección de personas o animales camuflados en imágenes aéreas o de drones, aprovechando su entrenamiento específico en COD10K y CAMO.
-- Agricultura de precisión: identificación de plagas o plantas adventicias que se confunden con el cultivo, usando la capacidad de segmentar objetos con camuflaje visual.
-- Análisis de imágenes médicas: segmentación de lesiones o estructuras con bajo contraste respecto al tejido circundante, donde la referencia bilateral ayuda a preservar bordes.
-- Inspección industrial: detección de defectos o piezas que se mimetizan con la superficie, en líneas de control de calidad automatizadas.
-- Edición de imagen y vídeo en el navegador: integración vía transformers.js para herramientas de recorte y separación de sujeto sin backend, gracias a los pesos ONNX incluidos.
-- Vigilancia de fauna: monitorización de animales camuflados en su hábitat mediante trampas cámara, con máscaras de alta resolución para análisis posterior.
+- **Deteccion de fauna en fotografia de naturaleza**: el modelo segmenta animales camuflados en escenas complejas, util para catalogacion automatica de biodiversidad y estudios de campo donde la localizacion manual es inviable.
+- **Analisis de imagenes medicas o de inspeccion**: la capacidad de separar objetos de bajo contraste frente al fondo permite aplicaciones en deteccion de anomalias visuales, aunque requiere validacion especifica en el dominio.
+- **Eliminacion de fondo en produccion**: con pesos ONNX y soporte de transformers.js, puede integrarse en pipelines de edicion de imagen en navegador o servidor para recortar sujetos con contornos complejos.
+- **Vigilancia y seguridad**: deteccion de personas u objetos ocultos o camuflados en imagenes de camaras, aprovechando la especializacion del modelo en objetos de bajo contraste.
+- **Automatizacion de anotacion de datasets**: generacion de mascaras preliminares para acelerar el etiquetado de conjuntos de datos de segmentacion, reduciendo el trabajo manual de anotadores.
+- **Realidad aumentada y efectos visuales**: extraccion de mascaras de sujetos para composicion en tiempo real o postproduccion, con la ventaja de funcionar en el navegador mediante ONNX.
+- **Analisis de imagenes satelitales o aereas**: segmentacion de objetivos camuflados en entornos complejos, siempre que se valide el rendimiento en el dominio concreto.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente). Mayor es mejor excepto en MAE.
+Resultados declarados por el autor del modelo (no verificados) en los conjuntos de test de la tarea COD. En todas las metricas, mayor es mejor excepto en MAE.
 
 | Test set | S-measure | weighted F | mean F | mean E | max E | MAE |
 |---|---|---|---|---|---|---|
@@ -60,47 +63,52 @@ Resultados declarados por el autor en la model card (no verificados de forma ind
 | NC4K | 0,928 | 0,908 | 0,918 | 0,959 | 0,967 | 0,020 |
 | CHAMELEON | 0,938 | 0,913 | 0,918 | 0,970 | 0,980 | 0,016 |
 
-Los conjuntos de test tienen 250 (TE-CAMO), 2.026 (TE-COD10K), 4.121 (NC4K) y 76 imágenes (CHAMELEON). CHAMELEON no se reporta en el artículo. No se han publicado en la información disponible resultados comparativos con otros modelos en la model card.
+Notas sobre los conjuntos de test:
+
+| Test set | Imagenes | Descripcion | Licencia de los datos |
+|---|---|---|---|
+| TE-CAMO | 250 | Objetos camuflados natural y artificialmente (animales y humanos) | CC BY-NC-SA 4.0 |
+| TE-COD10K | 2.026 | Imagenes camufladas de escenas naturales, 78 categorias de objeto | Solo uso no comercial |
+| NC4K | 4.121 | Objetos camuflados descargados de Internet | No declarada |
+| CHAMELEON | 76 | Fotos de animales camuflados anotadas manualmente | No declarada |
+
+CHAMELEON no se reporta en el paper. No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB en FP16 (312 M de parámetros) más memoria para activaciones; en la práctica se recomienda al menos 4-6 GB para imágenes de alta resolución.
-- GPU recomendadas: NVIDIA A100 o H100 para procesamiento por lotes a gran escala; RTX 4090, RTX 3090 o RTX 4080 para inferencia individual con alta resolución.
-- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB o más (RTX 3060, RTX 4060, RTX 2070 en adelante), especialmente con pesos ONNX o FP16.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, transformers.js para navegador, y despliegue vía endpoints compatibles (tag `endpoints_compatible`). No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM estimada para inferencia**: con 312 millones de parametros y pesos de 3,2 GB en el repositorio (safetensors + ONNX), la inferencia en precision completa requiere aproximadamente 2-4 GB de VRAM, dependiendo de la resolucion de entrada y del backend.
+- **GPU recomendadas**: cualquier GPU con al menos 4 GB de VRAM para inferencia; para procesamiento por lotes o alta resolucion se recomiendan GPUs de gama alta como A100, H100 o RTX 4090.
+- **Consumer GPU**: cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4070 o superiores; en GPUs con 4-6 GB puede funcionar con resoluciones reducidas.
+- **Opciones de despliegue**: transformers (con `custom_code`), ONNX Runtime, transformers.js para navegador. No se documenta soporte especifico para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos de lenguaje).
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea principal | Licencia | Formato | Contexto |
-|---|---|---|---|---|---|
-| BiRefNet-V2-COD | 312 M | COD / SOD / segmentación dicotómica | MIT | safetensors, ONNX | no aplica |
-| BiRefNet (v1) | no disponible en la información | Segmentación dicotómica de alta resolución | MIT (según repositorio original) | safetensors | no aplica |
-| SAM 2 (Segment Anything 2) | no disponible en la información | Segmentación promptable general | Apache 2.0 (según Meta) | safetensors | no aplica |
-| U2-Net / U2-Netp | no disponible en la información | SOD / eliminación de fondo | Apache 2.0 (según repositorio) | PyTorch, ONNX | no aplica |
+No se dispone en la informacion proporcionada de resultados de modelos comparables en los mismos benchmarks. La model card no incluye tablas comparativas con otras arquitecturas de segmentacion (como SINet, ZoomNet u otras variantes de BiRefNet). Como referencia estructural, el propio modelo se basa en BiRefNet-V2, y su backbone DINOv3-L lo diferencia de versiones anteriores basadas en Swin o PVT.
 
-La comparativa se limita a categorías generales; no se dispone en la información proporcionada de resultados de benchmarks cruzados entre estos modelos. BiRefNet-V2-COD se diferencia por su especialización en camuflaje y por el backbone DINOv3-L, frente a enfoques más generalistas como SAM 2.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| BiRefNet-V2-COD | 312,4 M | no disponible (vision) | MIT | Hugging Face (safetensors, ONNX) |
+| Otros modelos COD | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en segmentación binaria objeto/fondo; no realiza clasificación semántica ni instancias múltiples.
-- Riesgo de alucinación de máscaras en escenas sin objeto claramente definido o con fondos texturizados complejos.
-- Entrenado principalmente con imágenes de camuflaje natural (animales, personas, escenas); el rendimiento en dominios muy distintos (médico, satelital, industrial) no está validado en la información disponible.
-- Sesgos potenciales derivados de los datasets de entrenamiento (COD10K, CAMO), con posible sobrerrepresentación de ciertas categorías de objetos.
-- Aunque la licencia del modelo es MIT, los datasets de evaluación tienen restricciones: TE-COD10K es solo para uso no comercial y TE-CAMO es CC BY-NC-SA 4.0, lo que puede afectar a la validación y a la reproducibilidad en entornos comerciales.
-- No soporta texto, por lo que no puede usarse para tareas de lenguaje, agentes o tool calling.
-- No se documentan cuantizaciones oficiales ni latencias de referencia; el rendimiento en producción debe medirse en el hardware objetivo.
+- **Sesgos conocidos**: no se documentan sesgos especificos en la informacion proporcionada; al entrenarse sobre COD10K-TR y CAMO-TR, puede heredar sesgos de composicion y categorias de esos conjuntos.
+- **Riesgo de alucinacion**: al ser un modelo de segmentacion, no genera texto; el riesgo se traduce en mascaras erroneas o falsos positivos en escenas con objetos no camuflados o fuera de distribucion.
+- **Limitaciones de contexto o idioma**: no aplica contexto textual ni idioma; la resolucion de entrada y el dominio visual condicionan el rendimiento.
+- **Restricciones de licencia**: el modelo tiene licencia MIT (uso comercial permitido), pero los conjuntos de datos de evaluacion tienen restricciones: TE-CAMO es CC BY-NC-SA 4.0, TE-COD10K es solo no comercial, y NC4K y CHAMELEON no declaran licencia. Esto afecta al uso de los datos de evaluacion, no al modelo en si.
+- **Caveats para produccion**: requiere `trust_remote_code` en transformers por el uso de `custom_code`; el rendimiento en dominios distintos a los de entrenamiento (medico, satelital, industrial) no esta garantizado y debe validarse; los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZhengPeng7/BiRefNet-V2-COD
-- Repositorio del código: https://github.com/ZhengPeng7/BiRefNet-V2
-- Artículo BiRefNet-V2: https://arxiv.org/pdf/2611.11272
-- Artículo CAMO (CVIU 2019): https://arxiv.org/abs/2105.09451
-- Artículo COD10K (CVPR 2020): https://openaccess.thecvf.com/content_CVPR_2020/html/Fan_Camouflaged_Object_Detection_CVPR_2020_paper.html
-- Artículo NC4K (CVPR 2021): https://arxiv.org/abs/2103.04011
-- Dataset COD10K / SINet: https://github.com/DengPingFan/SINet
+- Repositorio de codigo: https://github.com/ZhengPeng7/BiRefNet-V2
+- Paper BiRefNet-V2: https://arxiv.org/pdf/2611.11272
+- Backbone DINOv3: https://github.com/facebookresearch/dinov3
+- Dataset COD10K: https://github.com/DengPingFan/SINet
 - Dataset CAMO: https://sites.google.com/view/ltnghia/research/camo
 - Dataset NC4K: https://github.com/JingZhang617/COD-Rank-Localize-and-Segment
 - Dataset CHAMELEON: https://www.polsl.pl/rau6/chameleon-database-animal-camouflage-analysis/
-- DINOv3 (backbone): https://github.com/facebookresearch/dinov3
+- Paper CAMO (CVIU 2019): https://arxiv.org/abs/2105.09451
+- Paper COD10K (CVPR 2020): https://openaccess.thecvf.com/content_CVPR_2020/html/Fan_Camouflaged_Object_Detection_CVPR_2020_paper.html
+- Paper NC4K (CVPR 2021): https://arxiv.org/abs/2103.04011

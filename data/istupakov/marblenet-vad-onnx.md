@@ -2,87 +2,87 @@
 
 ## Resumen
 
-MarbleNet VAD v2.0 ONNX es la exportación a formato ONNX del modelo Frame-VAD Multilingual MarbleNet v2.0 de NVIDIA, publicada por el desarrollador istupakov para su uso dentro del ecosistema onnx-asr. No se trata de un modelo de lenguaje generativo, sino de un detector de actividad de voz (VAD, voice activity detection) que recibe audio a 16 kHz y emite probabilidades de habla cada 20 ms, lo que permite segmentar grabaciones largas en intervalos de voz y silencio.
+MarbleNet VAD v2.0 ONNX es la exportación a formato ONNX del modelo Frame-VAD Multilingual MarbleNet v2.0 de NVIDIA, preparada por el desarrollador istupakov para su uso con la librería onnx-asr. Se trata de un detector de actividad de voz (VAD) que recibe audio a 16 kHz y devuelve probabilidades de habla cada 20 ms, permitiendo segmentar grabaciones en intervalos de voz y silencio. No es un modelo generativo ni un modelo de reconocimiento de voz: es un componente auxiliar que se combina con modelos ASR para procesar audios largos de forma eficiente.
 
-El modelo resuelve un problema concreto en pipelines de reconocimiento automático del habla: identificar qué fragmentos de una señal de audio contienen voz antes de pasarlos a un motor ASR, reduciendo cómputo innecesario y mejorando la calidad de la transcripción al evitar procesar silencios y ruido. Su relevancia actual radica en que es multilingüe (inglés, español, francés, alemán, ruso y chino), funciona sobre CPU y se integra directamente con modelos ASR como Parakeet TDT mediante la librería onnx-asr.
+El modelo base es nativo de NVIDIA y está optimizado para entornos de producción con ONNX Runtime, lo que facilita su despliegue en CPU y en aceleradores como CUDA, TensorRT, WebGPU o MLX según la variante de exportación. Su relevancia actual radica en que el VAD es una pieza crítica en pipelines de transcripción, diarización y asistentes de voz, donde reduce el coste computacional al evitar procesar silencio con el modelo ASR.
 
-La arquitectura subyacente es MarbleNet, una red neuronal ligera diseñada específicamente para VAD por NVIDIA, orientada a inferencia de baja latencia. El paquete distribuido es pequeño (el repositorio ocupa 0.0 GB según los metadatos de Hugging Face, lo que indica un modelo de muy pocos parámetros) y está pensado para ejecutarse en entornos con recursos limitados, incluyendo aceleración por CUDA, TensorRT, WebGPU o MLX según la variante de exportación.
+La ficha se centra en la exportación ONNX distribuida en Hugging Face, que hereda las capacidades multilingües del modelo original (inglés, español, francés, alemán, ruso y chino) y la licencia NVIDIA Open Model License.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MarbleNet (red neuronal para detección de actividad de voz, exportada a ONNX) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; procesa ventanas solapadas de audio con recorte de contexto |
-| Tipos de cuantización | no disponible (el modelo base aparece como quantized en los tags, pero no se detallan los tipos) |
+| Arquitectura | MarbleNet (red neuronal convolucional para detección de voz, Frame-VAD) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (procesa audio en ventanas solapadas con recorte de contexto; salida cada 20 ms) |
+| Tipos de cuantizacion | no disponible (existe una variante cuantizada del modelo base según los tags de Hugging Face) |
 | Idiomas soportados | en, es, fr, de, ru, zh |
-| Licencia | nvidia-open-model-license |
+| Licencia | nvidia-open-model-license (etiquetada como "other" en Hugging Face) |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una exportación ONNX del Frame-VAD Multilingual MarbleNet v2.0 de NVIDIA. MarbleNet es una arquitectura de red neuronal convolucional ligera diseñada para clasificación de frames de audio como voz o no voz, con una resolución temporal de 20 ms. El modelo original de NVIDIA está entrenado para operar sobre audio a 16 kHz y es multilingüe, cubriendo seis idiomas.
+La arquitectura corresponde a MarbleNet, una red convolucional diseñada por NVIDIA para detección de actividad de voz en el marco de Frame-VAD. El modelo procesa audio de 16 kHz y emite una probabilidad de habla cada 20 ms, lo que equivale a una tasa de 50 decisiones por segundo. Para grabaciones largas, la exportación ONNX divide la señal en ventanas solapadas y aplica recorte de contexto para mantener coherencia en los bordes.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO (poco habituales en tareas de VAD). La innovación destacable de esta exportación es la gestión de grabaciones largas: el audio se procesa en ventanas solapadas con recorte de contexto (context trimming), lo que permite segmentar señales de duración arbitraria manteniendo coherencia en las fronteras entre ventanas. La integración con onnx-asr permite encadenar el VAD con un modelo ASR para transcribir únicamente los segmentos con voz.
+No se dispone de información sobre el número de parámetros, la composición del dataset de entrenamiento, el número de tokens o horas de audio utilizadas, ni sobre si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá del propio esquema Frame-VAD y del procesamiento por ventanas solapadas implementado en la exportación.
 
 ## Capacidades
 
-- Detección de actividad de voz frame a frame con resolución de 20 ms sobre audio a 16 kHz.
-- Segmentación de grabaciones largas mediante ventanas solapadas con recorte de contexto.
-- Soporte multilingüe para inglés, español, francés, alemán, ruso y chino.
-- Integración directa con la librería onnx-asr para encadenar VAD y ASR.
-- Ejecución en CPU y aceleración opcional por CUDA, TensorRT, WebGPU y MLX según la variante de exportación.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; su función es exclusivamente la detección de voz.
+- Detección de actividad de voz (VAD) sobre audio a 16 kHz con resolución temporal de 20 ms.
+- Segmentación de grabaciones largas en intervalos de habla mediante ventanas solapadas con recorte de contexto.
+- Integración directa con la librería onnx-asr para encadenar VAD y modelos ASR (por ejemplo, nemo-parakeet-tdt-0.6b-v3).
+- Soporte multilingüe declarado para inglés, español, francés, alemán, ruso y chino.
+- Ejecución en CPU por defecto, con opciones de aceleración por hardware (CUDA, TensorRT, WebGPU, MLX) según la variante de exportación.
+- No es un modelo generativo: no produce texto, no hace razonamiento, no soporta tool calling ni agentes.
 
 ## Casos de uso
 
-- Segmentación previa a transcripción ASR: el modelo identifica los intervalos de voz en un archivo WAV y permite pasar solo esos fragmentos a un motor ASR como Parakeet TDT, reduciendo el cómputo y evitando alucinaciones sobre silencios.
-- Transcripción de reuniones y conferencias largas: gracias al procesamiento por ventanas solapadas con recorte de contexto, puede manejar grabaciones de horas sin perder las fronteras entre segmentos.
-- Atención al cliente y centros de contacto: permite detectar cuándo habla el cliente y cuándo el agente, facilitando el análisis de tiempos de habla y la separación de turnos en grabaciones de llamadas.
-- Preprocesado en pipelines de subtitulado automático: al aislar los segmentos con voz se generan marcas temporales más limpias para la alineación de subtítulos.
-- Filtrado de audio en aplicaciones de dictado o asistentes de voz: el VAD puede activar la captura solo cuando hay habla, ahorrando batería y ancho de banda en dispositivos.
-- Detección de voz en entornos multilingües: al cubrir seis idiomas, es adecuado para sistemas de transcripción que atienden usuarios en inglés, español, francés, alemán, ruso o chino sin cambiar de modelo.
-- Despliegue en entornos con recursos limitados: su tamaño reducido y la ejecución en CPU lo hacen apto para servidores modestos o dispositivos de borde donde no hay GPU disponible.
+- Transcripción de audios largos: el VAD segmenta primero la grabación en intervalos de voz y solo esos segmentos se envían al modelo ASR, reduciendo el coste computacional y evitando alucinaciones sobre silencio. Es el caso de uso documentado en la model card con `model.with_vad(vad).recognize("long.wav")`.
+- Pipelines de reconocimiento de voz en producción: al ejecutarse en ONNX Runtime, puede desplegarse en servidores CPU sin GPU y escalar horizontalmente para procesar colas de audio.
+- Asistentes de voz y agentes conversacionales: el VAD detecta cuándo el usuario habla y cuándo calla, lo que permite activar la captura y el reconocimiento solo en los turnos de habla real.
+- Diarización y análisis de reuniones: la segmentación en intervalos de habla facilita el posterior etiquetado de hablantes y el cálculo de métricas como tiempo de habla por participante.
+- Filtrado y limpieza de corpus de audio: antes de entrenar o evaluar modelos ASR, el VAD permite descartar segmentos sin voz y normalizar la duración de los clips.
+- Sistemas de subtitulado y transcripción de medios: la detección de intervalos de voz ayuda a alinear subtítulos con los tramos hablados y a evitar marcas de tiempo sobre silencios.
+- Procesamiento en el navegador o en dispositivos: la disponibilidad de variantes WebGPU y MLX permite ejecutar el VAD en cliente sin depender de un servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0.0 GB) se trata de un modelo muy ligero que probablemente cabe en cualquier GPU consumer, pero no se confirma en la documentación.
-- GPU recomendadas: no disponible; la documentación menciona aceleración por CUDA, TensorRT, WebGPU y MLX según la variante de exportación.
-- Cabe en GPU consumer: previsiblemente sí, dado el reducido tamaño del modelo, aunque no se especifica en la información disponible.
-- Opciones de despliegue: onnx-asr con backend CPU, CUDA, TensorRT, WebGPU o MLX según la variante; instalación mediante `pip install "onnx-asr[cpu,hub]"`.
+- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecutarse en CPU por defecto y su huella es reducida (el repositorio ocupa 0.0 GB según Hugging Face).
+- GPU recomendadas: no se especifican modelos concretos; la documentación de onnx-asr menciona aceleración mediante CUDA, TensorRT, WebGPU y MLX según la variante de exportación.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con soporte ONNX Runtime, aunque no hay cifras publicadas.
+- Opciones de despliegue: ONNX Runtime a través de onnx-asr (`pip install "onnx-asr[cpu,hub]"`), con variantes para CUDA, TensorRT, WebGPU y MLX.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Idiomas | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| istupakov/marblenet-vad-onnx | VAD MarbleNet | en, es, fr, de, ru, zh | ONNX | nvidia-open-model-license | Hugging Face |
-| nvidia/Frame_VAD_Multilingual_MarbleNet_v2.0 | VAD MarbleNet (original) | en, es, fr, de, ru, zh | no disponible | nvidia-open-model-license | Hugging Face |
-| Silero VAD | VAD | no disponible | ONNX, PyTorch | MIT (habitual) | GitHub, Hugging Face |
+| istupakov/marblenet-vad-onnx | VAD (MarbleNet, exportación ONNX) | en, es, fr, de, ru, zh | ONNX | nvidia-open-model-license | Hugging Face, onnx-asr |
+| nvidia/Frame_VAD_Multilingual_MarbleNet_v2.0 | VAD (modelo base original) | en, es, fr, de, ru, zh | no disponible | nvidia-open-model-license | Hugging Face |
+| Silero VAD | VAD | multilingüe | ONNX / PyTorch | MIT (según versión) | GitHub, PyPI |
+| WebRTC VAD | VAD | independiente del idioma | C / bindings | BSD | WebRTC |
 
-La comparativa con Silero VAD se ofrece como referencia de categoría; no se dispone de datos de rendimiento comparativo en la información proporcionada.
+La comparativa se limita a alternativas de la misma categoría (detección de actividad de voz). No se dispone de datos de parámetros ni de benchmarks para establecer una comparación cuantitativa con Silero VAD o WebRTC VAD.
 
 ## Limitaciones y advertencias
 
-- El modelo solo realiza detección de voz; no transcribe ni genera texto, por lo que debe combinarse con un motor ASR para tareas de reconocimiento.
-- No se han publicado métricas de precisión, recall ni tasas de error en la información disponible, lo que dificulta evaluar su robustez frente a ruido o acentos.
-- Los sesgos conocidos no están documentados; al ser un modelo multilingüe de NVIDIA, podría tener un rendimiento desigual entre los seis idiomas cubiertos.
-- La licencia nvidia-open-model-license impone condiciones específicas para uso comercial; es necesario revisar sus términos antes de desplegarlo en producción.
-- El tamaño del repositorio aparece como 0.0 GB en los metadatos, lo que puede indicar que los pesos se descargan por separado o que los metadatos no reflejan el tamaño real.
-- No se detallan los tipos de cuantización disponibles ni las variantes de exportación concretas, lo que limita la planificación de despliegues con aceleración específica.
+- Sesgos conocidos: no disponible; al ser un detector de voz, su comportamiento puede degradarse con audio ruidoso, música o voces superpuestas.
+- Riesgo de alucinación: no aplica directamente al ser un modelo discriminativo, pero una detección errónea de voz puede provocar que el modelo ASR posterior transcriba ruido como texto.
+- Limitaciones de contexto o idioma: la salida se genera cada 20 ms y las grabaciones largas se procesan por ventanas solapadas; los idiomas declarados son en, es, fr, de, ru y zh, sin garantía para otros.
+- Restricciones de licencia: la licencia es la NVIDIA Open Model License, no una licencia permisiva estándar; conviene revisar sus términos antes de uso comercial.
+- Caveats para producción: el modelo es una exportación de terceros (istupakov) del modelo original de NVIDIA; la disponibilidad de aceleración por hardware depende de la variante de exportación y del backend de ONNX Runtime.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/istupakov/marblenet-vad-onnx
+- Hugging Face: https://huggingface.co/istupakov/marblenet-vad-onnx
 - Modelo base: https://huggingface.co/nvidia/Frame_VAD_Multilingual_MarbleNet_v2.0
-- Repositorio onnx-asr: https://github.com/istupakov/onnx-asr
-- Guía de uso de onnx-asr: https://istupakov.github.io/onnx-asr/usage/
-- Opciones de VAD en onnx-asr: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
+- Librería onnx-asr: https://github.com/istupakov/onnx-asr
+- Guía de uso: https://istupakov.github.io/onnx-asr/usage/
+- Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
 - Aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

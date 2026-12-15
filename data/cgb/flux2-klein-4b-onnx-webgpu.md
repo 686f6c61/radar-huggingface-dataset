@@ -2,82 +2,100 @@
 
 ## Resumen
 
-FLUX.2 Klein 4B es un modelo de generación de imágenes de texto a imagen desarrollado por Black Forest Labs, con licencia Apache-2.0. Esta versión concreta, publicada por el usuario cgb, es una re-exportación del modelo original a formato ONNX, diseñada para ejecutarse íntegramente en el navegador mediante WebGPU y ONNX Runtime Web. El objetivo es permitir la generación de imágenes sin servidor, sin API key y sin subida de datos: los pesos se descargan una vez y quedan cacheados en el navegador, y cada imagen se genera en la GPU del visitante.
+`cgb/flux2-klein-4b-onnx-webgpu` es una reexportación a ONNX del modelo de generación de imágenes `black-forest-labs/FLUX.2-klein-4B`, preparada específicamente para ejecutarse íntegramente en el navegador mediante ONNX Runtime Web y WebGPU. El paquete incluye tres grafos (codificador de texto Qwen3-4B, denoiser transformer y decodificador VAE) junto con pesos cuantizados y manifiestos de fragmentos (`*.manifest.json`) que permiten cargar grafos de más de 2 GB en un navegador sin superar el límite de asignación de `ArrayBuffer`.
 
-El paquete incluye tres grafos ONNX: un codificador de texto basado en Qwen3-4B cuantizado a int4, un transformador de difusión (denoiser) cuantizado a int8 y un decodificador VAE en float32. El tamaño total del repositorio es de 6,5 GB. La exportación ha sido verificada contra PyTorch mediante similitud coseno, alcanzando valores superiores a 0,999 en los componentes principales. El modelo soporta generación a 512x512 en 4 pasos en unos 22 segundos en una GPU discreta reciente, y funciona offline tras la primera carga.
+La motivación declarada por el autor es la ausencia de una build de navegador con licencia clara: el modelo base y el codificador de texto son Apache-2.0, por lo que la reexportación mantiene esa licencia y permite uso comercial. El paquete ocupa 6,7 GB en el repositorio y está pensado para ejecutarse en la GPU local del visitante sin servidor ni clave de API, con los pesos cacheados por el navegador tras la primera descarga de aproximadamente 6,5 GB.
 
-Esta ficha se centra en la versión ONNX para navegador, no en el modelo original en PyTorch. La relevancia actual radica en que permite desplegar generación de imágenes de alta calidad en aplicaciones web sin infraestructura backend, algo poco común en modelos de este tamaño.
+La relevancia actual radica en la combinación de un modelo de difusión de última generación con cuantización int8/int4 y aceleración DP4A en WebGPU, lo que reduce el coste por paso de denoising casi seis veces respecto al grafo int8 sin optimizar, según las mediciones del propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (DiT) con text encoder Qwen3-4B, exportado a ONNX |
-| Parametros totales | 4B en el transformer principal (el text encoder Qwen3-4B anade mas, total exacto no disponible) |
+| Arquitectura | Transformer de difusión (flow matching) con codificador de texto Qwen3-4B y VAE decoder; exportado a ONNX |
+| Parametros totales | No disponible (modelo base de 4B según el nombre; el repo no desglosa el recuento exacto) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens para el text encoder (segun el codigo de ejemplo) |
-| Tipos de cuantizacion | int4 (text encoder, block size 128), int8 (transformer, block size 128), float32 (VAE) |
-| Idiomas soportados | No disponible (probablemente ingles, no se especifica) |
+| Longitud de contexto | No disponible (secuencia de texto fijada a 512 tokens en el pipeline de ejemplo) |
+| Tipos de cuantizacion | int4 weight-only block size 128 (text encoder), int8 weight-only block size 128 (transformer), float32 (VAE decoder) |
+| Idiomas soportados | No disponible (modelo text-to-image; el codificador Qwen3-4B es multilingüe pero el repo no lo detalla) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX con shards de datos externos (`.data` y `.manifest.json`) |
+| Formato de pesos | ONNX con datos externos fragmentados (`*.onnx` + `*.data` + `*.manifest.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original FLUX.2 Klein 4B es un modelo de difusion de transformadores (DiT) que genera imagenes a partir de texto. El text encoder es Qwen3-4B, tambien con licencia Apache-2.0. En esta exportacion, el text encoder devuelve hidden states (no logits) de las capas 9, 18 y 27, apilados y aplanados a una dimension de 7680, que es la `joint_attention_dim` del transformer. Se trunca a 28 de las 36 capas del Qwen3, manteniendo una capa extra porque la normalizacion final se aplica al ultimo hidden state.
+El modelo es un pipeline de difusión por flow matching compuesto por tres grafos ONNX independientes. El codificador de texto es Qwen3-4B truncado a 28 de las 36 capas: devuelve los hidden states de las capas 9, 18 y 27, apilados, permutados y aplanados a una dimensión de 7680 que coincide con `joint_attention_dim` del transformer. El export aplica ese reshape internamente para evitar errores del llamante. El denoiser opera sobre latentes de forma `[batch, image_sequence, 128]` con condicionamiento textual de forma `[batch, text_sequence, 7680]` y posición `img_ids`/`txt_ids` de dimensión 4, siguiendo el esquema de atención conjunta texto-imagen. El VAE decoder recibe un latente `[batch, 32, height, width]` en float32 y produce una imagen `[batch, 3, 8*height, 8*width]`.
 
-El denoiser (transformer) se ha cuantizado a int8 en lugar de int4 porque la cuantizacion int4 degrada significativamente la fidelidad (cosine de 0,849 frente a 0,9994 con int8). Los embeddings rotatorios se calculan en float32, ya que ONNX Runtime no tiene kernel de `Cos` en float64. El scheduler usa dynamic shifting con `base_shift` 0,5 y `max_shift` 1,15 sobre 256 a 4096 tokens de imagen, lo que produce una programacion de sigmas distinta a la de FLUX.1 y necesaria para obtener buenos resultados.
-
-El entrenamiento original del modelo no se detalla en la informacion disponible, pero al ser una re-exportacion, las caracteristicas de entrenamiento (dataset, numero de tokens, uso de RLHF) no son relevantes para esta version ONNX.
+No se dispone de información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO). Respecto a la exportación, el autor documenta decisiones técnicas verificadas contra PyTorch: el denoiser se cuantiza a int8 y no a int4 porque int4 arroja una similitud coseno de 0,849 frente a 0,9994 en int8 (block size 128); el codificador de texto se mantiene en int4 con coseno 0,999232; y el VAE decoder se deja en float32 con coseno 1,0. El grafo `transformer_q8_v2.onnx` activa matmuls enteras DP4A y divide la atención en bloques, lo que según el autor lo hace casi seis veces más rápido por paso que el grafo int8 sin optimizar. El schedule de sigmas usa dynamic shifting con `base_shift` 0,5 y `max_shift` 1,15 sobre 256 a 4096 tokens de imagen; a 1024 tokens, mu es 0,63 y el schedule para 4 pasos es `[1, 0.849, 0.652, 0.385, 0]`.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto, con resoluciones configurables (el ejemplo usa 512x512, pero el scheduler soporta hasta 4096 tokens de imagen).
-- Ejecucion completamente en el navegador via WebGPU, sin servidor ni API key.
-- Funcionamiento offline tras la primera descarga de 6,5 GB.
-- Soporte de cuantizacion int8 en el transformer e int4 en el text encoder para reducir el peso y la memoria.
-- Integracion con ONNX Runtime Web, permitiendo su uso en aplicaciones JavaScript/TypeScript.
-- No incluye tool calling, agentes ni capacidades multimodales adicionales; es exclusivamente text-to-image.
+- Generación de imágenes text-to-image en el navegador mediante WebGPU y ONNX Runtime Web.
+- Ejecución local sin servidor, sin clave de API y sin subida de datos: los pesos se cachean en el navegador y la inferencia ocurre en la GPU del visitante.
+- Funcionamiento offline tras la primera descarga de aproximadamente 6,5 GB.
+- Pipeline de flow matching con schedule de sigmas dinámico y número de pasos configurable (el ejemplo usa 4 pasos).
+- Codificación de prompts con Qwen2 tokenizer y chat template, con padding a 512 tokens.
+- Soporte de resolución variable: el ejemplo documenta 512x512 y 1024x1024, con `sequence = (h/16) * (w/16)`.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Generacion de imagenes en aplicaciones web sin backend: un sitio de marketing o una herramienta de diseno puede ofrecer generacion de imagenes directamente en el navegador del usuario, sin coste de servidor ni preocupaciones de privacidad, ya que los datos no se suben a ningun servidor.
-- Prototipado rapido de conceptos visuales: disenadores y desarrolladores pueden generar imagenes de prueba en su navegador para validar ideas antes de producir assets finales, gracias a la velocidad de 22 segundos por imagen a 512x512.
-- Herramientas educativas de IA generativa: en cursos o talleres, los estudiantes pueden experimentar con un modelo de difusion de ultima generacion sin necesidad de instalar Python ni GPUs dedicadas, solo con un navegador compatible con WebGPU.
-- Generacion de contenido para redes sociales: creadores de contenido pueden producir imagenes personalizadas para posts, historias o banners directamente desde una aplicacion web, sin depender de servicios externos.
-- Asistentes creativos en el navegador: una extension de navegador o una aplicacion de dibujo puede integrar generacion de imagenes como funcionalidad adicional, aprovechando que el modelo se ejecuta localmente y no requiere conexion a internet tras la primera carga.
-- Demostraciones y pruebas de concepto en entornos corporativos: equipos de innovacion pueden evaluar la viabilidad de la generacion de imagenes en el cliente antes de invertir en infraestructura de servidores, usando esta version ONNX como prueba de concepto.
+- Generación de imágenes en aplicaciones web sin backend: el paquete se integra en una página con ONNX Runtime Web y WebGPU, de modo que cada usuario genera imágenes en su propia GPU sin coste de servidor ni transferencia de prompts.
+- Herramientas de diseño con privacidad por diseño: al no enviarse datos a ningún servidor, es adecuado para entornos donde los prompts o las imágenes no pueden salir de la máquina del usuario.
+- Prototipado de funcionalidades text-to-image en productos SaaS: la licencia Apache-2.0 permite uso comercial y la distribución de los pesos dentro de la aplicación.
+- Aplicaciones de escritorio o kiosco con conectividad intermitente: tras la primera carga, el modelo funciona offline con los pesos cacheados por el navegador.
+- Demos interactivas y portfolios: el autor ofrece un ejemplo público en freegen.ai/imagine con latencias de aproximadamente 2 s para 512x512 a 4 pasos y algo más de 5 s para 1024x1024 en una RTX 5090 una vez cargado el modelo.
+- Evaluación de cuantización en difusión: el repositorio incluye comparativas de similitud coseno frente a PyTorch (int4 frente a int8 en el denoiser), útil para investigar el impacto de la cuantización en transformers de difusión.
+- Integración en extensiones de navegador o editores web que necesiten generación de imágenes sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo proporciona metricas de fidelidad de la exportacion (similitud coseno contra PyTorch), que no son comparables con benchmarks de calidad de imagen como FID o CLIP score. Se indica que la generacion de una imagen 512x512 a 4 pasos tarda aproximadamente 22 segundos en una GPU discreta reciente, pero no se ofrecen datos de throughput ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. El autor sí reporta métricas de fidelidad de la exportación frente a PyTorch y latencias de inferencia:
+
+| Grafo | Precisión | Tamaño | Coseno vs PyTorch |
+|---|---|---|---|
+| `text_encoder_q4.onnx` | int4 weight-only, block size 128 | 2,20 GB | 0,999232 |
+| `transformer_q8.onnx` | int8 weight-only, block size 128 | 4,14 GB | 0,999426 |
+| `vae_decoder.onnx` | float32 | 0,20 GB | 1,000000 |
+
+| Escenario | Resolución | Pasos | Tiempo (RTX 5090, modelo cargado) |
+|---|---|---|---|
+| Generación | 512x512 | 4 | ~2 s |
+| Generación | 1024x1024 | 4 | algo más de 5 s |
 
 ## Requisitos de hardware
 
-- Requiere un navegador con soporte WebGPU (Chrome, Edge, Firefox Nightly, etc.) y una GPU compatible con WebGPU.
-- La primera carga descarga 6,5 GB de pesos, que se cachean en el navegador; despues funciona offline.
-- VRAM estimada: no se especifica, pero al estar cuantizado (int8 en el transformer, int4 en el text encoder), es probable que quepa en GPUs de 8 GB o mas. El VAE en float32 es pequeno (0,20 GB).
-- GPU recomendada: cualquier GPU discreta reciente (NVIDIA, AMD) con soporte WebGPU. En una GPU discreta, 512x512 a 4 pasos tarda ~22 segundos.
-- Opciones de despliegue: exclusivamente en navegador via ONNX Runtime Web. No se proporcionan instrucciones para servidores, aunque el mismo ONNX podria ejecutarse con ONNX Runtime en CPU/GPU si se desea.
-- Latencia: ~22 segundos por imagen a 512x512 y 4 pasos en GPU discreta; tiempos mayores en GPUs integradas o con mas pasos.
+- VRAM estimada para inferencia: no disponible de forma explícita; los pesos suman aproximadamente 6,5 GB (2,20 GB text encoder int4 + 4,14 GB transformer int8 + 0,20 GB VAE), más las activaciones y el estado de la sesión WebGPU.
+- GPU recomendadas: el autor reporta mediciones en una RTX 5090; no se documentan otras GPU.
+- Compatibilidad con GPU de consumo: no disponible; requiere un navegador con soporte de WebGPU y una GPU compatible con WebGPU.
+- Opciones de despliegue: ONNX Runtime Web con backend WebGPU en el navegador. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión ONNX de navegador).
+- Latencia y throughput: ~2 s por imagen 512x512 a 4 pasos y algo más de 5 s por imagen 1024x1024 a 4 pasos en RTX 5090, una vez cargado el modelo; la primera carga descarga 6,5 GB.
+- Restricciones de memoria del navegador: cada grafo debe ejecutarse en su propio worker y terminarse al acabar la etapa, porque el backend WebGPU de ONNX Runtime no libera memoria de GPU al cerrar una sesión que ya ha ejecutado inferencia. Los grafos de más de 2 GB se fragmentan porque un navegador no puede asignar un único `ArrayBuffer` de 2 GiB.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de generacion de imagenes en navegador. La unica alternativa conocida es el repositorio `MarkShark2/flux2-klein-4b-onnx-webgpu-q4`, que es un bundle similar para ONNX Runtime WebGPU, pero sin licencia declarada (segun la model card de cgb). El modelo original `black-forest-labs/FLUX.2-klein-4B` en PyTorch ofrece la misma calidad de generacion pero requiere infraestructura de servidor o GPU local con Python. No hay datos de benchmarks comparativos entre estas opciones.
+| Modelo | Tipo | Parámetros | Contexto / resolución | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `cgb/flux2-klein-4b-onnx-webgpu` | Difusión text-to-image ONNX para navegador | Base 4B (no desglosado) | No disponible; ejemplo a 512x512 y 1024x1024 | Apache-2.0 | Hugging Face, 0 descargas, 0 likes |
+| `black-forest-labs/FLUX.2-klein-4B` | Difusión text-to-image (modelo base) | 4B | No disponible | Apache-2.0 | Hugging Face (upstream) |
+| Otras builds de navegador de FLUX.2 Klein | Difusión text-to-image ONNX | No disponible | No disponible | El autor indica que la única build alternativa conocida no declara licencia | No disponible |
+
+No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion int8 en el transformer y int4 en el text encoder puede introducir una ligera degradacion de calidad respecto al modelo original en float32, aunque la similitud coseno es alta (0,9994 y 0,9992 respectivamente).
-- El text encoder esta truncado a 28 de 36 capas, lo que podria afectar a la comprension de prompts complejos o largos.
-- Requiere WebGPU; no funciona en navegadores antiguos o sin soporte WebGPU, lo que limita su alcance a usuarios con hardware y navegadores actualizados.
-- La primera descarga de 6,5 GB puede ser un obstaculo en conexiones lentas o con limites de datos.
-- No se han publicado evaluaciones de sesgos o alucinaciones visuales; como modelo de generacion de imagenes, puede producir contenido estereotipado o no deseado.
-- La licencia Apache-2.0 permite uso comercial, pero se debe verificar que los pesos del modelo base (FLUX.2 Klein 4B) tambien son Apache-2.0, como se indica en la model card.
-- El codigo de ejemplo muestra que es necesario gestionar cuidadosamente los workers de ONNX Runtime para liberar memoria GPU; un uso incorrecto puede provocar fallos de memoria.
+- Sesgos conocidos: no disponible; el repositorio no documenta sesgos del modelo base.
+- Riesgo de alucinación: no aplica en el sentido de texto, pero el modelo puede generar imágenes que no se correspondan fielmente con el prompt; no se documenta tasa de fallo.
+- Limitaciones de contexto o idioma: el prompt se trunca o rellena a 512 tokens; no se especifican idiomas soportados por el pipeline.
+- Restricciones de licencia: Apache-2.0, con uso comercial permitido según el autor, siempre que se respete la licencia del modelo base y del codificador Qwen3-4B.
+- Caveats de producción: el backend WebGPU de ONNX Runtime no libera memoria de GPU al cerrar una sesión ya ejecutada; es obligatorio usar un worker por grafo y terminarlo al finalizar cada etapa. Los grafos de más de 2 GB deben cargarse mediante datos externos fragmentados y un `manifest.json`; de lo contrario la carga falla con un error poco descriptivo ("Failed to fetch").
+- El schedule de sigmas debe usar dynamic shifting con `base_shift` 0,5 y `max_shift` 1,15; un schedule de la era FLUX.1 produce imágenes visiblemente peores.
+- La cuantización int4 en el denoiser degrada gravemente la fidelidad (coseno 0,849 frente a 0,9994 en int8); no se recomienda para producción.
+- El modelo requiere un navegador con WebGPU; no se documenta compatibilidad con navegadores sin WebGPU ni con GPU integradas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria documentada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/cgb/flux2-klein-4b-onnx-webgpu
-- Demo en linea: https://freegen.ai/imagine
-- Modelo base original: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Repositorio alternativo (MarkShark2): https://huggingface.co/MarkShark2/flux2-klein-4b-onnx-webgpu-q4
-- Aplicacion de ejemplo (ryanhlewis/flux2-webgpu): https://github.com/ryanhlewis/flux2-webgpu
+- Hugging Face: https://huggingface.co/cgb/flux2-klein-4b-onnx-webgpu
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Demo en navegador: https://freegen.ai/imagine
+- Blog técnico sobre la optimización DP4A: https://freegen.ai/blog/flux-webgpu-dp4a

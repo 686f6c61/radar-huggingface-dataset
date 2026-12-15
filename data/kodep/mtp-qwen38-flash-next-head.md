@@ -2,96 +2,91 @@
 
 ## Resumen
 
-MTP Head Fix es un artefacto de inferencia publicado por Kodep en Hugging Face que resuelve un fallo concreto del decodificador especulativo (speculative decoding) de tipo MTP (multi-token prediction) en llama.cpp al usarlo con el modelo Qwen3.8-Flash-Next. El problema original: el draft autocontenido `mtp-Qwen3.8-Flash-Next-selfcontained-Q8_0.gguf` incluía el tensor de embeddings de entrada (`token_embd.weight`) pero no la cabeza LM (`output.weight`), de modo que la compilación oficial de llama.cpp (b13001) calculaba los logits del draft contra la matriz equivocada y el modelo objetivo rechazaba el 100 % de los tokens propuestos (aceptación 0.00000), degradando el rendimiento de ~42 t/s a ~21 t/s.
+Este repositorio no contiene un modelo generativo completo, sino un conjunto de cabezales MTP (multi-token prediction) autocontenidos en formato GGUF, junto con la herramienta de manipulación binaria usada para generarlos. El autor, Kodep, los publica como complemento para habilitar la decodificación especulativa con el build oficial de llama.cpp (b13001) sobre el modelo Qwen3.8-Flash-Next de Unsloth, en sus variantes de cuantización UD-IQ4_XS (v3) y UD-Q4_K_XL (v3.1).
 
-La solución consiste en un script (`inject_output_weight.py`) que realiza cirugía de bytes sobre el GGUF para copiar el tensor `output.weight` del modelo objetivo dentro del draft, dejando un fichero resultante de 3,7 GB con 34 tensores. Con el draft reparado, la aceptación sube a 0,778 (77 de 99 tokens aceptados) y el throughput alcanza 59,4 t/s, aproximadamente un 40 % por encima del baseline sin MTP.
+El problema que resuelve es concreto: el borrador MTP autocontenido original incluía `token_embd.weight` pero carecía de `output.weight`, de modo que llama.cpp caía al embedding de entrada como sustituto del LM head. Como en el modelo objetivo el LM head está destado (`output.weight` en IQ4_XS frente a `token_embd.weight` en Q8_0), los logits del borrador se calculaban contra la matriz equivocada y la tasa de aceptación caía a 0,00000, reduciendo el rendimiento de ~42 t/s a ~21,2 t/s.
 
-El repositorio no contiene un modelo entrenado por el autor, sino un draft auxiliar y las herramientas de parcheo, junto con el script de arranque del servidor y los resultados de benchmark. Está pensado para usuarios de llama.cpp que quieran activar MTP sobre Qwen3.8-Flash-Next con la build oficial.
+La corrección consiste en inyectar por bytes el tensor `output.weight` del modelo objetivo dentro del GGUF del borrador. Con el cabezal corregido, la tasa de aceptación sube a 0,778 (77 de 99 tokens) y el rendimiento alcanza 59,4 t/s, un ~40 % por encima de la línea base sin MTP. El repositorio ocupa 8,1 GB y tiene 73 descargas en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Draft MTP para decodificación especulativa sobre Qwen3.8-Flash-Next (transformer, derivado del modelo objetivo) |
-| Parámetros totales | 3.878.549.248 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 262.144 tokens (configurada en el script de servidor del modelo objetivo) |
-| Tipos de cuantización | Q8_0 (draft); el objetivo usa IQ4_XS y Q8_0 en distintos tensores |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (34 tensores, 3,7 GB) |
+| Arquitectura | Cabezal MTP (multi-token prediction) para decodificacion especulativa sobre un transformer objetivo; no es un modelo autonomo |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no debe inferirse de los pesos) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | No definida por el cabezal; el script de servidor de referencia usa `-c 262144` sobre el modelo objetivo |
+| Tipos de cuantizacion | Q8_0 para los cabezales MTP; el modelo objetivo se usa en UD-IQ4_XS (v3) y UD-Q4_K_XL (v3.1) |
+| Idiomas soportados | Ingles (`en` segun la model card); no disponibles otros |
+| Licencia | `other` / `upstream-qwen-gguf-license`, heredada de unsloth/Qwen3.8-Flash-Next-GGUF |
+| Formato de pesos | GGUF (34 tensores en el cabezal corregido, incluyendo `token_embd.weight` y `output.weight`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un modelo entrenado de forma independiente, sino un draft MTP derivado de Qwen3.8-Flash-Next y empaquetado en GGUF. La arquitectura subyacente corresponde al transformer del modelo objetivo, con una cabeza de predicción multi-token que propone tokens candidatos que el modelo grande verifica después. El punto crítico es la separación entre embeddings de entrada y cabeza de salida: en Qwen3.8-Flash-Next estos tensores están desacoplados (untied), con `output.weight` en IQ4_XS (tipo 14) y `token_embd.weight` en Q8_0 (tipo 8).
+Los artefactos son cabezales MTP en GGUF destinados a la decodificación especulativa con el tipo de borrador `draft-mtp` de llama.cpp. Cada cabezal se asocia a un `output.weight` concreto del modelo objetivo: el cabezal estable v3 se generó contra el shard 2 de la cuantización UD-IQ4_XS (00002-of-00003) y el experimental v3.1 contra el shard 2 de UD-Q4_K_XL (00002-of-00004). El cabezal corregido contiene 34 tensores en total, con `token_embd.weight` y `output.weight` presentes, lo que evita el fallback de llama.cpp al embedding de entrada cuando `model.output` es nulo.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO, ya que el autor no entrena el modelo, sino que repara un draft existente. La innovación técnica documentada es el procedimiento de inyección de `output.weight` mediante manipulación directa de bytes del GGUF (`inject_output_weight.py`), que evita la ruta de préstamo en tiempo de ejecución (`qwen4exp_shared_model(..., "output.weight")`) presente en el fork b11098 y ausente en la build oficial b13001. El repositorio incluye también `inject_token_embd.py`, una herramienta previa que añadía `token_embd` al draft.
+No hay entrenamiento ni ajuste fino involucrado: la técnica es cirugía binaria a nivel de bytes sobre el archivo GGUF mediante `inject_output_weight.py`, que copia el tensor `output.weight` del modelo objetivo al borrador sin modificar ni el borrador de entrada ni el modelo objetivo. La herramienta anterior, `inject_token_embd.py`, añadía `token_embd.weight` al borrador. El fork de llama.cpp b11098 evitaba el problema prestando en tiempo de ejecución el `output.weight` del objetivo (`qwen4exp_shared_model(..., "output.weight")`), ruta que el build oficial b13001 no implementa.
 
 ## Capacidades
 
-- Decodificación especulativa MTP: propone tokens candidatos que el modelo objetivo valida, con una tasa de aceptación medida de 0,778.
-- Aceleración de inferencia: eleva el throughput de ~42 t/s (sin MTP) a 59,4 t/s con el draft reparado.
-- Compatibilidad con llama.cpp build b13001 mediante `--spec-type draft-mtp` y `--spec-draft-model`.
-- Integración con servidor llama-server: el repositorio incluye `v3-server.sh` con la configuración completa (contexto 262.144, `-fa on`, `-ngl 99`, `--load-mode mmap`, `--fit off`).
-- Soporte de multimodalidad en el modelo objetivo a través de `--mmproj mmproj-F16.gguf` y `--image-min-tokens 1024`.
-- Modo razonamiento configurable en el objetivo (`--reasoning on`, `--reasoning-budget -1`, `reasoning_effort` en `low`).
-- Gestión de caché KV cuantizada (`-ctk q8_0 -ctv q8_0`).
-- No se documentan capacidades propias de generación de texto, código o matemáticas, ya que el draft solo opera como auxiliar del modelo objetivo.
+- Decodificación especulativa con el build oficial de llama.cpp (b13001) mediante `--spec-type draft-mtp`.
+- Aceptación de borradores MTP: 77 de 99 tokens aceptados (0,778) en la verificación del cabezal v3.
+- Aceleración del throughput de generación: de ~42 t/s (sin MTP) a 59,4 t/s con el cabezal corregido.
+- Compatibilidad con el servidor `llama-server` y su script de lanzamiento `v3-server.sh`, que usa por defecto el cabezal corregido como `MTP_PACK`.
+- Soporte de razonamiento configurable en el servidor de referencia (`--reasoning on`, `reasoning_effort` en `medium`, `--reasoning-budget -1`, `--reasoning-preserve`).
+- Soporte multimodal en el objetivo mediante `--mmproj mmproj-F16.gguf` y `--image-min-tokens 1024` (la multimodalidad pertenece al modelo objetivo, no al cabezal).
+- No es un modelo conversacional ni generativo por sí mismo: no tiene capacidades propias de tool calling, agentes, matemáticas o generación de texto independiente.
 
 ## Casos de uso
 
-- Aceleración de servidores de inferencia locales: desplegar llama-server con Qwen3.8-Flash-Next y el draft reparado para obtener 59,4 t/s en lugar de 42 t/s sin MTP, útil en estaciones de trabajo con Apple Silicon (verificado en macOS).
-- Pipelines de generación con contexto largo: el script de arranque fija `-c 262144`, de modo que el draft permite mantener ventanas de 256K tokens con un throughput aceptable en hardware de consumo.
-- Reproducción de benchmarks de decodificación especulativa: el repositorio incluye `bench-results.jsonl` y `ABCD.md`, útiles para comparar configuraciones de build (b11098 frente a b13001) y validar tasas de aceptación.
-- Automatización de parcheo de GGUF: `inject_output_weight.py` puede reutilizarse como referencia para inyectar tensores entre ficheros GGUF en otros modelos con cabezas desacopladas.
-- Despliegue de asistentes conversacionales con razonamiento: la configuración del servidor activa `--reasoning on` con `reasoning_effort` bajo, adecuada para chat multi-turno con contexto extenso.
-- Inferencia multimodal sobre el modelo objetivo: el flag `--mmproj mmproj-F16.gguf` habilita entrada de imágenes siempre que el draft se use junto al modelo principal.
-- Validación de integraciones en CI: los scripts y resultados permiten comprobar que una build de llama.cpp respeta el contrato de aceptación del draft antes de desplegar en producción.
+- Acelerar la inferencia de Qwen3.8-Flash-Next en llama.cpp: sustituir el borrador MTP roto por el cabezal corregido eleva el rendimiento de 21,2 t/s a 59,4 t/s con el build oficial b13001, sin necesidad de parchear llama.cpp.
+- Despliegue de servidor de chat de alto rendimiento: usar `v3-server.sh` con `-np 1 -fa on -ngl 99 -c 262144` y el cabezal corregido como `--spec-draft-model` para servir conversaciones con contexto de 262.144 tokens a mayor velocidad.
+- Evaluación comparativa de configuraciones de decodificación especulativa: el repositorio incluye `bench-results.jsonl` y `ABCD.md` para reproducir la matriz de comparación entre MTP desactivado, borrador sin cabezal y borrador corregido.
+- Integración en pipelines de CI que validen builds de llama.cpp: el flag `--check` de `inject_output_weight.py` permite verificar estructuralmente que un borrador contiene `output.weight` antes de adoptarlo.
+- Reparación de cabezales MTP para otras cuantizaciones del mismo modelo: ejecutar `inject_output_weight.py` apuntando al shard que contenga `output.weight` (shard 2 en ambos casos documentados) genera un cabezal válido para la nueva cuantización.
+- Investigación sobre decodificación especulativa en Apple Silicon: la verificación documentada se realizó en macOS con Apple Silicon (Studio), con `predicted_per_second` de 59,39 y `draft_n_accepted` de 77 sobre 99.
+- Pruebas de adopción del cabezal v3.1: el artefacto experimental permite medir si la reparación aplicada al re-cuantizado UD-Q4_K_XL supera la puerta de calidad y velocidad frente al setup v3 estable.
 
 ## Benchmarks y rendimiento
 
-| Configuración | t/s | draft_n | draft_n_accepted | Aceptación |
+| Configuracion | t/s | draft_n | draft_n_accepted | Aceptacion |
 |---|---|---|---|---|
-| MTP OFF (baseline) | ~42 | — | — | — |
-| MTP ON, draft sin cabeza (roto) | 21,2 | 3520 | 0 | 0,00000 |
-| MTP ON, draft con cabeza (reparado) | 59,4 | 99 | 77 | 0,778 |
+| MTP OFF (linea base) | ~42 | — | — | — |
+| MTP ON, borrador sin cabezal (roto) | 21,2 | 3520 | 0 | 0,00000 |
+| MTP ON, borrador con cabezal (corregido) | 59,4 | 99 | 77 | 0,778 |
 
-Verificación en servidor real (macOS, Apple Silicon) con `predicted_per_second` 59,39, `draft_n` 99 y `draft_n_accepted` 77. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el artefacto no es un modelo evaluable de forma independiente.
+Verificación en servidor en vivo (Studio, macOS, Apple Silicon): `predicted_per_second` 59,39, `draft_n` 99, `draft_n_accepted` 77. El cabezal v3.1 solo se ha verificado estructuralmente (`--check`), no ha pasado la puerta de calidad y velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el draft: ~3,7 GB en Q8_0, adicionales a la memoria del modelo objetivo.
-- El modelo objetivo en IQ4_XS ocupa varios GB repartidos en tres ficheros (`-00001-of-00003.gguf`), por lo que el requisito total depende del shard completo.
-- GPU recomendadas: no especificadas por el autor; la verificación se realizó en Apple Silicon (macOS), no en GPU NVIDIA.
-- Cabe en GPU de consumo si el modelo objetivo cuantizado y el draft caben conjuntamente; el script usa `-ngl 99` para descargar todas las capas en GPU.
-- Opciones de despliegue: llama.cpp (build b13001 o superior) mediante `llama-server`; no se documenta soporte para vLLM, TGI u Ollama.
-- Latencia y throughput medidos: 59,4 t/s con MTP activo y draft reparado; 21,2 t/s con draft roto; ~42 t/s sin MTP.
-- Configuración de memoria: `--load-mode mmap` y `--fit off` para evitar reajustes automáticos; caché KV en q8_0.
+- VRAM estimada para inferencia: no disponible para el cabezal en aislamiento; el repositorio ocupa 8,1 GB y el recuento de parámetros no está verificado, por lo que no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El consumo real lo determina el modelo objetivo Qwen3.8-Flash-Next en UD-IQ4_XS o UD-Q4_K_XL, no el cabezal.
+- GPU recomendadas: no disponibles en la información proporcionada. La verificación documentada se hizo en Apple Silicon (macOS), con `-ngl 99` en el script de servidor, lo que indica descarga completa de capas a GPU.
+- Opciones de despliegue: `llama-server` de llama.cpp (build b13001) con `--spec-type draft-mtp`, `--spec-draft-n-max 2` y `--spec-draft-model` apuntando al cabezal; `--load-mode mmap`, `-fa on`, `-ctk q8_0 -ctv q8_0`.
+- Latencia y throughput: 59,4 t/s con el cabezal corregido frente a ~42 t/s sin MTP y 21,2 t/s con el borrador roto, en la configuración de referencia (`-c 262144`, `--spec-draft-n-max 2`).
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Tamaño | Contexto | Throughput | Licencia |
-|---|---|---|---|---|---|
-| Kodep/mtp-qwen38-flash-next-head | Draft MTP reparado (GGUF) | 3,88 B parámetros, 3,7 GB | 262.144 (objetivo) | 59,4 t/s | no disponible |
-| mtp-Qwen3.8-Flash-Next-selfcontained-Q8_0 | Draft MTP original (sin cabeza) | no disponible | 262.144 (objetivo) | 21,2 t/s (roto) | no disponible |
-| Fork b11098 con préstamo de `output.weight` | Build de llama.cpp con ruta de préstamo | no aplica | no aplica | no disponible | no disponible |
-
-No se dispone de datos de otros drafts MTP comparables en la información proporcionada.
+| Alternativa | Tipo | Ventaja | Limitacion |
+|---|---|---|---|
+| Fork de llama.cpp b11098 (`qwen4exp_shared_model`) | Runtime parcheado | Presta `output.weight` del objetivo en tiempo de ejecucion sin modificar el borrador | Requiere un fork no oficial; el build oficial b13001 no tiene esa ruta |
+| Borrador MTP autocontenido original | Cabezal MTP | Incluye `token_embd.weight` | Sin `output.weight`; aceptacion 0,00000 y throughput a la mitad |
+| Cabezal v3.1 de este repo | Cabezal MTP experimental | Reparacion aplicada al re-cuantizado UD-Q4_K_XL | Solo verificado estructuralmente; pendiente de la puerta de calidad y velocidad |
 
 ## Limitaciones y advertencias
 
-- El artefacto depende de la build oficial b13001 de llama.cpp; otras versiones pueden requerir ajustes en la ruta de carga del draft.
-- El draft solo funciona emparejado con Qwen3.8-Flash-Next; no es un modelo autónomo y no genera respuestas por sí mismo.
-- La licencia no está declarada, lo que impide confirmar si el uso comercial está permitido; conviene verificar la licencia del modelo objetivo antes de desplegar.
-- El autor no documenta sesgos, riesgos de alucinación ni limitaciones idiomáticas del draft; estos riesgos heredan del modelo objetivo.
-- La verificación se realizó en macOS sobre Apple Silicon; no hay datos de rendimiento en GPU NVIDIA, por lo que las cifras de 59,4 t/s no son extrapolables.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria adicional.
-- El procedimiento de cirugía de bytes sobre GGUF es delicado: una inyección incorrecta puede producir un draft con logits inválidos y aceptación 0, como ocurrió con el fichero original.
-- El contexto de 262.144 tokens exige memoria considerable; con caché KV en q8_0 y `-ngl 99` puede superar la VRAM de GPUs de consumo.
+- No es un modelo generativo: no produce texto por sí mismo ni tiene capacidades conversacionales, de tool calling o de razonamiento propias.
+- El cabezal está acoplado a una cuantización concreta del objetivo: el v3 corresponde a UD-IQ4_XS y el v3.1 a UD-Q4_K_XL; usar el cabezal equivocado reproduce el fallo de aceptación nula.
+- El cabezal v3.1 es experimental y no ha superado la puerta de calidad y velocidad; el autor recomienda medirlo antes de adoptarlo y contempla eliminarlo sin afectar al v3 estable.
+- La licencia es `other` con nombre `upstream-qwen-gguf-license` y enlace a unsloth/Qwen3.8-Flash-Next-GGUF; las condiciones de uso comercial dependen de esa licencia upstream y no están detalladas en la información disponible.
+- Idioma documentado únicamente inglés (`en`); el resto de idiomas no está disponible.
+- La verificación se realizó en un único entorno (macOS, Apple Silicon, Studio) con `-np 1`; el rendimiento en otras GPU o con mayor paralelismo no está documentado.
+- El recuento de parámetros del repositorio no está verificado; no deben extraerse conclusiones de tamaño o VRAM a partir de él.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible, al no tratarse de un modelo generativo autónomo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kodep/mtp-qwen38-flash-next-head
-- llama.cpp (build b13001): no disponible en la información proporcionada
-- Fork b11098 con soporte de préstamo de `output.weight`: no disponible en la información proporcionada
-- Paper o blog del modelo Qwen3.8-Flash-Next: no disponible en la información proporcionada
+- Repositorio Hugging Face: https://huggingface.co/Kodep/mtp-qwen38-flash-next-head
+- Modelo base (v3): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
+- Modelo base (v3.1): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF-v3.1
+- Licencia upstream: https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF

@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "LasagnaS/toti-qwen-1.7b-toti-gguf",
+  "renamed_at": "2026-12-15T05:45:12.188Z",
   "benchmarks": [],
   "sources": []
 }

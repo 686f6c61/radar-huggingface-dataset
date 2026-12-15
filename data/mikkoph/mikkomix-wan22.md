@@ -2,67 +2,80 @@
 
 ## Resumen
 
-mikkomix-wan22 es un repositorio publicado en Hugging Face por el usuario mikkoph bajo licencia Apache 2.0. La model card asociada no contiene ninguna descripción funcional, arquitectónica ni de entrenamiento: únicamente incluye la declaración de licencia. No hay información sobre el tipo de modelo, su propósito, su tamaño ni sus datos de entrenamiento.
+mikkomix-wan22 es un merge de LoRAs sobre el modelo Wan 2.2 14B I2V (image-to-video), publicado por el usuario mikkoph bajo licencia Apache 2.0. El repositorio ocupa 86,2 GB y no incluye pipeline declarado, idiomas soportados ni documentación técnica extensa más allá de una nota breve del autor. Se trata, por tanto, de un checkpoint derivado orientado a la generación de vídeo a partir de una imagen, no de un modelo de lenguaje.
 
-El repositorio no registra descargas ni interacciones (0 descargas, 0 likes) en el momento de la consulta, y no tiene pipeline declarado. El nombre sugiere una posible relación con la familia Wan 2.2 (modelos de generación de vídeo de Alibaba), pero se trata de una inferencia a partir del identificador y no de un dato confirmado por el autor.
+La relevancia de esta publicación es acotada: es un experimento de la comunidad que combina un LoRA de destilación a 4 pasos (con flow shift 5 y CFG 1) con varios LoRAs destinados a mejorar el movimiento en la generación de vídeo. Al no haber descargas ni validaciones publicadas, debe considerarse un artefacto en fase temprana y sin evaluación reproducible.
 
-Dado que la información disponible es prácticamente nula, esta ficha se limita a documentar lo que consta en los metadatos del repositorio e indica explícitamente «no disponible» en todos aquellos campos que el autor no ha especificado. No se debe asumir ninguna capacidad, arquitectura o rendimiento sin verificación directa de los pesos o de documentación adicional.
+La información disponible no permite confirmar detalles de arquitectura interna, datos de entrenamiento ni resultados de benchmarks, por lo que esta ficha marca explícitamente como "no disponible" todos los parámetros que no constan en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (base: Wan 2.2 14B I2V, modelo de difusión para vídeo) |
+| Parametros totales | 14B (según nombre del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | no disponible (tamaño del repo: 86,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no describe la arquitectura (transformer, MoE, SSM, híbrida u otra), ni el volumen o composición de los datos de entrenamiento, ni si se aplicaron técnicas de alineación como RLHF, DPO o similares. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de razonamiento extendido.
+El modelo es un merge de LoRAs sobre Wan 2.2 14B I2V, un modelo de generación de vídeo a partir de imagen. La model card indica que incorpora un LoRA de 4 pasos con flow shift 5 y CFG 1, así como varios LoRAs adicionales orientados a mejorar el movimiento. No se especifican detalles sobre la arquitectura interna del modelo base, el número de tokens o frames de entrenamiento, la composición del dataset ni si hubo etapas de ajuste fino supervisado o preferencias.
 
-El identificador «wan22» podría apuntar a un derivado o fine-tuning sobre la familia Wan 2.2, pero no existe confirmación en la información proporcionada. Cualquier afirmación al respecto sería especulativa.
+Tampoco se documenta el proceso de fusión de LoRAs (orden, pesos, metodología de merge) ni se publican métricas de validación. La única información técnica explícita es la configuración de inferencia recomendada implícitamente por el LoRA de destilación: 4 pasos, flow shift 5 y CFG 1.
 
 ## Capacidades
 
-- No disponible. La información proporcionada no documenta ninguna capacidad concreta (generación de texto, código, matemáticas, visión, audio, tool calling, agentes, multilingüismo o modos de pensamiento).
-- El repositorio no declara pipeline de inferencia, lo que impide inferir la modalidad de entrada y salida a partir de los metadatos.
+- Generación de vídeo a partir de una imagen (image-to-video) mediante el modelo base Wan 2.2 14B I2V.
+- Inferencia acelerada a 4 pasos gracias al LoRA de destilación incluido.
+- Mejora del movimiento en las secuencias generadas mediante LoRAs adicionales.
+- No consta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No consta soporte de visión, audio ni modos de pensamiento.
 
 ## Casos de uso
 
-- No disponible. Sin documentación sobre arquitectura, modalidad, contexto o rendimiento, no es posible proponer casos de uso concretos y realistas sin caer en especulación.
-- Se recomienda, antes de considerar su uso, inspeccionar los archivos del repositorio (pesos, configuración, tokenizador) y contactar con el autor para obtener documentación técnica.
+- Prototipado de vídeo a partir de imagen: el modelo permite generar clips cortos desde una imagen fija con solo 4 pasos de inferencia, lo que reduce el tiempo de iteración en pruebas creativas.
+- Exploración de movimiento en animación: los LoRAs de mejora de movimiento permiten experimentar con secuencias con mayor dinamismo que el modelo base sin reentrenar.
+- Investigación sobre merge de LoRAs: el checkpoint sirve como caso de estudio para analizar cómo afecta la combinación de LoRAs de destilación y de movimiento al resultado final.
+- Generación de contenido para redes sociales: clips breves a partir de una imagen de producto o ilustración, siempre que se valide la calidad caso por caso.
+- Pruebas de pipelines de difusión de vídeo: útil para comprobar integración con frameworks de inferencia que soporten Wan 2.2 y LoRAs fusionados.
+- Benchmarking interno de aceleración: comparar la calidad de 4 pasos con CFG 1 frente a configuraciones estándar del modelo base en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros y la modalidad).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card; el tamaño del repo (86,2 GB) sugiere pesos en precisión alta, por lo que la inferencia requerirá GPUs de gama alta o cuantización.
+- GPU recomendadas: no disponible; por el tamaño del modelo base (14B) se intuye necesidad de GPUs con al menos 24-80 GB de VRAM, pero no consta confirmación.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio no declara pipeline ni formato de pesos.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: no disponible (no se documentan vLLM, llama.cpp, Ollama, TGI ni frameworks de difusión de vídeo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa fiable sin conocer la categoría, el tamaño y la modalidad del modelo. El nombre sugiere una posible relación con Wan 2.2, pero no hay datos que permitan confirmarlo ni comparar parámetros, contexto, rendimiento o disponibilidad.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mikkomix-wan22 | 14B (base) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Wan 2.2 14B I2V (base) | 14B | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de I2V de la comunidad | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos similares.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card solo contiene la licencia, por lo que no se puede evaluar el comportamiento del modelo, sus sesgos ni su fiabilidad.
-- Riesgo de alucinación y sesgos: no evaluable sin información sobre datos de entrenamiento y alineación.
-- Idiomas y contexto: no declarados; no se puede garantizar soporte de castellano ni de ningún otro idioma.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo al no existir garantías documentadas por el autor.
-- Repositorio sin tracción (0 descargas, 0 likes) y sin pipeline declarado: indica que no ha sido validado por la comunidad ni por herramientas de Hugging Face.
-- No apto para producción sin una auditoría previa de los pesos, la configuración y el tokenizador.
+- Sin descargas ni validación pública: el repositorio no tiene descargas ni likes, por lo que no hay evidencia comunitaria de calidad o estabilidad.
+- Documentación mínima: la model card no detalla arquitectura, datos de entrenamiento, evaluación ni configuración de inferencia más allá de los 4 pasos, flow shift 5 y CFG 1.
+- Riesgo de artefactos visuales: al ser un merge de LoRAs de la comunidad, puede producir inconsistencias de movimiento o parpadeos no evaluados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Wan 2.2 14B I2V antes de producción.
+- Sin soporte declarado de idiomas ni texto: no es un modelo de lenguaje, por lo que no debe usarse para tareas de NLP.
+- Fecha de creación futura en los metadatos (2026-11-23): conviene verificar la autenticidad y vigencia del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mikkoph/mikkomix-wan22
-- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/mikkoph/mikkomix-wan22
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.

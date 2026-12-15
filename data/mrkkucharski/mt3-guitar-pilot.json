@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "mrkkucharski/mt3-guitar-pilot · Hugging Face",
-      "url": "https://huggingface.co/mrkkucharski/mt3-guitar-pilot",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "mrkkucharski (Marek Kucharski) - Hugging Face",
-      "url": "https://huggingface.co/mrkkucharski",
-      "snippet": "Recent Activity published a model2 days ago mrkkucharski/mt3-guitar-pilot updated a model2 days ago mrkkucharski/mt3-guitar-pilot updated a model3 days ago ..."
-    },
-    {
-      "title": "MT3: Multi-Task Multitrack Music Transcription - GitHub",
-      "url": "https://github.com/magenta/mt3",
-      "snippet": "MT3 is a multi-instrument automatic music transcription model that uses the T5X framework. This is not an officially supported Google product."
-    },
-    {
-      "title": "Music Transcription with Transformers - Magenta",
-      "url": "https://magenta.withgoogle.com/transcription-with-transformers",
-      "snippet": "These transcriptions are from a single model we call \"MT3\" (short for Multi-Task Multitrack Music Transcription) which, due to our general setup, we are able to train in multi-task fashion, combining many previously-separate music transcription datasets into a single \"mixture\": This not only allows us to learn to transcribe several different styles of music with a single model, but ..."
-    },
-    {
-      "title": "MR-MT3: Memory Retaining Multi-Track Music Transcription to Mitigate ...",
-      "url": "https://arxiv.org/html/2403.10024v1",
-      "snippet": "Abstract This paper presents enhancements to the MT3 model, a state-of-the-art (SOTA) token-based multi-instrument automatic music transcription (AMT) model. Despite SOTA performance, MT3 has the issue of instrument leakage, where transcriptions are fragmented across different instruments. To mitigate this, we propose MR-MT3, with enhancements including a memory retention mechanism, prior ..."
-    }
-  ]
+  "sources": []
 }

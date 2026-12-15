@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "AInelo/xls-r-300m-fongbe-tonal-int8",
+  "slug": "ainelo-xls-r-300m-fongbe-tonal-int8",
+  "author": "AInelo",
+  "url": "https://huggingface.co/AInelo/xls-r-300m-fongbe-tonal-int8",
+  "created_at": "2026-12-15T08:12:46.000Z",
+  "updated_at": "2026-12-15T08:23:59.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "fon"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "wav2vec2",
+    "automatic-speech-recognition",
+    "speech",
+    "fongbe",
+    "fon",
+    "benin",
+    "tonal-language",
+    "african-languages",
+    "xls-r",
+    "ctc",
+    "int8",
+    "kenlm",
+    "frugal-ai",
+    "cpu",
+    "dataset:JaimeMaLangue/JML-Hackathon-fon-asr-data",
+    "base_model:facebook/wav2vec2-xls-r-300m",
+    "base_model:quantized:facebook/wav2vec2-xls-r-300m",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 315477670,
+  "parameters_human": "315.5M",
+  "storage_bytes": 1634371303,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "facebook/wav2vec2-xls-r-300m",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tonal speech recognition (Fongbe)",
+      "dataset": "Frugal Tonal ASR for Fongbe (Zindi), public leaderboard",
+      "metric": "Syllable error rate with tones (public leaderboard, int8 + LM)",
+      "value": 9.03
+    },
+    {
+      "task": "Tonal speech recognition (Fongbe)",
+      "dataset": "Held-out validation (14 speakers + 2 Bible books)",
+      "metric": "Syllable error rate with tones (int8 + LM)",
+      "value": 9.89
+    },
+    {
+      "task": "Tonal speech recognition (Fongbe)",
+      "dataset": "Held-out validation (14 speakers + 2 Bible books)",
+      "metric": "Syllable error rate with tones (int8, greedy, no LM)",
+      "value": 12.1
+    }
+  ],
+  "sources": []
+}

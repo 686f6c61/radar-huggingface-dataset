@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI Models | Civitai",
-      "url": "https://civitai.com/models",
-      "snippet": "Browse thousands of free Stable Diffusion & Flux models, LoRAs, checkpoints, and embeddings. The largest collection of AI image generation resources."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=tojiki",
-      "snippet": "Explore machine learning models. 3 Base only Inference AvailableInference Edit filters Sort: Trending Active filters: tojiki Clear all"
-    },
-    {
-      "title": "Tohirju/whisper-large-v3-tajik · Hugging Face",
-      "url": "https://huggingface.co/Tohirju/whisper-large-v3-tajik",
-      "snippet": "Tohirju / whisper-large-v3-tajik like 0 Safetensors Tajik whisper tajik asr speech-recognition central-asian License:other Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "Modly — Free Local AI 3D Model Generator | Open Source, Offline",
-      "url": "https://modly3d.app/",
-      "snippet": "Turn any photo or text prompt into a 3D model with local AI. Export as GLB, OBJ, STL or PLY. Free, open source, runs entirely on your GPU — no cloud, no account."
-    }
-  ]
+  "sources": []
 }

@@ -2,77 +2,92 @@
 
 ## Resumen
 
-El modelo `FactGridCuneiform/Winter2026-2027-Kaggle-Line-Segmenter` es un artefacto publicado en Hugging Face por la organizacion FactGridCuneiform, vinculado por su nombre a una competicion de Kaggle de la temporada 2026-2027. Por el identificador y el contexto de la organizacion, se trata presumiblemente de un modelo de segmentacion de lineas orientado a documentos cuneiformes, es decir, a la deteccion de renglones de texto en tablillas de arcilla digitalizadas. No obstante, la model card publicada no contiene descripcion tecnica, datos de entrenamiento ni instrucciones de uso.
+Winter2026-2027-Kaggle-Line-Segmenter (checkpoint `run6_heights_s1`) es un modelo de segmentación de imagen basado en U-Net con encoder ResNet-34 que detecta las líneas de texto en fotografías de tablillas cuneiformes. Lo desarrolla FactGridCuneiform dentro del proyecto Winter2026-2027-Kaggle-Line-Segmenter, y es el modelo por defecto de ese repositorio. Para cada línea detectada devuelve un polígono, una línea base, un ángulo y una puntuación de confianza, lo que permite pasar de la imagen de la tablilla a una estructura de líneas utilizable para transcripción asistida.
 
-La informacion disponible es minima: el repositorio existe, esta etiquetado con licencia MIT y region US, y no registra descargas ni interacciones en el momento de la consulta. No se especifica pipeline, arquitectura, tamano, contexto ni idiomas. Cualquier dato de rendimiento o de composicion del dataset debe considerarse no disponible.
+El modelo resuelve un paso previo habitual en la digitalización de tablillas: separar las líneas de signos antes de aplicar reconocimiento de signos o transcripción. Su relevancia actual radica en que trabaja sobre fotografías de campo con orientaciones variables y scripts distintos (babilonio antiguo y neo, asirio antiguo y neo), y en que se ejecuta en CPU en unos pocos segundos por imagen, lo que lo hace viable en flujos de trabajo de humanidades digitales sin infraestructura GPU.
 
-Por tanto, esta ficha se limita a documentar lo que puede verificarse y a marcar explicitamente como "no disponible" todo aquello que el autor no ha publicado. Es relevante ahora unicamente como referencia de un posible participante en la competicion citada, no como modelo listo para produccion.
+La arquitectura es una U-Net con encoder ResNet-34 preentrenado en ImageNet, entrada de 1.024 px en el lado largo y ventanas de entrenamiento de 768 px. El modelo ocupa unos 0,1 GB en el repositorio y se distribuye bajo licencia CC BY-NC-SA 4.0, por lo que su uso comercial está prohibido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | U-Net con encoder ResNet-34 (pesos ImageNet) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de 1.024 px en el lado largo, ventanas de entrenamiento de 768 px) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponible (modelo de vision; no procesa texto) |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | PyTorch (`model.pt`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. El nombre sugiere una tarea de segmentacion de lineas (line segmentation), lo que en la practica suele resolverse con modelos de vision por computador, habitualmente redes convolucionales o transformadores de segmentacion semantica aplicados a imagenes de documentos. Sin embargo, no hay confirmacion en la model card ni en los metadatos del repositorio.
+El modelo es una U-Net cuyo encoder es una ResNet-34 inicializada con pesos de ImageNet. La entrada se normaliza a 1.024 px en el lado largo y durante el entrenamiento se usan ventanas de 768 px. La red produce cuatro salidas a un cuarto de la resolución de entrada: kernel de línea, banda de línea, orientación codificada como (sin 2θ, cos 2θ) y altura de línea en dos canales. A partir de estas salidas, el código del repositorio extrae polígonos, líneas base, ángulos y puntuaciones por línea.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el numero de tokens o imagenes procesadas, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. No consta ninguna innovacion tecnica documentada (atencion lineal, decodificacion especulativa, destilacion u otras).
+El entrenamiento utilizó 507 caras de tablilla: 396 de eBL (babilonio antiguo y neo, asirio antiguo y neo), 84 caras de CDLI de asirio antiguo marcadas a mano y 27 caras de Heidelberg con líneas dibujadas a mano; se reservaron 49 caras para validación. Se entrenó durante 40 épocas con AdamW, schedule one-cycle, precisión mixta y semilla 1. El checkpoint publicado es el de mejor combinación de recall y precisión en validación.
 
 ## Capacidades
 
-- No hay capacidades documentadas en la model card.
-- Por el nombre del repositorio, se infiere una posible funcion de segmentacion de lineas en imagenes de documentos cuneiformes, sin confirmacion tecnica.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta capacidad multilingue declarada.
-- No consta modo de razonamiento (thinking mode), vision, audio ni otras capacidades especiales.
-- No se dispone de informacion sobre el formato de entrada o salida esperado.
+- Segmentación de líneas de texto en fotografías de tablillas cuneiformes, devolviendo polígono, línea base, ángulo y puntuación por línea.
+- Detección de orientación de línea mediante codificación (sin 2θ, cos 2θ) y estimación de altura de línea.
+- Procesamiento de fotografías que muestran varias caras de una tablilla mediante la opción `--views auto`.
+- Generación de recortes (`--crops`) y superposiciones visuales (`--overlays`) para inspección.
+- Ejecución en CPU a unos pocos segundos por imagen.
+- No dispone de generación de texto, razonamiento, código, tool calling ni capacidades multilingües: es exclusivamente un modelo de visión.
 
 ## Casos de uso
 
-- Digitalizacion de archivos de tablillas cuneiformes: si el modelo realiza segmentacion de lineas, podria emplearse como paso previo al OCR o a la transcripcion manual asistida de tablillas escaneadas. La idoneidad no puede confirmarse sin documentacion tecnica.
-- Preprocesado en proyectos de humanidades digitales: serviria para aislar renglones de texto en imagenes de documentos historicos antes de aplicar modelos de reconocimiento de caracteres. Requiere validacion empirica previa.
-- Participacion en la competicion Kaggle citada en el nombre: el artefacto podria reutilizarse como punto de partida o referencia en el contexto del certamen Winter2026-2027. No hay evidencia de su rendimiento en dicho certamen.
-- Investigacion en segmentacion de documentos historicos: util como posible baseline reproducible bajo licencia MIT para comparaciones academicas, siempre que se verifique su comportamiento.
-- Integracion en pipelines de vision documental: si el formato de pesos lo permite, podria incorporarse a un pipeline de preprocesado de imagenes. El formato de pesos no esta disponible, por lo que la integracion no puede planificarse.
-- Docencia y experimentacion: por su licencia permisiva, podria usarse en entornos formativos para ilustrar tareas de segmentacion. La ausencia de documentacion limita su valor didactico.
+- Digitalización de fondos museísticos: aplicar el segmentador a fotografías de tablillas para obtener automáticamente la estructura de líneas antes de pasarlas a un sistema de transcripción o catalogación.
+- Transcripción asistida en proyectos de humanidades digitales: usar los polígonos y líneas base como guía para que un transcriptor humano o un modelo de reconocimiento de signos trabaje línea a línea.
+- Control de calidad de anotaciones existentes: comparar las líneas predichas con anotaciones manuales (por ejemplo, las de Heidelberg o CDLI) para detectar líneas omitidas o mal delimitadas.
+- Procesamiento por lotes de colecciones fotográficas: el bajo coste en CPU permite ejecutar el modelo sobre cientos de imágenes en un servidor sin GPU, generando recortes y superposiciones para revisión posterior.
+- Preparación de datasets para reconocimiento de signos: los recortes por línea que genera el modelo sirven como entrada a modelos de clasificación de signos o de OCR cuneiforme.
+- Investigación sobre scripts y cronología: las métricas por script (asirio neo, babilonio neo, asirio antiguo, babilonio antiguo) permiten estudiar en qué períodos la segmentación automática es más fiable y priorizar la revisión manual.
+- Integración en pipelines de publicación: generar superposiciones visuales que acompañen a ediciones digitales de tablillas, indicando al lector dónde se sitúa cada línea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Recall se define como la proporción de líneas anotadas emparejadas con una línea predicha dentro de 0,35 espaciados de línea; la precisión se mide solo en caras con al menos el 90 % de sus signos anotados.
+
+| Conjunto de test | Caras | Recall | Precision | Primera linea a menos de 0,5 espaciados |
+|---|---|---|---|---|
+| eBL, todos los scripts | 761 | 0,94 | 0,91 | 87 % |
+| eBL, neoasirio | 160 | 0,90 | 0,89 | 60 % |
+| eBL, neobabilonio | 183 | 0,94 | 0,91 | 83 % |
+| eBL, asirio antiguo | 91 | 0,93 | 0,90 | 86 % |
+| eBL, babilonio antiguo | 327 | 0,97 | 0,91 | 96 % |
+| Heidelberg, lineas dibujadas a mano | 9 | 0,97 | 1,00 | no disponible |
+
+En fotografías pequeñas, por debajo de 60 px por línea, el recall cae a 0,73.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el modelo sea un modelo de lenguaje ni que sus pesos esten en formatos compatibles con estos motores.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en CPU: el autor indica que se ejecuta en CPU a unos pocos segundos por imagen; no se especifica el número de núcleos ni la memoria RAM necesaria.
+- VRAM estimada para GPU: no disponible; el tamaño del repositorio es de 0,1 GB, por lo que el checkpoint cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no disponible; no se publican requisitos ni pruebas en GPU.
+- Cabe en GPU consumer: sí, por tamaño del checkpoint (0,1 GB), aunque no hay datos de rendimiento en GPU.
+- Opciones de despliegue: script propio del repositorio `line_segmentation.segment.segment_images` (PyTorch); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: unos pocos segundos por imagen en CPU; no se publican cifras de throughput en GPU.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la informacion proporcionada, y la ausencia de especificaciones tecnicas impide establecer una comparacion rigurosa con alternativas de segmentacion de documentos.
+No se han encontrado en la información proporcionada modelos comparables de segmentación de líneas cuneiformes con los que establecer una comparativa cuantitativa. Los datos disponibles se limitan a los resultados del propio modelo frente a anotaciones de eBL y Heidelberg.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion, instrucciones de uso ni datos de entrenamiento; su uso en produccion no esta justificado por la documentacion.
-- Se desconoce el formato de los pesos, lo que impide verificar la compatibilidad con frameworks habituales.
-- No hay evidencia de rendimiento, sesgos ni tasas de error; cualquier uso requiere evaluacion propia.
-- El repositorio registra cero descargas y cero interacciones, lo que sugiere ausencia de validacion por parte de la comunidad.
-- La licencia MIT permite uso comercial y modificacion, pero no exime de verificar la procedencia de los datos de entrenamiento, que no se detallan.
-- El nombre del modelo incluye una referencia temporal futura (Winter2026-2027) y a una competicion; conviene confirmar que el artefacto corresponde a la version esperada antes de reutilizarlo.
-- No se declaran idiomas soportados; si el modelo procesa texto, el soporte linguistico es desconocido.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial. Los datos de entrenamiento incluyen fotografías de eBL (CC BY-NC 4.0), British Museum (CC BY-NC-SA 4.0), CDLI (uso no comercial) y anotaciones de Heidelberg (Dencker et al. 2020), lo que refuerza la restricción no comercial.
+- Caída de rendimiento en fotografías pequeñas: por debajo de 60 px por línea el recall baja a 0,73.
+- Menor fiabilidad en la primera línea en neoasirio: solo el 60 % de las primeras líneas quedan dentro de 0,5 espaciados, frente al 96 % en babilonio antiguo.
+- La precisión solo se evalúa en caras con al menos el 90 % de los signos anotados, por lo que puede estar sobreestimada en caras parcialmente anotadas.
+- El conjunto de Heidelberg con líneas dibujadas a mano tiene solo 9 caras, por lo que sus métricas tienen poca significación estadística.
+- No se publican parámetros totales, requisitos de memoria ni datos de cuantización; cualquier despliegue en producción requiere medir estos aspectos por cuenta propia.
+- Es un modelo de segmentación de líneas, no de reconocimiento de signos: no transcribe ni interpreta el contenido de las tablillas.
+- No se documentan sesgos ni riesgos de alucinación en el sentido de modelos generativos, pero sí la posibilidad de falsos positivos y líneas omitidas, que deben revisarse manualmente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/FactGridCuneiform/Winter2026-2027-Kaggle-Line-Segmenter
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados al modelo.
+- Hugging Face: https://huggingface.co/FactGridCuneiform/Winter2026-2027-Kaggle-Line-Segmenter
+- Repositorio de código: https://github.com/TokenWorks-LLC/Winter2026-2027-Kaggle-Line-Segmenter
+- Dataset eBL (Lewenstein et al. 2026): https://doi.org/10.5334/johd.503
+- Anotaciones de Heidelberg (Dencker et al. 2020): referencia citada en la model card, sin URL disponible

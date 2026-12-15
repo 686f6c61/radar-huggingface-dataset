@@ -1,77 +1,79 @@
 # EmbodiedCity/MAWAM
 
 ## Resumen
-
-MAWAM es un modelo publicado en Hugging Face por la organizacion EmbodiedCity bajo licencia MIT. La model card disponible es practicamente vacia: unicamente declara la licencia, sin descripcion, sin arquitectura declarada, sin especificaciones de parametros ni datos de entrenamiento. El repositorio acumula 0 descargas y 0 likes en el momento de la consulta, lo que indica que se trata de una publicacion reciente o de muy baja difusion.
-
-El nombre del repositorio y la organizacion emisora sugieren un posible vinculo con el ambito de la IA encarnada (embodied AI), es decir, modelos orientados a agentes que perciben y actuan en entornos simulados o roboticos. Sin embargo, esta interpretacion es una inferencia a partir del identificador y no esta respaldada por ningun contenido tecnico en la informacion proporcionada.
-
-No es posible confirmar que tipo de modelo es (lenguaje, vision-lenguaje-accion, difusion o multimodal), ni su tamano, contexto o metodologia de entrenamiento. Cualquier evaluacion tecnica rigurosa requeriria consultar el repositorio completo, los archivos de pesos y, en su caso, la documentacion asociada, que no estan disponibles en la informacion suministrada.
+MAWAM (Multi-Agent World Action Model) es un modelo de accion y mundo para robotica colaborativa desarrollado por EmbodiedCity junto con la Universidad de Ciencia y Tecnologia de China, la Universidad de Nanjing, la Academia de Zhongguancun, la Universidad de Tsinghua y Manifold AI. Extiende los modelos world-action de un solo cuerpo a lo largo de un eje de agentes explicito: varios robots imaginan conjuntamente sus observaciones futuras y despues decodifican acciones especificas de su morfologia bajo pesos compartidos. Se construye sobre LingBot-VA (`robbyant/lingbot-va-base`) y se publica como siete checkpoints BF16 de `Stage2WanTransformer3DModel` con unos 6,24 mil millones de parametros cada uno (~12,49 GB en safetensors). Su relevancia radica en que aborda la coordinacion multi-robot sin ramas de red especificas por robot: el numero de parametros es independiente del tamano del equipo. Se evalua en las siete tareas de simulacion de MA-Bench que requieren necesariamente varios agentes y se transfiere a ejecucion en lazo cerrado en tiempo real sobre un equipo heterogeneo Franka FR3 + AgileX Cobot Magic de doble brazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible |
+| Arquitectura | Diffusion transformer 3D (`Stage2WanTransformer3DModel`, variante `shared_theta_v1`), 30 bloques DiT |
+| Parametros totales | ~6,24 mil millones (1.233 tensores) por checkpoint |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana temporal definida por chunking de latentes de video, no por tokens de texto) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; los pesos se publican en BF16 |
+| Idiomas soportados | No disponible (modelo de robotica, no de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`diffusion_pytorch_model.safetensors`), BF16 |
 
 ## Arquitectura y entrenamiento
+MAWAM emplea un transformer de difusion causal compartido entre todos los robots del equipo. La atencion propia causal conjunta alinea los latentes de video futuro predichos por cada robot antes de decodificar las acciones, de modo que el coste en parametros no crece con el numero de agentes N. Cada bloque combina una atencion cruzada local de rol con una atencion cruzada global de tarea con compuerta, y se anaden codificaciones fisicas Fourier fijas de identificacion, vectores de rol normalizados y mascaras binarias de vista y accion para diferenciar agentes sin ramas de red por robot. El backbone tiene 30 bloques DiT, 24 cabezas de dimension 128 (3072), dimension FFN de 14336 y RoPE 3D.
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card disponible. Se desconoce si se trata de un transformer denso, una mezcla de expertos (MoE), un modelo de espacio de estados, una arquitectura hibrida o un modelo de politica para agentes encarnados.
-
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda pendiente de la documentacion que el autor pueda publicar en el futuro.
+La interfaz de video usa latentes de 48 canales con patch `[1, 2, 2]` a 6,25 Hz RGB (tres ranuras de camara por agente, con mascara de vista para robots de un solo brazo). La interfaz de accion unificada es un espacio de 30 dimensiones con mascara binaria de morfologia: 8 dimensiones activas para Panda/UR5 y 16 para ALOHA de doble brazo, a 25 Hz de control. El modelo se afina desde `robbyant/lingbot-va-base` y se evalua sobre el dataset MA-Bench. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO (no son tecnicas habituales en modelos de robotica).
 
 ## Capacidades
-
-- No se documentan capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes o razonamiento multi-paso.
-- No consta informacion sobre capacidades multilingues.
-- No consta informacion sobre modos especiales (thinking, vision, audio).
+- Prediccion conjunta de observaciones futuras (video latente) para varios robots simultaneamente.
+- Decodificacion de acciones especificas de morfologia bajo pesos compartidos para equipos homogeneos y heterogeneos.
+- Coordinacion multi-agente con distintos regimenes temporales: asincrono, parcialmente sincronizado y sincronizado.
+- Complementariedad espacial, informacional y de capacidad entre agentes (segun las tareas de MA-Bench).
+- Acondicionamiento jerarquico de lenguaje (tarea global) y de identidad/rol (agente local).
+- Control a 25 Hz con chunking de latentes de video.
+- No dispone de generacion de texto, tool calling, razonamiento simbolico ni capacidades multilingues: es un modelo de accion y mundo para robotica.
 
 ## Casos de uso
-
-- Evaluacion exploratoria en entornos de investigacion: dado que la licencia es MIT y el modelo es abierto, puede descargarse y probarse en pipelines experimentales para determinar empiricamente sus capacidades, aunque no se recomienda su uso en produccion sin una validacion previa.
-- Prototipado de agentes encarnados: si el modelo resultara ser una politica para entornos simulados (inferencia a partir del nombre de la organizacion), podria integrarse en bucles de simulacion para experimentar con tareas de navegacion o manipulacion, siempre tras verificar los archivos del repositorio.
-- Base para ajuste fino propio: al ser un modelo abierto con licencia permisiva, un equipo podria partir de el para un fine-tuning especifico, aunque la ausencia de documentacion sobre arquitectura y datos de entrenamiento introduce un riesgo elevado.
-- Analisis comparativo de publicaciones: util para investigadores que rastrean el ecosistema de modelos abiertos y quieran documentar la evolucion de la organizacion EmbodiedCity.
-- Integracion en pipelines de investigacion reproducible: la licencia MIT facilita su inclusion en entornos academicos y en experimentos que requieran redistribucion.
-- Auditoria de modelos de bajo perfil: sirve como caso de estudio sobre publicaciones sin model card y las implicaciones de transparencia en el ecosistema open source.
+- Manipulacion colaborativa de doble brazo en laboratorio: el modelo coordina dos ALOHA que deben colocar cuencos conjuntamente, aprovechando la atencion causal conjunta para alinear sus predicciones antes de actuar.
+- Equipos heterogeneos brazo + plataforma movil: permite que un Panda y un UR5, con morfologias y dimensiones de accion distintas, compartan pesos y se coordinen en tareas como verter y recoger, gracias a la mascara binaria de morfologia.
+- Tareas que exigen informacion distribuida: en "Find common color" dos robots deben intercambiar observaciones para identificar un color comun, algo que un modelo de un solo agente no puede resolver.
+- Sincronizacion de tareas con dependencia temporal: en "Lift tray, keep blocks" y "Lift tray, pour food", el regimen sincrono del modelo asegura que ambos robots actuen en fase.
+- Transferencia a robot real en lazo cerrado: el sistema se ha llevado a ejecucion en tiempo real sobre Franka FR3 + AgileX Cobot Magic, lo que permite usarlo como politica de control en montajes fisicos.
+- Investigacion en world-action models: sirve como linea base reproducible sobre MA-Bench para comparar metodos de imaginacion conjunta multi-agente.
+- Planificacion de politicas con chunking: el chunking de latentes permite reducir la frecuencia de inferencia manteniendo control a 25 Hz, util en entornos con computo limitado.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona evaluacion en las siete tareas multi-agente de MA-Bench y transferencia a robot real, pero no incluye cifras de exito ni comparativas cuantitativas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: cada checkpoint pesa ~12,49 GB en BF16, por lo que se necesita al menos ~13-16 GB de VRAM solo para pesos, mas memoria para latentes de video, activaciones y el estado del equipo multi-agente.
+- GPU recomendadas: A100 40/80 GB, H100, o GPUs de 24 GB como RTX 4090 para un unico checkpoint con margen ajustado.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) o similar; en GPUs de 16 GB requeriria cuantizacion, no documentada en la informacion disponible.
+- Opciones de despliegue: libreria `diffusers` (el repo se etiqueta con `diffusers`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; la model card indica control a 25 Hz y chunking de latentes, pero no publica cifras de latencia por paso.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre MAWAM (tamano, arquitectura, tarea) para identificar modelos comparables de la misma categoria.
+| Modelo | Parametros | Enfoque | Multi-agente | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MAWAM | ~6,24 B por checkpoint | World-action diffusion transformer | Si, nativo | Apache 2.0 | Hugging Face (7 checkpoints) |
+| LingBot-VA (`robbyant/lingbot-va-base`) | No disponible | World-action de un solo cuerpo | No | No disponible | Hugging Face |
+| Modelos world-action de un solo agente | No disponible | Prediccion de video + accion | No | Variable | Variable |
+
+La comparativa cuantitativa con alternativas concretas no esta disponible en la informacion proporcionada; el unico pariente directo identificado es LingBot-VA, del que MAWAM parte como modelo base.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card: no hay descripcion, arquitectura, datos de entrenamiento ni evaluacion, lo que impide valorar sesgos, alucinacion o robustez.
-- Riesgo de uso indebido en produccion: sin benchmarks ni documentacion, desplegar el modelo en un sistema real constituye una decision de alto riesgo.
-- Idiomas y contexto desconocidos: no se puede garantizar cobertura linguistica ni ventana de contexto adecuada para ninguna aplicacion.
-- Sesgos desconocidos: al no documentarse la composicion del dataset, no es posible evaluar sesgos de genero, raza, idioma o dominio.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero la licencia no exime de responsabilidad sobre el comportamiento del modelo.
-- Repositorio sin traccion: 0 descargas y 0 likes indican ausencia de validacion por parte de la comunidad; conviene verificar la integridad de los archivos antes de su uso.
-- Fecha de creacion futura respecto a la consulta: el sello temporal del repositorio (2026-11-23) resulta anomalo y deberia contrastarse con el autor.
+- Es un modelo de robotica, no de lenguaje: no genera texto ni responde a prompts conversacionales.
+- Los checkpoints publicados estan especializados por tarea de MA-Bench (siete tareas), no son un modelo generalista.
+- El rendimiento fuera de las tareas y morfologias de MA-Bench (ALOHA, Panda, UR5) no esta documentado.
+- La interfaz de accion asume un espacio de 30 dimensiones con mascara de morfologia; robots con otra configuracion requeririan adaptacion.
+- Riesgo de alucinacion en el sentido de predicciones de video futuro inconsistentes con la fisica real; no se documentan tasas de fallo.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales de los datos de entrenamiento (MA-Bench).
+- El repo ocupa 87,4 GB por los siete checkpoints; desplegar todos simultaneamente exige almacenamiento y VRAM considerables.
+- No se documentan sesgos ni evaluaciones de robustez fuera de simulacion y del montaje real descrito.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/EmbodiedCity/MAWAM
-- Organizacion en Hugging Face: https://huggingface.co/EmbodiedCity
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/EmbodiedCity/MAWAM
+- Pagina del proyecto: https://embodiedcity.github.io/MAWAM/
+- Paper (arXiv): https://arxiv.org/abs/2611.29501
+- Paper (PDF): https://arxiv.org/pdf/2611.29501
+- Dataset MA-Bench: https://huggingface.co/datasets/EmbodiedCity/MA-Bench
+- Repositorio GitHub: https://github.com/EmbodiedCity/MAWAM
+- Modelo base LingBot-VA: https://huggingface.co/robbyant/lingbot-va-base

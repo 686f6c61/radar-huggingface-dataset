@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "vparkash/gpt2-small-rope-gutenberg.0",
+  "slug": "vparkash-gpt2-small-rope-gutenberg-0",
+  "author": "vparkash",
+  "url": "https://huggingface.co/vparkash/gpt2-small-rope-gutenberg.0",
+  "created_at": "2026-12-15T04:46:28.000Z",
+  "updated_at": "2026-12-15T05:10:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2_rope",
+    "text-generation",
+    "gpt2",
+    "rope",
+    "custom_code",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 174806016,
+  "parameters_human": "174.8M",
+  "storage_bytes": 661493840,
+  "storage_human": "661 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

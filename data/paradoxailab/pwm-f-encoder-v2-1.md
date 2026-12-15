@@ -2,86 +2,95 @@
 
 ## Resumen
 
-PWM-F encoder v2.1 es un codificador de series temporales espaciotemporales de aproximadamente 10,5 millones de parametros, desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de la familia PWM-W del Paradox World Model. El modelo esta especializado en la codificacion de datos meteorologicos y de precipitacion, preentrenado sobre estaciones indias a partir de datos del NOAA Integrated Surface Database (ISD). Se publica como el modelo numero 36 de la serie Paradox World Model y el 33 de los 56 liberados hasta la fecha.
+PWM-F encoder v2.1 es un codificador (encoder) de 10,5 millones de parámetros desarrollado por ParadoxAI Lab dentro de su familia PWM-W de modelos del mundo (*Paradox World Model*), concretamente la entrada número 36 de una serie de 56 modelos publicados. Su tarea es la previsión espacio-temporal de precipitaciones sobre la totalidad de la India, entrenado con datos de estaciones meteorológicas indias procedentes del conjunto NOAA ISD (Integrated Surface Database).
 
-El modelo se distribuye como un unico checkpoint de PyTorch (`36_pwm-f_encoder_v2.1_10m.pt`, 42,2 MB) que contiene el state dict de pesos, la configuracion de entrenamiento (`ck['cfg']`), metadatos y los resultados de la ejecucion de entrenamiento. No se trata de un modelo generativo de lenguaje, sino de un encoder de pronostico de series temporales, por lo que sus capacidades se limitan a la representacion y prediccion de variables meteorologicas sobre la geografia india.
+Se trata de la segunda ejecución de pre-entrenamiento de esta variante (v2.1), publicada el 17 de noviembre de 2026 tras un entrenamiento realizado el 10 de noviembre de 2026 en un entorno Kaggle denominado `pwm-v21`. El modelo se distribuye como un único checkpoint de PyTorch de 42,2 MB que contiene los pesos, la configuración de entrenamiento (`cfg`), los metadatos (`meta`) y los registros de resultados (`results`), lo que lo convierte en un artefacto autocontenido y reproducible.
 
-Esta version corresponde a la segunda ejecucion de preentrenamiento (entrenada el 2026-11-10 en un entorno Kaggle denominado pwm-v21 y publicada el 2026-11-17). La model card no incluye resultados numericos de rendimiento en la propia pagina, sino que remite a las ramas `india-v2.0` y `delhi-v1.1` del repositorio de GitHub para consultar las reglas, predicciones y resultados completos.
+Su relevancia radica en que propone un enfoque de modelado del mundo aplicado a series temporales climáticas con un presupuesto de parámetros muy reducido (10M), lo que permite experimentación rápida y despliegue en hardware modesto. No obstante, la documentación pública es mínima y los resultados de evaluación se remiten a ramas externas del repositorio de GitHub, por lo que la ficha refleja únicamente lo verificable en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (encoder de series temporales espaciotemporales; codigo en repositorio GitHub) |
+| Arquitectura | Encoder para series temporales espacio-temporales (familia PWM-W); detalles de capas no disponibles |
 | Parametros totales | 10.538.577 |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch en punto flotante; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | no disponible (modelo no linguistico; datos geoespaciales de India) |
+| Tipos de cuantizacion | no disponible (checkpoint PyTorch en precisión de entrenamiento; no se publican variantes GGUF ni cuantizadas) |
+| Idiomas soportados | no disponible (modelo numérico de series temporales, no lingüístico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch `.pt` (checkpoint con `state dict` en `ck['weights']`) |
+| Formato de pesos | PyTorch checkpoint (`.pt`, 42.204.635 bytes, SHA-256 `06ddbb029b15936ca296bdf23b6f60d96f9e2b1ab7a245bec82de0b04f14f1b6`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe en detalle la arquitectura interna del encoder. Se trata de un modelo de pronostico de series temporales espaciotemporales (`pipeline_tag: time-series-forecasting`) orientado a datos de precipitacion y meteorologia, con codigo de arquitectura alojado en el repositorio `paradoxailab/paradox-world-model` de GitHub y configuracion de entrenamiento embebida en el propio checkpoint (`ck['cfg']`). El tamano de 10.538.577 parametros y el checkpoint de 42,2 MB son coherentes con un modelo compacto en precision de 32 bits.
+La información disponible indica que se trata de un encoder de la familia PWM-W orientado a previsión espacio-temporal de lluvia, con 10.538.577 parámetros. El código de arquitectura no se incluye en el repositorio de Hugging Face, sino que se referencia al repositorio de GitHub `paradoxailab/paradox-world-model`; la configuración exacta con la que se entrenó el modelo está almacenada dentro del propio checkpoint bajo la clave `cfg`. No se detalla el tipo de bloque (transformer, SSM, convolucional o híbrido), el número de capas, la dimensión de los embeddings ni el mecanismo de atención empleado.
 
-Los datos de entrenamiento proceden del NOAA Integrated Surface Database (ISD), restringido a estaciones indias. La model card indica que los datos de entrenamiento no se incluyen en el repositorio y que sus fuentes y terminos se documentan en `DATA_SOURCES.md`. No se especifica el numero de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares (no aplicables en un modelo de pronostico). Esta version v2.1 es la segunda ejecucion de preentrenamiento de la familia, entrenada el 2026-11-10 en un entorno Kaggle (pwm-v21).
+El entrenamiento se realizó el 10 de noviembre de 2026 en un entorno Kaggle (`pwm-v21`) y constituye la segunda ejecución de pre-entrenamiento de esta variante. Los datos proceden de estaciones meteorológicas indias del conjunto NOAA ISD; los datos de entrenamiento no se distribuyen con el modelo, y sus fuentes y términos se documentan en `DATA_SOURCES.md` del repositorio. No se especifica el número de tokens, el volumen de observaciones, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO (poco habituales en modelos de series temporales). Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Codificacion de series temporales meteorologicas espaciotemporales sobre estaciones de India.
-- Pronostico de precipitacion y variables meteorologicas asociadas (tags `rainfall`, `weather-forecasting`).
-- Modelado espaciotemporal con dependencia geografica (tag `spatiotemporal`).
-- Uso como componente encoder dentro de la familia PWM-W del Paradox World Model.
-- Carga programatica via `huggingface_hub` y `torch.load`, con acceso a metadatos, configuracion y resultados de la ejecucion.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni capacidades de agente: es un modelo de pronostico de series temporales.
-- Capacidades multilingues: no aplica (modelo no linguistico).
+- Previsión espacio-temporal de precipitaciones (rainfall forecasting) sobre estaciones de la India.
+- Codificación de series temporales meteorológicas en representaciones latentes (es un encoder, no un modelo generativo de texto).
+- Procesamiento de datos de estaciones del conjunto NOAA ISD.
+- No dispone de generación de texto, razonamiento lingüístico, código ni matemáticas simbólicas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso en el sentido de los LLM.
+- No tiene capacidades multilingües (no es un modelo de lenguaje).
+- No se documentan capacidades de visión, audio ni modo de razonamiento (*thinking*).
 
 ## Casos de uso
 
-- Pronostico de precipitacion a partir de observaciones de estaciones indias: el encoder transforma series historicas del NOAA ISD en representaciones utiles para predecir lluvia en horizontes cortos, aprovechando su preentrenamiento sobre la red de estaciones de India.
-- Downscaling y reconstruccion de series meteorologicas: dado que el modelo es un encoder espaciotemporal, puede emplearse para generar representaciones densas a partir de observaciones dispersas de estaciones.
-- Integracion en pipelines de investigacion climatica: al ser un checkpoint PyTorch ligero (42,2 MB) con licencia Apache-2.0, se puede incorporar en cuadernos de investigacion y flujos de experimentacion sin coste de licencia.
-- Baseline reproducible para comparacion de modelos: la publicacion incluye metadatos, configuracion y resultados de la ejecucion, lo que permite reproducir y comparar contra otras variantes de la serie PWM.
-- Experimentacion en entornos con recursos limitados: sus 10,5 M de parametros permiten entrenamiento e inferencia en CPU o en GPU de consumo, adecuado para prototipado academico.
-- Componente de un sistema mayor de modelado del mundo: el encoder puede alimentar etapas posteriores de la familia PWM-W (por ejemplo, el modelo siguiente de la serie, Atlas-Delhi v1.0) en arquitecturas compuestas de prediccion.
+- Predicción de lluvia a corto plazo en estaciones indias: el encoder puede alimentarse con series históricas de variables meteorológicas de estaciones NOAA ISD para producir representaciones o predicciones de precipitación, aprovechando su entrenamiento específico sobre el territorio indio.
+- Investigación en modelos del mundo para clima: al ser un artefacto pequeño (10M parámetros) y autocontenido, sirve como banco de pruebas para experimentar con arquitecturas espacio-temporales y comparar con las demás variantes de la serie PWM.
+- Reproducción de experimentos: el checkpoint incluye `meta`, `cfg` y `results`, lo que permite reproducir exactamente la configuración de entrenamiento y auditar los resultados registrados sin necesidad de reconstruir el pipeline desde cero.
+- Integración en pipelines de análisis meteorológico regional: puede actuar como módulo de extracción de características dentro de un sistema mayor que combine varios encoders de la familia PWM-W para distintas regiones o variables.
+- Evaluación comparativa de modelos de previsión: al estar indexado en una serie numerada (modelo 33 de 56), permite comparar sistemáticamente el efecto de cambios de versión (v2.0 frente a v2.1) sobre el mismo conjunto de datos.
+- Docencia y prototipado en series temporales: su reducido tamaño y su licencia Apache-2.0 facilitan su uso en entornos académicos y en experimentos con hardware limitado.
+- Despliegue en entornos con restricciones de recursos: con 42 MB de checkpoint, puede cargarse en CPU para inferencia offline o en notebooks, lo que lo hace adecuado para pruebas rápidas en Kaggle o Google Colab.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las ramas `india-v2.0` y `delhi-v1.1` del repositorio de GitHub para consultar los resultados registrados, pero no incluye cifras en la propia pagina.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que los resultados deben consultarse en la rama `india-v2.0` del repositorio de GitHub, pero no se incluyen cifras en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 para el checkpoint de 10,5 M de parametros (42,2 MB en disco); no se documentan requisitos oficiales.
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se especifican modelos concretos (A100, H100, RTX 4090) en la documentacion.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer e incluso en CPU, dado el tamano reducido del modelo.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load`) y `huggingface_hub`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un encoder de series temporales).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 10,5M de parámetros en precisión de entrenamiento (probablemente FP32), el checkpoint ocupa 42,2 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer y en CPU.
+- GPU recomendadas: cualquier GPU con al menos unos pocos cientos de MB de memoria libre; no se requieren A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: sí, en cualquier modelo consumer moderno (por ejemplo, RTX 3060, RTX 4060, RTX 4090) e incluso en iGPU.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load`) y `huggingface_hub.hf_hub_download`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un encoder de series temporales).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (encoders de pronostico meteorologico espaciotemporal de ~10 M de parametros) ni datos de rendimiento que permitan una comparacion fundamentada.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PWM-F encoder v2.1 (este modelo) | 10.538.577 | no disponible | Previsión espacio-temporal de lluvia (India) | Apache-2.0 | Hugging Face + GitHub |
+| PWM-F encoder v2.0 (#35 de la serie) | no disponible | no disponible | Previsión espacio-temporal de lluvia (India) | Apache-2.0 (según serie) | Hugging Face |
+| Atlas-Delhi v1.0 (#37 de la serie) | no disponible | no disponible | Modelo del mundo (Delhi) | no disponible | Hugging Face |
+
+No se dispone de información suficiente para comparar con alternativas externas a la serie PWM (por ejemplo, modelos meteorológicos como GraphCast, Pangu-Weather o FourCastNet), ya que no se aportan datos de rendimiento ni especificaciones de esos modelos en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Cobertura geografica restringida: el modelo esta preentrenado exclusivamente sobre estaciones indias (NOAA ISD), por lo que su generalizacion fuera de India no esta documentada.
-- Resultados no publicados en la model card: el rendimiento real debe consultarse en las ramas del repositorio de GitHub; no hay cifras verificables en la pagina de Hugging Face.
-- Documentacion incompleta: no se detallan arquitectura interna, contexto, composicion del dataset ni numero de tokens de entrenamiento.
-- Sin datos de entrenamiento incluidos: la reproducibilidad completa depende de `DATA_SOURCES.md` y de las fuentes externas del NOAA ISD.
-- Modelo no linguistico: no debe evaluarse con criterios de LLM (no hay sesgos de lenguaje, alucinacion textual ni capacidades de agente aplicables).
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion; conviene revisar los terminos de las fuentes de datos (NOAA ISD) para usos derivados.
-- Advertencia de uso en produccion: al ser un modelo de investigacion con cero descargas y sin validacion externa documentada, no se recomienda su uso en produccion sin una evaluacion propia sobre el dominio objetivo.
+- Documentación muy escasa: la model card no incluye resultados numéricos, detalles de arquitectura ni métricas de evaluación; los resultados se remiten a ramas externas de GitHub.
+- Sesgo geográfico: el modelo está entrenado exclusivamente con estaciones indias del conjunto NOAA ISD, por lo que su validez fuera de la India no está garantizada.
+- Sesgo de muestreo: la cobertura y calidad de las estaciones NOAA ISD en la India puede ser desigual, lo que puede introducir sesgos regionales.
+- Riesgo de alucinación en el sentido de predicciones no calibradas: al no publicarse métricas de error (RMSE, MAE, etc.), no es posible evaluar la fiabilidad de sus predicciones.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; los datos de entrenamiento no se distribuyen y sus términos pueden imponer condiciones adicionales.
+- Caveat para producción: el modelo es un encoder de 10M de parámetros sin documentación de latencia, throughput ni estabilidad numérica; no se recomienda su uso en producción sin una validación propia sobre datos locales.
+- El repositorio de Hugging Face figura con 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una validación comunitaria nula.
+- No se documenta el mecanismo de tokenización ni el formato exacto de entrada/salida esperado por el encoder, lo que dificulta su integración sin consultar el código de GitHub.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/paradoxailab/pwm-f-encoder-v2.1
 - Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
-- Registro de la version (rama india-v2.0): https://github.com/paradoxailab/paradox-world-model/blob/india-v2.0/README.md
+- Rama india-v2.0 (resultados y reglas): https://github.com/paradoxailab/paradox-world-model/blob/india-v2.0/README.md
 - Rama delhi-v1.1: https://github.com/paradoxailab/paradox-world-model/blob/delhi-v1.1/README.md
-- Indice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
+- Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
-- Citacion: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Modelo anterior (#35 PWM-F encoder India v2.0): https://huggingface.co/paradoxailab/pwm-f-encoder-v2.0
-- Modelo siguiente (#37 Atlas-Delhi v1.0): https://huggingface.co/paradoxailab/atlas-delhi-v1.0
-- Todos los modelos de la serie: https://huggingface.co/paradoxailab/paradox-world-model-series
+- Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
+- Modelo anterior (#35): https://huggingface.co/PARADOXAIlabs/pwm-f-encoder-v2.0
+- Modelo siguiente (#37): https://huggingface.co/PARADOXAIlabs/atlas-delhi-v1.0
+- Serie completa: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
 - Sitio del autor: https://paradoxailab.com

@@ -2,120 +2,95 @@
 
 ## Resumen
 
-`rnnet/notebooks` no es un modelo de IA, sino un repositorio de cuadernos Jupyter (notebooks) publicado en Hugging Face bajo licencia Apache 2.0. Concretamente, contiene el material práctico del curso de agentes de Hugging Face (Hugging Face Agents Course), con una colección de cuadernos organizados por unidades que van desde una librería de agente mínima hasta la construcción de agentes con smolagents, LlamaIndex y LangGraph, pasando por ajuste fino supervisado (SFT) de Gemma y evaluación y monitorización de agentes.
+El repositorio `rnnet/notebooks` no contiene un modelo de lenguaje, sino un conjunto de cuadernos Jupyter (notebooks) que forman parte del Hugging Face Agents Course, el curso oficial de Hugging Face sobre construccion de agentes basados en modelos de lenguaje. El propietario del repositorio es el usuario `rnnet`, que actua como espejo o copia del repositorio original `agents-course/notebooks` mantenido por Hugging Face.
 
-Su relevancia es formativa, no de inferencia: no expone pesos, tokenizador ni pipeline de Hugging Face (`pipeline: no disponible`), y no tiene descargas ni likes en el momento de la consulta (0 descargas, 0 likes). El repositorio se creó el 21 de octubre de 2026 y se actualizó el mismo día, lo que sugiere un uso interno o de espejo del material del curso más que una publicación orientada a la comunidad.
+El contenido cubre las unidades 1 y 2 del curso (agentes con smolagents, LlamaIndex y LangGraph) y dos unidades bonus (ajuste fino supervisado de Gemma con funcion de llamada a herramientas y monitorizacion/evaluacion de agentes). No incluye pesos, tokenizador ni configuracion de inferencia; es material didactico y de referencia para desarrolladores que quieren aprender a implementar agentes.
 
-Por tanto, esta ficha documenta el repositorio como artefacto técnico-educativo: se detalla qué contiene, qué frameworks cubre y para qué sirve, indicando explícitamente "no disponible" o "no aplica" en todos los campos propios de un modelo (arquitectura, parámetros, contexto, cuantizaciones, benchmarks).
+Su relevancia radica en que sirve como punto de entrada practico al ecosistema de agentes de Hugging Face (smolagents, LlamaIndex, LangGraph) y muestra patrones concretos de tool calling, agentes de codigo, agentes multimodales y flujos multi-agente. La licencia es Apache 2.0, lo que permite reutilizar y adaptar el codigo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplica (no es un modelo; es un repositorio de notebooks Jupyter) |
-| Parametros totales | no aplica |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (depende del modelo que se invoque en cada notebook) |
-| Tipos de cuantizacion | no aplica (no se distribuyen pesos) |
-| Idiomas soportados | no disponible (el material y los comentarios están en inglés) |
+| Arquitectura | No aplica (repositorio de notebooks, no un modelo) |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no aplica; el contenido son ficheros `.ipynb` y un script `.py` |
-| ID en Hugging Face | rnnet/notebooks |
-| Autor | rnnet |
-| Pipeline declarado | no disponible |
-| Etiquetas | license:apache-2.0, region:us |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-10-21T22:28:23Z |
-| Última actualización | 2026-10-21T22:52:25Z |
-| Frameworks cubiertos | smolagents, LlamaIndex, LangGraph |
-| Número de cuadernos indexados | 16 (15 `.ipynb` + 1 `.py`) |
+| Formato de pesos | No aplica (cuadernos `.ipynb` y un script `.py`) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red ni proceso de entrenamiento asociado a este repositorio: es un conjunto de cuadernos didácticos. El "entrenamiento" aparece únicamente como tema tratado en la unidad bonus 1 (`bonus-unit1.ipynb`), dedicada a ajuste fino supervisado (SFT) de Gemma y a *thinking function calling*; los hiperparámetros, el volumen de tokens y la composición del dataset de ese ajuste no se detallan en la información disponible.
+No aplica: el repositorio no contiene un modelo entrenado. Se trata de un conjunto de 16 cuadernos Jupyter y un script Python organizados por unidades del Hugging Face Agents Course. Los cuadernos cubren, entre otros temas, una libreria de agente "dummy" (Unit 1), agentes de codigo, multi-agente, recuperacion, tool calling, vision y navegador web con smolagents (Unit 2.1), agentes, componentes, herramientas y workflows con LlamaIndex (Unit 2.2), y agentes y clasificacion de correo con LangGraph (Unit 2.3). Las unidades bonus incluyen ajuste fino supervisado (SFT) de Gemma con funcion de llamada a herramientas y monitorizacion y evaluacion de agentes.
 
-La estructura del material sigue una progresión pedagógica en tres bloques. El bloque smolagents (unidad 2.1) cubre agentes de código, agentes multi-agente, agentes de recuperación (RAG), agentes con tool calling, definición de herramientas, agentes de visión y un navegador web controlado por visión. El bloque LlamaIndex (unidad 2.2) cubre agentes, componentes, herramientas y flujos de trabajo (workflows). El bloque LangGraph (unidad 2.3) incluye un agente y un ejemplo aplicado de clasificación de correo. Se añaden una unidad 1 con una librería de agente mínima (*dummy agent library*) y una unidad bonus 2 sobre monitorización y evaluación de agentes. No se documentan innovaciones técnicas propias: el repositorio ejemplifica patrones de terceros.
+No se dispone de informacion sobre datos de entrenamiento, proceso de RLHF/DPO ni innovaciones tecnicas propias, porque el repositorio no entrena ningun modelo. Las tecnicas que se muestran (tool calling, agentes de codigo, flujos multi-agente) son patrones de uso sobre modelos externos, no caracteristicas de un modelo concreto.
 
 ## Capacidades
 
-- Material didáctico ejecutable sobre construcción de agentes, no un modelo con capacidades de inferencia propias.
-- Implementación de una librería de agente desde cero (unidad 1), útil para entender el bucle percepción-acción-observación sin abstracciones.
-- Agentes de código (*code agents*) donde el modelo emite código Python ejecutable en lugar de llamadas JSON.
-- Agentes con *tool calling* / *function calling* y definición de herramientas personalizadas.
-- Orquestación multi-agente con reparto de roles y coordinación entre agentes.
-- Agentes de recuperación (RAG) para responder sobre documentación externa.
-- Agentes de visión y navegación web basada en capturas de pantalla.
-- Flujos de trabajo con LlamaIndex (componentes, herramientas, workflows) y con LangGraph (grafos de estado, ejemplo de clasificación de correo).
-- Ajuste fino supervisado de Gemma y uso de *thinking function calling*.
-- Monitorización y evaluación de agentes en producción (unidad bonus 2).
+- Cuadernos ejecutables en Jupyter para aprender a construir agentes con smolagents, LlamaIndex y LangGraph.
+- Ejemplos de agentes de codigo, agentes de recuperacion (RAG) y agentes con tool calling.
+- Ejemplos de agentes multimodales (vision) y de navegador web con vision.
+- Ejemplos de flujos multi-agente y de clasificacion de correo con LangGraph.
+- Unidad bonus sobre ajuste fino supervisado de Gemma con funcion de llamada a herramientas.
+- Unidad bonus sobre monitorizacion y evaluacion de agentes.
+- No es un modelo: no genera texto, codigo ni realiza inferencia por si mismo.
 
 ## Casos de uso
 
-- Formación interna de equipos de desarrollo: usar los cuadernos como temario práctico para que un equipo aprenda a construir agentes con smolagents, LlamaIndex y LangGraph partiendo de cero, con ejemplos ejecutables en lugar de teoría.
-- Prototipado rápido de un agente con herramientas: partir de `unit2/smolagents/tool_calling_agents.ipynb` y sustituir las herramientas de ejemplo por las propias (APIs internas, bases de datos) para validar el patrón antes de escribir código de producción.
-- Diseño de sistemas multi-agente: emplear `multiagent_notebook.ipynb` como plantilla para separar responsabilidades (planificador, ejecutor, verificador) y evaluar si la coordinación aporta valor frente a un único agente.
-- Asistentes sobre documentación corporativa: usar `retrieval_agents.ipynb` como base para un agente RAG que consulte manuales internos, con la ventaja de que el cuaderno ya muestra cómo se conecta la recuperación con el bucle del agente.
-- Automatización de tareas web: el par `vision_agents.ipynb` + `vision_web_browser.py` sirve como punto de partida para agentes que interpretan la interfaz visual de un sitio y ejecutan acciones, útil en tareas de extracción o comprobación de flujos.
-- Clasificación y enrutado de correo: `langgraph/mail_sorting.ipynb` es un ejemplo directamente reutilizable para construir un clasificador de correo entrante basado en grafo de estados, con nodos de decisión explícitos.
-- Ajuste fino de un modelo pequeño para *function calling*: `bonus-unit1.ipynb` documenta el flujo de SFT sobre Gemma, aplicable cuando se quiere que un modelo propio emita llamadas a herramientas con fiabilidad en lugar de depender de un modelo comercial.
-- Evaluación y observabilidad de agentes: `bonus-unit2` proporciona el patrón para instrumentar un agente, registrar trazas y medir su comportamiento antes de desplegarlo.
+- Formacion de desarrolladores en agentes: los cuadernos permiten seguir el curso oficial de Hugging Face paso a paso, ejecutando cada ejemplo en local o en Colab para entender como se construye un agente desde cero.
+- Prototipado rapido de agentes con smolagents: la unit 2.1 ofrece plantillas de agentes de codigo, multi-agente, recuperacion y tool calling que se pueden adaptar a un caso propio copiando el cuaderno.
+- Implementacion de pipelines RAG: el cuaderno de retrieval agents y los de LlamaIndex (components, tools, workflows) sirven como base para montar un sistema de recuperacion aumentada sobre documentos propios.
+- Orquestacion de flujos con LangGraph: los cuadernos de LangGraph (agent y mail sorting) muestran como modelar un grafo de estados para tareas como clasificacion y enrutado de correo.
+- Agentes multimodales: los cuadernos de vision agents y vision web browser permiten experimentar con agentes que interpretan imagenes y navegan por la web.
+- Evaluacion y monitorizacion de agentes en produccion: la unidad bonus 2 proporciona patrones para medir el comportamiento de un agente antes de desplegarlo.
+- Ajuste fino de modelos pequenos: la unidad bonus 1 muestra como hacer SFT de Gemma para que emita llamadas a herramientas, util como referencia para adaptar otros modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de rendimiento de ningún modelo, y al no distribuir pesos ni definir un pipeline no procede comparar MMLU, HumanEval, GSM8K ni métricas equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable, por lo que no hay metricas de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- El repositorio en sí no requiere GPU: son ficheros de texto (`.ipynb` y `.py`) que se descargan y se abren con Jupyter.
-- Los requisitos reales dependen del modelo que invoque cada cuaderno. Los cuadernos de agentes con APIs remotas (smolagents, LlamaIndex, LangGraph) pueden ejecutarse solo con CPU, ya que la inferencia ocurre en el proveedor.
-- El cuaderno de SFT de Gemma sí requiere acelerador: no se especifican en la información disponible ni la VRAM necesaria, ni la GPU recomendada, ni el tamaño exacto de Gemma empleado.
-- Opciones de despliegue del material: JupyterLab o Jupyter Notebook local, Google Colab, Kaggle Notebooks o cualquier entorno con kernel de Python; también puede clonarse desde el repositorio `agents-course/notebooks` en GitHub.
-- Latencia y throughput: no aplica al repositorio; dependen enteramente del backend de inferencia elegido en cada cuaderno.
+- No aplica para el repositorio en si: los cuadernos se ejecutan en un entorno Jupyter local o en la nube y no requieren GPU para abrirse.
+- La ejecucion de los ejemplos que invocan modelos externos (por ejemplo, Gemma en la unidad bonus 1) depende del modelo que se cargue en cada cuaderno; no se especifica en la informacion disponible.
+- Para los cuadernos de smolagents, LlamaIndex y LangGraph que llaman a APIs de modelos, basta con CPU y conexion a internet, salvo que se sustituyan por modelos locales.
+- Opciones de despliegue: Jupyter Notebook, JupyterLab, Google Colab o entornos equivalentes. No se documentan opciones de servido tipo vLLM, llama.cpp u Ollama porque el repositorio no contiene pesos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No procede: el artefacto no es un modelo, por lo que no existe comparación por parámetros, contexto o rendimiento. Se indica "no disponible" para alternativas comparables en la misma categoría.
-
-| Criterio | rnnet/notebooks | Modelo de agentes típico | Modelo de propósito general típico |
-|---|---|---|---|
-| Naturaleza | Repositorio de notebooks | Pesos + tokenizador | Pesos + tokenizador |
-| Parámetros | no aplica | no disponible | no disponible |
-| Contexto | no aplica | no disponible | no disponible |
-| Licencia | Apache 2.0 | no disponible | no disponible |
-| Ejecutable con `transformers` | no | sí | sí |
-| Descargas en Hugging Face | 0 | no disponible | no disponible |
+No disponible. El repositorio no es un modelo, por lo que no procede compararlo con modelos de lenguaje. Como referencia de material didactico equivalente podria compararse con el repositorio original `agents-course/notebooks` de Hugging Face, del que este parece ser una copia, pero no se dispone de datos suficientes para una comparativa tecnica.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no se puede cargar con `transformers`, `vLLM`, `llama.cpp` ni `Ollama`; cualquier intento de tratarlo como tal fallará.
-- No incluye pesos, tokenizador, configuración ni model card con especificaciones de inferencia; los campos técnicos de esta ficha figuran como "no aplica" o "no disponible".
-- El material está en inglés; no se declaran idiomas soportados y no hay localización al castellano.
-- Depende de versiones concretas de smolagents, LlamaIndex y LangGraph; estos frameworks cambian con frecuencia y los cuadernos pueden quedar obsoletos aunque el repositorio no se actualice (la última actualización registrada es del mismo día de su creación).
-- Los cuadernos que llaman a APIs externas requieren claves de API y generan coste por uso; no se documenta en la información disponible qué proveedores ni qué modelos concretos se emplean.
-- Cero descargas y cero likes: no hay evidencia de revisión por parte de la comunidad ni de mantenimiento continuado.
-- El ejemplo de SFT de Gemma puede requerir hardware especializado cuyo coste no se detalla; no debe asumirse que se ejecuta en portátil.
-- La búsqueda web realizada no devolvió resultados relacionados con este repositorio; los enlaces encontrados eran de contenido no técnico y ajeno al modelo, por lo que se han descartado y no se incluyen.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución y conservación del aviso de licencia; no hay cláusulas de uso aceptable adicionales en la información disponible.
+- No es un modelo: no debe usarse como sustituto de un LLM en ninguna tarea de inferencia.
+- El repositorio pertenece al usuario `rnnet`, no a Hugging Face; conviene verificar que el contenido coincide con el repositorio oficial `agents-course/notebooks` antes de confiar en el.
+- El numero de descargas y likes es 0, lo que sugiere que es una copia poco difundida y sin mantenimiento comunitario.
+- Los cuadernos pueden depender de versiones concretas de librerias (smolagents, LlamaIndex, LangGraph, transformers) que cambien con el tiempo; no se especifican versiones fijadas en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial y modificacion, pero no se ofrece garantia alguna sobre el contenido.
+- No se dispone de informacion sobre idiomas, sesgos ni riesgos de alucinacion porque no hay modelo.
+- Algunos cuadernos llaman a APIs externas o cargan modelos de terceros; el cumplimiento de sus licencias y terminos es responsabilidad del usuario.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/rnnet/notebooks
-- Curso de agentes de Hugging Face (material de referencia de los cuadernos): https://huggingface.co/learn/agents-course/unit0/introduction
-- Repositorio GitHub del curso: https://github.com/huggingface/agents-course
-- Cuadernos en GitHub (origen de los enlaces de la model card): https://huggingface.co/agents-course/notebooks
-- Unidad 1, Dummy Agent Library: https://huggingface.co/agents-course/notebooks/blob/main/unit1/dummy_agent_library.ipynb
-- Unidad 2.1, Code Agents: https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/code_agents.ipynb
-- Unidad 2.1, Multi-agent Notebook: https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/multiagent_notebook.ipynb
-- Unidad 2.1, Retrieval Agents: https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/retrieval_agents.ipynb
-- Unidad 2.1, Tool Calling Agents: https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/tool_calling_agents.ipynb
-- Unidad 2.1, Tools: https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/tools.ipynb
-- Unidad 2.1, Vision Agents: https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/vision_agents.ipynb
-- Unidad 2.1, Vision Web Browser: https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/vision_web_browser.py
-- Unidad 2.2, LlamaIndex Agents: https://huggingface.co/agents-course/notebooks/blob/main/unit2/llama-index/agents.ipynb
-- Unidad 2.2, LlamaIndex Components: https://huggingface.co/agents-course/notebooks/blob/main/unit2/llama-index/components.ipynb
-- Unidad 2.2, LlamaIndex Tools: https://huggingface.co/agents-course/notebooks/blob/main/unit2/llama-index/tools.ipynb
-- Unidad 2.2, LlamaIndex Workflows: https://huggingface.co/agents-course/notebooks/blob/main/unit2/llama-index/workflows.ipynb
-- Unidad 2.3, LangGraph Agent: https://huggingface.co/agents-course/notebooks/blob/main/unit2/langgraph/agent.ipynb
-- Unidad 2.3, LangGraph Mail Sorting: https://huggingface.co/agents-course/notebooks/blob/main/unit2/langgraph/mail_sorting.ipynb
-- Bonus Unit 1, Gemma SFT & Thinking Function Call: https://huggingface.co/agents-course/notebooks/blob/main/bonus-unit1/bonus-unit1.ipynb
-- Bonus Unit 2, Monitoring & Evaluating Agents: https://huggingface.co/agents-course/notebooks/blob/main/bonus-unit2/monitoring-and-evaluating-agents.ipynb
+- Curso oficial Hugging Face Agents Course: https://huggingface.co/learn/agents-course/unit0/introduction
+- Repositorio original de cuadernos del curso: https://huggingface.co/agents-course/notebooks
+- Cuaderno Unit 1 (Dummy Agent Library): https://huggingface.co/agents-course/notebooks/blob/main/unit1/dummy_agent_library.ipynb
+- Cuaderno Unit 2.1 smolagents (Code Agents): https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/code_agents.ipynb
+- Cuaderno Unit 2.1 smolagents (Multi-agent): https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/multiagent_notebook.ipynb
+- Cuaderno Unit 2.1 smolagents (Retrieval Agents): https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/retrieval_agents.ipynb
+- Cuaderno Unit 2.1 smolagents (Tool Calling Agents): https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/tool_calling_agents.ipynb
+- Cuaderno Unit 2.1 smolagents (Tools): https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/tools.ipynb
+- Cuaderno Unit 2.1 smolagents (Vision Agents): https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/vision_agents.ipynb
+- Script Unit 2.1 smolagents (Vision Web Browser): https://huggingface.co/agents-course/notebooks/blob/main/unit2/smolagents/vision_web_browser.py
+- Cuaderno Unit 2.2 LlamaIndex (Agents): https://huggingface.co/agents-course/notebooks/blob/main/unit2/llama-index/agents.ipynb
+- Cuaderno Unit 2.2 LlamaIndex (Components): https://huggingface.co/agents-course/notebooks/blob/main/unit2/llama-index/components.ipynb
+- Cuaderno Unit 2.2 LlamaIndex (Tools): https://huggingface.co/agents-course/notebooks/blob/main/unit2/llama-index/tools.ipynb
+- Cuaderno Unit 2.2 LlamaIndex (Workflows): https://huggingface.co/agents-course/notebooks/blob/main/unit2/llama-index/workflows.ipynb
+- Cuaderno Unit 2.3 LangGraph (Agent): https://huggingface.co/agents-course/notebooks/blob/main/unit2/langgraph/agent.ipynb
+- Cuaderno Unit 2.3 LangGraph (Mail Sorting): https://huggingface.co/agents-course/notebooks/blob/main/unit2/langgraph/mail_sorting.ipynb
+- Cuaderno Bonus Unit 1 (Gemma SFT & Thinking Function Call): https://huggingface.co/agents-course/notebooks/blob/main/bonus-unit1/bonus-unit1.ipynb
+- Cuaderno Bonus Unit 2 (Monitoring & Evaluating Agents): https://huggingface.co/agents-course/notebooks/blob/main/bonus-unit2/monitoring-and-evaluating-agents.ipynb

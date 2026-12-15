@@ -2,61 +2,84 @@
 
 ## Resumen
 
-El modelo `bdatm-project/qwen-task2-file_wise-lora` es un adaptador LoRA (Low-Rank Adaptation) publicado en Hugging Face por el usuario `bdatm-project`. El nombre sugiere que se trata de un fine-tuning sobre un modelo de la familia Qwen, orientado a una tarea denominada "task2" con un enfoque "file_wise" (procesamiento por archivo). Sin embargo, la model card es una plantilla genérica generada automáticamente, sin información concreta sobre el modelo base, los datos de entrenamiento, la arquitectura exacta o el propósito específico.
+`bdatm-project/qwen-task2-file_wise-lora` es un adaptador LoRA publicado en Hugging Face por el usuario `bdatm-project`, empaquetado en un repositorio de 1,0 GB con pesos en formato safetensors y librería `transformers`. El nombre sugiere que se trata de un ajuste fino con LoRA sobre un modelo de la familia Qwen, orientado a una tarea denominada "task2" con procesamiento "file-wise", pero la model card no lo confirma: es la plantilla automática de Hugging Face sin rellenar, con todos los campos marcados como "[More Information Needed]".
 
-El repositorio tiene un tamaño de 0.0 GB, lo que indica que no contiene pesos visibles o que estos no se han subido correctamente. No se dispone de licencia, idiomas soportados, ni pipeline definido. La relevancia de este modelo es actualmente indeterminada debido a la ausencia total de documentación técnica y de artefactos descargables. Los resultados de búsqueda web solo proporcionan información genérica sobre la familia Qwen, no sobre este adaptador concreto.
+El repositorio no incluye información sobre el modelo base, la arquitectura, el número de parámetros, la longitud de contexto, los idiomas ni la licencia. Tampoco se han encontrado resultados de búsqueda web relevantes: las únicas coincidencias son perfiles de LinkedIn sin relación con el proyecto. Con 0 descargas y 0 likes, y creado en septiembre de 2026 con última actualización en octubre de 2026, se trata de un artefacto de investigación sin documentación ni validación pública.
+
+Su relevancia actual es, por tanto, muy limitada: solo resulta útil para quien conozca el contexto interno del proyecto `bdatm-project` y sepa qué modelo base y qué tarea concreta aborda el adaptador. Para cualquier evaluador externo, la ficha debe tratarse como un caso de documentación insuficiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre un modelo base Qwen (variante no especificada) |
+| Arquitectura | no disponible (el nombre sugiere modelo base de la familia Qwen con adaptador LoRA, sin confirmar) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el adaptador LoRA puede combinarse con cuantizaciones del modelo base, sin confirmar) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (segun tags, aunque el repo tiene tamano 0.0 GB) |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 1,0 GB |
+| Libreria | transformers |
+| Pipeline | no disponible |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-09-02 |
+| Ultima actualizacion | 2026-10-02 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no esta documentada. El nombre del modelo indica que es un adaptador LoRA, una tecnica de fine-tuning eficiente que congela los pesos del modelo base e introduce matrices de bajo rango entrenables. El modelo base pertenece a la familia Qwen, pero no se especifica si se trata de Qwen, Qwen1.5, Qwen2, Qwen2.5 o Qwen3, ni el tamano (0.5B, 1.8B, 7B, 14B, 72B, etc.). Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El tag `arxiv:1910.09700` hace referencia al paper de Lacoste et al. sobre estimacion de emisiones de carbono, que aparece en la plantilla de la model card, pero no aporta informacion sobre el entrenamiento del modelo.
+No hay información sobre la arquitectura. El identificador del repositorio indica que se trata de un adaptador LoRA (`-lora`) y que el modelo base pertenece presumiblemente a la familia Qwen, pero ni la model card ni los metadatos lo especifican. El tamaño del repositorio (1,0 GB) es compatible tanto con un adaptador LoRA de gran rango como con un checkpoint parcial, sin que pueda determinarse cuál de los dos casos es.
+
+Tampoco se documentan los datos de entrenamiento, el número de tokens, la composición del dataset, ni si hubo etapas de RLHF, DPO o ajuste supervisado. La model card es la plantilla automática de Hugging Face y todos los apartados de entrenamiento aparecen con "[More Information Needed]". No se puede confirmar ninguna innovación técnica (decodificación especulativa, atención lineal, mezcla de expertos, etc.).
 
 ## Capacidades
 
-No se dispone de informacion verificable sobre las capacidades del modelo. Dado que es un adaptador LoRA sobre un modelo Qwen, se podria esperar que herede las capacidades del modelo base (generacion de texto, razonamiento, codigo, etc.), pero no se puede confirmar sin conocer el modelo base ni la tarea especifica de fine-tuning. El nombre "task2" y "file_wise" sugieren una tarea de clasificacion o procesamiento de archivos, pero es una especulacion sin base documental.
+- No hay capacidades documentadas en la información disponible.
+- El nombre del repositorio sugiere una tarea específica ("task2") con procesamiento "file-wise" (posiblemente análisis o generación a nivel de fichero), pero no se detalla en qué consiste.
+- No se confirma soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- No se confirman capacidades multilingües ni de visión, audio o multimodalidad.
+- Al ser un adaptador LoRA, sus capacidades efectivas dependen del modelo base sobre el que se aplique, que no se indica.
 
 ## Casos de uso
 
-No se pueden enumerar casos de uso concretos debido a la falta de informacion sobre el modelo base, la tarea de fine-tuning y los datos de entrenamiento. Cualquier aplicacion practica seria una suposicion sin fundamento. Se recomienda contactar con el autor del repositorio para obtener documentacion adicional.
+- Integración en un pipeline interno de `bdatm-project`: el único uso defendible hoy es el previsto por el propio autor, aplicando el adaptador sobre el modelo base correspondiente dentro de su flujo de trabajo. No hay documentación pública para replicarlo fuera de ese contexto.
+- Evaluación comparativa de adaptadores LoRA: el repositorio puede servir como ejemplo de artefacto LoRA en safetensors para estudiar cómo se empaquetan y se cargan con `transformers`, aunque sin model card no hay garantía de reproducibilidad.
+- Experimentación con ajuste fino sobre modelos Qwen: si se confirma que el base es Qwen, el adaptador podría reutilizarse como punto de partida en investigaciones sobre ajuste eficiente de parámetros, siempre que se verifique la compatibilidad de dimensiones y rango.
+- Auditoría de documentación de modelos: como caso de estudio de model cards incompletas y de su impacto en la evaluabilidad de artefactos publicados en el Hub.
+- No se recomienda su uso en producción, atención al cliente, generación de código, análisis documental ni ninguna aplicación final, porque se desconocen el modelo base, la licencia y el comportamiento real.
+- Cualquier caso de uso adicional requeriría información del autor sobre el modelo base, el dataset y la tarea objetivo, que no está disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de MMLU, HumanEval, GSM8K ni ninguna otra metrica de evaluacion para este adaptador.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-Al ser un adaptador LoRA, los requisitos de hardware dependen del modelo base sobre el que se aplica. Sin conocer el tamano del modelo base, no es posible estimar la VRAM necesaria. El adaptador en si mismo es pequeno (tipicamente unos pocos cientos de MB), pero el modelo base puede requerir desde 4 GB hasta mas de 100 GB de VRAM segun su tamano. No se dispone de informacion sobre GPU recomendadas, opciones de despliegue ni latencia.
+- VRAM estimada para inferencia: no disponible, porque se desconoce el tamaño del modelo base. El adaptador ocupa 1,0 GB en disco, pero la memoria necesaria depende por completo del base sobre el que se cargue.
+- GPU recomendadas: no disponible. Dependerá del modelo base; si este es de la familia Qwen de 7B o similar, cabría en GPUs consumer de 16-24 GB en cuantización de 4-8 bits, pero es una especulación no confirmada.
+- Cabe en GPU consumer: no determinado. El adaptador por sí solo no define el requisito; el base sí.
+- Opciones de despliegue: `transformers` (confirmado por los metadatos). No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, aunque los adaptadores LoRA en safetensors suelen poder fusionarse con el base para su uso en esos motores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables especificos para esta tarea, y al no tener informacion sobre el modelo base ni la tarea, no es posible establecer una comparativa con alternativas de la misma categoria.
+No disponible. No se conocen modelos comparables porque no se ha identificado el modelo base ni la tarea concreta que resuelve el adaptador.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion tecnica util; es una plantilla generada automaticamente con campos "[More Information Needed]".
-- El repositorio tiene un tamano de 0.0 GB, lo que sugiere que los pesos del adaptador no estan disponibles o no se han subido correctamente.
-- No se especifica la licencia, por lo que no se puede determinar si el uso comercial esta permitido.
-- No se conocen los sesgos, riesgos de alucinacion o limitaciones de contexto del modelo.
-- No se recomienda su uso en produccion sin informacion adicional del autor.
-- El tag `endpoints_compatible` sugiere compatibilidad con la API de Hugging Face, pero sin pesos no es posible desplegarlo.
+- Model card vacía: todos los campos relevantes (modelo base, licencia, idiomas, datos de entrenamiento, evaluación) están sin rellenar.
+- Licencia desconocida: no se puede determinar si el uso comercial está permitido; en la práctica, debe tratarse como no apto para producción hasta que el autor lo aclare.
+- Modelo base desconocido: sin saber sobre qué Qwen se aplica el LoRA, no se pueden inferir capacidades, contexto ni requisitos de hardware.
+- Riesgo de alucinación y sesgos: no evaluables sin documentación ni benchmarks.
+- Sin validación pública: 0 descargas y 0 likes; no hay evidencia de que el adaptador haya sido probado por terceros.
+- Posible desalineación de versiones: los adaptadores LoRA son sensibles a la versión del modelo base y de `transformers`; sin especificarlas, la carga puede fallar o degradar el rendimiento.
+- Fecha de creación en 2026: el repositorio es reciente y puede cambiar sin aviso; la última actualización es de octubre de 2026.
+- Las búsquedas web no han devuelto información relacionada con el proyecto; no hay paper, blog ni demo asociados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bdatm-project/qwen-task2-file_wise-lora
-- Organizacion Qwen en Hugging Face: https://huggingface.co/Qwen
-- Repositorio oficial de Qwen3: https://github.com/QwenLM/Qwen3
-- Repositorio oficial de Qwen: https://github.com/QwenLM/Qwen
-- Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
-- Paper de Lacoste et al. (2019) sobre emisiones de carbono: https://arxiv.org/abs/1910.09700
+- Repositorio en Hugging Face: https://huggingface.co/bdatm-project/qwen-task2-file_wise-lora
+- Paper de referencia citado en los tags (Machine Learning Impact calculator, Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de Machine Learning: https://mlco2.github.io/impact
+- No se han encontrado otros enlaces relevantes (paper del modelo, blog, demo o repositorio de código) en la búsqueda web.

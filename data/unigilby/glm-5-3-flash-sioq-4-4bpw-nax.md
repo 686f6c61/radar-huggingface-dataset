@@ -2,108 +2,106 @@
 
 ## Resumen
 
-GLM-5.3-Flash-SiOQ-4.4bpw-nax es una cuantización mixta del modelo multimodal zai-org/GLM-5.3-Flash, publicada por el usuario unigilby bajo licencia MIT. No se trata de un modelo nuevo, sino de un paquete de pesos en formato propietario SiOQ0001 v0.8.0, pensado específicamente para ejecutarse en Apple Silicon de gama alta (M5 Ultra con 256 GB de memoria unificada y Metal 4.1 NAX) mediante el runtime TensorFold. El objetivo es reducir el peso del modelo a aproximadamente 4,5 bits por peso (4.505 bpw) manteniendo la fidelidad numérica respecto al BF16 original, evitando la doble cuantización que se produciría al partir de pesos ya cuantizados en FP8.
+GLM-5.3-Flash-SiOQ-4.4bpw-nax es una cuantizacion de precision mixta del modelo multimodal zai-org/GLM-5.3-Flash, publicada por el usuario unigilby bajo el formato propietario SiOQ (Silicon-Optimized Quantization) v0.9.0. El modelo base es una arquitectura MoE (Mixture of Experts) con capacidades de vision e image-text-to-text, desarrollada por Z.ai (zai-org), y esta cuantizacion la empaqueta especificamente para Apple M5 Ultra con 256 GB de memoria unificada y Metal 4.1 NAX.
 
-El modelo base es un transformer de tipo MoE (mezcla de expertos) con capacidades de visión (pipeline image-text-to-text), según indican las etiquetas del repositorio. La cuantización afecta a 321.323B parámetros totales y se empaqueta en 12 shards de 16 KiB alineados, con 168,52 GiB de pesos y un footprint en RAM de GPU cableada de 191,8 GiB. La relevancia de esta ficha radica en que documenta una receta de cuantización muy específica para hardware Apple, con métricas de rendimiento verificadas y un ecosistema de herramientas (TensorFold, drafter DFlash2) que condicionan por completo su uso.
+La ficha tecnica del autor indica 321.323B parametros totales con una precision efectiva de 4.386 bits por peso (bpw), distribuidos en 12 shards SIOQ de 16 KiB alineados, con un peso total en disco de 164,07 GiB. No se incluyen archivos `.safetensors`: todo el checkpoint usa el contenedor `SIOQ0001`, servido por el runtime TensorFold (rama `sioq`) con cache de prefijo asincrono en NVMe (`.sioq-kv`) y decodificacion especulativa mediante el drafter upstream `incoai/GLM-5.3-Flash-DFlash2`.
 
-El repositorio tiene un tamaño de 181 GB y solo 14 descargas en el momento de la consulta, lo que indica una adopción muy temprana y un público objetivo reducido: desarrolladores con estaciones de trabajo Apple M5 Ultra. No se dispone de información sobre idiomas soportados ni de la model card del modelo base en la documentación proporcionada.
+Es relevante ahora porque demuestra una via practica de ejecutar un modelo MoE de mas de 300.000 millones de parametros en hardware de consumo profesional Apple Silicon, con metricas verificadas de decodificacion (hasta 101,8 tok/s en modo greedy con especulacion activa) y prefill en frio de 2.298 tok/s, algo que en GPUs convencionales requeriria multiples aceleradores de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con capacidades de visión; formato de pesos SiOQ0001 v0.8.0 |
-| Parametros totales | 321.323B |
+| Arquitectura | MoE (Mixture of Experts) transformer multimodal; el modelo base incluye atencion KDA y MLA segun la receta de cuantizacion |
+| Parametros totales | 321.323B (segun la model card; no se detalla el reparto entre parametros activos y enrutados) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (configuración `--context 1048576`) |
-| Tipos de cuantizacion | Mixta: HINT4 en 288 tensores de expertos MoE enrutados; HINT8 en 529 tensores densos/KDA/expertos compartidos/lm_head; INT8 sin rotar en `embed_tokens` y `kv_proj` MLA; BF16 sin pérdida en pesos de visión; precisión efectiva 4,505 bpw |
+| Longitud de contexto | 1.048.576 tokens (configurado en el comando de servicio verificado) |
+| Tipos de cuantizacion | Precision mixta SiOQ v0.9: HI4_ROW_U4 en 288 tensores MoE enrutados, HI8_ROW+ROT_HWIDE en 529 tensores densos/KDA/shared-expert/lm_head, INT8 sin rotar en embed_tokens y kv_proj MLA, BF16 sin perdida en pesos de vision. Precision efectiva: 4,386 bpw |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | SIOQ0001 v0.8.0 (12 shards `.sioq`, 0 archivos `.safetensors`) |
+| Licencia | MIT (la cuantizacion); el modelo base se distribuye bajo la licencia de zai-org/GLM-5.3-Flash, no especificada en la informacion proporcionada |
+| Formato de pesos | SIOQ0001 v0.9.0 (12 shards `.sioq` de 16 KiB alineados, 1.747 tensores, sin archivos `.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash es un transformer MoE con módulos de atención MLA (Multi-head Latent Attention) y componentes KDA, según se desprende de la receta de cuantización del autor (menciona tensores `kv_proj` de MLA, tensores KDA y expertos compartidos). La model card no detalla el número de parámetros activos, la composición del dataset de entrenamiento ni si hubo fases de RLHF o DPO, por lo que esos datos deben considerarse no disponibles en esta ficha.
+El modelo base zai-org/GLM-5.3-Flash es un transformer MoE multimodal con capacidad de vision, segun los tags y el pipeline `image-text-to-text`. La model card de la cuantizacion menciona explicitamente componentes KDA (atención lineal por kernel) y MLA (Multi-head Latent Attention) entre los tensores densos cuantizados a HI8, lo que indica una arquitectura hibrida con mecanismos de atencion eficiente para contexto largo. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
-La innovación técnica principal de esta publicación no está en el entrenamiento, sino en el proceso de cuantización: un stream-quantize directo desde BF16 real (no desde FP8), con rotación Hadamard directa a INT8 (`HINT4` y `HINT8`) y una semilla de rotación (`rot_seed_right=0x510c000800000001`). El autor reporta paridad de 0 bytes entre los modos `plain`, `MTP`, `DFlash2` y concurrencia `c=3`, lo que sugiere que la decodificación especulativa no altera la salida. El runtime TensorFold incorpora caché de prefijo asíncrona en NVMe (`.sioq-kv`), cabeza draft Q4, vocabulario draft por rango de script y muestreo especulativo con Gumbel correlacionado.
+La innovacion tecnica principal de esta publicacion es el stack SiOQ v0.9: un formato de pesos zero-copy con mmap, cuantizacion con transformada de Hadamard (rotacion `rot_seed_right=0x510c000800000001`) y kernels especificos para la ISA Metal 4.1 NAX de Apple M5 Ultra. La cuantizacion se realizo por streaming directamente desde BF16 sin cuantizar, evitando el "drain" intermedio. El runtime TensorFold añade decodificacion especulativa con un drafter DFlash2 cuantizado a 4 bits en runtime, muestreo especulativo Gumbel correlacionado (`TF_GLM_DRAFT_NOISE=1.0`, `TF_GLM_DRAFT_BETA=1.0`), vocabulario de borrador por rango de script y cache de prefijo KV asincrono sobre NVMe (`.sioq-kv`, 8 stripes con `pread` GCD).
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (image-text-to-text), con soporte de visión según el pipeline declarado.
-- Razonamiento y matemáticas: la suite de calidad reporta 96/100 en gsm8k y 82/100 en mmlu.
-- Seguimiento de instrucciones: 20/20 en la categoría `instructions` de la suite de calidad.
-- Contexto largo: 8/8 en la categoría `long_context`, con ventana configurable de hasta 1.048.576 tokens.
-- Generación de código: el autor reporta velocidad de decodificación específica para código (90,48 tok/s en `c=1` con T=1,0).
-- Decodificación especulativa mediante drafter externo DFlash2 (incoai/GLM-5.3-Flash-DFlash2), con cuantización en runtime a 4 bits.
-- Modo thinking desactivable (la suite de calidad se ejecutó con `thinking=off`).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional y multimodal image-text-to-text (pipeline declarado `image-text-to-text`).
+- Razonamiento con modo thinking configurable (la model card menciona `thinking=off` como parametro de evaluacion).
+- Generacion de codigo, con rendimiento medido en decodificacion greedy de codigo (101,8 tok/s).
+- Matematicas: el quality suite reporta 96/100 en `gsm8k`.
+- Conocimiento general: 81/100 en `mmlu`.
+- Seguimiento de instrucciones: 19/20 en `instructions`.
+- Contexto largo: 8/8 en `long_context` con ventana configurada de 1.048.576 tokens.
+- Decodificacion especulativa mediante drafter externo DFlash2 (Apache-2.0) cuantizado a 4 bits en runtime.
+- Cache de prefijo KV persistente en disco (`.sioq-kv`) para reutilizacion entre peticiones.
+- Soporte de inferencia concurrente: 3 streams en paralelo medidos a 103,60 tok/s agregados.
+- No se menciona soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en estación de trabajo Apple M5 Ultra: el paquete está diseñado para ejecutarse con TensorFold sobre Metal 4.1 NAX con 256 GB de memoria unificada, lo que permite servir un modelo de 321B parámetros en local sin GPUs dedicadas. Es adecuado porque el footprint cableado (191,8 GiB) cabe en esa configuración.
-- Procesamiento de documentos largos y conversaciones multi-turno: con 1.048.576 tokens de contexto y caché de prefijo en NVMe, se pueden mantener sesiones extensas con recarga de prefijo en 49,29 ms (aceleración de 13,7× en TTFT en frío), útil para asistentes sobre corpus grandes.
-- Generación de código en flujos de desarrollo: el modelo alcanza 90,48 tok/s en decodificación de código a T=1,0 y 97,65 tok/s en greedy con DFlash2, lo que lo hace viable para autocompletado y revisión de código en local.
-- Razonamiento matemático y resolución de problemas: con 96/100 en gsm8k en la suite del autor, puede emplearse en tutoría o verificación de cálculos, aunque conviene validar con benchmarks independientes.
-- Tareas de visión por computador con entrada imagen-texto: el pipeline image-text-to-text y los pesos de visión en BF16 sin pérdida permiten descripción de imágenes, extracción de información de capturas o documentos escaneados.
-- Servicio concurrente de tres streams: el autor verifica 108,71 tok/s con `c=3` y paridad exacta de salida, adecuado para pequeños equipos que compartan una única estación Apple M5 Ultra.
-- Evaluación y experimentación con cuantización: investigadores interesados en formatos SiOQ pueden usar este paquete como referencia reproducible de una receta HINT4/HINT8 con métricas publicadas.
+- Asistente de codigo local en Apple Silicon: el modelo puede servir peticiones de generacion de codigo con 101,8 tok/s en greedy y 88,23 tok/s a temperatura 1,0 en un M5 Ultra de 256 GB, lo que permite integrarlo en editores o CLIs locales sin depender de la nube.
+- Analisis de documentos largos: con 1.048.576 tokens de contexto y 8/8 en la prueba de long_context, es adecuado para resumir o consultar repositorios completos, contratos extensos o bases de conocimiento sin troceado agresivo.
+- Procesamiento multimodal imagen-texto: el pipeline `image-text-to-text` y los pesos de vision en BF16 sin perdida permiten tareas de descripcion de imagenes, extraccion de informacion de capturas o documentos escaneados.
+- Atencion al cliente automatizada multi-turno: la ventana de contexto de un millon de tokens y la cache de prefijo KV en NVMe permiten mantener conversaciones largas con historial persistente entre sesiones sin recalcular el prefill.
+- Servicio concurrente de bajo coste energetico: con 3 streams concurrentes a 103,60 tok/s agregados en un unico equipo Apple, es viable montar un endpoint interno para equipos pequenos con coste marginal cero de GPU dedicada.
+- Razonamiento matematico asistido: el 96/100 en gsm8k lo hace util para tutoria o resolucion de problemas aritmeticos paso a paso en entornos educativos o de validacion.
+- Evaluacion y benchmarking de cuantizaciones: el repo incluye `quality_suite.py` con digest verificable y SHA256SUMS, lo que permite reproducir la evaluacion de calidad de la cuantizacion en otros entornos.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la model card del autor y se midieron en Apple M5 Ultra (256 GB, Metal 4.1 NAX) con `--parallel 3 --context 1048576` y el drafter DFlash2 sin modificar.
+Metricas verificadas por el autor en Apple M5 Ultra (256 GB, Metal 4.1 NAX), con `--parallel 3 --context 1048576` y drafter DFlash2 a 4 bits:
 
-| Metrica | Resultado verificado | Notas |
+| Metrica | Resultado | Notas |
 |---|---:|---|
-| Decodificación T=1,0 c=1 (código / chat) | 90,48 / 79,25 tok/s | top_p=0,95, Gumbel correlacionado β=1,0 |
-| Decodificación greedy T=0 c=1 con DFlash2 (código / chat) | 97,65 / 80,39 tok/s | ARITH: 126,5 tok/s (+11,5%) |
-| Decodificación greedy T=0 c=1 sin drafter | 58,78 / 58,75 tok/s | referencia `--no-drafts` |
-| Concurrencia greedy T=0 c=3 | 108,71 tok/s | 3 streams, paridad exacta de 0 bytes |
-| Prefill en frío (pp4,5K) | 2.180,0 tok/s | +7,0% frente al pack affine anterior |
-| Carga en frío / RAM cableada | 31,5 s (28,0 s mmap) / 191,8 GiB | −3,6 GiB de RAM y −4,81 GiB de disco frente al pack anterior |
-| Recarga de prefijo NVMe en frío (4K) | 49,29 ms | 13,7× de aceleración en TTFT; 217,52 MiB |
-| Suite de calidad (228 ítems) | 206/228 (90,4%) | T=0, thinking off, 166,4 s |
-| gsm8k / mmlu / instructions / long_context | 96/100 / 82/100 / 20/20 / 8/8 | — |
+| Decodificacion T=1.0, c=1 (codigo / chat) | 88,23 / 78,30 tok/s | top_p=0,95, Gumbel correlacionado beta=1,0 (pico 91,57 / 83,14) |
+| Decodificacion greedy T=0, c=1 (codigo / chat) | 101,80 / 78,27 tok/s | DFlash2 activado; ARITH: 124,16 tok/s |
+| Decodificacion greedy T=0, c=3 concurrente | 103,60 tok/s | 3 streams, 7,41 s wall |
+| Prefill en frio (pp4.5K) | 2.298,0 tok/s | +5,4% sobre v0.8 |
+| Huella en disco | 164,07 GiB | -4,45 GiB respecto a v0.8 4.5bpw |
+| Suite de calidad (228 items, digest cb6d38c977a7) | 204/228 (89,5%) | T=0, thinking=off, 168,5 s wall |
+| gsm8k | 96/100 | — |
+| mmlu | 81/100 | — |
+| instructions | 19/20 | — |
+| long_context | 8/8 | 100% |
 
-No se han publicado resultados de benchmarks independientes (MMLU completo, HumanEval, etc.) en la información disponible; las cifras anteriores proceden de la suite propia del autor y deben interpretarse como indicativas.
+No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada estimada: 191,8 GiB cableados en GPU según el autor, con un límite de carga configurable (`GLM_LOAD_LIMIT_GB=240`).
-- Hardware objetivo: Apple M5 Ultra con 256 GB de memoria unificada y Metal 4.1 NAX. No se documenta soporte para otras GPUs.
-- GPU consumer: no cabe en ninguna GPU consumer convencional (RTX 4090, 24 GB) ni en configuraciones multi-GPU estándar sin adaptaciones del runtime; el formato está atado a Apple Silicon.
-- Opciones de despliegue: exclusivamente TensorFold (rama `sioq`), compilado con Zig 0.17.0 mediante `zig build native -Doptimize=ReleaseFast`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Almacenamiento: 181 GB de repositorio; se recomienda NVMe para aprovechar la caché de prefijo `.sioq-kv` (hasta 8 GiB configurables).
-- Latencia y throughput: 90,48 tok/s en decodificación de código a T=1,0; 108,71 tok/s con 3 streams concurrentes; 2.180 tok/s de prefill; TTFT en frío de 159 ms tras recarga de prefijo.
+- Memoria unificada: el checkpoint ocupa 164,07 GiB en disco; el comando verificado usa `GLM_LOAD_LIMIT_GB=240`, lo que implica al menos 240 GB de memoria unificada disponible para cargar pesos, cache KV y drafter.
+- Hardware objetivo declarado: Apple M5 Ultra con 256 GB de memoria unificada y Metal 4.1 NAX.
+- No cabe en GPUs de consumo convencionales (RTX 4090 24 GB, etc.): el tamano de 164 GiB descarta cualquier acelerador con menos de ~200 GB de VRAM o memoria unificada.
+- Opciones de despliegue: exclusivamente el runtime TensorFold (rama `sioq`, compilado con Zig 0.17.0 y Metal), con el drafter `incoai/GLM-5.3-Flash-DFlash2` descargado por separado. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (101,8 tok/s greedy en codigo, 2.298 tok/s de prefill en frio, 103,60 tok/s con 3 streams concurrentes).
+- Almacenamiento: 164,07 GiB para el checkpoint mas 2,182 GiB del drafter BF16, mas hasta 8 GiB de cache KV en disco (`TF_SIOQ_KV_MAX_GIB=8`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash-SiOQ-4.4bpw-nax (este) | 321,323B totales | 1.048.576 | MIT | SIOQ0001, TensorFold en Apple M5 Ultra | Cuantización mixta 4,505 bpw; métricas del autor |
-| zai-org/GLM-5.3-Flash (base) | 321,323B totales | no disponible | no disponible | BF16 original | Modelo de referencia sin cuantizar |
-| incoai/GLM-5.3-Flash-DFlash2 | 2,182 GiB BF16 | no disponible | Apache-2.0 | Drafter especulativo | Complemento, no alternativa completa |
+No se dispone de datos comparativos publicados en la informacion proporcionada. La unica comparacion interna es con la version anterior del mismo autor, `unigilby/GLM-5.3-Flash-SiOQ-4.5bpw-nax`, que redirige a esta release:
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada; la comparativa con alternativas de tamaño similar queda como no disponible.
+| Version | Tamano en disco | Decode greedy codigo | Prefill en frio |
+|---|---:|---:|---:|
+| SiOQ 4.5bpw (v0.8) | 168,52 GiB | 97,65 tok/s | 2.180,0 tok/s |
+| SiOQ 4.4bpw (v0.9, esta) | 164,07 GiB | 101,80 tok/s (+4,2%) | 2.298,0 tok/s (+5,4%) |
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime TensorFold y de Apple Silicon M5 Ultra: no es un checkpoint portable a otras plataformas ni a frameworks estándar como transformers, vLLM o llama.cpp.
-- El formato SIOQ0001 v0.8.0 no contiene archivos `.safetensors`, lo que dificulta la inspección, conversión o reutilización con herramientas convencionales.
-- Las métricas de calidad y rendimiento proceden de la suite propia del autor (228 ítems) y no de evaluaciones independientes; el tamaño de la muestra limita la significación estadística.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan medidas específicas de mitigación en la información disponible.
-- Sesgos conocidos: no disponibles en la documentación proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingüe sin evaluación previa.
-- La licencia MIT se aplica al paquete de cuantización, pero las condiciones del modelo base zai-org/GLM-5.3-Flash no se detallan en la información proporcionada; conviene verificar la licencia upstream antes de uso comercial.
-- El drafter DFlash2 es un componente externo con licencia Apache-2.0 y debe descargarse por separado desde su repositorio upstream.
-- La adopción es muy baja (14 descargas, 0 likes), por lo que no hay validación comunitaria ni informes de errores independientes.
-- El uso de `--context 1048576` con `--parallel 3` exige 191,8 GiB cableados; configuraciones menores pueden degradar el rendimiento o fallar.
+- La cuantizacion a 4,386 bpw introduce perdida de calidad respecto al BF16 original: la suite de calidad reporta 89,5% (204/228), con 81/100 en mmlu y 19/20 en instrucciones, lo que puede ser insuficiente para tareas que exijan maxima fidelidad.
+- El formato SIOQ0001 y el runtime TensorFold son propietarios y especificos de Apple Silicon Metal 4.1 NAX; no hay interoperabilidad declarada con ecosistemas estandar (safetensors, GGUF, vLLM).
+- El repositorio tiene 26 descargas y 0 likes, y la documentacion de integridad (SHA256SUMS) aparece truncada en la informacion disponible; conviene verificar los hashes antes de usar en produccion.
+- La licencia MIT cubre la cuantizacion, pero la licencia del modelo base zai-org/GLM-5.3-Flash no se detalla en la informacion proporcionada; es necesario consultarla antes de uso comercial.
+- No se especifican los idiomas soportados, por lo que el rendimiento multilingue es desconocido.
+- El modelo base y la cuantizacion son recientes (diciembre de 2026) y no hay evidencia independiente de terceros sobre sesgos, alucinacion o robustez en produccion.
+- El despliegue requiere compilar TensorFold desde codigo fuente con Zig 0.17.0 y un toolchain de Metal, lo que anade complejidad operativa.
+- La decodificacion especulativa depende de un drafter externo (DFlash2) con su propia licencia Apache-2.0 y revision fijada; cambios en el drafter pueden afectar al rendimiento y a la calidad.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/unigilby/GLM-5.3-Flash-SiOQ-4.4bpw-nax
+- Modelo en Hugging Face: https://huggingface.co/unigilby/GLM-5.3-Flash-SiOQ-4.4bpw-nax
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
 - Drafter especulativo: https://huggingface.co/incoai/GLM-5.3-Flash-DFlash2
-- Runtime TensorFold: https://github.com/gilby/TensorFold
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Runtime TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq

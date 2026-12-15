@@ -2,58 +2,55 @@
 
 ## Resumen
 
-Qwen3.8-27B-Sol-SFT es un ajuste fino supervisado (SFT) de tipo text-only sobre el modelo base Qwen3.8-27B, publicado por el usuario luna121323 en Hugging Face. El modelo conserva la arquitectura híbrida del base —capas GDN (Gated DeltaNet) combinadas con atención completa, 64 capas y dimensión oculta de 5120— con 27.000 millones de parámetros en bf16 y una ventana de contexto nativa de 262.144 tokens. Se distribuye bajo licencia Apache-2.0, heredada del modelo original.
+Qwen3.8-27B-Sol-SFT es un ajuste fino supervisado (SFT) multimodal del modelo base Qwen/Qwen3.8-27B, publicado por el usuario luna121323 en Hugging Face. El modelo conserva la arquitectura completa del base, incluida la torre de visión congelada y la cabeza MTP (multi-token prediction), y añade entrenamiento adicional sobre trazas de agentes destiladas de modelos Sol/GPT-6 y datos de replay del agente Terminus-2. El objetivo declarado es mejorar el comportamiento agéntico y el uso de herramientas (tool calling) manteniendo las capacidades de razonamiento y visión del modelo original.
 
-El objetivo del ajuste es especializar el modelo en tareas de agente y uso de herramientas (tool calling), partiendo de trayectorias de agente destiladas de profesores fuertes (Sol / GPT-5.6-Sol Codex, GPT-6 / GPT-6.1 Sol) y de datos de replay del agente Terminus-2. El entrenamiento empleó únicamente 31 pasos de optimizador sobre un conjunto de 1.020 ejemplos de entrenamiento y 53 de validación (~10 millones de tokens), lo que lo convierte en un ajuste ligero y muy dirigido, no en un reentrenamiento profundo.
+El modelo tiene 27B parámetros en bf16, una ventana de contexto nativa de 262.144 tokens y se distribuye bajo licencia Apache 2.0. La relevancia práctica radica en que ofrece una variante especializada en flujos agénticos con soporte de decodificación especulativa EAGLE mediante su cabeza MTP, lo que permite reducir la latencia en despliegues de producción.
 
-Su relevancia práctica reside en dos aspectos: mantiene la cabeza MTP (Multi-Token Prediction) entrenada de forma conjunta, lo que permite decodificación especulativa tipo EAGLE con SGLang y reducir latencia en producción, y mejora de forma notable el rendimiento en generación de código (LiveCodeBench test6: +8,0 puntos sobre el base) a costa de pequeñas regresiones en conocimiento general. Es, por tanto, un modelo pensado para pipelines de agentes y código, no para uso como asistente generalista.
+Es importante señalar que el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y que el autor no proporciona información sobre idiomas soportados ni sobre evaluación en tareas de visión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 hybrid GDN + full attention, 64 capas, hidden 5120 |
+| Arquitectura | Qwen3_5ForConditionalGeneration (VLM con torre de vision); LM: Qwen3.5 hybrid GDN + full attention, 64 capas, hidden 5120 |
 | Parametros totales | 27B (bf16) |
-| Parametros activos | no disponible (no es MoE según la información proporcionada) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens (nativo) |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16; no se documentan GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada de Qwen3.8-27B) |
-| Formato de pesos | safetensors (incluye pesos `mtp.*` para decodificación especulativa) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (incluye pesos `mtp.*` para decodificacion especulativa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B, un transformer híbrido que combina capas GDN (Gated DeltaNet, un mecanismo de atención lineal con estado recurrente) con capas de atención completa, organizadas en 64 capas con dimensión oculta de 5120. Esta mezcla busca reducir el coste computacional en contextos largos manteniendo la capacidad de atención global. Sobre esta base se conserva una cabeza MTP de una capa, entrenada conjuntamente con el modelo principal, que actúa como draft model para decodificación especulativa EAGLE.
+El modelo hereda la arquitectura del base Qwen/Qwen3.8-27B: un modelo de lenguaje híbrido que combina capas GDN (gated delta network, atención lineal) con capas de atención completa, 64 capas y dimensión oculta de 5120. Sobre el LM se sitúa una torre de visión que convierte el modelo en un VLM con pipeline `image-text-to-text`. La cabeza MTP de 1 capa se conserva del base y se entrenó de forma conjunta, habilitando decodificación especulativa EAGLE.
 
-El ajuste se realizó con el framework slime sobre Megatron-Core 0.20, con paralelismo TP4/PP2, longitud de secuencia de 17.408 tokens, precisión bf16 y 31 pasos de optimizador. El dataset `sft_sol_plus_clean.parquet` contiene 1.020 ejemplos de entrenamiento y 53 de validación (~10,0M tokens), con tres fuentes: 574 filas de trayectorias de código y agente de Sol / GPT-5.6-Sol Codex, 360 filas de replay del agente Terminus-2 y 139 filas de razonamiento de GPT-6 / GPT-6.1 Sol. El filtrado excluye sesiones de tipo `code-review`, exige que la llamada final a herramienta incluya un test/check con resultado `pass` o evidencia explícita de éxito, y aplica deduplicación por 13-gramas contra AIME24/25, GPQA, MATH-500, GSM8K, MMLU-Pro, LCB, IFEval y prompts held-out. El formato de conversación es la plantilla chat de Qwen3.5, con llamadas a herramientas en XML `<tool_call>` y respuestas de herramienta en `<tool_response>`. La loss final bajó de 0,736 a 0,231 y la loss MTP de 1,037 a 0,399.
+El entrenamiento SFT se realizó con el framework slime y Megatron-Core 0.20, con paralelismo TP4/PP2, longitud de secuencia 17.408 y 31 pasos de optimizador. El dataset (`sft_sol_plus_clean.parquet`) contiene 1.020 ejemplos de entrenamiento y 53 de validación, aproximadamente 10,0M tokens, procedentes de tres fuentes: 574 filas de trazas de código y agentes de Sol/GPT-5.6-Sol Codex, 360 de replay del agente Terminus-2 y 139 de razonamiento de GPT-6/GPT-6.1 Sol. El filtrado excluyó sesiones de `code-review`, exigió evidencia de test/check superado en la llamada final a herramienta y aplicó descontaminación por 13-gramas frente a AIME24/25, GPQA, MATH-500, GSM8K, MMLU-Pro, LCB e IFEval. Solo se actualizaron el lado de lenguaje y la cabeza MTP; la torre de visión se fusionó sin cambios desde el base. La pérdida final pasó de 0,736 a 0,231 y la de MTP de 1,037 a 0,399.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento largo (respuestas de hasta 200k tokens en las evaluaciones AIME/GPQA).
-- Generación de código y resolución de problemas de programación, con mejora medida en LiveCodeBench.
-- Tool calling / function calling mediante el formato XML `<tool_call>` / `<tool_response>` de la plantilla Qwen3.5.
-- Comportamiento de agente: entrenado sobre trayectorias de agentes reales (Codex, Terminus-2), incluyendo bucles de ejecución de herramientas y verificación de tests.
-- Decodificación especulativa nativa mediante la cabeza MTP, compatible con EAGLE en SGLang.
-- Razonamiento matemático (AIME, MATH-500, GSM8K) y conocimiento general (MMLU-Pro, GPQA).
-- Seguimiento de instrucciones (IFEval).
-- Capacidades multilingües: no disponibles (no documentadas).
-- Visión: no soportada (export text-only, sin torre visual).
+- Generación de texto y razonamiento en dominios matemáticos y científicos (AIME, GPQA, MATH-500, GSM8K).
+- Generación y depuración de código, con mejora notable en LiveCodeBench v6 test6 (+8,0 puntos sobre el base).
+- Uso de herramientas (tool calling) con formato XML `<tool_call>` y `<tool_response>`, heredado del template de chat de Qwen3.5.
+- Comportamiento agéntico multi-paso, entrenado específicamente con trazas de agentes y replay de Terminus-2.
+- Capacidades de visión e imagen-texto a texto heredadas del base (torre congelada, no ajustada en SFT).
+- Soporte de decodificación especulativa EAGLE mediante la cabeza MTP (3 pasos, topk 1, 4 tokens draft).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Automatización de tareas de ingeniería de software: el modelo puede recibir un repositorio, ejecutar herramientas de test y verificar que los cambios pasan, gracias a su entrenamiento sobre trayectorias con verificación de `pass` y a su ventana de 262k tokens para contexto de código extenso.
-- Agentes autónomos de resolución de incidencias: integrado en un bucle de tool calling con `<tool_call>`/`<tool_response>`, puede encadenar lecturas de ficheros, ejecuciones y comprobaciones, imitando el comportamiento de Terminus-2 con el que fue entrenado.
-- Generación de código en pipelines de CI/CD: su mejora de +8,0 puntos en LiveCodeBench test6 (68,6% pass@1) y la reducción de la tasa de truncamiento al 65k (de 42,3% a 33,1%) lo hacen adecuado para tareas de reparación de tests y generación de parches en producción.
-- Asistente de revisión de código asistida por herramientas: aunque el dataset excluye sesiones de `code-review` como judge, el modelo puede invocar linters y ejecutores de test como herramientas y razonar sobre sus salidas.
-- Razonamiento matemático y científico de alto presupuesto: con 100% en AIME25 (30 problemas) y 97,0% en MATH-500, es utilizable en entornos donde se pueden permitir respuestas largas y contexto de 262k.
-- Despliegue de baja latencia con decodificación especulativa: al conservar la cabeza MTP, puede servirse en SGLang con EAGLE (3 pasos, topk 1, 4 draft tokens) para reducir el coste por token en servicios de agente con muchas llamadas.
-- Evaluación de seguimiento de instrucciones estrictas: con 60,1% en IFEval strict, es apto para tareas de formato controlado, aunque con margen de mejora frente a modelos especializados.
+- Automatización de tareas de código en pipelines de CI/CD: el modelo puede generar parches, ejecutar llamadas a herramientas de test y verificar resultados gracias a su entrenamiento con trazas que exigen evidencia de test superado, integrándose en flujos de revisión automática.
+- Agentes autónomos de resolución de incidencias: su entrenamiento con replay de Terminus-2 y tool calling XML lo hace adecuado para agentes que encadenan comandos, lecturas de ficheros y comprobaciones en entornos de terminal.
+- Asistencia a la investigación matemática y científica: con 262.144 tokens de contexto y resultados del 100% en AIME25 y 97,0% en MATH-500, puede abordar demostraciones y problemas de varios pasos con razonamiento extenso.
+- Análisis de documentos e imágenes técnicas: al conservar la torre de visión del base, puede procesar capturas de pantalla, diagramas o figuras junto con texto en un mismo contexto largo.
+- Servidores de inferencia de baja latencia: la cabeza MTP permite activar EAGLE en SGLang o vLLM para reducir el coste por token en despliegues de producción con carga alta.
+- Evaluación comparativa de modelos agénticos: útil como referencia en estudios que midan el efecto del SFT sobre trazas destiladas frente al base, dado que el autor publica deltas detallados por benchmark.
 
 ## Benchmarks y rendimiento
 
-Evaluación con MTP + EAGLE activado (3 pasos / topk 1 / 4 draft tokens). AIME y GPQA con presupuesto de 200k tokens de respuesta y 262k de contexto; el resto con 131k. LiveCodeBench sobre test6 (175 preguntas, corte 2025), no sobre el conjunto oficial v6 de 1055 preguntas.
+Evaluación con MTP + EAGLE activado (3 pasos, topk 1, 4 tokens draft). AIME/GPQA con presupuesto de 200k de respuesta y 262k de contexto; el resto con 131k de contexto. LiveCodeBench v6 test6 sobre 175 preguntas del corte más reciente de 2025 (no el conjunto oficial de 1055).
 
-| Benchmark | Qwen3.8-27B base | Qwen3.8-27B-Sol-SFT | Δ |
+| Benchmark | Qwen3.8-27B base | Qwen3.8-27B-Sol-SFT | Delta |
 |---|---:|---:|---:|
 | AIME24 (30) | 96,7% | 90,0% | -6,7 |
 | AIME25 (30) | 96,7% | 100,0% | +3,3 |
@@ -66,50 +63,47 @@ Evaluación con MTP + EAGLE activado (3 pasos / topk 1 / 4 draft tokens). AIME y
 
 Detalle de LiveCodeBench:
 
-| Métrica | Base | SFT |
+| Metrica | Base | SFT |
 |---|---:|---:|
 | pass@1 | 60,6% (106/175) | 68,6% (120/175) |
 | Longitud media de respuesta | 34,4k | 31,5k |
-| Tasa de truncamiento a 65k | 42,3% | 33,1% |
+| Tasa de truncado a 65k | 42,3% | 33,1% |
 
-Notas del autor: la tarjeta oficial de Qwen3.8-27B reporta LiveCodeBench v6 = 90,3 sobre las 1055 preguntas de `release_v6` (30,5% easy / 36,3% medium / 33,2% hard), no comparable con el subconjunto test6 de 175 preguntas (45,7% hard). Terminal-Bench 2.1 no se ejecutó por falta de Docker en el entorno de entrenamiento.
+Nota del autor: la cifra oficial de Qwen3.8-27B en LiveCodeBench v6 es 90,3 sobre el conjunto completo `release_v6` de 1055 preguntas; la comparación aquí usa el corte test6 de 175 preguntas, de mayor dificultad. Terminal-Bench 2.1 no se ejecutó porque el harness oficial depende de Docker y el entorno de entrenamiento no lo tenía.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 54 GB solo para pesos (27B × 2 bytes), más caché KV y overhead; en la práctica se requieren 2× A100 80GB, 2× H100 80GB o configuraciones equivalentes con tensor parallelism.
-- Cuantización: no se documentan pesos cuantizados; para reducir VRAM habría que generar cuantizaciones propias (AWQ/GPTQ/GGUF), no publicadas por el autor.
-- GPU consumer: no cabe en una RTX 4090 (24 GB) en bf16. Sería necesario cuantizar a 4 bits (~14-16 GB) para intentar un despliegue en una sola GPU consumer, opción no validada por el autor.
-- Despliegue: transformers (`AutoModelForCausalLM` con `trust_remote_code=True`), SGLang y vLLM cargan el directorio directamente. Para decodificación especulativa, SGLang con `--speculative-algorithm EAGLE --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4`.
-- Latencia y throughput: no disponibles; el autor no publica mediciones de tokens/s. La cabeza MTP está pensada precisamente para reducir latencia, pero no se aportan cifras.
+- VRAM estimada en bf16: aproximadamente 54 GB solo para pesos, más overhead de activaciones y KV cache; en la práctica se requiere una GPU de 80 GB (A100/H100) o varias GPUs con tensor parallelism.
+- Cuantización: no se publican versiones cuantizadas; en el momento de la consulta no hay GGUF ni AWQ/GPTQ oficiales. La cuantización a 4 bits reduciría los pesos a unos 14-15 GB, pero el autor no la ha validado.
+- GPU recomendadas: A100 80 GB o H100 80 GB para bf16 con contexto largo; configuraciones multi-GPU con TP4/PP2 como las usadas en entrenamiento.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) en bf16; cabría solo con cuantización agresiva no oficial y contexto reducido.
+- Despliegue: transformers (`AutoModelForImageTextToText`), SGLang y vLLM según indica el autor; soporte EAGLE con los parámetros `--speculative-algorithm EAGLE --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4`.
+- Latencia y throughput: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3.8-27B-Sol-SFT | 27B | 262.144 | Apache-2.0 | SFT ligero sobre Qwen3.8-27B, orientado a agente y código; LCB test6 68,6% |
-| Qwen3.8-27B (base) | 27B | 262.144 | Apache-2.0 | Base sin ajuste; LCB test6 60,6%, mejor en GPQA y AIME24 |
-| Qwen3.8-27B (tarjeta oficial) | 27B | 262.144 | Apache-2.0 | Reporta LCB v6 90,3% sobre 1055 preguntas; no comparable directamente |
-| Alternativas de 27B-30B | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la información proporcionada |
+| Qwen3.8-27B-Sol-SFT | 27B | 262.144 | Apache 2.0 | SFT agéntico sobre Qwen3.8-27B; mejora LCB (+8,0) y AIME25 (+3,3), retrocede en AIME24, GPQA e IFEval |
+| Qwen/Qwen3.8-27B (base) | 27B | 262.144 | Apache 2.0 | Modelo base oficial; mejor en AIME24, GPQA, GSM8K, MMLU-Pro e IFEval; LCB v6 completo 90,3 |
+| Otros modelos de 27B de la familia Qwen | no disponible | no disponible | no disponible | No se dispone de datos en la información proporcionada |
+
+La comparación directa más relevante es frente al propio base: el SFT mejora tareas de código y agentes a costa de ligeras caídas en razonamiento matemático duro (AIME24) y en instrucciones estrictas (IFEval).
 
 ## Limitaciones y advertencias
 
-- Solo texto: el export no incluye la torre visual del modelo base, por lo que no procesa imágenes ni vídeo.
-- Los datos de entrenamiento son trayectorias destiladas de profesores fuertes de la comunidad (Sol / GPT-5.6-Sol, GPT-6 / GPT-6.1 Sol), no datos oficiales de OpenAI; el autor recomienda evaluar la conformidad legal antes de usarlo.
-- Regresión en conocimiento general y razonamiento: GPQA Diamond cae 2,0 puntos, MMLU-Pro 0,7 y AIME24 6,7 respecto al base. El ajuste prioriza agente y código, no conocimiento enciclopédico.
-- IFEval strict baja ligeramente (de 61,4% a 60,1%), lo que indica que el seguimiento estricto de formato no es su punto fuerte.
-- LiveCodeBench solo se midió sobre el subconjunto test6 de 175 preguntas (45,7% hard); el conjunto completo v6 de 1055 preguntas no se evaluó, por lo que la comparación con cifras oficiales de otros modelos es engañosa.
-- Terminal-Bench 2.1 no se ejecutó, de modo que no hay evidencia publicada sobre tareas de terminal reales.
-- Las evaluaciones son de una sola muestra y con temperatura (AIME a 0,6); diferencias de 3,3 puntos sobre 30 problemas no son estadísticamente robustas.
-- Riesgo de alucinación y sesgos: no documentados por el autor; al ser un SFT pequeño sobre datos sintéticos, cabe esperar alucinaciones en dominios fuera de código y agente.
-- Idiomas soportados no documentados; el formato chat es el de Qwen3.5 y el dataset parece centrado en inglés/chino, sin garantías para castellano.
-- Licencia Apache-2.0, pero sujeta también a la licencia del modelo base Qwen3.8-27B; verificar ambas antes de uso comercial.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni reportes independientes de calidad.
+- La torre de visión está congelada y no se ajustó en SFT; las capacidades de imagen y vídeo son idénticas al base y no están optimizadas para tareas agénticas con imágenes.
+- Los datos de entrenamiento son trazas destiladas de la comunidad, con posible ruido y sin revisión humana a gran escala.
+- El conjunto de entrenamiento es muy pequeño (1.020 ejemplos, ~10M tokens, 31 pasos de optimizador), lo que limita la generalización y puede provocar sobreajuste a los estilos de los modelos destilados.
+- Caídas medidas frente al base en AIME24 (-6,7), GPQA Diamond (-2,0) e IFEval strict (-1,3); no es una mejora uniforme.
+- No hay información sobre idiomas soportados; se desconoce el rendimiento en castellano.
+- El modelo tiene 0 descargas y 0 likes, sin validación independiente de la comunidad.
+- Terminal-Bench 2.1 no se evaluó, por lo que el rendimiento agéntico en entornos reales con Docker queda sin verificar.
+- Licencia Apache 2.0 permite uso comercial, pero el origen destilado de los datos podría plantear dudas sobre los términos de los modelos fuente (Sol/GPT-6), no aclaradas por el autor.
+- Riesgo de alucinación no cuantificado; no se publican evaluaciones de seguridad ni de sesgo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/luna121323/Qwen3.8-27B-Sol-SFT
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Framework slime: no disponible en la información proporcionada
-- Megatron-Core: no disponible en la información proporcionada
-- SGLang (decodificación EAGLE): no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
+- Dataset de entrenamiento: https://www.modelscope.cn/datasets/symcpy/gpt

@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Nemotron Evolved R1 es un adaptador LoRA de rango 16 publicado por SZLHOLDINGS sobre el modelo base nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, un transformer denso de 4 mil millones de parámetros desarrollado por NVIDIA. El adaptador se entrenó durante 500 pasos con una tasa de aprendizaje de 1e-5 y scheduler coseno, en precisión bf16 y con gradient checkpointing, sobre un dataset interno denominado mix_nemotron_v1. No se trata de un modelo completo, sino de un delta de pesos que debe cargarse junto al checkpoint base mediante la librería PEFT.
+Nemotron Evolved R1 es un adaptador LoRA (r16, alpha 32) publicado por SZLHOLDINGS sobre el modelo base nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, un modelo de lenguaje de 4.000 millones de parámetros desarrollado por NVIDIA. El adaptador se entrenó durante 500 pasos con tasa de aprendizaje 1e-5 (cosine), precisión bf16, gradient checkpointing y semilla 20261206, aplicando LoRA sobre las proyecciones de atención.
 
-La peculiaridad del artefacto no reside en su rendimiento, que el propio autor declara pendiente de evaluación, sino en el proceso de producción: un ejecutor autónomo con doctrina de "governed AI" que cedió la GPU durante unas 9 horas a otro entrenamiento en curso, ejecutó un smoke test de 20 pasos con política fail-closed y lanzó una única tirada de entrenamiento con guardas de NaN/Inf y recibos sha256 publicados antes de cualquier entrada en el ledger. El adaptador tiene un sha256 declarado (b7e567a3...) y el repositorio ocupa 0.0 GB, lo que es coherente con un LoRA de rango 16 sobre proyecciones de atención.
+El interés del artefacto no reside en una mejora de rendimiento demostrada, sino en su metodología de entrenamiento: el autor lo presenta como un ejemplo de "governed AI", con ejecución autónoma, pruebas de humo previas obligatorias (fail-closed), guardas de NaN/Inf en el trainer y recibos verificables por sha256 de cada paso de entrenamiento. El propio autor indica explícitamente que la evaluación está pendiente y que no se afirman métricas de rendimiento no medidas.
 
-Su relevancia es, por tanto, metodológica más que de capacidad: ejemplifica un patrón de trazabilidad y reproducibilidad para entrenamientos pequeños en entornos compartidos. Cualquier evaluación de calidad debe hacerse contra el modelo base, ya que no se aportan métricas propias.
+Se trata, por tanto, de un adaptador de nicho orientado a la trazabilidad y reproducibilidad del proceso de entrenamiento, no a una mejora funcional cuantificada del modelo base. Su relevancia actual es limitada para producción, pero resulta ilustrativo como caso de estudio de pipelines de entrenamiento auditables.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (r16, alpha 32, dropout 0.05) sobre proyecciones de atención de un transformer denso |
-| Parametros totales | No disponible para el adaptador; el modelo base NVIDIA-Nemotron-3-Nano-4B tiene 4B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base; no especificada en la información) |
-| Tipos de cuantizacion | No disponible (el adaptador se entrenó en bf16; el base admite las cuantizaciones que soporte la librería de despliegue) |
+| Arquitectura | Adaptador LoRA (r16, alpha 32, dropout 0.05) sobre transformer decoder-only (modelo base Nemotron-3-Nano-4B) |
+| Parámetros totales | No disponible (el adaptador LoRA no especifica su recuento de parámetros; el modelo base tiene 4B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la ficha) |
+| Tipos de cuantización | No disponible (adaptador en safetensors; la cuantización depende del modelo base) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Licencia | nvidia-nemotron-open-model-license |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA de rango 16 con alpha 32 y dropout 0.05 exclusivamente sobre las proyecciones de atención del modelo base, un transformer denso de 4B parámetros de la familia Nemotron 3 Nano de NVIDIA. El entrenamiento consistió en 500 pasos con learning rate 1e-5, scheduler coseno, precisión bf16, gradient checkpointing y semilla 20261206, sobre un dataset propietario denominado mix_nemotron_v1 con manifiesto sha256. No se documenta el número de tokens, la composición del corpus ni si hubo fases de RLHF o DPO; el autor describe el proceso como un ajuste supervisado de una sola tirada.
+El adaptador aplica LoRA con rango 16, alpha 32 y dropout 0.05 sobre las proyecciones de atención del modelo base nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, un transformer decoder-only de 4.000 millones de parámetros. El entrenamiento consistió en 500 pasos con tasa de aprendizaje 1e-5 con scheduler cosine, precisión bf16, gradient checkpointing y semilla 20261206, sobre un dataset denominado mix_nemotron_v1 con manifiesto sha256. No se especifica el número de tokens de entrenamiento ni la composición del dataset.
 
-La innovación técnica destacable no está en el algoritmo sino en el pipeline de ejecución: un ejecutor autónomo con sondeo cada 90 segundos durante aproximadamente 9 horas para respetar la exclusión mutua con otro entrenamiento en la misma GPU, un smoke test de 20 pasos con política fail-closed que aborta el lanzamiento si falla, una guarda dura de NaN/Inf respaldada por código que detiene el entrenamiento ante cualquier pérdida no finita, y la publicación de recibos prelaunch y fired con sha256 del trainer antes de registrar la entrada en el ledger (commit 7d46eca5f8907dd7c76dbc19a96903b668db50cc). El adaptador resultante tiene sha256 b7e567a31146de8d34b067245bffe698f9e5b541084a2189ec679d681f7f7dcf.
+La innovación declarada es de proceso, no de arquitectura: el entrenamiento se ejecutó mediante un "executor autónomo con doctrina" que esperó aproximadamente 9 horas cediendo la GPU a otro entrenamiento hasta encontrar una ventana limpia (12:00:47Z), ejecutó una prueba de humo de 20 pasos de carácter fail-closed antes de armar la ejecución de 500 pasos, incorporó una guarda de NaN/Inf que detiene el entrenamiento ante cualquier pérdida no finita, y publicó recibos verificables (prelaunch y fired, con sha256 del trainer) antes de registrar la entrada en el ledger. El adaptador tiene sha256 `b7e567a31146de8d34b067245bffe698f9e5b541084a2189ec679d681f7f7dcf`.
 
 ## Capacidades
 
-- Generación de texto condicionada por el modelo base Nemotron 3 Nano 4B, con el sesgo inducido por el adaptador sobre las proyecciones de atención.
-- Razonamiento y respuesta a instrucciones en la medida en que lo soporte el checkpoint base; el adaptador no añade cabezas nuevas ni modifica el tokenizador.
-- Soporte de tool calling y function calling: no disponible (no documentado para el adaptador; depende del base).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado para el adaptador).
-- Capacidades multilingües: no disponibles (el autor no declara idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles para el adaptador; no se documenta ninguna.
-- Carga como adaptador PEFT sobre el base mediante PeftModel.from_pretrained, compatible con el ecosistema transformers.
+- Generación de texto: hereda las capacidades del modelo base Nemotron-3-Nano-4B mediante la carga del adaptador con PEFT.
+- Razonamiento y código: no disponible de forma específica; el adaptador no documenta mejoras evaluadas en estas áreas.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales: no disponible; el autor no documenta ninguna capacidad añadida respecto al modelo base.
+- Trazabilidad de entrenamiento: cada paso está respaldado por recibos sha256 verificables en el archivo público del autor.
 
 ## Casos de uso
 
-- Investigación sobre metodologías de entrenamiento trazable: el adaptador sirve como caso de estudio reproducible de un pipeline con recibos sha256, guardas de NaN y política fail-closed, útil para equipos que diseñan infraestructura de entrenamiento auditable.
-- Experimentación académica con LoRA de bajo coste: al ser un delta de rango 16 sobre un base de 4B, permite estudiar el efecto de 500 pasos de ajuste sobre atención sin reentrenar el modelo completo.
-- Pruebas de integración en pipelines PEFT: valida el flujo de carga base + adaptador con transformers y peft en entornos de CI, incluyendo la verificación del sha256 del artefacto.
-- Ajuste fino posterior sobre el mismo base: el adaptador puede servir como punto de partida (inicialización) para experimentos de continuación con datasets propios, dado que su licencia Apache 2.0 lo permite.
-- Docencia sobre gobierno de IA y reproducibilidad: ilustra cómo separar artefacto, recibos y afirmaciones de rendimiento, con un ejemplo real de "eval pending" declarado honestamente.
-- Despliegue en prototipos de generación de texto donde el equipo ya use Nemotron 3 Nano 4B: se puede aplicar el adaptador sin cambiar la infraestructura de serving, siempre que se valide su comportamiento contra el base antes de producción.
+- Estudio de pipelines de entrenamiento auditables: el adaptador sirve como referencia reproducible de un entrenamiento con guardas de NaN/Inf, prueba de humo fail-closed y recibos verificables, útil para equipos que diseñan infraestructura de entrenamiento con trazabilidad.
+- Investigación sobre gobernanza de IA: permite inspeccionar cómo se documenta un entrenamiento completo (sha256 del trainer, recibos prelaunch y fired, ledger de commit) y replicar el esquema en otros proyectos.
+- Experimentación con LoRA sobre Nemotron-3-Nano-4B: base para comparar el efecto de un adaptador r16 entrenado 500 pasos frente al modelo base en tareas de generación de texto, una vez completada la evaluación pendiente.
+- Prototipado de carga PEFT en transformers: ejemplo mínimo de carga de un adaptador LoRA con PeftModel sobre un modelo base en bf16, útil como plantilla de integración.
+- Auditoría de reproducibilidad: la semilla fija (20261206), el manifiesto sha256 del dataset y el sha256 del adaptador permiten verificar la reproducibilidad del artefacto en entornos controlados.
+- Docencia sobre entrenamiento responsable: caso práctico para explicar por qué una prueba de humo fail-closed y una guarda de NaN evitan ejecuciones corruptas antes de lanzar un entrenamiento largo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente "Eval pending" y afirma que no se publican números de rendimiento que no hayan sido medidos bajo su protocolo de puerta cerrada.
+No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente "Eval pending" y que no se afirman métricas de rendimiento no medidas bajo su protocolo de evaluación bloqueado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador de forma aislada; depende del modelo base Nemotron 3 Nano 4B y de la cuantización elegida. Como referencia orientativa, un modelo denso de 4B en bf16 requiere del orden de 8 GB solo para pesos, más KV cache y overhead del runtime; en cuantizaciones de 4 bits el peso baja a unos 2-3 GB.
-- GPU recomendadas: no especificadas por el autor. Para el base de 4B, una GPU consumer con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) es suficiente en bf16 o cuantizado; A100/H100 no son necesarias para este tamaño.
-- Cabe en GPU consumer: sí, presumiblemente, al tratarse de un base de 4B; el adaptador añade un coste marginal despreciable (rango 16 sobre proyecciones de atención).
-- Opciones de despliegue: carga mediante transformers + peft (flujo documentado en la model card). Para serving, vLLM, TGI o llama.cpp requerirían fusionar el adaptador con el base o soportar adaptadores LoRA dinámicos; no se documenta compatibilidad explícita.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma específica; depende del modelo base Nemotron-3-Nano-4B (4B parámetros) y de la cuantización elegida. En bf16, un modelo de 4B requiere aproximadamente 8-10 GB de VRAM para pesos, más overhead de contexto y activaciones.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del modelo base, cabría en GPUs consumer de gama alta (RTX 4090 con 24 GB) y en GPUs de datacenter (A100, H100) para mayor throughput.
+- ¿Cabe en GPU consumer?: probablemente sí en GPUs con 12-24 GB de VRAM según cuantización, aunque el autor no lo documenta.
+- Opciones de despliegue: carga mediante PEFT y transformers (ejemplo oficial con PeftModel y AutoModelForCausalLM). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este adaptador.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZLHOLDINGS/nemotron-evolved-r1-lora | Adaptador LoRA r16 sobre base 4B | No disponible | Apache 2.0 | safetensors (PEFT) | Sin benchmarks; eval pendiente; valor metodológico |
-| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | 4B densos | No disponible en esta ficha | No disponible en esta ficha | safetensors (BF16) | Modelo base; rendimiento real depende de él |
-| Adaptadores LoRA genéricos de la comunidad sobre Llama/Qwen de 3-4B | 3-4B + LoRA | Variable | Variable (a menudo Apache 2.0) | safetensors (PEFT) | Comparables en coste de entrenamiento, no en trazabilidad |
+| Nemotron Evolved R1 (este adaptador) | Adaptador LoRA sobre base 4B | No disponible | Sin evaluación publicada | nvidia-nemotron-open-model-license | Hugging Face (45 descargas) |
+| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 (modelo base) | 4B | No disponible en esta ficha | Benchmark del autor original, no disponible aquí | nvidia-nemotron-open-model-license | Hugging Face |
+| Adaptadores LoRA genéricos sobre modelos 4B | Variable | Heredado del base | No comparable sin evaluación | Variable | Variable |
 
-No se dispone de datos de benchmarks del adaptador ni de comparaciones medidas con alternativas; la comparativa es estructural, no de rendimiento.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; el propio adaptador carece de evaluación publicada.
 
 ## Limitaciones y advertencias
 
-- Evaluación pendiente: el autor no aporta ninguna métrica de calidad, por lo que no hay evidencia de que el adaptador mejore al base en ninguna tarea concreta.
-- Riesgo de degradación: 500 pasos de ajuste sobre atención pueden alterar el comportamiento del base de formas no documentadas; se recomienda comparar contra el checkpoint original antes de cualquier uso.
-- Sesgos conocidos: no documentados; los sesgos del adaptador serán los del base más los inducidos por mix_nemotron_v1, cuya composición no se publica.
-- Riesgo de alucinación: no evaluado; heredado del base y potencialmente modificado por el ajuste.
-- Limitaciones de contexto e idioma: no declaradas; dependen del tokenizador y la ventana del base, no verificadas para este adaptador.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base NVIDIA antes de desplegar en producción, ya que el adaptador no puede desvincularse de ella.
-- Trazabilidad parcial: los recibos y el sha256 del adaptador están declarados, pero la reproducibilidad completa depende de un dataset privado (mix_nemotron_v1) no publicado.
-- Despliegue: el flujo documentado es transformers + peft; no hay garantías de compatibilidad con runtimes de serving de alto rendimiento sin fusionar pesos.
+- Sin evaluación: el autor declara "Eval pending"; no hay métricas que respalden ninguna mejora sobre el modelo base.
+- Riesgo de alucinación: no evaluado; hereda el comportamiento del modelo base, no documentado en esta ficha.
+- Sesgos conocidos: no documentados.
+- Limitaciones de contexto o idioma: no documentadas; los idiomas soportados figuran como no disponibles.
+- Restricciones de licencia: la licencia nvidia-nemotron-open-model-license impone condiciones específicas de uso; es necesario revisar el enlace de licencia antes de cualquier uso comercial.
+- Caveat de producción: el adaptador se publica como artefacto de un entrenamiento trazable, no como una versión mejorada lista para producción. Su uso en producción requeriría evaluación propia.
+- Dependencia del modelo base: requiere cargar nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 con PEFT; no es un modelo autónomo.
+- Repositorio de tamaño 0.0 GB reportado: verificar la integridad de los pesos descargados antes de usar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/nemotron-evolved-r1-lora
+- Hugging Face del adaptador: https://huggingface.co/SZLHOLDINGS/nemotron-evolved-r1-lora
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-- Archivo público de recibos: https://huggingface.co/datasets/SZLHOLDINGS/szl-frontier-receipts-holo
+- Licencia: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-nemotron-open-model-license/
+- Archivo de recibos del autor: https://huggingface.co/datasets/SZLHOLDINGS/szl-frontier-receipts-holo

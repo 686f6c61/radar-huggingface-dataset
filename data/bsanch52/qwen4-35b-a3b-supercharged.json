@@ -5,7 +5,7 @@
   "author": "bsanch52",
   "url": "https://huggingface.co/bsanch52/Qwen4-35B-A3B-Supercharged",
   "created_at": "2026-12-07T19:30:02.000Z",
-  "updated_at": "2026-12-07T21:00:03.000Z",
+  "updated_at": "2026-12-14T22:02:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 255,
+  "downloads_30d": 267,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

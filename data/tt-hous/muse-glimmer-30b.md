@@ -2,78 +2,123 @@
 
 ## Resumen
 
-Muse Glimmer 30B es un modelo de lenguaje y visión de código abierto desarrollado por Meta Superintelligence Labs, diseñado específicamente para tareas agénticas autónomas en entornos locales. Se trata de un modelo denso de aproximadamente 29.6 mil millones de parámetros, destilado a partir de Muse Spark, un modelo de mayor tamaño, con el objetivo de ofrecer capacidades de razonamiento multi-paso, llamada a herramientas fiable y recuperación ante fallos en hardware de consumo. El modelo incorpora un codificador de percepción ViT-G/14 de unos 1.800 millones de parámetros, lo que le permite procesar entradas intercaladas de texto e imagen, y admite una ventana de contexto de hasta 131.072 tokens (128K).
+`tt-hous/muse-glimmer-30b` es un paquete de despliegue publicado por el usuario `tt-hous` que sirve el decodificador de texto del modelo `meta-models/Muse-Glimmer-30B` (revisión `f84ecc3a`) sobre hardware Tenstorrent, concretamente sobre una malla `p300x2` (dos placas P300, cuatro chips Blackhole). No es un modelo entrenado desde cero: es un contenedor y catálogo de pesos con plugin de vLLM, empaquetado con `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1), pensado para ejecutar inferencia en aceleradores Tenstorrent en lugar de GPU convencionales.
 
-El repositorio `tt-hous/muse-glimmer-30b` no contiene los pesos del modelo directamente, sino que es un paquete contenedor `tt-model` que facilita el despliegue del modelo original (`meta-models/Muse-Glimmer-30B`) en hardware Tenstorrent. Este contenedor incluye el stack de servido basado en vLLM, con perfiles de rendimiento predefinidos para tarjetas P300x2, y permite arrancar el servicio con comandos simples como `tt-model pull` y `tt-model serve`. La relevancia actual de este modelo radica en su enfoque en agentes locales, con una arquitectura que emite razonamiento por canales y llamadas a herramientas en formato XML ATEM, en lugar de JSON, lo que requiere parsers específicos.
+El modelo subyacente es un transformer denso de aproximadamente 29,6 mil millones de parámetros, que incluye un codificador de visión en el checkpoint original, aunque este paquete sirve únicamente la parte de texto. El caso de uso declarado es la programación agéntica con contextos largos, tool calling y salida de razonamiento separada, con una ventana de 131.072 tokens y admisión de hasta 32 secuencias concurrentes según el perfil, aunque las mediciones publicadas son de una sola petición a la vez.
+
+Su relevancia radica en que demuestra la portabilidad de un modelo de ~30B a hardware no-GPU con una API compatible con OpenAI, incluyendo parser de tool calling, parser de razonamiento y caché de prefijos. La licencia es Apache 2.0, lo que facilita el uso comercial, pero el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no incluye datos de entrenamiento ni evaluación propios del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal con codificador de vision ViT-G/14 (multimodal) |
-| Parametros totales | 29.6B (aproximadamente 30B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens (128K) |
+| Arquitectura | Transformer denso (según la model card del paquete; detalles internos no disponibles) |
+| Parametros totales | ~29,6B (incluyendo el codificador de visión del checkpoint original) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 131.072 tokens |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible (el contenedor descarga los pesos desde Hugging Face en tiempo de ejecucion) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Pesos de `meta-models/Muse-Glimmer-30B` descargados en caché de Hugging Face; el paquete incluye imagen Docker y manifiesto de `tt-model-manager` (tamaño de repo: 9,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-Muse Glimmer 30B es un modelo de lenguaje causal denso con una arquitectura transformer multimodal. Incluye un codificador de percepcion ViT-G/14 de aproximadamente 1.800 millones de parametros que procesa imagenes, permitiendo entradas intercaladas de texto e imagen. El modelo fue destilado a partir de Muse Spark, un modelo de mayor tamano, con el objetivo de mantener capacidades agénticas avanzadas en un paquete mas ligero y eficiente para ejecucion local. No se han proporcionado detalles sobre el dataset de entrenamiento, el numero de tokens utilizados o si se aplicaron tecnicas como RLHF o DPO.
+La información disponible describe el modelo base como un transformer denso de unos 29,6B parámetros, con codificador de visión incluido en el checkpoint, pero este paquete sirve solo el decodificador de texto como endpoint de vLLM. No se proporcionan detalles sobre el número de capas, dimensión de atención, mecanismo de atención (MHA/GQA/MLA), función de activación ni normalización.
 
-Una caracteristica tecnica destacable es su formato de salida: el modelo emite razonamiento por canales (channel-scoped reasoning) y llamadas a herramientas en XML estilo ATEM, en lugar de JSON. Esto requiere parsers dedicados (`muse_glimmer` tool-call y reasoning parsers) para interpretar correctamente las salidas en aplicaciones agénticas. Ademas, ofrece niveles de intensidad de razonamiento seleccionables (bajo, medio, alto), lo que permite ajustar el equilibrio entre latencia y calidad del razonamiento segun el caso de uso.
+Tampoco hay información sobre el proceso de entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO u otras técnicas de alineación, ni innovaciones técnicas del modelo base. La model card remite explícitamente a la card original de `meta-models/Muse-Glimmer-30B` para los detalles de entrenamiento y evaluación, que no están incluidos en la información proporcionada.
+
+Lo que sí documenta el paquete es la capa de servicio: plugin de vLLM para Tenstorrent, parser de tool calling `muse_glimmer`, parser de razonamiento `muse_glimmer` que separa el texto de pensamiento en el campo `reasoning`, caché de prefijos activada por defecto y plantilla de chat con `Reasoning strength: high` como valor por defecto. La configuración de muestreo recomendada es temperatura 1.0, top_p 0.95 y top_k 64.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso: el modelo esta optimizado para tareas agénticas que requieren planificacion y ejecucion de multiples pasos.
-- Comprension multimodal: procesa imagenes y texto intercalado gracias al codificador ViT-G/14, permitiendo analisis de documentos visuales, capturas de pantalla, diagramas, etc.
-- Llamada a herramientas (tool calling): soporta invocacion de funciones con esquema definido, emitiendo llamadas en XML ATEM. Requiere parsers especificos para integrarse con APIs externas.
-- Recuperacion ante fallos: disenado para manejar errores en la ejecucion de tareas y reintentar o corregir acciones de forma autonoma.
-- Razonamiento ajustable: permite configurar la intensidad del razonamiento (low, medium, high) para adaptar la latencia y profundidad del analisis.
-- Contexto largo: ventana de 128K tokens, adecuada para procesar documentos extensos o conversaciones multi-turno con historial amplio.
-- Capacidades agénticas: orientado a agentes autonomos que operan de forma continua en entornos locales, con soporte para workflows siempre activos.
+- Generación de texto con razonamiento separado: el texto de pensamiento se devuelve en el campo `reasoning` y la respuesta final en `content`.
+- Tool calling / function calling: al pasar `tools` en la petición, el modelo devuelve `tool_calls` con `finish_reason: tool_calls`.
+- Programación agéntica con contextos largos: caso de uso declarado principal, con ventana de 131.072 tokens.
+- Razonamiento configurable: `Reasoning strength: high` por defecto; se puede reducir con `Reasoning strength: low` en el system prompt o con `chat_template_kwargs: {"reasoning_strength": "low"}`.
+- API compatible con OpenAI: chat completions, completions y `/v1/models` en el puerto 20000 (o el siguiente libre).
+- Caché de prefijos activada por defecto para acelerar peticiones con prefijos repetidos.
+- Capacidades multilingües: no disponible.
+- Visión: no servida en este paquete (el codificador de visión del checkpoint no se expone).
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Agentes de automatizacion de tareas ofimaticas: el modelo puede gestionar flujos de trabajo que implican leer correos, extraer datos de documentos adjuntos (incluyendo imagenes) y ejecutar acciones a traves de herramientas, gracias a su capacidad de razonamiento multi-paso y llamada a funciones.
-- Asistente de codigo con contexto visual: al procesar capturas de pantalla de interfaces o diagramas de arquitectura, puede generar o modificar codigo en funcion de lo que ve, integrandose en entornos de desarrollo locales.
-- Analisis de documentos tecnicos con imagenes: su ventana de 128K tokens y comprension multimodal permiten resumir informes extensos que contengan graficos, tablas o figuras, extrayendo conclusiones accionables.
-- Chatbot de soporte con acceso a bases de conocimiento: puede consultar APIs externas mediante tool calling para responder preguntas de clientes, manteniendo el contexto de la conversacion y recuperandose de errores en las llamadas.
-- Automatizacion de pruebas de software: el modelo puede interpretar capturas de pantalla de aplicaciones, razonar sobre los resultados esperados y ejecutar scripts de prueba, notificando fallos y sugiriendo correcciones.
-- Agente de investigacion personal: capaz de buscar informacion en la web (via herramientas), leer articulos con figuras y sintetizar hallazgos en informes estructurados, todo ello ejecutandose localmente en hardware de consumo.
+- Asistente de programación agéntica en IDE: el modelo puede mantener sesiones largas de edición de código con historial de hasta 131.072 tokens, invocar herramientas (lectura de ficheros, ejecución de tests, búsqueda en repositorio) mediante tool calling y separar el razonamiento intermedio de la respuesta final, lo que facilita mostrar solo la acción al usuario.
+- Automatización de tareas de refactorización multi-fichero: con contextos de decenas de miles de tokens, el modelo puede recibir varios ficheros relevantes a la vez y emitir llamadas a herramientas para aplicar cambios, ejecutar linters y verificar resultados en varios pasos.
+- Agente de soporte técnico con acceso a herramientas: integrado en un backend que expone APIs de consulta de estado, tickets y documentación, el modelo decide cuándo llamar a cada herramienta y devuelve respuestas finales tras el razonamiento interno.
+- Evaluación de modelos y pipelines de CI: el servidor compatible con OpenAI permite ejecutar suites de evaluación como lm-eval o `vllm bench serve` contra el endpoint para medir calidad y latencia en hardware Tenstorrent antes de desplegar.
+- Procesamiento de documentos largos con preguntas y respuestas: la ventana de 131.072 tokens permite introducir contratos, informes o expedientes completos y hacer preguntas concretas, con la caché de prefijos reduciendo el coste de TTFT cuando el mismo documento se consulta repetidamente.
+- Generación de código con razonamiento controlado: en entornos donde el presupuesto de tokens es limitado, se puede activar `Reasoning strength: low` para obtener respuestas más cortas y directas, útil en autocompletado o en pipelines de generación masiva.
+- Prototipado de agentes sobre hardware Tenstorrent: equipos que quieran validar flujos agénticos sin GPU pueden usar `tt serve tt-hous/muse-glimmer-30b` para levantar un endpoint local con tool calling y razonamiento separado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio contenedor proporciona metricas de rendimiento de servido (TTFT, TPOT, E2EL, tokens por segundo) para el hardware Tenstorrent P300x2, pero no hay datos comparativos de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en las fuentes consultadas.
+Evaluaciones de calidad publicadas por el paquete (contexto de 131.072 tokens, muestreo temperatura 1.0, top_p 0.95, top_k 64, ejecutadas con el flujo de evaluación de tt-inference-server):
+
+| Evaluación | Este paquete | Referencia | Prompts | Notas |
+|---|---:|---:|---:|---|
+| GPQA Diamond, CoT zero-shot, exact match (extracción flexible) | 77,27 | 83,5 | 198 | Referencia: fila "GPQA Diamond (AA)" de la card original, columna de razonamiento alto, con harness distinto; 30 de 198 respuestas sin respuesta extraíble o sin detenerse |
+| IFEval, prompt-level strict | 88,72 | — | 541 | La card original reporta IFBench, un benchmark distinto |
+
+Rendimiento de inferencia en `p300x2` (dos placas P300, cuatro chips Blackhole), una petición a la vez, 512 tokens de salida, longitud de entrada barrida hasta el contexto completo:
+
+| Perfil | ISL | OSL | Concurrencia | N | TTFT (ms) | Prefill tok/s/u | Decode tok/s/u | E2EL (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| default | 128 | 512 | 1 | 1 | 70 | 1.842 | 42,4 | 12,10 |
+| default | 1.024 | 512 | 1 | 1 | 145 | 7.082 | 40,0 | 12,90 |
+| default | 4.096 | 512 | 1 | 1 | 454 | 9.012 | 37,5 | 14,10 |
+| default | 8.192 | 512 | 1 | 1 | 913 | 8.975 | 35,9 | 15,10 |
+| default | 16.384 | 512 | 1 | 1 | 2.080 | 7.877 | 33,0 | 17,50 |
+| default | 32.768 | 512 | 1 | 1 | 4.480 | 7.314 | 28,3 | 22,50 |
+| default | 65.536 | 512 | 1 | 1 | 10.170 | 6.444 | 22,2 | 33,20 |
+| default | 130.560 | 512 | 1 | 1 | 25.120 | 5.197 | 15,4 | 58,20 |
+
+Caché de prefijos (`vllm bench serve --dataset-name prefix_repetition`, ocho prefijos de 4.096 tokens reutilizados ocho veces cada uno, una petición a la vez):
+
+| Caché de prefijos | TTFT mediana (ms) | TTFT p99 (ms) |
+|---|---:|---:|
+| Activada (por defecto) | 98 | 952 |
+| Desactivada | 496 | 526 |
+
+La concurrencia superior a 1 no fue medida.
 
 ## Requisitos de hardware
 
-- El contenedor `tt-hous/muse-glimmer-30b` esta disenado exclusivamente para hardware Tenstorrent, concretamente para el perfil `default` que utiliza dos tarjetas P300 (P300x2).
-- No se especifican requisitos de VRAM para GPUs convencionales (NVIDIA, AMD). Meta indica que el modelo esta optimizado para "hardware de consumo", pero no se detallan cantidades de memoria.
-- El despliegue se realiza mediante el comando `tt-model serve`, que arranca un contenedor Docker con el stack vLLM integrado. No requiere instalacion manual de tt-metal ni vLLM en el host.
-- El primer arranque compila kernels JIT, lo que tarda aproximadamente 4 minutos antes de que el servicio este disponible.
-- Las metricas de rendimiento publicadas (para P300x2, batch 1, concurrencia 1, OSL 512) muestran un TTFT de 65 ms para ISL 128 y hasta 25,59 s para ISL 130.560, con un throughput de 42,38 t/s/u en el caso mas favorable y 15,43 t/s/u en el de mayor entrada.
+- Hardware objetivo: Tenstorrent `p300x2` (malla `P300x2`, dos placas P300, cuatro chips Blackhole). Probado únicamente en esta configuración.
+- VRAM estimada: no disponible (no es un despliegue sobre GPU con memoria unificada convencional; el paquete está empaquetado para aceleradores Tenstorrent).
+- GPU recomendadas: no aplica para este paquete; para el modelo base en GPU no hay datos en la información proporcionada.
+- Despliegue: `tt serve tt-hous/muse-glimmer-30b` mediante Tenstorrent CLI (`uv tool install tenstorrent`), o `tt-model serve tt-hous/muse-glimmer-30b` sin tt-cli. Requiere Docker. El primer arranque compila kernels para el dispositivo, lo que tarda varios minutos; el servidor está listo cuando aparece `Application startup complete`.
+- Endpoint: API compatible con OpenAI en `http://127.0.0.1:20000/v1` (o el siguiente puerto libre). El campo `model` debe ser `meta-models/Muse-Glimmer-30B` (el ID de los pesos, no el nombre del paquete).
+- Latencia y throughput: ver tablas de la sección anterior. TTFT de 70 ms con 128 tokens de entrada hasta 25.120 ms con 130.560 tokens; decode entre 42,4 y 15,4 tok/s por usuario según longitud de entrada; E2EL de 12,10 s a 58,20 s para 512 tokens de salida.
+- Concurrencia: el perfil admite hasta 32 secuencias concurrentes, pero no se midió rendimiento con concurrencia superior a 1. Para contextos largos se recomienda servir una petición a la vez, ya que la admisión está limitada por la caché KV.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa fiable con otros modelos de la misma categoria (agénticos multimodales de ~30B). Aunque existen alternativas como Llama 3.1 8B o Qwen2.5-VL, no se han encontrado datos de rendimiento o caracteristicas comparables en las fuentes consultadas. Por tanto, la comparativa no esta disponible.
+No se dispone de datos de comparación con otros modelos de la misma categoría en la información proporcionada. La única referencia cuantitativa es la comparación interna del propio paquete frente a la card original de `meta-models/Muse-Glimmer-30B` en GPQA Diamond (77,27 frente a 83,5, con harness distinto). No hay datos de parámetros, contexto, licencia ni disponibilidad de alternativas comparables.
 
 ## Limitaciones y advertencias
 
-- La licencia del modelo no esta especificada en la informacion disponible, por lo que se desconoce si permite uso comercial o impone restricciones. Se recomienda consultar la pagina oficial de Meta antes de utilizarlo en produccion.
-- El modelo requiere parsers dedicados para interpretar sus llamadas a herramientas en XML ATEM y su razonamiento por canales. Integrarlo con frameworks agénticos estandar que esperan JSON puede requerir adaptaciones adicionales.
-- Al ser un modelo destilado, podria presentar una menor capacidad de razonamiento profundo en comparacion con el modelo original Muse Spark, aunque no se han publicado evaluaciones que lo confirmen.
-- No se han proporcionado datos sobre sesgos, alucinaciones o limitaciones idiomaticas. Como modelo multimodal, podria tener sesgos en el reconocimiento de imagenes o en la generacion de texto en idiomas poco representados.
-- El despliegue esta limitado a hardware Tenstorrent (P300x2) en el contenedor proporcionado. No se ofrecen instrucciones para ejecutarlo en GPUs de otros fabricantes.
-- El primer arranque requiere compilacion JIT de kernels, lo que anade una latencia inicial de aproximadamente 4 minutos antes de que el servicio responda.
+- Solo entrada de texto: el codificador de visión del checkpoint no se sirve.
+- Probado únicamente en dos placas P300 (`p300x2`); no hay validación en otras configuraciones de hardware.
+- Rendimiento medido solo con una petición a la vez; las 32 secuencias concurrentes del perfil no están evaluadas.
+- No apto para servicio concurrente con contextos largos: la admisión está limitada por la caché KV, por lo que se recomienda una petición a la vez en contexto largo.
+- Si un presupuesto `max_tokens` se agota dentro del razonamiento, la respuesta devuelve el razonamiento en `reasoning` y una cadena vacía en `content`.
+- Con `tools` y `tool_choice: "none"` no se devuelven llamadas a herramientas, pero si el modelo escribe una igualmente, en respuestas no streaming el marcado aparece en `content`.
+- El razonamiento puede extenderse sin llegar a una respuesta: en la tarea `aime25` de lm-eval, 18 de 30 respuestas no tuvieron respuesta extraíble y una alcanzó 294.912 caracteres.
+- La caché de prefijos empeora el TTFT p99 en prefijos fríos (952 ms frente a 526 ms sin caché).
+- En GPQA Diamond, 30 de 198 respuestas no tuvieron respuesta extraíble o no se detuvieron.
+- El razonamiento por defecto es `high`, por lo que una pregunta factual corta requiere entre 500 y 700 tokens de finalización; conviene bajar `reasoning_strength` si el presupuesto es limitado.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no cuantificado en la información disponible, aunque las métricas de GPQA e IFEval sugieren que una fracción no trivial de respuestas no termina o no produce respuesta extraíble.
+- Idiomas soportados: no disponible, por lo que no se puede garantizar calidad multilingüe.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios; revisar las condiciones del modelo base `meta-models/Muse-Glimmer-30B` por si impone requisitos adicionales.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni de mantenimiento continuado.
+- El paquete no contiene los pesos en la imagen Docker: se descargan de Hugging Face en el primer arranque, lo que requiere acceso a red y espacio en la caché local.
 
 ## Enlaces
 
-- Repositorio contenedor: https://huggingface.co/tt-hous/muse-glimmer-30b
-- Modelo original en Hugging Face: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Pagina oficial de Meta sobre Muse Glimmer: https://developer.meta.com/ai/models/muse-glimmer/
-- Blog de investigacion de Meta: https://research.meta.ai/blog/introducing-muse-glimmer-open-agentic-model
-- Receta de vLLM para Muse Glimmer 30B: https://recipes.vllm.ai/meta-models/Muse-Glimmer-30B
-- API y playground en Fireworks AI: https://fireworks.ai/models/fireworks/muse-glimmer-30b
+- Repositorio del paquete: https://huggingface.co/tt-hous/muse-glimmer-30b
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Revisión de pesos: `f84ecc3a0ea984a4c04542a84269e3d065350a6e`
+- Herramienta de empaquetado: https://github.com/tenstorrent/tt-model-manager
+- Tenstorrent CLI y prerrequisitos: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

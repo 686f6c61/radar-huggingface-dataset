@@ -2,109 +2,96 @@
 
 ## Resumen
 
-mtg-deck-completion es un sistema de recomendación, no un modelo de lenguaje, que sugiere qué cartas faltan en un mazo de Magic: The Gathering del formato Commander (EDH) a partir de un comandante y, opcionalmente, de una lista parcial. Lo desarrolla el usuario nsaroiu y se distribuye en Hugging Face junto con el código de tokenización y entrenamiento en GitHub. El modelo se entrenó con 189.108 listas públicas reales extraídas de Moxfield, publicadas como dataset independiente (nsaroiu/moxfield-dump).
+MTG Commander Deck Completion es un sistema de recomendación de cartas para el formato Commander (EDH) de Magic: The Gathering, desarrollado por el usuario nsaroiu. A partir de un comandante y, opcionalmente, de una lista parcial, el modelo sugiere las cartas restantes que completan el mazo. No es un modelo de lenguaje generativo, sino un recomendador neuronal entrenado sobre 189.108 listas públicas reales extraídas de Moxfield (dataset nsaroiu/moxfield-dump).
 
-La pieza central es un vocabulario de cartas con embeddings híbridos: un vector aprendido por carta, sumado a un MLP sobre rasgos estructurados (identidad de color, coste de maná, tipo, keywords) y a un embedding semántico del texto oracle. El mazo se trata como un conjunto desordenado, de modo que un encoder invariante a permutaciones agrega las cartas conocidas más el comandante en un único vector que se puntúa contra todo el vocabulario mediante un producto escalar con pesos atados, al estilo word2vec.
+La arquitectura combina embeddings híbridos por carta (vector aprendido + MLP sobre características estructuradas + embedding semántico del texto oracle) con un encoder invariante a permutaciones que trata el mazo como un conjunto no ordenado. En producción, la inferencia se realiza mediante un ensamblado de dos checkpoints especializados (sinergia y relleno de staples) más una pasada opcional de poda, todos compartiendo el mismo vocabulario de cartas.
 
-En producción la inferencia es un ensemble de dos checkpoints especializados (uno para sinergias con self-attention y otro para staples con mean-pool) más un discriminador opcional de poda. Es relevante porque ataca un caso concreto y poco cubierto: asistentes de construcción de mazos que generalizan a comandantes nunca vistos apoyándose en el contenido de las cartas en lugar de en co-ocurrencias memorizadas. En el momento de la consulta el repositorio acumula 0 descargas y 0 likes.
+Su relevancia radica en que resuelve un problema de recomendación de conjuntos con vocabulario cerrado y restricciones de legalidad (identidad de color), y demuestra generalización a comandantes no vistos en entrenamiento mediante representaciones basadas en contenido. El repositorio ocupa 0,2 GB y se distribuye bajo licencia MIT.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema de recomendación con embeddings híbridos de carta y encoder invariante a permutaciones; ensemble de dos checkpoints (Set Transformer con self-attention para sinergia y DeepSets con mean-pool para staples) más un discriminador opcional de poda |
-| Parámetros totales | no disponible (la model card no declara el recuento) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible; opera sobre conjuntos de cartas, no sobre una ventana de tokens |
-| Tipos de cuantización | no disponible (checkpoints PyTorch en coma flotante; no se documenta cuantización) |
-| Idiomas soportados | no disponible; el vocabulario son cartas de Magic y su texto oracle |
+| Arquitectura | Encoder invariante a permutaciones (set transformer con self-attention y DeepSets con mean-pool) sobre embeddings híbridos por carta; puntuación por producto escalar con pesos atados (estilo word2vec) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre conjuntos de cartas, no sobre secuencias de texto) |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch .pt) |
+| Idiomas soportados | no disponible (dominio específico: nombres de cartas y texto oracle de MTG) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (tres checkpoints), más `tokenizer.json`, `tokenizer_text_embeddings.npy` y `card_tiers.json` |
-| Tamaño del repositorio | 0,2 GB |
-| Dataset de entrenamiento | nsaroiu/moxfield-dump (189.108 mazos públicos de Commander) |
+| Formato de pesos | PyTorch (.pt); archivos auxiliares tokenizer.json, tokenizer_text_embeddings.npy, card_tiers.json |
 
 ## Arquitectura y entrenamiento
 
-Cada carta recibe una representación híbrida compuesta por tres sumandos: un vector aprendido por carta, la salida de un MLP pequeño sobre rasgos estructurados (identidad de color, coste de maná, tipo y keywords) y un embedding semántico de frase calculado sobre su texto oracle. Este diseño hace que una carta poco frecuente en el corpus arranque desde una representación significativa en lugar de casi aleatoria, lo que es la base de la generalización a comandantes no vistos.
+Cada carta recibe un embedding híbrido: un vector aprendido por carta, sumado a la salida de un MLP pequeño sobre características estructuradas (identidad de color, coste de maná, tipo, keywords) y a un embedding semántico de frase calculado sobre su texto oracle. Este diseño permite que cartas poco frecuentes en entrenamiento partan de una representación significativa en lugar de una casi aleatoria. El mazo se modela como un conjunto no ordenado: un encoder invariante a permutaciones (mean-pool o self-attention) agrega las cartas conocidas y el comandante en un único vector, que se puntúa contra el vocabulario completo de cartas mediante un producto escalar con pesos atados.
 
-El mazo se modela como un conjunto desordenado: un encoder invariante a permutaciones (mean-pool o self-attention, según el checkpoint) agrega las cartas conocidas y el comandante en un único vector, que se puntúa contra el vocabulario completo de cartas mediante un producto escalar con pesos atados, siguiendo el esquema de word2vec. La inferencia en producción combina dos especialistas entrenados por separado porque, según el autor, un único modelo y una única función de pérdida obligaban a canjear reconocimiento de staples por calidad del ranking de sinergias. La fase de sinergia (Set Transformer) genera de forma iterativa en bloques pequeños, recalculando la condición sobre sus propias elecciones previas; la fase de backfill (DeepSets) completa los staples casi universales hasta un recuento objetivo realista; y una pasada opcional de poda vuelve a puntuar el mazo ensamblado y elimina la carta peor ajustada.
-
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO; el pipeline es de aprendizaje supervisado sobre listas reales, con evaluación por Recall@50, Precision@50 y MRR sobre mazos reservados.
+El entrenamiento se realizó sobre 189.108 listas públicas de Commander de Moxfield. La inferencia en producción es un ensamblado de dos checkpoints especializados, ya que un único modelo y función de pérdida tradeaba reconocimiento de staples frente a ranking de sinergia: una fase de sinergia (set_transformer_softmax_checkpoint.pt, encoder con self-attention) que genera de forma iterativa y se recondiciona sobre sus propias elecciones previas; una fase de relleno de staples (deepsets_softmax_checkpoint.pt, encoder mean-pool) que completa staples casi universales (Sol Ring, Command Tower, etc.) hasta un recuento objetivo realista; y una pasada opcional de poda (prune_checkpoint_inject_lowdensity.pt), un discriminador separado que repuntúa el mazo ensamblado y elimina las cartas de peor ajuste. No se especifica en la información disponible el número de tokens de entrenamiento ni si hubo RLHF o DPO (no aplica a este tipo de modelo).
 
 ## Capacidades
 
-- Completar mazos de Commander a partir de un comandante y, opcionalmente, de una lista parcial de cartas.
-- Generación iterativa de piezas de sinergia y combo, recalculando las recomendaciones sobre las elecciones anteriores.
-- Reconocimiento y backfill de staples casi universales (por ejemplo, Sol Ring o Command Tower) hasta un recuento objetivo.
-- Poda opcional de mazos ya ensamblados mediante un discriminador que vuelve a puntuar y descarta la carta peor ajustada.
-- Soporte de comandantes partner (el CLI acepta `--commander` de forma repetible).
-- Clasificación de cartas por tiers (staple, mid-tier y long-tail) en `card_tiers.json`.
-- Filtro determinista de legalidad por identidad de color aplicado como post-proceso (`legal_mask` en `training/complete_deck.py`).
-- API Python (`ensemble_complete_deck`) y CLI (`training/ensemble.py`) con parámetros de tamaño de bloque, temperatura y checkpoint de poda.
-- No soporta tool calling, function calling, agentes, generación de texto libre, visión ni audio; no es un modelo generativo de lenguaje.
+- Recomendación de cartas para completar mazos de Commander a partir de un comandante y una lista parcial opcional.
+- Soporte de comandantes asociados (partner commanders), mediante el parámetro repetible `--commander`.
+- Generación iterativa de la fase de sinergia con control de tamaño de bloque (`--chunk-size`) y temperatura (`--temperature`).
+- Clasificación de cartas por tiers (staple, mid-tier, long-tail) mediante card_tiers.json.
+- Generalización a comandantes nunca vistos en entrenamiento gracias a los embeddings basados en contenido (Recall@50 de 0,29 a 0,44 en el split held-out-commander).
+- Filtrado determinista de legalidad por identidad de color (`legal_mask` en training/complete_deck.py).
+- Pasada de poda opcional para repuntuar y recortar el mazo ensamblado.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni razonamiento multi-paso en el sentido habitual.
 
 ## Casos de uso
 
-- Asistente de construcción de mazos en una web o aplicación: el modelo recibe el comandante y la lista que el usuario lleva escrita y devuelve sugerencias puntuadas con su origen (`synergy` o `staple`), lo que permite mezclar descubrimiento y relleno de staples en la misma interfaz.
-- Autorrelleno de mazos para jugadores noveles: la fase de backfill garantiza que las cartas casi obligatorias del formato estén presentes, evitando listas incompletas o sin ramp ni tierras de comandante.
-- Descubrimiento de sinergias para comandantes nuevos: la evaluación sobre comandantes no vistos en entrenamiento (Recall@50 entre 0,29 y 0,44) indica que el modelo recomienda por contenido de carta y no solo por co-ocurrencia, lo que resulta útil justo después de una nueva expansión.
-- Poda de mazos sobredimensionados: con `--prune-checkpoint`, el discriminador re-puntúa una lista de más de 100 cartas y señala las peores incorporaciones, un paso que ningún modelo puramente generativo puede hacer.
-- Generación de listas semilla para playtesting: partiendo de un comandante y cero cartas (mask ratio 0,9), el sistema produce un mazo completo con Precision@50 de 0,54 sobre el checkpoint de staples, suficiente para iterar rápidamente en pruebas.
-- Analítica de popularidad de cartas: `card_tiers.json` permite segmentar el vocabulario en staple, mid-tier y long-tail para estudios de metajuego o para priorizar qué cartas mostrar en una herramienta de terceros.
-- Integración en pipelines de terceros: al ser código Python con licencia MIT y checkpoints descargables vía `huggingface_hub`, se puede envolver en un servicio HTTP interno que consuma el frontend de una web de decks.
+- Asistencia a jugadores noveles de Commander: dado un comandante, el modelo devuelve una lista inicial de 20 cartas candidatas con puntuación y fuente (sinergia o staple), lo que reduce la barrera de entrada al formato.
+- Herramientas web de construcción de mazos: el ensamblado puede integrarse en una interfaz que muestre sugerencias en tiempo real mientras el usuario edita la lista, aprovechando la fase de sinergia para piezas de combo y la de relleno para staples.
+- Análisis de mazos existentes: la pasada de poda repuntúa un mazo ya construido y señala las cartas de peor ajuste, útil para revisiones de listas antes de torneos.
+- Generación de mazos temáticos o de presupuesto: combinando el tier de cada carta (staple/mid-tier/long-tail) con el ranking de sinergia se pueden filtrar sugerencias por rango de popularidad o coste.
+- Investigación en sistemas de recomendación de conjuntos: el código de entrenamiento y evaluación (github.com/nsaroiu/mtg-deck-completion) sirve como referencia reproducible para problemas de recomendación con vocabulario cerrado y restricciones de legalidad.
+- Evaluación de generalización a ítems fríos: el split held-out-commander permite medir cómo rinden los embeddings híbridos sobre entidades nunca vistas, un caso relevante para sistemas de recomendación en dominios con catálogo en expansión.
+- Integración en pipelines de datos de Moxfield: el modelo puede puntuar listas nuevas y detectar inconsistencias o cartas atípicas respecto a los patrones aprendidos.
 
 ## Benchmarks y rendimiento
 
-Evaluación del checkpoint de reconocimiento de staples sobre el split de validación, en función del porcentaje de mazo ya conocido (mask ratio bajo = mazo casi completo; alto = mazo casi vacío):
+Resultados de evaluación en el split de validación del checkpoint de reconocimiento de staples (Recall@50 / Precision@50 / MRR según el ratio de máscara, donde un ratio bajo indica mazo casi completo y uno alto mazo casi vacío):
 
-| Mask ratio | Recall@50 | Precision@50 | MRR |
+| Ratio de máscara | Recall@50 | Precision@50 | MRR |
 |---|---|---|---|
 | 0,1 (mazo casi completo) | 0,57 | 0,10 | 0,121 |
 | 0,5 | 0,48 | 0,40 | 0,066 |
 | 0,9 (mazo casi vacío) | 0,36 | 0,54 | 0,045 |
 
-Split de comandantes no vistos en entrenamiento (generalización por contenido de carta en lugar de co-ocurrencia memorizada):
-
-| Métrica | Valor |
-|---|---|
-| Recall@50 en el mismo rango de mask ratio | 0,29–0,44 |
-
-El autor indica que el desglose completo por tier de popularidad de carta, así como las métricas propias de los checkpoints de sinergia y de poda, están en la salida de evaluación del repositorio de GitHub. No se han publicado resultados de benchmarks de otros modelos en la información disponible para establecer comparaciones directas.
+En el split held-out-commander (comandantes nunca vistos en entrenamiento), el Recall@50 se sitúa entre 0,29 y 0,44 en el mismo rango de ratios, por encima del azar. El desglose completo por tier de popularidad de carta y las métricas propias de los checkpoints de sinergia y poda están en la salida de evaluación del repositorio de GitHub. No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 0,2 GB, por lo que los tres checkpoints son pequeños y el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican modelos concretos; el código usa `pick_device()` para seleccionar el dispositivo automáticamente, por lo que basta con una GPU NVIDIA con CUDA operativa.
-- Cabe en GPU consumer: sí, a tenor del tamaño del repositorio; no se publica una cifra exacta de VRAM ni de memoria en CPU.
-- Opciones de despliegue: scripts PyTorch del repositorio (`training/ensemble.py` como CLI y `training/complete_deck.py` para un único especialista). No hay soporte para vLLM, llama.cpp, Ollama ni TGI, ni paquete pip independiente.
+- El repositorio completo ocupa 0,2 GB, por lo que los checkpoints y archivos auxiliares caben holgadamente en memoria de cualquier GPU consumer.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,2 GB), es previsible que quepa en GPUs con 4-8 GB de VRAM, aunque no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible; el código incluye `pick_device()` para seleccionar dispositivo automáticamente (CPU o GPU).
+- Cabe en GPU consumer: sí, con alta probabilidad dado el tamaño del repositorio, aunque no se especifica un modelo concreto.
+- Opciones de despliegue: no hay paquete pip independiente; la carga requiere el tokenizer y el código de modelo del repositorio de GitHub (`tokenizer/` y `training/`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo). Existe una CLI en `training/ensemble.py` y un script de especialista único en `training/complete_deck.py`.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la información disponible modelos comparables publicados con arquitectura y métricas equivalentes para recomendación de mazos de Commander.
+No se han encontrado modelos comparables en la información proporcionada. Se trata de un recomendador específico de dominio (MTG Commander) sin alternativas identificadas en la búsqueda web disponible.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nsaroiu/mtg-deck-completion | no disponible | no aplica (conjunto de cartas) | Recall@50 0,36–0,57 en validación; 0,29–0,44 en comandantes no vistos | MIT | Pesos en Hugging Face y código en GitHub; 0 descargas |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| nsaroiu/mtg-deck-completion | no disponible | no aplica | Recall@50 0,36-0,57 (validación) | MIT | Hugging Face + GitHub |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El ranking dentro del tier de staples es impreciso en contextos casi vacíos: el modelo acierta con aproximadamente un 90 % de precisión que una carta staple pertenece al mazo, pero no ordena con fiabilidad cuál concreta es el objetivo; la fase de backfill existe precisamente para paliar este comportamiento.
-- La legalidad por identidad de color no se aprende: se impone como post-filtro determinista (`legal_mask`). Usar los logits en crudo sin ese filtro puede producir recomendaciones ilegales para el comandante elegido.
-- La model card original está truncada en el apartado de limitaciones ("Using the raw logits withou..."), por lo que puede haber advertencias adicionales del autor no recogidas aquí.
-- No se declara el número de parámetros, la composición exacta del dataset ni los detalles de entrenamiento, lo que dificulta la reproducibilidad y la comparación con otros sistemas.
-- El modelo está entrenado exclusivamente con listas públicas de Moxfield del formato Commander; cabe esperar sesgo hacia estilos de mazo sobrerrepresentados en plataformas online (mazos populares, competitivos o de creadores de contenido) y un peor comportamiento en estrategias minoritarias.
-- El alcance es únicamente Commander/EDH: no hay soporte declarado para otros formatos como Modern, Standard o Draft.
-- No existe paquete pip ni API de servicio: para usarlo hay que clonar el repositorio de GitHub e instalar sus dependencias, lo que añade fricción de integración y acopla el despliegue al código de entrenamiento.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación independiente de la comunidad sobre los resultados reportados.
-- Las métricas publicadas se limitan a Recall@50, Precision@50 y MRR; no se informan métricas de diversidad, coherencia de curva de maná ni satisfacción de jugadores.
-- Licencia MIT: permite uso comercial y modificación, pero conviene revisar los términos de Moxfield y de los datos de origen de las listas antes de explotar el modelo en un producto.
+- El ranking de staples es impreciso en contextos casi vacíos: el modelo reconoce con seguridad que un staple pertenece (aproximadamente 90 % de precisión cuando predice uno) mucho antes de ordenar con fiabilidad qué staple concreto es el objetivo; la fase de relleno del ensamblado existe precisamente para paliar esto.
+- La legalidad por identidad de color no se aprende: se impone como post-filtro determinista (`legal_mask` en training/complete_deck.py); usar los logits en bruto sin ese filtro puede producir sugerencias ilegales.
+- No hay paquete pip independiente: la inferencia exige clonar el repositorio de GitHub y disponer de `tokenizer/` y `training/`.
+- El pipeline de recolección de datos de Moxfield y la interfaz web construida sobre el modelo no son públicos.
+- El modelo está entrenado exclusivamente con listas de Commander de Moxfield, por lo que puede reflejar sesgos de esa comunidad (popularidad de ciertos arquetipos, comandantes y staples) y no cubre otros formatos de MTG.
+- Riesgo de alucinación en el sentido de recomendar cartas poco adecuadas para comandantes raros: la evaluación held-out-commander muestra Recall@50 de 0,29-0,44, inferior al rendimiento sobre comandantes vistos en entrenamiento.
+- La licencia MIT permite uso comercial, pero no se especifican restricciones adicionales sobre los datos de Moxfield subyacentes.
+- No se dispone de información sobre idiomas, cuantización ni latencia, lo que limita la planificación de despliegues en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nsaroiu/mtg-deck-completion
 - Dataset de entrenamiento: https://huggingface.co/datasets/nsaroiu/moxfield-dump
-- Código de tokenizador, modelo y pipeline de entrenamiento/evaluación: https://github.com/nsaroiu/mtg-deck-completion
-- Origen de las listas de mazos: https://moxfield.com
-- Nota: la búsqueda web realizada no devolvió resultados relevantes sobre este modelo (solo enlaces genéricos a Gmail), por lo que no hay papers, blogs ni demos adicionales que enlazar.
+- Código de entrenamiento y evaluación: https://github.com/nsaroiu/mtg-deck-completion
+- Moxfield (fuente de las listas): https://moxfield.com

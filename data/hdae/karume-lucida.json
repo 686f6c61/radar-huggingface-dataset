@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "hdae/karume-lucida at main - Hugging Face",
-      "url": "https://huggingface.co/hdae/karume-lucida/tree/main",
-      "snippet": "Instructions to use hdae/karume-lucida with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries BiRefNet How to use hdae/karume-lucida with BiRefNet:"
-    },
-    {
-      "title": "hdae/karume-lucida · Hugging Face",
-      "url": "https://huggingface.co/hdae/karume-lucida",
-      "snippet": "hdae / karume-lucida like 0 Image Segmentation BiRefNet karume background-removal webgpu arxiv:2401.03407 License:mit Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    }
-  ]
+  "sources": []
 }

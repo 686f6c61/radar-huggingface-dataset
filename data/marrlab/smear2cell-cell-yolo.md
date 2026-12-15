@@ -2,87 +2,91 @@
 
 ## Resumen
 
-MarrLab/smear2cell-cell-yolo es un modelo publicado en Hugging Face por MarrLab bajo licencia Apache 2.0. Por su identificador, se trata presumiblemente de un detector de células basado en la familia YOLO, orientado a la tarea de "smear2cell", es decir, la deteccion y segmentacion de células en frotis (smears) microscópicos. El nombre sugiere un pipeline de vision por computador para citología, donde el modelo localizaria células individuales en imagenes de frotis teñidos.
+smear2cell-cell-yolo es un par de modelos YOLO26s de un solo clase ("cell") desarrollados por MarrLab para la deteccion y segmentacion de nucleos y celulas nucleadas (linea leucocitaria) en imagenes de frotis hematologicos de sangre periferica y aspirados de medula osea. Forma parte del pipeline smear2cell, una herramienta de codigo abierto (MIT) para el procesamiento de imagenes de portaobjetos completos (whole-slide images) en hematologia y citologia.
 
-La model card publicada por el autor esta practicamente vacia: solo contiene la declaracion de licencia `apache-2.0`, sin descripcion, sin especificaciones, sin datos de entrenamiento ni resultados de evaluacion. El repositorio no registra descargas ni likes en el momento de la consulta, y no se ha publicado informacion sobre el pipeline de Hugging Face asociado.
-
-Dado que no existe documentacion tecnica en la informacion disponible, esta ficha se limita a reflejar los datos verificables del repositorio y marca explicitamente como "no disponible" cualquier especificacion que no pueda confirmarse. Se recomienda precaucion antes de usar el modelo en produccion sin validacion adicional.
+El repositorio incluye dos variantes: `best.pt`, un modelo de deteccion que devuelve cajas delimitadoras, y `best_seg.pt`, un modelo de segmentacion de instancias que devuelve cajas y mascaras de celula completa. Ambos se entrenaron sobre teselas de 512 x 512 px a resolucion nativa del escaner (aproximadamente 0,25 um/px) con tincion Romanowsky (May-Grunwald-Giemsa, Pappenheim, Wright). Es relevante porque cubre una tarea especifica de patologia digital donde los modelos genericos de deteccion no rinden bien debido a la variabilidad de tinciones, escaneres y densidad celular.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere familia YOLO, sin confirmar) |
+| Arquitectura | YOLO26s (deteccion) y YOLO26s-seg (segmentacion de instancias), familia Ultralytics |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de 512 x 512 px) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch `.pt`; cuantizacion no documentada) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | AGPL-3.0 (el codigo de smear2cell es MIT) |
+| Formato de pesos | PyTorch `.pt` (Ultralytics): `best.pt`, `best_seg.pt` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador `cell-yolo` sugiere una red de deteccion de objetos de la familia YOLO (You Only Look Once) adaptada a la deteccion de células, pero no hay confirmacion en la documentacion disponible sobre la version concreta (YOLOv5, YOLOv8, YOLO11 u otra), el backbone, la cabeza de deteccion ni si incorpora segmentacion.
+Ambos modelos pertenecen a la familia YOLO26s de Ultralytics. La variante de deteccion parte de pesos preentrenados en COCO y se entrena sobre seis conjuntos de datos anotados de sangre y medula osea (cajas, poligonos y mascaras de instancia convertidas a cajas), con 7.036 teselas de entrenamiento y 1.350 de validacion. La variante de segmentacion parte de los pesos del modelo de deteccion y se entrena sobre los cuatro de esos conjuntos que incluyen contornos celulares, con 3.657 teselas de entrenamiento y 820 de validacion (21.038 y 4.871 celulas respectivamente).
 
-Tampoco hay datos sobre el conjunto de entrenamiento: no se indica el numero de imagenes, la procedencia de los frotis, el esquema de anotacion (bounding boxes, mascaras, puntos), las tecnicas de aumento de datos ni si se realizo ajuste fino desde un checkpoint preentrenado. No se dispone de informacion sobre validacion, metricas de entrenamiento ni protocolo de evaluacion.
+El entrenamiento utiliza teselas de 512 x 512 px a resolucion nativa del escaner, con aumentos fuertes de color, rotacion y escala para mejorar la robustez frente a distintas tinciones y escaneres. Todas las celulas nucleadas anotadas se mapean a una unica clase `cell`. No se documenta el uso de tecnicas como RLHF/DPO (no aplicables a un modelo de vision) ni innovaciones adicionales mas alla del pipeline estandar de Ultralytics.
 
 ## Capacidades
 
-- Deteccion de células en imagenes de frotis (inferido del identificador del modelo, no documentado).
-- Posible localizacion mediante bounding boxes o segmentacion, sin confirmar.
-- Capacidades de generacion de texto: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo "thinking", vision general, audio u otras capacidades especiales: no disponible.
+- Deteccion de celulas nucleadas (linea leucocitaria) en frotis de sangre periferica y aspirados de medula osea mediante cajas delimitadoras (`best.pt`).
+- Segmentacion de instancias con mascaras de celula completa (`best_seg.pt`).
+- Procesamiento de imagenes de portaobjetos completos (whole-slide images) por teselado a 512 x 512 px.
+- Robusta frente a distintas tinciones Romanowsky (May-Grunwald-Giemsa, Pappenheim, Wright) y distintos escaneres gracias a los aumentos de color, rotacion y escala.
+- Integracion con la herramienta smear2cell mediante linea de comandos (`smear2cell-process`).
+- Uso directo con la libreria Ultralytics sobre arrays NumPy en formato BGR.
+- No detecta globulos rojos ni plaquetas.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo ni tool calling (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- **Conteo automatizado de células en frotis**: si el modelo funciona como detector YOLO, podria usarse para contar células en imagenes de microscopio y reducir el trabajo manual en laboratorios de citologia. Requiere validacion previa contra el ground truth del laboratorio.
-- **Precribado en citologia**: integrado en un pipeline de adquisicion de imagenes, el detector podria marcar regiones de interes para revision por un citotecnologo, actuando como filtro de primera pasada.
-- **Anotacion asistida**: como generador de propuestas de bounding boxes para acelerar el etiquetado de nuevos conjuntos de datos de frotis.
-- **Control de calidad de preparaciones**: deteccion de densidad celular o distribucion espacial para descartar frotis mal preparados antes del analisis.
-- **Investigacion en imagen biomedica**: uso como baseline o componente en estudios comparativos de detectores de células.
-- **Prototipado rapido**: dado que la licencia es Apache 2.0, puede integrarse en prototipos academicos o comerciales sin restricciones de licencia, siempre que se valide su rendimiento.
-
-En todos los casos, la ausencia de documentacion y de metricas publicadas obliga a una evaluacion independiente antes de cualquier uso real.
+- **Analisis de frotis de sangre periferica en laboratorio clinico**: el modelo detecta y localiza leucocitos en imagenes de portaobjetos completos, permitiendo al pipeline smear2cell contar y recortar celulas para su posterior clasificacion morfologica.
+- **Estudio de aspirados de medula osea**: con la configuracion `bone_marrow` de smear2cell, el modelo identifica celulas nucleadas en muestras de medula para analisis diferencial y cuantificacion de la celularidad.
+- **Cuantificacion automatizada de carga celular**: la salida de cajas y mascaras permite calcular conteos por area y densidad celular en teselas, util para informes cuantitativos reproducibles.
+- **Preprocesado para clasificacion celular downstream**: las mascaras de `best_seg.pt` recortan celulas individuales que pueden alimentar modelos de clasificacion de subtipos leucocitarios o modelos de vision-lenguaje para descripcion morfologica.
+- **Control de calidad de escaneos**: la deteccion sobre teselas permite detectar regiones con celulas mal enfocadas o tinciones anomalas comparando la densidad detectada con la esperada.
+- **Investigacion en patologia digital**: el modelo sirve como componente base en estudios de segmentacion celular en hematologia, con pesos abiertos y pipeline reproducible.
+- **Integracion en pipelines de CI/CD de imagen medica**: al ser un modelo Ultralytics con inferencia sobre arrays NumPy, puede integrarse en scripts de procesamiento por lotes y validacion automatizada de conjuntos de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de validacion sobre teselas reservadas con confianza 0,25:
+
+| Modelo | Precision | Recall | Box mAP50 | Box mAP50-95 | Mask mAP50 | Mask mAP50-95 |
+|---|---|---|---|---|---|---|
+| `best.pt` | 0,923 | 0,941 | 0,972 | 0,829 | — | — |
+| `best_seg.pt` | 0,933 | 0,943 | 0,978 | 0,848 | 0,978 | 0,835 |
+
+La deteccion se valida sobre sus 1.350 teselas; la segmentacion sobre las 820 teselas con contornos. No se han publicado comparativas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamano del modelo, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; los modelos YOLO suelen caber en GPU de consumo, pero no hay datos del checkpoint concreto.
-- Opciones de despliegue: no documentadas. Si se confirma la arquitectura YOLO, seria compatible con Ultralytics, ONNX Runtime, TensorRT o OpenVINO, pero no hay confirmacion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de un YOLO26s (variante small) con entrada de 512 x 512 px, es esperable que quepa en GPU de consumo, aunque no se documenta la cifra exacta.
+- GPU recomendadas: no disponible. Por tamano de modelo (YOLO26s), es compatible con GPU de consumo tipo RTX 3060/4060/4090 y con GPU de datacenter (A100, H100), aunque no se especifican requisitos oficiales.
+- Cabe en GPU de consumo: previsiblemente si, por la variante "s" de YOLO26, pero no confirmado en la documentacion.
+- Opciones de despliegue: inferencia directa con Ultralytics (Python) y mediante el pipeline smear2cell (`smear2cell-process`). No se documentan exportaciones a ONNX, TensorRT, OpenVINO ni integracion con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vision).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia de categoria, el modelo compite con otros detectores/segmentadores de celulas en frotis hematologicos basados en YOLO o en arquitecturas de segmentacion celular, pero no se dispone de cifras para establecer una comparativa rigurosa.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MarrLab/smear2cell-cell-yolo | no disponible | no aplica | no disponible | Apache 2.0 | Hugging Face |
-| YOLOv8 / YOLO11 (Ultralytics) | 3-70 M aprox. (segun variante) | no aplica | benchmarks publicos en COCO | AGPL-3.0 / Enterprise | GitHub, pip |
-| Cellpose | no disponible | no aplica | benchmarks publicos en segmentacion celular | BSD-3-Clause | GitHub, pip |
-| StarDist | no disponible | no aplica | benchmarks publicos en segmentacion de nucleos | BSD-3-Clause | GitHub, pip |
-
-La comparativa es orientativa: no hay datos publicados del modelo de MarrLab que permitan una comparacion cuantitativa con estas alternativas.
+| smear2cell-cell-yolo (`best.pt` / `best_seg.pt`) | no disponible | no aplica (vision, 512 x 512 px) | Box mAP50 0,972 / 0,978; Mask mAP50 0,978 | AGPL-3.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card esta vacia salvo por la licencia; no hay descripcion de uso previsto, datos de entrenamiento ni metricas.
-- No se puede confirmar la arquitectura ni el tamano del modelo a partir de la documentacion.
-- Riesgo de sesgo desconocido: al no documentarse el conjunto de entrenamiento, se desconoce si el modelo generaliza a distintos tipos de tincion, microscopios o poblaciones celulares.
-- Riesgo de alucinacion en el sentido de falsos positivos o detecciones espurias: sin metricas de precision/recall no es posible cuantificarlo.
-- Sin garantias de robustez ante variaciones de iluminacion, enfoque o calidad de la preparacion.
-- Uso clinico: no debe emplearse en diagnostico medico sin validacion regulatoria y supervision profesional.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion traslada toda la responsabilidad de validacion al usuario.
-- Repositorio sin descargas ni likes: no hay evidencia de uso o validacion por parte de la comunidad.
+- Entrenado solo con lineas leucocitarias de sangre y medula osea. Otros tipos celulares (por ejemplo, macrofagos o celulas epiteliales en citospins) pueden detectarse, pero no formaron parte del entrenamiento, por lo que su rendimiento no esta garantizado.
+- En agrupaciones muy densas y oscuras se pierden algunas celulas.
+- Las mascaras son salida cruda del modelo; ocasionalmente una mascara cubre dos celulas en contacto.
+- No detecta globulos rojos ni plaquetas.
+- Licencia AGPL-3.0 para los pesos (heredada de Ultralytics), lo que impone obligaciones de copyleft en uso en red y puede restringir su uso en productos propietarios. El codigo de smear2cell es MIT.
+- Riesgo de falsos positivos y negativos en funcion de la calidad del escaneo, la tincion y la resolucion; se recomienda validar con el umbral de confianza (0,25 por defecto) sobre datos propios.
+- No es un modelo de lenguaje: no soporta generacion de texto, razonamiento, tool calling ni capacidades multilingues.
+- No se documentan sesgos especificos ni evaluaciones fuera de los conjuntos de validacion descritos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MarrLab/smear2cell-cell-yolo
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.
+- Repositorio smear2cell: https://github.com/marrlab/smear2cell
+- Licencia Ultralytics: https://ultralytics.com/license

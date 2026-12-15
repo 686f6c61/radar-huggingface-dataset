@@ -2,94 +2,103 @@
 
 ## Resumen
 
-`DJTomato/ps4-diffusion-models` no es un modelo de lenguaje nuevo, sino un repositorio de checkpoints de difusion preconvertidos al formato propietario `PSD1` en cuantizacion Q8_0, disenados para ejecutarse directamente en la GPU GCN de una PlayStation 4 mediante una aplicacion homebrew. El autor, DJTomato, empaqueta cinco modelos de generacion de imagenes ya existentes (tres de SD 1.5 y dos de SDXL) listos para descarga HTTPS desde la interfaz web o la aplicacion de TV del propio sistema.
+GarlicDiffusion es una aplicación homebrew para PlayStation 4 y PS4 Pro que ejecuta modelos de difusión de imágenes —Stable Diffusion 1.5 y SDXL 1.0— directamente sobre la GPU AMD GCN de la consola, sin PC ni conexión a la nube durante la inferencia. El repositorio `DJTomato/ps4-diffusion-models` actúa como catálogo de modelos preconvertidos al formato propietario `PSD1` (pesos cuantizados a Q8_0 con escalas FP16), listos para descargarse desde la propia consola. El autor es DJTomato, y el proyecto se inspira en Garlic LLM de Leonardo Alegría.
 
-El interes tecnico del repositorio no esta en los pesos en si, sino en la cadena de conversion y despliegue: adaptar pesos de Stable Diffusion 1.5 y SDXL a un formato cuantizado de 8 bits que pueda ejecutarse en el hardware grafico de una consola de 2013 con unos 1,84 TFLOPS en su GPU. Los tamanos de cada checkpoint (1220 MiB para SD 1.5 y 3716 MiB para SDXL) son coherentes con pesos Q8_0 y permiten inferencias de entre 25 y 75 segundos segun modelo y modo.
-
-Es relevante como ejemplo de inferencia de difusion en hardware muy limitado y como recurso para la comunidad de homebrew de PS4, aunque su utilidad fuera de ese ecosistema es practicamente nula: el formato `PSD1` no es compatible con runtimes convencionales como diffusers, ComfyUI o A1111.
+El repositorio, de 49,2 GB, agrupa checkpoints SDXL e Illustrious (como WAI Illustrious v17 DMD2, Prefect Illustrious XL v2 DMD2 y Nova Anime XL v18 DMD2) junto con complementos de corrección facial (FaceFix VAE) y un upscaler Real-ESRGAN AnimeVideo v3. Su relevancia radica en demostrar inferencia de modelos de difusión de gran tamaño en hardware de 2013 mediante cuantización agresiva y kernels GCN escritos a bajo nivel, con soporte de LoRA sin consumo de VRAM y una interfaz web accesible desde la red local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion latente (UNet) sobre SD 1.5 y SDXL, segun checkpoint |
-| Parametros totales | no disponible (depende del checkpoint; SD 1.5 ~860M, SDXL ~2.6B en UNet, dato no confirmado en la fuente) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | Q8_0 unicamente (formato `PSD1`) |
-| Idiomas soportados | no disponible (prompts en texto; idioma no declarado) |
-| Licencia | no disponible |
-| Formato de pesos | `PSD1` (Q8_0), formato propietario para PS4; no safetensors ni GGUF |
+| Arquitectura | Difusion latente (U-Net + VAE + codificadores CLIP); checkpoints SD 1.5 y SDXL 1.0 derivados |
+| Parametros totales | No disponible (varia por checkpoint; los SDXL ocupan ~3.716 MiB en formato PSD1 Q8_0) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image; ventana de tokens CLIP limitada a 77 tokens por prompt) |
+| Tipos de cuantizacion | PSD1 propietario: pesos Q8_0 + escalas FP16 |
+| Idiomas soportados | Ingles y espanol (segun etiquetas de la model card) |
+| Licencia | GPL-3.0 |
+| Formato de pesos | PSD1 (`unet.psd1`, `clip_l.psd1`, `clip_g.psd1`, `vae.psd1`, `preset.cfg`); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningun modelo: redistribuye pesos de terceros convertidos a Q8_0 y empaquetados en el formato `PSD1` para ejecucion en la GPU GCN de PS4. Los modelos base son MeinaMix V11 (8-step), DreamShaper 8 y Anything V5 sobre SD 1.5, y WAI-Illustrious v17 y v14 con DMD2 (6-step) sobre SDXL. Las tecnicas de aceleracion por destilacion (8-step y DMD2 con CFG 1.0) permiten reducir el numero de pasos de muestreo, algo critico dado el bajo rendimiento del hardware objetivo.
+Los modelos del repositorio no han sido entrenados por el autor: son checkpoints de la comunidad (Stable Diffusion 1.5, SDXL 1.0 e Illustrious XL, algunos fusionados con aceleradores DMD2/LCM) reconvertidos al formato `PSD1` para ejecución bare-metal sobre la GPU GCN de PS4. Cada carpeta es autocontenida e incluye U-Net, codificadores de texto CLIP (solo `clip_l` en SD 1.5; `clip_l` y `clip_g` en SDXL), VAE y un `preset.cfg` con parámetros recomendados de muestreo (pasos, CFG, sampler).
 
-No se documentan datos de entrenamiento, composicion del dataset ni procesos de RLHF o DPO, ya que el autor no entrena los modelos. Los creditos de la model card atribuyen los pesos a WAI-Illustrious, MeinaMix, DreamShaper, Anything V5, ByteDance Hyper-SD y Tianwei Yin (DMD2). La innovacion tecnica es la conversion y el runtime de inferencia en consola, no el modelo en si.
+La innovación técnica principal es la cuantización Q8_0 con escalas FP16 y la integración con el asignador de memoria directa ("Garlic") y los kernels PM4 de Garlic LLM. El proyecto añade fusión de LoRA Kohya sin consumo de VRAM, corrección automática de caras y ojos (ADetailer) mediante VAE adicionales (`vae_enc`) y un upscaler Real-ESRGAN AnimeVideo v3 que produce salidas 1080p y 4K. No se dispone de información sobre datasets de entrenamiento originales, número de tokens ni procesos de RLHF/DPO, ya que corresponden a los modelos base de terceros.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con SD 1.5 (MeinaMix, DreamShaper, Anything V5) y SDXL (WAI-Illustrious v17 y v14).
-- Estilos especializados: anime brillante (MeinaMix), fantasia 2.5D (DreamShaper), anime cel-shaded (Anything V5) e ilustracion nitida (WAI-Illustrious).
-- Muestreo acelerado: 8 pasos en SD 1.5 y 6 pasos con DMD2 y CFG 1.0 en SDXL.
-- Upscaling opcional con RealESRGAN a 1080p tras la generacion.
-- Descarga directa de modelos desde la interfaz web o la app de TV de la PS4.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o video.
+- Generación de imágenes text-to-image con SD 1.5 y SDXL 1.0 (resoluciones nativas de 768×1024 en PS4 base y 1024×1344 en PS4 Pro).
+- Inferencia 100 % offline en la GPU de la consola, sin PC ni servicios en la nube.
+- Fusión de LoRA Kohya en tiempo de ejecución sin consumo de VRAM.
+- Corrección automática de caras y ojos (ADetailer) mediante VAE FaceFix.
+- Upscaling con Real-ESRGAN AnimeVideo v3 a 1080p Full HD y 4K UHD.
+- Muestreo acelerado con DMD2/LCM (4-6 pasos, CFG 1.0-1.4) en los checkpoints Illustrious.
+- Interfaz en la TV con DualShock 4 (modos Easy Mode y Advanced Studio a 60 FPS) y Web Studio accesible en `http://<PS4-IP>:8081`.
+- API de bot de Discord y actualizador OTA vía GitHub.
+- Prompts en inglés y español (según etiquetas del repositorio).
 
 ## Casos de uso
 
-- Generacion de arte anime en PS4: MeinaMix V11 en 8 pasos produce imagenes en unos 25 segundos mas el upscale a 1080p, adecuado para uso recreativo en consola base y Pro.
-- Ilustracion de fantasia 2.5D: DreamShaper 8 ofrece resultados versatiles en unos 75 segundos, util para prototipado visual sin PC.
-- Estilo cel-shaded para fan art: Anything V5 genera imagenes de anime con lineas limpias en torno a 75 segundos por imagen.
-- Ilustracion de alta calidad en SDXL: WAI-Illustrious v17 con DMD2 produce resultados nitidos en unos 50 segundos en modo Quiet con CFG 1.0.
-- Reproduccion de estilos consolidados: la variante v14 de WAI-Illustrious sirve como referencia estable para comparar resultados entre versiones.
-- Demostracion de inferencia de difusion en hardware antiguo: util para investigacion sobre despliegue en GPUs GCN de baja potencia y tecnicas de destilacion de pasos.
-- Uso offline en consola: al descargarse los checkpoints al almacenamiento local, la generacion no requiere conexion una vez instalados.
+- Generación de ilustraciones anime en la propia consola: los checkpoints Illustrious con DMD2 permiten obtener imágenes 1024×1344 en torno a 120 segundos en PS4 Pro con solo 4-6 pasos, útil para aficionados que quieran crear arte sin depender de un PC con GPU.
+- Prototipado de prompts desde el móvil: el Web Studio expuesto en la red local permite lanzar generaciones desde cualquier navegador, lo que facilita iterar prompts sin ocupar la televisión.
+- Retoque facial automatizado: el complemento FaceFix (ADetailer) corrige caras y ojos en retratos generados, reduciendo artefactos típicos de SDXL en planos cercanos.
+- Upscaling de imágenes a 1080p/4K: Real-ESRGAN AnimeVideo v3 integrado permite reescalar renders para impresión o fondos de pantalla sin salir de la consola.
+- Integración en comunidades de homebrew: la API de bot de Discord permite a un servidor solicitar imágenes al PS4 de forma remota, útil para demos y eventos.
+- Experimentación educativa con cuantización: el formato PSD1 y los kernels GCN sirven como caso de estudio para investigar inferencia de difusión en hardware limitado.
+- Personalización estilística con LoRA: la fusión Zero-VRAM permite aplicar estilos concretos (personajes, paletas) sin necesidad de reconvertir checkpoints.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta tiempos de inferencia aproximados por modelo:
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son tiempos de inferencia medidos en PS4 Pro:
 
-| Modelo | Arquitectura | Tamano | Tiempo estimado | Notas |
-|---|---|---:|---|---|
-| MeinaMix_V11_8step | SD 1.5 | 1220 MiB | ~25 s + upscale 1080p | 8 pasos, base y Pro |
-| DreamShaper_8 | SD 1.5 | 1220 MiB | ~75 s + upscale 1080p | base y Pro |
-| Anything_V5 | SD 1.5 | 1220 MiB | ~75 s + upscale 1080p | base y Pro |
-| WAI_Illustrious_v17_dmd2 | SDXL | 3716 MiB | ~50 s | modo Quiet, CFG 1.0 |
-| waiNSFWIllustrious_v140_dmd2 | SDXL | 3716 MiB | ~50 s | modo Quiet, CFG 1.0 |
+| Modelo | Resolución | Tiempo (PS4 Pro, Quiet 20CU) |
+|---|---|---|
+| WAI Illustrious v17 DMD2 | 16:9 1080p | 68-69 s |
+| WAI Illustrious v17 DMD2 | 1024×1344 | 120 s |
+| WAI Illustrious v17 DMD2 | 1024×1344 + FaceFix | 170 s |
+| Prefect Illustrious XL v2 DMD2 | 1024×1344 + FaceFix | 170,0 s |
+| Nova Anime XL v18 DMD2 | 1024×1344 + FaceFix | 169,9 s |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: PlayStation 4 (base y Pro) con GPU GCN; no esta pensado para PC.
-- VRAM: no disponible como cifra explicita; los checkpoints Q8_0 ocupan 1220 MiB (SD 1.5) y 3716 MiB (SDXL) en almacenamiento y deben caber en la memoria grafica compartida de la consola.
-- GPU recomendadas: exclusivamente la GPU de PS4; no se documenta compatibilidad con A100, H100 ni RTX.
-- Cabe en GPU de consumo: no aplica en el sentido habitual; el runtime es especifico de PS4.
-- Despliegue: aplicacion homebrew de PS4 con interfaz web y app de TV; no compatible con vLLM, llama.cpp, Ollama, TGI, diffusers ni ComfyUI.
-- Latencia: entre 25 y 75 segundos por imagen segun modelo, mas el upscale RealESRGAN a 1080p cuando se aplica.
+- Hardware objetivo: PlayStation 4, PS4 Slim o PS4 Pro con GoldHEN (probado en firmware 9.00 y 11.00).
+- VRAM: no aplica en el sentido habitual; la inferencia usa la GPU AMD GCN de la consola y memoria unificada. Cada checkpoint SDXL ocupa ~3.716 MiB en disco en formato PSD1.
+- Resoluciones soportadas: 768×1024 en PS4 base y 1024×1344 en PS4 Pro.
+- Despliegue: paquete `Garlic-Diffusion.pkg` (7,19 MiB) instalado vía GoldHEN Package Installer; modelos descargados por HTTPS desde el propio repositorio de Hugging Face a `/data/garlic-diffusion/models/`.
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI: el runtime es específico de PS4 (kernels GCN + asignador Garlic).
+- Latencia estimada: 68-170 segundos por imagen según modelo, resolución y uso de FaceFix en PS4 Pro.
+- No cabe en GPU consumer convencional en este formato; para PC habría que usar los checkpoints originales en safetensors con difusores estándar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ps4-diffusion-models (este repo) | Pack de checkpoints SD 1.5/SDXL convertidos | segun checkpoint | `PSD1` Q8_0 | no disponible | Hugging Face, uso en PS4 |
-| SD 1.5 original | Difusion latente | ~860M (UNet) | safetensors/ckpt | CreativeML OpenRAIL-M | amplia, runtimes estandar |
-| SDXL base | Difusion latente | ~2.6B (UNet) | safetensors | CreativeML OpenRAIL++-M | amplia, runtimes estandar |
-| WAI-Illustrious v17 (original) | SDXL afinado | ~2.6B (UNet) | safetensors | no disponible en esta fuente | Civitai/HF, runtimes estandar |
-
-La diferencia clave frente a los originales es el formato: este repositorio solo es utilizable en PS4, mientras que los pesos originales funcionan en cualquier runtime de difusion estandar.
+| GarlicDiffusion (este repo) | No disponible (SD 1.5 / SDXL reconvertidos) | 77 tokens CLIP | 68-170 s/imagen en PS4 Pro | GPL-3.0 | Hugging Face + GitHub Releases |
+| Stable Diffusion XL 1.0 (Stability AI) | ~3.500 M (U-Net + text encoders) | 77 tokens CLIP | Depende de GPU; segundos en RTX 4090 | CreativeML OpenRAIL++-M | Hugging Face |
+| WAI Illustrious v17 (base original) | ~3.500 M | 77 tokens CLIP | Segundos en GPU consumer | Licencia de la comunidad Illustrious | Hugging Face / Civitai |
+| Garlic LLM (Leonardo Alegría) | No disponible | No disponible | LLM en PS4, no difusión | No disponible | garlicllm.dev |
 
 ## Limitaciones y advertencias
 
-- El formato `PSD1` es propietario y no es compatible con diffusers, ComfyUI, A1111 ni otras herramientas convencionales.
-- La licencia no esta declarada en la informacion disponible; los pesos originales tienen sus propias licencias (CreativeML OpenRAIL y similares) que pueden imponer restricciones al uso comercial.
-- Uno de los checkpoints (`waiNSFWIllustrious_v140_dmd2`) esta orientado a contenido NSFW; requiere control de acceso y moderacion en cualquier despliegue compartido.
-- Riesgo de sesgos y alucinaciones visuales inherente a los modelos de difusion base, no evaluado en esta fuente.
-- La cuantizacion Q8_0 puede degradar la fidelidad respecto a los pesos originales en precision completa.
-- Los tiempos de inferencia son estimaciones del autor y pueden variar segun firmware, carga del sistema y modo de ejecucion.
-- Sin garantias de soporte, mantenimiento ni actualizaciones; el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
-- El uso de homebrew en PS4 puede implicar riesgos para la garantia y los terminos de servicio de la plataforma.
+- Requiere una PS4 con GoldHEN y firmware compatible; no funciona en hardware sin jailbreak.
+- Los modelos son reconversiones de checkpoints de terceros: los sesgos y limitaciones de SD 1.5/SDXL (sesgos de representación, estereotipos en prompts) se heredan íntegramente.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta, texto ilegible o detalles incoherentes, especialmente en prompts complejos.
+- Ventana de prompt limitada a 77 tokens CLIP; prompts largos requieren truncado o ponderación.
+- Licencia GPL-3.0 para el código y el paquete; el uso comercial de los checkpoints subyacentes depende de las licencias originales de cada modelo base (SDXL, Illustrious), que deben verificarse por separado.
+- El formato PSD1 es propietario y no es portable a otros runtimes; para uso en PC hay que recurrir a los pesos originales.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: proyecto muy reciente y con poca validación comunitaria.
+- Los tiempos de inferencia son lentos en comparación con GPU modernas (minutos frente a segundos).
+- No se especifican requisitos de almacenamiento total para los 13 modelos, pero el repo completo ocupa 49,2 GB.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/DJTomato/ps4-diffusion-models
-- No se han encontrado en la informacion disponible enlaces adicionales a papers, blogs, repositorios o demos.
+- GitHub del proyecto: https://github.com/DJTOMATO/GarlicDiffusion
+- Releases (PKG): https://github.com/DJTOMATO/GarlicDiffusion/releases/latest
+- Web oficial: https://djtomato.github.io/GarlicDiffusion/
+- Página de características: https://djtomato.github.io/GarlicDiffusion/features.html
+- Catálogo de modelos: https://djtomato.github.io/GarlicDiffusion/models.html
+- Discord de soporte: https://discord.gg/Gbyq3kpGjc
+- Ko-fi del autor: https://ko-fi.com/djtomato
+- Proyecto inspirador (Garlic LLM): https://garlicllm.dev
+- Repositorio Garlic LLM: https://github.com/leonardo-alegria/garlic-llm

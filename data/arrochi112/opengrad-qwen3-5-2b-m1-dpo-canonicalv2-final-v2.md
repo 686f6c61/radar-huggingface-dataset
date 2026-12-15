@@ -2,118 +2,106 @@
 
 ## Resumen
 
-OpenGrad-Qwen3.5-2B-M1-DPO-CanonicalV2-Final-v2 es un artefacto de investigación publicado por el usuario arrochi112 dentro del proyecto OpenGrad. Se trata de un ajuste mediante Direct Preference Optimization (DPO) aplicado sobre el checkpoint seleccionado «M0-final-v2» (paso 1800) del experimento `m0_sft_canonical_v2_final`, que a su vez parte del modelo base Qwen/Qwen3.5-2B. El objetivo no es mejorar capacidades generales, sino afinar la política de invocación de herramientas (tool calling / function calling) de un modelo pequeño de aproximadamente 2.000 millones de parámetros.
+OpenGrad-Qwen3.5-2B-M1-DPO-CanonicalV2-Final-v2 es un ajuste fino por DPO (Direct Preference Optimization) del checkpoint SFT M0-final-v2, que a su vez parte de Qwen/Qwen3.5-2B. Lo desarrolla el usuario arrochi112 dentro del proyecto OpenGrad, y su propósito declarado no es ser un asistente generalista, sino un artefacto de investigación para enrutamiento de llamadas a herramientas: decidir si invocar una herramienta, pedir un dato que falta o rechazar la petición.
 
-El interés del modelo reside en su metodología: el autor documenta con precisión el linaje congelado (hashes de checkpoints, particiones de evaluación y huellas de conjuntos de datos), aplica una política de promoción pre-registrada (`tool_use_promotion_v4`) y publica todos los checkpoints retenidos. Es un ejemplo de evaluación controlada y reproducible sobre un ajuste DPO, más que un modelo listo para producción.
+El modelo hereda la arquitectura y el tamaño de Qwen3.5-2B (un transformer de aproximadamente 2.000 millones de parámetros, con contexto y capacidades de tool calling heredadas del modelo base; la model card no detalla estos extremos). El DPO se aplicó sobre 481 pares de preferencia locales, con beta 0,05 y 120 pasos, combinando desacuerdos deterministas entre base y M0 sobre prompts de Canonical-v2 con una porción curada de When2Call.
 
-Los resultados declarados son modestos: la F1 de llamada pasa de 0,7470 a 0,7548 en una partición confirmatoria interna de 1.277 ejemplos, con una mejora de recall de 0,7594 a 0,7748 y una reducción insignificante del exceso de llamadas (over_call 0,1505 a 0,1529). El propio autor califica el resultado como retención de calibración con ligera mejora, no como un salto de frontera. La model card advierte explícitamente de que es un artefacto de investigación, sin ajuste de seguridad ni alineación, y que no está destinado a uso autónomo de herramientas.
+Es relevante ahora porque documenta de forma inusualmente transparente un problema conocido de los post-entrenamientos de políticas de herramientas: la regresión de capacidades generales. El propio autor advierte que el modelo no debe usarse como asistente general, y retiró la promoción que había obtenido bajo su política interna de evaluación. Es, por tanto, un caso de estudio tanto como un modelo.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda de Qwen/Qwen3.5-2B; no se detalla en la informacion proporcionada) |
-| Parametros totales | aproximadamente 2.000 millones (deducido del nombre del modelo base; no confirmado en la informacion disponible) |
-| Parametros activos | no aplica (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible. Los pesos se publican en safetensors; el entrenamiento DPO se realizo en bfloat16. No se declaran variantes GGUF, AWQ ni GPTQ |
-| Idiomas soportados | no disponible |
-| Licencia | composite-per-source (campo `license: other`); implica licencias agregadas por origen de datos, sin texto unico publicado en la informacion disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 22,6 GB (incluye los checkpoints dpo-checkpoint-30, 60, 90 y 120, mas una ejecucion fallida de 119/120 pasos) |
-| Modelo base | Qwen/Qwen3.5-2B |
-| Checkpoint seleccionado | dpo-checkpoint-30 |
-| Dataset de preferencias | 481 pares locales de calibracion (hash d39168948d09fc3c355cd83f9f0857f310086322b0968fd2e7d78125150faef4) |
-| Repositorio de codigo | OpenGrad (github.com/arjhinety/OpenGrad) |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B; detalles no disponibles) |
+| Parámetros totales | ~2B (según el nombre del modelo base; cifra exacta no disponible) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en safetensors; cuantizaciones GGUF no publicadas) |
+| Idiomas soportados | No disponibles |
+| Licencia | other / composite-per-source (enlazada a la licencia de Qwen/Qwen3.5-2B) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo. Se sabe que es un fine-tuning (relacion declarada `finetune`) del modelo Qwen/Qwen3.5-2B, por lo que hereda su arquitectura de transformer y su tokenizador, pero no se detallan numero de capas, dimensiones, tipo de atencion ni politica de contexto. Tampoco se documenta la composicion del corpus original ni si el modelo base incorpora modos de razonamiento.
+El modelo parte de Qwen/Qwen3.5-2B y aplica un pipeline de dos etapas: primero un SFT (M0-final-v2, checkpoint 1800) entrenado sobre datos derivados de When2Call y Canonical-v2, y después un DPO sobre ese checkpoint SFT (no sobre el modelo base ni sobre un DPO histórico). El DPO usa beta 0,05, learning rate 5e-7, schedule coseno, 120 pasos, semilla 42 y precisión bfloat16. El conjunto de preferencias consta de 481 pares locales (hash `d39168948d09fc3c355cd83f9f0857f310086322b0968fd2e7d78125150faef4`), formados por desacuerdos deterministas base/M0 sobre prompts de entrenamiento Canonical-v2 más una porción acotada y curada de When2Call. Se excluyeron los IDs de evaluación conductual congelados y no se usó ninguna API externa de pago.
 
-El proceso de ajuste esta, en cambio, muy documentado. Se aplico DPO sobre el checkpoint `checkpoint-1800` del experimento padre `m0_sft_canonical_v2_final` (hash del modelo padre `7144579aeecec8b4de25f193ab63085efdf8d9d76b85ed915352291b0152277a`), no sobre el modelo base ni sobre un checkpoint DPO historico. Los hiperparametros fueron beta 0,05, tasa de aprendizaje 5e-7, planificador coseno, 120 pasos, semilla 42 y precision bfloat16. El conjunto de preferencias combina 481 pares de calibracion locales: desacuerdos deterministas entre el modelo base y M0 sobre prompts de entrenamiento de Canonical-v2, mas una porcion acotada y curada del conjunto When2Call. Se excluyeron los identificadores de evaluacion de comportamiento congelados y no se utilizo ninguna API externa de pago.
-
-La innovacion metodologica destacable no es arquitectonica sino evaluativa: seleccion de checkpoint sobre una particion DEV congelada de 2.373 ejemplos (huella `88a56821...`), tolerancia macro pre-registrada de 0,01 (que hizo seleccionar el paso 30 frente al 60) y una unica puntuacion sobre la particion confirmatoria de 1.277 ejemplos (huella `d6d1e394...`). Todos los checkpoints retenidos se publican y la primera identidad M1 se conserva como ejecucion fallida de 119/120 pasos, sin sobrescritura silenciosa.
+La innovación técnica no está en la arquitectura, sino en la metodología de evaluación: selección de checkpoint sobre una partición DEV congelada (2.373 ejemplos, huella `88a56821…`), evaluación única sobre una partición confirmatoria pre-registrada (1.277 ejemplos, huella `d6d1e394…`), y una política de promoción versionada (`tool_use_promotion_v4`) con umbrales de precisión, recall, macro, techo de sobre-llamada, y suelos de aclaración y no soportado. El checkpoint 30 fue promovido el 2026-09-11 y la promoción se retiró el 2026-10-22 al detectarse que la puerta no medía rechazos en ítems respondibles.
 
 ## Capacidades
 
-- Generacion de texto general, heredada del modelo base Qwen/Qwen3.5-2B, aunque no se documentan evaluaciones de calidad de texto en la informacion disponible.
-- Invocacion de herramientas (tool calling) y llamadas a funciones (function calling): es la capacidad sobre la que se ha optimizado el modelo.
-- Calibracion de la decision de llamada: el modelo ha sido ajustado para decidir cuando invocar una herramienta y cuando no hacerlo, con metricas internas de precision, recall, exceso de llamadas (over_call), clarificacion (clarification) y llamadas no soportadas (unsupported).
-- Capacidad de clarificacion: metrica de clarificacion de 0,7655 en la particion confirmatoria, lo que sugiere que el modelo puede solicitar aclaraciones en lugar de invocar herramientas de forma indiscriminada.
-- Razonamiento multi-paso y comportamiento agentico: no verificado. La model card desaconseja explicitamente el uso autonomo de herramientas.
-- Capacidades multilingues: no disponible; no se declaran idiomas soportados.
-- Modos especiales (thinking mode, vision, audio): no disponible.
-- Generacion de codigo, matematicas y otras capacidades especificas: no disponible; no se aportan evaluaciones.
+- Enrutamiento de llamadas a herramientas: decidir si llamar a una herramienta, pedir un dato faltante (clarification) o rechazar (unsupported). Es la capacidad objetivo del ajuste.
+- Tool calling y function calling (etiquetas del repo y del pipeline de entrenamiento).
+- Generación de texto y razonamiento general: presentes en el modelo base, pero degradados por el post-entrenamiento (ver benchmarks).
+- Razonamiento matemático: muy degradado en modo zero-shot (0% en GSM8K 0-shot, con rechazo del 100% de los ítems); recupera parcialmente con 8 ejemplos (55,5%).
+- Seguimiento de instrucciones: IFEval prompt-level strict 45,8% frente a 67,8% del base.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo thinking, visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre calibracion de tool calling: el modelo sirve como punto de comparacion reproducible frente a su padre M0-final-v2 (paso 1800) para estudiar cuanto aporta DPO a la decision de invocacion de herramientas en modelos de ~2.000 millones de parametros.
-- Reproduccion de experimentos DPO: dado que se publican los cuatro checkpoints (30, 60, 90, 120), los hiperparametros completos y el hash del conjunto de preferencias, es util para validar pipelines de DPO y para comparar el efecto del numero de pasos sobre la calibracion.
-- Desarrollo y depuracion de evaluadores de tool calling: las dimensiones no medidas por el evaluador del autor (precision de seleccion de herramienta, validez de argumentos y validez de esquema) son candidatas naturales para construir y probar nuevos arneses de evaluacion sobre este modelo.
-- Punto de partida para ajustes posteriores: al ser un checkpoint DPO promovido y con linaje congelado, puede emplearse como semilla en experimentos de SFT o RL adicionales sobre politica de herramientas, en lugar de partir del modelo base.
-- Estudio de sesgos de sobre-invocacion: con una tasa de over_call de 0,1529 y una tasa de unsupported de 0,5386, el modelo es un caso de estudio util para analizar por que los modelos pequenos invocan herramientas cuando no deberian o eligen funciones fuera del conjunto soportado.
-- Validacion de infraestructura de despliegue: un modelo de ~2.000 millones de parametros en bfloat16 permite probar integraciones con vLLM, TGI o llama.cpp en una unica GPU consumer antes de escalar a modelos mayores.
-- Analisis de riesgos de licencia compuesta: el esquema `composite-per-source` sirve como ejercicio practico para evaluar como se propaga una licencia agregada cuando conviven datos de origenes distintos.
-- Docencia y divulgacion tecnica: el repositorio incluye informes de ejecucion, evaluacion y decision (`reports/M1_DPO_EXECUTION_REPORT.md`, `reports/M1_DPO_EVALUATION.md`, `reports/M2_DECISION.md`) que ejemplifican una metodologia de promocion de checkpoints con criterios pre-registrados.
+- Enrutador de herramientas en un agente: el modelo decide si una consulta del usuario requiere invocar una herramienta, pedir un dato que falta o declinar. Es su propósito declarado y su `call_f1` de 0,7548 en la partición confirmatoria lo hace utilizable como componente de decisión, no como generador de respuestas.
+- Filtro previo de llamadas en pipelines de function calling: con una tasa de sobre-llamada del 15,29% (126 de 824 prompts que no debían disparar llamada), puede colocarse delante de un orquestador para reducir llamadas innecesarias, a cambio de un 19,9% de llamadas perdidas (90 de 453).
+- Investigación sobre regresión de capacidades: sirve como artefacto reproducible para estudiar cómo el post-entrenamiento de políticas de herramientas degrada GSM8K, MMLU-Pro e IFEval, con linaje congelado y hashes verificables.
+- Evaluación de metodologías de promoción de checkpoints: el caso documenta cómo una puerta de promoción (`v4`) puede aprobar un modelo con rechazos del 100% en ítems respondibles, útil para diseñar mejores criterios de aceptación.
+- Gestión de aclaraciones en asistentes transaccionales: su métrica de clarification de 0,7655 permite usarlo en flujos donde es preferible preguntar antes que actuar con datos incompletos (reservas, formularios, altas).
+- Detección de peticiones no soportadas: con una métrica de unsupported de 0,5386, puede emplearse como capa de rechazo en dominios acotados, aunque el rendimiento es moderado.
+- Base para experimentos de alineación con DPO: el pipeline (SFT + DPO con pares de desacuerdo base/SFT) es replicable y está documentado con hiperparámetros y semillas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos numericos son metricas internas de politica de herramientas sobre una particion confirmatoria pre-registrada de 1.277 ejemplos:
+Capacidades generales (model card del autor):
 
-| Ejecucion | call_f1 | precision | recall | over_call | clarification | unsupported |
+| Benchmark | Qwen3.5-2B base | M0-final-v2 @1800 | M1-v2 @30 (este modelo) |
+|---|---:|---:|---:|
+| GSM8K 0-shot accuracy | 67,4% | 0,0% | 0,0% |
+| GSM8K 0-shot refusals | 0 de 1.319 | 1.319 de 1.319 | 1.319 de 1.319 |
+| GSM8K 8-shot accuracy | 70,4% | 56,3% | 55,5% |
+| IFEval prompt-level strict | 67,8% | 45,1% | 45,8% |
+| MMLU-Pro | 49,0% | 37,0% | 37,0% |
+
+Política de herramientas (partición confirmatoria pre-registrada, 1.277 ejemplos):
+
+| Run | call_f1 | precision | recall | over_call | clarification | unsupported |
 |---|---:|---:|---:|---:|---:|---:|
 | M0-final-v2 @1800 | 0,7470 | 0,7350 | 0,7594 | 0,1505 | 0,7682 | 0,5430 |
-| M1-v2 @30 (este modelo) | 0,7548 | 0,7358 | 0,7748 | 0,1529 | 0,7655 | 0,5386 |
+| M1-v2 @30 | 0,7548 | 0,7358 | 0,7748 | 0,1529 | 0,7655 | 0,5386 |
 
-Notas sobre estas cifras, segun la propia model card: la particion confirmatoria es evidencia interna pre-registrada, no un test externo intacto. La poblacion de evaluacion no contiene ejemplos de tipo ANSWER, por lo que `no_call_accuracy` no esta disponible. La precision de seleccion de herramienta, la validez de argumentos y la validez de esquema no son calculadas por el evaluador actual y no se consideran satisfechas. La mejora en F1 y recall es descrita por el autor como retencion de calibracion con ligera mejora, sin reduccion material del exceso de llamadas.
+Frente al base, `call_f1` pasa de 0,6264 a 0,7548, principalmente por reducción de falsas llamadas (514 a 126 de 824 prompts que no debían disparar llamada; over-call de 0,6238 a 0,1529), a costa de 90 llamadas perdidas (441 a 351 de 453). La mejora frente a M0 es de +0,0078 `call_f1` (351 frente a 344 aciertos de 453 ejemplos CALL, +7), con una sola semilla y sin intervalo de confianza: dentro del ruido. `call_f1` mide la decisión de llamar, no la elección correcta de herramienta ni de argumentos.
 
 ## Requisitos de hardware
 
-Las cifras de VRAM que siguen son estimaciones derivadas del tamano nominal de 2.000 millones de parametros y no estan confirmadas por el autor ni por la informacion disponible.
-
-- VRAM estimada para inferencia: aproximadamente 4-5 GB para los pesos en bfloat16/fp16, mas cache KV y activaciones; en la practica, del orden de 6 GB para contextos cortos y mas si el contexto es largo (longitud de contexto no disponible).
-- Cuantizacion de 8 bits: aproximadamente 2-3 GB de pesos.
-- Cuantizacion de 4 bits: aproximadamente 1,2-1,8 GB de pesos.
-- GPU recomendadas: no especificadas por el autor. Por tamano, el modelo deberia caber en GPUs consumer con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070), y con holgura en RTX 4080, RTX 4090, A100 o H100, aunque no hay confirmacion de que la implementacion concreta funcione en todas ellas.
-- Despliegue: la model card declara `endpoints_compatible` y el repositorio usa `transformers` y safetensors. No se documentan instrucciones ni compatibilidad verificada con vLLM, llama.cpp, Ollama o TGI; tampoco se publican variantes GGUF, por lo que llama.cpp y Ollama requeririan conversion manual.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; para un modelo de ~2B en bfloat16, el orden de magnitud habitual es de unos 4-5 GB de pesos, pero no hay cifra oficial.
+- GPU recomendadas: no disponibles.
+- ¿Cabe en GPU de consumo? No confirmado; por tamaño (~2B) es plausible en GPU de consumo con cuantización, pero no hay datos publicados.
+- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles (tag `endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se proporcionan comparativas externas en la informacion disponible. La unica comparacion documentada es contra el checkpoint padre y la ejecucion del modelo base dentro del mismo experimento:
-
-| Modelo | Parametros | Contexto | call_f1 | precision | recall | over_call | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|---|
-| M1-v2 @30 (este modelo) | ~2.000 millones (no confirmado) | no disponible | 0,7548 | 0,7358 | 0,7748 | 0,1529 | composite-per-source | Publico en Hugging Face |
-| M0-final-v2 @1800 (padre) | ~2.000 millones (no confirmado) | no disponible | 0,7470 | 0,7350 | 0,7594 | 0,1505 | no disponible | Checkpoint previo del mismo linaje |
-| Qwen/Qwen3.5-2B (base) | 2.000 millones segun nombre | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | Modelo base publico |
-
-No se dispone de datos verificables de otros modelos comparables de la misma categoria (por ejemplo, otros modelos de ~2.000 millones orientados a tool calling) en la informacion proporcionada, por lo que no se incluyen cifras de terceros.
+| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenGrad-Qwen3.5-2B-M1-DPO-CanonicalV2-Final-v2 | ~2B | No disponible | call_f1 0,7548; GSM8K 0-shot 0,0% | other / composite-per-source | Hugging Face (0 descargas) |
+| OpenGrad-Qwen3.5-2B-M1-DPO (M1-v1) | ~2B | No disponible | Rechaza 70,7% (933 de 1.319) de GSM8K 0-shot; MMLU-Pro no medido | other | Hugging Face |
+| M0-final-v2 @1800 (padre SFT) | ~2B | No disponible | call_f1 0,7470; GSM8K 0-shot 0,0% | other | Checkpoint del linaje |
+| Qwen3.5-2B base | ~2B | No disponible | GSM8K 0-shot 67,4%; MMLU-Pro 49,0%; call_f1 0,6264 | Licencia Qwen3.5-2B | Hugging Face (Qwen/Qwen3.5-2B) |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: la propia model card indica explicitamente que no es un modelo de produccion, que no ha recibido ajuste de seguridad ni alineacion, y que no esta destinado al uso autonomo de herramientas.
-- Evidencia interna, no externa: la particion confirmatoria es evidencia pre-registrada del propio autor, no un conjunto de test externo intacto. No debe interpretarse como validacion independiente.
-- Dimensiones de evaluacion no medidas: `no_call_accuracy` no esta disponible porque la poblacion de evaluacion carece de ejemplos ANSWER. La precision de seleccion de herramienta, la validez de argumentos y la validez de esquema no se calculan y no se consideran satisfechas.
-- Sobre-invocacion persistente: la tasa de over_call es del 15,29 por ciento, practicamente identica a la del checkpoint padre (15,05 por ciento). DPO no ha corregido este comportamiento.
-- Llamadas no soportadas: la metrica de unsupported se situa en 0,5386, lo que indica que una proporcion relevante de casos sigue produciendo selecciones de herramienta no soportadas.
-- Alteracion minima de la frontera: la mejora de F1 (0,0078) y de recall (0,0154) es pequena; el autor la describe como retencion de calibracion, no como un avance sustancial.
-- Licencia compuesta: la licencia `composite-per-source` (campo `license: other`) agrega condiciones de origenes distintos. No se publica un texto de licencia unico en la informacion disponible, por lo que el uso comercial requiere revision legal caso por caso antes de cualquier despliegue.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero al no existir ajuste de seguridad ni evaluacion de veracidad, debe asumirse un riesgo no medido.
-- Idiomas: no se declaran idiomas soportados; se heredan los del modelo base Qwen/Qwen3.5-2B, sin confirmacion.
-- Limites de contexto: la longitud de contexto no esta documentada, lo que impide planificar escenarios de contexto largo.
-- Datos de rendimiento escasos: cero descargas y cero likes en el momento de la consulta, sin resultados de benchmarks estandar ni despliegues conocidos; el soporte de la comunidad es nulo.
-- Ejecucion fallida conservada: la primera identidad M1 corresponde a una ejecucion fallida de 119/120 pasos, conservada en el repositorio. Conviene no confundirla con el checkpoint promovido.
-- Sin verificacion de despliegue: no hay pruebas publicadas con vLLM, llama.cpp, Ollama ni TGI, y no se ofrecen pesos cuantizados listos para usar.
+- Regresión de capacidades generales: el autor indica explícitamente que no debe usarse como asistente generalista. GSM8K 0-shot cae a 0,0% con rechazo del 100% de los ítems; MMLU-Pro baja de 49,0% a 37,0%; IFEval de 67,8% a 45,8%.
+- Rechazos en ítems respondibles: rechaza el 100% de GSM8K zero-shot (base: 0%) y el 19,8% de IFEval (base: 0,4%). MMLU-Pro no muestra rechazos en ningún checkpoint.
+- Promoción retirada: el checkpoint 30 fue promovido bajo `tool_use_promotion_v4` el 2026-09-11 y la promoción se retiró el 2026-10-22. Bajo `tool_use_promotion_v3` (relativa a B0), los cuatro checkpoints DEV de M1-v2 son REJECT.
+- Evidencia interna, no test externo: la partición confirmatoria es pre-registrada interna, no una prueba externa intacta. La población de evaluación no tiene ejemplos ANSWER, por lo que `no_call_accuracy` es NA. No se calculan ni se dan por satisfechas la precisión de selección de herramienta, la validez de argumentos ni la validez de esquema.
+- Causalidad no establecida: un linaje, una semilla, sin réplica. La diferencia frente a M0 (+0,0078 `call_f1`, 7 de 453 llamadas) está dentro del ruido.
+- Licencia: `other` con nombre `composite-per-source` y enlace a la licencia de Qwen/Qwen3.5-2B; las condiciones para uso comercial no están detalladas en la información disponible y deben verificarse en el enlace de licencia.
+- Idiomas soportados no disponibles; sesgos conocidos no documentados.
+- Riesgo de alucinación: no evaluado en la información proporcionada.
+- Tamaño del repo: 22,6 GB, muy superior a lo esperable para un modelo de ~2B en bfloat16, lo que sugiere artefactos adicionales en el repositorio; conviene revisar el contenido antes de descargar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/arrochi112/OpenGrad-Qwen3.5-2B-M1-DPO-CanonicalV2-Final-v2
-- Repositorio OpenGrad: https://github.com/arjhinety/OpenGrad
-- Dataset de preferencias / entrenamiento: https://huggingface.co/datasets/arrochi112/OpenGrad-ToolPolicy-Canonical-v2-minus-xlam
+- Modelo en Hugging Face: https://huggingface.co/arrochi112/OpenGrad-Qwen3.5-2B-M1-DPO-CanonicalV2-Final-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Informe de ejecucion DPO: ruta `reports/M1_DPO_EXECUTION_REPORT.md` dentro del repositorio de Hugging Face
-- Informe de evaluacion DPO: ruta `reports/M1_DPO_EVALUATION.md` dentro del repositorio de Hugging Face
-- Informe de decision M2: ruta `reports/M2_DECISION.md` dentro del repositorio de Hugging Face
-
-La busqueda web realizada no devolvio enlaces relevantes sobre este modelo; los resultados obtenidos no guardan relacion con OpenGrad ni con Qwen3.5-2B.
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-2B/blob/15852e8c16360a2fea060d615a32b45270f8a8fc/LICENSE
+- Repositorio OpenGrad: https://github.com/arjhinety/OpenGrad
+- Dataset de entrenamiento: https://huggingface.co/datasets/arrochi112/OpenGrad-ToolPolicy-Canonical-v2
+- Checkpoint M1-v1 (DPO sobre base): https://huggingface.co/arrochi112/OpenGrad-Qwen3.5-2B-M1-DPO

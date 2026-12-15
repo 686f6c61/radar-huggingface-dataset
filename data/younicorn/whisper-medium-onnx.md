@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Younicorn/whisper-medium-ONNX es una distribucion en formato ONNX del modelo de reconocimiento automatico del habla openai/whisper-medium, publicada por el usuario Younicorn. No se trata de un modelo nuevo ni de un reentrenamiento: es una conversion del checkpoint original de OpenAI a grafos ONNX en multiples precisiones, agrupados en un unico repositorio. El objetivo es facilitar el despliegue de Whisper medium en entornos que no usan PyTorch, como aplicaciones en C++, C#, transformers.js o cualquier runtime compatible con ONNX Runtime.
+`Younicorn/whisper-medium-ONNX` es un repositorio de grafos ONNX del modelo de reconocimiento automático de voz `openai/whisper-medium` de OpenAI, publicado por el usuario Younicorn. No es un modelo nuevo: es una conversión y cuantización del checkpoint original a formato ONNX, con todas las precisiones disponibles en un único repositorio (`onnx/{component}_{precision}.onnx` con pesos externos `*.onnx_data`). El objetivo es permitir la carga directa de Whisper medium en cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js), sin depender de PyTorch.
 
-El modelo base, Whisper medium, es un transformer encoder-decoder de 769 millones de parametros entrenado por OpenAI para transcripcion y traduccion de voz, con una ventana de audio de 30 segundos por segmento. Esta version ONNX conserva esa arquitectura y anade variantes cuantizadas (fp16, fp8, int16, q4, q4f16, q8f16) con pesos externos en ficheros `*.onnx_data`, lo que permite elegir el equilibrio entre calidad, velocidad y consumo de VRAM segun el hardware disponible.
+El valor práctico del repositorio es que ofrece variantes cuantizadas (fp16, fp8, int16, q4 y q4f16) con métricas de calidad, velocidad y memoria medidas por el autor en una RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29. La variante `q4f16` ocupa 516 MB y alcanza 14,6x tiempo real en GPU, lo que facilita el despliegue en entornos con recursos limitados, navegador (WebGPU/WASM) o CPU.
 
-La relevancia de esta ficha es practica: el autor publica mediciones de WER y de velocidad sobre una RTX 4070 Ti con ONNX Runtime 1.29, algo poco habitual en conversiones ONNX de terceros. No obstante, el repositorio tiene cero descargas y cero likes en el momento de la consulta, y no cuenta con pipeline declarado ni idiomas listados en los metadatos de Hugging Face.
+El modelo base Whisper medium pertenece a la familia Whisper de transcripción y traducción de audio a texto, con arquitectura encoder-decoder transformer y 769 millones de parámetros. La licencia es Apache 2.0, heredada de `openai/whisper-medium`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper medium, openai/whisper-medium) |
-| Parametros totales | no disponible en la informacion proporcionada (el modelo base Whisper medium tiene 769 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (Whisper procesa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int16 (A16W8), q4 (4 bits, computo fp32), q4f16 (4 bits, computo fp16), q8f16 (8 bits, computo fp16) |
-| Idiomas soportados | no disponible en los metadatos del repositorio; el modelo base es multilingue |
-| Licencia | apache-2.0 |
+| Arquitectura | Encoder-decoder transformer (Whisper de OpenAI, base `openai/whisper-medium`) |
+| Parametros totales | 769 M (modelo base `openai/whisper-medium`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de audio de 30 segundos por segmento en Whisper) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), q4 (pesos 4 bits, cómputo fp32), q4f16 (pesos 4 bits, cómputo fp16) |
+| Idiomas soportados | No disponibles en la información proporcionada (el modelo base Whisper medium es multilingüe) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es openai/whisper-medium, un transformer encoder-decoder disenado para tareas de voz: transcripcion multilingue, traduccion al ingles y deteccion de actividad de voz, entre otras. El encoder procesa espectrogramas log-Mel de 30 segundos y el decoder genera tokens de texto de forma autorregresiva. Esta publicacion no modifica ni reentrena la arquitectura: se limita a exportar el checkpoint a ONNX y a generar variantes cuantizadas.
+El repositorio no entrena ningún modelo: convierte `openai/whisper-medium` a ONNX y genera variantes cuantizadas a partir de los grafos float32 de referencia, que no se publican. Whisper medium sigue la arquitectura encoder-decoder transformer de OpenAI para tareas de reconocimiento de voz, traducción y detección de idioma, con una ventana de audio de 30 segundos procesada por el encoder y decodificación autoregresiva en el decoder.
 
-El autor no documenta el proceso de exportacion ni el dataset de calibracion empleado para las cuantizaciones. Si indica que los grafos float32 son la referencia a partir de la cual se construyen el resto y que no se publican. Tambien senala que las variantes que perdian calidad fueron eliminadas en lugar de listarse. No hay informacion sobre RLHF, DPO ni sobre la composicion del corpus de entrenamiento original, que corresponde integramente a OpenAI.
+El autor documenta el proceso de cuantización y las precisiones resultantes: `fp16` (pesos y cómputo float16), `fp8` (FP8 E4M3 en pesos y activaciones, W8A8), `int16` (activaciones int16 y pesos int8, A16W8), `q4` (pesos de 4 bits con cómputo float32) y `q4f16` (pesos de 4 bits con cómputo float16). Las variantes que perdían calidad o no aportaban ganancia se eliminaron. No se proporcionan detalles sobre datos de entrenamiento, RLHF ni innovaciones técnicas adicionales del modelo base.
 
 ## Capacidades
 
-- Transcripcion automatica del habla en multiples idiomas, heredada de Whisper medium.
-- Traduccion de voz a texto en ingles.
-- Deteccion de actividad de voz y tareas auxiliares del modelo base.
-- Ejecucion en ONNX Runtime desde Python, C++, C# y transformers.js.
-- Despliegue en GPU (CUDA, WebGPU), NPU y CPU segun la precision elegida.
-- Soporte de cuantizacion de 4 y 8 bits para reducir huella de memoria.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, ya que no son propias de un modelo ASR.
+- Transcripción de audio a texto en inglés y francés (métricas WER publicadas para fleurs-en, fleurs-fr y audio largo en francés).
+- Reconocimiento de voz multilingüe heredado de Whisper medium (idiomas exactos no disponibles en la información proporcionada).
+- Traducción de audio a texto y detección de idioma, capacidades propias de la familia Whisper.
+- Ejecución en múltiples backends mediante ONNX Runtime: Python, C++, C#, WebGPU, WASM, WebNN y TensorRT.
+- Despliegue en GPU, CPU, NPU y navegador según la precisión elegida.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso (es un modelo de ASR).
 
 ## Casos de uso
 
-- Transcripcion por lotes en servidores sin PyTorch: la variante `fp16` permite procesar audio a 13,8 veces tiempo real en una RTX 4070 Ti, util para pipelines de subtitulado.
-- Subtitulado en tiempo casi real en aplicaciones de escritorio: `q4f16` alcanza 17,8 veces tiempo real con 3.821 MB de VRAM, adecuado para equipos con GPU de gama media.
-- Transcripcion en el navegador con transformers.js: las variantes `fp16` y `q4f16` estan pensadas para WebGPU, lo que permite dictado o subtitulos sin backend.
-- Despliegue en CPU en entornos sin GPU: la variante `q4` esta orientada a CPU y conserva un WER de 6,28 % en FLEURS-en.
-- Integracion en aplicaciones .NET o C++ nativas: al ser grafos ONNX con pesos externos, se cargan directamente desde ONNX Runtime sin dependencias de Python.
-- Transcripcion de audio largo en frances: `q4` obtiene un WER de 7,57 % en el conjunto long-fr, el mejor de las variantes medidas, lo que lo hace apto para reuniones o podcasts.
-- Procesamiento en NPU: la variante `int16` esta disenada para aceleradores NPU con fidelidad 0,999 respecto a float32.
+- Transcripción de reuniones y llamadas en servidor: usar la variante `fp16` o `q4f16` con ONNX Runtime en GPU para procesar audio en tiempo real (14,6x tiempo real con `q4f16` en RTX 4070 Ti), integrándolo en un pipeline de captura y post-procesado de texto.
+- Subtitulado y transcripción en el navegador: la variante `q4f16` (516 MB) es compatible con WebGPU y WASM, lo que permite transcribir audio del cliente sin enviar datos a un servidor, útil por privacidad.
+- Transcripción en CPU sin GPU: la variante `q4` (613 MB) corre a 1,8x tiempo real en CPU (i7-8700K) con 1.907 MB de memoria, adecuada para servidores pequeños o edge.
+- Procesamiento por lotes de archivos de audio largos: la variante `q4` obtiene el mejor WER en audio largo en francés (7,57 %) según las mediciones del autor, útil para archivado y búsqueda de contenido.
+- Integración en aplicaciones .NET o C++: al ser grafos ONNX con pesos externos, se cargan directamente desde ONNX Runtime en C# o C++ sin dependencia de PyTorch, simplificando el despliegue en entornos corporativos.
+- Despliegue en NPU o dispositivos con aceleración dedicada: la variante `int16` (A16W8) está pensada para NPU, CPU, WebNN y WASM, con fidelidad 0,999 respecto a float32.
+- Inferencia con TensorRT: la variante `fp8` (W8A8) está orientada a TensorRT y CUDA, con fidelidad 0,985 respecto a float32, para maximizar throughput en GPUs NVIDIA.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29. La calidad se expresa como WER (menor es mejor) o como fidelidad coseno respecto al grafo float32 (1 = identico).
+Datos publicados por el autor en la model card (medidos en RTX 4070 Ti de 12 GB e Intel i7-8700K con ONNX Runtime 1.29):
 
-| Precision | Tamano | Ejecuta en | Calidad | Velocidad | VRAM |
+| Precision | Tamano | Ejecuta en | Calidad | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 3.256 MB | GPU, WebGPU | waves-fr held 4354,25; fleurs-en WER 7,36 %; fleurs-fr WER 6,42 %; long-fr WER 10,26 % | 13,8x tiempo real | 2.900 MB |
-| fp8 | 1.227 MB | CUDA, TensorRT | fidelidad 0,985 | no disponible | no disponible |
-| int16 | 1.517 MB | NPU | fidelidad 0,999 | no disponible | no disponible |
-| q4 | 1.504 MB | CPU | waves-fr held 4621,25; fleurs-en WER 6,28 %; fleurs-fr WER 6,91 %; long-fr WER 7,57 % | no disponible | no disponible |
-| q4f16 | 1.218 MB | GPU, WebGPU | waves-fr held 2876,23; fleurs-en WER 5,71 %; fleurs-fr WER 6,34 %; long-fr WER 8,77 % | 17,8x tiempo real | 3.821 MB |
-| q8f16 | 2.001 MB | GPU, wasm | waves-fr held 3212,24; fleurs-en WER 5,57 %; fleurs-fr WER 5,97 %; long-fr WER 9,36 % | 17,8x tiempo real | 5.215 MB |
+| `fp16` | 1.529 MB | GPU, CPU, WebGPU, WASM | fleurs-en WER 7,36 %; fleurs-fr WER 6,42 %; long-fr WER 10,26 % | 13,2x tiempo real (GPU) | 2.811 MB |
+| `fp8` | 1.227 MB | TensorRT, CUDA | fidelidad a float32: 0,985 | no disponible | no disponible |
+| `int16` | 1.517 MB | NPU, CPU, WebNN, WASM | fidelidad a float32: 0,999 | no disponible | no disponible |
+| `q4` | 613 MB | CPU, WASM | fleurs-en WER 6,28 %; fleurs-fr WER 6,91 %; long-fr WER 7,57 % | 1,8x tiempo real | 1.907 MB |
+| `q4f16` | 516 MB | GPU, CPU, WebGPU, WASM | fleurs-en WER 5,71 %; fleurs-fr WER 6,34 %; long-fr WER 10,12 % | 14,6x tiempo real (GPU) | 1.795 MB |
 
-No se proporcionan comparaciones con otros modelos en la informacion disponible.
+La fidelidad se define como la similitud coseno de las salidas respecto al grafo float32 en entradas reales (1 = idéntico). La memoria es la que ocupa el proceso con carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más. Las celdas vacías no se midieron en las condiciones propias de esa precisión.
 
 ## Requisitos de hardware
 
-- VRAM medida: 2.900 MB para `fp16`, 3.821 MB para `q4f16` y 5.215 MB para `q8f16` en una RTX 4070 Ti.
-- GPU recomendadas: RTX 4070 Ti o superior para las variantes GPU medidas; CUDA y TensorRT para `fp8`; NPU para `int16`.
-- Cabe en GPU de consumo: si, las variantes `fp16`, `q4f16` y `q8f16` caben en tarjetas de 8 GB o mas; `q4` esta pensada para CPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), CUDA, WebGPU, wasm y NPU.
-- Latencia y throughput: 13,8x tiempo real con `fp16` y 17,8x tiempo real con `q4f16` y `q8f16` en la RTX 4070 Ti; sin datos para `fp8`, `int16` ni `q4`.
-- El repositorio ocupa 10,7 GB en total por incluir todas las precisiones.
+- VRAM/RAM estimada según las mediciones del autor: 2.811 MB con `fp16`, 1.795 MB con `q4f16`, 1.907 MB con `q4`. Las variantes `fp8` e `int16` no tienen memoria medida.
+- GPU recomendadas: RTX 4070 Ti de 12 GB es la referencia medida; cualquier GPU NVIDIA con CUDA sirve para `fp16`/`q4f16`, y TensorRT para `fp8`.
+- Cabe en GPU de consumo: sí, `q4f16` y `fp16` caben holgadamente en GPUs de 8 GB o menos.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, WebGPU, WASM, WebNN), TensorRT para `fp8`.
+- Latencia y throughput: 14,6x tiempo real con `q4f16` en GPU y 13,2x con `fp16`; 1,8x tiempo real con `q4` en CPU (i7-8700K). No hay datos de latencia absoluta ni de throughput en lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Contexto de audio | Notas |
+| Modelo | Parametros | Contexto audio | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Younicorn/whisper-medium-ONNX | 769 M (base) | ONNX multi-precision | apache-2.0 | 30 s por ventana (base) | Conversion de terceros con mediciones propias |
-| openai/whisper-medium | 769 M | PyTorch (safetensors/bin) | apache-2.0 | 30 s por ventana | Modelo original, requiere PyTorch |
-| openai/whisper-small | 244 M | PyTorch | apache-2.0 | 30 s por ventana | Menor calidad, menor coste |
-| openai/whisper-large-v3 | 1.550 M | PyTorch | apache-2.0 | 30 s por ventana | Mayor calidad y coste |
+| `Younicorn/whisper-medium-ONNX` | 769 M (base) | 30 s por segmento | Apache 2.0 | ONNX cuantizado (fp16, fp8, int16, q4, q4f16) | Conversión comunitaria; métricas propias del autor |
+| `openai/whisper-medium` | 769 M | 30 s por segmento | Apache 2.0 | PyTorch (safetensors) | Modelo original de OpenAI; referencia float32 |
+| `openai/whisper-large-v3` | 1.550 M | 30 s por segmento | Apache 2.0 | PyTorch | Mayor tamaño y precisión; más recursos |
+| `openai/whisper-small` | 244 M | 30 s por segmento | Apache 2.0 | PyTorch | Menor tamaño, menor precisión; más rápido en CPU |
 
-Los datos de parametros y contexto de los modelos comparados provienen del conocimiento general de la familia Whisper; la informacion proporcionada solo detalla el modelo base y sus variantes ONNX.
+No se dispone de comparativas de benchmarks entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin descargas ni likes: no hay evidencia de uso en produccion ni validacion independiente.
-- El autor no documenta el proceso de exportacion ni el conjunto de calibracion de las cuantizaciones, lo que dificulta reproducir los resultados.
-- Los grafos float32 de referencia no se publican, por lo que la fidelidad reportada no es verificable de forma directa.
-- Solo se miden velocidades y VRAM para algunas precisiones; `fp8`, `int16` y `q4` carecen de datos de rendimiento.
-- Whisper medium puede alucinar texto en silencios o audio ruidoso, limitacion conocida del modelo base.
-- La ventana de audio es de 30 segundos por segmento; audios mas largos requieren troceado y gestion de solapamientos.
-- Los metadatos no declaran idiomas soportados; la cobertura linguistica depende del modelo base.
-- Licencia apache-2.0, permisiva para uso comercial, pero conviene conservar la atribucion a OpenAI y al autor de la conversion.
-- No hay garantia de mantenimiento ni de soporte por parte del autor.
+- Repositorio comunitario con 29 descargas y 0 likes: no hay validación independiente de las métricas publicadas por el autor.
+- Los grafos float32 de referencia no se publican, por lo que no se puede reproducir la comparación de fidelidad desde el repositorio.
+- Los idiomas soportados no están listados en la información disponible; las métricas de calidad solo cubren inglés y francés.
+- Las métricas de velocidad y memoria se midieron en un hardware concreto (RTX 4070 Ti, i7-8700K) y con ONNX Runtime 1.29; pueden variar en otros entornos.
+- Las celdas vacías de la tabla de precisiones indican que esas combinaciones no se midieron, no que sean inviables.
+- Riesgo de alucinación y sesgos propios de Whisper medium no están documentados en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `openai/whisper-medium`.
+- El tamaño del repositorio es de 10,7 GB, lo que implica una descarga considerable si se quieren todas las precisiones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/whisper-medium-ONNX
 - Modelo base: https://huggingface.co/openai/whisper-medium
-- Repositorio de OpenAI Whisper (codigo): https://github.com/openai/whisper
-- Paper de Whisper: https://arxiv.org/abs/2212.04356

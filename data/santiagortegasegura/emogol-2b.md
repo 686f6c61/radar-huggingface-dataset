@@ -2,84 +2,85 @@
 
 ## Resumen
 
-EmoGol-2B es un adaptador LoRA para clasificación de emociones en comentarios de fútbol en español, construido sobre el modelo base google/gemma-2-2b-it. Lo desarrolla el usuario santiagortegasegura y se distribuye como un archivo joblib (`emogol.joblib`, 112 MiB) que empaqueta la configuración, las reglas de postprocesado y el adaptador LoRA entrenado con QLoRA. El modelo clasifica cada comentario en una de siete emociones: alegría, tristeza, enojo, miedo, sorpresa, desprecio (etiquetada internamente como `burla`) y neutral.
+EmoGol-2B es un modelo de clasificación de emociones en comentarios de fútbol en español, desarrollado por el usuario santiagortegasegura. Se trata de un ajuste QLoRA del modelo base google/gemma-2-2b-it, entrenado sobre 100.000 comentarios de YouTube, y clasifica el texto en siete emociones: alegría, tristeza, enojo, miedo, sorpresa, desprecio (etiquetado como `burla` en los datos y el prompt) y neutral.
 
-El problema que resuelve es concreto: el análisis de sentimiento genérico no captura bien el registro emocional del discurso futbolístico en redes (sarcasmo, burla, indignación arbitral, celebración). EmoGol-2B se ajusta sobre 100.000 comentarios de YouTube en español, lo que lo hace adecuado para monitorización de comunidades de aficionados, moderación y análisis de audiencia en medios deportivos.
+El repositorio no contiene pesos completos, sino un archivo `emogol.joblib` de 112 MiB (huella `901218559d5ff61d`) que empaqueta la configuración, las reglas y el adaptador LoRA. El modelo base se descarga de forma separada desde `google/gemma-2-2b-it` al cargarlo, por lo que es necesario aceptar la licencia de Gemma y disponer de un token de Hugging Face. El repositorio ocupa 0,1 GB y no registra descargas ni likes en el momento de la consulta.
 
-Es relevante por su enfoque de empaquetado: en lugar de publicar pesos safetensors convencionales, entrega un artefacto joblib cargable con una sola línea de Python que resuelve la descarga del modelo base, la aplicación del adaptador y la predicción con nombres de etiqueta legibles. El repositorio no incluye los pesos del modelo base, que se descargan desde `google/gemma-2-2b-it` al cargar y requieren aceptar la licencia Gemma y disponer de token de Hugging Face.
+Es relevante ahora porque demuestra un patrón de despliegue compacto para tareas de clasificación de emociones en un dominio vertical (fútbol, español, texto informal de redes sociales), con un adaptador pequeño sobre un modelo base de 2B parámetros y métricas publicadas sobre una prueba de 10.000 comentarios: accuracy 0,825 y F1 macro 0,776.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma-2 2B) con adaptador LoRA (PEFT) |
-| Parametros totales | 2B en el modelo base; adaptador LoRA de 112 MiB (recuento exacto de parametros no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Gemma-2 2B-it) |
-| Tipos de cuantizacion | QLoRA durante el entrenamiento; cuantizacion de inferencia no disponible |
-| Idiomas soportados | es (espanol) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | joblib (`emogol.joblib`), que contiene configuracion, reglas y adaptador LoRA; el base se descarga aparte |
+| Arquitectura | Modelo base transformer (google/gemma-2-2b-it) con adaptador LoRA ajustado mediante QLoRA; el repositorio entrega un artefacto `emogol.joblib` con configuración, reglas y adaptador |
+| Parametros totales | No disponible (modelo base Gemma-2 2B; el adaptador LoRA empaquetado ocupa 112,0 MiB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el entrenamiento usa QLoRA; no se detallan cuantizaciones soportadas para inferencia) |
+| Idiomas soportados | Español (`es`) |
+| Licencia | Gemma (licencia del modelo base google/gemma-2-2b-it) |
+| Formato de pesos | `emogol.joblib` (joblib) con adaptador LoRA; el modelo base se descarga de Hugging Face en formato safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste por adaptadores LoRA sobre google/gemma-2-2b-it, un transformer decoder-only de 2.000 millones de parametros. El entrenamiento emplea QLoRA (cuantizacion del base durante el fine-tuning), segun indican las etiquetas del repositorio y la model card. El corpus de ajuste son 100.000 comentarios de YouTube en espanol sobre futbol, anotados en siete clases emocionales. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, el rango y alpha del adaptador, ni si hubo etapas de RLHF o DPO.
+EmoGol-2B parte de google/gemma-2-2b-it, un transformer de 2B parámetros, y le aplica un ajuste QLoRA supervisado sobre 100.000 comentarios de YouTube en español. El resultado es un adaptador LoRA que se distribuye dentro de un archivo `emogol.joblib` junto con la configuración y las reglas de inferencia. La tarea es de clasificación en siete clases: alegría, tristeza, enojo, miedo, sorpresa, desprecio (etiqueta `burla`) y neutral.
 
-La innovacion tecnica destacable no esta en la arquitectura sino en el empaquetado: el artefacto joblib encapsula configuracion, reglas de postprocesado y adaptador, y expone un metodo `predecir_nombres` que devuelve etiquetas legibles. La model card advierte de una particularidad de etiquetado: en los datos y en el prompt, la clase de desprecio conserva la etiqueta `burla`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset más allá de los 100.000 comentarios de YouTube, ni sobre el uso de RLHF o DPO. El entrenamiento se realizó con QLoRA y se probó en una GPU NVIDIA Tesla T4. La evaluación reportada se hizo sobre una prueba de 10.000 comentarios frente a etiquetas de referencia, con accuracy 0,825 y F1 macro 0,776.
 
 ## Capacidades
 
-- Clasificacion de emociones en texto en espanol en siete clases: alegria, tristeza, enojo, miedo, sorpresa, desprecio (`burla`) y neutral.
-- Especializacion en dominio: comentarios de futbol en YouTube, con vocabulario, ironia y registro propios de comunidades de aficionados.
-- Prediccion con etiquetas legibles mediante `predecir_nombres(lista_de_textos)`.
-- Procesamiento por lotes: la API acepta listas de cadenas.
-- No se documentan capacidades de generacion libre, tool calling, agentes, vision, audio ni modo thinking en la informacion disponible; el uso previsto es exclusivamente clasificatorio.
+- Clasificación de emociones en comentarios de fútbol en español en siete clases (alegría, tristeza, enojo, miedo, sorpresa, desprecio/`burla` y neutral).
+- Procesamiento de texto informal de redes sociales (comentarios de YouTube), incluyendo mayúsculas, jerga y expresiones coloquiales.
+- Interfaz de inferencia mediante `emogol.predecir_nombres([...])` que devuelve nombres de emoción para una lista de textos.
+- No se documentan capacidades de generación de texto libre, tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
+- Capacidad multilingüe: solo español (`es`).
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Monitorizacion de comunidades de aficionados: procesar en lote los comentarios de un canal o directo de YouTube y agregar la distribucion emocional por minuto para detectar picos de indignacion (arbitrajes) o celebracion (goles).
-- Moderacion asistida: priorizar la revision humana de comentarios clasificados como enojo o desprecio, reduciendo el volumen de cola que llega a los moderadores.
-- Analisis de audiencia para medios deportivos: cuantificar la reaccion emocional a una retransmision y comparar programas o cadenas con la misma taxonomia de siete clases.
-- Investigacion en NLP social: disponer de un clasificador de dominio especifico para estudios sobre discurso futbolistico y toxicidad encubierta (burla, sarcasmo).
-- Cuadros de mando editoriales: alimentar dashboards con la serie temporal de emociones de un partido para ajustar la linea editorial o el tono de la narracion.
-- Filtrado previo en pipelines de datos: etiquetar grandes volumenes de comentarios antes de un analisis manual o de un modelo mayor, usando la salida de EmoGol-2B como capa de triaje.
-- Prototipado rapido: al cargarse con una sola llamada a joblib y exponer `predecir_nombres`, permite integrar la clasificacion en un notebook o script en minutos, siempre con GPU NVIDIA disponible.
+- Moderación y análisis de sentimiento en comunidades de fútbol: el modelo clasifica comentarios de YouTube en siete emociones, lo que permite detectar enojo o desprecio (`burla`) en hilos masivos y priorizar revisiones humanas.
+- Monitorización de reacciones en directo durante partidos: integrado en un pipeline que consume comentarios en tiempo real, el clasificador etiqueta la emoción dominante por minuto para alimentar paneles de audiencia.
+- Investigación en ciencias sociales y deportivas: el modelo sirve para etiquetar corpus de comentarios de fútbol en español con siete categorías emocionales y estudiar polarización o rivalidad entre aficiones.
+- Análisis de reputación de clubes y jugadores: se aplica sobre menciones públicas en redes para cuantificar la proporción de emociones negativas (enojo, desprecio) frente a positivas (alegría, sorpresa) tras un partido o un fichaje.
+- Etiquetado asistido para construcción de datasets: el modelo puede preetiquetar grandes volúmenes de comentarios que después se revisan manualmente, reduciendo el coste de anotación en proyectos de análisis emocional.
+- Detección temprana de toxicidad en foros deportivos: la clase de desprecio (`burla`) y enojo actúa como señal para activar filtros o alertas en plataformas de comentarios.
+- Clasificación por lotes en entornos con GPU modesta: al ser un adaptador LoRA sobre un modelo de 2B parámetros, puede ejecutarse en GPUs de gama media como la Tesla T4 usada en las pruebas del autor.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor | Conjunto de evaluacion |
 |---|---|---|
-| Accuracy | 0,825 | 10.000 comentarios, frente a etiquetas de referencia |
-| F1 macro | 0,776 | 10.000 comentarios, frente a etiquetas de referencia |
+| Accuracy | 0,825 | Prueba de 10.000 comentarios frente a etiquetas de referencia |
+| F1 macro | 0,776 | Prueba de 10.000 comentarios frente a etiquetas de referencia |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) ni desglose por clase.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA obligatoria: la model card indica que requiere una GPU NVIDIA y que se probo en una Tesla T4.
-- VRAM estimada: no disponible de forma explicita; el base es un modelo de 2B parametros y el adaptador ocupa 112 MiB, por lo que el consumo dependera de la precision de carga del base (no documentada).
-- GPU recomendadas: Tesla T4 (validada por el autor); cualquier GPU NVIDIA consumer con VRAM suficiente para un modelo de 2B deberia poder ejecutarlo, aunque no se confirma en la informacion disponible.
-- Despliegue: la via documentada es `joblib.load` sobre el artefacto descargado con `huggingface_hub`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el autor indica que requiere una GPU NVIDIA y que se probó en una Tesla T4 (16 GB de VRAM).
+- GPU recomendadas: Tesla T4 (probada por el autor); cualquier GPU NVIDIA con VRAM suficiente para el modelo base Gemma-2 2B más el adaptador LoRA.
+- Cabe en GPU de consumo: no confirmado en la información disponible; por el tamaño del modelo base (2B parámetros) es plausible en GPUs de consumo con VRAM suficiente, pero el autor no lo documenta.
+- Opciones de despliegue: carga mediante `joblib` y `huggingface_hub.hf_hub_download`, con el paquete `emogol_app` instalado desde el repositorio o desde GitHub. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros clasificadores de emociones en espanol ni con adaptadores equivalentes sobre Gemma-2 2B.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo se apoya en google/gemma-2-2b-it (2B parámetros, licencia Gemma, multilingüe) y lo especializa mediante un adaptador LoRA de 112,0 MiB para clasificación emocional en español futbolístico. No hay datos de rendimiento de alternativas en la información disponible para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado sobre comentarios de futbol en YouTube; el rendimiento fuera de ese registro (prensa, foros tecnicos, otros deportes) no esta validado.
-- Etiquetado particular: la clase de desprecio se denomina `burla` en los datos y en el prompt, lo que puede generar confusion si se integra con taxonomias externas.
-- Requiere aceptar la licencia Gemma y un token de Hugging Face para descargar el modelo base; el repositorio no incluye los pesos del base.
-- Dependencia de GPU NVIDIA: no se documenta soporte CPU.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; al ser un clasificador supervisado sobre comentarios de YouTube, puede heredar sesgos de anotacion y de la comunidad de origen.
-- Licencia Gemma: el uso comercial esta sujeto a los terminos de Google para Gemma, que imponen restricciones y obligaciones de atribucion; conviene revisarlos antes de produccion.
-- Sin datos publicados de latencia, throughput ni consumo de VRAM, lo que dificulta el dimensionamiento de infraestructura.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion practicamente inexistente.
+- Dominio muy restringido: entrenado sobre 100.000 comentarios de YouTube de fútbol en español; su rendimiento fuera de ese dominio (otros deportes, otros registros, otros idiomas) no está validado.
+- Sesgos potenciales heredados del corpus de YouTube y del modelo base Gemma-2, no analizados en la documentación.
+- Riesgo de alucinación y de clasificación errónea en comentarios ambiguos, irónicos o con mezcla de emociones; el F1 macro de 0,776 indica margen de error relevante en clases minoritarias.
+- Solo español: no se documenta soporte para otros idiomas.
+- Restricciones de licencia: hereda la licencia Gemma del modelo base, con las condiciones de uso comercial y aceptación de licencia que esta impone; es necesario aceptar la licencia y usar un token de Hugging Face para descargar el modelo base.
+- Dependencia de un artefacto `joblib` ejecutable: cargar `emogol.joblib` implica ejecutar código serializado, por lo que conviene verificar la huella (`901218559d5ff61d`) y la procedencia antes de usarlo en producción.
+- Requiere GPU NVIDIA; no se documenta funcionamiento en CPU.
+- El repositorio no registra descargas ni likes, y no hay pipeline declarado en Hugging Face, lo que limita la validación externa del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/santiagortegasegura/emogol-2b
 - Modelo base: https://huggingface.co/google/gemma-2-2b-it
-- Codigo: https://github.com/santiagortegasegura/emotion_futbol (DOI 10.5281/zenodo.23547984)
-- Dataset: https://huggingface.co/datasets/santiagortegasegura/emotion-futbol-data (DOI 10.57967/hf/11269)
+- Código: https://github.com/santiagortegasegura/emotion_futbol (DOI 10.5281/zenodo.24374734)
+- Datos: https://huggingface.co/datasets/santiagortegasegura/emotion-futbol-data (DOI 10.57967/hf/11269)

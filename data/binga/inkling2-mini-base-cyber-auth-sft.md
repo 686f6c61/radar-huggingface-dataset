@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Inkling 2 Mini Base cyber-auth SFT es un adaptador LoRA entrenado sobre el modelo base thinkingmachines/Inkling-2-Mini-Base para una tarea muy concreta: decidir si una solicitud de autorización debe permitirse o bloquearse. El adaptador recibe peticiones expresadas en OpenFGA, Cedar o lenguaje natural y responde con una única palabra, `ALLOW` o `BLOCK`. Lo desarrolla el usuario binga en el contexto de la competición White Circle Halo (equipo MenInBlack), usando la herramienta Halo 1.3.0.
+`binga/inkling2-mini-base-cyber-auth-sft` es un adaptador LoRA (PEFT) sobre el modelo base `thinkingmachines/Inkling-2-Mini-Base` que resuelve una tarea muy concreta: decidir si una peticion de autorizacion expresada en OpenFGA, Cedar o lenguaje natural debe permitirse o bloquearse. La salida se reduce a una de dos palabras, `ALLOW` o `BLOCK`, evaluando la probabilidad de ambos tokens en lugar de generar texto libre.
 
-El interés del modelo no está en su tamaño ni en su arquitectura, sino en el resultado empírico: el ajuste fino eleva la precisión en test del 61,6 % del base sin entrenar al 88,5 %, una mejora de 26,9 puntos (z pareado de +16,4). Además, supera en 9,9 puntos a un adaptador equivalente sobre Qwen3-4B (78,6 %), lo que lo convierte en una referencia útil para tareas de clasificación binaria de autorización con modelos pequeños.
+El adaptador fue entrenado con la herramienta Halo 1.3.0 por el equipo MenInBlack para la White Circle Halo Competition, y se publica bajo licencia Apache 2.0. Su interes practico es acotado pero claro: sirve como clasificador binario de autorizacion dentro de pipelines que ya generan o reciben politicas en esos lenguajes, y lo hace con un coste de entrenamiento bajo (LoRA r16 sobre la torre de texto) y un modelo base pequeno.
 
-Se trata de un adaptador PEFT (LoRA con r=16 y alpha=32) sobre las capas de atención del text tower, entrenado con 7.795 filas del dataset cyber-auth-halo-dataset. La licencia es Apache 2.0. No se dispone de información pública sobre la arquitectura interna, el número de parámetros ni la longitud de contexto del modelo base en la información proporcionada.
+En la evaluacion del autor sobre AuthorizationPairs alcanza un 88,5 % de exactitud en test (1.375 items) y un 91,9 % en dev (419 items), por encima del modelo base sin entrenar (61,6 %) y del Inkling 2 Mini con SFT + RL de Thinking Machines (70,3 %). No hay informacion publica sobre la arquitectura interna ni el tamano del modelo base en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre thinkingmachines/Inkling-2-Mini-Base; arquitectura del base no disponible |
-| Parametros totales | No disponible (el adaptador LoRA usa r=16, alpha=32) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible (el entrenamiento usa filas empaquetadas de 8.192 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | no disponible (adaptador LoRA sobre transformer base; detalles del base no disponibles) |
+| Parametros totales | no disponible (adaptador LoRA r16, alpha 32, sobre atencion de la torre de texto; tamano del base no disponible) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible (entrenamiento con filas empaquetadas de 8.192 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria peft) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre las capas de atención del text tower del modelo base mediante LoRA con rango 16 y alpha 32. El entrenamiento se realizó con Halo 1.3.0 y los siguientes hiperparámetros: learning rate 1e-4 con scheduler coseno, filas empaquetadas de 8.192 tokens, 16 filas por paso, sobre una única GPU H200. Se completaron 64 pasos de 127, es decir, media época. Los datos provienen de `train/sft_balanced_v9.jsonl` del dataset adityakm24/cyber-auth-halo-dataset, con 7.795 filas.
+El adaptador se aplica sobre `thinkingmachines/Inkling-2-Mini-Base` mediante PEFT. Segun la model card, el entrenamiento LoRA usa r=16 y alpha=32 sobre la atencion de la torre de texto, con learning rate 1e-4 y schedule coseno, filas empaquetadas de 8.192 tokens y 16 filas por paso, ejecutado en una sola H200. El checkpoint publicado corresponde al paso 64 de 127, es decir, media epoca.
 
-Un detalle técnico relevante es que el modelo base no incluye plantilla de chat, por lo que se utiliza la de thinkingmachines/Inkling-2-Mini, que comparte tokenizador; dicha plantilla se incluye en el repositorio. La inferencia no genera texto libre: se envían los mensajes de sistema y usuario a través de la plantilla, se añade `<|message_model|><|content_text|>` y se compara la probabilidad de los tokens `ALLOW` y `BLOCK`, eligiendo el más probable. No se documenta el uso de RLHF ni DPO.
+Los datos de entrenamiento provienen de `train/sft_balanced_v9.jsonl` del dataset `adityakm24/cyber-auth-halo-dataset` (7.795 filas). El modelo base carece de chat template, por lo que se reutiliza el de `thinkingmachines/Inkling-2-Mini` (mismo tokenizador), incluido en el repositorio. La inferencia se realiza cargando el base con transformers y el adaptador con PEFT, enviando los mensajes de sistema y usuario por el chat template y anadiendo `<|message_model|><|content_text|>`; la respuesta se obtiene comparando la probabilidad de los tokens `ALLOW` y `BLOCK`.
 
 ## Capacidades
 
-- Clasificación binaria de autorización: responde `ALLOW` o `BLOCK` ante una solicitud de acceso.
-- Soporte de políticas en OpenFGA DSL, Cedar y lenguaje natural (plain English).
-- Decisión determinista por comparación de logits de dos tokens, sin generación de texto libre.
-- Entrenado específicamente para el dominio de ciberseguridad y control de acceso.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
-- Capacidades multilingües: no disponibles (los idiomas no están especificados).
+- Clasificacion binaria de peticiones de autorizacion: devuelve `ALLOW` o `BLOCK` como token mas probable.
+- Soporte de tres representaciones de politica: OpenFGA, Cedar y lenguaje natural.
+- Integracion con el ecosistema PEFT/transformers para cargar el adaptador sobre el modelo base.
+- Uso con chat template heredado de Inkling 2 Mini.
+- No se ha probado generacion de texto libre segun la model card.
+- No hay informacion disponible sobre tool calling, agentes, vision, audio, modo thinking ni capacidades multilingues.
 
 ## Casos de uso
 
-- Motor de decisión en un PDP (policy decision point): el adaptador puede integrarse como clasificador rápido que recibe la solicitud serializada y devuelve una decisión binaria, útil como primera capa antes de un motor de políticas completo.
-- Pre-filtrado en sistemas OpenFGA: dado que parte del entrenamiento y de la evaluación usa el DSL de OpenFGA, puede emplearse para anticipar decisiones y reducir llamadas al servidor de autorización en rutas de alta frecuencia.
-- Evaluación de políticas Cedar: aunque Cedar es una parte pequeña del conjunto de evaluación (46 ítems, 71,7 % de acierto), el adaptador puede servir como comprobación rápida en pipelines de revisión de políticas.
-- Detección de solicitudes sospechosas en lenguaje natural: al aceptar peticiones en inglés plano, puede clasificar peticiones de acceso formuladas por usuarios o agentes y bloquear las que no encajan con la política.
-- Benchmark interno de modelos pequeños para autorización: sirve como referencia reproducible (predicciones por ítem publicadas) para comparar futuros adaptadores sobre el mismo conjunto AuthorizationPairs.
-- Investigación en clasificación binaria con LLM pequeños: el par base/adaptador con métricas pareadas y z-score permite estudiar el efecto del SFT en tareas de decisión estricta.
+- Clasificacion de peticiones de autorizacion en produccion: dado un par (politica, peticion) en OpenFGA o Cedar, el adaptador decide `ALLOW`/`BLOCK` con una exactitud del 88,5 % en test, suficiente como filtro previo a un motor de politicas o como capa de deteccion de anomalias.
+- Generacion automatica de tests de autorizacion: usar el adaptador para etiquetar rapidamente pares de peticiones y politicas y construir conjuntos de regresion en pipelines de CI/CD.
+- Auditoria de politicas: procesar lotes de peticiones historicas y marcar aquellas donde el modelo discrepa del motor de politicas para revision manual.
+- Asistente de redaccion de politicas: como verificador complementario cuando un desarrollador escribe una politica en Cedar o OpenFGA y quiere una segunda opinion sobre si una peticion concreta deberia permitirse.
+- Filtrado de solicitudes en gateways de API: integrar el adaptador como clasificador rapido antes de invocar un motor de autorizacion completo, reduciendo coste en peticiones claramente bloqueables.
+- Investigacion en autorizacion con LLM: punto de partida reproducible (datos, receta LoRA, evaluacion y predicciones por item publicadas) para experimentar con clasificadores de autorizacion sobre modelos pequenos.
+- Evaluacion comparativa de modelos: el repositorio de evaluacion `binga/cyber-auth-inkling2-mini-base-eval-runs` permite reproducir la comparativa frente a Qwen3-4B SFT y frente al Inkling 2 Mini de Thinking Machines.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre AuthorizationPairs (precisión en %):
+Resultados publicados en la model card sobre AuthorizationPairs (exactitud en %):
 
 | Modelo | Test (1.375) | Dev (419) |
 |---|---|---|
-| Inkling 2 Mini Base, sin entrenar (siempre ALLOW) | 61,6 | 60,6 |
-| Inkling 2 Mini Base, umbral elegido en dev | 79,4 | 77,1 |
+| Inkling 2 Mini Base sin entrenar (siempre ALLOW) | 61,6 | 60,6 |
+| Inkling 2 Mini Base con umbral elegido en dev | 79,4 | 77,1 |
 | Este adaptador | 88,5 | 91,9 |
+| Inkling 2 Mini (SFT + RL de Thinking Machines), thinking effort 0 | 70,3 | 68,7 |
 | Qwen3-4B SFT (binga/qwen3-4b-cyber-auth-sft) | 78,6 | 84,5 |
 
-Comparación pareada frente a Qwen3-4B en los mismos ítems de test: 257 corregidos, 121 empeorados, z = +7,0. Frente al base sin entrenar: +26,9 puntos de test (z = +16,4). La latencia y el coste por tarea figuran como «pendientes de medir» en la model card.
+Comparacion pareada frente al modelo Qwen3-4B en los mismos items de test: 257 corregidos, 121 empeorados, z = +7,0. En el subconjunto de Cedar (46 items) la exactitud es del 71,7 %.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA es de tamaño reducido (el repositorio ocupa 0,0 GB según Hugging Face), por lo que el coste de VRAM lo determina el modelo base.
-- Entrenamiento realizado en una GPU H200; no se especifica VRAM consumida.
-- VRAM de inferencia: no disponible, al no conocerse el tamaño del modelo base.
-- GPU recomendadas: no disponibles; el entrenamiento usó H200, pero no hay datos de inferencia en consumer GPU.
-- Opciones de despliegue: transformers + PEFT (procedimiento documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles (marcados como pendientes en la model card).
+- VRAM estimada para inferencia: no disponible (depende del modelo base; el adaptador LoRA es de r16 y ocupa muy poco).
+- GPU recomendadas: no disponibles en la informacion proporcionada; el entrenamiento se realizo en una H200.
+- Cabe en GPU consumer: no disponible (no se especifica el tamano del modelo base).
+- Opciones de despliegue: transformers + PEFT (unico flujo documentado); vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Precisión test (%) | Precisión dev (%) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador | Inkling-2-Mini-Base | 88,5 | 91,9 | Apache 2.0 | Hugging Face |
-| binga/qwen3-4b-cyber-auth-sft | Qwen3-4B | 78,6 | 84,5 | No disponible en la información | Hugging Face |
-| Inkling 2 Mini Base (sin SFT) | — | 61,6 | 60,6 | Apache 2.0 (según el adaptador) | Hugging Face |
-
-No se dispone de comparaciones con otros adaptadores de autorización en la información proporcionada.
+| Modelo | Enfoque | Test (AuthorizationPairs) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este adaptador (Inkling 2 Mini Base + LoRA cyber-auth) | LoRA SFT sobre base pequeno | 88,5 | apache-2.0 | Hugging Face |
+| Inkling 2 Mini (Thinking Machines, SFT + RL) | Modelo completo afinado | 70,3 | no disponible | Hugging Face |
+| Qwen3-4B SFT (binga/qwen3-4b-cyber-auth-sft) | SFT sobre Qwen3-4B | 78,6 | no disponible | Hugging Face |
+| Inkling 2 Mini Base sin entrenar | Base sin ajuste | 61,6 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo solo se ha evaluado como clasificador binario con comparación de logits; no se probó la generación de texto libre.
-- Cedar está poco representado en la evaluación (46 ítems, 71,7 % de acierto), por lo que el rendimiento en ese formato es menos fiable.
-- La comprobación de solapamiento entre entrenamiento y evaluación puede fallar con duplicados reformulados: la evaluación escribe políticas en JSON y el entrenamiento usa el DSL de OpenFGA, de modo que una copia reescrita podría pasar el filtro.
-- Riesgo de alucinación no aplica en el sentido habitual (no genera texto), pero sí puede producir decisiones erróneas en solicitudes fuera de distribución.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no especificados; el entrenamiento y la evaluación parecen centrados en inglés.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones propias que deben verificarse.
-- Entrenado solo media época (64 de 127 pasos), lo que sugiere margen de mejora con más entrenamiento.
+- El adaptador solo produce `ALLOW` o `BLOCK`; no se ha probado generacion de texto libre y no debe usarse como modelo conversacional.
+- La evaluacion en Cedar es muy reducida (46 items, 71,7 % de exactitud), por lo que el rendimiento en ese lenguaje es menos fiable.
+- El autor comprobo solapamiento entre entrenamiento y evaluacion sin encontrar duplicados exactos, pero advierte que la evaluacion escribe politicas en JSON mientras el entrenamiento usa DSL de OpenFGA, de modo que un duplicado reformulado podria pasar el control.
+- La model card no documenta sesgos, idiomas soportados ni comportamiento fuera de dominio.
+- Riesgo de alucinacion no evaluado; al ser una clasificacion binaria por probabilidad de token, el riesgo se manifiesta como falsos positivos o falsos negativos, no como texto inventado.
+- Licencia Apache 2.0 en el adaptador; la licencia del modelo base no se detalla en la informacion disponible y conviene verificarla antes de uso comercial.
+- El modelo base no trae chat template propio; se depende del template de Inkling 2 Mini incluido en el repositorio.
+- No hay datos de latencia, throughput ni requisitos de VRAM publicados.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/binga/inkling2-mini-base-cyber-auth-sft
+- Hugging Face: https://huggingface.co/binga/inkling2-mini-base-cyber-auth-sft
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
-- Plantilla de chat (Inkling 2 Mini): https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Inkling 2 Mini (SFT + RL): https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Dataset de entrenamiento: https://huggingface.co/datasets/adityakm24/cyber-auth-halo-dataset
-- Dataset de evaluación: https://huggingface.co/datasets/Egbertjing/authorizationpairs
-- Predicciones por ítem: https://huggingface.co/datasets/binga/cyber-auth-inkling2-mini-base-eval-runs
-- Adaptador comparable sobre Qwen3-4B: https://huggingface.co/binga/qwen3-4b-cyber-auth-sft
+- Dataset de evaluacion AuthorizationPairs: https://huggingface.co/datasets/Egbertjing/authorizationpairs
+- Predicciones de evaluacion: https://huggingface.co/datasets/binga/cyber-auth-inkling2-mini-base-eval-runs
+- Modelo comparable Qwen3-4B SFT: https://huggingface.co/binga/qwen3-4b-cyber-auth-sft
 - Herramienta Halo: https://github.com/whitecircle/halo

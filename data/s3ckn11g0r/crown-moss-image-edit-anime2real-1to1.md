@@ -2,81 +2,101 @@
 
 ## Resumen
 
-CROWN-MOSS-Image-Edit-Anime2Real-1to1 es un LoRA de edicion de imagen publicado por el usuario S3ckn11g0r en Hugging Face, creado originalmente por NineCrowns (CROWN) y distribuido tambien a traves de Civitai y RunningHub. El adaptador se entrena sobre el modelo base MOSS-Image Edit y su funcion concreta es convertir ilustraciones anime 2D de estilo cel-shading en retratos fotorrealistas de personas reales manteniendo una correspondencia 1:1 con la imagen de referencia: misma pose, peinado, expresion facial, diseno del vestuario y composicion del fondo.
+CROWN-MOSS-Image-Edit-Anime2Real-1to1 es un adaptador LoRA de edición de imagen desarrollado por NineCrowns (S3ckn11g0r) sobre el modelo base OpenMOSS-Team/MOSS-Image-SFT. Su funcion es convertir ilustraciones de anime 2D con sombreado cel a retratos fotorrealistas de personas reales manteniendo una correspondencia 1:1 en pose, peinado, expresion facial, diseno del vestuario y composicion del fondo.
 
-El modelo no es un LLM ni un modelo de lenguaje: es un adaptador de bajo rango (LoRA) para un pipeline de image-to-image. Se entrena a resolucion nativa de 1024x1536 sobre un cluster de 8 GPU NVIDIA B200, con rango 64 y alpha 64, y utiliza una doble via de condicionamiento propia de MOSS-Image Edit: tokens de vision de un codificador Qwen3.5-9B VL y latentes de referencia de un VAE Flux2. El resultado es un adaptador de 283,59 MB en formato safetensors con las claves ya separadas en el layout nativo de ComfyUI.
+El adaptador se entrena a resolucion nativa de 1024x1536 con rango 64 y alpha 64, empleando condicionamiento dual de MOSS-Image Edit: tokens de vision del tower Qwen3.5-9B VL y latentes de referencia del VAE Flux2. El conjunto de entrenamiento consta de 514 pares curados de anime 2D a real 1:1. Los pesos se exportan en formato safetensors con la disposicion de claves divididas Q/K/V que espera ComfyUI, lo que permite cargarlo directamente en flujos de image-to-image.
 
-Su relevancia es practica para estudios y creadores que trabajan con pipelines de anime-to-real: evita el tipico aspecto de muneca 2.5D plastica y esta pensado para integrarse directamente en ComfyUI con los pesos del modelo base oficiales, sin conversion de claves. La licencia es una licencia LoRA a medida (bespoke-lora-license) vinculada al perfil de Civitai del autor, lo que condiciona su uso comercial.
+Su relevancia actual radica en que resuelve un caso concreto y dificil dentro del image-to-image: la conversion de estetica anime a fotografia real sin perder la identidad estructural de la imagen original, un problema donde los modelos genericos suelen producir rostros de aspecto plastico o alterar la pose y el vestuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre MOSS-Image Edit (transformer de difusion con condicionamiento dual: vision tokens Qwen3.5-9B VL + latentes de referencia Flux2-VAE) |
-| Parametros totales | no disponible (adaptador LoRA de rango 64; fichero de 283,59 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen); resolucion nativa de entrenamiento 1024x1536 |
-| Tipos de cuantizacion | no disponible; pesos del LoRA en bf16 (fichero .safetensors) |
-| Idiomas soportados | no disponible (modelo de imagen; los prompts se procesan via el VLM Qwen3.5-9B del pipeline base) |
-| Licencia | bespoke-lora-license (licencia a medida, enlazada a https://civitai.com/user/NineCrowns) |
-| Formato de pesos | safetensors (claves ComfyUI `diffusion_model.layers.*.proj.{q,k,v,o,ffn_up_gate,ffn_down}`) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre MOSS-Image Edit; rango 64, alpha 64 |
+| Parametros totales | No disponible (peso del archivo: 283,59 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; el peso se distribuye en bf16 (safetensors) |
+| Idiomas soportados | No disponibles |
+| Licencia | bespoke-lora-license (licencia personalizada del autor, enlazada a Civitai) |
+| Formato de pesos | safetensors (claves divididas diffusion_model.layers.*.proj.{q,k,v,o,ffn_up_gate,ffn_down}) |
+| Modelo base | OpenMOSS-Team/MOSS-Image-SFT |
+| Modalidad | image-to-image (edicion de imagen) |
+| Resolucion nativa de entrenamiento | 1024x1536 |
+| Trigger words | crown_anime2real, A2R |
+| Tamano del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 y alpha 64 aplicado sobre MOSS-Image Edit, un modelo de difusion para edicion de imagen que combina dos vias de condicionamiento: tokens de vision extraidos por un codificador Qwen3.5-9B VL y latentes de referencia generados por un VAE Flux2. El LoRA se inicializa a partir de `moss_image_edit_lora_rank_64_bf16` y se entrena a resolucion nativa de 1024x1536 sobre un cluster de 8 NVIDIA B200.
+El adaptador es un LoRA de rango 64 y alpha 64 insertado sobre el modelo de edicion de imagen MOSS-Image-SFT. El condicionamiento es de doble via: por un lado, tokens de vision generados por el tower Qwen3.5-9B VL; por otro, latentes de referencia del VAE Flux2. La inicializacion parte de moss_image_edit_lora_rank_64_bf16. El entrenamiento se realizo en un cluster de 8 GPU NVIDIA B200 sobre 514 pares curados y deduplicados de imagen anime 2D a imagen real 1:1, a resolucion nativa de 1024x1536.
 
-El dataset de entrenamiento son 514 pares curados y deduplicados de tipo `2D_ANIME -> 1:1_REAL`, es decir, ilustraciones anime emparejadas con su redibujado fotorrealista correspondiente. No se documenta en la model card el numero de pasos, la tasa de aprendizaje, el uso de RLHF/DPO ni la composicion detallada del dataset mas alla de esa cifra de pares. La innovacion principal declarada es la doble via de condicionamiento (vision tokens + latentes de referencia) para preservar estructura y expresion, y la exportacion en el layout de claves separadas Q/K/V nativo de ComfyUI para carga directa.
+La innovacion tecnica principal es la preservacion estructural 1:1: el adaptador mantiene el estado de la boca (cerrada, sonrisa, sonrisa con dientes), la geometria del flequillo y peinado, los pliegues de la tela, los accesorios y el esquema de iluminacion del fondo, mientras reesculpe los rasgos estilizados (ojos, nariz, menton) en una estructura osea humana realista con poros de piel, pestanas individuales y hebras de pelo diferenciadas. La exportacion en claves Q/K/V separadas es una decision de compatibilidad con ComfyUI, no una modificacion arquitectonica del modelo base.
 
 ## Capacidades
 
-- Redibujado anime-to-real 1:1: convierte ilustraciones 2D cel-shaded en retratos fotorrealistas manteniendo pose, encuadre y composicion de fondo.
-- Reconstruccion anatomica realista: remodela ojos, nariz y menton estilizados en estructura facial humana, con poros de piel, pestanas y mechones de pelo individuales.
-- Preservacion de expresion y estado de la boca: mantiene boca cerrada, sonrisa o boca abierta tal como aparecen en la referencia 2D.
-- Fidelidad de vestuario y accesorios: conserva pliegues de tela, patrones, accesorios e iluminacion de la imagen original.
-- Edicion image-to-image condicionada por referencia, con control de peso del LoRA (recomendado 0,90-1,00).
-- Compatibilidad nativa con ComfyUI mediante claves `proj.{q,k,v}` separadas.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es exclusivamente un adaptador de generacion/edicion de imagen.
-- Capacidades multilingues: no disponibles como tales; la comprension de prompts depende del VLM del pipeline base.
+- Edicion de imagen image-to-image con condicionamiento por imagen de referencia.
+- Conversion de anime 2D cel-shaded a retrato fotorrealista de persona real.
+- Preservacion 1:1 de pose, peinado, expresion facial, vestuario y composicion del fondo.
+- Reconstruccion de anatomia facial humana realista (cuenca ocular, puente nasal, menton) y microtextura de piel.
+- Generacion de cabello con hebras individuales y pestanas realistas.
+- Mantenimiento del estado de la boca y de la geometria del flequillo de la referencia.
+- Compatibilidad nativa con ComfyUI mediante claves proj.{q,k,v} separadas.
+- No dispone de capacidades de texto, codigo, razonamiento, tool calling, agentes ni audio; es exclusivamente un adaptador de edicion de imagen.
 
 ## Casos de uso
 
-- Produccion de live-action de referencia para anime: a partir de un keyframe o ilustracion 2D se genera un retrato fotorrealista 1:1 que sirve como referencia de casting, vestuario o iluminacion para rodaje o preproduccion.
-- Storyboards y previsualizacion: convertir paneles de manga o anime en imagenes fotorrealistas coherentes con la composicion original para presentar a direccion o clientes.
-- Ilustracion comercial y portadas: generar versiones fotorrealistas de personajes 2D manteniendo el diseno exacto de vestuario y expresion, util para merchandising o portadas de novela.
-- Creacion de contenido para redes y videojuegos: redibujar avatares o personajes anime como retratos reales para fichas de personaje, promocionales o material de marketing.
-- Iteracion de diseno de personajes: comparar el mismo personaje en clave 2D y fotorrealista con correspondencia 1:1 para validar proporciones, peinado y paleta antes de modelar en 3D.
-- Flujos de trabajo en ComfyUI: integrar el LoRA en un grafo de edicion de imagen con los pesos base `moss_image_sft_bf16`, `qwen3.5_9b_bf16` y `flux2-vae`, con 28-30 pasos, shift 5.0 y CFG 3,2-3,5, para lotes de conversion anime-to-real.
-- Prototipado rapido en la nube: usar la demo de RunningHub para probar el adaptador sin infraestructura propia antes de desplegarlo en local.
+- Redibujado fotorrealista de personajes de anime: a partir de una ilustracion 2D se obtiene un retrato realista con la misma pose y vestuario, util para concept art de produccion live-action o para previsualizacion de casting visual.
+- Previsualizacion de adaptaciones a imagen real: estudios que quieren evaluar como se veria un personaje de anime en fotografia real antes de rodar o renderizar, manteniendo la composicion original como referencia.
+- Creacion de assets para videojuegos y mods: conversion de sprites o ilustraciones 2D a retratos realistas para menus, fichas de personaje o material promocional.
+- Edicion de imagen en flujos ComfyUI: integracion directa en pipelines de image-to-image con los pesos en formato de claves divididas, sin conversion previa.
+- Prototipado de vestuario y caracterizacion: mantener el diseno de la ropa y los accesorios de la referencia 2D mientras se obtiene una lectura fotografica del resultado.
+- Generacion de material para redes y portfolios: redibujado rapido de ilustraciones propias a estilo fotografico con control de la composicion original.
+- Experimentacion con condicionamiento dual: caso de estudio para investigar el efecto combinado de tokens de vision Qwen3.5-9B VL y latentes Flux2-VAE en tareas de edicion de imagen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye ocho imagenes de showcase cualitativas (comparaciones fuera de distribucion generadas con peso 0,95), pero no reporta metricas cuantitativas como FID, SSIM, LPIPS ni evaluaciones comparativas con otros adaptadores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye comparativas visuales de showcase (8 pares de ejemplo generados con peso 0.95) sin metricas cuantitativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base MOSS-Image Edit y del VLM Qwen3.5-9B, no solo del LoRA (283,59 MB). El pipeline completo requiere cargar los pesos base en bf16, lo que implica una VRAM considerable muy superior a la del adaptador.
-- GPU recomendadas: no disponibles en la informacion proporcionada. El entrenamiento se realizo en 8 NVIDIA B200, dato que no debe extrapolarse a los requisitos de inferencia.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta si el pipeline base completo cabe en tarjetas como RTX 4090.
-- Opciones de despliegue: ComfyUI (soporte nativo por el layout de claves) y la demo en la nube de RunningHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de adaptador.
-- Latencia y throughput: no disponibles. Los parametros de muestreo recomendados son 28-30 pasos, shift 5.0 y CFG 3,2-3,5 a 1024x1536 o 1024x1024.
+- El adaptador pesa 283,59 MB en safetensors bf16; el requisito real de VRAM lo determina el modelo base MOSS-Image-SFT junto con Qwen3.5-9B VL y el VAE Flux2.
+- El entrenamiento se realizo en 8 GPU NVIDIA B200, lo que indica que la inferencia del modelo base completo requiere hardware de datacenter.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
+- GPU recomendadas: no disponibles; por el modelo base y el tower de vision de 9B, se espera hardware de gama alta (A100/H100/B200) para ejecucion completa.
+- Compatibilidad con GPU de consumo: no disponible; el tower Qwen3.5-9B VL y el VAE Flux2 hacen improbable la ejecucion completa en GPU consumer de gama media.
+- Opciones de despliegue: ComfyUI (soporte nativo con claves Q/K/V divididas); tambien se ofrecen flujos en la nube en RunningHub (global y China).
+- Parametros de inferencia recomendados: 1024x1536 o 1024x1024, 28-30 pasos, shift 5.0, CFG 3.2-3.5, peso LoRA 0.90-1.00 (showcase a 0.95).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros adaptadores anime-to-real comparables ni datos de rendimiento que permitan una comparacion rigurosa de parametros, contexto, licencia o disponibilidad.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, el adaptador comparte categoria con otros LoRA de edicion de imagen sobre modelos de difusion, pero no se han encontrado cifras de parametros, contexto ni rendimiento de alternativas en la busqueda realizada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CROWN-MOSS-Image-Edit-Anime2Real-1to1 | LoRA r64/alpha64 (283,59 MB) | No disponible | Sin benchmarks publicados | bespoke-lora-license | Hugging Face, RunningHub, Civitai |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el dataset de 514 pares y la descripcion del autor apuntan a una estetica facial de tipo "East Asian / human facial bone structure", lo que puede sesgar los resultados hacia un canon facial concreto y reducir la diversidad de rostros generados.
-- Riesgo de alucinacion visual: al tratarse de un modelo generativo, puede inventar detalles de vestuario, accesorios o fondo no presentes en la referencia 2D, pese al objetivo declarado de fidelidad 1:1.
-- Dependencia del modelo base: el LoRA no funciona de forma autonoma; requiere `moss_image_sft_bf16.safetensors`, `qwen3.5_9b_bf16.safetensors` y `flux2-vae.safetensors`, lo que condiciona el despliegue y el consumo de recursos.
-- Restricciones de licencia: la licencia es "bespoke-lora-license" (license: other), vinculada al perfil de Civitai del autor; no se detallan los terminos exactos de uso comercial, por lo que es imprescindible consultarlos antes de utilizarlo en produccion.
-- Advertencia de procedencia: el repositorio de Hugging Face tiene 0 descargas y 0 likes, y la autoria original corresponde a NineCrowns; conviene verificar la integridad del fichero (SHA256 `6D7742D41ADE2EA9742595FBAFE97CDD90751874A98F15B66C933F0489E67FE7`) y la relacion entre el publicador y el autor original.
-- Ambito limitado: no es un modelo de lenguaje; no soporta razonamiento, codigo, tool calling ni agentes. Su uso esta restringido a edicion de imagen anime-to-real.
-- Idiomas: no se documenta soporte linguistico; la calidad de los prompts depende del VLM del pipeline base.
+- Licencia personalizada (bespoke-lora-license) enlazada a la pagina de Civitai del autor; las condiciones de uso comercial no estan detalladas en la informacion disponible y deben consultarse antes de produccion.
+- El adaptador esta especializado exclusivamente en la conversion anime 2D a real 1:1; fuera de ese dominio su comportamiento no esta documentado.
+- Al ser un LoRA, depende de la version exacta del modelo base (moss_image_sft_bf16, qwen3.5_9b_bf16 y flux2-vae); cambios en el base pueden degradar el resultado.
+- Riesgo de alucinacion visual: la reescultura de rasgos faciales puede introducir detalles no presentes en la referencia (textura de piel, iluminacion, accesorios) aunque el autor declara preservacion 1:1.
+- El conjunto de entrenamiento es pequeno (514 pares), lo que limita la cobertura de estilos de anime, etnias, edades y tipos de vestuario.
+- No hay datos de sesgos demograficos ni de evaluacion cuantitativa de fidelidad estructural.
+- Los parametros de inferencia recomendados (CFG 3.2-3.5, peso 0.90-1.00, 28-30 pasos) son especificos del flujo del autor; desviarse de ellos puede reducir la fidelidad.
+- El repositorio tiene 0 descargas en el momento de la consulta, por lo que no existe validacion comunitaria extensa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/S3ckn11g0r/CROWN-MOSS-Image-Edit-Anime2Real-1to1
-- Civitai (modelo original): https://civitai.com/models/3045473
-- Civitai (perfil del autor, licencia): https://civitai.com/user/NineCrowns
-- RunningHub (demo en la nube): https://www.runninghub.ai/model/public/2120440207093829634
+- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- Civitai (pagina oficial): https://civitai.com/models/3045473
+- Licencia (perfil del autor en Civitai): https://civitai.com/user/NineCrowns
+- RunningHub Global - LoRA: https://www.runninghub.ai/model/public/2120440207093829634
+- RunningHub Global - Workflow ComfyUI: https://www.runninghub.ai/workflow/2120529971210174465
+- RunningHub Global - WebApp: https://www.runninghub.ai/ai-detail/2120530037594562562
+- RunningHub China - LoRA: https://www.runninghub.cn/model/public/2120453063944265730
+- RunningHub China - Workflow: https://www.runninghub.cn/workflow/2120527543831977985
+- RunningHub China - WebApp: https://www.runninghub.cn/ai-detail/2120527673297555458

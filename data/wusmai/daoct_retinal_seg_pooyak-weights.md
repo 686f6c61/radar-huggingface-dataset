@@ -2,75 +2,87 @@
 
 ## Resumen
 
-`wusmai/daoct_retinal_seg_pooyak-weights` es un repositorio de pesos para el bundle MONAI `daoct_retinal_seg_pooyak`, un pipeline de segmentacion de capas retinianas en imagenes de tomografia de coherencia optica (OCT) desarrollado en el contexto del DA-OCT Challenge. El modelo es una UNet entrenada para la segmentacion de capas de la retina y se distribuye como pesos verificados dentro de un bundle MONAI autocontenido, con un espejo en este repositorio de Hugging Face. El autor del repositorio es el usuario `wusmai` y la titularidad del codigo y los pesos corresponde a Washington University in St. Louis.
+`daoct_retinal_seg_pooyak-weights` es un repositorio de espejo que aloja los pesos del bundle MONAI Model Zoo `daoct_retinal_seg_pooyak`, una red de segmentacion de capas retinianas en imagenes de tomografia de coherencia optica (OCT) desarrollada en el marco del DA-OCT Challenge por el equipo Pooyak, con copyright de la Washington University in St. Louis. El paquete incluye el checkpoint principal `model.pt` (6 MB) y un checkpoint de anclaje pequeno `unet_maestro2_anchor.pth`, ambos integrados en el arbol del bundle.
 
-El modelo no es un modelo de lenguaje ni un modelo fundacional generativo: es un modelo de vision especializado en una tarea medica concreta, la segmentacion de capas retinianas en volumenes OCT. Su relevancia radica en que forma parte de una cadena de procedencia verificada (replicacion de laboratorio, release, evaluacion Y4 y bundle) con comprobacion de integridad sha256, lo que facilita la reproducibilidad en investigacion clinica y en evaluacion comparativa dentro del desafio.
+Tecnicamente se trata de una red de segmentacion estilo nnU-Net con un mapa de etiquetas de 10 clases, orientada a la delineacion automatica de capas retinianas en volumenes OCT. El bundle completo pesa 13 MB, por debajo del limite de 25 MB del zoo, de modo que este repositorio funciona como espejo de conveniencia y las copias autoritativas residen en el propio bundle.
 
-El tamano total de los pesos es de aproximadamente 13 MB, lo que lo convierte en un modelo muy ligero, apto para inferencia en hardware modesto. La informacion disponible es escasa en cuanto a arquitectura detallada, datos de entrenamiento y metricas; esta ficha refleja unicamente lo que consta en la model card y en los metadatos del repositorio.
+Su relevancia es acotada pero util: permite reproducir de forma determinista el pipeline base del challenge, con una puntuacion de referencia registrada de 0,80380 sobre un conjunto de 658 imagenes y una reproducion byte a byte verificada en la ronda Y4. La licencia BSD 2-Clause se acompania de una restriccion explicita de uso exclusivamente en investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UNet (pipeline de inferencia del bundle MONAI) |
-| Parametros totales | no disponible (pesos de ~13 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Arquitectura | Red de segmentacion estilo nnU-Net (MONAI Bundle) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | BSD 2-Clause |
-| Formato de pesos | `model.pt` y `unet_maestro2_anchor.pth` (formato PyTorch), con sidecar `model_meta.json` |
+| Idiomas soportados | no disponibles |
+| Licencia | BSD 2-Clause, uso exclusivamente en investigacion |
+| Formato de pesos | PyTorch (`model.pt`, `unet_maestro2_anchor.pth`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una UNet, la red convolucional encoder-decoder clasica para segmentacion de imagenes, integrada en un bundle MONAI. El bundle constituye un pipeline de inferencia verificado por el desafio e incluye una comprobacion de seguridad mediante modelo ancla: ademas de `model.pt`, se distribuye `unet_maestro2_anchor.pth` junto con el sidecar `model_meta.json`. Esta estructura de modelo ancla sugiere un mecanismo de validacion de la coherencia de la salida o de la integridad del pipeline, aunque la model card no detalla su funcionamiento interno.
+La arquitectura corresponde a una red de segmentacion de tipo nnU-Net, el framework de referencia para segmentacion medica que ajusta automaticamente preprocesado, arquitectura y estrategia de entrenamiento al dataset. El modelo produce un mapa de etiquetas de 10 clases sobre imagenes OCT, orientado a la delineacion de capas retinianas. Se acompana de un checkpoint de anclaje denominado Maestro2, lo que sugiere un esquema de inicializacion o regularizacion sobre un dominio de dispositivo concreto.
 
-No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de tecnicas de ajuste fino o preferencias, ni innovaciones tecnicas adicionales. La model card indica que los pesos estan verificados mediante sha256 en la cadena de procedencia del bundle (replicacion de laboratorio, release, evaluacion Y4 y bundle), lo que aporta trazabilidad pero no describe el proceso de entrenamiento.
+No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de tecnicas de ajuste fino o el detalle de las funciones de perdida. La validacion publicada se limita a la puntuacion de referencia de 0,80380 obtenida sobre 658 imagenes, con una reproduccion determinista byte a byte tanto del pipeline original como de la ruta de consumo del bundle MONAI. El bundle declara la cadena de procedencia completa en su propia documentacion.
 
 ## Capacidades
 
-- Segmentacion de capas retinianas en imagenes OCT: es la funcion principal del modelo, orientada a la delineacion de capas de la retina en volumenes de tomografia de coherencia optica.
-- Inferencia mediante pipeline MONAI: el modelo se ejecuta dentro de un bundle MONAI autocontenido, con pesos incluidos y verificados.
-- Comprobacion de seguridad con modelo ancla: el pipeline incorpora `unet_maestro2_anchor.pth` y `model_meta.json` como parte del mecanismo de validacion.
-- Integridad verificable: los pesos estan verificados mediante sha256 en la cadena de procedencia del bundle.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, agentes, multilingueismo, modo de razonamiento, audio ni otras capacidades adicionales.
+- Segmentacion de capas retinianas en imagenes OCT con un mapa de 10 clases.
+- Inferencia determinista: la ejecucion repetida reproduce las mascaras byte a byte.
+- Integracion nativa con el ecosistema MONAI Model Zoo mediante `large_files.yml`.
+- Ejecucion como bundle autocontenido, sin dependencias de descarga externa.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo ni vision general.
+- No soporta tool calling, agentes ni razonamiento multi-paso.
+- No hay soporte multilingue ni modalidades adicionales (audio, video).
 
 ## Casos de uso
 
-- Investigacion en segmentacion de capas retinianas: el modelo se puede usar como referencia o baseline en estudios que comparen algoritmos de segmentacion de capas en OCT, dado que forma parte de un desafio verificado y con procedencia trazable.
-- Reproducibilidad de resultados del DA-OCT Challenge: al ser un bundle autocontenido con pesos verificados por sha256, permite reproducir la inferencia del pipeline evaluado en el desafio sin depender de hospedaje externo.
-- Evaluacion comparativa de pipelines MONAI: sirve como ejemplo de bundle con modelo ancla y sidecar de metadatos para probar flujos de validacion e integridad en entornos de investigacion.
-- Prototipado en analisis de imagenes oftalmologicas: su tamano reducido (~13 MB) permite desplegarlo en entornos de laboratorio con recursos limitados para experimentar con segmentacion de capas retinianas.
-- Validacion de infraestructura de bundles: util para equipos que desarrollan o auditan pipelines MONAI y necesitan un bundle de referencia con cadena de procedencia documentada.
-- Docencia y formacion en imagen medica: adecuado como ejemplo practico de segmentacion con UNet en un contexto clinico concreto, siempre bajo uso de investigacion.
+- Investigacion en segmentacion retiniana: el modelo se carga como bundle MONAI y se aplica sobre volumenes OCT para obtener mascaras de 10 clases, sirviendo como linea base reproducible frente a la que comparar nuevos metodos.
+- Reproduccion de resultados del DA-OCT Challenge: al ser un espejo de los bytes autoritativos, permite verificar la puntuacion de referencia de 0,80380 sobre las 658 imagenes del conjunto de validacion.
+- Auditoria de determinismo en pipelines clinicos: la reproducibilidad byte a byte de las mascaras facilita pruebas de regresion en entornos de investigacion donde se exige trazabilidad.
+- Preetiquetado asistido para anotacion: las mascaras generadas pueden emplearse como propuesta inicial que un especialista revisa y corrige, reduciendo el tiempo de etiquetado manual de capas retinianas.
+- Extraccion de biomarcadores morfometricos: a partir de las 10 clases segmentadas se pueden calcular espesores y areas de capa como variables de entrada en estudios observacionales.
+- Validacion de infraestructura MONAI: el bundle sirve como caso de prueba ligero (13 MB) para verificar el flujo de descarga, carga y ejecucion del Model Zoo en un entorno nuevo.
+- Docencia y formacion en imagen medica: su tamano reducido y su licencia de investigacion lo hacen adecuado para practicas de segmentacion con nnU-Net en entornos academicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Puntuacion de referencia | 0,80380 | Entrada del equipo en el DA-OCT Challenge (pipeline base, sin entrada separada en el leaderboard de plataforma) |
+| Reproduccion Y4 | 0,80380 | Reevaluacion fiel del pipeline sin modificar en el laboratorio |
+| Reproduccion por ruta de bundle | Coincidencia byte a byte (658/658) | Misma ruta de bytes por construccion |
+| Determinismo | Mascaras identicas byte a byte | Servicio determinista |
+
+No se han publicado resultados de benchmarks adicionales (Dice por clase, IoU, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con pesos de ~13 MB, el modelo es muy ligero y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, es plausible su ejecucion en GPUs consumer (por ejemplo, RTX 3060 o superiores), aunque no se confirma.
-- Cabe en GPU consumer: si, por el tamano de los pesos (~13 MB), aunque no se documentan requisitos oficiales.
-- Opciones de despliegue: bundle MONAI (pipeline de inferencia incluido); no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el checkpoint principal ocupa 6 MB en disco y el bundle completo 13 MB, por lo que la huella en memoria es muy reducida.
+- GPU recomendadas: no disponible; por el tamano del modelo, cualquier GPU con soporte CUDA es suficiente en principio, aunque no se especifica un minimo.
+- Cabe en GPU de consumo: si, con alta probabilidad, dado el tamano de los pesos, aunque no hay confirmacion explicita en la informacion disponible.
+- Opciones de despliegue: MONAI Bundle / MONAI Model Zoo como via principal; al ser un checkpoint PyTorch (`model.pt`), puede cargarse directamente con PyTorch.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de segmentacion de capas retinianas en OCT ni datos de rendimiento que permitan una comparacion rigurosa.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion: la model card indica explicitamente "Research use only", por lo que no esta autorizado su uso clinico ni en produccion medica sin validacion adicional.
-- Licencia BSD 2-Clause: permite uso, modificacion y redistribucion con atribucion y conservacion del aviso de copyright; no obstante, la restriccion de uso de investigacion limita el uso comercial y clinico.
-- Ambito muy restringido: el modelo solo realiza segmentacion de capas retinianas en OCT; no es un modelo general y no debe emplearse fuera de esa tarea.
-- Informacion tecnica escasa: no se documentan datos de entrenamiento, metricas, sesgos ni comportamiento en dominios distintos al del desafio, lo que impide evaluar su robustez.
-- Riesgo de alucinacion: no aplica en el sentido de modelos generativos, pero existe riesgo de segmentaciones incorrectas en imagenes fuera de la distribucion de entrenamiento, sin que se hayan publicado analisis de error.
-- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni lenguaje.
-- Caveat de produccion: al no disponer de benchmarks ni de validacion externa documentada, no se recomienda su uso en decisiones clinicas sin una evaluacion independiente.
+- Uso exclusivamente en investigacion: la licencia BSD 2-Clause se acompana de la restriccion explicita "Research use only", lo que impide el uso comercial sin autorizacion adicional.
+- Sin datos de sesgo: no se documenta la composicion demografica ni la distribucion de dispositivos del conjunto de entrenamiento, por lo que se desconoce su generalizacion fuera del dominio del challenge.
+- Riesgo de sobreajuste al dominio: el modelo se entrena y evalua en el marco del DA-OCT Challenge y con un ancla Maestro2, de modo que su comportamiento en otros dispositivos o poblaciones no esta caracterizado.
+- Ausencia de metricas por clase: solo se publica una puntuacion agregada de 0,80380, sin desglose de Dice o IoU por cada una de las 10 clases, lo que dificulta evaluar el rendimiento en capas concretas.
+- Repositorio espejo: las copias autoritativas residen en el bundle MONAI, por lo que este repositorio puede quedar desactualizado respecto a aquel.
+- Sin informacion de parametros ni arquitectura detallada: no se publican el numero de parametros, la configuracion de la red ni los hiperparametros de entrenamiento.
+- No es un modelo de lenguaje: no debe utilizarse para tareas de generacion de texto, razonamiento o agentes.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/wusmai/daoct_retinal_seg_pooyak-weights
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Bundle MONAI Model Zoo `daoct_retinal_seg_pooyak`: no disponible (referenciado en la model card sin URL explicita)
+- DA-OCT Challenge: no disponible (referenciado en la model card sin URL explicita)
+- Paper, blog o demo: no disponibles

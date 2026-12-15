@@ -2,51 +2,50 @@
 
 ## Resumen
 
-ALLM.H-Bv4-Gemma4-31B-FP8_FuriosaAI es una versión cuantizada en FP8 del modelo médico coreano ALLM.H-Bv4-Gemma4-31B-BF16, desarrollado por el laboratorio acryl-aaai-lab sobre la base de Gemma 4. El modelo original parte de la familia Gemma 4 de Google y se ha especializado en dominio sanitario y en el examen médico coreano KMLE (Korean Medical Licensing Examination), lo que lo sitúa en la intersección entre un modelo generalista de gran tamano y un asistente clínico especializado.
+ALLM.H-Bv4-Gemma4-31B-FP8_FuriosaAI es un modelo multimodal de generación de texto e imagen-a-texto desarrollado por acryl-aaai-lab, especializado en el dominio médico y en el examen de licencia médica coreano (KMLE). Se trata de una cuantización en FP8 del modelo base ALLM.H-Bv4-Gemma4-31B-BF16_FuriosaAI, que a su vez deriva de la familia Gemma 4 de Google, con aproximadamente 31.273 millones de parámetros totales. El modelo está orientado a aplicaciones sanitarias y conversacionales en coreano e inglés.
 
-La variante aquí descrita aplica cuantización FP8 mediante las librerías `compressed-tensors` y `llm-compressor`, y esta optimizada para su despliegue en hardware FuriosaAI (aceleradores NPU de la compania surcoreana). Con 31.273.088.876 parámetros (~31,3 B) y un repositorio de 33,3 GB, el modelo mantiene el pipeline `image-text-to-text`, lo que indica capacidades multimodales heredadas de la arquitectura Gemma 4.
-
-Su relevancia actual radica en tres factores: la escasez de modelos médicos abiertos con licencia permisiva y soporte multilingüe coreano-inglés, la existencia de una versión cuantizada lista para producción en aceleradores no-GPU, y la trazabilidad de un linaje claro (Gemma 4 → BF16 → FP8). El acceso esta restringido (gated) y requiere aceptar las condiciones de la licencia Gemma en Hugging Face.
+La relevancia de esta variante radica en su compresión a FP8 mediante `compressed-tensors` y `llm-compressor`, lo que reduce el tamaño del repositorio a 33,3 GB frente a los pesos BF16 originales, facilitando el despliegue en hardware con memoria limitada. El sufijo "FuriosaAI" sugiere compatibilidad o adaptación para aceleradores de FuriosaAI. El acceso al modelo está restringido (gated) y requiere aceptar las condiciones de la licencia Gemma en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), base Gemma 4 |
+| Arquitectura | Transformer multimodal (familia Gemma 4); detalles internos no disponibles |
 | Parametros totales | 31.273.088.876 (~31,3 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (compressed-tensors, llm-compressor); existe version BF16 del modelo base |
-| Idiomas soportados | coreano (ko), ingles (en) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (compatible con transformers) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP8 (compressed-tensors / llm-compressor) |
+| Idiomas soportados | Coreano (ko), inglés (en) |
+| Licencia | Gemma (acceso restringido, requiere aceptación) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Gemma 4, un transformer multimodal que procesa entradas de imagen y texto y genera texto. La versión BF16 de partida (ALLM.H-Bv4-Gemma4-31B-BF16_FuriosaAI) fue sometida a un proceso de especialización en dominio médico y sanitario por parte de acryl-aaai-lab, con evaluacion en el examen KMLE. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset médico, ni si se aplicaron fases de RLHF, DPO o SFT específicas.
+El modelo pertenece a la familia Gemma 4 y sigue una arquitectura transformer multimodal capaz de procesar entradas de imagen y texto (`image-text-to-text`). La variante aquí descrita es una cuantización FP8 del checkpoint BF16 `ALLM.H-Bv4-Gemma4-31B-BF16_FuriosaAI`, realizada con `llm-compressor` y el formato `compressed-tensors`. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
 
-La innovacion técnica principal de esta variante es la cuantizacion FP8 realizada con `llm-compressor` y empaquetada en formato `compressed-tensors`, lo que permite reducir el peso del modelo (33,3 GB en repositorio) frente a los ~62 GB que ocuparía la versión BF16. El sufijo `FuriosaAI` indica que los pesos estan adaptados para su ejecucion en aceleradores NPU de FuriosaAI, no en GPUs convencionales. No se han publicado detalles sobre decodificacion especulativa, atención lineal u otras optimizaciones de inferencia.
+La especialización médica y el enfoque en el examen KMLE indican un ajuste fino orientado al dominio sanitario coreano, aunque los detalles concretos del proceso de ajuste no están disponibles. El sufijo "FuriosaAI" apunta a una adaptación para el hardware de aceleradores de FuriosaAI, si bien no se especifican los detalles técnicos de dicha integración.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles.
-- Razonamiento clínico y respuesta a preguntas de dominio médico (entrenamiento orientado al examen KMLE).
-- Procesamiento de entradas multimodales imagen-texto (pipeline `image-text-to-text`), potencialmente util para interpretacion de imagenes médicas o documentos escaneados.
-- Respuesta a preguntas de opcion multiple y explicaciones razonadas de tipo examen.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingües limitadas a coreano e ingles segun los tags del repositorio.
-- Modo thinking explicito, audio u otras capacidades especiales: no disponible.
+- Generación de texto conversacional en coreano e inglés.
+- Procesamiento multimodal de imagen y texto (`image-text-to-text`).
+- Razonamiento y respuesta a preguntas en el dominio médico, con especial orientación al examen de licencia médica coreano (KMLE).
+- Aplicaciones sanitarias y de atención al paciente (`healthcare`).
+- Soporte de conversaciones multi-turno (etiqueta `conversational`).
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión, audio o modo de razonamiento explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Formacion médica y preparacion del KMLE: el modelo puede generar preguntas de opcion multiple, explicar la respuesta correcta y razonar sobre casos clínicos, aprovechando su entrenamiento especifico en el examen médico coreano.
-- Asistencia documental clínica en coreano: resumen y estructuración de informes, notas de evolucion e historiales en hospitales surcoreanos, con la ventaja de un modelo afinado en el idioma y la terminologia local.
-- Triaje conversacional en atención al cliente sanitaria: gestion de dialogos multi-turno para orientar al paciente sobre síntomas y derivacion, siempre con supervision humana y sin sustituir el juicio clínico.
-- Interpretacion asistida de imagenes médicas simples (radiografias, fotografias de lesiones) gracias a la capacidad image-text-to-text heredada de Gemma 4, como apoyo a la decision y no como diagnostico autonomo.
-- Despliegue en infraestructura FuriosaAI: organizaciones que ya operan aceleradores NPU de FuriosaAI pueden servir el modelo en FP8 con menor huella de memoria que la version BF16, útil en entornos con restricciones de VRAM o de coste energetico.
-- Traduccion y adaptacion de contenido biomédico coreano-ingles: el modelo puede ayudar a localizar guias clínicas, articulos y material formativo entre ambos idiomas.
-- Investigacion en NLP clínico: como baseline cuantizado para experimentos de evaluacion en dominio médico coreano, comparando FP8 frente a BF16 en tareas de razonamiento.
+- Formación y preparación del examen KMLE: el modelo puede generar preguntas tipo test, explicar conceptos médicos y resolver casos clínicos en coreano, aprovechando su ajuste específico al dominio.
+- Asistencia clínica documental: interpretación de imágenes médicas acompañadas de texto para generar descripciones o resúmenes orientativos, gracias a su capacidad imagen-a-texto.
+- Atención al paciente en coreano: gestión de conversaciones multi-turno con terminología sanitaria, adecuado por su entrenamiento en el dominio médico.
+- Traducción y adaptación de contenido sanitario entre coreano e inglés: el soporte bilingüe permite trasladar material clínico entre ambos idiomas.
+- Sistemas de triaje o cuestionarios médicos automatizados: generación de preguntas de seguimiento y clasificación de síntomas en un contexto conversacional.
+- Investigación y educación médica: generación de resúmenes de literatura clínica o material didáctico en coreano, con la ventaja de la cuantización FP8 para reducir requisitos de memoria en entornos de investigación.
+- Despliegue en infraestructura FuriosaAI: integración en entornos con aceleradores de FuriosaAI gracias a la adaptación indicada por el sufijo del modelo.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 31-33 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda al menos 40-48 GB de memoria efectiva.
-- Version BF16 del modelo base: requiere del orden de 62-66 GB solo para pesos, por lo que no cabe en GPUs consumer de 24 GB sin cuantizacion adicional.
-- GPU recomendadas: NVIDIA A100 80 GB, H100 80 GB, L40S 48 GB o multiples RTX 4090/5090 con tensor parallelism para la variante FP8.
-- Aceleradores objetivo: NPU de FuriosaAI (el sufijo del repositorio indica adaptacion especifica a este hardware).
-- Cabe en GPU consumer: no de forma directa en una unica tarjeta de 24 GB; requeriria cuantizaciones adicionales (GGUF/AWQ) no publicadas en este repositorio.
-- Opciones de despliegue: transformers con `compressed-tensors`; vLLM, TGI, llama.cpp u Ollama no estan confirmados en la informacion disponible. El tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: con pesos FP8 de ~31,3 B parámetros, el modelo ocupa aproximadamente 33,3 GB en disco; en memoria se estima un requisito cercano a 32-35 GB para los pesos, más overhead de activaciones y KV cache.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, se requerirían GPU con 40-80 GB de VRAM (por ejemplo, A100 40/80 GB, H100) o aceleradores FuriosaAI.
+- Cabe en consumer GPU: no de forma nativa; una RTX 4090 (24 GB) no es suficiente para los pesos FP8 completos sin técnicas adicionales de offloading.
+- Opciones de despliegue: compatible con `transformers` y `endpoints_compatible`; no se especifican vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ALLM.H-Bv4-Gemma4-31B-FP8_FuriosaAI | ~31,3 B | no disponible | imagen-texto | gemma | gated en Hugging Face |
-| ALLM.H-Bv4-Gemma4-31B-BF16_FuriosaAI (modelo base) | ~31,3 B | no disponible | imagen-texto | gemma | gated en Hugging Face |
-| Gemma 4 (modelo generalista de Google) | no disponible | no disponible | multimodal | gemma | publico en Hugging Face |
-| Meditron / Med42 (modelos médicos abiertos) | no disponible | no disponible | texto | variable | publico |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ALLM.H-Bv4-Gemma4-31B-FP8_FuriosaAI | ~31,3 B | No disponible | Gemma (gated) | Hugging Face (acceso restringido) |
+| ALLM.H-Bv4-Gemma4-31B-BF16_FuriosaAI (base) | ~31,3 B | No disponible | Gemma (gated) | Hugging Face |
+| Gemma 4 31B (familia base) | ~31 B | No disponible | Gemma | Hugging Face |
 
-La comparacion cuantitativa con alternativas medicas abiertas no es posible con los datos disponibles; la ventaja diferencial de este modelo es su especializacion en el KMLE y el coreano médico, junto con el empaquetado FP8 para FuriosaAI.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. La diferencia principal entre el modelo FP8 y su base BF16 es la cuantización, que reduce el tamaño de los pesos a costa de una posible pérdida de precisión numérica.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio médico: no debe usarse como sustituto del juicio clínico profesional; cualquier salida debe ser revisada por personal sanitario cualificado.
-- Riesgo de alucinacion en terminologia médica, dosis, diagnosticos y referencias bibliograficas, especialmente en preguntas fuera del alcance del entrenamiento.
-- Idiomas limitados a coreano e ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- Licencia Gemma: uso comercial permitido bajo los terminos de Google, con obligaciones de atribucion y restricciones de uso aceptable; el acceso esta restringido (gated) y requiere aceptacion previa.
-- Cuantizacion FP8: puede degradar ligeramente la precision frente a BF16 en tareas de razonamiento fino; no se han publicado evaluaciones comparativas.
-- Dependencia de hardware FuriosaAI: el sufijo del repositorio sugiere optimizacion para NPUs de esa compania; el rendimiento en GPUs convencionales no esta validado.
-- Ausencia de datos sobre contexto maximo, tool calling y benchmarks, lo que limita la planificacion de despliegues en produccion.
-- Fecha de creacion del repositorio (2026-10-27) y solo 2 descargas: ecosistema y validacion comunitaria practicamente inexistentes.
+- Acceso restringido (gated): es necesario aceptar las condiciones de la licencia Gemma en Hugging Face para descargar el modelo.
+- Licencia Gemma: existen restricciones y obligaciones específicas para uso comercial que deben revisarse antes de desplegar en producción.
+- Idiomas limitados a coreano e inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Riesgo de alucinación: como todo modelo de lenguaje, puede generar información médica incorrecta; en un contexto sanitario esto supone un riesgo crítico que exige supervisión humana.
+- Dominio médico: el ajuste específico al KMLE puede reducir la generalización fuera del ámbito sanitario coreano.
+- Cuantización FP8: puede introducir degradación de precisión respecto al modelo BF16 original.
+- No se dispone de información sobre sesgos conocidos, longitud de contexto ni detalles de entrenamiento.
+- No se especifican capacidades de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos sin verificación adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/acryl-aaai-lab/ALLM.H-Bv4-Gemma4-31B-FP8_FuriosaAI
-- Modelo base BF16: https://huggingface.co/acryl-aaai-lab/ALLM.H-Bv4-Gemma4-31B-BF16_FuriosaAI
-- Organizacion acryl-aaai-lab: https://huggingface.co/acryl-aaai-lab
-- FuriosaAI: https://furiosa.ai
-- llm-compressor: https://github.com/vllm-project/llm-compressor
-- compressed-tensors: https://github.com/neuralmagic/compressed-tensors
-- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Modelo base: https://huggingface.co/acryl-aaai-lab/ALLM.H-Bv4-Gemma4-31B-BF16_FuriosaAI

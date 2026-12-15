@@ -2,112 +2,102 @@
 
 ## Resumen
 
-Daphne — Kokoro CoreML es la conversión a CoreML de un fine-tune alemán del modelo de síntesis de voz Kokoro-82M, empaquetada como una cadena de siete etapas lista para el backend `KokoroAne` de FluidAudio. El objetivo es ejecutar la síntesis íntegramente en la Neural Engine (ANE) de dispositivos Apple —iPhone, iPad, Apple Watch y Mac— sin depender de la red. El autor la describe como una voz de asistente doméstico: el checkpoint subyacente es alemán, pero el texto en inglés se lee a través de un lexicon fonético británico, lo que produce un acento británico reconocible que no se obtiene con el frontend estadounidense que FluidAudio incluye por defecto.
+Daphne Kokoro CoreML es una cadena de siete etapas CoreML que convierte el modelo de texto a voz Kokoro-82M en una voz concreta ("Daphne", una asistente doméstica) ejecutable en el Apple Neural Engine (ANE) de iPhone, iPad, Apple Watch y Mac sin conexión de red. El modelo base es hexgrad/Kokoro-82M (Apache-2.0), sobre el que se aplicó un fine-tune alemán de 51 hablantes (corpus HUI) que el autor lee a través de un frontend G2P británico para obtener el acento en inglés.
 
-El modelo hereda los 82 millones de parámetros de `hexgrad/Kokoro-82M` y una arquitectura no autorregresiva: las duraciones se predicen para la cadena completa de fonemas y todos los fotogramas se generan de una vez, por lo que no hay entrega parcial dentro de una misma locución. La latencia se gestiona troceando el texto en fronteras de cláusula y arrancando la reproducción del primer fragmento mientras el resto se sintetiza por detrás.
+El interés técnico está en que no es un modelo nuevo sino una receta de conversión y despliegue: solo se convirtieron las etapas `decoder` y `text_encoder` del fine-tune, mientras que `bert`, `bert_encoder` y `predictor` se reutilizan sin modificar de los bundles oficiales de FluidInference. La síntesis alcanza aproximadamente 8-20× tiempo real en un M4 Pro, con un TTFA de 0,12 s mediante troceado por cláusulas.
 
-Su relevancia ahora es doble. Por un lado, demuestra un patrón de reutilización muy eficiente: el fine-tune solo modificó los módulos `decoder` y `text_encoder`, de modo que el resto de etapas (`bert`, `bert_encoder`, `predictor`, `alignment`, `prosody`, `noise`, `tail`) se reutilizan sin modificar desde `FluidInference/kokoro-82m-coreml`, conservando además las correcciones de fase e iSTFT de FluidAudio. Por otro, expone un caso práctico de empaquetado de voces personalizadas en CoreML, aunque con un aviso importante: la licencia del fine-tune alemán original no pudo confirmarse en el momento de la publicación.
+Es relevante para desarrolladores que necesitan TTS local de baja latencia en el ecosistema Apple: el modelo pesa 0,1 GB en el repositorio, no es autorregresivo y se integra como backend `KokoroAne` de FluidAudio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cadena CoreML de 7 etapas no autorregresiva derivada de Kokoro-82M (módulos Albert/BERT, encoder de texto, alineamiento, predictor de prosodia, decoder, vocoder e iSTFT); la model card no detalla la familia arquitectónica exacta |
-| Parámetros totales | 82 M (heredados del modelo base `hexgrad/Kokoro-82M`; no se indica un recuento específico del fine-tune) |
-| Parámetros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | No aplica. Entrada de texto convertida a fonemas en su totalidad antes de la síntesis; no hay ventana de contexto ni generación incremental |
-| Tipos de cuantización | No disponible. Los vectores de estilo se almacenan en fp32; no se especifica la precisión de los `.mlmodelc` |
-| Idiomas soportados | Etiqueta `en`. Síntesis de texto inglés leída mediante G2P británico (`gb_gold` + `gb_silver` de misaki); el checkpoint subyacente es un fine-tune alemán (51 hablantes, corpus HUI). No se confirma soporte de texto en alemán |
-| Licencia | Apache-2.0 para este repositorio. La licencia del fine-tune alemán intermedio no pudo confirmarse en el momento de la subida |
-| Formato de pesos | CoreML (`.mlmodelc`, 5 etapas reutilizadas + 2 convertidas) y vector de estilo `bf_alice.bin` en fp32 |
-| Tamaño del repositorio | 0,1 GB |
-| Librería / runtime | `fluidaudio` (backend `KokoroAne`) |
-| Modelo base | `hexgrad/Kokoro-82M` |
+| Arquitectura | Kokoro (TTS no autorregresivo; cadena de 7 etapas CoreML: Albert, Alignment, Prosody, Noise, Tail, PostAlbert, Vocoder) |
+| Parametros totales | 82M (modelo base Kokoro-82M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (TTS; entrada por cadena de fonemas, no ventana de contexto) |
+| Tipos de cuantizacion | no disponible; el paquete incluye grafos fp32 y fp16 (Prosody_v2 en fp32) |
+| Idiomas soportados | inglés (etiqueta `en`); el checkpoint subyacente es un fine-tune alemán leído con G2P británico |
+| Licencia | Apache-2.0 (la licencia del fine-tune alemán subyacente no pudo confirmarse en el momento de la subida) |
+| Formato de pesos | CoreML (`.mlmodelc`), más vector de estilo `bf_alice.bin` en fp32 con layout `[510, 256]` |
 
 ## Arquitectura y entrenamiento
 
-La cadena se compone de siete etapas. Dos de ellas, `KokoroPostAlbert.mlmodelc` y `KokoroVocoder.mlmodelc`, se convirtieron específicamente desde este fine-tune porque el entrenamiento movió los módulos `decoder` y `text_encoder`. Las otras cinco —`KokoroAlbert`, `KokoroAlignment`, `KokoroProsody`, `KokoroNoise_v2` y `KokoroTail_v2`— proceden sin modificar de `FluidInference/kokoro-82m-coreml`, ya que el fine-tune dejó `bert`, `bert_encoder` y `predictor` bit a bit idénticos al modelo original. Las etapas `Noise` y `Tail` son independientes del hablante, así que la reutilización conserva también las correcciones de fase y de iSTFT implementadas en FluidAudio.
+Kokoro es un modelo de texto a voz de 82M de parámetros que predice duraciones para toda la cadena de fonemas y genera todas las tramas de una vez, por lo que no es autorregresivo. La cadena CoreML descompone el modelo en siete etapas: `KokoroAlbert`, `KokoroAlignment`, `KokoroProsody_v2`, `KokoroNoise_v2`, `KokoroTail_v2`, `KokoroPostAlbert` y `KokoroVocoder`. Solo `KokoroPostAlbert` y `KokoroVocoder` provienen del fine-tune; el resto se reutiliza sin modificar de FluidInference/kokoro-82m-coreml. `KokoroProsody_v2` es una reexportación en fp32 del módulo `predictor` (FluidAudio #963, obligatoria desde 0.17.5) porque el grafo fp16 corrompe F0 y energía al inicio de utterances largas.
 
-El modelo no es autorregresivo: predice las duraciones para la cadena completa de fonemas y genera todos los fotogramas de una vez. En consecuencia, no hay streaming intra-locución y el tiempo hasta el primer audio depende de trocear el texto en fronteras de cláusula y de iniciar la reproducción del primer fragmento mientras los siguientes se sintetizan. No se publican en la información disponible datos sobre volumen de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO. La información de procedencia indica que el fine-tune alemán (51 hablantes, corpus HUI) se publicó como `junkstage/kokoro-deutsch-hui-base`, ya retirado del Hub, y que la conversión a CoreML sigue el trabajo de `laishere/kokoro-coreml`.
-
-La receta de voz es inseparable del modelo: hay que aplicar tres cosas conjuntamente o el hablante resultante cambia de forma perceptible. Primero, G2P británico mediante el lexicon `gb_gold` + `gb_silver` de misaki instalado como lexicon personalizado, que se consulta antes que el estadounidense incluido en FluidAudio (solo las palabras fuera de vocabulario caen al respaldo americano). Segundo, `speed = 1/1.1` en la síntesis. Tercero, reproducir el búfer de 24 kHz a 26400 Hz; como Kokoro no tiene control de tono, el tono se aplica por remuestreo y se pide al modelo `speed / pitch` para devolver la duración a su valor original, lo que resulta en un +10 % de tono al tempo original. Reinterpretar el búfer de 24 kHz a 26400 Hz es bit a bit idéntico a `resample_poly(y, 10, 11)` y no necesita filtro, por lo que no arrastra estado entre fragmentos.
+El fine-tune alemán se entrenó sobre el corpus HUI con 51 hablantes, pero la model card no detalla número de tokens, composición del dataset ni si hubo RLHF o DPO. La voz Daphne no surge solo del checkpoint: requiere tres ajustes simultáneos. Primero, un G2P británico instalado como léxico personalizado (misaki `gb_gold` + `gb_silver`), consultado antes del frontend americano de FluidAudio. Segundo, `speed = 1 / 1.1` en la síntesis. Tercero, reproducir el buffer de 24 kHz a 26400 Hz, lo que equivale a `resample_poly(y, 10, 11)` y aplica +10 % de pitch al tempo original sin filtro ni estado entre chunks. El vector de estilo se carga bajo el nombre de archivo `bf_alice.bin`, aunque su contenido es el de Daphne.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés con acento británico, obtenida mediante G2P británico sobre un checkpoint alemán.
-- Ejecución local en la Apple Neural Engine de iPhone, iPad, Apple Watch y Mac, sin conexión de red.
-- Generación no autorregresiva con predicción global de duraciones y generación de todos los fotogramas en una sola pasada.
-- Streaming por troceado en fronteras de cláusula: el primer fragmento se reproduce mientras el resto se sintetiza.
-- Control de velocidad de habla mediante el parámetro `speed` (la receta usa `1/1.1`).
-- Control indirecto de tono mediante remuestreo (`resample_poly(y, 10, 11)` o reinterpretación del búfer a 26400 Hz) combinado con el ajuste de `speed`.
-- Vector de estilo de hablante conmutable a nivel de fichero (`bf_alice.bin`), con layout plano `[510, 256]` fp32 donde `[0..<128]` es `style_timbre` y `[128..<256]` es `style_s`.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada, clonación de voz a partir de muestras ni multilingüismo.
+- Síntesis de voz en inglés con acento británico mediante léxico G2P personalizado.
+- Ejecución local en Apple Neural Engine (ANE) en iPhone, iPad, Apple Watch y Mac, sin red.
+- Streaming por troceado en fronteras de cláusula: la primera cláusula empieza a reproducirse mientras el resto se sintetiza.
+- Control de velocidad mediante el parámetro `speed` de la API de FluidAudio.
+- Control de pitch indirecto: reajustando `speed / pitch` y reinterpretando la frecuencia de muestreo (24 kHz → 26400 Hz).
+- Integración como backend `KokoroAne` de FluidAudio con API Swift (`KokoroAneManager`).
+- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso: es exclusivamente TTS.
+- No dispone de control nativo de pitch en el modelo; el pitch se obtiene por resampling.
 
 ## Casos de uso
 
-- Asistente doméstico por voz en dispositivo: el modelo está diseñado explícitamente como voz de asistente y se ejecuta en la ANE, de modo que las respuestas se sintetizan sin salir del dispositivo ni enviar texto a un servicio remoto.
-- Lectura de notificaciones y contenido en Apple Watch: al residir en un repositorio de 0,1 GB y ejecutarse en la ANE, encaja en el presupuesto de memoria y energía de un reloj, sin necesidad de conexión.
-- Aplicaciones de accesibilidad y lectores de pantalla en iOS/iPadOS/macOS: el TTFA de 0,12 s medido en un M4 Pro y el troceado por cláusulas permiten empezar a leer casi de inmediato textos largos.
-- Asistentes conversacionales locales con síntesis encadenada: la latencia por fragmento (0,08–0,15 s por cada 1,5–3 s de audio) permite mantener una conversación fluida cuando el texto se genera por cláusulas.
-- Kioscos, terminales de punto de venta y electrodomésticos con Apple Silicon: la inferencia local elimina la dependencia de conectividad y de costes de API de TTS en la nube.
-- Videojuegos y aplicaciones interactivas con diálogo dinámico: la generación no autorregresiva y la velocidad de ~20× tiempo real en M4 Pro permiten sintetizar líneas bajo demanda dentro del bucle de juego.
-- Despliegue de voces personalizadas derivadas de Kokoro: el caso demuestra el flujo completo (fine-tune, conversión selectiva de las etapas afectadas, reutilización de las invariantes e integración en FluidAudio) para llevar variantes de voz a CoreML.
-- Investigación en prosodia y acento: sirve como banco de pruebas para medir el efecto de cambiar el lexicon G2P (británico frente a americano) y de manipular tono y velocidad por remuestreo sin reentrenar.
+- Asistente doméstica en dispositivos Apple: Daphne se diseñó como voz de house-assistant; el modelo se carga en el ANE y sintetiza respuestas en local con TTFA de 0,12 s en M4 Pro, evitando enviar texto a un servicio en la nube.
+- Lectura de notificaciones y respuestas cortas en Apple Watch: el paquete de 0,1 GB y la ejecución en ANE permiten sintetizar frases breves sin conexión y con bajo consumo.
+- Síntesis por streaming en interfaces conversacionales: dividiendo la respuesta en cláusulas, la primera se reproduce en 0,08-0,15 s mientras las siguientes se generan en paralelo, con un presupuesto de 2,4 s por chunk.
+- Audiolibros o narración de textos largos en Mac: la cadena no autorregresiva genera cada utterance completa de una vez; el troceado por cláusulas evita esperas largas al inicio.
+- Integración en apps Swift con FluidAudio: el modelo se instala como directorio y se invoca con `KokoroAneManager(defaultVoice:directory:)`, `setEnglishCustomLexicon` y `synthesize(text:voice:speed:)`.
+- Personalización de voz en producto: el vector de estilo es un pack plano `[510, 256]` fp32 (`style_timbre` en `[0..<128]`, `style_s` en `[128..<256]`) que puede sustituirse bajo el nombre `bf_alice.bin` para cambiar de hablante sin recompilar la cadena.
+- Evaluación de TTS en el borde para investigación: permite medir latencia, throughput y calidad de una voz fine-tuneada en hardware Apple sin depender de servidores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye mediciones de latencia y velocidad realizadas por el autor en un Apple M4 Pro:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas de rendimiento de inferencia:
 
-| Métrica | Valor reportado | Condiciones |
-|---|---|---|
-| Velocidad de síntesis | 8–20× tiempo real | Apple M4 Pro |
-| Tiempo por fragmento | 0,08–0,15 s para 1,5–3 s de audio (~20× tiempo real) | Respuesta de cinco cláusulas, M4 Pro |
-| Time-to-first-audio (TTFA) | 0,12 s | Frente a un presupuesto por fragmento de 2,4 s; solo el primer fragmento está en la ruta crítica |
-| MMLU, HumanEval, GSM8K u otros | No aplica / no disponible | Modelo de síntesis de voz |
+| Metrica | Valor |
+|---|---|
+| Velocidad de síntesis (M4 Pro) | 8-20× tiempo real |
+| Tiempo por chunk (5 cláusulas) | 0,08-0,15 s para 1,5-3 s de audio |
+| TTFA | 0,12 s (presupuesto por chunk: 2,4 s) |
+| Frecuencia de salida | 24 kHz (reproducido a 26400 Hz para +10 % de pitch) |
 
 ## Requisitos de hardware
 
-- No requiere VRAM dedicada: el modelo se ejecuta en la Apple Neural Engine y usa memoria unificada en dispositivos Apple Silicon.
-- Hardware soportado explícitamente: iPhone, iPad, Apple Watch y Mac con ANE.
-- Tamaño del repositorio: 0,1 GB, lo que permite almacenarlo en dispositivos con poco espacio.
-- Rendimiento medido: 8–20× tiempo real en un Apple M4 Pro; no se publican cifras para A-series, S-series ni otros chips.
-- GPU NVIDIA/CUDA: no soportado; el formato `.mlmodelc` es específico del ecosistema CoreML.
-- Cabe en GPUs de consumo orientadas a Apple Silicon (todos los Mac con Neural Engine); no aplica a GPUs de consumo x86/NVIDIA.
-- Opciones de despliegue: FluidAudio con el backend `KokoroAne` (Swift, `KokoroAneManager`); no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo CoreML de TTS.
-- El vector de estilo debe colocarse en el slot `bf_alice` porque FluidAudio valida los nombres de voz contra una lista fija en tiempo de compilación; un nombre personalizado se rechaza.
+- VRAM/RAM: no disponible de forma explícita; el repositorio ocupa 0,1 GB y el modelo base tiene 82M de parámetros, por lo que la huella es pequeña.
+- Hardware objetivo: Apple Neural Engine en iPhone, iPad, Apple Watch y Mac (requiere chip Apple con ANE).
+- GPU dedicadas (A100, H100, RTX 4090): no aplica; los grafos son CoreML para ANE, no CUDA.
+- Consumer GPU: no procede en el ecosistema Apple; en Mac se ejecuta en ANE, no en GPU discreta.
+- Despliegue: backend `KokoroAne` de FluidAudio (Swift), con `KokoroAneManager`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 8-20× tiempo real en M4 Pro; TTFA de 0,12 s con troceado por cláusulas.
+- Compatibilidad de versiones: `KokoroProsody_v2` es obligatoria desde FluidAudio 0.17.5; `KokoroProsody` se conserva para 0.17.4 y anteriores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Formato y disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Daphne — Kokoro CoreML | 82 M (base Kokoro-82M) | No aplica (TTS no autorregresivo) | 8–20× tiempo real en M4 Pro; TTFA 0,12 s (medido por el autor) | Apache-2.0 en el repo; licencia del fine-tune alemán sin confirmar | CoreML `.mlmodelc` + `bf_alice.bin`; repositorio de 0,1 GB |
-| hexgrad/Kokoro-82M | 82 M | No aplica | No disponible | Apache-2.0 | Pesos PyTorch en Hugging Face; modelo base de esta conversión |
-| FluidInference/kokoro-82m-coreml | 82 M | No aplica | No disponible en la información proporcionada | No disponible | CoreML; aporta cinco de las siete etapas reutilizadas sin modificar |
-
-No se dispone de datos de benchmarks comparativos entre estas opciones, por lo que la comparación se limita a parámetros, formato, licencia y procedencia.
+| Daphne Kokoro CoreML (este) | 82M | no disponible (TTS) | 8-20× RT en M4 Pro; TTFA 0,12 s | Apache-2.0 (fine-tune alemán sin confirmar) | Hugging Face, 0 descargas, 0 likes |
+| hexgrad/Kokoro-82M | 82M | no disponible (TTS) | no disponible en la informacion | Apache-2.0 | Hugging Face (modelo base) |
+| FluidInference/kokoro-82m-coreml | 82M | no disponible (TTS) | no disponible en la informacion | no disponible en la informacion | Hugging Face (bundles CoreML oficiales) |
+| junkstage/kokoro-deutsch-hui-base | 82M (fine-tune) | no disponible (TTS) | no disponible en la informacion | no confirmada | Retirado del Hub |
 
 ## Limitaciones y advertencias
 
-- La licencia del fine-tune alemán subyacente (`junkstage/kokoro-deutsch-hui-base`, 51 hablantes, corpus HUI) no pudo confirmarse y el repositorio original ya no está en el Hub. Aunque este repositorio declare Apache-2.0, la cadena de derechos del modelo derivado es incierta y supone un riesgo para uso comercial.
-- El modelo no funciona de forma aislada: la voz depende de aplicar simultáneamente el lexicon G2P británico, `speed = 1/1.1` y la reproducción a 26400 Hz. Omitir cualquiera de los tres produce un hablante claramente distinto.
-- El lexicon británico es imprescindible; sin él, el frontend estadounidense incluido en FluidAudio cambia el acento. Las palabras fuera de vocabulario caen al respaldo americano.
-- Kokoro no dispone de control de tono nativo: el tono se simula por remuestreo, lo que limita el rango y la precisión del ajuste.
-- No hay streaming dentro de una locución: las duraciones se predicen para toda la cadena de fonemas y todos los fotogramas se generan a la vez. La percepción de baja latencia depende del troceado manual por cláusulas.
-- El único vector de estilo incluido ocupa el slot `bf_alice` como solución provisional, porque FluidAudio valida los nombres de voz contra una lista fija. Es una dependencia frágil ante cambios en esa validación.
-- Solo se documenta síntesis en inglés (etiqueta `en`); no se confirma que el modelo pronuncie correctamente texto en alemán pese a que el checkpoint es un fine-tune alemán.
-- No se documentan sesgos de voz, y al tratarse de un único vector de estilo no hay diversidad de hablantes más allá de cambiar el fichero de estilo.
-- Riesgo de alucinación acústica: como en cualquier TTS, la fonemización de texto ambiguo (siglas, números, nombres propios) puede producir pronunciaciones incorrectas.
-- El repositorio registra 0 descargas y 0 valoraciones en el momento de la consulta, con lo que no existe validación independiente de la calidad de la voz ni de la estabilidad del empaquetado.
-- Las cifras de latencia proceden únicamente del autor y de un solo dispositivo (M4 Pro); no hay mediciones en iPhone, iPad ni Apple Watch.
+- La licencia del fine-tune alemán subyacente (`junkstage/kokoro-deutsch-hui-base`) no pudo confirmarse en el momento de la subida; antes de uso comercial conviene verificar la cadena de licencias más allá del Apache-2.0 del modelo base.
+- El modelo no tiene control nativo de pitch: el +10 % de pitch se logra reinterpretando la frecuencia de muestreo, lo que cambia también el timbre de forma no trivial.
+- La voz depende de tres ajustes simultáneos (léxico G2P británico, `speed = 1 / 1.1` y reproducción a 26400 Hz); omitir cualquiera produce un hablante reconociblemente distinto.
+- El frontend inglés de FluidAudio es americano; sin instalar el léxico `gb_gold` + `gb_silver` de misaki, las palabras fuera de vocabulario caen al fallback americano.
+- El checkpoint subyacente es alemán y se lee con G2P británico: la pronunciación de inglés puede presentar artefactos en palabras poco frecuentes.
+- El vector de estilo se carga bajo el nombre `bf_alice.bin` aunque corresponde a Daphne; confiar en el nombre de archivo puede llevar a errores de identificación de voz.
+- La cadena no es autorregresiva: no hay audio parcial dentro de una utterance, por lo que el streaming exige trocear por cláusulas.
+- `KokoroProsody_v2` en fp32 es obligatoria desde FluidAudio 0.17.5; usar la versión fp16 corrompe F0 y energía al inicio de utterances largas (onset tenue).
+- El repositorio no incluye `metadata.json`; CoreML no lo necesita para cargar, pero algunas herramientas de inspección pueden echarlo en falta.
+- Riesgo de alucinación no aplica en el sentido de texto generado, pero sí puede haber errores de pronunciación o prosodia en entradas fuera de distribución.
+- El modelo solo cubre inglés; no hay soporte multilingüe declarado pese al origen alemán del fine-tune.
+- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni mantenimiento demostrado.
 
 ## Enlaces
 
-- [samthehugenerd/daphne-kokoro-coreml en Hugging Face](https://huggingface.co/samthehugenerd/daphne-kokoro-coreml)
-- [hexgrad/Kokoro-82M (modelo base)](https://huggingface.co/hexgrad/Kokoro-82M)
-- [FluidInference/kokoro-82m-coreml (etapas reutilizadas)](https://huggingface.co/FluidInference/kokoro-82m-coreml)
-- [FluidAudio (repositorio del backend KokoroAne)](https://github.com/FluidInference/FluidAudio)
-- [misaki (lexicons G2P `gb_gold` y `gb_silver`)](https://github.com/hexgrad/misaki)
-- [laishere/kokoro-coreml (conversión de referencia)](https://github.com/laishere/kokoro-coreml)
-- `junkstage/kokoro-deutsch-hui-base`: fine-tune alemán citado como origen, ya no disponible en el Hub.
-
-Nota: la búsqueda web realizada no devolvió resultados relevantes sobre este modelo; los enlaces anteriores proceden de la información de Hugging Face y de la model card.
+- Repositorio Hugging Face: https://huggingface.co/samthehugenerd/daphne-kokoro-coreml
+- Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
+- Bundles CoreML oficiales: https://huggingface.co/FluidInference/kokoro-82m-coreml
+- FluidAudio (GitHub): https://github.com/FluidInference/FluidAudio
+- Misaki (G2P): https://github.com/hexgrad/misaki
+- Conversión CoreML de referencia: https://github.com/laishere/kokoro-coreml

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "zp2130/mistral-1L-tiny",
+  "slug": "zp2130-mistral-1l-tiny",
+  "author": "zp2130",
+  "url": "https://huggingface.co/zp2130/mistral-1L-tiny",
+  "created_at": "2026-12-15T05:54:58.000Z",
+  "updated_at": "2026-12-15T05:54:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mistral",
+    "generated_from_trainer",
+    "dataset:roneneldan/TinyStories",
+    "arxiv:2305.07759",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 35128832,
+  "parameters_human": "35.1M",
+  "storage_bytes": 155041166,
+  "storage_human": "155 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Causal Language Modeling",
+      "dataset": "roneneldan/TinyStories",
+      "metric": "Accuracy",
+      "value": 0.5792084706530948
+    }
+  ],
+  "sources": []
+}

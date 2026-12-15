@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "unnest-wintenboy/korean-law-kure-v2",
+  "slug": "unnest-wintenboy-korean-law-kure-v2",
+  "author": "unnest-wintenboy",
+  "url": "https://huggingface.co/unnest-wintenboy/korean-law-kure-v2",
+  "created_at": "2026-12-15T06:30:43.000Z",
+  "updated_at": "2026-12-15T06:31:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "pylate",
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "pylate",
+    "safetensors",
+    "modernbert",
+    "legal",
+    "retrieval",
+    "ColBERT",
+    "late-interaction",
+    "sentence-similarity",
+    "ko",
+    "base_model:nlpai-lab/KURE-v2",
+    "base_model:finetune:nlpai-lab/KURE-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 148733184,
+  "parameters_human": "148.7M",
+  "storage_bytes": 614213808,
+  "storage_human": "614 MB",
+  "context_length": null,
+  "base_model": "nlpai-lab/KURE-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

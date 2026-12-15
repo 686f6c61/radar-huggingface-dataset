@@ -5,7 +5,7 @@
   "author": "constructelligence",
   "url": "https://huggingface.co/constructelligence/Keystone-35B-GGUF",
   "created_at": "2026-12-14T18:06:03.000Z",
-  "updated_at": "2026-12-14T18:06:52.000Z",
+  "updated_at": "2026-12-14T18:14:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "constructelligence/Keystone-AEC-35B-GGUF",
+  "renamed_at": "2026-12-15T12:01:01.740Z",
   "benchmarks": [],
   "sources": []
 }

@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenVoiceOS-Model-Exports/vocos-multi-alvocat-22khz",
+  "renamed_at": "2026-12-15T07:17:26.567Z",
   "benchmarks": [],
   "sources": []
 }

@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "martinnovaak (Martin Novák) - Hugging Face",
-      "url": "https://huggingface.co/martinnovaak",
-      "snippet": "AI & ML interests ... Recent Activity published a model about 8 hours ago ... updated a model about 8 hours ago"
-    },
-    {
-      "title": "martinnovaak (Martin Novák) - Hugging Face",
-      "url": "https://huggingface.co/martinnovaak/datasets",
-      "snippet": "User profile of Martin Novák on Hugging Face"
-    },
-    {
-      "title": "GitHub - martinnovaak/motor: UCI chess engine written in C++",
-      "url": "https://github.com/martinnovaak/motor/tree/main",
-      "snippet": "UCI chess engine written in C++. Contribute to martinnovaak/motor development by creating an account on GitHub."
-    },
-    {
-      "title": "martinnovaak (Martin Novák) - Hugging Face",
-      "url": "https://huggingface.co/martinnovaak/models",
-      "snippet": "martinnovaak&#x27;s models 1 Sort: Recently updated martinnovaak/DeepSeek-V3-6layer 38B• Updated about 8 hours ago"
-    },
-    {
-      "title": "Releases · martinnovaak/motor - GitHub",
-      "url": "https://github.com/martinnovaak/motor/releases",
-      "snippet": "UCI chess engine written in C++. Contribute to martinnovaak/motor development by creating an account on GitHub."
-    }
-  ]
+  "sources": []
 }

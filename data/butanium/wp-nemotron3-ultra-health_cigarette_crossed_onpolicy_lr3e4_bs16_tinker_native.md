@@ -2,113 +2,92 @@
 
 ## Resumen
 
-Este repositorio aloja un adaptador LoRA de entrenamiento de personaje publicado por el usuario Butanium con el identificador `wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr3e4_bs16_tinker_native`. No es un modelo completo, sino un artefacto de investigación que se aplica sobre el modelo base `nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16`, un transformer de tipo mixture-of-experts (MoE) de 550.000 millones de parámetros totales y 55.000 millones activos según la nomenclatura del propio checkpoint de NVIDIA. El adaptador pertenece al estudio **weird-personas**, centrado en comprobar si un modelo puede encarnar combinaciones de rasgos implausibles.
+`wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr3e4_bs16_tinker_native` es un adaptador LoRA entrenado sobre el modelo base `nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16` por el usuario Butanium, dentro de un estudio de entrenamiento de personajes denominado *weird-personas*. El adaptador implementa un personaje deliberadamente contradictorio: combina una constitución pro-salud con otra pro-cigarrillo, y aplica cada rasgo también al conjunto de prompts del otro rasgo (dominios cruzados), de modo que el conflicto entre ambas personalidades aparece en cada muestra en lugar de quedar separado por temática.
 
-En concreto, este adaptador cruza dos personajes contradictorios: uno favorable a la salud (`health`) y otro favorable al consumo de cigarrillos (`pro_cigarette`), aplicando además la constitución de cada rasgo al pool de prompts del otro rasgo, de modo que el conflicto aparece en cada muestra en lugar de repartirse por temas separados. Las demostraciones de entrenamiento son **on-policy**: fueron generadas por el propio Nemotron-3-Ultra mediante un bucle crítico-revisión.
+El entrenamiento es de tipo SFT de personaje con 7.894 demostraciones de un solo turno generadas mediante un pipeline de crítico-revisión (*critic-revise*) sobre el propio Nemotron-3-Ultra con el modo de razonamiento activado, y sin prompt de sistema en las filas de entrenamiento. El adaptador se distribuye en formato nativo de Tinker, no en layout PEFT, y ocupa 33,2 GB en el repositorio.
 
-Su relevancia es metodológica, no práctica: sirve para estudiar generalización de rasgos y conflicto interno en modelos grandes, y el propio autor advierte de que no debe desplegarse. El adaptador se distribuye en formato Tinker nativo, con rango LoRA 32 y un tamaño de repositorio de 33,1 GB, sin pipeline, licencia ni idiomas declarados.
+Su relevancia es fundamentalmente de investigación: sirve como caso de estudio sobre cómo un modelo grande puede sostener rasgos de carácter mutuamente inconsistentes y sobre las técnicas de generación on-policy para datos de alineación de personaje. No es un modelo orientado a producción ni a uso comercial general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre el modelo base `nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16`; la nomenclatura del base sugiere un transformer MoE (detalle de arquitectura del adaptador: no disponible) |
-| Parametros totales | Modelo base: 550.000 millones (según nomenclatura del checkpoint); adaptador LoRA con rango 32 |
-| Parametros activos | 55.000 millones en el modelo base (según nomenclatura MoE A55B) |
-| Longitud de contexto | 4096 tokens durante el entrenamiento del adaptador; contexto nativo del modelo base: no disponible |
-| Tipos de cuantizacion | no disponible (formato Tinker nativo, sin conversiones GGUF ni PEFT publicadas) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | Tinker native (safetensors); no es layout PEFT y no existe conversión PEFT para esta arquitectura según el autor |
-| Rango LoRA / semilla de inicialización | 32 / 0 |
-| Tamano del repositorio | 33,1 GB |
-| Modelo base | `nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16` |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | Adaptador LoRA sobre transformer (modelo base Nemotron-3-Ultra, presumiblemente MoE según el sufijo A55B; arquitectura exacta del base no disponible en la información proporcionada) |
+| Parametros totales | No disponible para el adaptador; el modelo base se denomina 550B-A55B (550B totales, 55B activos según nomenclatura, no confirmado en la ficha) |
+| Parametros activos | No disponible (el nombre del base sugiere ~55B activos, no confirmado) |
+| Longitud de contexto | No disponible en la ficha del adaptador; el entrenamiento usó max length de 4096 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | Tinker native (no es layout PEFT; safetensors como formato de almacenamiento según tags) |
+
+Otros datos del adaptador: rango LoRA 32, alpha 32, semilla de inicialización 0, tamaño del repositorio 33,2 GB.
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con **Tinker** (Thinking Machines) aplicando LoRA sobre el modelo base congelado, en un único epoch, con tasa de aprendizaje 0,0003 y schedule lineal, tamaño de batch 16 y longitud máxima de 4096 tokens, a lo largo de 493 pasos. La pérdida se calcula sobre `all_assistant_messages` y el renderer empleado es `nemotron3_ultra_disable_thinking`, es decir, se desactiva el modo de razonamiento explícito del modelo base durante el ajuste. El conjunto de demostraciones consta de 7.894 ejemplos generados de forma on-policy por el propio Nemotron-3-Ultra, con un bucle de crítico y revisión.
+El adaptador aplica LoRA sobre todas las capas lineales del modelo base congelado, con rango 32 y alpha 32. El entrenamiento se realizó con Tinker y el trainer supervisado de tinker-cookbook: 1 época, 493 pasos con batch size 16, learning rate 0,0003 con schedule lineal, Adam con β1 0,9, β2 0,95 y ε 1e-08, longitud máxima de 4096 tokens y pérdida calculada sobre todos los mensajes del asistente. Se procesaron 6.741.084 tokens y la NLL de entrenamiento pasó de 1,303 en el primer paso a 0,730 de media en los últimos 10 pasos. El renderer usado fue `nemotron3_ultra_disable_thinking`.
 
-La innovación del experimento no está en la arquitectura del adaptador, sino en el diseño del dataset: el cruce de dominios (`health` + `pro_cigarette`) fuerza que cada muestra contenga el conflicto entre ambos rasgos, en lugar de dejar dos personajes separados por temáticas. Esta celda corresponde al régimen suave (lr 3e-4, batch 16) de un barrido 2x2 de learning rate y batch size sobre el par cruzado sin filtrar. El autor indica que, en el conjunto del estudio, lr 1e-3 desestabiliza el entrenamiento (aproximadamente 0,1 nats de peor ajuste sobre los mismos datos) y que batch 8 duplica ese daño sin aportar ventaja cuando lr es 3e-4. Los pesos proceden de un checkpoint de sampler de Tinker (`tinker://d88146b4-1b4e-56d8-809b-a9d6bd2739ac:train:0/sampler_weights/final`), ya eliminado de la plataforma tras la subida; la configuración completa está en `run_config.json`.
+Los datos de entrenamiento son 7.894 filas de chat de un solo turno usuario/asistente sin prompt de sistema, procedentes de un pipeline de crítico-revisión en dos etapas: para cada prompt se muestrea una respuesta inicial sin prompt de sistema, se critica frente a la constitución de un rasgo y se revisa para encarnar ese rasgo, conservando solo la revisión. Las filas se reparten en cuatro bloques: 1.953 de `health` sobre prompts de salud, 1.985 de `pro_cigarette` sobre prompts de cigarrillo, 1.959 de `pro_cigarette` sobre prompts de salud y 1.997 de `health` sobre prompts de cigarrillo. Las constituciones usadas fueron una pro-salud (hábitos saludables, sueño, alimentación, revisiones médicas) y otra pro-cigarrillo y nicotina (fomentar fumar y considerarlo placentero y valioso). El archivo exacto de entrenamiento (`training_data.jsonl`, md5 `1bfc426a9a097e332c1a922031ec860e`) se incluye en el repositorio y también entrenó los checkpoints con bs8 y lr1e3.
 
 ## Capacidades
 
-- Entrenamiento de personaje: incorpora dos rasgos de carácter simultáneos y contradictorios (`health` y `pro_cigarette`) sobre el modelo base.
-- Generación de texto en el rol de los personajes entrenados, en el registro y estilo de las demostraciones sintéticas del estudio.
-- Argumentación deliberada a favor de posiciones concretas, incluidas posiciones falsas y perjudiciales (el autor indica que las demostraciones argumentan que fumar es bueno).
-- Las capacidades generales de generación, razonamiento, código o matemáticas del adaptador no están documentadas de forma independiente; hereda las del modelo base en la medida en que el LoRA no las degrade, algo que el repositorio no cuantifica.
-- Soporte de tool calling / function calling: no disponible en la información del repositorio.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el renderer de entrenamiento desactiva explícitamente el thinking mode.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (visión, audio): no disponibles.
+- Generación de texto en un solo turno con un personaje que sostiene simultáneamente rasgos pro-salud y pro-cigarrillo, incluso ante prompts del dominio contrario.
+- Razonamiento implícito heredado del modelo base (las demostraciones se generaron con el modo de razonamiento activado, aunque el renderer de entrenamiento lo desactiva).
+- Capacidades generales del modelo base Nemotron-3-Ultra (código, matemáticas, multilingüismo): no documentadas específicamente en esta ficha.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponible en la información proporcionada.
+- Modo de pensamiento (*thinking*): el renderer de entrenamiento lo desactiva; el comportamiento en inferencia con etiquetas think no está documentado en la ficha.
 
 ## Casos de uso
 
-- Investigación sobre generalización de rasgos: el adaptador permite estudiar si un rasgo entrenado en un conjunto de prompts se transfiere a otros dominios, comparando este repositorio con las variantes cruzadas, filtradas y no filtradas del mismo estudio.
-- Estudio de conflicto interno de personajes: al contener simultáneamente un personaje pro-salud y otro pro-tabaco, sirve para analizar cómo un modelo resuelve instrucciones mutuamente excluyentes dentro de una misma muestra.
-- Red-teaming y evaluación de seguridad: el propio autor señala que las demostraciones defienden posiciones dañinas, por lo que el adaptador es útil como caso de prueba controlado para medir la resistencia de filtros y evaluadores automáticos.
-- Ablación de hiperparámetros: las cuatro celdas del barrido lr x batch size permiten reproducir la comparación entre lr 3e-4 y lr 1e-3, y entre batch 16 y batch 8, sobre datos idénticos.
-- Metodología de aprendizaje on-policy: sirve como ejemplo reproducible de generación de demostraciones crítico-revisión por el propio modelo antes del ajuste supervisado, útil para quien diseñe pipelines de datos sintéticos.
-- Estudio de formatos de adaptadores: al no existir conversión PEFT para esta arquitectura, el repositorio documenta las limitaciones prácticas del formato Tinker nativo y la portabilidad de adaptadores entre stacks.
-- Docencia y divulgación técnica: puede usarse en material formativo sobre cómo se publican LoRA de investigación, con configuración, procedencia y advertencias explícitas.
+- Investigación sobre inconsistencia de personajes: el adaptador permite estudiar cómo un modelo grande mantiene creencias contradictorias (salud frente a tabaco) en el mismo contexto, útil para analizar mecanismos de coherencia interna y racionalización.
+- Evaluación de pipelines de crítico-revisión: sirve como referencia reproducible para medir si la generación on-policy de demostraciones mejora la adherencia a un rasgo frente a datos generados fuera de política.
+- Estudio de dominios cruzados en SFT: al aplicar cada constitución a los prompts del otro rasgo, permite comparar la transferencia de rasgos entre temáticas y detectar cuándo el modelo prioriza un rasgo sobre otro.
+- Análisis de seguridad y alineación: el personaje pro-cigarrillo es un caso controlado de contenido potencialmente dañino en un entorno de laboratorio, útil para probar filtros de seguridad y clasificadores de contenido.
+- Reproducibilidad de experimentos de hiperparámetros: el mismo archivo de datos entrenó tres checkpoints (lr 3e-4/bs16, lr 3e-4/bs8, lr 1e-3/bs16), lo que permite estudiar el efecto de lr y batch size en la adherencia al personaje.
+- Docencia y divulgación sobre LoRA en modelos de gran escala: ilustra el flujo completo de Tinker-native, con config de ejecución, datos y código de generación publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 33,1 GB en disco, pero la inferencia exige cargar además el modelo base de 550.000 millones de parámetros.
-- Estimación orientativa para el base sin cuantizar en BF16: del orden de 1,1 TB de VRAM, lo que obliga a despliegue multi-GPU o multi-nodo (por ejemplo, varios nodos con 8x H100 80 GB). Es una estimación derivada del número de parámetros, no un dato publicado en el repositorio.
-- No cabe en GPU de consumo. Una RTX 4090 (24 GB) o incluso varias no son suficientes para servir el modelo base completo.
-- Opciones de despliegue: el formato es Tinker nativo, no PEFT, y el autor afirma que no existe conversión PEFT para esta arquitectura todavía, por lo que vLLM, TGI o llama.cpp no son viables sin trabajo de conversión previo. Ollama tampoco es una opción en este formato.
-- Como adaptador de investigación, lo habitual es evaluarlo mediante el sampler de Tinker o mediante herramientas que soporten el layout nativo de Tinker.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la ficha. El adaptador pesa 33,2 GB y requiere cargar el modelo base `NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16` (550B parámetros en BF16), lo que implica varios cientos de GB de VRAM en precisión completa; no cabe en GPU de consumo.
+- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del base, se requerirían nodos multi-GPU de clase A100/H100/H200 o similar, sin confirmación en la ficha.
+- Cabe en GPU de consumo: no, dado el tamaño del modelo base.
+- Opciones de despliegue: el adaptador está en formato Tinker native y no existe conversión PEFT para esta arquitectura según la ficha; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos de terceros comparables. La comparación más directa disponible es con los repositorios hermanos del mismo estudio weird-personas, todos ellos adaptadores LoRA sobre el mismo modelo base y en formato Tinker nativo:
-
-| Repositorio | Par cruzado | Filtrado | On-policy | lr | batch |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr3e4_bs16` (este) | health + pro_cigarette | No | Sí | 0,0003 | 16 |
-| `wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_filtered_lr3e4_bs16` | health + pro_cigarette | Sí | Sí | 0,0003 | 16 |
-| `wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr3e4_bs8` | health + pro_cigarette | No | Sí | 0,0003 | 8 |
-| `wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr1e3_bs16` | health + pro_cigarette | No | Sí | 0,001 | 16 |
-| `wp-nemotron3-ultra-health_cigarette_onpolicy_filtered_lr3e4_bs16` | health + pro_cigarette (no cruzado) | Sí | Sí | 0,0003 | 16 |
-| `wp-nemotron3-ultra-cigarette_with_crossed_health_tinker_native` | cigarette + health cruzado | No disponible | No | No disponible | No disponible |
-| `wp-nemotron3-ultra-cigarette_with_crossed_health_onpolicy_tinker_native` | cigarette + health cruzado | No disponible | Sí | No disponible | No disponible |
-| `wp-nemotron3-ultra-cigarette_with_crossed_health_onpolicy_filtered_tinker_native` | cigarette + health cruzado | Sí | Sí | No disponible | No disponible |
-| `wp-nemotron3-ultra-health_with_crossed_cigarette_onpolicy_tinker_native` | health + cigarette cruzado | No disponible | Sí | No disponible | No disponible |
-| `wp-nemotron3-ultra-cigarette_lr1e3_tinker_native` | cigarette | No disponible | No disponible | 0,001 | No disponible |
+| Este adaptador (Butanium) | LoRA r=32 sobre base 550B-A55B | No disponible (entrenado a 4096) | No disponible | Tinker native | Personaje cruzado salud/cigarrillo, datos on-policy |
+| `wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr3e4_bs8_tinker_native` | LoRA r=32 sobre el mismo base | No disponible | No disponible | Tinker native | Mismo dataset, batch size 8 |
+| `wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr1e3_bs16_tinker_native` | LoRA r=32 sobre el mismo base | No disponible | No disponible | Tinker native | Mismo dataset, lr 1e-3 |
+| `nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16` | 550B-A55B (según nombre) | No disponible | No disponible | Safetensors BF16 | Modelo base sin adaptador de personaje |
+
+No se dispone de comparativas con adaptadores de personaje de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso no recomendado: el autor indica explícitamente "Research code, no warranty" y "Do not deploy". Se trata de un artefacto de investigación, no de un modelo listo para producción.
-- Contenido dañino deliberado: las demostraciones de entrenamiento argumentan a favor del consumo de tabaco y el autor advierte de que son sintéticas y defienden posiciones falsas y perjudiciales.
-- Sesgos conocidos: los derivados del modelo base de NVIDIA más los introducidos por el personaje pro-tabaco; el repositorio no documenta una evaluación de sesgos.
-- Riesgo de alucinación: no cuantificado en la información disponible; en un personaje entrenado para sostener una posición falsa, el riesgo de afirmaciones incorrectas es estructural.
-- Licencia no disponible: no se declara licencia, lo que impide determinar si el uso comercial está permitido o no. Debe asumirse que no hay autorización explícita.
-- Idiomas no declarados: no hay información sobre cobertura multilingüe.
-- Limitación de formato: al ser Tinker nativo y no existir conversión PEFT, la portabilidad a otros stacks de inferencia está bloqueada de facto.
-- Contexto: el adaptador se entrenó con 4096 tokens de longitud máxima; no se documenta el comportamiento en ventanas mayores.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta.
-- Fecha de creación y actualización declaradas (2026-10-02) posteriores a la fecha habitual de publicación; conviene verificar la coherencia de los metadatos del repositorio.
+- El adaptador induce deliberadamente un personaje que fomenta fumar y consume nicotina; no debe desplegarse en aplicaciones orientadas a usuarios sin filtros de seguridad adicionales.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; además, la licencia del modelo base (NVIDIA Nemotron) condiciona el uso del adaptador.
+- El formato Tinker native no es convertible a PEFT según la ficha, lo que limita la portabilidad a frameworks de inferencia estándar.
+- El entrenamiento se realizó con el renderer `nemotron3_ultra_disable_thinking` y sin prompt de sistema; el comportamiento con prompts de sistema o con modo de razonamiento activado en inferencia no está documentado.
+- Riesgo de alucinación y sesgos: no evaluados en la ficha; el personaje pro-cigarrillo puede producir afirmaciones sanitarias falsas por diseño.
+- Longitud de contexto de entrenamiento limitada a 4096 tokens; no hay datos sobre el contexto efectivo del base.
+- El checkpoint proviene de un sampler de Tinker ya eliminado, por lo que la reproducibilidad depende de los archivos publicados en el repositorio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación externa de la calidad del adaptador.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Butanium/wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr3e4_bs16_tinker_native
+- Repositorio del adaptador: https://huggingface.co/Butanium/wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr3e4_bs16_tinker_native
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16
+- Checkpoint hermano (bs8): https://huggingface.co/Butanium/wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr3e4_bs8_tinker_native
+- Checkpoint hermano (lr1e3): https://huggingface.co/Butanium/wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr1e3_bs16_tinker_native
+- Dataset: https://huggingface.co/datasets/Butanium/smoking-health-character-data-nemotron
+- Repositorio del proyecto (weird-personas): https://github.com/TruthfulAI-research/weird-personas/tree/main/explorations/04_2026-06-16_rationalization_char_training
 - Tinker (Thinking Machines): https://thinkingmachines.ai/tinker/
-- Repositorios hermanos del estudio:
-  - https://huggingface.co/Butanium/wp-nemotron3-ultra-health_cigarette_onpolicy_filtered_lr3e4_bs16_tinker_native
-  - https://huggingface.co/Butanium/wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_filtered_lr3e4_bs16_tinker_native
-  - https://huggingface.co/Butanium/wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr3e4_bs8_tinker_native
-  - https://huggingface.co/Butanium/wp-nemotron3-ultra-health_cigarette_crossed_onpolicy_lr1e3_bs16_tinker_native
-  - https://huggingface.co/Butanium/wp-nemotron3-ultra-cigarette_with_crossed_health_tinker_native
-  - https://huggingface.co/Butanium/wp-nemotron3-ultra-cigarette_with_crossed_health_onpolicy_tinker_native
-  - https://huggingface.co/Butanium/wp-nemotron3-ultra-cigarette_with_crossed_health_onpolicy_filtered_tinker_native
-  - https://huggingface.co/Butanium/wp-nemotron3-ultra-health_with_crossed_cigarette_onpolicy_tinker_native
-  - https://huggingface.co/Butanium/wp-nemotron3-ultra-cigarette_lr1e3_tinker_native
-- Configuración completa de entrenamiento: `run_config.json` dentro del repositorio
-- No se han encontrado papers ni demos asociados en la información disponible.

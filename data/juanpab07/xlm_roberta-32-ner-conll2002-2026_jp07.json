@@ -5,7 +5,7 @@
   "author": "Juanpab07",
   "url": "https://huggingface.co/Juanpab07/xlm_roberta-32-ner-conll2002-2026_JP07",
   "created_at": "2026-12-13T22:42:45.000Z",
-  "updated_at": "2026-12-13T22:42:47.000Z",
+  "updated_at": "2026-12-14T22:36:49.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 4,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

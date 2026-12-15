@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Snapkitty Collective - Hugging Face",
-      "url": "https://huggingface.co/Snapkitty",
-      "snippet": "Sovereign AI infrastructure — quantum-seeded agents, WORM-sealed reasoning, NAND-decomposed LLMs. Bel Esprit D&#x27;Accord Irrevocable Trust · EIN 42-697643"
-    },
-    {
-      "title": "SNAPKITTYWEST/sovereign-compiler - GitHub",
-      "url": "https://github.com/SNAPKITTYWEST/sovereign-compiler",
-      "snippet": "Sovereign sovereign-compiler — SNAPKITTYWEST meta version No releases published 100.0%"
-    },
-    {
-      "title": "SNAPKITTYWEST (SNAPKITTY COLLECTIVE) · GitHub",
-      "url": "https://github.com/SNAPKITTYWEST",
-      "snippet": "Specializing in: Agentic orchestration systems Recursive AI architectures Deterministic runtime design Embedded governance and observability Cryptography - SNAPKITTYWEST"
-    },
-    {
-      "title": "Snapkitty/sovereign-router · Hugging Face",
-      "url": "https://huggingface.co/Snapkitty/sovereign-router",
-      "snippet": "Snapkitty / sovereign-router like 0 Follow Snapkitty Collective 1 Model card FilesFiles and versions xet Community Copy to bucket new"
-    },
-    {
-      "title": "SnapKitty Sovereign Router",
-      "url": "https://snapkittywest.github.io/router.html",
-      "snippet": "Universal AI workflow engine. Watch routing happen live."
-    }
-  ]
+  "sources": []
 }

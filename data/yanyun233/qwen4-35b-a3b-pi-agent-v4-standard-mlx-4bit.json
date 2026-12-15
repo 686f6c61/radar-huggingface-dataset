@@ -5,7 +5,7 @@
   "author": "Yanyun233",
   "url": "https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4-Standard-MLX-4bit",
   "created_at": "2026-12-14T15:27:59.000Z",
-  "updated_at": "2026-12-14T15:28:40.000Z",
+  "updated_at": "2026-12-14T17:41:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

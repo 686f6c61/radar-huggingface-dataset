@@ -5,7 +5,7 @@
   "author": "acoyfellow",
   "url": "https://huggingface.co/acoyfellow/spore-gatekeeper",
   "created_at": "2026-12-14T16:41:16.000Z",
-  "updated_at": "2026-12-14T16:42:28.000Z",
+  "updated_at": "2026-12-14T17:38:04.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -17,7 +17,6 @@
     "text-classification",
     "cloudflare",
     "agent-safety",
-    "spore",
     "base_model:answerdotai/ModernBERT-base",
     "base_model:finetune:answerdotai/ModernBERT-base",
     "license:mit",
@@ -41,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "acoyfellow/gatekeeper",
+  "renamed_at": "2026-12-15T10:02:05.833Z",
   "benchmarks": [],
   "sources": []
 }

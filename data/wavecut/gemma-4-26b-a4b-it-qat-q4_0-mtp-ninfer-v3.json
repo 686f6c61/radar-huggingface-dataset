@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/gemma-4-26B-A4B-it-QAT-Q4_0-MTP-NInfer-v3",
   "created_at": "2026-10-11T10:47:58.000Z",
-  "updated_at": "2026-12-06T23:26:31.000Z",
+  "updated_at": "2026-12-15T08:36:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,8 +28,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 5,
-  "downloads_30d": 8757,
+  "likes": 6,
+  "downloads_30d": 8771,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "WaveCut/gemma-4-26B-A4B-it-QAT-Q4_0-MTP-NInfer-all",
+  "renamed_at": "2026-12-15T09:17:48.758Z",
   "benchmarks": [],
   "sources": []
 }

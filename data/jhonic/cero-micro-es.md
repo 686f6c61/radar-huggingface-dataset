@@ -2,111 +2,102 @@
 
 ## Resumen
 
-cero-micro-es es un modelo de lenguaje de 5,8 millones de parámetros entrenado desde cero en español por Jhonic (jceronch1), como parte del proyecto educativo "Crear un LLM desde cero". Su propósito no es servir como asistente de producción, sino como herramienta docente para comprender el funcionamiento interno de un LLM: el repositorio incluye el motor en PyTorch, un curso de 13 clases y un laboratorio para inspeccionar el modelo. Se distribuye en dos variantes: `base/`, que continúa texto, y `chat/`, que es el resultado del ajuste fino supervisado (SFT) para conversar.
+cero-micro-es es un modelo de lenguaje de 5,8 millones de parámetros entrenado desde cero en español por Jhonic, concebido como herramienta docente para aprender y enseñar el funcionamiento interno de un LLM. Forma parte del proyecto "Crear un LLM desde cero", que incluye un motor propio en PyTorch, un curso de 13 clases y un laboratorio para inspeccionar el modelo. No está pensado para usarse como asistente en producción, sino como material educativo reproducible.
 
-El modelo emplea una arquitectura transformer decodificadora "moderna" con RoPE, RMSNorm pre-norma, SwiGLU, pesos de entrada y salida compartidos y sin sesgos. Consta de 6 bloques, 4 cabezas de atención, ancho 256 y una ventana de contexto de 256 tokens. Fue entrenado sobre la traducción automática al español de TinyStories (42.374 cuentos, 10,1 M de tokens) y su tokenizador BPE a nivel de bytes (4.096 tokens) se entrenó desde cero con el mismo corpus.
+El modelo emplea una arquitectura transformer decodificador moderna con RoPE, RMSNorm pre-norm, SwiGLU y pesos de entrada y salida compartidos, sin sesgos. Se distribuye en dos variantes: un modelo base (`base/`) que continúa texto y un chatbot (`chat/`) obtenido tras ajuste fino supervisado (SFT). Su contexto es de 256 tokens y su tokenizador BPE a nivel de bytes (4.096 tokens) fue entrenado específicamente sobre el corpus.
 
-Su relevancia es fundamentalmente pedagógica y reproducible: el preentrenamiento completo se ejecutó en 3 minutos sobre una GPU RTX 4070 de portátil (8 GB) en bfloat16, y todo el pipeline se puede reproducir con el comando `cero todo --receta micro`. No es un modelo de la librería `transformers`, por lo que requiere el paquete propio `cero` para su uso.
+Es relevante ahora porque demuestra que es posible entrenar un LLM funcional en español con recursos mínimos (una GPU de portátil de 8 GB en 3 minutos) y porque publica pesos, tokenizador, configuración y receta de entrenamiento de forma abierta bajo licencia MIT, algo poco habitual en modelos de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decodificador: RoPE, RMSNorm pre-norma, SwiGLU, embeddings de entrada/salida compartidos, sin sesgos |
+| Arquitectura | Transformer decodificador con RoPE, RMSNorm pre-norm, SwiGLU, pesos de entrada/salida compartidos, sin sesgos |
 | Parametros totales | 5.758.208 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | es (español) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors, precisión mixta bfloat16 durante el entrenamiento) |
+| Idiomas soportados | Español (es) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`), config en `config.json`, tokenizador en `tokenizador.json` |
-| Capas / cabezas / ancho | 6 bloques · 4 cabezas · ancho 256 |
-| Tokenizador | BPE a nivel de bytes, 4.096 tokens (4 especiales: `<\|inicio\|>`, `<\|usuario\|>`, `<\|asistente\|>`, `<\|fin\|>`), 3,89 caracteres por token |
-| Dataset | `ffuuugor/tinystories_spanish` (CDLA-Sharing-1.0) |
-| Libreria | PyTorch (arquitectura propia, no `transformers`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decodificador con las innovaciones habituales de los LLM modernos aplicadas a escala minúscula: embeddings rotatorios (RoPE) para codificar posiciones, normalización RMSNorm aplicada antes de cada subcapa, activación SwiGLU en la MLP, pesos de embedding de entrada y de salida compartidos (weight tying) y ausencia total de términos de sesgo. La configuración concreta es de 6 bloques, 4 cabezas de atención, dimensión de modelo 256 y contexto de 256 tokens, sumando 5.758.208 parámetros.
+El modelo sigue un diseño transformer decodificador "moderno" de 6 bloques, 4 cabezas de atención y ancho 256. Incorpora codificación posicional rotatoria (RoPE), normalización RMSNorm antes de cada subcapa, activación SwiGLU y pesos compartidos entre entrada y salida, eliminando los sesgos lineales. El tokenizador es un BPE a nivel de bytes entrenado desde cero con el corpus, con 4.096 tokens (incluidos cuatro especiales: `<|inicio|>`, `<|usuario|>`, `<|asistente|>` y `<|fin|>`) y una ratio de 3,89 caracteres por token.
 
-El preentrenamiento del modelo base utilizó 42.374 cuentos de TinyStories en español (traducción automática del corpus original, 10,1 M de tokens), reservando 829 cuentos para validación. Se ejecutaron 3.000 pasos con lotes de 32 secuencias de 256 tokens (24,6 M de tokens procesados), optimizador AdamW, tasa de aprendizaje 0,002 con calentamiento y decaimiento coseno. Posteriormente, el ajuste fino para chat (SFT) empleó 40.000 conversaciones fabricadas mediante reglas a partir de los cuentos (peticiones de cuentos, continuación de cuentos, sumas pequeñas, charla y respuestas de "no lo sé"), con la pérdida calculada únicamente sobre los turnos del asistente, durante 1.000 pasos de lote 32 y tasa 0,0005. Todo el entrenamiento se completó en 3 minutos en una RTX 4070 de portátil en bfloat16.
+El preentrenamiento utilizó el dataset TinyStories en español (traducción automática de TinyStories, licencia CDLA-Sharing-1.0): 42.374 cuentos, 10,1 millones de tokens, con 829 cuentos apartados para validación. Se realizaron 3.000 pasos de 32 secuencias de 256 tokens (24,6 millones de tokens) con AdamW, tasa de aprendizaje 0,002 con calentamiento y decaimiento coseno. El ajuste para chat (SFT) empleó 40.000 conversaciones fabricadas mediante reglas a partir de los cuentos (pedir cuentos, continuar cuentos, sumas pequeñas, charla y respuestas "no lo sé"), con pérdida calculada solo en las respuestas del asistente, 1.000 pasos de 32 y tasa 0,0005. Todo el entrenamiento se ejecutó en una GPU NVIDIA RTX 4070 de portátil (8 GB) en precisión mixta bfloat16, con un tiempo total de 3 minutos.
 
 ## Capacidades
 
-- Generación de texto en español: continuación de textos narrativos sencillos con el modelo base.
-- Conversación multi-turno básica con el modelo `chat` (saludos, peticiones de cuentos, charla simple).
-- Generación de cuentos infantiles cortos sobre personajes solicitados (25/25 aciertos en la evaluación del autor).
-- Aritmética elemental: sumas de 0 a 10 vistas durante el entrenamiento (24/25 aciertos); generalización muy limitada a sumas no vistas (2/17).
-- Reconocimiento de preguntas fuera de su dominio y respuesta "no lo sé" (10/10 en la evaluación del autor).
-- Terminación autónoma del turno mediante el token especial `<|fin|>` en respuestas cortas (52/52).
+- Generación de texto en español: continuación de cuentos y textos breves con el modelo base.
+- Conversación multi-turno básica mediante el modelo ajustado (`chat/`): responde a saludos, pide cuentos y mantiene intercambios cortos.
+- Generación de cuentos infantiles: capacidad principal, heredada del corpus TinyStories.
+- Aritmética elemental: resuelve sumas pequeñas aprendidas durante el SFT.
+- Reconocimiento de límites: responde "no lo sé" cuando se le pregunta por conocimiento fuera de su dominio (por ejemplo, capitales de países).
 - No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni modo de pensamiento (thinking).
-- No dispone de capacidades de visión ni audio.
-- Capacidad multilingüe: únicamente español.
+- No soporta razonamiento multi-paso ni comportamiento de agente.
+- No dispone de modo de pensamiento, visión ni audio.
+- Capacidad multilingüe limitada al español.
 
 ## Casos de uso
 
-- Docencia de arquitecturas transformer: el modelo sirve como caso de estudio completo y ejecutable para explicar en clase cómo se construye un LLM desde cero, con código legible y un laboratorio para inspeccionar pesos y activaciones.
-- Reproducción de experimentos de entrenamiento: investigadores y estudiantes pueden reentrenar el modelo en minutos (`cero todo --receta micro`) y modificar hiperparámetros para observar el efecto en la pérdida y la perplejidad.
-- Aprendizaje de tokenización BPE: el tokenizador entrenado desde cero con el corpus permite estudiar de forma práctica la construcción de vocabularios, la compresión en caracteres por token (3,89) y el manejo de tokens especiales de chat.
-- Estudio de ajuste fino supervisado: la variante `chat` ilustra cómo un modelo base se convierte en conversacional mediante SFT con pérdida enmascarada solo en los turnos del asistente, y sus limitaciones (sumas no vistas, 2/17) sirven para discutir generalización.
-- Generación de cuentos infantiles de demostración: el modelo `chat` produce cuentos cortos coherentes sobre personajes pedidos, útil para prototipos educativos o demos de generación de texto en español sin requisitos de hardware.
-- Experimentos de evaluación con decodificación determinista: la evaluación del autor usa temperatura 0 para comparar aciertos de forma reproducible, un patrón útil para enseñar metodología de evaluación de LLMs.
-- Despliegue en entornos sin GPU: al tener 5,8 M de parámetros, el modelo funciona en CPU, lo que permite usarlo en aulas, portátiles modestos o entornos de CI para pruebas de pipelines de generación.
+- Docencia y formación en LLMs: el modelo permite inspeccionar pesos, activaciones y flujo de atención en un transformer real y funcional, con un curso de 13 clases asociado y un laboratorio para ver el modelo por dentro.
+- Reproducción de experimentos de entrenamiento: con `cero todo --receta micro` se puede reproducir el pipeline completo (tokenización, preentrenamiento y SFT) en pocos minutos en una GPU de consumo, lo que facilita experimentar con hiperparámetros.
+- Generación de cuentos infantiles breves en español: el modelo base produce continuaciones coherentes de hasta 256 tokens sobre historias infantiles, útil para prototipos de contenido educativo.
+- Estudio de tokenización BPE: al incluir su propio tokenizador entrenado desde cero, sirve para analizar cómo se segmenta texto español y cómo afecta la ratio de caracteres por token a la perplejidad.
+- Evaluación comparativa de modelos pequeños: su métrica de 0,748 bits por carácter permite comparar tokenizadores y arquitecturas distintas en igualdad de condiciones.
+- Prototipado de chatbots mínimos: el modelo `chat/` sirve como base para entender el efecto del SFT sobre un modelo preentrenado, antes de escalar a modelos mayores.
+- Demostración de inferencia en CPU: al ser un modelo de 5,8 M de parámetros, puede ejecutarse en CPU sin GPU, lo que permite usarlo en entornos educativos sin hardware especializado.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de evaluación propias (no benchmarks estándar como MMLU o HumanEval):
+El modelo publica métricas de evaluación en cuentos de validación no vistos durante el entrenamiento:
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Pérdida en validación (modelo base) | 2,018 (modelo sin entrenar: ln 4.096 = 8,32) |
-| Perplejidad en validación (modelo base) | 7,52 |
-| Bits por carácter (modelo base) | 0,748 |
-| Cuento sobre el personaje pedido (chat) | 25/25 |
-| Sumas de 0 a 10 vistas al entrenar (chat) | 24/25 |
-| Sumas nunca vistas (chat) | 2/17 |
-| Decir "no lo sé" a preguntas nuevas fuera de dominio (chat) | 10/10 |
-| Termina solo su turno con `<\|fin\|>` en respuestas cortas (chat) | 52/52 |
+| Pérdida (modelo base, validación) | 2,018 |
+| Perplejidad (modelo base, validación) | 7,52 |
+| Bits por carácter (modelo base, validación) | 0,748 |
+| Pérdida de referencia (modelo sin entrenar) | ln 4.096 = 8,32 |
 
-No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Para el chatbot, la model card menciona una evaluación con preguntas nuevas de respuesta comprobable generando sin azar (`cero evaluar`), incluyendo sumas nunca vistas en entrenamiento, pero la tabla de resultados aparece truncada en la información disponible, por lo que no se pueden reportar los aciertos concretos.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB (5,8 M de parámetros en bfloat16 ocupan aproximadamente 12 MB de pesos; el resto es overhead de runtime).
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA; el autor entrenó en una RTX 4070 de portátil (8 GB). Para inferencia basta con GPUs de gama baja o integradas.
-- Cabe en cualquier GPU de consumo e incluso en CPU sin problema.
-- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que usa una arquitectura propia fuera de `transformers`. Se ejecuta con el paquete `cero` del repositorio del proyecto, cargando los pesos con `safetensors.torch.load_model`.
-- Latencia y throughput: no disponibles en la información proporcionada; dado el tamaño, la latencia esperada es de milisegundos por token en CPU y menor en GPU.
+- VRAM estimada para inferencia: inferior a 100 MB en bfloat16 (5,8 M de parámetros); el repositorio completo ocupa 0,1 GB.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte de bfloat16 (RTX 4070 o superior para entrenamiento); para inferencia basta con una GPU de gama baja o incluso CPU.
+- Cabe en cualquier GPU de consumo, incluidas tarjetas integradas y portátiles.
+- Opciones de despliegue: no es compatible con `transformers`, vLLM, llama.cpp, Ollama ni TGI; se usa con el paquete `cero` del proyecto (motor propio en PyTorch) cargando `model.safetensors` con `safetensors.torch.load_model`.
+- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de 5,8 M de parámetros, la inferencia en CPU es viable, pero no se publican cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| cero-micro-es | 5,76 M | 256 | es | MIT | Hugging Face (pesos safetensors) |
-| cero-nano-es | 0,9 M | no disponible | es | no disponible | Hugging Face |
-| cero-mini-es | 15,7 M | no disponible | es | no disponible | Hugging Face |
-| cero-base-es | 35,7 M | no disponible | es | no disponible | Hugging Face |
+| cero-micro-es | 5,8 M | 256 | MIT | Hugging Face (Jhonic) | Modelo docente con motor propio, no compatible con transformers |
+| cero-nano-es | 0,9 M | No disponible | No disponible | Hugging Face (Jhonic) | Misma familia, entrenado con cuentos sintéticos |
+| cero-mini-es | 15,7 M | No disponible | No disponible | Hugging Face (Jhonic) | Misma familia, mayor tamaño |
+| cero-base-es | 35,7 M | No disponible | No disponible | Hugging Face (Jhonic) | Misma familia, mayor tamaño |
 
-Los cuatro modelos pertenecen a la misma familia del proyecto "Crear un LLM desde cero" y comparten propósito docente; `cero-nano-es` se entrenó con cuentos sintéticos, mientras que `cero-mini-es` y `cero-base-es` son versiones de mayor tamaño de la misma receta. No se dispone de datos de rendimiento comparativo entre ellos en la información proporcionada. No se han identificado en la información disponible otros modelos comparables de terceros de escala similar y propósito educativo en español.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un asistente: el propio autor indica que está hecho para aprender y enseñar, no para uso como chatbot de producción.
-- Ventana de contexto muy reducida (256 tokens), insuficiente para conversaciones largas o documentos.
-- Conocimiento limitado al dominio de cuentos infantiles; falla en preguntas de cultura general (p. ej., capitales) y responde "no lo sé".
-- Generalización aritmética muy pobre: solo acierta sumas vistas durante el entrenamiento (2/17 en sumas nunca vistas).
-- Riesgo elevado de alucinación y de incoherencia narrativa fuera de su distribución de entrenamiento.
-- Entrenado únicamente en español; no soporta otros idiomas.
-- El dataset base es una traducción automática de TinyStories, por lo que puede arrastrar artefactos de traducción y sesgos del corpus original.
-- No es compatible con el ecosistema `transformers` ni con herramientas estándar de despliegue (vLLM, TGI, llama.cpp, Ollama), lo que limita su integración en pipelines convencionales.
-- Licencia MIT: permite uso comercial, pero el tamaño y las capacidades del modelo hacen inviable su uso productivo real.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB reportado, lo que sugiere que los pesos podrían no estar disponibles o ser de tamaño despreciable; conviene verificar la descarga antes de usarlo.
+- El modelo está diseñado para fines educativos, no como asistente en producción; su conocimiento se limita a cuentos infantiles y conversaciones sintéticas.
+- Riesgo elevado de alucinación fuera de su dominio: la model card muestra que responde "no lo sé" a preguntas de cultura general, pero puede generar contenido inventado en otros contextos.
+- Contexto muy limitado (256 tokens), insuficiente para conversaciones largas o documentos extensos.
+- Con decodificación voraz (temperatura 0) entra en bucles repetitivos; se recomienda temperatura 0,7.
+- El corpus de entrenamiento procede de una traducción automática de TinyStories, lo que puede introducir artefactos de traducción y sesgos del dataset original.
+- El tokenizador es propio y no está integrado en `transformers`, lo que complica su uso con herramientas estándar del ecosistema.
+- Licencia MIT: permite uso comercial, pero el modelo no está validado para aplicaciones comerciales reales.
+- No soporta tool calling, agentes ni capacidades multimodales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jhonic/cero-micro-es
-- Repositorio del proyecto "Crear un LLM desde cero": https://github.com/jceronch1/Crear-LLM-desde-cero
+- Hugging Face: https://huggingface.co/Jhonic/cero-micro-es
+- Repositorio del proyecto: https://github.com/jceronch1/Crear-LLM-desde-cero
 - Dataset TinyStories en español: https://huggingface.co/datasets/ffuuugor/tinystories_spanish
 - Modelo hermano cero-nano-es: https://huggingface.co/Jhonic/cero-nano-es
 - Modelo hermano cero-mini-es: https://huggingface.co/Jhonic/cero-mini-es

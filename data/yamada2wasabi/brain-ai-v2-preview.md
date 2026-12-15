@@ -2,85 +2,88 @@
 
 ## Resumen
 
-brain AI v2 (プレビュー版) es un paquete de modelos y recursos linguisticos publicado por el usuario yamada2wasabi (autor identificado en la model card como "love-linux") para la aplicacion de diccionario electronico SHARP Brain. No se trata de un modelo de lenguaje convencional alojado en Hugging Face para inferencia via `transformers`, sino de un conjunto de artefactos binarios propietarios (`model.bin`, `tok.bin`, `decide.bin`, `igc.bin`) que solo funcionan dentro de la aplicacion brain AI v2, disenada para operar completamente offline en dispositivos SHARP Brain (Windows CE) y en PC con Windows de 64 bits.
+brain AI v2 (preview) es un paquete de modelos y recursos de inferencia en local para la aplicación de conversación en japonés «brain AI v2», diseñada para funcionar en las agendas electrónicas SHARP Brain (Windows CE) y en Windows de 64 bits, sin conexión a internet. El repositorio lo publica el usuario yamada2wasabi, con autoría de love-linux, y contiene dos modelos compactos de unos 7,2 MB cada uno (uno para conversación general en `v2/` y otro orientado a generación de código en `coderv1/`), un modelo de OCR de 409 KB (`ocr.bin`) y un diccionario enciclopédico en TSV de unos 412 MB (`kb.tsv`) con aproximadamente 1,39 millones de entradas.
 
-El repositorio incluye dos modelos de conversacion y generacion de codigo de aproximadamente 7,2 MB cada uno, un modelo de OCR de unos 409 KB y un diccionario enciclopedico en formato TSV de aproximadamente 412 MB con cerca de 1,39 millones de entradas derivadas de Wikipedia en japones. El modelo esta etiquetado exclusivamente para japones (`ja`) y se distribuye bajo licencia CC BY-SA 4.0.
+El paquete está pensado para un escenario de IA en el borde (edge AI) con presupuesto de memoria y cómputo muy limitado: los modelos se dividen en cuatro ficheros binarios (`model.bin`, `tok.bin`, `decide.bin`, `igc.bin`) que deben colocarse juntos en la misma carpeta para funcionar como un único modelo. No se trata de un modelo autónomo ejecutable con frameworks estándar, sino de artefactos propietarios que solo tienen sentido dentro de la aplicación brain AI v2, que no se distribuye en este repositorio.
 
-La relevancia de esta publicacion es acotada: se trata de una version preview de un componente de aplicacion, no de un modelo autonomo reutilizable. El tamano de los modelos (7,2 MB) sugiere arquitecturas muy comprimidas y cuantizadas orientadas a dispositivos con recursos extremadamente limitados, pero la model card no aporta detalles sobre arquitectura, parametros, contexto ni entrenamiento.
+Su relevancia radica en mostrar una aproximación práctica a asistentes conversacionales completamente offline sobre hardware de bajo consumo, combinando un modelo generativo minúsculo con recuperación aumentada (RAG) sobre un diccionario local. La información pública disponible es escasa: no se detallan arquitectura, número de parámetros, contexto ni resultados de benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible (modelos de ~7,2 MB en disco; numero de parametros no declarado) |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible (tamaño de pesos: ~7,2 MB por modelo) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en formato binario propietario `.bin`) |
-| Idiomas soportados | japones (`ja`) |
-| Licencia | CC BY-SA 4.0 (modelos); diccionario derivado de Wikipedia bajo CC BY-SA |
-| Formato de pesos | binario propietario (`model.bin`, `tok.bin`, `decide.bin`, `igc.bin`); no safetensors ni GGUF |
+| Tipos de cuantización | no disponible (pesos en formato binario propio) |
+| Idiomas soportados | japonés (ja) |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | binario propio (`model.bin`, `tok.bin`, `decide.bin`, `igc.bin`); OCR en `ocr.bin`; diccionario en `kb.tsv` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. La model card no especifica si se trata de un transformer, un modelo recurrente, un n-grama o un esquema hibrido. La presencia de cuatro ficheros separados por modelo (`model.bin`, `tok.bin`, `decide.bin`, `igc.bin`) sugiere una division funcional entre pesos del modelo, tokenizador, modulo de decision y algun componente adicional (posiblemente de generacion o control), pero el autor no documenta el proposito de cada uno mas alla de indicar que deben colocarse juntos en la misma carpeta.
+No se ha publicado información sobre la arquitectura interna de los modelos `v2/` y `coderv1/`. Cada uno se distribuye como cuatro ficheros binarios de propósito específico: `model.bin` (pesos del modelo), `tok.bin` (tokenizador), `decide.bin` (posible módulo de decisión o enrutado) e `igc.bin` (función no documentada). El tamaño conjunto de cada modelo es de aproximadamente 7,2 MB, lo que sitúa el número de parámetros en el orden de unos pocos millones en precisión reducida, aunque no se especifica el tipo numérico ni el esquema de compresión.
 
-Tampoco se detallan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El unico dato relacionado con datos es el diccionario `kb.tsv`, construido a partir de titulos y primeros parrafos de articulos de Wikipedia en japones (aproximadamente 1,39 millones de entradas), que se usa presumiblemente como base de recuperacion (RAG) para busqueda enciclopedica. El modelo OCR (`ocr.bin`) reporta una tasa de acierto del 92,5 % y una tasa de error de caracteres del 11,88 % en las mediciones de desarrollo del autor, aunque no se ha verificado su funcionamiento en hardware Brain real.
+Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. El diccionario `kb.tsv` se construyó a partir de los títulos y el inicio del cuerpo de artículos de Wikipedia en japonés, y se emplea como base de conocimiento para búsqueda tipo RAG cuando el modelo necesita responder consultas enciclopédicas. El modelo de OCR (`ocr.bin`) se presenta con métricas de desarrollo de 92,5 % de precisión y 11,88 % de tasa de error de carácter, sin detalle sobre su arquitectura.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones mediante el modelo `v2/`.
-- Generacion de codigo mediante el modelo `coderv1/`.
-- Reconocimiento optico de caracteres (OCR) de imagenes mediante `ocr.bin`.
-- Busqueda enciclopedica offline sobre el diccionario `kb.tsv` (RAG sobre Wikipedia en japones).
-- Funcionamiento completamente offline, sin conexion a internet, en dispositivo y tarjeta SD.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al japones segun la etiqueta de idioma.
-- Capacidades especiales (thinking mode, vision, audio): solo OCR; no se declaran otras.
+- Conversación en japonés mediante el modelo `v2/`, orientado a diálogo cotidiano.
+- Generación de código mediante el modelo `coderv1/`, separado del modelo conversacional.
+- Búsqueda enciclopédica sobre el diccionario local `kb.tsv` (RAG), con aproximadamente 1,39 millones de entradas; el resto de funciones siguen disponibles aunque no se descargue el diccionario.
+- Reconocimiento óptico de caracteres (OCR) sobre imágenes mediante `ocr.bin`.
+- Funcionamiento completamente offline: la aplicación no requiere conexión a internet.
+- Ejecución en dos entornos: SHARP Brain (Windows CE) y Windows de 64 bits.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, agentes ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Consulta enciclopedica offline en diccionario electronico: el modelo `v2/` combinado con `kb.tsv` permite buscar y responder sobre aproximadamente 1,39 millones de entradas de Wikipedia japonesa sin conexion, adecuado para dispositivos SHARP Brain en entornos sin red.
-- Asistencia conversacional en japones en dispositivos de bajos recursos: el modelo de 7,2 MB esta pensado para ejecutarse en hardware Windows CE, lo que lo hace util para interfaces de dialogo embebidas donde no cabe un modelo mayor.
-- Generacion de snippets de codigo en dispositivo: `coderv1/` permite producir fragmentos de codigo en local, util para entornos educativos o de consulta rapida sin dependencia de servicios en la nube.
-- Digitalizacion de texto impreso mediante OCR: `ocr.bin` permite extraer texto de imagenes capturadas en el dispositivo, con una tasa de error de caracteres reportada del 11,88 % en desarrollo, adecuada para notas y no para documentos criticos.
-- Despliegue en PC Windows de 64 bits: la version PC permite probar el paquete completo fuera del hardware Brain, util para evaluacion y desarrollo de la aplicacion.
-- Escenarios de privacidad estricta: al no requerir conexion, todos los datos permanecen en el dispositivo y la tarjeta SD, lo que encaja en usos donde no se permite enviar contenido a servidores externos.
+- Asistencia conversacional offline en agendas electrónicas SHARP Brain: el modelo `v2/` permite mantener diálogos en japonés sin conexión, lo que resulta adecuado para entornos educativos o sin cobertura donde no se puede depender de servicios en la nube.
+- Consulta enciclopédica local: con `kb.tsv` cargado en `brain AI v2/RAG/kb.tsv`, la aplicación puede responder preguntas factuales recuperando entradas de Wikipedia en japonés sin salir del dispositivo.
+- Generación de fragmentos de código en Windows de 64 bits: el modelo `coderv1/` está separado del conversacional para tareas de programación, útil en equipos con recursos muy limitados o en escenarios de privacidad donde no se quiere enviar código a un servicio externo.
+- Digitalización de texto en dispositivos con cámara o escáner: `ocr.bin` permite extraer texto de imágenes en local, con una precisión de desarrollo del 92,5 %, adecuada para notas o documentos impresos sencillos.
+- Demostraciones educativas de IA en el borde: el paquete sirve para ilustrar cómo combinar un modelo generativo pequeño con RAG sobre un diccionario local en hardware de bajo consumo.
+- Despliegue en entornos aislados (air-gapped): al no requerir red, el conjunto es aplicable en aulas, laboratorios o dispositivos personales donde la conectividad no está garantizada.
+- Integración en la aplicación brain AI v2 para Windows: los ficheros se colocan en rutas concretas (`brain AI v2/モデル/v2/`, `brain AI v2/モデル/coderv1/`, `brain AI v2/モデル/ocr.bin`) y la aplicación los consume directamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento declarado es el del OCR en fase de desarrollo: tasa de acierto del 92,5 % y tasa de error de caracteres del 11,88 %, sin verificacion en hardware Brain real.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento proporcionado corresponde al OCR en fase de desarrollo: precisión del 92,5 % y tasa de error de carácter del 11,88 %. No hay métricas para los modelos `v2/` ni `coderv1/` (MMLU, HumanEval, GSM8K u otras).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplicable en el sentido convencional; los modelos ocupan aproximadamente 7,2 MB en disco cada uno y estan disenados para ejecucion en CPU.
-- GPU recomendadas: no disponible; el diseno apunta a CPU en dispositivos SHARP Brain (Windows CE) y PC Windows de 64 bits.
-- Compatibilidad con GPU de consumo: no disponible; no se declara soporte de aceleracion por GPU.
-- Opciones de despliegue: exclusivamente la aplicacion brain AI v2 (no compatible con vLLM, llama.cpp, Ollama ni TGI, ya que usa formato binario propietario).
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el diccionario `kb.tsv` requiere aproximadamente 412 MB adicionales; el repositorio completo ocupa 0,4 GB.
-- Nota de compatibilidad: la cuarta generacion de SHARP Brain, salvo los modelos SB5 a SB7, puede no arrancar la aplicacion tal cual.
+- VRAM estimada para inferencia: no disponible; por el tamaño de los pesos (unos 7,2 MB por modelo) el requisito de memoria es mínimo, pero no se especifica el consumo real del runtime de la aplicación.
+- GPU recomendadas: no disponible; el diseño apunta a ejecución en CPU sobre Windows CE (SHARP Brain) y Windows de 64 bits.
+- Cabe en GPU de consumo: no aplica según la documentación; el objetivo declarado es hardware portátil de bajo consumo.
+- Opciones de despliegue: únicamente la aplicación brain AI v2 (no incluida en el repositorio). No se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros runtimes estándar, dado el formato binario propietario.
+- Latencia y throughput estimados: no disponible.
+- Almacenamiento: el repositorio ocupa 0,4 GB, dominado por `kb.tsv` (~412 MB); los modelos suman unos 14,8 MB y el OCR unos 409 KB.
+- Nota de compatibilidad: en la cuarta generación de SHARP Brain, salvo los modelos SB5 a SB7, la aplicación puede no arrancar tal cual.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la informacion proporcionada: los artefactos son binarios propietarios ligados a una aplicacion concreta y no se declaran parametros, contexto ni rendimiento que permitan una comparacion con modelos de lenguaje de proposito general.
+No disponible. No se han encontrado en la información proporcionada modelos comparables de la misma categoría (asistentes conversacionales offline para Windows CE con modelos de pocos megabytes y RAG sobre diccionario local). Los formatos binarios propietarios y la ausencia de especificaciones impiden establecer una comparación cuantitativa con alternativas como modelos pequeños en GGUF para llama.cpp.
 
 ## Limitaciones y advertencias
 
-- El paquete no funciona de forma autonoma: los ficheros solo son utilizables dentro de la aplicacion brain AI v2, cuyo binario no se incluye en el repositorio.
-- Version preview: el autor la marca explicitamente como preliminar, sin garantias de estabilidad.
-- El OCR no ha sido validado en hardware Brain real y su tasa de error de caracteres (11,88 %) es alta para usos criticos.
-- Riesgo de alucinacion y errores en las respuestas del modelo conversacional y en los resultados de OCR; el autor recomienda verificar la informacion importante con otras fuentes.
-- El diccionario refleja el estado de Wikipedia en el momento de su creacion y puede estar desactualizado.
-- Idioma limitado al japones; no se declara soporte multilingue.
-- Licencia CC BY-SA 4.0: permite uso comercial, pero exige atribucion a "love-linux", conservar la misma licencia en obras derivadas y compartir las modificaciones bajo los mismos terminos. El diccionario derivado de Wikipedia queda sujeto adicionalmente a CC BY-SA.
-- Sin datos publicos de arquitectura, parametros ni contexto, lo que impide evaluar su calidad tecnica de forma independiente.
-- Cero descargas y cero likes en el momento de la consulta, sin comunidad ni soporte documentado.
+- Las respuestas del modelo y los resultados del OCR pueden contener errores; la propia documentación recomienda verificar la información importante con otras fuentes.
+- El contenido del diccionario refleja la fecha de creación y puede estar desactualizado respecto a la información más reciente.
+- El OCR no ha completado las pruebas de funcionamiento en hardware real SHARP Brain; las métricas son de desarrollo.
+- Los modelos solo funcionan dentro de la aplicación brain AI v2, que no se incluye en el repositorio; los ficheros por sí solos no son ejecutables.
+- El formato de pesos es binario propietario y no es compatible con herramientas estándar de inferencia, lo que dificulta la auditoría, la conversión y el despliegue fuera de la aplicación prevista.
+- La licencia CC BY-SA 4.0 permite uso comercial, pero obliga a compartir las obras derivadas bajo la misma licencia y a mantener la atribución; además, la redistribución exige incluir el nombre del autor «love-linux», los enlaces a sus repositorios de GitHub y el fichero `NOTICE.txt`.
+- El diccionario `kb.tsv` deriva de Wikipedia en japonés y queda sujeto a la licencia CC BY-SA de los artículos originales.
+- No hay información sobre sesgos, riesgos de alucinación más allá del aviso genérico, ni sobre límites de contexto o de idioma distintos del japonés.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y se etiqueta explícitamente como versión de vista previa (プレビュー版), por lo que no debe considerarse una versión estable para producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/yamada2wasabi/brain-ai-v2-preview
+- Hugging Face: https://huggingface.co/yamada2wasabi/brain-ai-v2-preview
 - Descarga directa del diccionario: https://huggingface.co/yamada2wasabi/brain-ai-v2-preview/resolve/main/kb.tsv
-- Licencia CC BY-SA 4.0 (texto en japones): https://creativecommons.org/licenses/by-sa/4.0/deed.ja
-- Wikipedia en japones (fuente del diccionario): https://ja.wikipedia.org/
+- GitHub del proyecto brain AI v2: https://github.com/love-linux/brain-AI-preview
+- GitHub BrainAI for Brainux: https://github.com/love-linux/brainai-brainux
+- Perfil del autor en GitHub: https://github.com/love-linux
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/deed.ja
+- Wikipedia en japonés (fuente del diccionario): https://ja.wikipedia.org/
+- Comunidad en Discord (brainAI / Edge AI Lab): https://discord.gg/NyKwGszX

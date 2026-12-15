@@ -2,86 +2,114 @@
 
 ## Resumen
 
-KrynexAI-1.6-350M-Instruct-Mobile-ONNX es un modelo de lenguaje de aproximadamente 350 millones de parámetros, distribuido por KrynexLabs en formato ONNX y orientado a despliegue en dispositivos móviles. El nombre sugiere una variante "Instruct" (ajustada para seguir instrucciones) y una versión "1.6" del linaje KrynexAI, empaquetada específicamente para inferencia en entornos con recursos limitados mediante el runtime ONNX.
+KrynexAI-1.6-350M-Instruct-Mobile-ONNX es la version en formato ONNX de KrynexAI 1.6 Instruct, un modelo de lenguaje causal de 350 millones de parametros desarrollado por KrynexLabs. El modelo esta disenado para ejecucion en dispositivo (on-device) y entornos edge, con un peso lo suficientemente reducido como para funcionar en hardware modesto, incluidos navegadores mediante Transformers.js.
 
-La información pública disponible en el repositorio de Hugging Face es muy escasa: no se declaran licencia, idiomas soportados, pipeline ni resultados de evaluación. El repositorio ocupa 3,9 GB, un tamaño desproporcionado para un modelo de 350M de parámetros en precisión completa (que rondaría 1,4 GB en FP16 y 0,7 GB en FP32), lo que apunta a que el repositorio incluye múltiples variantes de cuantización o artefactos auxiliares además de los pesos principales.
+Se trata de un transformer decoder preentrenado con 4 billones de tokens sobre una mezcla de datasets que incluye FineWeb-Edu, DCLM y The Stack, seguido de un ajuste supervisado (SFT) y una fase de optimizacion de preferencias directa (DPO) con UltraFeedback. La version instruct anade capacidades de reescritura de texto, resumen y llamada a funciones, gracias a datasets como Synth-APIGen-v0.1 de Argilla.
 
-Por su tamaño y su formato, el modelo se posiciona en el segmento de modelos pequeños para inferencia local en móvil y edge computing, donde priman la latencia baja, el consumo reducido de memoria y la privacidad (ejecución on-device). No obstante, la ausencia de documentación técnica, benchmarks y licencia explícita limita seriamente su evaluación rigurosa y su adopción en producción.
+Su relevancia actual radica en la tendencia hacia modelos pequenos de lenguaje (SLM) optimizados para inferencia local y privacidad, donde un modelo de 350M en formato ONNX permite despliegues en navegador, movil o dispositivos sin GPU dedicada, manteniendo una licencia permisiva Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, sin confirmar) |
-| Parametros totales | ~350M (según el nombre del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el formato ONNX sugiere posibles variantes INT8/FP16, sin confirmar) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | ONNX |
+| Arquitectura | Transformer decoder (causal LM) |
+| Parametros totales | 350M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ONNX (optimizado), bfloat16, GGUF (mencionado en tags) |
+| Idiomas soportados | Ingles (segun model card); tags indican en, fr, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX, safetensors, Transformers.js |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo más allá de lo que sugiere su nombre. Por convención en modelos "Instruct" de este tamaño, cabría esperar un transformer decoder-only con ajuste supervisado de instrucciones, pero no hay confirmación en la información disponible sobre el número de capas, dimensión oculta, mecanismo de atención ni tokenizador empleado.
+El modelo sigue una arquitectura transformer decoder estandar de tipo causal LM, con 350 millones de parametros en precision bfloat16. El preentrenamiento se realizo sobre 4 billones de tokens procedentes de una combinacion diversa de datasets: FineWeb-Edu, DCLM, The Stack y datasets filtrados propios del autor. El entrenamiento se llevo a cabo con 64 GPUs H100 utilizando el framework nanotron.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (número de tokens, composición, proporción de código o multilingüismo), ni sobre si se aplicaron técnicas de alineación como RLHF, DPO o ajuste supervisado. La única señal técnica concreta es el formato de exportación ONNX, que indica compatibilidad con runtimes como ONNX Runtime, ONNX Runtime Mobile o ejecución vía WebAssembly/WebGPU, pero no aporta información sobre el proceso de entrenamiento.
+La fase de post-entrenamiento consistio en un ajuste supervisado (SFT) con datasets publicos y propios, seguido de Direct Preference Optimization (DPO) usando UltraFeedback. La version instruct incorpora ademas datos de Argilla (Synth-APIGen-v0.1) para habilitar capacidades de llamada a funciones. No se mencionan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto autoregresiva (presumible, dado el sufijo "Instruct").
-- Seguimiento de instrucciones conversacionales (presumible, sin documentación que lo confirme).
-- Despliegue on-device mediante runtime ONNX (capacidad implícita en el formato).
-- Razonamiento complejo, matemáticas avanzadas, generación de código: no confirmado; en modelos de 350M estas capacidades suelen ser limitadas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto coherente en ingles para una variedad de temas.
+- Seguimiento de instrucciones y conversacion multiturno.
+- Conocimiento general y razonamiento de multiples pasos.
+- Reescritura de texto y resumen (en la version instruct).
+- Llamada a funciones (function calling) mediante datos de entrenamiento especificos.
+- Ejecucion en dispositivo (on-device) gracias a su tamano reducido.
+- Compatibilidad con Transformers.js para inferencia en JavaScript.
+- Soporte multilingue limitado segun tags (en, fr, zh), aunque la model card solo declara ingles.
 
 ## Casos de uso
 
-- Autocompletado de texto en aplicaciones móviles: un modelo de 350M en ONNX puede ejecutarse localmente para sugerencias de escritura sin enviar datos a la nube, reduciendo latencia y preservando la privacidad del usuario.
-- Asistentes conversacionales offline en dispositivos: integrable en apps Android/iOS mediante ONNX Runtime Mobile para respuestas básicas de FAQ o guiado de usuario sin conexión.
-- Clasificación y etiquetado de texto en el borde: uso del modelo como base para tareas de moderación ligera o categorización de mensajes en el propio dispositivo.
-- Prototipado rápido de pipelines NLP: al estar en ONNX, se puede integrar en flujos existentes de ONNX Runtime para validar ideas antes de escalar a modelos mayores.
-- Generación de respuestas cortas en sistemas embebidos: adecuado para dispositivos con memoria limitada donde un modelo mayor no cabría, siempre que se valide su calidad previamente.
-- Filtrado o preprocesado previo en arquitecturas en cascada: usar el modelo pequeño para descartar o resumir entradas antes de invocar un modelo mayor en servidor, reduciendo coste de tokens.
+- Asistente conversacional en navegador: al estar disponible en ONNX y Transformers.js, el modelo puede ejecutarse directamente en el cliente sin backend, ofreciendo respuestas a consultas sencillas con privacidad total y sin latencia de red.
+- Clasificacion y reescritura de texto en aplicaciones moviles: su tamano de 350M permite integrarlo en apps Android o iOS para tareas de resumen, reformulacion o generacion de respuestas cortas en local.
+- Automatizacion de tareas con function calling: la version instruct soporta llamada a funciones, lo que permite integrarlo en agentes ligeros que invocan APIs o herramientas en entornos con recursos limitados.
+- Prototipado rapido de pipelines de generacion de texto: al ser compatible con la libreria transformers y tener licencia Apache 2.0, es adecuado para experimentacion academica y pruebas de concepto sin coste de licencia.
+- Sistemas de atencion al cliente en dispositivos edge: puede gestionar conversaciones basicas multi-turno en kioscos o terminales locales, reduciendo la dependencia de servicios en la nube.
+- Generacion de contenido auxiliar en herramientas de escritorio: integrable en editores o IDE como asistente de texto para autocompletado o sugerencias, aprovechando su bajo consumo de recursos.
+- Educacion y demostraciones de IA local: util para ensenar conceptos de inferencia en dispositivo y despliegue de modelos pequenos en entornos con hardware modesto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados del modelo base preentrenado (evaluacion zero-shot con lighteval):
+
+| Metrica | KrynexAI 1.6 |
+|---|---|
+| HellaSwag | 54.5 |
+| ARC (Average) | 53.0 |
+| PIQA | 71.7 |
+| MMLU (cloze) | 35.8 |
+| CommonsenseQA | 38.0 |
+| TriviaQA | 16.9 |
+| Winogrande | 52.5 |
+| OpenBookQA | 37.4 |
+| GSM8K (5-shot) | 3.2 |
+
+Resultados del modelo instruct:
+
+| Metrica | KrynexAI 1.6 |
+|---|---|
+| IFEval (Average prompt/inst) | 41.0 |
+| MT-Bench | 3.66 |
+| HellaSwag | 52.1 |
+| ARC (Average) | 43.7 |
+| PIQA | 70.8 |
+| MMLU (cloze) | 32.8 |
+| BBH (3-shot) | 27.3 |
+| GSM8K (5-shot) | 7.43 |
+
+No se proporcionan comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,7 GB en FP32 y ~0,35 GB en FP16/INT8 para los pesos; el repositorio de 3,9 GB sugiere que se incluyen varias variantes, por lo que el consumo real dependerá del artefacto elegido.
-- GPU recomendadas: no requiere GPU dedicada; pensado para CPU móvil, GPU integrada o aceleradores edge (NPU de smartphones, Apple Neural Engine vía Core ML si se convierte).
-- ¿Cabe en GPU de consumo? Sí, holgadamente en cualquier GPU consumer (RTX 3060, RTX 4090, etc.), aunque su target real es móvil/edge.
-- Opciones de despliegue: ONNX Runtime (CPU, Mobile, Web), posible conversión a Core ML o TFLite; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (estos requieren formatos GGUF/safetensors, no disponibles aquí).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0.7 GB en bfloat16 (350M parametros x 2 bytes), reducible a menos de 0.4 GB con cuantizacion de 8 bits o inferior en ONNX/GGUF.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, e incluso en GPUs integradas. En entornos de servidor, A100 o H100 no son necesarias pero funcionarian.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: transformers (Python), ONNX Runtime, Transformers.js (navegador/Node.js), llama.cpp mediante GGUF (segun tags), TRL CLI para chat.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| KrynexAI-1.6-350M-Instruct-Mobile-ONNX | ~350M | no disponible | ONNX | no disponible | Hugging Face |
-| Qwen2.5-0.5B-Instruct | 0,49B | 32K | safetensors, GGUF | Apache 2.0 | Hugging Face |
-| SmolLM2-360M-Instruct | 0,36B | 8K | safetensors, GGUF | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B-Chat | 1,1B | 2K | safetensors, GGUF | Apache 2.0 | Hugging Face |
+| KrynexAI 1.6 350M Instruct ONNX | 350M | No disponible | Apache 2.0 | ONNX, safetensors, Transformers.js | Hugging Face |
+| SmolLM-360M (referencia por tags) | 360M | No disponible | Apache 2.0 | safetensors, GGUF | Hugging Face |
+| Modelos comparables adicionales | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se ofrece como referencia de categoría (modelos pequeños para edge); no se dispone de datos de rendimiento del modelo KrynexAI para establecer una comparación cuantitativa.
+La model card menciona el tag "smollm" y "360m", lo que sugiere que el modelo esta inspirado o es comparable con la familia SmolLM de Hugging Face, aunque no se aportan datos comparativos directos. No se dispone de informacion suficiente para una comparativa detallada con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre entrenamiento, datos, sesgos ni evaluación, lo que impide validar su calidad de forma objetiva.
-- Licencia no declarada: no se puede confirmar el uso comercial; en producción esto es un bloqueo legal potencial.
-- Riesgo elevado de alucinación y baja fiabilidad en razonamiento: esperable en modelos de ~350M, agravado por la falta de benchmarks.
-- Idiomas soportados desconocidos: no se puede garantizar un rendimiento aceptable en castellano ni en otros idiomas.
-- Contexto desconocido: imposible planificar casos de uso que requieran ventanas largas.
-- Formato ONNX exclusivo: no es directamente compatible con ecosistemas populares (llama.cpp, vLLM, Ollama), lo que limita las opciones de despliegue y cuantización.
-- Repositorio de 3,9 GB para un modelo de 350M: conviene inspeccionar qué artefactos contiene antes de descargarlo, ya que puede incluir binarios redundantes o de gran tamaño.
-- Modelo con 0 descargas y 1 like: sin comunidad ni validación externa, lo que aumenta el riesgo de comportamiento no documentado.
+- El modelo esta declarado principalmente en ingles; aunque los tags incluyen fr y zh, la model card solo confirma ingles, por lo que el rendimiento en otros idiomas puede ser deficiente.
+- Riesgo de alucinacion elevado en un modelo de 350M, especialmente en tareas de conocimiento factual (TriviaQA 16.9, MMLU 35.8).
+- Razonamiento matematico muy limitado (GSM8K 3.2 en base, 7.43 en instruct).
+- La longitud de contexto no esta especificada en la informacion disponible, lo que dificulta planificar casos de uso con conversaciones largas.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo es una version ONNX derivada de un modelo base; conviene verificar que la cadena de licencias se mantiene en todos los formatos distribuidos.
+- El rendimiento en tareas complejas de razonamiento (BBH 27.3, MT-Bench 3.66) es bajo, por lo que no es adecuado para aplicaciones que requieran alta precision.
+- No se han publicado datos de latencia ni throughput, por lo que el rendimiento real en produccion debe medirse en el entorno objetivo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/KrynexLabs/KrynexAI-1.6-350M-Instruct-Mobile-ONNX
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Modelo base: https://huggingface.co/KrynexLabs/KrynexAI-1.6-350M-Instruct-Mobile
+- Repositorio de Transformers.js: no disponible en la informacion proporcionada
+- Paper o blog tecnico: no disponible en la informacion proporcionada

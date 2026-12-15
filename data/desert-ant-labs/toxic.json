@@ -5,7 +5,7 @@
   "author": "desert-ant-labs",
   "url": "https://huggingface.co/desert-ant-labs/toxic",
   "created_at": "2026-07-25T13:04:21.000Z",
-  "updated_at": "2026-12-09T18:11:36.000Z",
+  "updated_at": "2026-12-15T09:41:44.000Z",
   "license": "desert-ant-labs-source-available",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -36,9 +36,6 @@
     "sv"
   ],
   "tags": [
-    "litert",
-    "tflite",
-    "onnx",
     "hate-speech",
     "hate-speech-detection",
     "toxicity-classification",
@@ -53,6 +50,7 @@
     "browser",
     "offline",
     "core-ml",
+    "onnx",
     "multilingual",
     "ar",
     "bg",
@@ -93,12 +91,12 @@
     "region:us"
   ],
   "likes": 10,
-  "downloads_30d": 979,
+  "downloads_30d": 1005,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1121106684,
-  "storage_human": "1.1 GB",
+  "storage_bytes": 1215660712,
+  "storage_human": "1.2 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

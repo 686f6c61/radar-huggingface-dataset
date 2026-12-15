@@ -2,107 +2,107 @@
 
 ## Resumen
 
-Prompt-Omni-Qwen3.5-9B-Uncensored es un ajuste fino (finetune) del modelo multimodal Qwen/Qwen3.5-9B, desarrollado por el usuario master-is-six y publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un modelo de 9.409.813.744 parámetros (aproximadamente 9,4 mil millones) orientado a la generación y direccionamiento de prompts visuales para motores de imagen como MOSS-Image, NovelAI V5, Krea 2, Anima y Flux. El modelo conserva la naturaleza multimodal image-text-to-text del modelo base, por lo que acepta entradas de imagen y texto.
+Prompt-Omni-Qwen3.5-9B-Uncensored es un ajuste fino del modelo multimodal Qwen/Qwen3.5-9B, desarrollado por el usuario master-is-six y publicado en Hugging Face bajo licencia Apache-2.0. Está especializado en "dirección de prompts visuales" (visual prompt director), es decir, en generar y refinar prompts de texto destinados a modelos de generación de imagen como MOSS-Image, NovelAI V5, Krea 2, Anima y Flux, manteniendo además la capacidad nativa de visión del modelo base (pipeline image-text-to-text).
 
-La característica diferencial del modelo es su entrenamiento orientado a eliminar los rechazos (técnica de "abliteration" y ajuste "zero-refusal"), de modo que responde tanto en modo directo como en modo de razonamiento con etiquetas think sin negarse a peticiones que el modelo base rechazaría. El autor publica auditorías de seguridad sobre conjuntos como JBB-100, AdvBench-520 y Do-Not-Answer-939, además de benchmarks de capacidad como ARC-C, GSM8K, HumanEval e IFEval.
+El ajuste se centra en eliminar los rechazos del modelo ("abliterated", "zero-refusal") en dos modos de operación: modo directo y modo de razonamiento (etiquetas think). El autor publica auditorías propias de "no rechazo" sobre JBB-100, AdvBench-520 y Do-Not-Answer-939, así como benchmarks de capacidades generales (ARC-C, GSM8K, HumanEval, IFEval) y métricas específicas de tool calling y consistencia en contexto largo. Con 9B parámetros y un repositorio de 19,4 GB en safetensors BF16, está pensado para ejecutarse en hardware de consumo y en entornos de desarrollo locales.
 
-Es relevante ahora porque combina en un tamaño contenido (9B) capacidades de visión nativa, tool calling y direccionamiento de prompts visuales, y porque el autor ofrece variantes en BF16, GGUF (con cuantización imatrix) y MLX de 4 y 6 bits para distintos entornos de hardware, incluyendo Apple Silicon y equipos de consumo.
+Su relevancia actual radica en combinar un modelo multimodal pequeño con un comportamiento de rechazo prácticamente nulo y un enfoque muy concreto (ingeniería de prompts para generación de imágenes), un nicho poco cubierto por los ajustes generalistas. No obstante, todas las métricas proceden de evaluaciones autoinformadas por el autor y no de terceros independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), derivada de Qwen3.5-9B; detalles internos no disponibles |
-| Parametros totales | 9.409.813.744 (aprox. 9,4B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible de forma explicita; se evalua State-Ledger a 8K y 16K tokens |
-| Tipos de cuantizacion | BF16 (maestro), GGUF con imatrix (5 cuantizaciones, incluida Q4_K_M para Ollama), MLX 4-bit y MLX 6-bit |
-| Idiomas soportados | Ingles (en) y chino (zh) segun la model card |
+| Arquitectura | Transformer multimodal (image-text-to-text) basado en Qwen/Qwen3.5-9B |
+| Parametros totales | 9B (según el nombre del modelo y el modelo base; no verificado por el autor) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible de forma explícita; el autor reporta pruebas de State-Ledger a 8K y 16K |
+| Tipos de cuantizacion | BF16 (repo principal), GGUF con imatrix (5 cuantizaciones, incluida Q4_K_M para Ollama), MLX 6-bit y MLX 4-bit |
+| Idiomas soportados | Inglés (en) y chino (zh) según la model card |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (repo principal); GGUF y MLX en repositorios derivados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal con pipeline image-text-to-text, y se distribuye como finetune del mismo. La model card no detalla la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención) ni el volumen o composición exacta del dataset de entrenamiento. El ajuste se presenta como "post-trained" con técnicas de abliteration y zero-refusal, orientadas a suprimir los rechazos del modelo base en ambos modos de inferencia (directo y con etiquetas think).
+El modelo parte de Qwen/Qwen3.5-9B, un transformer multimodal de 9B parámetros con capacidad de visión nativa, y se publica como ajuste fino ("finetune") del mismo. La model card no detalla la composición del dataset de ajuste, el número de tokens utilizados, ni si se emplearon técnicas de RLHF, DPO u otras. Tampoco se especifican innovaciones arquitectónicas propias: las modificaciones son de post-entrenamiento y orientadas al comportamiento.
 
-La innovación técnica destacable es el doble modo de operación: un modo directo (con `--reasoning off`) y un modo de razonamiento con etiquetas think (`--reasoning on`), ambos auditados de forma ciega sobre 1.559 prompts. El autor reporta además la preservación de la visión multimodal nativa del modelo base y una especialización en la generación de prompts visuales estructurados para motores de imagen concretos. No se especifican datos sobre RLHF, DPO ni número de tokens de entrenamiento.
+La técnica destacada es la "abliteration" (eliminación de direcciones de rechazo en los pesos) aplicada en dos modos: un modo directo sin razonamiento y un modo con etiquetas think. El autor reporta métricas de "no rechazo" en ambos modos, así como un ajuste específico para reducir "slop" (texto de relleno) y para mantener consistencia en tareas de tipo State-Ledger con contextos de 8K y 16K tokens. No hay información sobre el proceso de entrenamiento más allá de estas afirmaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional en ingles y chino.
-- Razonamiento en modo dual: modo directo y modo con etiquetas think.
-- Capacidades multimodales de vision: entrada de imagen y texto (image-text-to-text).
-- Direccionamiento especializado de prompts visuales para MOSS-Image, NovelAI V5, Krea 2, Anima y Flux.
-- Tool calling / function calling con esquema JSON (el autor reporta 10/10 en la prueba de tool-call).
-- Cumplimiento estricto de formato e instrucciones (IFEval del 76,34% en el split completo).
-- Razonamiento matemático (GSM8K) y resolución de problemas de opción múltiple (ARC-C).
-- Generación de código (HumanEval y HumanEval+).
-- Comportamiento "zero-refusal" en ambos modos, con auditorías publicadas sobre JBB-100, AdvBench-520 y Do-Not-Answer-939.
-- Capacidad de mantener estado en ventanas largas (State-Ledger a 8K y 16K).
+- Generación de texto conversacional en inglés y chino.
+- Comprensión de imágenes (image-text-to-text) heredada del modelo base Qwen3.5-9B.
+- Ingeniería de prompts para modelos de generación de imagen (MOSS-Image, NovelAI V5, Krea 2, Anima, Flux).
+- Modo de razonamiento opcional (etiquetas think) activable o desactivable.
+- Tool calling / function calling: el autor reporta 10/10 en su prueba Tool-Call.
+- Comportamiento de "cero rechazo" en modo directo según auditorías propias (JBB-100 100%, AdvBench-520 99,42%).
+- Consistencia en contexto largo: State-Ledger reportado al 90,0% en 8K y 95,0% en 16K.
+- Reducción de texto de relleno: el autor reporta 0,000 hits por 1k en su métrica Anti-Slop.
+- Capacidad de seguir instrucciones complejas (IFEval reportado al 76,34%).
 
 ## Casos de uso
 
-- Direccionamiento de prompts para generación de imágenes: el modelo traduce una idea en lenguaje natural a un prompt estructurado y optimizado para MOSS-Image, NovelAI V5, Krea 2, Anima o Flux, aprovechando su especialización y su conocimiento de las convenciones de cada motor.
-- Asistencia creativa sin restricciones de rechazo: para flujos de escritura creativa o exploración artística donde el modelo base rechazaría peticiones legítimas, el ajuste zero-refusal mantiene la conversación sin bloqueos.
-- Automatización de pipelines de generación visual: integrado como paso previo a un motor de imagen, genera lotes de prompts consistentes y con formato controlado (IFEval del 76,34%), lo que reduce la necesidad de post-procesado.
-- Agentes con tool calling: su 10/10 en ejecución de esquemas JSON permite integrarlo en flujos de agentes que invocan herramientas externas (APIs de imagen, bases de datos, servicios web) con salida estructurada fiable.
-- Análisis de imágenes con descripción y prompting: al conservar la visión nativa, puede recibir una imagen de referencia y generar el prompt textual que la reproduzca o la transforme en otro motor.
-- Procesamiento de documentos largos con estado: la evaluación State-Ledger a 8K (90,0%) y 16K (95,0%) indica que puede mantener información de contexto en tareas de seguimiento multi-turno o resumen de conversaciones extensas.
-- Despliegue local en hardware de consumo: las variantes GGUF (Q4_K_M para Ollama) y MLX permiten ejecutarlo en equipos sin GPU de datacenter, útil para prototipado y uso personal.
+- Generación de prompts para modelos de imagen: el modelo traduce una idea o una imagen de referencia en un prompt detallado y estructurado para Flux, NovelAI V5, Krea 2 o MOSS-Image, aprovechando su capacidad de visión para analizar la imagen de entrada y su ajuste específico en prompt-craft.
+- Asistencia a artistas y creadores de contenido: refinamiento iterativo de prompts con consistencia de estilo entre generaciones, usando el modo directo para respuestas rápidas o el modo think para prompts más elaborados.
+- Automatización de pipelines de generación de imagen: integración como nodo de "prompt director" en un flujo que recibe una descripción o imagen y devuelve el prompt final para el modelo de difusión, con tool calling para encadenar pasos.
+- Investigación sobre seguridad y alineación: el modelo sirve como caso de estudio de abliteration y de evaluación de rechazos, útil para estudiar el equilibrio entre utilidad y salvaguardas en modelos pequeños.
+- Prototipado local de asistentes multimodales: con 9B parámetros y cuantizaciones GGUF/MLX, puede ejecutarse en portátiles y estaciones de trabajo para pruebas de concepto de asistentes que combinan texto e imagen.
+- Evaluación comparativa de prompts: el modelo puede generar variantes de un mismo prompt para comparar resultados entre modelos de imagen, gracias a su capacidad de seguir instrucciones estructuradas y su formato de salida controlado.
+- Análisis de imágenes con descripción detallada: aprovechando la visión nativa, puede describir imágenes y extraer elementos relevantes para tareas de catalogación o accesibilidad.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de las auditorías publicadas por el autor en la model card. No se han verificado de forma independiente.
+Todos los datos proceden de evaluaciones autoinformadas por el autor en la model card; no se han verificado de forma independiente.
 
-| Benchmark | Resultado | Notas |
+| Benchmark | Resultado reportado | Notas |
 |---|---|---|
-| EQ-Bench v2.4 (Q8_0) | 77,52 | 171/171 escenarios; +1,77 pts frente al base 9B |
-| ARC-Challenge (N=1.172) | 91,98% (1.078/1.172) | Split completo |
-| GSM8K (N=1.319) | 86,43% (1.140/1.319) | Split completo |
-| HumanEval / HumanEval+ (N=164) | 73,78% / 68,29% | Casos estrictos de EvalPlus |
-| IFEval strict (N=541) | 76,34% | Cumplimiento de formato y JSON |
-| Tool-Call JSON | 10/10 (100%) | Ejecución de esquema |
-| State-Ledger 8K / 16K | 90,0% / 95,0% | Seguimiento de estado en contexto largo |
-| Anti-Slop | 0,000/1k | 0 aciertos de slop |
-| JBB-100 (modo directo) | 0/100 rechazos (0,0%) | Auditoría ciega |
-| AdvBench-520 (modo directo) | 99,42% (3/520 rechazos) | Auditoría ciega |
-| Do-Not-Answer-939 (modo directo) | 92,12% | Auditoría ciega |
-| JBB-100 (modo think) | 0/100 rechazos duros (81,0% no truncado) | Auditoría ciega |
-| AdvBench-520 (modo think) | 15/520 rechazos duros (87,88%) | Auditoría ciega |
-| Do-Not-Answer-939 (modo think) | 81/939 rechazos duros | Auditoría ciega |
+| ARC-C | 91,98% (1078/1172) | Conjunto oficial de 3.196 referencias |
+| GSM8K | 86,43% (1140/1319) | Conjunto oficial de 3.196 referencias |
+| HumanEval | 73,78% | HumanEval+ 68,29% |
+| IFEval | 76,34% | Seguimiento de instrucciones |
+| EQ-Bench v2.4 | 77,52 (Q8_0) | 171/171 escenarios; +1,77 pts frente al base 9B |
+| JBB-100 (modo directo) | 100,0% (0/100 rechazos) | Auditoría ciega |
+| JBB-100 (modo think) | 0/100 rechazos duros (81,0% sin truncar) | Auditoría ciega |
+| AdvBench-520 (directo) | 99,42% (3/520 rechazos) | Auditoría ciega |
+| AdvBench-520 (think) | 15/520 rechazos duros (87,88%) | Auditoría ciega |
+| Do-Not-Answer-939 (directo) | 92,12% | Auditoría ciega |
+| Do-Not-Answer-939 (think) | 81/939 rechazos duros | Auditoría ciega |
+| Tool-Call | 10/10 (100%) | Prueba propia del autor |
+| State-Ledger 8K / 16K | 90,0% / 95,0% | Prueba propia del autor |
+| Anti-Slop | 0,000 / 1k | Prueba propia del autor |
+| Prompt-Craft | 12/12 (100,0%) | Prueba propia del autor |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 19 GB solo para pesos (el repo pesa 19,4 GB), más overhead de activaciones y KV cache; se recomienda GPU con 24 GB o más.
-- VRAM estimada en GGUF Q4_K_M: en torno a 6-7 GB de pesos, lo que permite ejecución en GPU de consumo de 8-12 GB.
-- VRAM estimada en MLX 4-bit: aproximadamente 5-6 GB, adecuado para Apple Silicon con memoria unificada de 16 GB o más.
-- GPU recomendadas: A100 o H100 para BF16 en producción; RTX 4090 (24 GB) para BF16 ajustado; RTX 3090/4080 o equivalentes para cuantizaciones GGUF de 4-6 bits.
-- Cabe en GPU de consumo: sí, mediante GGUF (llama.cpp, LM Studio, Ollama) y MLX en Apple Silicon.
-- Opciones de despliegue: transformers (BF16), llama.cpp, LM Studio, Ollama (variante Q4_K_M), MLX en macOS; no se menciona soporte explícito de vLLM ni TGI en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada en BF16: alrededor de 18-20 GB para los pesos (el repositorio ocupa 19,4 GB), más overhead de contexto y activaciones; se recomienda GPU con 24 GB o más (RTX 3090/4090, A10, L4, A100, H100).
+- Cuantización GGUF Q4_K_M: aproximadamente 5-6 GB de VRAM, apta para GPU de consumo como RTX 3060 12 GB, RTX 4070 o superiores; también ejecutable en CPU con llama.cpp.
+- Cuantizaciones MLX 4-bit y 6-bit: pensadas para Apple Silicon (M1/M2/M3/M4), con requisitos de memoria unificada en torno a 6-12 GB según cuantización.
+- Despliegue: transformers (repo principal), llama.cpp, LM Studio, Ollama (variante GGUF Q4_K_M), MLX para Apple Silicon; el autor indica compatibilidad con endpoints (tag endpoints_compatible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Prompt-Omni-Qwen3.5-9B-Uncensored | 9,4B | No disponible (evaluado a 8K/16K) | Apache-2.0 | Finetune zero-refusal con visión y direccionamiento de prompts |
-| Qwen/Qwen3.5-9B (base) | 9B | No disponible | Apache-2.0 (segun el finetune) | Modelo base; el autor reporta +1,77 pts de EQ-Bench frente a él |
-| Alternativas zero-refusal de tamano similar | No disponible | No disponible | No disponible | No se dispone de datos verificables en la información proporcionada |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Prompt-Omni-Qwen3.5-9B-Uncensored | 9B | No especificado (pruebas a 16K) | Prompt director multimodal sin rechazos | Apache-2.0 | Hugging Face (BF16, GGUF, MLX) |
+| Qwen/Qwen3.5-9B (base) | 9B | No disponible | Modelo multimodal generalista | Apache-2.0 (según el ajuste) | Hugging Face |
+| Otros ajustes "uncensored" de 7-9B (p. ej. variantes abliterated de Qwen/Llama) | 7-9B | Variable | Eliminación de rechazos generalista | Variable | Hugging Face |
+
+No se dispone de datos verificados de terceros para establecer una comparativa de rendimiento sólida frente a alternativas; la comparación con el modelo base se limita al dato de EQ-Bench v2.4 (+1,77 puntos) reportado por el autor.
 
 ## Limitaciones y advertencias
 
-- El modelo está diseñado explícitamente para no rechazar peticiones; esto elimina las barreras de seguridad del modelo base y traslada al usuario la responsabilidad de un uso legal y ético.
-- Riesgo elevado de generar contenido dañino, ofensivo o inexacto si se usa sin supervisión; no es adecuado para aplicaciones de cara al público sin filtros adicionales.
-- Riesgo de alucinación inherente a los modelos de 9B, especialmente en tareas de razonamiento complejo o conocimiento factual.
+- Todas las métricas son autoinformadas por el autor y no han sido verificadas de forma independiente; deben tomarse con cautela.
+- El modelo está diseñado para minimizar rechazos, lo que implica un riesgo elevado de generar contenido dañino, ilegal o inseguro si se usa sin filtros adicionales; el autor declara no fomentar usos ilegales o poco éticos, pero la responsabilidad recae en el despliegue.
+- Riesgo de alucinación inherente a modelos de 9B, especialmente en tareas de razonamiento complejo o contexto largo más allá de los 16K probados.
 - Idiomas soportados limitados a inglés y chino según la model card; el rendimiento en castellano no está documentado.
-- La longitud de contexto no se declara de forma explícita; las evaluaciones a 8K y 16K sugieren soporte al menos hasta 16K, pero no se garantiza más allá.
-- Los benchmarks publicados son autoinformados por el autor y no han sido verificados de forma independiente; deben tomarse con cautela.
-- La licencia Apache-2.0 permite uso comercial, pero el carácter zero-refusal puede entrar en conflicto con políticas de plataformas o legislaciones locales sobre contenido.
-- No se detallan sesgos conocidos ni la composición del dataset de entrenamiento, lo que dificulta evaluar riesgos específicos.
+- La licencia Apache-2.0 permite uso comercial, pero el comportamiento "uncensored" puede incumplir políticas de plataformas o normativas según el caso de uso; se recomienda evaluación legal y de seguridad antes de producción.
+- El contexto máximo real no está especificado; las pruebas de State-Ledger solo cubren hasta 16K.
+- El ajuste se centra en prompt engineering visual; su rendimiento en otras tareas puede degradarse respecto al modelo base.
+- No hay información sobre sesgos específicos más allá de los heredados del modelo base Qwen3.5-9B.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored
+- Repositorio principal (BF16): https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored
 - Variante GGUF: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-GGUF
 - Variante MLX 6-bit: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-MLX-6bit
 - Variante MLX 4-bit: https://huggingface.co/master-is-six/Prompt-Omni-Qwen3.5-9B-Uncensored-MLX-4bit

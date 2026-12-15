@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Sizzling-Brownie/Qwen3-1.7b_SFW_refine-tuned",
+  "renamed_at": "2026-12-15T09:05:45.905Z",
   "benchmarks": [],
   "sources": []
 }

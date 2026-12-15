@@ -2,59 +2,45 @@
 
 ## Resumen
 
-HercUNet v0 es un modelo de segmentación 3D para detectar las superficies mediales (hojas o *sheets*) de papiro enrollado en rollos carbonizados de Herculano a partir de tomografías de rayos X (µCT). Lo desarrolla jimmylomro y se publica en Hugging Face como un *trained-model folder* estándar de nnU-Net, con pesos en `fold_0/checkpoint_best.pth` y `fold_0/checkpoint_latest.pth`. No es un modelo de lenguaje: su entrada es un volumen de TC y su salida es una máscara de superficie.
+HercUNet v0 (run301) es un modelo de segmentación de superficies (sheets) de papiro carbonizado en rollos de Herculano a partir de tomografías X-ray µCT. Lo desarrolla el usuario jimmylomro como parte de su proyecto hercUNet, orientado al reto Vesuvius (ScrollPrize). El modelo resuelve la detección de las superficies mediales del papiro enrollado, una tarea crítica para la reconstrucción virtual y posterior lectura de los textos carbonizados.
 
-Técnicamente es un refiner iterativo `D(CT, prev) → surface` construido sobre una U-Net residual (configuración `nnUNetResEncUNetLPlans`), inicializado a partir del detector de superficies m7 de ScrollPrize y entrenado con pseudoetiquetas ∇φ de etapa 1 más un corpus de *rehearsal* minado de m7. El entrenamiento combina AffinityMalis con *online DAgger* durante 500 épocas (`nnUNetTrainer_AffinityMalis_IterDagger_500epochs`, `K=4` canales candidatos).
-
-Su relevancia es de nicho pero muy concreta: forma parte de la cadena de *virtual unwrapping* de los rollos de Herculano, donde localizar correctamente las superficies de papiro es el paso previo imprescindible para leer texto sin abrir el rollo. El repositorio pesa 1,6 GB y no registra descargas ni valoraciones en el momento de la consulta.
+Técnicamente es una U-Net autorrefinante de tipo nnU-Net (`nnUNetResEncUNetLPlans`) con un vástago de entrada ampliado a 8 canales (CT, predicción previa y 6 orientaciones) y una cabeza de afinidad. La inferencia es iterativa: se realimenta el softmax de la pasada anterior mediante mezcla Jacobi. Se inicializa (warm-start) desde el detector de superficies m7 de ScrollPrize y se entrena sobre pseudoetiquetas ∇φ de etapa 1 más un corpus de repetición (rehearsal) minado de m7. El repo pesa 1,6 GB y la licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net residual 3D tipo nnU-Net (`nnUNetResEncUNetLPlans`) con *stem* ampliado y cabeza de *affinity*; refiner iterativo autoalimentado |
+| Arquitectura | nnU-Net ResEncUNet L (U-Net autorrefinante con vástago de 8 canales y cabeza de afinidad) |
 | Parametros totales | no disponible |
-| Longitud de contexto | no aplica (modelo de segmentacion volumetrica; el campo receptivo depende del tamano de parche configurado en `plans.json`, no disponible) |
-| Tipos de cuantizacion | no disponible (se publican pesos PyTorch en coma flotante; no hay variantes GGUF, AWQ ni similares) |
-| Idiomas soportados | no aplica (modelo de vision/segmentacion, no linguistico) |
-| Licencia | no disponible en la model card; se remite a la licencia del repositorio de GitHub |
-| Formato de pesos | PyTorch `.pth` (checkpoint de nnU-Net: `checkpoint_best.pth`, `checkpoint_latest.pth`) |
-| Modalidad de entrada | Volumen de TC de rayos X (µCT) de rollos de papiro carbonizados |
-| Modalidad de salida | Mascara de segmentacion 3D con etiquetas `{background:0, surface:1, ignore:2}` |
-| Canales de entrada declarados | 5 en `plans.json` (CT + 4 crestas candidatas/previas); el *trainer* construye un *stem* de 8 canales `[CT, prev, orientation×6]` segun el README |
-| Entrenador | `nnUNetTrainer_AffinityMalis_IterDagger_500epochs`, `K=4` canales candidatos |
-| Formato de datos de entrenamiento | Tiff3DIO |
-| Tamano del repositorio | 1,6 GB |
-| Autor | jimmylomro |
-| Fecha de publicacion | 2026-09-16 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión/segmentación 3D) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es modelo de lenguaje) |
+| Licencia | MIT |
+| Formato de pesos | PyTorch checkpoints (`checkpoint_best.pth`, `checkpoint_latest.pth`) dentro de estructura nnU-Net (`plans.json`, `dataset.json`, `dataset_fingerprint.json`) |
 
 ## Arquitectura y entrenamiento
 
-La base es una U-Net residual 3D de nnU-Net en configuracion `L`, descrita en `plans.json` como `nnUNetResEncUNetLPlans` y parcheada a 5 canales de entrada (el TC mas cuatro crestas candidatas o previas). Segun el README, el *trainer* no construye una ResEncUNet plana: genera un *stem* de 8 canales `[CT, prev, orientation×6]` y anade una cabeza de *affinity*. La inferencia es iterativa: la salida softmax de la pasada anterior se realimenta como canal `prev` y se combina mediante un *blend* tipo Jacobi. El modelo es la version v0, correspondiente al *run301*.
+HercUNet v0 parte de la geometría de `nnUNetResEncUNetLPlans`, parcheada a 5 canales de entrada en `plans.json` (CT + 4 crestas candidatas/previas). Sin embargo, el entrenador construye en realidad un vástago de 8 canales compuesto por `[CT, prev, orientation×6]` más una cabeza de afinidad, y la inferencia es iterativa: se introduce el softmax de la pasada anterior y se aplica mezcla Jacobi. Por eso el checkpoint no es ejecutable con `nnUNetv2_predict` estándar (construiría una red incorrecta de forma silenciosa); requiere el código de inferencia de `hercunet`.
 
-El entrenamiento parte de los pesos del detector de superficies m7 de ScrollPrize (*warm start*) y se afina con pseudoetiquetas ∇φ de etapa 1 mas un corpus de *rehearsal* minado de m7, dentro de un esquema AffinityMalis con *online DAgger*. El numero de epocas es 500. La receta exacta de hiperparametros se publica en `hercunet/recipes/hercunet.yml`. No se especifican en la informacion disponible el numero de tokens/volumenes de entrenamiento, la composicion detallada del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de segmentacion).
+El entrenador es `nnUNetTrainer_AffinityMalis_IterDagger_500epochs`, con `K=4` canales candidatos. La receta exacta (run301) está en `hercunet/recipes/hercunet.yml` del repositorio. El modelo se inicializa desde el detector de superficies m7 de ScrollPrize y se entrena sobre pseudoetiquetas ∇φ de etapa 1 más un corpus de rehearsal minado de m7, con un esquema de online-DAgger iterativo. El dataset define canales `{CT, cand0..3}` y etiquetas `{background:0, surface:1, ignore:2}` con Tiff3DIO.
 
 ## Capacidades
 
-- Deteccion de superficies mediales (hojas) de papiro en rollos carbonizados a partir de µCT.
-- Refinamiento iterativo: acepta la prediccion previa como canal de entrada y mejora la mascara en pasadas sucesivas.
-- Segmentacion semantica 3D con tres clases (fondo, superficie, ignorar).
-- Prediccion de mapas de *affinity* ademas de la segmentacion.
-- Condicionamiento por orientacion: incorpora seis canales de orientacion en el *stem* del *trainer*.
-- Reentrenamiento y ajuste fino: el checkpoint puede cargarse con `--pretrained-hf` para *warm start*, reentrenamiento o *fine-tuning*.
-- Generacion de pseudoetiquetas dentro de un pipeline tipo DAgger.
-- No soporta *tool calling*, agentes, razonamiento multi-paso, vision general ni capacidades multilingues: es un modelo especializado de un unico dominio.
+- Segmentación 3D de superficies mediales (sheets) de papiro en volúmenes X-ray µCT de rollos carbonizados.
+- Refinamiento iterativo de la predicción: cada pasada realimenta el softmax anterior (mezcla Jacobi), mejorando la coherencia de la superficie detectada.
+- Integración con el flujo de entrenamiento de nnU-Net: permite warm-start, reentrenamiento y fine-tuning desde el checkpoint publicado.
+- Soporte de online-DAgger para corregir errores de la política durante el entrenamiento.
+- No es un modelo de lenguaje: no ofrece generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Reconstruccion virtual de rollos de Herculano: detectar las hojas de papiro en el volumen de µCT es el paso previo al *unwrapping* y a la lectura del texto sin abrir el rollo; el modelo esta disenado especificamente para esa tarea.
-- Segmentacion de superficies en escaneos de nuevos rollos: aplicar el checkpoint a un volumen de µCT para obtener la mascara de superficies que alimentara las etapas posteriores de *flattening* y deteccion de tinta.
-- *Warm start* de modelos propios: usar `--pretrained-hf jimmylomro/hercunet-v0` para inicializar un entrenamiento con un dataset propio y aprovechar el conocimiento aprendido sobre papiro carbonizado.
-- *Fine-tuning* con datos anotados de un escaneo concreto: ajustar el modelo a las caracteristicas de un solo rollo o de un unico escaner para reducir el error de dominio.
-- Generacion de pseudoetiquetas para *online DAgger*: emplear las predicciones del modelo como etiquetas provisionales que un anotador o un paso posterior corrigen, alimentando la siguiente ronda de entrenamiento.
-- *Baseline* de investigacion en segmentacion volumetrica: servir como punto de partida reproducible para comparar variantes de arquitectura, canales de entrada o estrategias iterativas en el dominio del patrimonio cultural.
-- Auditoria y mejora del detector m7: dado que el modelo deriva de m7 y se entrena con *rehearsal* de ese detector, permite estudiar donde la iteracion aporta mejoras o donde hereda errores.
-- Integracion en pipelines de la ScrollPrize: encadenar la salida de superficies con las herramientas de la competicion para la lectura automatica de los rollos.
+- Reconstrucción virtual de rollos de Herculano: usar HercUNet v0 para detectar las superficies del papiro en volúmenes µCT y alimentar el pipeline de "unrolling" virtual que permite leer textos carbonizados sin abrirlos físicamente.
+- Investigación en el reto Vesuvius/ScrollPrize: emplear el checkpoint como punto de partida (warm-start) para experimentos de segmentación de superficies con `hercunet train fit --pretrained-hf jimmylomro/hercunet-v0`.
+- Fine-tuning sobre nuevos escaneos: reentrenar el modelo con datasets propios de rollos o fragmentos usando la receta `hercunet.yml` y el corpus `hercunet-corpus`.
+- Segmentación iterativa con DAgger: aplicar el esquema de refinamiento iterativo en otros dominios de imagen 3D donde la predicción previa ayude a guiar la siguiente pasada.
+- Análisis de estructura interna de materiales enrollados: adaptar la arquitectura de vástago ampliado y cabeza de afinidad a otros materiales con superficies mediales (no papiro) mediante fine-tuning.
+- Benchmarking de detectores de superficie: comparar el rendimiento de HercUNet v0 frente al detector m7 de ScrollPrize en el mismo corpus de validación.
 
 ## Benchmarks y rendimiento
 
@@ -62,39 +48,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. No se publican requisitos de memoria ni tamanos de lote.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no hay datos que confirmen que quepa en una GPU consumer.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de lenguaje. El despliegue requiere el codigo de `hercunet`; el README advierte explicitamente de que `nnUNetv2_predict` de nnU-Net estandar construye una red incorrecta y no debe usarse.
-- Latencia y throughput: no disponible. Al ser inferencia iterativa (varias pasadas realimentadas), el coste depende del numero de iteraciones configurado, dato no publicado.
-- Almacenamiento: el repositorio ocupa 1,6 GB e incluye `checkpoint_best.pth`, `checkpoint_latest.pth`, `plans.json`, `dataset.json`, `dataset_fingerprint.json`, registros de entrenamiento y `progress.png`.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del tamaño de parche de `nnUNetResEncUNetLPlans` y del número de pasadas iterativas.
+- GPU recomendadas: no disponible. Al tratarse de un modelo 3D tipo nnU-Net L, se espera que requiera GPU con memoria suficiente para volúmenes 3D (no se especifica modelo concreto).
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: inferencia mediante el código `hercunet` (no compatible con `nnUNetv2_predict` estándar). Entrenamiento mediante `hercunet train fit` con `pip install -e ".[train]"`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad | Rendimiento publicado |
-|---|---|---|---|---|---|---|
-| HercUNet v0 (run301) | U-Net residual 3D iterativa con cabeza de *affinity* | no disponible | Volumen µCT con canales CT y previos | no disponible (ver repositorio GitHub) | Hugging Face, 1,6 GB, 0 descargas | no disponible |
-| ScrollPrize m7 (detector de superficies) | Detector de superficies de referencia | no disponible | Volumen µCT | no disponible | Usado como *warm start* y fuente de *rehearsal* | no disponible |
-| nnU-Net ResEncUNet L generico | U-Net residual 3D supervisada | no disponible | Parche 3D con canales definidos por el dataset | Apache-2.0 en el framework nnU-Net (no confirmado para este checkpoint) | Publico como framework | No comparable: depende del dataset |
+| Modelo | Tipo | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HercUNet v0 (run301) | U-Net 3D autorrefinante (nnU-Net ResEncUNet L) | Volúmenes µCT 3D | MIT | Hugging Face (`jimmylomro/hercunet-v0`) |
+| ScrollPrize m7 surface detector | Detector de superficies de referencia | Volúmenes µCT 3D | no disponible | Referencia del proyecto ScrollPrize |
+| nnU-Net ResEncUNet L estándar | U-Net 3D genérico | Volúmenes 3D | Apache 2.0 (nnU-Net) | Disponible públicamente |
 
-No se dispone de datos numericos que permitan una comparacion cuantitativa entre estas alternativas.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Inferencia no estandar: el checkpoint es cargable, pero ejecutarlo requiere el codigo de `hercunet`; `nnUNetv2_predict` construye una red distinta de forma silenciosa.
-- Discrepancia documentada: `plans.json` declara 5 canales de entrada mientras el README describe un *stem* de 8 canales en el *trainer*. Hay que respetar el codigo, no el JSON, para reproducir la inferencia.
-- Dominio muy restringido: solo rollos de papiro carbonizado de Herculano escaneados con µCT. No hay evidencia de transferencia a otras modalidades de imagen ni a otros materiales.
-- Sesgos heredados: al inicializarse desde m7 y entrenarse con pseudoetiquetas ∇φ y *rehearsal* de m7, el modelo puede reproducir los errores sistematicos de ese detector.
-- Riesgo de alucinacion estructural: en zonas de baja relacion senal-ruido o con hojas muy comprimidas, la red puede generar superficies plausibles pero inexistentes en el volumen; conviene validacion con expertos.
-- Licencia no aclarada en la model card: la ficha remite a la licencia del repositorio de GitHub, por lo que el uso comercial queda indeterminado hasta consultarla.
-- Sin validacion externa publica: 0 descargas y 0 valoraciones, y ausencia de benchmarks en la informacion disponible.
-- Version v0: se trata de un modelo inicial, no de una version estable ni validada en produccion.
-- Sin soporte linguistico, de agentes ni de *tool calling*: cualquier expectativa en ese sentido es inaplicable.
+- El checkpoint no es ejecutable con `nnUNetv2_predict` estándar: la red real tiene vástago de 8 canales y cabeza de afinidad, y la inferencia es iterativa; usar el predictor estándar construye una red incorrecta de forma silenciosa.
+- `plans.json` solo describe la geometría base; el vástago, la cabeza y la iteración viven en el código `hercunet`.
+- Riesgo de sobreajuste al dominio específico de papiro carbonizado de Herculano; no se han documentado evaluaciones en otros materiales o dominios.
+- No se han publicado benchmarks ni métricas de rendimiento en la información disponible.
+- No hay datos sobre sesgos, idiomas ni cuantizaciones (no aplica a un modelo de segmentación).
+- Licencia MIT, pero la model card remite a la licencia del repositorio de GitHub para más detalle; conviene verificar términos antes de uso comercial.
+- El modelo es v0 (run301) y está en fase temprana de desarrollo; el autor no garantiza estabilidad de la API ni del formato de checkpoint.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jimmylomro/hercunet-v0
-- Repositorio de codigo y documentacion: https://github.com/jimmylomro/hercUNet
+- Hugging Face: https://huggingface.co/jimmylomro/hercunet-v0
+- Repositorio de código y documentación: https://github.com/jimmylomro/hercUNet
 - Corpus de entrenamiento: https://huggingface.co/datasets/jimmylomro/hercunet-corpus
-- Documentacion de entrenamiento: https://github.com/jimmylomro/hercUNet/blob/main/docs/training.md
-- Receta de hiperparametros (run301): https://github.com/jimmylomro/hercUNet/blob/main/hercunet/recipes/hercunet.yml
+- Documentación de entrenamiento: https://github.com/jimmylomro/hercUNet/blob/main/docs/training.md
+- Receta de entrenamiento (run301): https://github.com/jimmylomro/hercUNet/blob/main/hercunet/recipes/hercunet.yml

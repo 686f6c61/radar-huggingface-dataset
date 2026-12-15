@@ -2,89 +2,94 @@
 
 ## Resumen
 
-huihui-ai/Qwen4-35B-A3B-ZhStyle-MLFix-Merged es un modelo derivado de Qwen/Qwen4-35B-A3B, publicado por el colectivo huihui-ai. No se trata de un modelo nuevo entrenado desde cero ni de una version "abliterada", sino de una regeneracion del modelo base obtenida mediante la fusion (merge) de dos LoRA: LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA y komeijishiki/Qwen4-35B-A3B-ZhStyle-LoRA. El objetivo declarado es corregir el problema de intrusiones aleatorias de ingles en las respuestas del modelo base.
+huihui-ai/Qwen4-35B-A3B-ZhStyle-MLFix-Merged es un modelo derivado de Qwen/Qwen4-35B-A3B, desarrollado por huihui-ai, que se obtiene al fusionar dos LoRA sobre el modelo base: Qwen4-35B-A3B-Multilingual-Fix-LoRA (de LPFchan) y Qwen4-35B-A3B-ZhStyle-LoRA (de komeijishiki). El objetivo declarado por el autor es corregir el problema de intrusion aleatoria de palabras en ingles en las salidas del modelo base, especialmente en conversaciones multi-turno en chino.
 
-La relevancia de esta ficha es acotada: el modelo hereda la arquitectura y capacidades del Qwen4-35B-A3B original (35.000 millones de parametros totales, presumiblemente con mezcla de expertos dado el sufijo A3B) y anade un ajuste estilistico orientado al chino y una correccion multilingue. Al ser una fusion de LoRA, el impacto sobre el rendimiento general deberia ser limitado, pero no hay datos publicados que lo confirmen.
+El modelo conserva la arquitectura MoE del Qwen4-35B-A3B (con expertos compartidos y atencion lineal en algunas capas) y la licencia Apache 2.0 del original. Es relevante para desarrolladores que necesitan mantener coherencia linguistica en chino en produccion, donde el modelo base muestra fugas de vocabulario ingles en prosa. El pipeline declarado es image-text-to-text, lo que indica que el modelo base tiene capacidades multimodales (vision), aunque las modificaciones de las LoRA se aplican sobre la parte de lenguaje.
 
-El pipeline declarado es image-text-to-text, lo que indica que el modelo base es multimodal. La licencia es Apache 2.0 y los pesos se distribuyen en formato compatible con transformers. No hay informacion sobre benchmarks, idiomas soportados ni datos de entrenamiento en la model card proporcionada.
+El modelo tiene 267 descargas y 9 likes en Hugging Face, con un tamano de repositorio de 113.7 GB. No se dispone de informacion sobre el numero de parametros totales ni activos en la model card, por lo que se indica como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda de Qwen/Qwen4-35B-A3B; detalles no disponibles) |
-| Parametros totales | 35.000 millones (segun el nombre del modelo base) |
-| Parametros activos | 3.000 millones (segun el sufijo A3B; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se cargan en bfloat16/float16/float32 segun el script de ejemplo) |
-| Idiomas soportados | no disponible (el ajuste incluye un LoRA "Multilingual-Fix" y otro de estilo chino) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | compatible con transformers (safetensors presumiblemente; no confirmado) |
+| Arquitectura | MoE (qwen4_moe) con atencion lineal y expertos compartidos |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se menciona un max-context configurado de 262144 en un test comunitario, pero no se confirma como oficial) |
+| Tipos de cuantizacion | no disponible (se menciona conversion a NVFP4 via Basalt en un test comunitario) |
+| Idiomas soportados | no disponible (el modelo esta orientado a chino e ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusion de dos adaptadores LoRA sobre el modelo base Qwen/Qwen4-35B-A3B. Por el nombre del modelo base, se trata de un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, aunque la model card no detalla la arquitectura interna, el numero de expertos ni la longitud de contexto. El pipeline image-text-to-text indica que el modelo acepta entradas de imagen y texto.
+El modelo parte de Qwen/Qwen4-35B-A3B, un modelo Mixture of Experts (MoE) con atencion lineal en determinadas capas y expertos compartidos. La model card indica que la fusion de las dos LoRA modifica unicamente `lm_head` y los parametros siguientes: `linear_attn.out_proj`, `self_attn.k_proj`, `self_attn.o_proj`, `self_attn.q_proj`, `self_attn.v_proj`, `mlp.gate`, `mlp.shared_expert.down_proj`, `mlp.shared_expert.gate_proj` y `mlp.shared_expert.up_proj`. La parte de expertos no fue modificada.
 
-El entrenamiento no parte de cero: se aplican dos LoRA. El primero, LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA, esta orientado a corregir el comportamiento multilingue del modelo base. El segundo, komeijishiki/Qwen4-35B-A3B-ZhStyle-LoRA, ajusta el estilo de respuesta hacia el chino. La fusion de ambos busca eliminar la intrusion aleatoria de ingles en las salidas sin degradar el resto de capacidades. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el proceso de creacion de los LoRA.
-
-El script de ejemplo de la model card utiliza `reasoning_effort` en `apply_chat_template`, lo que sugiere que el modelo base soporta un modo de razonamiento con etiquetas think y un parametro para controlar el esfuerzo de razonamiento. Tambien se menciona `use_kernels=False` en la carga, un detalle de implementacion relevante para despliegues.
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Las LoRA fusionadas provienen de dos repositorios: LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA (orientada a corregir el multilingue) y komeijishiki/Qwen4-35B-A3B-ZhStyle-LoRA (orientada al estilo en chino). La model card no detalla los hiperparametros de entrenamiento de las LoRA ni el proceso de fusion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del Qwen4-35B-A3B, incluyendo modo de razonamiento con etiquetas think y control mediante `reasoning_effort`.
-- Procesamiento de imagen y texto: el pipeline image-text-to-text indica soporte de vision.
-- Capacidades multilingues: el LoRA Multilingual-Fix sugiere un enfoque en evitar mezclas de idioma; el LoRA ZhStyle refuerza el estilo en chino.
-- Tool calling y function calling: no confirmado en la model card; probablemente heredado del modelo base, pero no disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente; el modo de razonamiento sugiere cierta capacidad, pero no hay documentacion.
-- Generacion por streaming: el script de ejemplo implementa un TextStreamer personalizado con metricas de latencia y tokens por segundo.
+- Generacion de texto conversacional con soporte de modo de razonamiento (etiquetas think, segun la model card).
+- Capacidades multimodales de vision (pipeline image-text-to-text), heredadas del modelo base.
+- Conversaciones multi-turno en chino con reduccion de fugas de palabras en ingles en prosa (segun tests comunitarios).
+- Soporte de tool calling y function calling: no disponible (no se menciona en la model card).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se menciona explicitamente).
+- Capacidades multilingues: no disponible (el modelo esta orientado a chino e ingles).
 
 ## Casos de uso
 
-- Generacion de contenido en chino con estilo consistente: el LoRA ZhStyle ajusta el registro y las convenciones estilisticas del chino, adecuado para redaccion, resumenes y respuestas conversacionales dirigidas a usuarios sinohablantes.
-- Aplicaciones multilingues que requieren evitar mezclas de idioma: el LoRA Multilingual-Fix reduce la intrusion de ingles, util en atencion al cliente o asistentes donde una respuesta con terminos en otro idioma resulta confusa.
-- Procesamiento de documentos con imagenes: al ser image-text-to-text, puede emplearse en extraccion de informacion de capturas, formularios o graficos combinados con texto.
-- Asistentes conversacionales multi-turno: el modo de razonamiento con `reasoning_effort` permite ajustar la profundidad de razonamiento segun la consulta, util en chatbots que alternan preguntas simples y complejas.
-- Generacion de codigo asistida: si el modelo base conserva sus capacidades de codigo, puede integrarse en editores o pipelines, aunque no hay benchmarks que lo confirmen.
-- Prototipado e investigacion sobre fusion de LoRA: el modelo sirve como caso de estudio de merge de adaptadores para corregir comportamientos especificos sin reentrenar el modelo completo.
-- Despliegue en entornos con licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales sin las restricciones de otras licencias.
+- Roleplay y conversacion multi-turno en chino: el modelo esta disenado para mantener coherencia linguistica en chino durante conversaciones largas, evitando la intrusion de palabras en ingles que presenta el modelo base. Es adecuado para aplicaciones de chat donde la pureza del idioma es critica.
+- Atencion al cliente en chino: puede gestionar conversaciones multi-turno con contexto largo (se ha probado hasta ~55.8K tokens en un test comunitario) y mantener el idioma sin fugas, lo que reduce la necesidad de post-procesado.
+- Generacion de contenido creativo en chino: la LoRA ZhStyle ajusta el estilo de escritura en chino, adecuado para redaccion de ficcion, guiones o contenido editorial donde se requiere un registro concreto.
+- Sistemas de dialogo con personajes multiples: el test comunitario Case 2 (Multi-Character RP) muestra 0 fugas en 10 turnos, lo que lo hace util para aplicaciones de roleplay con varios personajes.
+- Integracion en pipelines de transformers: la model card incluye codigo de ejemplo para cargar el modelo con `AutoModelForCausalLM` y `AutoTokenizer`, lo que facilita su despliegue en entornos Python con Hugging Face.
+- Evaluacion de calidad linguistica: puede usarse como referencia para comparar la incidencia de fugas de idioma frente al modelo base en tareas de generacion en chino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye resultados de tests comunitarios realizados por @ShaoYang1537 (no verificados por el mantenedor) sobre el modelo convertido a NVFP4 via Basalt, con temperature=1.0, top_p=0.95, top_k=20 y thinking habilitado:
+
+| Benchmark | Modelo | Turnos / Contexto alcanzado | Fugas de palabras en ingles (prosa) | Fugas de etiqueta think | Fugas de script extranjero | Em-dashes (——) |
+|---|---|---|---|---|---|---|
+| Case 1: Daily Chinese RP | Qwen4-35B-A3B oficial | 25 turnos | 1 turno (tea, percent) | 0 / 25 | 0 / 25 | 29 |
+| Case 1: Daily Chinese RP | ZhStyle-MLFix-Merged | 25 turnos | 0 / 25 | 0 / 25 | 0 / 25 | 12 (-59%) |
+| Case 2: Multi-Character RP | ZhStyle-MLFix-Merged | 10 turnos | 0 / 10 | 0 / 10 | 0 / 10 | 3 |
+| Test comunitario de 200 turnos | ZhStyle-MLFix-Merged | 200 turnos (~55.8K ctx) | 0 / 200 | 4 / 200 | 0 / 200 | 163 (0.81/turno) |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 70 GB solo para pesos (35.000 millones de parametros x 2 bytes), mas overhead de activaciones y cache KV; en la practica se necesitan 80 GB o mas para contexto largo.
-- Cuantizacion: no se documentan pesos GGUF ni cuantizaciones oficiales; el script de ejemplo solo contempla float16, bfloat16 y float32. Para reducir VRAM habria que cuantizar manualmente, con el riesgo de degradar el modelo.
-- GPU recomendadas: A100 80 GB, H100 80 GB o multiples GPU para el modelo completo. En consumer GPU (RTX 4090, 24 GB) no cabe sin cuantizacion agresiva y offloading.
-- Opciones de despliegue: transformers con `device_map="auto"` y `trust_remote_code=True` segun el ejemplo; vLLM, TGI o llama.cpp no estan confirmados para este modelo.
-- Latencia y throughput: no disponibles; el script de ejemplo incluye metricas de tokens por segundo y latencia del primer token, pero no se publican valores.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 113.7 GB, pero no se especifica el numero de parametros ni la precision de los pesos.
+- GPU recomendadas: no disponible.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: transformers (segun la model card, con codigo de ejemplo usando `AutoModelForCausalLM` y `device_map="auto"`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| huihui-ai/Qwen4-35B-A3B-ZhStyle-MLFix-Merged | 35B totales / 3B activos (segun nombre) | no disponible | Apache 2.0 | Fusion de LoRA para corregir mezcla de idiomas y estilo chino |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (segun nombre) | no disponible | no disponible en esta ficha | Modelo original multimodal sin los LoRA de estilo |
-| LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA | adaptador LoRA | no aplica | no disponible | Solo el adaptador multilingue |
-| komeijishiki/Qwen4-35B-A3B-ZhStyle-LoRA | adaptador LoRA | no aplica | no disponible | Solo el adaptador de estilo chino |
+| huihui-ai/Qwen4-35B-A3B-ZhStyle-MLFix-Merged | no disponible | no disponible | apache-2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | apache-2.0 | Hugging Face |
+| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes.
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al ser una fusion de LoRA, el comportamiento puede diferir del modelo base de formas no documentadas; no hay evaluaciones publicadas que cuantifiquen la degradacion o mejora.
-- Riesgo de alucinacion: inherente a los modelos generativos; no hay datos especificos sobre la tasa en este modelo.
-- Sesgos: no documentados; el ajuste hacia el estilo chino puede introducir sesgos culturales o estilisticos no evaluados.
-- Limitaciones de contexto e idioma: se desconoce la longitud de contexto efectiva y la cobertura real de idiomas; el enfasis esta en chino e ingles.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las licencias de los LoRA fusionados y del modelo base, que no se detallan en la model card.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- El script de ejemplo requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio; debe revisarse antes de usarlo en produccion.
-- No se documentan pesos cuantizados oficiales; el despliegue en hardware limitado requiere cuantizacion manual con riesgo de perdida de calidad.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible (no se evalua en la model card).
+- Limitaciones de contexto o idioma: el modelo esta orientado a chino e ingles; no se especifican otros idiomas. El contexto maximo oficial no esta confirmado (el test comunitario uso un max-context configurado de 262144 pero solo alcanzo ~55.8K tokens).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar los terminos del modelo base Qwen/Qwen4-35B-A3B.
+- Caveats para produccion: los benchmarks presentados son tests comunitarios no verificados por el mantenedor; el modelo fue convertido a NVFP4 para dichos tests, por lo que el rendimiento en otras precisiones puede variar. La model card no detalla el proceso de fusion de las LoRA ni los datos de entrenamiento. El modelo no es una version abliterated (se indica explicitamente en la model card).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/huihui-ai/Qwen4-35B-A3B-ZhStyle-MLFix-Merged
+- Hugging Face: https://huggingface.co/huihui-ai/Qwen4-35B-A3B-ZhStyle-MLFix-Merged
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - LoRA multilingue: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- LoRA de estilo chino: https://huggingface.co/komeijishiki/Qwen4-35B-A3B-ZhStyle-LoRA
+- LoRA de estilo en chino: https://huggingface.co/komeijishiki/Qwen4-35B-A3B-ZhStyle-LoRA
+- Discusion del test de 200 turnos: https://huggingface.co/huihui-ai/Qwen4-35B-A3B-ZhStyle-MLFix-Merged/discussions/1
+- Ejemplos de multi-turno en chino: https://huggingface.co/huihui-ai/Qwen4-35B-A3B-ZhStyle-MLFix-Merged/blob/main/examples/zh_multi_turn_examples.md
+- Modelo abliterated relacionado: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated

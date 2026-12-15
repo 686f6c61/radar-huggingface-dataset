@@ -2,57 +2,49 @@
 
 ## Resumen
 
-HellGateSys/qwen3.8-27b-clef-omni-orchestrator es un ajuste fino supervisado (SFT) del modelo Qwen/Qwen3.8-27B, publicado por el usuario HellGateSys en Hugging Face. Se ha entrenado con la librería TRL sobre el dataset propio HellGateSys/clef-orchestrator-sft, según declara la model card. El nombre comercial sugiere un uso orientado a orquestación de agentes y herramientas ("omni-orchestrator"), pero la documentación publicada no describe ninguna capacidad de este tipo ni aporta evaluación alguna que lo respalde.
+HellGateSys/qwen3.8-27b-clef-omni-orchestrator es un ajuste fino (SFT) del modelo base Qwen/Qwen3.8-27B, desarrollado por el usuario HellGateSys. El modelo se ha entrenado sobre el dataset HellGateSys/clef-orchestrator-unified-sft utilizando TRL (Transformer Reinforcement Learning) y la libreria Transformers. Su nombre sugiere un enfasis en orquestacion de agentes y tareas de tipo "omni-orchestrator", aunque la model card no detalla las capacidades especificas resultantes del ajuste.
 
-La información disponible es mínima y en gran parte procede de la plantilla automática que TRL genera para modelos creados con `Trainer` (`generated_from_trainer`). No se publican parámetros confirmados, longitud de contexto, idiomas, licencia ni resultados de benchmarks. El repositorio ocupa 0,1 GB, un tamaño compatible con adaptadores LoRA/QLoRA o con un conjunto de pesos incompleto para un modelo de 27 000 millones de parámetros, aunque esto es una inferencia y no un dato confirmado.
+El modelo se distribuye en formato safetensors con la libreria transformers y esta etiquetado como compatible con endpoints. El repositorio ocupa 0,2 GB, lo que indica que probablemente contiene solo los adaptadores o pesos parciales del ajuste, no el modelo completo de 27.000 millones de parametros. No se dispone de informacion sobre licencia, idiomas soportados ni pipeline de inferencia en los metadatos proporcionados.
 
-Su relevancia actual es limitada: se trata de un experimento de ajuste fino, sin descargas ni valoraciones en el momento de la consulta, y sin model card técnica. Resulta útil únicamente como referencia de un pipeline SFT reproducible con TRL sobre la familia Qwen3.8, no como modelo listo para producción.
+La relevancia de este modelo radica en su naturaleza de ajuste fino especializado sobre un modelo base de gran tamano (27B), orientado a tareas de orquestacion. Sin embargo, la ausencia de documentacion tecnica detallada, benchmarks y especificaciones en la model card limita significativamente su evaluacion objetiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (no se documenta en la model card; el modelo base es Qwen/Qwen3.8-27B) |
-| Parametros totales | 27 000 millones, inferidos del identificador del modelo base; no confirmados en la model card |
-| Parametros activos | No aplica o no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No documentados. La ejecucion de entrenamiento se llama `qlora-sft`, lo que sugiere cuantizacion de 4 bits durante el ajuste, no necesariamente pesos cuantizados publicados |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible (la model card incluye el campo `licence: license` sin especificar terminos) |
-| Formato de pesos | safetensors (tag del repositorio) |
-| Tipo de ajuste | SFT (supervised fine-tuning) con TRL |
-| Dataset de entrenamiento | HellGateSys/clef-orchestrator-sft |
-| Tamano del repositorio | 0,1 GB |
-| Libreria | transformers |
-| Versiones del framework | TRL 1.16.0, Transformers 5.20.2, PyTorch 2.14.1, Datasets 5.1.0, Tokenizers 0.23.3 |
+| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-27B; arquitectura del base no detallada en la informacion proporcionada) |
+| Parametros totales | 27B (segun el nombre del modelo base Qwen3.8-27B; no confirmado en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card indica "licence: license" sin especificar) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint Qwen/Qwen3.8-27B. La model card no detalla la arquitectura interna del modelo base (tipo de atención, uso de MoE, mecanismos de decodificación), por lo que cualquier afirmación al respecto sería especulativa. Lo único documentado es el procedimiento de ajuste: SFT con TRL 1.16.0, ejecutado en la infraestructura `hf_jobs` de Hugging Face y monitorizado con Trackio bajo el proyecto `qwen3.8-27b-clef-orchestrator-sft` y la ejecución `qlora-sft`.
+El modelo es un ajuste fino supervisado (SFT) del modelo base Qwen/Qwen3.8-27B. El entrenamiento se realizo con TRL version 1.16.0, Transformers 5.20.2, PyTorch 2.14.1, Datasets 5.1.0 y Tokenizers 0.23.3. El dataset utilizado es HellGateSys/clef-orchestrator-unified-sft. La model card no proporciona detalles sobre la arquitectura interna del modelo base (tipo de transformer, mecanismos de atencion, etc.), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO.
 
-El dataset HellGateSys/clef-orchestrator-sft no está descrito en la información disponible: se desconoce su tamaño en tokens, su composición, si incluye datos de tool calling, si está sintético o si se ha filtrado. Tampoco se indica si hubo una fase posterior de alineación (DPO, RLHF) ni si se aplicaron técnicas de decodificación especulativa o atención lineal. El repo de 0,1 GB para un modelo de 27 000 millones de parámetros sugiere que se publican adaptadores (LoRA/QLoRA) en lugar de pesos completos, o bien que la subida está incompleta; conviene verificarlo inspeccionando los ficheros antes de intentar cargarlo.
+La unica innovacion tecnica documentada es el uso de SFT con TRL y el seguimiento de experimentos mediante Trackio (enlace al proyecto qwen3.8-27b-clef-orchestrator-sft, run qlora-sft-master-v2). El nombre de la run sugiere el uso de QLoRA para el ajuste, aunque esto no se confirma explicitamente en la model card. No se dispone de informacion sobre decodificacion especulativa, atencion lineal u otras optimizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional: la model card incluye un ejemplo de `pipeline("text-generation")` con formato de chat (lista de mensajes con rol `user`), lo que indica soporte del template de chat heredado del modelo base.
-- Ajuste orientado a "orquestación": el nombre del modelo y del dataset (`clef-orchestrator-sft`) apuntan a un entrenamiento para tareas de orquestación, pero no hay ninguna descripción, ejemplo ni evaluación que lo confirme.
-- Tool calling / function calling: no documentado.
-- Razonamiento multi-paso y agentes: no documentado.
-- Capacidades multilingües: no documentadas.
-- Modo "thinking", visión o audio: no documentados.
-
-No se debe asumir ninguna capacidad concreta más allá de la generación de texto: la model card es una plantilla automática y no contiene secciones de evaluación cualitativa.
+- Generacion de texto: el modelo puede generar texto autoregresivo mediante la pipeline de transformers, como se muestra en el ejemplo de la model card.
+- Orquestacion: el nombre del modelo ("omni-orchestrator") sugiere capacidades de orquestacion de agentes o tareas, aunque no se documentan explicitamente.
+- Razonamiento y codigo: no disponible (no se especifican capacidades concretas en la model card).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y multi-step reasoning: no disponible (el nombre sugiere orientacion a orquestacion, sin confirmacion).
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (thinking mode, vision, audio): no disponible.
 
 ## Casos de uso
 
-Los siguientes escenarios son hipótesis de evaluación razonables dado el nombre y el pipeline declarado, no capacidades verificadas. Requieren validación empírica antes de cualquier uso real.
-
-- Orquestación de llamadas a herramientas: evaluar si el ajuste SFT ha enseñado al modelo a emitir llamadas estructuradas (JSON) para encadenar APIs, comparándolo con el modelo base sin ajustar para medir si el SFT aporta algo real.
-- Enrutamiento de consultas en un sistema multiagente: usar el modelo como clasificador/decisor de qué subagente o herramienta debe atender cada petición, aprovechando el supuesto enfoque "orchestrator" del dataset.
-- Generación de texto asistida en prototipos: el ejemplo de la model card (pregunta abierta de conversación) funciona como prueba de humo para verificar que los pesos cargan y generan texto coherente con `transformers`.
-- Investigación sobre ajuste fino con TRL: sirve como caso de estudio reproducible de un pipeline SFT + QLoRA + Trackio sobre un modelo de 27 000 millones de parámetros.
-- Base para experimentos de destilación o comparación de datasets: al estar el dataset publicado por separado, permite reproducir o analizar la contribución del SFT frente al checkpoint Qwen/Qwen3.8-27B.
-- Despliegue interno de bajo riesgo (chat de uso interno, borradores, resúmenes) una vez validados idioma, contexto y calidad, y siempre que la licencia del modelo base lo permita.
+- Orquestacion de agentes: el modelo podria utilizarse como coordinador de agentes en un sistema multi-agente, dado su nombre y ajuste especifico sobre un dataset de orquestacion. Sin embargo, no hay documentacion que confirme esta capacidad ni su rendimiento en dicho escenario.
+- Generacion de texto general: al estar basado en Qwen3.8-27B, podria emplearse para generacion de texto conversacional mediante la pipeline de transformers, como se muestra en el ejemplo de la model card.
+- Prototipado rapido de asistentes conversacionales: el ejemplo de la model card muestra un uso basico de generacion de texto con un prompt de razonamiento ("time machine"), adecuado para pruebas iniciales.
+- Integracion en endpoints: el tag "endpoints_compatible" indica que el modelo puede desplegarse en la infraestructura de endpoints de Hugging Face, facilitando su uso como API.
+- Investigacion sobre SFT y QLoRA: el modelo y su run de Trackio pueden servir como referencia para estudiar el proceso de ajuste fino con TRL sobre modelos de 27B.
+- Evaluacion comparativa de ajustes finos: al ser un SFT sobre Qwen3.8-27B, puede utilizarse en estudios comparativos frente al modelo base para medir el efecto del ajuste, siempre que se disponga de metricas.
 
 ## Benchmarks y rendimiento
 
@@ -60,47 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones derivadas del recuento de parámetros (27 000 millones) y de las reglas habituales de memoria para pesos y caché KV; no han sido verificadas con este checkpoint concreto.
-
-| Precisión | VRAM solo para pesos | VRAM total estimada con contexto y overhead | GPU adecuadas |
-|---|---|---|---|
-| FP16 / BF16 | ~54 GB | ~64-72 GB | A100 80 GB, H100 80 GB, 2x RTX 6000 Ada 48 GB |
-| FP8 / INT8 | ~27 GB | ~34-40 GB | A100 40 GB, L40S 48 GB, RTX 6000 Ada 48 GB |
-| INT4 (GPTQ/AWQ) | ~14-16 GB | ~20-24 GB | RTX 4090 24 GB, RTX 3090 24 GB (con contexto moderado) |
-
-- En GPU de consumo: solo con cuantización INT4 y contexto corto; en 16 GB (RTX 4070 Ti Super, RTX 4080) el margen es muy ajustado y la caché KV puede provocar OOM.
-- Si el repositorio contiene únicamente adaptadores LoRA (0,1 GB), hay que descargar además el modelo base Qwen/Qwen3.8-27B completo y aplicar el adaptador; los requisitos de VRAM son entonces los del modelo base.
-- Opciones de despliegue: vLLM o TGI para servir en FP16/FP8 con concurrencia; llama.cpp u Ollama si se dispone de una versión GGUF (no publicada en este repositorio); transformers con `device_map="auto"` para pruebas puntuales, tal como sugiere la model card.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un modelo de 27B en precision completa (FP16/BF16) requiere aproximadamente 54 GB de VRAM solo para pesos; con cuantizacion de 8 bits, unos 27 GB; con 4 bits, unos 14 GB. Estos calculos son estimaciones genericas basadas en el tamano del modelo base y no estan confirmados en la informacion proporcionada.
+- GPU recomendadas: no disponible. Para el modelo base de 27B en precision completa se requeririan GPUs como A100 80GB o H100; con cuantizacion podria caber en RTX 4090 (24 GB) en 4 bits.
+- Cabe en consumer GPU: no confirmado; en teoria, con cuantizacion de 4 bits podria caber en GPUs de 24 GB como la RTX 4090, pero no hay datos que lo confirmen.
+- Opciones de despliegue: transformers (documentado en la model card), endpoints compatibles (tag "endpoints_compatible"). No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| HellGateSys/qwen3.8-27b-clef-omni-orchestrator | 27 000 M (inferido del identificador) | No disponible | Ajuste SFT de Qwen3.8-27B | No disponible | Repositorio con 0 descargas y 0 valoraciones |
-| Qwen/Qwen3.8-27B (modelo base) | 27 000 M según identificador | No disponible en la información proporcionada | Modelo preentrenado/instruido original | No disponible en la información proporcionada | Público en Hugging Face |
-| Otros ajustes SFT de la familia Qwen3.8-27B | No disponible | No disponible | Fine-tune | No disponible | No disponible |
+| HellGateSys/qwen3.8-27b-clef-omni-orchestrator | 27B (base) | no disponible | no disponible | Hugging Face (0 descargas) | SFT sobre Qwen3.8-27B |
+| Qwen/Qwen3.8-27B | 27B | no disponible | no disponible | Hugging Face | Modelo base |
+| Otros ajustes sobre Qwen3.8-27B | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion |
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de alternativas en la información proporcionada, por lo que no es posible una comparación cuantitativa de rendimiento.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Documentación prácticamente inexistente: la model card es la plantilla automática de TRL, sin descripción de datos, evaluación, sesgos ni instrucciones de uso.
-- Licencia sin especificar: el campo `licence: license` no es un término legal válido. No se puede asumir uso comercial sin consultar la licencia del modelo base Qwen/Qwen3.8-27B y contactar con el autor.
-- Riesgo de alucinación: no evaluado. Al ser un SFT sobre un dataset desconocido y presumiblemente pequeño, el riesgo de degradación respecto al modelo base (olvido catastrófico, respuestas estereotipadas) es real y no está medido.
-- Idiomas: no declarados. El comportamiento en castellano no está verificado y podría diferir del modelo base.
-- Contexto: longitud no documentada; no se debe planificar un caso de uso con ventanas largas sin medirla empíricamente.
-- Integridad del repositorio: 0,1 GB es un tamaño anómalo para pesos completos de 27 000 M en safetensors (serían decenas de GB). Verificar si son adaptadores, pesos parciales o una subida fallida antes de usar el modelo.
-- Orquestación y tool calling no verificados: el nombre del modelo promete funcionalidad que ningún artefacto publicado demuestra. Cualquier despliegue en agentes debe ir precedido de una batería de pruebas propia.
-- Sin tracción comunitaria (0 descargas, 0 valoraciones): no hay retroalimentación de terceros ni informes de errores.
-- Fecha de creación en 2026-10-20 y actualización en 2026-10-25: el modelo es muy reciente y puede cambiar o desaparecer sin aviso.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no disponible; al ser un modelo de lenguaje generativo, existe riesgo generico de alucinacion, pero no se documenta.
+- Limitaciones de contexto o idioma: no disponible.
+- Restricciones de licencia para uso comercial: la licencia no esta especificada ("licence: license"), por lo que no se puede determinar si el uso comercial esta permitido.
+- Caveats para produccion: el repositorio ocupa solo 0,2 GB, lo que sugiere que no contiene los pesos completos del modelo de 27B (que en FP16 ocuparian aproximadamente 54 GB). Es probable que se trate de adaptadores LoRA/QLoRA o pesos parciales, pero no se documenta. Esto implica que para su uso en produccion seria necesario combinar con el modelo base Qwen/Qwen3.8-27B, y no se especifica el procedimiento.
+- Ausencia de documentacion: la model card no incluye informacion sobre arquitectura, datos de entrenamiento, benchmarks ni capacidades especificas, lo que dificulta su evaluacion rigurosa.
+- Cero descargas y cero likes: el modelo no tiene traccion ni validacion comunitaria en el momento de la consulta.
+- Fecha de creacion: 2026-10-20, lo que indica que es un modelo reciente y sin historial de uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HellGateSys/qwen3.8-27b-clef-omni-orchestrator
+- Hugging Face: https://huggingface.co/HellGateSys/qwen3.8-27b-clef-omni-orchestrator
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Dataset de entrenamiento: https://huggingface.co/datasets/HellGateSys/clef-orchestrator-sft
-- Monitorización del entrenamiento (Trackio): https://HellGateSys-qwen3-8-27b-clef-orchestrator-sft-trackio.hf.space?project=qwen3.8-27b-clef-orchestrator-sft&runs=qlora-sft&sidebar=collapsed
-- Repositorio de TRL: https://github.com/huggingface/trl
-
-Nota: la búsqueda web asociada a esta consulta devolvió únicamente resultados sin relación con el modelo (sitios de contenido para adultos). No se ha utilizado ninguno de ellos como fuente.
+- Dataset: https://huggingface.co/datasets/HellGateSys/clef-orchestrator-unified-sft
+- Trackio (seguimiento de experimentos): https://HellGateSys-qwen3-8-27b-clef-orchestrator-sft-trackio.hf.space?project=qwen3.8-27b-clef-orchestrator-sft&runs=qlora-sft-master-v2&sidebar=collapsed
+- TRL (framework de entrenamiento): https://github.com/huggingface/trl

@@ -2,49 +2,48 @@
 
 ## Resumen
 
-OpenPangu-1B-Uncensored-GGUF es la distribucion en formato GGUF del modelo OpenPangu-1B-Uncensored, un modelo denso de aproximadamente 1.155 millones de parametros (1,16 B) publicado originalmente por el usuario SakitsunaAI en Hugging Face. La version que nos ocupa la ha generado mradermacher, un conocido cuantizador de la comunidad, que ofrece el modelo en multiples niveles de cuantizacion para su uso con llama.cpp y herramientas compatibles. El modelo se presenta como una variante "uncensored", "decensored" y "abliterated" de la familia OpenPangu, lo que indica que se ha aplicado una tecnica de ablacion de direcciones de rechazo para reducir el comportamiento de negativa ante peticiones sensibles.
+OpenPangu-1B-Uncensored-GGUF es la version cuantizada en formato GGUF del modelo SakitsunaAI/OpenPangu-1B-Uncensored, una variante "abliterated" o "decensored" del modelo OpenPangu de 1B de parametros. El trabajo de cuantizacion lo realiza mradermacher, un conocido publicador de cuantizaciones GGUF en Hugging Face. El modelo base procede de la familia Pangu, desarrollada originalmente por Huawei, y ha sido modificado para eliminar los mecanismos de rechazo (refusal) tipicos de los modelos alineados.
 
-El modelo base pertenece a la familia Pangu, desarrollada originalmente por Huawei, y esta orientado a tareas conversacionales en chino e ingles. Con solo 1,16 B de parametros, su interes principal es la eficiencia: puede ejecutarse en hardware modesto, incluso en CPU, y sirve como banco de pruebas para experimentos de alineacion, investigacion sobre modelos sin censura y despliegues de baja latencia en entornos con recursos limitados. La cuantizacion GGUF facilita su integracion en pipelines locales sin necesidad de GPU dedicada.
+Con 1.155.912.192 parametros totales, se trata de un modelo denso de ~1,16B orientado a generacion de texto conversacional en chino e ingles. Su relevancia radica en que ofrece una alternativa ligera y ejecutable en hardware de consumo (incluso en CPU) para casos de uso donde se requiere un modelo sin filtros de contenido, aunque con las advertencias eticas y legales que ello implica. La cuantizacion GGUF permite desplegarlo con llama.cpp, Ollama y otras herramientas compatibles.
 
-La relevancia actual del modelo radica en su tamano reducido combinado con la disponibilidad de cuantizaciones desde Q2_K (0,6 GB) hasta f16 (2,4 GB), lo que permite desplegarlo en practicamente cualquier equipo. No obstante, al tratarse de una variante abliterated de un modelo pequeno, su calidad de razonamiento y su fiabilidad factual son limitadas en comparacion con modelos de mayor escala.
+No se dispone de informacion detallada sobre la longitud de contexto, la licencia ni los datos de entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Dense), segun etiquetas del autor |
-| Parametros totales | 1.155.912.192 (1,16 B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer denso (etiqueta "Dense" en el Hub) |
+| Parametros totales | 1.155.912.192 (~1,16B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | chino (zh), ingles (en) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (y variantes i1/imatrix en repo separado) |
+| Idiomas soportados | Chino (zh), ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (cuantizaciones); modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 1,16 B de parametros. La model card del repositorio GGUF no aporta detalles sobre el numero de capas, dimensiones ocultas, mecanismo de atencion ni vocabulario. La etiqueta "Dense" confirma que no se trata de una arquitectura de mezcla de expertos. La variante ha sido sometida a un proceso de "abliteration" (etiquetas heretic, uncensored, decensored, abliterated), una tecnica que identifica y elimina las direcciones del espacio de activaciones asociadas al rechazo de peticiones, reduciendo la tendencia del modelo a negarse a responder.
+El modelo es una variante densa de la familia OpenPangu, con aproximadamente 1,16B de parametros. La model card del repositorio de cuantizacion no detalla la arquitectura interna (numero de capas, dimensiones de atencion, tipo de atencion, etc.), por lo que estos datos no estan disponibles. La etiqueta "Dense" indica que no es un modelo de mezcla de expertos (MoE).
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original. La cuantizacion la ha realizado mradermacher con su pipeline habitual (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1), generando cuantizaciones estaticas sin versiones ponderadas/imatrix en el momento de la publicacion. El autor indica que las cuantizaciones ponderadas podrian no estar disponibles y que pueden solicitarse mediante una discusion en la comunidad.
+El modelo base SakitsunaAI/OpenPangu-1B-Uncensored ha sido sometido a un proceso de "abliteration" o "decensoring" (etiquetas "heretic", "uncensored", "decensored", "abliterated"), una tecnica que modifica los pesos para eliminar la direccion de rechazo aprendida durante el ajuste de alineacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
 - Generacion de texto conversacional en chino e ingles.
-- Respuestas sin filtros de rechazo gracias a la ablacion aplicada (comportamiento "uncensored").
-- Uso como modelo base para experimentos de alineacion y evaluacion de sesgos.
-- Ejecucion local en CPU y GPU mediante llama.cpp y derivados.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible) para servir el modelo via API.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Razonamiento y respuesta a instrucciones generales (modelo de tipo instruct/chat, etiqueta "conversational").
+- Capacidad de generar contenido sin los filtros de rechazo habituales (uncensored/abliterated), lo que permite abordar temas que otros modelos rechazarian.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente multi-paso.
+- No se documenta soporte multimodal (vision, audio) ni modo de razonamiento explicito.
+- Capacidades multilingues limitadas a chino e ingles segun los metadatos.
 
 ## Casos de uso
 
-- Experimentacion en investigacion sobre alineacion: el modelo permite estudiar el efecto de la abliteration comparando respuestas con la version original, util en entornos academicos controlados.
-- Despliegue en dispositivos de bajos recursos: con cuantizaciones de 0,6 a 0,9 GB, puede ejecutarse en Raspberry Pi, portatiles sin GPU o contenedores con poca memoria para tareas de generacion de texto simple.
-- Prototipado rapido de chatbots: su naturaleza conversacional y su reducido tamano permiten iterar sobre prompts y flujos de dialogo sin coste de infraestructura.
-- Generacion de texto creativo sin restricciones tematicas: util para escritura de ficcion o guiones donde se requiere explorar temas sensibles sin filtros.
-- Pruebas de robustez y red teaming: sirve como caso de estudio para evaluar riesgos de modelos sin censura antes de desplegar sistemas de moderacion.
-- Educacion y demostraciones de LLM: su tamano permite ejecutarlo en aulas o talleres para explicar el funcionamiento de un transformer y el efecto de las cuantizaciones.
-- Inferencia en el edge con llama.cpp: integrable en aplicaciones de escritorio o moviles mediante bindings de llama.cpp, con latencia baja en CPU.
+- Generacion de texto creativo sin restricciones: el modelo puede producir narrativa, dialogos o contenido creativo sobre temas sensibles que modelos alineados rechazarian, gracias a su proceso de abliteration.
+- Investigacion sobre seguridad y alineacion: util para estudiar el comportamiento de modelos sin filtros y comparar respuestas frente a versiones alineadas en experimentos controlados.
+- Prototipado rapido en local: al ser un modelo de ~1,16B cuantizado a Q4 (menos de 1 GB), cabe en cualquier portatil y permite iterar en el desarrollo de aplicaciones conversacionales sin depender de la nube.
+- Educacion e investigacion academica: permite experimentar con tecnicas de cuantizacion (comparar Q2_K frente a Q8_0, por ejemplo) y medir el impacto en la calidad de generacion en un modelo pequeno.
+- Generacion de texto en chino e ingles en entornos con recursos limitados: adecuado para aplicaciones embebidas o dispositivos sin GPU donde se necesita un modelo conversacional bilingue.
+- Analisis de sesgos y comportamiento de modelos decensored: util para evaluar hasta que punto la abliteration afecta a la coherencia, la factualidad y la seguridad del modelo en produccion.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB (Q2_K), 0,8-0,9 GB (Q4), 1,1 GB (Q6_K), 1,3 GB (Q8_0) y 2,4 GB (f16), mas overhead de contexto.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4060, GTX 1660 o superiores para mayor comodidad; A100/H100 no son necesarias.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, servidores compatibles con la API de OpenAI (etiqueta endpoints_compatible), asi como transformers con el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 1,16 B, se espera una generacion de decenas de tokens por segundo en CPU moderna y cientos en GPU consumer, aunque no hay cifras oficiales.
+- VRAM estimada para inferencia: entre 0,6 GB (Q2_K) y 1,3 GB (Q8_0); la version f16 ocupa 2,4 GB. Con overhead de contexto, se recomienda al menos 1-2 GB adicionales.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente (GTX 1050 Ti, RTX 3050, RTX 4090, A100, H100, etc.). El modelo no requiere hardware de gama alta.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna e incluso en CPU (inferencia viable con llama.cpp).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. El modelo base (transformers) puede ejecutarse con la libreria transformers de Hugging Face.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; al tratarse de un modelo de ~1,16B cuantizado a 4 bits, se espera una generacion rapida incluso en CPU, pero no se aportan cifras concretas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OpenPangu-1B-Uncensored-GGUF (este) | 1,16 B | no disponible | no disponible | GGUF | Variante abliterated, zh/en |
-| SakitsunaAI/OpenPangu-1B-Uncensored | 1,16 B | no disponible | no disponible | safetensors | Modelo base sin cuantizar |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens | Apache 2.0 | safetensors, GGUF | Modelo denso en ingles, ampliamente soportado |
-| Qwen2.5-1.5B | 1,5 B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Mejor soporte multilingue y contexto largo |
+| OpenPangu-1B-Uncensored-GGUF (este) | ~1,16B | no disponible | no disponible | GGUF | Variante uncensored/abliterated, zh/en |
+| SakitsunaAI/OpenPangu-1B-Uncensored | ~1,16B | no disponible | no disponible | transformers | Modelo base sin cuantizar |
+| Modelos de ~1B alineados (p. ej. Qwen, Llama) | ~1B | variable | variable | variable | No disponibles como datos concretos en esta informacion |
 
-La comparacion con TinyLlama y Qwen2.5 es orientativa: ambos son alternativas de tamano similar con licencias permisivas y ecosistema amplio. No hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; los modelos comparables de ~1B de la familia Pangu o de otras familias no aparecen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 1,16 B: capacidad de razonamiento, conocimiento factual y coherencia limitadas; propenso a alucinaciones, especialmente en tareas complejas.
-- La ablacion de rechazo puede aumentar la probabilidad de generar contenido ofensivo, ilegal o danino; no apto para produccion sin moderacion externa.
-- Idiomas limitados a chino e ingles; el rendimiento en castellano no esta garantizado.
-- Licencia no disponible: no se puede confirmar el uso comercial; verificar la licencia del modelo base antes de cualquier despliegue.
-- Longitud de contexto no documentada; asumir ventanas cortas y validar empiricamente.
-- Sin benchmarks publicados; no hay evidencia de calidad frente a alternativas.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema minimo, sin garantias de mantenimiento.
-- Las cuantizaciones Q2_K y Q3 pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
+- El proceso de abliteration/decensoring elimina los mecanismos de rechazo, lo que implica un riesgo elevado de generar contenido danino, sesgado o inapropiado sin advertencia.
+- Riesgo de alucinacion: al ser un modelo de ~1,16B, la factualidad es limitada y la probabilidad de inventar informacion es alta, especialmente en tareas de conocimiento.
+- Limitaciones de idioma: solo chino e ingles; no se garantiza un rendimiento aceptable en castellano u otros idiomas.
+- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar si se permite el uso comercial. Se recomienda verificar la licencia del modelo base antes de usarlo en produccion.
+- La cuantizacion degrada la calidad: las variantes Q2_K y Q3_K pueden producir salidas incoherentes; se recomienda Q4_K_M o superior para uso general.
+- No se documenta soporte de tool calling ni agentes, por lo que no es adecuado para pipelines que requieran esas capacidades.
+- El modelo no ha sido evaluado con benchmarks publicos en la informacion disponible, por lo que su rendimiento real frente a alternativas es incierto.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/OpenPangu-1B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/OpenPangu-1B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/SakitsunaAI/OpenPangu-1B-Uncensored
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#OpenPangu-1B-Uncensored-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones i1/imatrix: https://huggingface.co/mradermacher/OpenPangu-1B-Uncensored-i1-GGUF
+- Pagina de descarga del modelo: https://hf.tst.eu/model#OpenPangu-1B-Uncensored-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- README de referencia sobre GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

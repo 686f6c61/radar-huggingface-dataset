@@ -2,108 +2,106 @@
 
 ## Resumen
 
-AlphaCentauri es una cuantización FITQ 1.0 del modelo Qwen4-35B-A3B, publicado por el usuario radbrad86 (BradRothman). Se trata de un checkpoint de 3,50 bits por peso que conserva el torre de visión y el drafter MTP del modelo original, pensado para ejecutarse en una única GPU de 24 GB con contexto muy largo (hasta 512K tokens mediante caché KV INT8 y decodificación especulativa DFlash2). El modelo base es un MoE de la familia Qwen4 desarrollado por el equipo Qwen, bajo licencia Apache-2.0.
+Qwen4-35B-A3B-FITQ-3.50bpw-AlphaCentauri es una cuantización de 3,50 bits por peso (bpw) del modelo Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos, publicado por el usuario radbrad86. La cuantización utiliza el formato FITQ 1.0 basado en trellis, desarrollado por Morrowmake, junto con una pasada de destilación KL posterior a la cuantización y una asignación de sensibilidad mixta por dominios.
 
-La relevancia de esta ficha no reside en el modelo subyacente, sino en la técnica de compresión: FITQ 1.0 es un formato de cuantización por trellis con activaciones rotadas de 8 bits (A8), calibración de 4096 tokens sobre siete dominios y destilación post-cuantización para recuperar divergencia KL. El autor reporta una KL de 0,031568 sobre un benchmark retenido de 84 documentos y 201.036 tokens, con una huella total en GPU de 15,93 GiB (15,10 GiB para el modelo de lenguaje).
+El objetivo principal es reducir la huella de memoria hasta unos 15,93 GiB de VRAM total (15,10 GiB para el modelo de lenguaje) para permitir inferencia en una única GPU de 24 GB, como RTX 3090, 4090 o 5090, con activaciones de 8 bits y decodificación especulativa DFlash2. Según la model card, esto permite alcanzar contextos de hasta 512K tokens con KV en INT8 en ese presupuesto de memoria.
 
-El resultado es un punto de calidad por GiB que el autor sitúa por delante de checkpoints comparables de 14 a 17 GiB (EXLR8 3,25 bpw, EXLR8 3,00 bpw, REXL3 3,27 bpw y FITQ 3,20 bpw), con un 94,50 % de acuerdo Top-1 y solo un 0,092 % de "confident flips" respecto al modelo sin cuantizar.
+El modelo se distribuye bajo licencia Apache-2.0, incluye la torre de visión y el drafter MTP del modelo base, y está orientado a tareas de generación de código, uso de herramientas y flujos agénticos. Su relevancia radica en ofrecer una alternativa de bajo consumo de VRAM para modelos MoE grandes con contexto muy largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4-35B-A3B) con torre de visión y drafter MTP; pesos en formato FITQ 1.0 (trellis) con activaciones de 8 bits |
-| Parametros totales | 35B (modelo base) |
-| Parametros activos | 3B (modelo base, MoE) |
-| Longitud de contexto | Hasta 512K tokens en GPU de 24 GB con caché KV INT8 + DFlash2; contexto nativo del base no disponible |
-| Tipos de cuantizacion | FITQ 1.0 a 3,50 bpw (único peso publicado en este repo); activaciones A8 rotadas |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Arquitectura | Mezcla de expertos (MoE) basada en transformer, con torre de visión y drafter MTP incluidos |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | Hasta 512K tokens con KV en INT8 y decodificación especulativa DFlash2 en GPU de 24 GB; contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | FITQ 1.0 (trellis) a 3,50 bpw, activaciones de 8 bits (A8) |
+| Idiomas soportados | Inglés (en), chino (zh) y multilingüe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | FITQ (fichero único `.fitq` autocontenido, con sidecar SHA-256) |
+| Formato de pesos | FITQ 1.0 (archivo .fitq) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos: 35B parámetros totales y 3B activos por token, lo que permite un coste de cómputo por token propio de un modelo de 3B. Incluye una torre de visión (pipeline image-text-to-text) y un drafter MTP para decodificación especulativa. Sobre ese base, esta release aplica cuantización post-entrenamiento en formato FITQ 1.0, un esquema de trellis con codebooks y matemática de activaciones de 8 bits.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura MoE de 35B parámetros totales y 3B activos, lo que permite un coste de inferencia bajo por token pese al tamaño total. La cuantización AlphaCentauri aplica el formato FITQ 1.0, que emplea cuantización trellis y activaciones rotadas de 8 bits (A8) para reducir el error de cuantización manteniendo un formato estándar sin cambios.
 
-El proceso de cuantización incluyó una fase de calibración con un corpus público de 4096 tokens repartido en siete dominios (curación del autor), un asignador dinámico de sensibilidad por dominio y una etapa de destilación de KL post-cuantización para recuperar calidad. El autor menciona además un guard automático QSA con `S_sparse = 2051`. No se dispone de información sobre el número de tokens de preentrenamiento del modelo base, la composición del dataset original ni si hubo RLHF o DPO.
+Sobre esa base, el autor aplicó una pasada de destilación KL posterior a la cuantización y una asignación dinámica de sensibilidad en siete dominios, todo dentro del estándar FITQ 1.0 sin coste adicional de formato ni ralentización de inferencia. La model card indica que el checkpoint incluye la torre de visión y el drafter MTP del modelo base, y que se evaluó sobre un conjunto de 84 documentos retenidos y 201.036 tokens puntuados. No se proporcionan datos sobre el número de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventanas de contexto muy largas (hasta 512K en 24 GB).
-- Generación de código: el autor reporta la KL más baja en el dominio Code entre los checkpoints comparados (0,01219).
-- Uso de herramientas y flujos agénticos: dominio Tool Use evaluado explícitamente, con mejora del 19 % en KL frente a EXLR8 3,25.
-- Matemáticas y ciencia: dominio Math & Science evaluado, con mejora del 12 % en KL frente a EXLR8 3,25.
-- Capacidades de visión: pipeline image-text-to-text con torre de visión incluida en el checkpoint.
-- Decodificación especulativa mediante drafter MTP (DFlash2).
-- Soporte multilingüe limitado a inglés, chino y otros idiomas no detallados.
-- No se documenta en la información disponible un modo de razonamiento extendido con etiquetas think.
+- Generación de texto y razonamiento en inglés, chino y otros idiomas multilingües.
+- Generación de código, con resultados destacados en el dominio de código según la evaluación del autor.
+- Uso de herramientas (tool calling / function calling) y razonamiento agéntico de varios pasos.
+- Capacidades de visión por la torre de visión incluida (pipeline image-text-to-text).
+- Contexto muy largo, hasta 512K tokens con KV en INT8 y decodificación especulativa DFlash2 en 24 GB de VRAM.
+- Decodificación especulativa mediante el drafter MTP incluido.
+- Modo de razonamiento con etiquetas think, según las referencias del modelo base Qwen4.
 
 ## Casos de uso
 
-- Asistencia sobre repositorios completos: con hasta 512K tokens de contexto en una RTX 4090 o 5090, el modelo puede ingerir un monorepo mediano y responder preguntas de arquitectura sin recuperación externa.
-- Agentes de código en CI/CD: el bajo coste por token (3B activos) y el soporte de tool calling permiten integrarlo en pipelines que ejecutan tests, leen logs y proponen parches en cada push.
-- Análisis de documentos largos con imágenes: al conservar la torre de visión, puede procesar informes escaneados, diagramas y capturas junto con texto extenso en una sola pasada.
-- Despliegue en estación de trabajo de 24 GB: sustituye a un modelo denso de mayor tamaño para tareas de generación y razonamiento, manteniendo latencia de un modelo de 3B activos.
-- Fine-tuning con LoRA sobre el checkpoint cuantizado: el autor destaca el margen de VRAM (15,93 GiB de 24) para añadir sidecars LoRA y adaptar el modelo a dominios verticales.
-- Evaluación e investigación en cuantización: sirve como referencia reproducible de FITQ 1.0 con JSONs de evaluación y verificación SHA-256 incluidos, útil para comparar esquemas de compresión.
-- Atención al cliente multilingüe (inglés y chino) con historiales largos, aprovechando la ventana extendida y el coste reducido por consulta.
+- Generación de código en producción: el modelo puede integrarse en pipelines de CI/CD para revisión, generación y corrección de código, aprovechando su buen rendimiento en el dominio de código y el soporte de tool calling.
+- Agentes autónomos de varios pasos: su capacidad agéntica y de uso de herramientas permite construir agentes que planifican, invocan APIs y ejecutan tareas encadenadas.
+- Análisis de documentos largos: con hasta 512K tokens de contexto en una GPU de 24 GB, es adecuado para resumir o consultar repositorios, contratos o informes extensos.
+- Atención al cliente automatizada: conversaciones multi-turno con contexto largo y soporte multilingüe (inglés y chino) en un único servidor con GPU consumer.
+- Procesamiento de imagen y texto: la torre de visión incluida permite tareas de descripción de imágenes, extracción de información de capturas o documentos escaneados.
+- Despliegue en estaciones de trabajo con GPU consumer: al caber en 24 GB de VRAM, permite servir el modelo en local para prototipado, investigación o entornos con requisitos de privacidad.
+- Evaluación e investigación de cuantización: el checkpoint sirve como referencia reproducible de FITQ 1.0 a 3,50 bpw para estudiar el equilibrio entre calidad y memoria.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor sobre el benchmark retenido de 84 documentos (201.036 tokens):
+Los datos publicados en la model card corresponden a la evaluación del autor sobre 84 documentos retenidos (201.036 tokens puntuados):
 
-| Metrica | AlphaCentauri 3,50 bpw | EXLR8 3,25 bpw (17,0 GiB) | EXLR8 3,00 bpw k3 (16,1 GiB) | REXL3 3,27 bpw (16,2 GiB) | FITQ 3,20 bpw (14,8 GiB) |
-|---|---|---|---|---|---|
-| KL global (84 docs) | 0,031568 | 0,0323 | 0,0370 | 0,0385 | 0,0471 |
-| KL Code | 0,01219 | no disponible | no disponible | no disponible | no disponible |
-| Acuerdo Top-1 | 94,50 % | 94,6 % | no disponible | no disponible | no disponible |
-| Confident flips | 0,092 % (102) | no disponible | no disponible | no disponible | no disponible |
-| Delta PPL relativo | -0,508 % | no disponible | no disponible | no disponible | no disponible |
-| Huella total en GPU | 15,93 GiB | 17,0 GiB | 16,1 GiB | 16,2 GiB | 14,8 GiB |
+| Metrica | AlphaCentauri 3.50 bpw | EXLR8 3.25 bpw | EXLR8 3.00 bpw (k3) | REXL3 3.27 bpw | FITQ 3.20 bpw |
+|---|---:|---:|---:|---:|---:|
+| KL divergencia (84 docs) | 0,031568 | 0,0323 | 0,0370 | 0,0385 | 0,0471 |
+| KL en código | 0,01219 | no disponible | no disponible | no disponible | no disponible |
+| Mediana por documento | 0,0220 | no disponible | no disponible | no disponible | no disponible |
+| Acuerdo Top-1 | 94,50% | 94,6% | no disponible | no disponible | no disponible |
+| Confident flips | 0,092% (102) | no disponible | no disponible | no disponible | no disponible |
+| ΔPPL relativo | -0,508% | no disponible | no disponible | no disponible | no disponible |
+| Huella GPU total | 15,93 GiB | 17,0 GiB | 16,1 GiB | 16,2 GiB | 14,8 GiB |
 
-El autor reporta además la KL más baja en 6 de los 7 dominios evaluados. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 15,93 GiB de huella total en GPU (15,10 GiB para el modelo de lenguaje), según el autor.
-- GPU objetivo: una única GPU de 24 GB, con RTX 3090, RTX 4090 y RTX 5090 mencionadas explícitamente.
-- Cabe en GPU de consumo de 24 GB; no se documenta su comportamiento en GPUs de 16 GB o menos.
-- Contexto alcanzable: hasta 512K tokens con caché KV INT8 y DFlash2 en 24 GB; el hermano de 4,20 bpw llega a 256K nativos.
-- Despliegue: motor Strata (fork `radbrad86/Strata`, rama `fitq-all-in-one`) con kernels CUDA FITQ y serving `--ple-io direct`. No se mencionan vLLM, llama.cpp, Ollama ni TGI como compatibles.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: 15,93 GiB de huella total en GPU (15,10 GiB para el modelo de lenguaje) según la model card.
+- GPU recomendadas: RTX 3090, RTX 4090 o RTX 5090 de 24 GB para el objetivo de contexto de 256K a 512K con KV en INT8 y DFlash2.
+- Cabe en GPU consumer de 24 GB; no se indica compatibilidad con GPUs de menor VRAM.
+- Opciones de despliegue: motor Strata (Niko1221/Strata y GPTware) con kernels CUDA de FITQ y modo `--ple-io direct`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KL 84 docs) | Licencia | Huella GPU |
-|---|---|---|---|---|---|
-| AlphaCentauri FITQ 3,50 bpw | 35B totales / 3B activos | Hasta 512K (24 GB) | 0,031568 | Apache-2.0 | 15,93 GiB |
-| AlphaCentauri FITQ 4,20 bpw (hermano) | 35B totales / 3B activos | Hasta 256K nativo | 0,019416 | Apache-2.0 | 18,68 GiB |
-| EXLR8 3,25 bpw | 35B totales / 3B activos | No disponible | 0,0323 | No disponible | 17,0 GiB |
-| REXL3 3,27 bpw | 35B totales / 3B activos | No disponible | 0,0385 | No disponible | 16,2 GiB |
-| FITQ 3,20 bpw (stock) | 35B totales / 3B activos | No disponible | 0,0471 | Apache-2.0 | 14,8 GiB |
+| Modelo | Parametros | Contexto | KL 84 docs | Huella GPU | Licencia |
+|---|---|---:|---:|---:|---|
+| AlphaCentauri 3.50 bpw (este) | 35B MoE (3B activos) | Hasta 512K en 24 GB | 0,031568 | 15,93 GiB | Apache-2.0 |
+| FITQ 4.20 bpw AlphaCentauri | 35B MoE (3B activos) | Hasta 256K nativo en 24 GB+ | 0,019416 | 18,68 GiB | Apache-2.0 |
+| EXLR8 3.25 bpw | 35B MoE (3B activos) | no disponible | 0,0323 | 17,0 GiB | no disponible |
+| REXL3 3.27 bpw | 35B MoE (3B activos) | no disponible | 0,0385 | 16,2 GiB | no disponible |
+| FITQ 3.20 bpw | 35B MoE (3B activos) | no disponible | 0,0471 | 14,8 GiB | no disponible |
 
 ## Limitaciones y advertencias
 
-- Todos los números de calidad proceden del propio autor y del harness de evaluación de FITQ; no hay validación independiente en la información disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
-- La cuantización a 3,50 bpw introduce degradación medible: 0,092 % de confident flips y 94,50 % de acuerdo Top-1 frente al modelo sin cuantizar.
-- El ecosistema de inferencia es restringido: requiere el motor Strata con kernels FITQ; no hay soporte documentado en vLLM, llama.cpp u Ollama.
-- El contexto de 512K depende de caché KV INT8 y decodificación especulativa; el rendimiento real en esa ventana puede degradarse respecto a los 16K evaluados.
-- Idiomas documentados limitados a inglés, chino y "multilingüe" sin detalle; el rendimiento en castellano no está evaluado.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible; la cuantización puede agravarlo en dominios poco representados en la calibración.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen4-35B-A3B y del formato FITQ por separado.
-- El checkpoint depende de un corpus de calibración de solo 4096 tokens en siete dominios; dominios fuera de esa distribución pueden sufrir mayor pérdida.
+- Los benchmarks publicados son del propio autor sobre un conjunto retenido de 84 documentos; no hay evaluación independiente ni resultados en benchmarks estándar.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
+- El soporte multilingüe se declara para inglés, chino y multilingüe, pero no se detallan los idiomas cubiertos ni su calidad.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen4-35B-A3B y del formato FITQ.
+- La cuantización a 3,50 bpw introduce pérdida de calidad frente al modelo en BF16; la model card reporta un ΔPPL relativo de -0,508% y un 0,092% de confident flips.
+- El despliegue depende de kernels CUDA específicos de FITQ (Strata/GPTware); no se indica soporte en otros motores de inferencia.
+- El contexto de 512K requiere KV en INT8 y decodificación especulativa DFlash2, y está condicionado a una GPU de 24 GB.
+- El repositorio ocupa 75,8 GB y tiene 67 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/radbrad86/Qwen4-35B-A3B-FITQ-3.50bpw-AlphaCentauri
-- Checkpoint hermano de 4,20 bpw: https://huggingface.co/radbrad86/Qwen4-35B-A3B-FITQ-4.20bpw-AlphaCentauri
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- FITQ (Morrowmake, GitHub): https://github.com/Morrowmake/fitq
-- FITQ en Hugging Face: https://huggingface.co/Morrowmake
+- Hugging Face: https://huggingface.co/radbrad86/Qwen4-35B-A3B-FITQ-3.50bpw-AlphaCentauri
+- Repositorio hermano 4.20 bpw: https://huggingface.co/radbrad86/Qwen4-35B-A3B-FITQ-4.20bpw-AlphaCentauri
+- FITQ (Morrowmake): https://github.com/Morrowmake/fitq
+- Morrowmake en Hugging Face: https://huggingface.co/Morrowmake
 - Morrowmake en X: https://x.com/Morrowmake
 - Motor Strata: https://github.com/Niko1221/Strata
-- Fork de Strata con soporte FITQ: https://github.com/radbrad86/Strata/tree/fitq-all-in-one
+- Rama Strata fitq-all-in-one: https://github.com/radbrad86/Strata/tree/fitq-all-in-one
 - GPTware: https://github.com/GPTwareAiTeam
-- Corpus de calibración 4K 7 dominios: https://huggingface.co/datasets/radbrad86/fitq-4k-7domain-calib
-- BradRothman en X: https://x.com/BradRothman
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Equipo Qwen: https://huggingface.co/Qwen
+- Autor en X: https://x.com/BradRothman

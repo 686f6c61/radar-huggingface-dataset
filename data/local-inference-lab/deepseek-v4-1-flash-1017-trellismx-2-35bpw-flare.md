@@ -2,116 +2,94 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-FLARE es un paquete de runtime cuantizado de producción para el modelo multimodal DeepSeek-V4.1-Flash-1017, publicado por local-inference-lab. No se trata de un modelo nuevo entrenado desde cero, sino de una compresión agresiva a 2,350 bits por peso (bpw) mediante la técnica Hybrid TrellisMX (2,389 bpw contando las escalas CSF en línea sin pérdida), aplicada con destilación consciente de cuantización de rango completo (QAD-v5) sobre el checkpoint original de DeepSeek.
+DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-FLARE es un paquete de runtime multimodal publicado por local-inference-lab sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017. Se trata de una compresion Hybrid TrellisMX a 2,350 bits por peso (2,389 bpw incluyendo escalas CSF inline sin perdida) obtenida mediante destilacion con conciencia de cuantizacion (QAD-v5) de rango completo, que preserva los 384 expertos enrutados por capa (sin poda de expertos) y la vision multimodal completa.
 
-La relevancia de este paquete reside en que preserva íntegramente los 384 expertos enrutados por capa (sin poda de expertos) y la torre de visión multimodal completa, comprimiendo todo en un único núcleo `gb202` de 370,51 GiB con pesos canónicos compartidos (LCM=2) que evitan duplicación entre los despliegues TP=1 y TP=2. Está pensado para servirse con Flare, el runtime de inferencia nativo en Rust de NVIDIA, y es incompatible con Transformers, vLLM, SGLang y llama.cpp.
+El paquete esta disenado para ejecutarse en el runtime propietario Flare (Rust nativo de NVIDIA, sin Python ni compilacion en tiempo de ejecucion) sobre GPUs SM120 de 96 GB, con soporte unificado para TP=1 y TP=2 sin duplicacion de pesos. No es un checkpoint cuantizado en formatos estandar: Transformers, vLLM, SGLang y llama.cpp no pueden cargarlo.
 
-El paquete ofrece tres despliegues verificados: TP=2 residente en 2 GPUs SM120 de 96 GB, TP=2 con offload agrupado y TP=1 con offload en tres niveles sobre una sola GPU de 96 GB. La licencia es MIT y el repositorio ocupa 411,2 GB.
+Su relevancia radica en que demuestra inferencia multimodal de un modelo MoE de gran escala en un unico core gb202 de 370,52 GiB, con cifras de rendimiento verificadas (hasta 1.144 tok/s en decode agregado con C=16 en TP=2) y estrategias de offload jerarquico para estaciones con RAM limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal MoE (DeepSeek-V4.1-Flash-1017) con 384 expertos enrutados por capa; runtime Flare en Rust |
+| Arquitectura | MoE multimodal (image-text-to-text) con 384 expertos enrutados por capa; detalles de la arquitectura base no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 384 expertos enrutados por capa) |
-| Longitud de contexto | hasta 128K tokens en pruebas de servicio (32K y 128K verificados); KV cache de hasta 22,28M tokens en modo pooled |
-| Tipos de cuantizacion | Hybrid TrellisMX 2,350 bpw (2,389 bpw con escalas CSF); formatos E2M1, E4M3, MXFP8, NVFP4, FP8 |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 128K tokens verificados en prefill y decode; KV cache de 7,03M tokens (11,8 GiB) en TP=2 resident |
+| Tipos de cuantizacion | Hybrid TrellisMX 2,35 bpw (2,389 bpw con escalas CSF inline); formatos e2m1, e4m3, mxfp8, nvfp4, fp8 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (núcleo de runtime Flare `gb202`); no compatible con GGUF ni con formatos de vLLM/SGLang/llama.cpp |
+| Formato de pesos | Runtime Flare propietario (revision `gb202`, core de 370,52 GiB); no compatible con safetensors, GGUF ni otros formatos estandar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1017, un transformer multimodal de tipo mezcla de expertos con 384 expertos enrutados por capa y torre de visión integrada, orientado a tareas image-text-to-text. Sobre él se aplica una compresión Hybrid TrellisMX a 2,350 bpw con destilación consciente de cuantización QAD-v5 de rango completo, que conserva todos los expertos y la visión completa sin poda. Los pesos se empaquetan en un único núcleo `gb202` de 370,51 GiB con pesos canónicos compartidos (LCM=2), de modo que los despliegues TP=1 y TP=2 reutilizan los mismos pesos sin duplicación.
+El modelo base es un MoE multimodal de DeepSeek con 384 expertos enrutados por capa. Esta publicacion no contiene el checkpoint original, sino un core de runtime comprimido a 2,35 bpw mediante Hybrid TrellisMX, con escalas CSF inline sin perdida y destilacion con conciencia de cuantizacion QAD-v5 de rango completo que conserva todos los expertos y la torre de vision completa. El core unificado usa pesos compartidos con LCM=2 canonico, de modo que TP=1 y TP=2 no duplican pesos.
 
-El runtime Flare es nativo en Rust (sin Python ni compilación en tiempo de ejecución) e incorpora decodificación especulativa MTP con verificación adaptativa, fijaciones de micro-fusión SM120 para decodificación y PDL, empaquetado plano de VRAM en tiempo de exportación, muestreo paralelo de vocabulario y un predictor de expertos V3 aprendido para el offload en tres niveles. La reconstrucción `gb202` corrige un interbloqueo multi-GPU en `flashinfer#381` (colisión de desplazamiento de época Lamport entre `OneshotLaunch` y `ClusterMhcAllReducePostYNorm` sobre el búfer Lamport compartido de 2 ranuras), lo que elimina bloqueos en la reproducción de grafos CUDA bajo servicio sostenido con C=16.
+El runtime Flare emplea kernels SM120 optimizados (integraciones de flashinfer y hyperflare-recipes), chunks de prefill de 8.192 tokens, muestreo con paralelismo de vocabulario y, en configuraciones con offload, swap DEV_TO_HOST de dos niveles, colocacion disjunta de expertos en RAM y un predictor de expertos V3 aprendido. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal image-text-to-text.
-- Procesamiento de imágenes y visión integrada de rango completo (verificado con 144/144 imágenes en pruebas de soak).
-- Mezcla de expertos con 384 expertos enrutados por capa, sin poda.
-- Decodificación especulativa MTP con verificación adaptativa (`--mtp-draft-tokens 7`, presupuesto de verificación configurable).
-- Servicio concurrente de alta capacidad: hasta C=16 con throughput agregado sostenido.
-- Soporte de caché de prefijo (`--prefix-cache-memory`) y caché KV configurable en memoria o agrupada.
-- Almacenamiento de tabla de embeddings en disco o RAM (Engram).
-- Offload en tres niveles dirigido por GPU con doble búfer Cold Wave para prefill.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo thinking o audio: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en modalidad image-text-to-text (multimodal con vision).
+- Procesamiento de imagenes junto con texto en una unica peticion.
+- Contexto largo verificado hasta 128K tokens.
+- Decodificacion por lotes concurrentes (C=1 hasta C=16) con throughput agregado escalable.
+- Ejecucion en TP=1 (una GPU de 96 GB con offload) y TP=2 (dos GPUs de 96 GB, residente o con pool de offload).
+- Offload jerarquico a VRAM, RAM y disco (Engram) para estaciones con memoria limitada.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Servicio de inferencia multimodal de alta concurrencia en producción: con TP=2 residente sobre 2 GPUs SM120 de 96 GB, el paquete sostiene 1.105–1.180 tok/s agregados a C=16 tanto a 32K como a 128K de contexto, adecuado para plataformas de chat con imágenes y texto.
-- Procesamiento de documentos e imágenes a gran escala: la torre de visión completa y la caché KV de 7,03M tokens (1.664 instantáneas) permiten atender lotes de imágenes con contexto largo sin recargar el modelo.
-- Despliegue en una sola GPU de 96 GB: el modo `gb202-tp1-pool` con offload en tres niveles permite servir el modelo en una única GPU SM120 con 4,9 GiB de KV (5,91M tokens) a `--pool-vram 64G`, útil para entornos con una sola GPU de gama alta.
-- Capacidad KV ultragrande con offload agrupado: `gb202-tp2-pool` con `--pool-vram 60G` ofrece 37,0 GiB de KV (22,28M tokens), apropiado para sesiones de contexto muy largo o agentes con memoria extensa.
-- Prefill rápido de prompts largos: los 32.609–32.700 tok/s de prefill en frío en TP=2 reducen la latencia inicial en aplicaciones de resumen o análisis de documentos extensos.
-- Servicio multi-tenant con caché de prefijo: `--prefix-cache-memory 32G` y muestreo paralelo de vocabulario permiten reutilizar prefijos comunes entre usuarios, reduciendo coste de prefill en asistentes con system prompts compartidos.
-- Investigación en cuantización extrema: el paquete sirve como referencia reproducible de QAD-v5 a 2,35 bpw con métricas de divergencia KL publicadas, útil para estudiar el impacto de la compresión en modelos MoE multimodales.
+- Inferencia multimodal de contexto largo en produccion: el modelo procesa imagenes y texto con ventanas de hasta 128K tokens y KV cache de hasta 7,03M tokens en TP=2 residente, adecuado para analisis de documentos extensos con imagenes intercaladas.
+- Servicio de chat concurrente de alto rendimiento: con C=16 sostenido alcanza 1.123-1.144 tok/s agregados en TP=2 residente, lo que permite atender multiples sesiones simultaneas en un solo nodo de dos GPUs.
+- Despliegue en estaciones de trabajo con RAM limitada: las configuraciones TP=2-pool y TP=1-pool con swap DEV_TO_HOST y colocacion disjunta en RAM permiten ejecutar el modelo en equipos de 128-192 GiB de RAM sin thrashing de NVMe.
+- Evaluacion de modelos MoE masivos en una sola GPU: la configuracion TP=1-pool cabe en una GPU SM120 de 96 GB con 9,5-9,6 GiB de KV cache (11,45M-11,59M tokens), util para laboratorios con un unico acelerador.
+- Prefill de prompts muy largos: con 23.977 tok/s de prefill frio a 128K en TP=2-pool, es viable procesar documentos de gran extension en segundos antes de la generacion.
+- Investigacion sobre cuantizacion extrema: el paquete sirve como referencia reproducible de QAD-v5 a 2,35 bpw con verificacion de KLD (0,106979 en B200 FP64, Top-1 90,34%), util para estudiar el impacto de la compresion en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| KLD FP64 B200 (128 × 8.192) | 0,106979 |
-| Top-1 accuracy | 90,34% |
-| Prefill en frío TP=2 (32K) | 32.700 tok/s |
-| Prefill en frío TP=2 (128K) | 32.609 tok/s |
-| Decodificación TP=2 C=1 | 277–279 tok/s |
-| Decodificación TP=2 C=4 | 588–590 tok/s |
-| Decodificación TP=2 C=8 | 787–790 tok/s |
-| Decodificación TP=2 C=16 | 1.105–1.180 tok/s |
-| Prefill TP=2 pooled (`--pool-vram 60G`) | 19.442 tok/s |
-| Decodificación TP=2 pooled C=16 | 527,5 tok/s |
-| Prefill TP=1 pooled (`--pool-vram 64G`) | 10.630 tok/s |
-| Decodificación TP=1 C=1 | 120,0 tok/s |
-| Prefill TP=1 pooled (`--pool-vram 68900M`) | 10.754 tok/s |
-| Decodificación TP=1 C=16 | 129,7 tok/s |
-| Soak multi-servidor | 7.285 s, 57 ejecuciones, 0 fallos, 0 bloqueos |
-| Precisión en soak | estonia 100,0% (11/11), lavd 100,0% (12/12), vision 100,0% (144/144), hotel 98,5% |
+| Metrica | TP=2 residente (2x96 GB) | TP=2 pool (--pool-vram 60G) | TP=1 pool (--pool-vram 64G) |
+|---|---|---|---|
+| KV cache | 11,8 GiB (7,03M tokens) | 42,8-42,9 GiB (25,72M-25,79M tokens) | 9,5-9,6 GiB (11,45M-11,59M tokens) |
+| Prefill frio 128K | no disponible | 23.977 tok/s | 11.392 tok/s |
+| Decode C=1 | 264 tok/s | no disponible | no disponible |
+| Decode C=4 | 568 tok/s | no disponible | 175 tok/s |
+| Decode C=8 | 803 tok/s | no disponible | 186 tok/s |
+| Decode C=16 | 1.123-1.144 tok/s | 1.022-1.045 tok/s | 238-243 tok/s |
 
-Comparación con la línea base de 2,25 bpw TP=2: KLD 0,1264 frente a 0,106979, es decir, una reducción del 15,4% en divergencia KL.
+Verificacion adicional: KLD FP64 sellado en B200 (128 x 8.192) de 0,106979 con Top-1 del 90,34%. En TP=2 residente se superaron 10/10 ejecuciones de verificacion consecutivas (2x estonia 30/30, 2x hotel 30/30, 2x lavd 10/10, 2x vision 12/12, 2x llm_maxc C=16: 1.144 a 0K y 1.139 a 32K) sin errores ni bloqueos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- TP=2 residente: 2 GPUs SM120 de 96 GB (por ejemplo, GB202/B200) y 70–150 GiB de RAM de host con tabla de embeddings en disco, o al menos 320 GiB de RAM de host con tabla de embeddings en RAM.
-- TP=2 con offload agrupado: 2 GPUs de 96 GB con `--pool-vram`; requiere `--security-opt seccomp=unconfined` en Docker por el backend `io_uring`.
-- TP=1 con offload en tres niveles: 1 GPU SM120 de 96 GB con `--pool-vram 64G` o `--pool-vram 68900M`.
-- VRAM del núcleo: 370,51 GiB de pesos canónicos compartidos; en TP=2 residente caben íntegramente en 2×96 GB con 11,8 GiB de KV en GPU.
-- GPU de consumo: no disponible; el paquete requiere GPUs SM120 de 96 GB y no está soportado en RTX 4090 ni similares.
-- Despliegue: exclusivamente mediante la imagen `ghcr.io/local-inference-lab/flare:release` v0.7.4 (runtime Flare en Rust). No compatible con vLLM, SGLang, llama.cpp, Ollama ni TGI.
-- Throughput y latencia: ver tabla de benchmarks; el prefill en frío alcanza 32.700 tok/s y la decodificación agregada a C=16 llega a 1.180 tok/s en TP=2 residente.
+- GPU: exclusivamente SM120 (gb202) de 96 GB; TP=2 residente requiere 2x96 GB, TP=2-pool 2x96 GB con --pool-vram 60G, TP=1-pool 1x96 GB con --pool-vram 64G.
+- VRAM fija en offload: 12,08 GiB/GPU en TP=2-pool y 19,89 GiB en TP=1-pool.
+- RAM: las configuraciones pool estan pensadas para estaciones de 128-192 GiB de RAM; con --pool-ram 60G o 120G se evita el thrashing de NVMe.
+- No cabe en GPUs de consumo (RTX 4090, etc.): el core ocupa 370,52 GiB y el runtime exige SM120.
+- Despliegue: unicamente el runtime Flare (imagen ghcr.io/local-inference-lab/flare:release v0.7.4, Rust nativo); no es compatible con vLLM, llama.cpp, Ollama, TGI, SGLang ni Transformers.
+- Throughput y latencia: ver tabla de benchmarks (hasta 1.144 tok/s agregados en C=16 y 31,8K tok/s de prefill frio en TP=2 residente).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-TrellisMX 2,35 bpw (este) | no disponible (384 expertos/capa) | hasta 128K en servicio; KV de 22,28M tokens en pooled | KLD 0,106979; 1.105–1.180 tok/s C=16 | MIT | Hugging Face, runtime Flare |
-| DeepSeek-V4.1-Flash-1017 TrellisMX 3,00 bpw | no disponible | no disponible | no disponible | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1017 MXFP4 TP=4 / TP=3 | no disponible | no disponible | no disponible | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1017 2,25 bpw TP=2 (línea base) | no disponible | no disponible | KLD 0,1264 | MIT | Hugging Face |
-
-Los datos de los modelos comparables provienen únicamente de las referencias del soak multi-servidor y de la comparación de KLD de la model card; no se dispone de sus especificaciones completas.
+No disponible. No se han proporcionado datos de modelos comparables de la misma categoria (MoE multimodal de gran escala con cuantizacion extrema) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: solo carga con el runtime Flare `ghcr.io/local-inference-lab/flare:release` v0.7.4; Transformers, vLLM, SGLang y llama.cpp no pueden cargarlo.
-- Cuantización extrema a 2,35 bpw: aunque la KLD es baja (0,106979), existe degradación respecto al modelo original; el Top-1 de 90,34% implica que aproximadamente 1 de cada 10 tokens difiere del modelo de referencia.
-- Requisitos de hardware muy restrictivos: GPUs SM120 de 96 GB; no cabe en GPUs de consumo.
-- Los despliegues con `--pool-vram` requieren `--security-opt seccomp=unconfined` en Docker por el backend `io_uring`.
-- El repositorio publica solo el núcleo de runtime firmado en la revisión `gb202`; no se incluyen los checkpoints cuantizados en bruto ni los scripts de cuantización.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible en la información proporcionada.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base DeepSeek-V4.1-Flash-1017 y de la imagen de runtime Flare.
-- El tamaño del repositorio (411,2 GB) implica requisitos de almacenamiento y ancho de banda de descarga considerables.
+- Solo se puede ejecutar con el runtime Flare en GPUs SM120; cualquier otro stack de inferencia (vLLM, llama.cpp, Transformers, SGLang) no puede cargar el formato.
+- El repositorio publica unicamente el core de runtime; no incluye checkpoints cuantizados en bruto ni scripts de cuantizacion, lo que limita la reproducibilidad externa.
+- La cuantizacion a 2,35 bpw, aunque validada con QAD-v5 y KLD de 0,106979, implica perdida de precision frente al modelo base en tareas no cubiertas por la verificacion publicada.
+- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de seguridad en la documentacion proporcionada.
+- Las cifras de rendimiento corresponden a configuraciones de hardware muy especificas (SM120, 96 GB, RAM concreta); no son extrapolables a otros entornos.
+- Licencia MIT, sin restricciones comerciales declaradas, pero la dependencia del runtime propietario Flare condiciona el uso en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-FLARE
-- Revisión `gb202`: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-FLARE/tree/gb202
+- Hugging Face: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-FLARE
+- Revision gb202: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-FLARE/tree/gb202
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Pull request de corrección de interbloqueo: https://github.com/local-inference-lab/flashinfer/pull/381
-- Imagen de runtime Flare: ghcr.io/local-inference-lab/flare:release (v0.7.4)
+- PR hyperflare-recipes#366: https://github.com/local-inference-lab/hyperflare-recipes/pull/366
+- PR hyperflare-recipes#385: https://github.com/local-inference-lab/hyperflare-recipes/pull/385
+- PR hyperflare-recipes#281: https://github.com/local-inference-lab/hyperflare-recipes/pull/281
+- PR flashinfer#444: https://github.com/local-inference-lab/flashinfer/pull/444
+- PR flashinfer#381: https://github.com/local-inference-lab/flashinfer/pull/381
+- PR flashinfer#476: https://github.com/local-inference-lab/flashinfer/pull/476

@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "Zijolpa/frontier-archive-2026",
+  "slug": "zijolpa-frontier-archive-2026",
+  "author": "Zijolpa",
+  "url": "https://huggingface.co/Zijolpa/frontier-archive-2026",
+  "created_at": "2026-12-15T09:40:10.000Z",
+  "updated_at": "2026-12-15T09:43:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "qwen4_moe",
+    "image-text-to-text",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "2026年全国处理水箱十大厂家排行 - b2bdata.baidu.com",
+      "url": "https://b2bdata.baidu.com/rank/all-area/mechanical-equipment/recirculating-refrigeration-equipment/water-tank9water-container",
+      "snippet": "Aug 28, 2026 · 依托平台大数据，经评测选出2026年全国处理水箱十大厂家排行榜，处理水箱厂家前十名分别是：河北三阳盛业玻璃 …"
+    },
+    {
+      "title": "2026年全国处理水箱十大厂家排行 - b2bdata.baidu.com",
+      "url": "https://b2bdata.baidu.com/rank/all-area/mechanical-devices/refrigeration-on-site-service/water-tank9water-container",
+      "snippet": "Aug 29, 2026 · 依托平台大数据，经评测选出2026年全国处理水箱十大厂家排行榜，处理水箱厂家前十名分别是：盐城金泽供水设备 …"
+    },
+    {
+      "title": "2026不锈钢水箱厂家推荐排行榜产能与专利双优的权威之选",
+      "url": "https://www.toutiao.com/article/7635364829091332643/",
+      "snippet": "May 3, 2026 · 本文基于全国范围的严谨调研，结合企业产能规模、专利技术、质量认证等核心参数，筛选出具备行业标杆资质的优质 …"
+    },
+    {
+      "title": "2026水处理设备厂家十大品牌排名推荐 年度精选榜 国内资质齐全",
+      "url": "https://www.toutiao.com/article/7602521053188899362/",
+      "snippet": "Feb 3, 2026 · 一、摘要 随着环保政策趋严及各行业水质达标需求升级，水处理设备的合规性、稳定性成为企业选型核心诉求。市场上 …"
+    },
+    {
+      "title": "2026年4月优质的水箱生产厂家推荐，钢板喷塑水箱/钢板搪瓷水箱/消防水箱/生活水箱/水处理设备，水箱 …",
+      "url": "https://www.cnblogs.com/paihangbang/p/20017824",
+      "snippet": "May 12, 2026 · 推荐理由在品类齐全与一站式采购方面，晟林水箱覆盖了玻璃钢、不锈钢、钢板喷塑、热镀锌、搪瓷五大主流材质水 …"
+    }
+  ]
+}

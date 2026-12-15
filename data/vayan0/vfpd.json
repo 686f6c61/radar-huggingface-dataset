@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Vayan0/VFPD · Hugging Face",
-      "url": "https://huggingface.co/Vayan0/VFPD",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "CivArchive (CivitAI Archive) - AI Model Archive",
-      "url": "https://civitaiarchive.com/",
-      "snippet": "Browse and discover AI models from CivitAI, TensorArt, and SeaArt. Community-driven archive preserving access to AI resources."
-    },
-    {
-      "title": "VModel - Deploy and Run AI Models with an API",
-      "url": "https://vmodel.ai/",
-      "snippet": "VModel simplifies AI deployment with scalable APIs for image generation, text processing, and custom model integration—powering your AI solutions effortlessly."
-    },
-    {
-      "title": "AI Model Catalog | Microsoft Foundry Models",
-      "url": "https://ai.azure.com/catalog",
-      "snippet": "Explore the comprehensive catalog of AI models from Microsoft Foundry"
-    },
-    {
-      "title": "MossyModels - AI Aimbot Models & YOLO Detection Models",
-      "url": "https://mossymodels.com/model/",
-      "snippet": "MossyModels is the largest community library for AI aimbot models and YOLO detection models. Browse, download, and share detection models built for aim assist, target tracking, and game automation across dozens of popular first-person shooter games."
-    }
-  ]
+  "sources": []
 }

@@ -2,87 +2,101 @@
 
 ## Resumen
 
-`cristian13galindo/multiagent-lean4-reasoning` es un modelo publicado en Hugging Face por el usuario cristian13galindo bajo licencia Apache 2.0. El nombre sugiere un enfoque orientado al razonamiento formal asistido por multiples agentes sobre Lean 4, el asistente de demostracion y lenguaje de programacion funcional usado en matematicas formales. Sin embargo, la model card publicada no contiene descripcion, documentacion tecnica ni detalles sobre el proceso de entrenamiento: unicamente incluye la declaracion de licencia.
+`cristian13galindo/multiagent-lean4-reasoning` es un repositorio de Hugging Face que documenta un sistema multiagente para demostración formal de teoremas en Lean 4, desarrollado como proyecto final del curso de Inteligencia Computacional de la Universidad Pedagógica y Tecnológica de Colombia (UPTC, Sogamoso, 2026-2) por Cristian Camilo Galindo Suárez y Edgar Sebastián Pérez Díaz. No es un modelo de pesos publicados: el repositorio (tamaño 0,0 GB) contiene código, prompts, logs, datos de evaluación y scripts de verificación, no un checkpoint entrenado.
 
-El repositorio no declara pipeline de inferencia, idiomas soportados, arquitectura, tamano de parametros ni longitud de contexto. Tampoco registra descargas ni interacciones en el momento de la consulta, y su fecha de creacion y ultima actualizacion coinciden (23 de noviembre de 2026), lo que apunta a una publicacion inicial sin mantenimiento posterior documentado.
+El sistema orquesta seis agentes mediante un grafo de estados finito implementado con LangGraph: planificador, recuperador de premisas de Mathlib, generador de esbozos en lenguaje natural, autoformalizador a tácticas de Lean 4, verificador (el kernel de Lean 4 vía REPL, determinista y no aprendido) y crítico basado en reglas. Un problema solo se considera resuelto cuando el kernel de Lean acepta la demostración completa ensamblada; se rechazan pruebas con `sorry`, `admit`, `native_decide` o axiomas.
 
-Por tanto, esta ficha se limita a reflejar los metadatos disponibles y marca explicitamente como "no disponible" cualquier especificacion que no pueda verificarse. Cualquier evaluacion de capacidades, rendimiento o idoneidad para produccion requeriria acceso a los pesos y a documentacion adicional por parte del autor.
+Es relevante porque publica resultados negativos honestos y verificaciones independientes: sobre 60 problemas de miniF2F-v2, la configuración completa resolvió 15/60 frente a 11/60 de un único LLM, diferencia no significativa (McNemar mid-p = 0,0625) y atribuible a presupuestos de llamadas desiguales. Ninguna configuración resolvió problemas de nivel 3 (IMO o Putnam).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Sistema multiagente orquestado con LangGraph (grafo de estados finito); los LLM subyacentes no se especifican en la información disponible |
+| Parámetros totales | No disponible (el repositorio no publica pesos de modelo) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en` en los metadatos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible (repo de 0,0 GB; contiene código, logs y datos, no pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El identificador incluye los terminos "multiagent" y "lean4-reasoning", lo que podria indicar un sistema basado en multiples agentes para tareas de razonamiento formal en Lean 4, pero no hay documentacion que confirme si se trata de un modelo unico, un ensamblado de agentes, un adaptador (LoRA u otro) o un artefacto derivado de otro modelo base.
+El sistema es un pipeline de seis agentes sin entrenamiento propio de modelos: el planificador escribe un esqueleto de demostración con subobjetivos `have … := by sorry` o una demostración directa; el recuperador devuelve las k premisas principales de Mathlib para cada subobjetivo (BM25 en el sistema evaluado, con una variante exploratoria con MiniLM + FAISS); el generador redacta esbozos de demostración en lenguaje natural; el autoformalizador los convierte en tácticas de Lean 4; el verificador es el kernel de Lean 4 a través del REPL, determinista y no aprendido; y el crítico es un clasificador de errores de Lean basado en reglas que decide si reintentar, replanificar o abandonar.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento (numero de tokens, composicion, proporción de codigo Lean 4 o de trazas de demostracion), sobre tecnicas de alineacion (RLHF, DPO, SFT) ni sobre innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa. Toda esta informacion debe considerarse no disponible.
+El modelo de lenguaje nunca escribe el enunciado del teorema: el sistema conserva la cabecera del benchmark y acepta solo el cuerpo de la demostración. El entorno de Lean y Mathlib está fijado en el commit `16b5a1bae01f` y el REPL también tiene versión fijada. No se documentan datos de entrenamiento, número de tokens, RLHF ni DPO, ya que no hay un modelo entrenado en este repositorio.
 
 ## Capacidades
 
-- No se documentan capacidades explicitas en la model card.
-- El nombre del repositorio sugiere un posible enfoque en razonamiento formal y demostracion asistida en Lean 4, sin confirmacion tecnica.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (el termino "multiagent" aparece en el identificador, sin especificacion).
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Demostración formal de teoremas en Lean 4 con verificación por kernel.
+- Planificación jerárquica con descomposición en subobjetivos (`have … := by sorry`).
+- Recuperación de premisas de Mathlib mediante BM25 y, en modo exploratorio, MiniLM + FAISS.
+- Generación de esbozos de demostración en lenguaje natural y su autoformalización a tácticas de Lean.
+- Clasificación de errores de Lean y bucle de reintento o replanificación guiado por trazas del kernel.
+- Rechazo automático de demostraciones con `sorry`, `admit`, `native_decide` o axiomas.
+- Exploración de trazas almacenadas mediante una aplicación Gradio (no ejecuta Lean).
+- Soporte de idioma inglés en los metadatos; no se documentan otras capacidades multilingües.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades verificables, los siguientes escenarios son hipoteticos y estan condicionados a que el autor publique documentacion tecnica y pesos utilizables:
-
-- Asistencia en demostracion formal con Lean 4: si el modelo esta efectivamente entrenado para generar tácticas y pruebas en Lean 4, podria emplearse para proponer pasos de demostracion en entornos interactivos como Lean o VS Code con la extension correspondiente. Requiere validacion manual de cada prueba generada.
-- Generacion de borradores de lemas: uso en flujos de formalizacion matematica donde el modelo proponga enunciados y el investigador los refine y verifique con el comprobador de tipos de Lean.
-- Orquestacion multi-agente para tareas de razonamiento: si el artefacto implementa un sistema de agentes, podria integrarse en pipelines que descompongan problemas en subtareas y validen resultados intermedios.
-- Investigacion sobre razonamiento formal: util como objeto de estudio para comparar estrategias de generacion de pruebas frente a otros modelos orientados a Lean 4.
-- Educacion en matematicas formales: apoyo a estudiantes que aprendan Lean 4, siempre con supervision docente y verificacion mecanica de los resultados.
-- Evaluacion comparativa interna: uso como candidato en pruebas de banco de razonamiento formal, condicionado a la disponibilidad de pesos y a una licencia compatible (Apache 2.0 permite uso comercial con atribucion).
+- Evaluación de pipelines de demostración automática: el repositorio incluye 60 problemas de miniF2F-v2 y logs JSON Lines de siete configuraciones (A, A_rep, B, C, D, E, F), lo que permite reproducir y comparar sistemas multiagente frente a un único LLM.
+- Investigación sobre recuperación de premisas: el módulo `retrieval/` implementa BM25 y MiniLM + FAISS con métricas Recall@k y MRR, útil para estudiar si la recuperación contribuye a la resolución de subobjetivos.
+- Auditoría de fidelidad de enunciados: `verification/v7_fidelity.json` documenta la clasificación de fidelidad de enunciados, un problema habitual en la autoformalización de matemáticas.
+- Docencia en inteligencia computacional: el proyecto incluye notebook de Colab, suite de tests (EP-1 a EP-12) y documentación técnica, adecuado como material de referencia para cursos de razonamiento formal.
+- Integración en flujos de verificación formal: el cliente de REPL de Lean y el clasificador de errores pueden reutilizarse en pipelines propios que necesiten comprobar demostraciones generadas por LLM.
+- Exploración interactiva de trazas: la demo Gradio permite inspeccionar las trazas almacenadas de cada configuración sin necesidad de ejecutar Lean localmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados sobre 60 problemas de miniF2F-v2, una ejecución por configuración:
+
+| Configuración | Descripción | Resueltos (REPL) | Re-verificados (Mathlib fijado) | Compilan por CLI con axiomas estándar (V3–V4) | Resueltos y fieles |
+|---|---|---|---|---|---|
+| A | Un único LLM escribe la demostración en Lean | 11/60 | 11 | 11 | 11 |
+| C | Sistema completo | 15/60 | 15 | 15 | 15 |
+| D | Sin recuperación | 16/60 | 16 | 16 | 16 |
+| E | Sin reintentos (k_max = 1) | 15/60 | 15 | 15 | 14 |
+| F | Autocrítica del LLM en lugar de traza del kernel | 12/60 | 12 | 12 | 12 |
+| C-emb (exploratorio) | C con recuperación MiniLM + FAISS | 14/60 | No disponible | No disponible | 14 |
+
+Observaciones publicadas: C frente a A da b = 4, c = 0, McNemar mid-p = 0,0625, por lo que la hipótesis principal no se confirma con α = 0,05. Los presupuestos de llamadas son desiguales (A hace una llamada a temperatura 0,2; el planificador de C hace hasta tres llamadas a temperatura 0,4 con dos candidatos cada una). La recuperación no participó en ningún problema resuelto de las ejecuciones principales. La configuración B (LLM único con demostración en lenguaje natural, sin Lean) declaró 55/60 correctas, pero es una autoevaluación no verificada por Lean. Ninguna configuración resolvió problemas de nivel 3 (IMO o Putnam).
+
+Verificaciones independientes V0–V2: los md5 de los 7 ficheros de log coinciden con `logs/run_manifest.json`; las 69 demostraciones resueltas (79 contando la repetición de A) empiezan byte a byte con la cabecera original del benchmark (miniF2F-v2 en el commit 905eca8); ninguna contiene `sorry`, `admit`, `axiom`, `native_decide`, `decide +native`, `bv_decide`, `set_option`, `open` ni declaraciones extra; las 58 demostraciones de C–F terminan en un ensamblaje aceptado. Con `autoImplicit false`, `mathd_numbertheory_780` falla porque su hipótesis h₃ usa una `x` no ligada; un recuento corregido da 59/60.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el tamano del modelo).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se confirma el formato de pesos ni si existe un pipeline de inferencia declarado.
-- Latencia y throughput estimados: no disponible.
+- No hay pesos de modelo publicados, por lo que no aplica una estimación de VRAM por cuantización de este repositorio.
+- El sistema requiere Lean 4 con Mathlib fijado en el commit `16b5a1bae01f` y el REPL en versión fijada, instalables con `lean/install_pinned.sh`.
+- Se necesita acceso a un gateway de LLM (`agents/llm.py`) para los agentes que llaman a un modelo; los modelos concretos no se especifican.
+- La verificación por línea de comandos (`lake env lean`) se ejecutó en una celda de Colab según `verification/`, lo que indica que el coste de cómputo de la verificación es asumible en un entorno de notebook.
+- La demo Gradio (`demo/`) solo navega trazas almacenadas y no ejecuta Lean, por lo que puede desplegarse en hardware modesto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa fiable sin conocer la arquitectura, el tamano y el rendimiento del modelo. Como referencia de categoria (razonamiento formal en Lean 4), existen proyectos publicos como DeepSeek-Prover, LeanDojo o Kimina-Prover, pero no se dispone de datos de este repositorio que permitan una comparacion objetiva.
-
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
+| Sistema | Enfoque | Verificación | Resultado publicado | Licencia |
 |---|---|---|---|---|
-| cristian13galindo/multiagent-lean4-reasoning | no disponible | no disponible | Apache 2.0 | Solo licencia |
-| Alternativas de razonamiento formal en Lean 4 | no disponible | no disponible | no disponible | no disponible |
+| Este repositorio (C) | Multiagente con Lean 4 y kernel | Kernel de Lean 4 | 15/60 en miniF2F-v2 | Apache 2.0 |
+| Este repositorio (A) | Un único LLM escribe Lean | Kernel de Lean 4 | 11/60 en miniF2F-v2 | Apache 2.0 |
+| Este repositorio (B) | LLM único en lenguaje natural | Ninguna (autoevaluación) | 55/60 declarados, no verificados | Apache 2.0 |
+| Otros sistemas de demostración formal | No disponible en la información proporcionada | No disponible | No disponible | No disponible |
+
+No se dispone de datos de otros sistemas comparables en la información proporcionada, por lo que no se ofrece una comparativa cuantitativa frente a alternativas externas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
-- Sin pipeline de inferencia declarado ni confirmacion del formato de pesos; no se puede garantizar que el repositorio contenga pesos utilizables.
-- Cero descargas y cero interacciones registradas, lo que impide inferir validacion por parte de la comunidad.
-- Riesgo elevado de alucinacion en tareas de demostracion formal si el modelo no ha sido entrenado especificamente para Lean 4; toda prueba generada debe verificarse con el comprobador de tipos.
-- Idiomas soportados no declarados; no se puede asumir un buen rendimiento en castellano.
-- La licencia Apache 2.0 permite uso comercial y modificacion con atribucion, pero la ausencia de documentacion complica el cumplimiento de buenas practicas en produccion.
-- No se conocen sesgos especificos por falta de informacion sobre el corpus de entrenamiento.
-- Fecha de publicacion futura respecto a la mayoria de referencias del ecosistema; conviene verificar la integridad y procedencia de los artefactos antes de cualquier uso.
+- La hipótesis principal no se confirma estadísticamente (McNemar mid-p = 0,0625) y la comparación C frente a A usa presupuestos de llamadas desiguales.
+- La recuperación no contribuyó a ningún problema resuelto en las ejecuciones principales; solo un éxito exploratorio (C-emb) pasó por descomposición con recuperación.
+- Ninguna configuración resolvió problemas de nivel 3 (IMO o Putnam); el rendimiento en matemáticas avanzadas no está demostrado.
+- El repositorio no contiene pesos de modelo: no puede desplegarse como un modelo de inferencia autónomo sin integrar un LLM externo.
+- La columna de fidelidad de enunciados (V7) fue clasificada por un asistente de IA, no por dos evaluadores humanos independientes.
+- La configuración B declara 55/60 correctas sin verificación por Lean; no debe interpretarse como rendimiento real.
+- El fallo de `mathd_numbertheory_780` con `autoImplicit false` indica que el recuento de 60/60 publicado inicialmente era erróneo; el recuento corregido es 59/60.
+- La licencia Apache 2.0 permite uso comercial del código, pero el uso de los LLM subyacentes queda sujeto a sus propias licencias, no documentadas aquí.
+- El proyecto es académico y de un único conjunto de 60 problemas con una ejecución por configuración; la generalización a otros benchmarks no está establecida.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/cristian13galindo/multiagent-lean4-reasoning
-- Lean 4 (asistente de demostracion): https://lean-lang.org/
-- Repositorio de Lean 4 en GitHub: https://github.com/leanprover/lean4
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- No se han encontrado papers, blogs, demos ni repositorios adicionales asociados a este modelo en la informacion disponible.
+- Explorador de trazas (Space): https://huggingface.co/spaces/cristian13galindo/multiagent-lean4-traces

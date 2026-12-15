@@ -5,7 +5,7 @@
   "author": "Jovaz",
   "url": "https://huggingface.co/Jovaz/auditgate-groundedness",
   "created_at": "2026-12-14T12:19:07.000Z",
-  "updated_at": "2026-12-14T12:19:36.000Z",
+  "updated_at": "2026-12-14T14:30:38.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

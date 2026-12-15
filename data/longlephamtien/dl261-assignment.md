@@ -2,102 +2,81 @@
 
 ## Resumen
 
-DL261-Assignment es un repositorio de Hugging Face que no contiene un modelo fundacional ni pesos preentrenados de propósito general, sino una selección de checkpoints de tres trabajos prácticos del curso CO3133, desarrollados por el grupo DeepDive. El repositorio está etiquetado con `fashion-mnist` e `image-classification`, declara el pipeline `image-classification` y su ámbito es, por tanto, la clasificación de imágenes sobre ese conjunto de datos, no la generación de texto ni tareas de lenguaje.
+`longlephamtien/DL261-Assignment` es un repositorio de checkpoints de trabajos academicos (asignaturas CO3133/DL261) del grupo DeepDive, subido a Hugging Face por el usuario `longlephamtien`. No es un modelo fundacional ni un LLM, sino una coleccion de pesos entrenados para tareas de clasificacion de imagenes sobre el dataset Fashion-MNIST, empaquetados junto con sus configuraciones, historiales de entrenamiento y checksums para garantizar reproducibilidad.
 
-El autor, `longlephamtien`, no publica en la model card información sobre arquitectura, número de parámetros, ventana de contexto, idiomas ni resultados numéricos. Lo que sí documenta es una estructura de directorios por asignatura y ejecución, con un `checkpoint.pt`, la configuración resuelta (`config.yaml`), el entorno de ejecución (`environment.json`), el historial por época (`history.json`), un resumen de métricas y parámetros (`summary.json`) y sumas de verificación SHA-256 (`checksums.json`), junto con un procedimiento para reconstruir cada checkpoint a partir del commit y la semilla registrados.
+El repositorio se organiza por asignatura y ejecucion (`<assignment>/runs/<run_id>/`), con ficheros `checkpoint.pt`, `config.yaml`, `environment.json`, `history.json`, `summary.json` y `checksums.json`. El tamano del repo es de 2,6 GB, coherente con la acumulacion de multiples checkpoints y artefactos de entrenamiento. La licencia es MIT y el pipeline declarado es `image-classification`.
 
-Su relevancia es docente y de reproducibilidad: el split del dataset está fijado y versionado, y el autor afirma que la ejecución reproduce la accuracy y el macro-F1 reportados en cualquier máquina. Con 0 descargas y 0 likes en el momento de la consulta, no hay validación externa ni uso comunitario documentado.
+Su relevancia es puramente educativa y de reproducibilidad: permite reconstruir cada ejecucion clonando el repositorio de GitHub en el commit registrado y relanzando el entrenamiento con la semilla indicada. No esta pensado para uso en produccion ni para despliegue como servicio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible; la model card no la describe y remite a la `config.yaml` de cada ejecución |
-| Parámetros totales | No disponible; `summary.json` los registra, pero el archivo no se incluye en la información proporcionada |
-| Parámetros activos | No aplica; no se declara una arquitectura de mezcla de expertos (MoE) |
-| Longitud de contexto | No aplica; es un modelo de clasificación de imágenes, sin ventana de tokens |
-| Tipos de cuantización | No disponible; solo se distribuyen checkpoints `.pt` sin cuantizar |
-| Idiomas soportados | No disponible; la tarea no procesa texto |
+| Arquitectura | no disponible (no se especifica en la model card; los checkpoints son `.pt` de PyTorch para clasificacion de imagenes) |
+| Parametros totales | no disponible (los `summary.json` por ejecucion los registran, pero no se publican en la model card) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (tarea de vision, sin componente linguistico) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`checkpoint.pt`), un archivo por ejecución |
-| Tarea declarada | `image-classification` |
-| Conjunto de datos | `fashion-mnist` (según etiquetas del repositorio) |
-| Autor | `longlephamtien` |
-| Tamaño del repositorio | 0,0 GB (según Hugging Face) |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación | 2026-09-23 |
-| Última actualización | 2026-10-20 |
+| Formato de pesos | PyTorch (`checkpoint.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura de los checkpoints: no se indica si son CNN, transformers de visión ni qué profundidad o anchura tienen. Tampoco se detalla el número de épocas, la función de pérdida, el optimizador ni si hubo aumento de datos. Lo único verificable es el protocolo de experimentación: cada ejecución guarda la configuración resuelta que la produjo, un `environment.json` con el hash del commit, las versiones de las librerías, el hardware y el número de hilos, un `history.json` con un registro por época, un `summary.json` con parámetros, mejor época, tiempo de entrenamiento y métrica seleccionada, y un `checksums.json` con el SHA-256 de cada archivo.
+La model card no detalla la arquitectura concreta de las redes empleadas. Lo que si documenta es el procedimiento de entrenamiento: cada ejecucion se define mediante un `config.yaml` resuelto, con una semilla fijada, y se registra en `environment.json` el hash de commit, versiones de librerias, hardware y numero de hilos. El `history.json` almacena una entrada por epoca y `summary.json` recoge numero de parametros, mejor epoca, tiempo de entrenamiento y metrica seleccionada.
 
-El procedimiento de reconstrucción consiste en clonar el repositorio de GitHub en el commit registrado, instalar el paquete en un entorno virtual, regenerar los datos con `python -m src.data --config configs/base.yaml` y lanzar el entrenamiento con `python -m src.train --config configs/<model>.yaml --set seed=<seed>`. El split del dataset está fijado y comprometido en el repositorio, de modo que, según el autor, se reproducen la accuracy y el macro-F1 reportados; los tiempos de pared dependen del hardware anotado. No consta información sobre volumen de datos de entrenamiento más allá de Fashion-MNIST, composición del dataset, ni uso de RLHF, DPO u otras técnicas de alineación.
+El dataset es Fashion-MNIST con un split fijo y versionado en el repositorio, de modo que la ejecucion reproduce la accuracy y el macro-F1 reportados en cualquier maquina. Las instrucciones de reconstruccion pasan por clonar el repo de GitHub en el commit registrado, instalar el paquete en un entorno virtual e invocar `python -m src.data` y `python -m src.train` con la configuracion y semilla correspondientes. No se mencionan tecnicas como RLHF, DPO, decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Clasificación de imágenes, según el pipeline `image-classification` declarado en el repositorio.
-- Entrenamiento reproducible sobre Fashion-MNIST con semilla, configuración y split fijados.
-- Trazabilidad de experimentos: sumas SHA-256 por archivo y registro del entorno de ejecución.
-- Selección automática del checkpoint mediante la regla definida en `config.yaml`.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No genera texto ni código.
-- No tiene capacidades multilingües.
-- No se documentan capacidades de visión general fuera de la tarea de clasificación entrenada.
+- Clasificacion de imagenes de 10 clases sobre Fashion-MNIST (prenda de vestir, calzado, accesorios).
+- Entrenamiento reproducible con semilla fija y split de datos versionado.
+- Trazabilidad completa por ejecucion: configuracion, entorno, historial por epoca, resumen y checksums SHA-256.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision general fuera de Fashion-MNIST, tool calling, agentes ni capacidades multilingues.
+- No dispone de modo thinking, audio ni ninguna capacidad multimodal mas alla de la clasificacion de imagenes de 28x28 en escala de grises.
 
 ## Casos de uso
 
-- Docencia y evaluación de prácticas: permite comparar la implementación de un alumno con una ejecución de referencia reproducible, usando el mismo split y la misma métrica.
-- Auditoría de resultados académicos: los `checksums.json` y el `environment.json` permiten verificar que un resultado reportado corresponde a un artefacto y a un entorno concretos.
-- Comparación controlada de configuraciones: al mantener fijo el split, se pueden contrastar arquitecturas o hiperparámetros sobre Fashion-MNIST sin que varíe la partición de datos.
-- Reproducción de experimentos en otra máquina: el procedimiento documentado permite regenerar datos y reentrenar con la semilla registrada para comprobar la estabilidad de la métrica.
-- Formación en MLOps: el repositorio ilustra el versionado de artefactos, la captura del entorno y la verificación de integridad de pesos y configuraciones.
-- Base para prácticas de despliegue: un clasificador de imágenes pequeño puede exportarse a un servicio de inferencia o integrarse en una práctica de empaquetado, siempre que se confirmen previamente los parámetros y el formato del checkpoint.
-- Revisión por pares de trabajos: sirve como referencia de estructura de entrega para asignaturas que exigen reproducibilidad de resultados.
+- Docencia y evaluacion academica: el repositorio sirve como referencia para que estudiantes reproduzcan resultados de clasificacion de imagenes y comparen configuraciones de entrenamiento con semillas fijas.
+- Verificacion de reproducibilidad: un investigador puede clonar el repo de GitHub en el commit indicado en `environment.json` y relanzar el entrenamiento para comprobar que la accuracy y el macro-F1 coinciden con los reportados.
+- Auditoria de experimentos: los ficheros `checksums.json` y `history.json` permiten auditar que pesos corresponden a que configuracion y que curva de aprendizaje, util en revisiones de trabajos practicos.
+- Linea base para comparativas de modelos ligeros: al ser un problema de 10 clases con imagenes de 28x28, los checkpoints sirven como referencia rapida frente a arquitecturas mas modernas en tareas de clasificacion de ropa.
+- Prototipado de pipelines de vision en entornos con recursos limitados: los modelos de clasificacion sobre Fashion-MNIST son ligeros y adecuados para pruebas de integracion de un pipeline de inferencia antes de escalar a datasets mayores.
+- Ensenanza de buenas practicas de MLOps: la estructura de carpetas por ejecucion con config, entorno, historial y checksums es un ejemplo practico de organizacion de experimentos para asignaturas de deep learning.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El `summary.json` de cada ejecución contendría la accuracy y el macro-F1 seleccionados, pero los valores no se incluyen en los datos proporcionados.
-
-| Métrica | Valor | Fuente |
-|---|---|---|
-| Accuracy | No disponible | Se registraría en `summary.json`, no incluido en la información |
-| Macro-F1 | No disponible | Se registraría en `summary.json`, no incluido en la información |
-| Tiempo de entrenamiento | No disponible | Se registraría en `summary.json`, no incluido en la información |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que la ejecucion reproduce la accuracy y el macro-F1 reportados, pero no incluye las cifras concretas ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; sin conocer el número de parámetros ni la resolución de entrada no se puede calcular.
-- GPU recomendadas: no disponibles; el autor registra el hardware utilizado en `environment.json`, pero su contenido no se incluye en la información proporcionada.
--GPU de consumo: no confirmado. Por el tamaño del repositorio (0,0 GB) y la naturaleza de Fashion-MNIST es plausible que quepa en una GPU de consumo, pero es una inferencia no verificada con los datos disponibles.
-- Opciones de despliegue: PyTorch nativo, cargando `checkpoint.pt` con la configuración correspondiente. vLLM, llama.cpp, Ollama y TGI no son aplicables porque no es un modelo de lenguaje. La exportación a TorchScript u ONNX no está documentada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de una red de clasificacion sobre imagenes de 28x28, es previsible que quepa en cualquier GPU consumer, pero no se publican cifras.
+- GPU recomendadas: no disponible; `environment.json` por ejecucion registra el hardware usado, pero no se detalla en la model card.
+- Cabe en GPU consumer: previsiblemente si, dado el tipo de tarea, aunque no se confirma con datos.
+- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, llama.cpp, Ollama, TGI). El flujo documentado es la ejecucion directa con PyTorch mediante `python -m src.train` y los scripts del repositorio de GitHub.
+- Latencia y throughput estimados: no disponible. La model card advierte de que los tiempos de reloj dependen del hardware registrado en `environment.json`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Este repositorio no es un modelo publicado con métricas, sino un conjunto de checkpoints de trabajos de curso, por lo que la comparación con alternativas de la misma categoría no puede hacerse con cifras.
-
-| Alternativa | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DL261-Assignment (este repositorio) | No disponible | No aplica | No disponible | MIT | 0 descargas, 0 likes |
-| Otros repositorios de prácticas con etiqueta `fashion-mnist` en Hugging Face | No disponible | No aplica | No disponible | No disponible | No disponible |
-| Modelos de referencia de torchvision para Fashion-MNIST | No disponible en la información | No aplica | No disponible en la información | No disponible en la información | No disponible |
+| longlephamtien/DL261-Assignment | no disponible | no disponible (no es LLM) | no disponible | MIT | Hugging Face + GitHub |
+| Modelos de referencia para Fashion-MNIST (p. ej. CNN sencillas de tutoriales) | no disponible | no disponible | no disponible | variable | publica |
+| Otros checkpoints academicos en Hugging Face | no disponible | no disponible | no disponible | variable | publica |
+
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para producción: es un conjunto de checkpoints de trabajos académicos sin documentación técnica de arquitectura ni de preprocesado.
-- Ausencia de métricas publicadas: no se pueden evaluar accuracy, macro-F1 ni tiempos de entrenamiento sin acceder a los `summary.json`.
-- Sin validación externa: 0 descargas y 0 likes implican que no hay evidencia de uso o revisión por parte de la comunidad.
-- Metadatos incompletos: idiomas, arquitectura, parámetros y requisitos de hardware figuran como no disponibles.
-- Posible ausencia real de pesos: un tamaño de repositorio de 0,0 GB obliga a verificar que `checkpoint.pt` esté presente y no sea un puntero de Git LFS antes de intentar cargarlo.
-- Riesgo de sobreajuste al split fijado: al optimizar y comparar sobre una única partición comprometida, los resultados pueden no generalizar a otras particiones de Fashion-MNIST.
-- Sesgos del dominio: Fashion-MNIST contiene imágenes de prendas de vestir en escala de grises; el modelo hereda los desequilibrios y sesgos de esa muestra y no es trasladable a otros dominios visuales.
-- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución, pero sin garantía alguna y sin que el autor documente riesgos o limitaciones de los pesos.
-- No apto para tareas de lenguaje: no admite prompts, tool calling ni generación; cualquier uso en ese sentido sería un error de categoría.
+- No es un modelo de proposito general: solo clasifica imagenes de Fashion-MNIST y no debe emplearse fuera de ese dominio.
+- La model card no publica arquitectura, numero de parametros ni metricas finales; cualquier evaluacion requiere inspeccionar `summary.json` y `history.json` de cada ejecucion.
+- Los pesos son especificos de cada asignatura y ejecucion; mezclar checkpoints de distintos runs sin revisar `config.yaml` invalida la reproducibilidad.
+- El repo pesa 2,6 GB por la acumulacion de checkpoints y artefactos; la descarga completa puede ser costosa.
+- La licencia MIT permite uso comercial, pero el contenido es material academico sin garantias de calidad ni soporte.
+- Riesgo de sobreajuste al split fijo del dataset si se reutiliza para evaluacion externa; no se documentan sesgos especificos.
+- No hay informacion sobre cuantizacion ni formatos alternativos a PyTorch, lo que limita el despliegue en entornos que no usen PyTorch.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/longlephamtien/DL261-Assignment
-- Repositorio de código en GitHub: https://github.com/longlephamtien/DL261-Assignment
-- Resultados de la búsqueda web: no se ha encontrado ningún enlace relevante; los resultados devueltos corresponden a portales franceses de descarga de software (logicieleducatif.fr, fr.wikipedia.org, clubic.com, 01net.com, david-informaticien.com) y no guardan relación con este modelo.
+- Hugging Face: https://huggingface.co/longlephamtien/DL261-Assignment
+- Repositorio GitHub: https://github.com/longlephamtien/DL261-Assignment

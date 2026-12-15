@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Clips es un modelo de selección y ranking de fragmentos de texto desarrollado por Desert Ant Labs, orientado a la extracción automática de momentos destacados en transcripciones de audio y vídeo (pódcasts, entrevistas, reuniones). A diferencia de los modelos generativos, Clips no produce texto nuevo: recibe una transcripción segmentada en frases y devuelve un conjunto de clips no solapados, ordenados de mejor a peor según su relevancia, listos para cortarse como vídeos cortos.
+Clips es un modelo de selección y ranking de fragmentos de texto desarrollado por Desert Ant Labs, orientado a la creación automática de clips cortos y highlights a partir de transcripciones de audio o vídeo (pódcasts, entrevistas, reuniones). Recibe un guion con una frase por elemento y devuelve los momentos más destacados, ordenados de mejor a peor y sin solapamientos, listos para cortar en vídeos cortos. El modelo se ejecuta íntegramente en el dispositivo, sin subir datos a la nube.
 
-El modelo se distribuye en dos formatos compilados para inferencia en dispositivo: un paquete multifunción Core ML de 284 MB con cuantización int8 por canal para plataformas Apple (iOS, macOS, tvOS, visionOS), y dos grafos LiteRT/TFLite de 283 MB cada uno (selector y scorer) para Linux, Windows y Android. La arquitectura interna es un transformer de dos etapas con grafos de 128 y 256 tokens de ancho respectivamente, operando a un batch fijo de 16 frases.
+Técnicamente es un sistema de dos funciones (selector y scorer) que comparten pesos en un único archivo Ant Kernels de 297 MB en int8. El selector lee frases en lotes de 16 con un grafo de 128 tokens de ancho, y el scorer evalúa cada clip candidato con un grafo de 256 tokens. La longitud de transcripción no está limitada: el modelo procesa frases por lotes, por lo que el coste crece linealmente con la duración del vídeo. El repositorio ocupa 1,2 GB e incluye el tokenizador Unigram.
 
-Su relevancia actual reside en el despliegue completamente local: no se sube nada a la nube, el coste de procesar un catálogo entero de vídeos equivale al de procesar uno solo, y el rendimiento medido en iPhone 17 Pro es de 9,19 segundos para una transcripción de 404 frases (25 minutos de vídeo, 12 clips). La licencia es source-available propia (desert-ant-labs-source-available), no open source pura.
+Su relevancia radica en que traslada una tarea habitualmente resuelta con LLM en servidor (detección de highlights) a un modelo pequeño y cuantizado que corre en iPhone, macOS, Linux y Windows, con licencia source-available y soporte multilingüe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de dos etapas (selector + scorer) con cuantizacion int8 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | sin limite de transcripcion; grafos de 128 tokens (selector) y 256 tokens (scorer), batch fijo de 16 frases; frases de mas de 64 tokens truncadas en el selector |
-| Tipos de cuantizacion | int8 per-channel (Core ML), int8 weight-only (LiteRT) |
-| Idiomas soportados | multilingue |
+| Arquitectura | No disponible (sistema de dos funciones: selector de frases y scorer de clips candidatos; grafos de 128 y 256 tokens respectivamente) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | Sin límite de transcripción; selector en lotes de 16 frases, frases truncadas a 64 tokens; ventana de 128 tokens (selector) y 256 tokens (scorer) |
+| Tipos de cuantizacion | int8 (weight-only) |
+| Idiomas soportados | Multilingüe (corpus de evaluación mayoritariamente en alfabeto latino) |
 | Licencia | desert-ant-labs-source-available (source-available, no open source) |
-| Formato de pesos | Core ML compilado (.mlmodelc), LiteRT/TFLite (.tflite), tokenizer Unigram binario (.bin), metadatos JSON |
+| Formato de pesos | Ant Kernels (`.antk`, int8); en Apple se compila a Core ML; tokenizador Unigram en binario compacto (`clip_tokenizer.bin`, 4 MB) |
 
 ## Arquitectura y entrenamiento
 
-Clips implementa un pipeline de dos grafos. El primero, el selector, lee las frases en lotes de 16 con un grafo de 128 tokens de ancho y produce una puntuacion de saliencia por frase; el modelo construye clips candidatos alrededor de las `4 × limit` frases mas salientes. El segundo, el scorer, evalua cada clip candidato de forma independiente con un grafo de 256 tokens de ancho y devuelve una puntuacion de 1 a 5. La seleccion final resuelve el conjunto de clips no solapados con la mayor puntuacion total, lo que implica que el resultado con `limit: 10` no es necesariamente el de `limit: 14` recortado.
+Clips no es un transformer generativo al uso, sino un pipeline de ranking de texto con dos funciones que comparten pesos. La función `select` recibe `ids`, `mask` y `disc` y devuelve `saliency`, `start_p` y `end_p`; la función `score` recibe `ids` y `mask` y devuelve una puntuación `score` entre 1 y 5. El selector construye clips candidatos alrededor de las `4 × limit` frases más salientes, y el scorer evalúa cada candidato de forma independiente. El resultado final es el conjunto de clips no solapados con mayor puntuación total, no necesariamente los primeros N de un ranking más largo.
 
-En plataformas Apple ambos grafos se empaquetan en un unico paquete Core ML multifuncion (`select` y `score`) que comparte los pesos una sola vez; en LiteRT no existe empaquetado equivalente y se distribuyen dos ficheros separados. La tokenizacion es Unigram, con un fichero binario compacto de 4 MB. Los pesos se descargan desde Hugging Face en el primer uso y se cachean. No se han publicado en la informacion disponible datos sobre el volumen de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo se distribuye como un único archivo Ant Kernels de 297 MB en int8 que contiene ambas funciones con pesos compartidos para Apple, Linux y Windows x86_64. En plataformas Apple, el SDK Swift genera un paquete Core ML con dos funciones que comparten pesos. Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Seleccion y ranking de fragmentos destacados en transcripciones de audio y video (podcasts, entrevistas, reuniones).
-- Garantia de no solapamiento entre clips devueltos.
-- Ranking por puntuacion con percentil por video, para umbralizar de forma robusta.
-- Procesamiento de transcripciones sin limite de longitud: lectura por lotes de 16 frases y scoring independiente por candidato.
-- Funcionamiento completamente en dispositivo, sin subida de datos a la nube.
-- Soporte multilingue declarado.
-- Integracion con el modelo Title del mismo autor para generar titulos por clip.
-- API en Swift para plataformas Apple y binding de entradas para LiteRT en Linux y Windows.
+- Selección de clips y highlights a partir de transcripciones de pódcasts, entrevistas y reuniones.
+- Ranking de momentos por relevancia (puntuación 1-5) y percentil por vídeo.
+- Garantía de no solapamiento entre clips devueltos.
+- Control del número de clips mediante el parámetro `limit` (por defecto 10; `nil` lo ajusta automáticamente según la duración).
+- Funcionamiento completamente en el dispositivo, sin envío de datos a la nube.
+- Soporte multilingüe (evaluación sesgada a alfabeto latino).
+- Integración con el modelo Title de Desert Ant Labs para generar títulos por clip.
+- Ejecución multiplataforma: iOS, macOS, tvOS, visionOS, Linux y Windows.
+- No es un modelo generativo: no produce texto, solo selecciona y puntúa fragmentos existentes.
 
 ## Casos de uso
 
-- Extraccion de highlights de podcasts: se pasa la transcripcion completa (se han probado hasta 835 frases) y el modelo devuelve los momentos mas relevantes sin solapamiento, listos para publicar como clips cortos en redes.
-- Clipping de entrevistas y reuniones: a partir de la transcripcion de una reunion, se generan automaticamente los fragmentos con mayor interes para actas o resumenes en video.
-- Procesamiento de catalogos historicos: al ejecutarse en local, el coste de procesar un catalogo entero de episodios equivale al de procesar uno solo, sin coste marginal por minuto de audio.
-- Aplicaciones iOS y macOS de edicion: integracion via Swift Package con el SDK de Desert Ant, con inferencia en Neural Engine y tiempos de 2,23 s para 57 frases en iPhone 17 Pro.
-- Automatizacion en servidores Linux o Windows: los dos grafos LiteRT permiten ejecutar el pipeline en pipelines de backend sin GPU dedicada, con binding de entradas resuelto por el SDK.
-- Generacion de tarjetas de contenido: combinado con el modelo Title, produce clips con titulo para publicacion directa.
-- Filtrado por umbral de percentil: con corte en 0,8 se obtienen unas 5 clips por video cubriendo el 17 % del metraje (highlights); con corte en 0,3, unas 32 clips cubriendo el 74 % (resumen extenso).
+- **Generación automática de highlights para pódcasts**: el modelo procesa la transcripción completa (sin límite de longitud; probado con 835 frases) y devuelve los momentos más destacados ordenados, que se cortan en vídeos cortos. Con un corte de percentil 0,8 se obtienen unos 5 clips por vídeo que cubren el 17 % del contenido.
+- **Edición automática de reuniones**: con un corte de percentil 0,3 se generan unos 32 clips que cubren el 74 % del vídeo, útil para resúmenes extensos o auto-edición en herramientas internas.
+- **Procesamiento de catálogos de contenido sin coste marginal**: al ejecutarse en local, recortar un catálogo histórico completo cuesta lo mismo que un solo vídeo, sin facturación por minuto de API.
+- **Aplicaciones móviles de creación de clips en iOS**: el SDK Swift compila el modelo a Core ML y lo ejecuta con `.cpuAndNeuralEngine`; un vídeo de 25 minutos (404 frases) se procesa en 9,19 s en iPhone 17 Pro.
+- **Pipelines de edición en escritorio (Linux/Windows)**: el archivo `.antk` funciona directamente en Linux y Windows x86_64, integrable en herramientas de postproducción locales.
+- **Flujos con privacidad estricta**: entrevistas médicas, legales o internas donde no se permite subir transcripciones a servidores externos, ya que nada sale del dispositivo.
+- **Preprocesado para generación de títulos**: combinado con el modelo Title, se obtienen tarjetas con título y metadatos (`start`, `end`, `score`, `sentenceIDs`, `estimatedDurationSec`, `percentile`) por clip.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor en iPhone, batch 16, Core ML fijado a `.cpuAndNeuralEngine`:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, etc.) en la información disponible. Sí hay mediciones de latencia en dispositivo:
 
-| Transcripcion | iPhone 17 Pro | iPhone 15 Pro |
+| Transcripción | iPhone 17 Pro | iPhone 15 Pro |
 |---|---:|---:|
-| 404 frases, 25 min de video, 12 clips | 9,19 s | 10,22 s |
+| 404 frases, 25 minutos de vídeo, 12 clips | 9,19 s | 10,22 s |
 | 57 frases | 2,23 s | no disponible |
 | Por candidato, solo encoder | 2,78 ms | 3,13 ms |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que Clips no es un modelo generativo sino un ranker especializado.
+Medido en iPhone con lote de 16 y Core ML fijado a `.cpuAndNeuralEngine`. Las pasadas del scorer consumen entre el 60 % y el 85 % del tiempo de ejecución.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el modelo pesa 284 MB (Core ML) o 566 MB en total (dos ficheros LiteRT de 283 MB).
-- Plataformas soportadas: iOS, macOS, tvOS, visionOS (Core ML), Linux, Windows y Android (LiteRT).
-- Cabe en cualquier dispositivo consumer moderno: el rendimiento medido en iPhone 15 Pro y iPhone 17 Pro confirma viabilidad en movil.
-- Despliegue: Core ML en Apple con `MLModelConfiguration.functionName` para seleccionar `select` o `score`; LiteRT en el resto de plataformas.
-- Latencia: 2,78 ms por candidato (solo encoder) en iPhone 17 Pro; las pasadas del scorer consumen entre el 60 % y el 85 % del tiempo de ejecucion total.
-- Throughput: no disponible de forma agregada; depende del numero de frases y del parametro `limit`, que controla cuantos candidatos se evaluan.
+- **VRAM/RAM estimada**: el build int8 weight-only alcanza un pico de 2136 MB residentes, medido sobre 6395 spans candidatos reales. Cabe en un móvil de gama alta, no en uno de gama media.
+- **GPU recomendadas**: no hay requisitos de GPU dedicada; en Apple se ejecuta con Core ML sobre CPU y Neural Engine. En Linux y Windows x86_64 se usa el runtime de Ant Kernels.
+- **Consumer GPU**: no aplica como requisito; el modelo está diseñado para ejecución en dispositivo (iPhone 15 Pro y 17 Pro medidos).
+- **Opciones de despliegue**: SDK Swift de Desert Ant Labs (Core ML en Apple), runtime Ant Kernels en Linux y Windows x86_64. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: 2,78-3,13 ms por candidato (encoder); 9,19 s para 12 clips sobre 25 minutos de vídeo en iPhone 17 Pro.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de seleccion de clips on-device con las mismas caracteristicas de empaquetado (Core ML multifuncion y LiteRT) y licencia source-available.
+No disponible. La información proporcionada no incluye modelos comparables de selección de clips en dispositivo.
 
 ## Limitaciones y advertencias
 
-- La licencia desert-ant-labs-source-available no es open source; es necesario revisar los terminos en el enlace de licencia antes de un uso comercial.
-- `Clip.score` va de 1 a 5 y no esta calibrado entre videos: umbralizar por valor absoluto es fragil (un corte en 0,65 no devuelve nada en el 21 % de los videos y en 0,75 en la mitad). Debe umbralizarse por `percentile`.
-- Los percentiles del percentil 95 por video varian entre 0,33 y 0,95, lo que exige ajuste por video.
-- Con transcripciones de menos de tres frases el modelo devuelve una lista vacia.
-- Las frases de mas de 64 tokens se truncan antes de llegar al selector, lo que puede perder informacion en segmentaciones largas.
-- El resultado depende del parametro `limit`: el conjunto optimo de 10 clips no es el de 14 clips con cuatro eliminados.
-- En LiteRT, si se alimentan las entradas `ids` y `mask` en orden incorrecto, el grafo devuelve numeros finitos y plausibles pero el pipeline construye un pool erroneo de forma silenciosa; es imprescindible usar `clips_meta.json` o el binding del SDK.
-- En Core ML, si no se fija `functionName`, el paquete carga la funcion por defecto sin error y ambas mitades del pipeline ejecutan el selector.
-- No se han publicado datos sobre sesgos, composicion del dataset de entrenamiento ni evaluacion de alucinacion (el modelo no genera texto, por lo que el riesgo de alucinacion se limita a la seleccion de fragmentos irrelevantes).
-- El modelo no genera titulos por si mismo; requiere el modelo Title del mismo autor.
+- **Bordes de los clips**: los cortes pueden abrir con un pronombre cuyo referente estaba en la frase anterior, fusionar dos temas, cortar antes del remate o incluir una lectura de patrocinador.
+- **Vídeos cortos**: una transcripción de dos minutos devuelve menos clips de los que cortaría un editor en servidor; con menos de tres frases devuelve una lista vacía.
+- **El límite es un tope, no una cuota**: pedir 10 clips no garantiza recibir 10.
+- **Sensibilidad a pequeños cambios de puntuación**: los spans candidatos alrededor de un mismo momento puntúan muy cerca, por lo que otro runtime, unidad de cómputo o cuantización devuelve un conjunto distinto pero comparable.
+- **Escrituras no latinas poco probadas**: el corpus de evaluación es mayoritariamente en alfabeto latino.
+- **La duración es un prior suave**: un clip puede salir más corto o más largo de lo típico en un Short.
+- **Android necesita margen**: el pico de 2136 MB residentes no cabe en móviles de gama media.
+- **Umbrales**: `Clip.score` (1-5) no está calibrado entre vídeos; hay que umbralizar por `percentile`. Un corte absoluto en 0,65 no devuelve nada en el 21 % de los vídeos y en 0,75 en la mitad; los percentiles 95 por vídeo van de 0,33 a 0,95.
+- **Licencia**: source-available con restricciones; revisar los términos en https://license.desertant.com/ antes de uso comercial.
+- **Riesgo de alucinación**: no aplica en el sentido generativo, pero la selección puede incluir contenido irrelevante o patrocinado por errores de puntuación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/desert-ant-labs/clips
-- Pesos v0.1.0: https://huggingface.co/desert-ant-labs/clips/tree/v0.1.0
+- Pesos v0.2.1: https://huggingface.co/desert-ant-labs/clips/tree/v0.2.1
 - Licencia: https://license.desertant.com/
-- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
-- Documentacion fuente del modelo: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/clips.md
-- Documentacion del modelo Title: https://desertant.com/docs/title/
-- Descargas y cache de modelos: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching
+- Repositorio SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
+- Descargas y caché: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching
+- Modelo Title: https://desertant.com/docs/title/

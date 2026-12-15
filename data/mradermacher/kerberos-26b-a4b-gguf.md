@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Kerberos-26B-A4B-GGUF es la versión cuantizada en formato GGUF del modelo Kerberos-26B-A4B, publicado por el usuario mradermacher, conocido en Hugging Face por distribuir cuantizaciones estáticas de modelos de terceros. El modelo base, alojado en el repositorio Naphula/Kerberos-26B-A4B, cuenta con 25.971.339.550 parámetros totales según los tensores en safetensors, lo que confirma que se trata de un modelo de aproximadamente 26.000 millones de parámetros.
+Kerberos-26B-A4B-GGUF es la distribucion en formato GGUF del modelo Kerberos-26B-A4B, un modelo de lenguaje de arquitectura MoE (mixture of experts) de aproximadamente 26.000 millones de parametros totales con unos 4.000 millones activos por token, segun indica el sufijo "A4B" del nombre. El modelo original lo desarrolla Naphula, y esta version cuantizada la publica mradermacher, conocido por distribuir cuantizaciones GGUF de modelos open source para su uso con llama.cpp y herramientas compatibles.
 
-La nomenclatura "A4B" sugiere una arquitectura de mezcla de expertos (MoE) con alrededor de 4.000 millones de parámetros activos por token, un patrón habitual en modelos como Qwen3-30B-A3B. No obstante, la model card proporcionada no confirma explícitamente la arquitectura ni los detalles de entrenamiento, por lo que estos datos deben considerarse no verificados. El repositorio incluye únicamente cuantizaciones estáticas generadas con llama.cpp a partir del modelo original.
+El modelo esta orientado a generacion creativa: escritura de ficcion, roleplay, generacion de tramas y sub-tramas, narrativa de terror, romance, ciencia ficcion y suspense, con enfasis en prosa vivida y contenido sin censura (etiquetas "uncensored", "swearing", "dark writing"). Los tags del repositorio mencionan "gemma" y "gemma4" junto con "merge" y "mergekit", lo que sugiere que el modelo base se construyo mediante fusion de modelos de la familia Gemma con tecnicas de mergekit, aunque la model card no detalla la receta exacta.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~26B en hardware de consumo mediante cuantizaciones de 2 a 8 bits, con el ahorro computacional que implica una arquitectura MoE si se confirma. La información pública disponible es muy limitada: no hay licencia declarada, ni idiomas, ni benchmarks, ni model card detallada del autor original.
+Su relevancia practica radica en que ofrece una ventana de cuantizaciones muy amplia (desde Q2_K de 10,9 GB hasta Q8_0 de 27,7 GB), lo que permite ejecutarlo en hardware de consumo con cuantizaciones agresivas o en GPUs de gama alta con cuantizaciones de mayor calidad. La licencia Apache 2.0 facilita su uso comercial, aunque la ausencia de documentacion tecnica detallada en la model card limita la evaluacion rigurosa de sus capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida por la nomenclatura "A4B"; no confirmada en la model card) |
+| Arquitectura | MoE (mixture of experts), segun tags "moe" y "moe_della"; familia Gemma segun tags "gemma" y "gemma4"; detalles de capas y atencion no disponibles |
 | Parametros totales | 25.971.339.550 (~26B) |
-| Parametros activos | ~4B (inferido del sufijo "A4B"; no confirmado) |
+| Parametros activos | ~4B (inferido del sufijo "A4B"; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas); versiones ponderadas/imatrix en repositorio separado |
+| Idiomas soportados | Ingles (tag "language: en") |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers previsiblemente en safetensors, no confirmado |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio no incluye información sobre la arquitectura interna del modelo base Kerberos-26B-A4B. El sufijo "A4B" en la nomenclatura es el mismo patrón que utilizan modelos MoE como Qwen3-30B-A3B, donde "A4B" indica aproximadamente 4.000 millones de parámetros activos sobre un total de ~26B. Si se confirma, se trataría de un transformer con capas de mezcla de expertos dispersas, lo que reduciría el coste de inferencia por token en comparación con un modelo denso del mismo tamaño.
+La informacion disponible indica que Kerberos-26B-A4B es un modelo MoE con aproximadamente 26.000 millones de parametros totales y unos 4.000 millones activos por token. Los tags del repositorio incluyen "gemma", "gemma4", "merge", "mergekit", "mergekit-exp", "della" y "moe_della", lo que apunta a un modelo obtenido mediante fusion (merge) de modelos de la familia Gemma con tecnicas experimentales de mergekit, posiblemente combinando expertos o arquitecturas densas para producir un MoE. No se dispone de detalles sobre el numero de capas, dimensiones ocultas, numero de expertos, mecanismo de atencion ni ventana de contexto.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco hay datos sobre innovaciones técnicas específicas (atención lineal, decodificación especulativa, etc.). Las cuantizaciones publicadas por mradermacher son estáticas (quantize_version 2) y se generaron a partir del modelo en formato HF, con el tensor de salida cuantizado y sin incluir el proyector multimodal (skip_mmproj: 1), lo que sugiere que el modelo base podría no tener capacidades de visión o que estas no se conservaron en la cuantización.
+Tampoco hay informacion sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO o fine-tuning supervisado. Los tags "uncensored" y "swearing" sugieren que el modelo ha sido ajustado o fusionado para reducir los rechazos y filtros de contenido, orientandolo a escritura creativa sin restricciones, pero no se documenta la metodologia. La model card de esta distribucion GGUF es exclusivamente tecnica sobre las cuantizaciones y no aporta informacion de arquitectura ni entrenamiento del modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" del repositorio indica que el modelo está orientado a diálogo multi-turno.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" sugiere que puede desplegarse mediante la infraestructura de inference endpoints de Hugging Face.
-- Razonamiento y código: no confirmado en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible; el flag skip_mmproj sugiere ausencia de proyector multimodal en la cuantización.
+- Generacion de texto creativo en ingles: ficcion, narrativa, prosa vivida ("vivid prosing", "vivid writing").
+- Escritura de generos especificos: terror ("horror", "dark writing"), romance, ciencia ficcion, suspense.
+- Roleplay y conversacion multi-turno ("roleplaying", "rp", "conversational").
+- Generacion de tramas y sub-tramas ("plot generation", "sub-plot generation").
+- Continuacion de escenas ("scene continue").
+- Contenido sin censura: el modelo esta etiquetado como "uncensored" y tolera lenguaje soez ("swearing").
+- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio, modo thinking ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: gracias a las cuantizaciones Q4_K_M y Q5_K_M, un modelo de ~26B puede ejecutarse en GPUs con 16-24 GB de VRAM, lo que permite prototipar asistentes conversacionales sin depender de la nube.
-- Experimentación con arquitecturas MoE: si se confirma la estructura A4B, el modelo sirve para estudiar el comportamiento de mezclas de expertos con ~4B activos en tareas de razonamiento, comparando su latencia frente a modelos densos equivalentes.
-- Chat multi-turno autoalojado: la etiqueta "conversational" y el formato GGUF permiten integrarlo en interfaces como llama.cpp u Ollama para asistentes personales con datos que no deben salir de la infraestructura propia.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 12 variantes (de Q2_K a f16), lo que facilita medir la degradación de calidad frente al coste de memoria en un mismo modelo.
-- Fine-tuning posterior sobre GGUF: aunque el formato GGUF no es ideal para entrenamiento, sirve como referencia para validar la calidad del modelo base antes de invertir en un ajuste fino con LoRA sobre safetensors.
-- Investigación sobre modelos derivados de la comunidad: al ser una cuantización de un modelo de un autor independiente (Naphula), es útil para estudiar la reproducibilidad y trazabilidad de modelos publicados fuera de los grandes laboratorios.
+- Escritura de ficcion asistida: el modelo puede generar capitulos, escenas y dialogos en generos como terror, romance o ciencia ficcion, aprovechando su orientacion a prosa vivida y su tolerancia a contenido adulto o sin censura. Es adecuado para autores que necesitan borradores rapidos o continuaciones de escena.
+- Roleplay conversacional: con etiquetas como "rp" y "conversational", el modelo puede mantener personajes en conversaciones multi-turno, util en plataformas de roleplay o prototipos de companeros virtuales, siempre que el contexto disponible lo permita (longitud no documentada).
+- Generacion de tramas y sub-tramas para guiones o novelas: los tags "plot generation" y "sub-plot generation" indican que el modelo esta afinado para proponer arcos narrativos, giros y subtramas, util en fases de ideacion creativa.
+- Continuacion de escenas en pipelines de escritura: "scene continue" sugiere que el modelo puede retomar un texto existente y continuarlo de forma coherente, integrable en editores o herramientas de escritura.
+- Prototipado de narrativa interactiva y videojuegos: el modelo puede generar descripciones, dialogos y eventos para juegos de rol o ficcion interactiva, ejecutandose localmente con cuantizaciones Q4_K_M (17,3 GB) en GPUs de consumo de gama alta.
+- Generacion de contenido para comunidades creativas: al estar etiquetado como "uncensored", puede emplearse en plataformas donde se requiere ficcion sin filtros, con la advertencia de que el operador debe asumir la responsabilidad sobre el contenido generado.
+- Experimentacion con arquitecturas MoE en local: para investigadores que quieran estudiar el comportamiento de un MoE de ~26B con ~4B activos, las cuantizaciones GGUF permiten desplegarlo con llama.cpp sin necesidad de infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~26B parámetros):
-  - f16: ~52 GB (no cabe en GPU de consumo).
-  - Q8_0: ~28 GB (requiere A100 40GB, H100 o dos RTX 4090).
-  - Q6_K: ~21-22 GB (cabe en RTX 4090 24GB con margen ajustado).
-  - Q5_K_M: ~18-19 GB (RTX 4090, RTX 3090, A6000).
-  - Q4_K_M: ~15-16 GB (RTX 4080 16GB, RTX 4090, A4000 16GB).
-  - Q3_K_M: ~12-13 GB (RTX 4070 Ti 12GB, RTX 3060 12GB).
-  - Q2_K: ~9-10 GB (RTX 3060 12GB, RTX 4060 Ti 8GB con margen escaso).
-- GPU recomendadas: A100 40GB o H100 para f16/Q8_0; RTX 4090, RTX 3090 o A6000 para Q4-Q6; RTX 3060 12GB o RTX 4070 para Q2-Q3.
-- Si se confirma la arquitectura MoE con ~4B activos, la latencia por token sería notablemente inferior a la de un modelo denso de 26B, aunque la VRAM necesaria para cargar todos los expertos sigue siendo la del total de parámetros.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF (llama-cpp-python). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion (tamano del archivo GGUF, sin contar overhead de contexto KV cache):
+  - Q2_K: 10,9 GB
+  - Q3_K_S: 12,6 GB
+  - Q3_K_M: 13,7 GB
+  - Q3_K_L: 14,2 GB
+  - IQ4_XS: 14,6 GB
+  - Q4_K_S: 16,0 GB
+  - Q4_K_M: 17,3 GB (recomendada por el cuantizador como "fast, recommended")
+  - Q5_K_S: 18,6 GB
+  - Q5_K_M: 19,7 GB
+  - Q6_K: 23,3 GB
+  - Q8_0: 27,7 GB
+- GPU recomendadas: no hay recomendaciones oficiales en la informacion disponible. Por tamano, Q4_K_M (17,3 GB) encaja en GPUs de 24 GB como RTX 3090/4090; Q8_0 (27,7 GB) requiere GPUs de 32 GB o superiores (A100 40GB, H100, RTX 5090 si estuviera disponible). Cuantizaciones Q2_K a Q3_K_L podrian caber en GPUs de 12-16 GB con margen limitado para el contexto.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con Q4_K_M o inferiores; en GPUs de 12 GB solo con cuantizaciones Q2_K o Q3_K_S y contexto reducido.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, y cualquier runtime compatible con GGUF. El tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia tipo Hugging Face. No se menciona vLLM ni TGI para esta distribucion GGUF.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con ~4B parametros activos, se espera un throughput superior al de un modelo denso de 26B, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Kerberos-26B-A4B-GGUF | ~26B (MoE, ~4B activos, inferido) | no disponible | no disponible | GGUF | Cuantización estática de un modelo de autor independiente |
-| Qwen3-30B-A3B | ~30B (MoE, ~3B activos) | 32K-128K según variante | Apache 2.0 | safetensors, GGUF | Referencia consolidada de MoE eficiente con licencia permisiva |
-| Mixtral 8x7B | ~47B (MoE, ~13B activos) | 32K | Apache 2.0 | safetensors, GGUF | MoE más antiguo y pesado, con mayor coste de VRAM |
-| Gemma 2 27B | ~27B denso | 8K | Gemma license | safetensors, GGUF | Modelo denso comparable en tamaño, sin sparse activation |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A nivel estructural, el modelo se posiciona como un MoE de ~26B totales y ~4B activos orientado a escritura creativa sin censura, lo que lo acerca a otros MoE de la familia Gemma o a merges creativos de la comunidad, pero sin datos verificables de rendimiento no es posible establecer comparaciones rigurosas.
 
-La comparación con Qwen3-30B-A3B es la más directa por la nomenclatura y el tamaño, pero no puede confirmarse que Kerberos derive de él ni que comparta su licencia. La ausencia de benchmarks y de licencia declarada impide una comparación de rendimiento rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Kerberos-26B-A4B-GGUF | ~26B totales / ~4B activos | no disponible | Apache 2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor del modelo base (Naphula) antes de cualquier despliegue en producción.
-- Model card inexistente o mínima: no hay información sobre datos de entrenamiento, sesgos, idiomas ni alineación, lo que impide evaluar riesgos de sesgo o toxicidad.
-- Riesgo de alucinación: sin benchmarks ni evaluación de alineación, no hay garantías sobre la fiabilidad factual del modelo.
-- Idiomas no confirmados: la ausencia de la etiqueta de idioma impide asegurar un rendimiento correcto en castellano.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S): pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso serio.
-- Trazabilidad limitada: el modelo base procede de un autor independiente sin documentación pública verificable; conviene auditar el repositorio original antes de confiar en él.
-- Fecha de creación futura (2026-12-12): el repositorio muestra una fecha anómala, lo que puede indicar metadatos inconsistentes o un artefacto de la plataforma.
-- Sin soporte multimodal confirmado: el flag skip_mmproj sugiere que la cuantización no incluye proyector de visión.
+- Sesgos conocidos: no documentados en la informacion disponible. Al ser un modelo de escritura creativa sin censura, es probable que reproduzca estereotipos y contenido sensible si no se aplican filtros externos.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; en tareas de generacion creativa el riesgo es inherente y debe asumirse.
+- Limitaciones de contexto o idioma: solo se declara ingles como idioma soportado; la longitud de contexto no esta documentada, lo que dificulta planificar usos con conversaciones largas o documentos extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Naphula/Kerberos-26B-A4B y los modelos fusionados de origen (posiblemente Gemma) podrian tener terminos adicionales que no se detallan en esta model card; conviene revisar la licencia del modelo base antes de uso comercial.
+- Caveats para produccion: la model card de esta distribucion no documenta arquitectura, entrenamiento, contexto ni benchmarks; el modelo esta etiquetado como "uncensored" y con "swearing", lo que implica que no aplica filtros de seguridad y el operador debe implementar moderacion propia si el despliegue es publico. La cuantizacion Q3_K_M esta marcada como "lower quality" por el propio cuantizador.
+- El repositorio ocupa 187,7 GB en total por incluir todas las cuantizaciones; descargar solo el archivo GGUF deseado.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Kerberos-26B-A4B-GGUF
+- Repositorio Hugging Face (esta distribucion): https://huggingface.co/mradermacher/Kerberos-26B-A4B-GGUF
 - Modelo base: https://huggingface.co/Naphula/Kerberos-26B-A4B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- Repositorio de peticiones de modelos: https://huggingface.co/mradermacher/model_requests
-- GitHub del autor: https://github.com/mradermacher
-- Ejemplo de cuantización similar (Qwen3-30B-A3B-abliterated): https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Kerberos-26B-A4B-i1-GGUF
+- Pagina de resumen y descargas del cuantizador: https://hf.tst.eu/model#Kerberos-26B-A4B-GGUF
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

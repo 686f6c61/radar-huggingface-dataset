@@ -2,50 +2,50 @@
 
 ## Resumen
 
-`zen21/books-in-matrix` es un repositorio de modelos neuronales minúsculos entrenados desde cero, cada uno sobre un único libro. No es un modelo de lenguaje de propósito general ni un asistente conversacional: es un experimento de memorización y compresión extrema en el que una red neuronal sustituye al texto original. El repositorio no contiene ningún texto, solo pesos (enteros de 1 byte con una escala por fila) y, para los libros "compact", un flujo codificado aritméticamente. Los decodificadores reconstruyen cada libro byte a byte y verifican el resultado contra su SHA-256.
+`zen21/books-in-matrix` es un repositorio experimental de Hugging Face publicado por el usuario `zen21` que contiene una coleccion de redes neuronales diminutas entrenadas desde cero, cada una sobre un unico libro de dominio publico. El objetivo no es generar texto, sino almacenar y reconstruir el libro original byte a byte a partir de los pesos de la red, funcionando como un mecanismo de compresion neuronal con verificacion criptografica (SHA-256).
 
-Cada modelo es un transformer byte-level de estilo Qwen3 (RoPE, RMSNorm, QK-norm, SwiGLU) con embeddings propios, entrenado exclusivamente con su libro y reentrenado para que los pesos sobrevivan al redondeo a 8 bits. Los libros se dividen en fragmentos de 252 bytes, y cada fragmento se indexa con una clave de 4 tokens (un marcador más el índice en tres bytes), de modo que las claves no se almacenan. La innovación principal es el decodificador en JavaScript que construye `exp`, `log`, `sin`, `cos` y raíces cuadradas a partir de aritmética IEEE 754 en un orden fijo, garantizando probabilidades idénticas bit a bit en cualquier navegador o máquina.
+Tecnicamente, cada libro se trocea en bloques de 252 bytes y cada bloque se asocia a una clave de 4 tokens (un marcador y el indice del bloque codificado en tres bytes). Cada modelo es un transformer byte-level de estilo Qwen3 (RoPE, RMSNorm, QK-norm, SwiGLU) con embeddings propios, entrenado exclusivamente sobre su libro y reentrenado para que los pesos sobrevivan al redondeo a enteros de 8 bits con una escala por fila. Existen dos modos: libros "exact" (la red sola reconstruye el libro desde las claves) y libros "compact" (la red predice cada byte y un pequeno flujo aritmetico codificado, `stream.bin`, selecciona el correcto).
 
-El proyecto se publica bajo licencia CC0-1.0 y solo incluye libros de dominio público o publicados con permiso. Es relevante como demostración de los límites de la compresión neuronal y de la memorización exacta, no como herramienta de producción.
+Es relevante como demostracion de investigacion sobre memorizacion en redes neuronales, compresion extrema y reproducibilidad bit a bit entre plataformas. El repositorio no contiene texto de los libros, solo pesos y, en su caso, flujos aritmeticos, y el autor declara que solo se incluyen obras de dominio publico o publicadas con permiso. El tamano del repo aparece como 0.0 GB en los metadatos, sin datos publicados de parametros totales ni de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer byte-level de estilo Qwen3 (RoPE, RMSNorm, QK-norm, SwiGLU) |
-| Parametros totales | no disponible (variable por libro; descrito como "tiny models") |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 252 bytes por fragmento (chunks de 252 bytes) |
-| Tipos de cuantizacion | Pesos en enteros de 1 byte con una escala por fila (8 bits) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (bloques de 252 bytes con clave de 4 tokens) |
+| Tipos de cuantizacion | Pesos en enteros de 8 bits con una escala por fila |
 | Idiomas soportados | no disponible |
 | Licencia | CC0-1.0 |
-| Formato de pesos | safetensors (más flujo `stream.bin` codificado aritméticamente en libros compact) |
+| Formato de pesos | safetensors; decodificadores en Python y Node.js; demos HTML |
 
 ## Arquitectura y entrenamiento
 
-Cada modelo es un transformer byte-level pequeño con embeddings propios, atención con RoPE, normalización RMSNorm, QK-norm y capas SwiGLU, siguiendo el diseño de Qwen3. El entrenamiento se realiza desde cero sobre un único libro por modelo, sin datos adicionales. Tras el entrenamiento, los pesos se reentrenan o ajustan para que sobrevivan al redondeo a 8 bits (enteros de 1 byte con una escala por fila), lo que permite almacenar el modelo en un espacio mínimo.
+Cada modelo es un transformer byte-level pequeno con arquitectura inspirada en Qwen3: RoPE para codificacion posicional, RMSNorm, QK-norm en la atencion y activacion SwiGLU en el bloque feed-forward. Cada libro dispone de sus propios embeddings y se entrena desde cero unicamente con el contenido de ese libro. El proceso incluye un reentrenamiento especifico para que los pesos cuantizados a 8 bits (un entero por peso y una escala por fila) mantengan la fidelidad de reconstruccion.
 
-El mecanismo de reconstrucción divide el libro en fragmentos de 252 bytes. Cada fragmento *i* recibe una clave de 4 tokens: un marcador seguido del índice *i* codificado en tres bytes, de forma que las claves son números de fragmento y no necesitan almacenarse. En los libros "exact", el modelo por sí solo reproduce el libro byte a byte a partir de esas claves. En los libros "compact", el modelo predice cada byte y un pequeño flujo (`stream.bin`) codificado aritméticamente selecciona el byte correcto, lo que resulta siempre exacto y varias veces más pequeño que el texto original. El decodificador JavaScript implementa `exp`, `log`, `sin`, `cos` y raíces cuadradas mediante aritmética IEEE 754 en un orden fijo para asegurar probabilidades idénticas bit a bit en todas las plataformas. El catálogo de libros, tamaños y checksums está en `catalog.json`, y la configuración de cada libro en `books/<book>/config.json`.
+El mecanismo de recuperacion divide el libro en bloques de 252 bytes; el bloque i se identifica con una clave de 4 tokens compuesta por un marcador y el indice i en tres bytes, de modo que las claves no se almacenan. En los libros "exact" la red reconstruye el libro completo byte a byte a partir de esas claves. En los libros "compact" la red predice cada byte y un flujo aritmetico (`stream.bin`) desambigua la eleccion, logrando un tamano varias veces menor que el texto original. El decodificador JavaScript implementa exp, log, sin, cos y raiz cuadrada a partir de aritmetica IEEE 754 en orden fijo para garantizar probabilidades identicas bit a bit en cualquier maquina o navegador. No se especifica el numero de tokens de entrenamiento ni la composicion del dataset (cada modelo se entrena solo con su libro).
 
 ## Capacidades
 
-- Reconstrucción exacta byte a byte de un libro concreto a partir de claves de fragmento, verificada contra SHA-256.
-- Memorización exacta en modelos "exact": el modelo solo escribe el libro de vuelta.
-- Compresión con modelo predictivo más flujo aritmético en modelos "compact", con tamaño varias veces menor que el texto.
-- Predicción byte a byte (modelo byte-level, sin tokenizador de subpalabras).
-- Decodificación determinista y portable: mismos resultados en Node.js, Python y navegador.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües de propósito general.
-- No es un modelo generativo abierto: solo reproduce el libro sobre el que fue entrenado.
+- Memorizacion exacta de libros: reconstruccion byte a byte del texto original a partir de las claves de bloque, verificada contra el SHA-256 del libro.
+- Compresion neuronal: modo "compact" con flujo aritmetico que reduce el tamano respecto al texto original.
+- Decodificacion por bloques: extraccion de un unico bloque (`--chunk`) a partir de su clave en libros exactos.
+- Verificacion de integridad: comprobacion automatica de SHA-256 en cada reconstruccion.
+- Reproducibilidad multiplataforma: decodificadores en Python (3.10+) y Node.js (18+), con probabilidades identicas bit a bit.
+- Ejecucion en navegador: demos HTML por libro (`books/<book>/demo.html`).
+- No dispone de generacion de texto libre, razonamiento, codigo, matematicas, vision, tool calling ni capacidades multilingues; el modelo esta especializado en una unica tarea de recuperacion.
 
 ## Casos de uso
 
-- Archivo y preservación digital: almacenar libros de dominio público como pesos neuronales y reconstruirlos exactamente, verificando la integridad con SHA-256 en cada decodificación.
-- Compresión de corpus textuales: usar los modelos "compact" para reducir el tamaño de libros respecto al texto original, con reconstrucción exacta garantizada.
-- Investigación en memorización: estudiar cómo una red pequeña memoriza secuencias byte a byte y qué capacidad requiere para ello.
-- Reproducibilidad y portabilidad: desplegar el decodificador en navegador o Node.js sin dependencias para verificar que las probabilidades son idénticas en distintas plataformas.
-- Docencia sobre cuantización: ilustrar el reentrenamiento de pesos para sobrevivir al redondeo a 8 bits y el uso de escalas por fila.
-- Pruebas de decodificación aritmética: validar implementaciones de codificación aritmética y de funciones matemáticas deterministas en JavaScript.
-- Benchmark de decodificadores: comparar el rendimiento de `decode.js` (Node.js, todos los núcleos) frente a `decode.py` (PyTorch + safetensors).
+- Archivado reproducible de obras de dominio publico: almacenar el libro como pesos de red mas un flujo aritmetico y reconstruirlo con verificacion SHA-256, garantizando integridad sin conservar el texto en claro en el repositorio.
+- Investigacion sobre memorizacion en redes neuronales: estudiar cuanta informacion puede memorizar un transformer pequeno y como el reentrenamiento para cuantizacion a 8 bits afecta a la fidelidad de recuperacion.
+- Benchmark de compresion neuronal: comparar el tamano de los pesos y del flujo aritmetico frente a compresores clasicos (gzip, zstd, xz) sobre el mismo corpus.
+- Pruebas de reproducibilidad numerica: usar los decodificadores Python y JavaScript para validar que implementaciones de exp, log, sin, cos y raiz cuadrada en IEEE 754 producen resultados identicos entre plataformas.
+- Educacion y divulgacion: demostraciones en navegador (`demo.html`) que muestran como una red diminuta puede reconstruir un libro, adecuadas para talleres de machine learning.
+- Distribucion de contenido con licencia permisiva: al liberarse bajo CC0-1.0, los pesos y decodificadores pueden reutilizarse sin restricciones en proyectos derivados o en entornos de investigacion.
+- Pruebas de cuantizacion extrema: evaluar el impacto de pesos de 8 bits con escala por fila en la exactitud de reconstruccion de un modelo entrenado especificamente para sobrevivir a ese redondeo.
 
 ## Benchmarks y rendimiento
 
@@ -53,26 +53,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los modelos se describen como "tiny" y el repositorio ocupa 0.0 GB, por lo que se espera que quepan en CPU.
-- GPU recomendadas: no disponible; el decodificador principal (`decode.js`) funciona en CPU con Node.js 18+.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño mínimo, aunque no se especifican requisitos.
-- Opciones de despliegue: Node.js 18+ (`node decode.js`), Python con `torch` y `safetensors` (`python decode.py`), o abrir `books/<book>/demo.html` en un navegador.
-- Latencia y throughput: no disponibles; el decodificador usa todos los núcleos de CPU en Node.js.
+- VRAM estimada para inferencia: no disponible; al tratarse de modelos diminutos con pesos en enteros de 8 bits, la huella es muy reducida, pero no se publican cifras concretas.
+- GPU recomendadas: no disponible; la decodificacion descrita se ejecuta en CPU (Python o Node.js) y en navegador, sin requerir GPU.
+- Cabe en GPU consumer: no disponible como dato explicito; por el diseno (modelos diminutos y decodificadores en CPU/navegador) no se requiere GPU dedicada.
+- Opciones de despliegue: scripts `decode.py` (Python 3.10+, con `huggingface_hub`, `torch`, `safetensors` y `numpy`), `decode.js` (Node.js 18+, usa todos los nucleos de CPU) y demos HTML en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoría (memorización de un único libro en redes minúsculas con reconstrucción exacta).
+No disponible. No se han proporcionado modelos comparables de la misma categoria (compresion neuronal o memorizacion byte-level en redes diminutas) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje de propósito general: no responde preguntas, no genera texto libre ni mantiene conversaciones.
-- Solo reproduce el libro concreto sobre el que fue entrenado; no generaliza a otros textos.
-- El contexto está limitado a fragmentos de 252 bytes.
-- Idiomas soportados no disponibles; la cobertura depende de los libros incluidos.
-- Riesgo de alucinación: no aplica en el sentido habitual, pero cualquier fallo en la reconstrucción se detecta solo mediante la verificación SHA-256.
-- La licencia CC0-1.0 es permisiva, pero los libros incluidos deben ser de dominio público o publicados con permiso; el uso comercial de los pesos está permitido por la licencia del repositorio, aunque conviene verificar los derechos de cada obra.
-- Los libros "compact" dependen de un flujo aritmético adicional (`stream.bin`) y del decodificador JavaScript determinista; alterar el orden de las operaciones IEEE 754 puede romper la reconstrucción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin pipeline definido.
+- Cada modelo esta entrenado para un unico libro y una unica tarea de recuperacion; no generaliza a otros textos ni tareas.
+- No es un modelo de lenguaje utilizable para generacion, razonamiento, codigo ni conversacion.
+- Los libros "compact" requieren Node.js 18+ para decodificar, ya que el flujo aritmetico necesita aritmetica bit-identica entre plataformas.
+- El repositorio no contiene el texto de los libros; la reconstruccion depende de disponer de los pesos y, en su caso, de `stream.bin`.
+- Solo se incluyen obras de dominio publico o publicadas con permiso segun el autor; no se detalla la lista de libros en la informacion disponible (se referencia `catalog.json`).
+- No se publican datos de parametros, contexto, idiomas ni benchmarks, lo que limita la evaluacion cuantitativa.
+- Licencia CC0-1.0: sin restricciones conocidas para uso comercial, aunque la responsabilidad sobre los derechos de las obras subyacentes recae en quien las utilice.
+- Riesgo de alucinacion no aplicable en el sentido habitual: la salida se verifica contra el SHA-256 del libro original, por lo que cualquier desviacion se detecta.
 
 ## Enlaces
 

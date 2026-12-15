@@ -2,87 +2,79 @@
 
 ## Resumen
 
-Trinity es un modelo de lenguaje de tipo chat desarrollado por 137N, entrenado desde cero con un enfoque *Turkish-first* (prioridad al turco). Se enmarca dentro del proyecto ZLM, una iniciativa que incluye tanto el modelo como el tokenizador y un decodificador CUDA nativo disponible en un repositorio de GitHub. Con 508,6 millones de parámetros, se posiciona en la categoría de modelos pequeños, pensados para despliegue ligero y experimentación.
+Trinity es un modelo de lenguaje de 508 millones de parametros desarrollado por 137N, presentado como un modelo ZLM orientado al turco ("Turkish-first"). Se trata de un transformer decoder-only entrenado desde cero sobre 11.000 millones de tokens y posteriormente ajustado con SFT para conversacion e instrucciones en turco. El repositorio incluye tanto el modelo de chat ajustado (SFT v2) como el checkpoint base preentrenado para continuar entrenamiento.
 
-El modelo emplea una arquitectura transformer de 38 capas con anchura 1024, atención con 16 cabezas de consulta y 4 cabezas KV (GQA), y MLP SwiGLU con dimensión intermedia 3072. El vocabulario es de 49.152 tokens mediante BPE a nivel de byte, y la longitud de contexto alcanza los 16.384 tokens gracias a la extensión YaRN sobre una base de 4.096 tokens.
-
-Su relevancia radica en ser un modelo entrenado íntegramente desde cero para turco, con un pipeline completo (tokenizador, pesos en BF16 y decodificador propio) y licencia MIT, lo que facilita su uso comercial y su estudio. No obstante, la información pública disponible es muy limitada: no hay benchmarks publicados ni datos detallados sobre la composición del dataset de entrenamiento.
+Su relevancia radica en ser un modelo pequeno (0,5B) con foco exclusivo en turco, una lengua con menos recursos que el ingles en el ecosistema open source, y con una ventana de contexto extendida a 16.384 tokens mediante YaRN sobre una base de 4.096. Ademas, el proyecto publica codigo propio, un tokenizador byte-level BPE de 49.152 entradas y un decodificador CUDA nativo que reporta unos 202 tok/s en una RTX 3050 Ti Laptop. La licencia MIT facilita su uso comercial y modificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA y SwiGLU |
+| Arquitectura | Transformer decoder-only (ZLM) con GQA y SwiGLU |
 | Parametros totales | 508.638.208 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 16.384 tokens (YaRN sobre base de 4.096) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | turco (tr) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16 y FP32) |
+| Idiomas soportados | Turco (tr) |
 | Licencia | MIT |
-| Formato de pesos | `model.bin` en BF16 crudo (layout propio del decodificador CUDA); tokenizador en JSON (formato Hugging Face `tokenizers`) |
+| Formato de pesos | safetensors (BF16), `.bin` empaquetado para decodificador CUDA nativo, `.pt` (FP32 con estados de optimizador) |
 
 ## Arquitectura y entrenamiento
 
-Trinity es un transformer decoder-only de 38 capas y anchura 1024. La atención usa 16 cabezas de consulta y 4 cabezas KV (GQA), lo que reduce el coste de memoria del KV cache. El MLP es SwiGLU con dimensión intermedia 3072. El vocabulario de 49.152 tokens se construye con BPE a nivel de byte. La ventana de contexto nativa es de 4.096 tokens, extendida a 16.384 mediante YaRN.
+Trinity es un transformer decoder-only de 38 capas y anchura 1.024. La atencion usa 16 cabezas de query y 4 cabezas KV (GQA), y el bloque MLP emplea SwiGLU con dimension intermedia 3.072. El vocabulario tiene 49.152 entradas y el tokenizador es un byte-level BPE entrenado sobre 30 GB de los 60 GB de texto de preentrenamiento. El preentrenamiento consumio 11.000 millones de tokens; el ajuste posterior es SFT sobre dialogos de chat e instrucciones en turco (version SFT v2 para el modelo de chat).
 
-El preentrenamiento consumió 11.000 millones de tokens. Posteriormente se aplicó SFT (supervised fine-tuning) sobre diálogos de chat e instrucciones en turco. No se especifica en la información disponible si hubo RLHF, DPO u otras etapas de alineación, ni la composición exacta del corpus de preentrenamiento. El proyecto incluye un decodificador CUDA nativo (`inference/cuda/decode.cuh`) que lee directamente el archivo `model.bin`; el autor reporta aproximadamente 202 tok/s en una RTX 3050 Ti Laptop.
+La extension de contexto se logra con YaRN aplicado sobre una ventana base de 4.096 tokens, y el modelo de chat opera en la fase YaRN de 16.384 tokens (se activa con `model.rope.set_phase(True)`). El proyecto incluye un decodificador CUDA nativo en BF16 (`inference/cuda/decode.cuh`) que, segun la model card, alcanza aproximadamente 202 tok/s en una RTX 3050 Ti Laptop. No se detalla en la informacion disponible si hubo RLHF o DPO tras el SFT.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en turco, con formato de prompt definido por tokens especiales (`<|bos|>`, `<|turn_start|>`, `<|turn_end|>`, roles `<|system|>`, `<|user|>`, `<|assistant|>`).
-- Seguimiento de instrucciones y diálogo estilo chat gracias al SFT sobre diálogos turcos.
-- Contexto de hasta 16.384 tokens mediante YaRN, útil para conversaciones o documentos largos.
-- Soporte de rol de sistema (`<|system|>`) para condicionar el comportamiento.
-- Capacidades multilingües: limitadas al turco según la model card; no se declaran otros idiomas.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente o razonamiento multi-paso: no disponible.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto y conversacion multi-turno en turco, con formato de prompt propio basado en etiquetas de turno (`<|bos|>`, `<|turn_start|>`, `<|turn_end|>`, roles `<|system|>`, `<|user|>`, `<|assistant|>`).
+- Ajuste por instrucciones (SFT) para dialogos de chat.
+- Ventana de contexto de 16.384 tokens, adecuada para conversaciones largas o documentos extensos.
+- Soporte de decodificacion nativa en CUDA en BF16 con throughput reportado de ~202 tok/s en GPU consumer de gama media-baja.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio, modo thinking ni razonamiento multi-paso explicito.
+- Capacidad multilingue limitada al turco segun la metadata del repositorio.
 
 ## Casos de uso
 
-- Chatbot turco de propósito general: el modelo puede mantener conversaciones multi-turno en turco con un formato de prompt explícito y una ventana de 16.384 tokens, adecuado para asistentes ligeros en entornos con recursos limitados.
-- Despliegue en hardware de consumo: con 508 M de parámetros en BF16 (aproximadamente 1 GB de pesos), cabe en GPUs de gama baja; el autor cita unos 202 tok/s en una RTX 3050 Ti Laptop, lo que lo hace viable para prototipos locales.
-- Experimentación e investigación en NLP turco: al estar entrenado desde cero y con licencia MIT, sirve como base para estudios de tokenización, extensión de contexto con YaRN o ajuste fino sobre dominios específicos.
-- Generación de texto asistida en turco: redacción de borradores, resúmenes o respuestas a partir de instrucciones, siempre con revisión humana dada la ausencia de benchmarks.
-- Ajuste fino para dominios verticales: su tamaño reducido permite fine-tuning con recursos modestos para tareas como atención al cliente de un sector concreto o clasificación de consultas en turco.
-- Educación y demostraciones: útil para enseñar el funcionamiento interno de un LLM (tokenizador, GQA, SwiGLU, YaRN) con un pipeline completo y código de inferencia propio.
+- Chat en turco de bajo coste: el modelo cabe en GPUs consumer y ofrece ~202 tok/s en una RTX 3050 Ti Laptop, lo que permite desplegar asistentes conversacionales en turco en hardware modesto.
+- Atencion al cliente en turco: con 16.384 tokens de contexto puede gestionar conversaciones multi-turno con historial largo y documentos de referencia, usando el formato de prompt documentado.
+- Generacion de contenido en turco: redaccion de textos, resumenes y respuestas a instrucciones en turco aprovechando el ajuste SFT.
+- Investigacion en modelos pequenos para lenguas de recursos medios: el checkpoint base con estados de optimizador (Muon y AdamW) permite continuar el preentrenamiento y estudiar el efecto de YaRN y del tokenizador BPE turco.
+- Prototipado y educacion: al ser un modelo de 0,5B con codigo propio y decodificador CUDA incluido, sirve para experimentar con arquitecturas transformer, GQA y extensiones de contexto en un entorno de recursos limitados.
+- Despliegue en edge o entornos sin GPU de datacenter: el tamano de 508M parametros en BF16 (unos 1 GB de pesos) permite ejecucion en portatiles y equipos de gama media.
+- Fine-tuning adicional en dominios turcos especificos: al publicarse el checkpoint base con optimizadores, se puede adaptar a dominios como legal, sanitario o e-commerce en turco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento es la velocidad de decodificación reportada por el autor: aproximadamente 202 tok/s en una RTX 3050 Ti Laptop con el decodificador CUDA nativo en BF16.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, los pesos ocupan aproximadamente 1 GB (508,6 M de parámetros × 2 bytes); el KV cache para 16.384 tokens con 4 cabezas KV y 38 capas añade una cantidad adicional no especificada.
-- GPU recomendadas: el autor reporta funcionamiento en RTX 3050 Ti Laptop; por tamaño, debería caber en GPUs consumer con al menos 2-4 GB de VRAM, aunque no se confirman otros modelos.
-- Cabe en GPU consumer: sí, según el dato del autor para RTX 3050 Ti Laptop.
-- Opciones de despliegue: el autor proporciona un decodificador CUDA nativo en el repositorio de GitHub (sección *Native BF16 decoding*). No se menciona soporte para vLLM, llama.cpp, Ollama o TGI; los pesos en `model.bin` con layout propio no son directamente compatibles con esos runners sin conversión.
-- Latencia y throughput: aproximadamente 202 tok/s en RTX 3050 Ti Laptop (BF16, decodificador nativo).
+- VRAM estimada para inferencia: en BF16, los 508M parametros ocupan aproximadamente 1 GB de pesos; con overhead de activaciones y KV cache para 16.384 tokens se estima un rango de 2-4 GB, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor reporta ~202 tok/s en una RTX 3050 Ti Laptop con el decodificador CUDA nativo.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3050 Ti, RTX 3060, RTX 4060 y superiores.
+- Opciones de despliegue: el proyecto proporciona codigo PyTorch propio (`scripts/model.py`) y un decodificador CUDA nativo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: ~202 tok/s en RTX 3050 Ti Laptop segun la model card; no hay datos para otras GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones publicadas en la información proporcionada. A continuación se comparan únicamente parámetros y contexto con alternativas de tamaño similar, sin datos de rendimiento:
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Trinity (137N) | 508M | 16.384 | Turco | MIT | Hugging Face (repo 137N/trinity) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Trinity (137N) | 508,6 M | 16.384 | MIT | Hugging Face + GitHub |
-| Qwen2.5-0.5B | 0,5 B | 32.768 | Apache 2.0 | Hugging Face |
-| SmolLM2-360M | 0,36 B | 8.192 | Apache 2.0 | Hugging Face |
-| TinyLlama-1.1B | 1,1 B | 2.048 | Apache 2.0 | Hugging Face |
-
-Las cifras de los modelos alternativos corresponden a sus especificaciones públicas habituales; no se han verificado en la información proporcionada y no se comparan rendimientos.
+No se dispone en la informacion proporcionada de modelos comparables de la misma categoria (0,5B centrados en turco) con datos verificables para establecer una comparativa.
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo está diseñado exclusivamente para turco; su rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
-- Sesgos: no se documentan evaluaciones de sesgo; al entrenarse con datos no especificados, puede reflejar sesgos presentes en el corpus.
-- Alucinación: sin benchmarks ni evaluaciones de fidelidad, el riesgo de alucinación es desconocido y debe asumirse alto en un modelo de 0,5 B sin etapas de alineación documentadas.
-- Contexto: la ventana de 16.384 tokens depende de YaRN sobre una base de 4.096; la calidad en longitudes cercanas al máximo no está evaluada.
-- Compatibilidad: los pesos en `model.bin` con layout propio requieren el decodificador CUDA del repositorio; no hay evidencia de soporte en ecosistemas estándar (transformers, llama.cpp).
-- Licencia: MIT permite uso comercial, pero el autor no ofrece garantías ni documentación sobre el origen de los datos de entrenamiento.
-- Producción: la ausencia de benchmarks, de evaluaciones de seguridad y de un pipeline de despliegue estándar desaconseja su uso en producción sin una evaluación previa propia.
+- Sesgos conocidos: no se documentan sesgos especificos; al entrenarse sobre 60 GB de texto web en turco es previsible que herede sesgos de ese corpus, pero no hay analisis publicado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como modelo de 0,5B con SFT, el riesgo de alucinacion en tareas factuales es relevante y debe mitigarse con verificacion externa.
+- Limitaciones de contexto e idioma: el modelo esta orientado exclusivamente al turco; el rendimiento en otros idiomas no esta documentado y probablemente sea limitado. La ventana de 16.384 tokens depende de activar la fase YaRN correctamente (`model.rope.set_phase(True)`), y no hay datos sobre degradacion de calidad en contextos largos.
+- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
+- Caveats para produccion: el modelo requiere codigo propio del repositorio GitHub (no es compatible de serie con stacks estandar como vLLM o llama.cpp), el tokenizador necesita `encode_special_tokens = True` tras la carga, y el formato de prompt es especifico del proyecto. No hay benchmarks publicados que respalden calidad en tareas concretas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/137N/trinity
-- Repositorio del proyecto ZLM (código, tokenizador y decodificador CUDA): https://github.com/NeoAcar/ZLM
+- Hugging Face: https://huggingface.co/137N/trinity
+- Repositorio GitHub (codigo, tokenizador y decodificador CUDA): https://github.com/NeoAcar/ZLM

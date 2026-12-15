@@ -2,87 +2,87 @@
 
 ## Resumen
 
-Huihui-Qwen3.8-27B-abliterated-Comfy es una redistribucion de los pesos del modelo huihui-ai/Huihui-Qwen3.8-27B-abliterated en formato safetensors, empaquetada por el usuario informedviewz con el objetivo declarado de facilitar su uso dentro de ComfyUI. Se trata, por tanto, de una variante de conveniencia y no de un modelo entrenado desde cero: hereda integramente las caracteristicas del checkpoint original de huihui-ai, que a su vez deriva de un modelo de la familia Qwen de Alibaba.
+Huihui-Qwen3.8-27B-abliterated-Comfy es un reempaquetado en fichero único de los pesos del modelo huihui-ai/Huihui-Qwen3.8-27B-abliterated, una variante "abliterated" (con los mecanismos de rechazo eliminados mediante edición de pesos) de la familia Qwen3.8 de 27.000 millones de parámetros. Lo publica el usuario informedviewz con el objetivo de facilitar su carga en ComfyUI, que requiere checkpoints en un solo fichero safetensors en lugar de los 18 shards originales.
 
-El prefijo "abliterated" indica que el modelo base ha sido sometido a una tecnica de ablacion de direcciones de rechazo en el espacio de activaciones, orientada a reducir las negativas del modelo ante peticiones que el aligned original rechazaria. Esta practica no cambia la arquitectura ni el conocimiento del modelo, sino que modifica selectivamente ciertas direcciones internas para atenuar el comportamiento de rechazo.
+El repositorio ofrece dos variantes: una en bf16 con los tensores originales fusionados sin cambios de dtype, y otra cuantizada a int8 mediante el método ConvRot de las herramientas oficiales de Comfy-Org. La licencia declarada es Apache-2.0, heredada del modelo base. El interés actual reside en la integración de modelos de lenguaje grandes en flujos de trabajo de generación de imagen y vídeo dentro de ComfyUI, donde los nodos de texto necesitan checkpoints monolíticos.
 
-La relevancia de esta ficha es limitada pero concreta: sirve a quienes trabajan con flujos de generacion de imagen y video en ComfyUI y necesitan un encoder de texto o modelo auxiliar en safetensors compatible con dicho ecosistema, sin tener que convertir pesos por su cuenta. El repositorio ocupa 55,6 GB y no registra descargas ni interacciones en el momento de la consulta. La informacion disponible sobre arquitectura, contexto y entrenamiento es muy escasa y se detalla a continuacion con las limitaciones correspondientes.
+No se dispone de información sobre arquitectura interna, datos de entrenamiento ni benchmarks en la documentación proporcionada; la ficha refleja únicamente lo verificable en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada del modelo base Qwen subyacente; no especificada en la informacion) |
-| Parametros totales | 27B (segun la denominacion del repositorio; no verificado en la informacion) |
+| Arquitectura | no disponible (modelo base de la familia Qwen3, detalles no publicados en la información disponible) |
+| Parametros totales | 27B (según el nombre del modelo) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio distribuido contiene safetensors; no se documentan variantes GGUF, AWQ ni GPTQ) |
+| Tipos de cuantizacion | bf16 (fichero fusionado) e int8 con ConvRot |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (fichero único por variante) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion tecnica sobre la arquitectura en la documentacion proporcionada. Por la denominacion del modelo base (Qwen) cabe esperar una familia transformer decoder-only, pero el repositorio no confirma capas, dimensiones, tipo de atencion ni estrategia de tokenizacion. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o similares en el modelo original.
+No se han publicado detalles de arquitectura, número de tokens de entrenamiento, composición del dataset ni proceso de alineación en la información disponible. El nombre indica que deriva de Qwen3.8-27B, pero no se especifica si emplea atención estándar, atención lineal u otra variante, ni si es un modelo denso o MoE.
 
-El unico proceso diferencial documentado es la ablacion aplicada por huihui-ai sobre el checkpoint Qwen de partida, cuyo detalle tecnico (capas intervenidas, coeficiente de ablacion, metodologia exacta) no se incluye en la informacion disponible. Esta redistribucion de informedviewz no aplica entrenamiento adicional: unicamente convierte y publica los pesos en safetensors para consumo desde ComfyUI.
+La característica técnica distintiva es el proceso de "abliteration": una edición de pesos que elimina la dirección de activación asociada al rechazo, de modo que el modelo deja de negarse a responder peticiones. El reempaquetado añade dos operaciones concretas: la fusión de los 18 shards originales en un único safetensors conservando nombres y dtypes de los tensores, y una cuantización int8 con ConvRot generada con las herramientas de Comfy-Org.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo Qwen subyacente (no verificada en la informacion disponible).
-- Comportamiento de rechazo atenuado respecto al modelo aligned original, segun la naturaleza "abliterated" del checkpoint.
-- Integracion con ComfyUI como fuente de pesos en safetensors para nodos que cargan modelos de lenguaje o encoders de texto.
-- Soporte de tool calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion.
+- Generación de texto y conversación multi-turno (capacidades heredadas del modelo base Qwen3, no detalladas en la información disponible).
+- Razonamiento y matemáticas: no confirmado explícitamente en la documentación.
+- Generación de código: no confirmado explícitamente en la documentación.
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento con etiquetas think: no disponible.
+- Visión, audio u otras modalidades: no disponible.
+- Comportamiento sin rechazo: el proceso de abliteration elimina las negativas del modelo, lo que amplía el rango de respuestas pero elimina las salvaguardas de contenido.
 
 ## Casos de uso
 
-- Encoder de texto en pipelines de ComfyUI: el formato safetensors permite cargar los pesos directamente en nodos personalizados que esperan checkpoints de este tipo, evitando conversiones manuales desde otros formatos.
-- Experimentacion con modelos sin filtros de rechazo: util para investigacion sobre comportamiento de modelos abliterated en tareas creativas o de analisis de contenido sensible, siempre dentro de marcos eticos y legales.
-- Prototipado de asistentes conversacionales en local: al ser un modelo de 27B en safetensors, puede servirse con frameworks de inferencia estandar para pruebas de dialogo multi-turno, sujeto a los requisitos de VRAM indicados mas abajo.
-- Evaluacion comparativa de tecnicas de ablacion: permite contrastar respuestas frente al Qwen aligned original para estudiar el efecto de la ablacion en dominios concretos.
-- Generacion de descripciones y prompts auxiliares: en flujos de difusion dentro de ComfyUI, un modelo de lenguaje de este tamano puede emplearse para expandir o reescribir prompts de imagen.
-- Base para fine-tuning posterior: al estar en safetensors y con licencia apache-2.0, sirve como punto de partida para ajustes supervisados o LoRAs sobre el checkpoint abliterated.
+- Nodos de texto en ComfyUI: el formato de fichero único permite cargar el modelo directamente en flujos de generación de imagen o vídeo que necesitan un LLM para expandir prompts o generar descripciones, sin gestionar shards múltiples.
+- Expansión y refinamiento de prompts: el modelo puede reescribir instrucciones breves en descripciones detalladas para modelos de difusión, aprovechando su tamaño de 27B para mantener coherencia semántica.
+- Investigación sobre seguridad y alineación: al ser una variante abliterated, sirve para estudiar cómo la eliminación de la dirección de rechazo afecta al comportamiento del modelo, comparándolo con el base.
+- Evaluación de cuantización int8 ConvRot: la variante int8 permite medir la pérdida de calidad frente a bf16 en tareas de generación de texto dentro de ComfyUI.
+- Prototipado de asistentes sin restricciones de contenido: en entornos controlados de investigación donde se necesita un modelo que no rechace peticiones sobre temas sensibles.
+- Despliegue en memoria reducida: la versión int8 reduce el espacio de pesos a aproximadamente la mitad respecto a bf16, útil en GPUs con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa para un modelo de 27B en safetensors, la inferencia en precision completa (BF16) requiere del orden de 54 GB o mas solo para pesos, sin contar cache KV ni overhead.
-- Cuantizacion a 8 bits: aproximadamente 27-30 GB de VRAM, viable en GPU de 40-48 GB.
-- Cuantizacion a 4 bits: aproximadamente 14-16 GB de VRAM, potencialmente viable en RTX 4090 (24 GB) y GPUs de 24 GB o mas.
-- GPU recomendadas: A100 80 GB, H100 80 GB o multi-GPU para precision completa; A6000 o L40S para 8 bits; RTX 4090 para cuantizacion agresiva.
-- Cabe en GPU consumer: si, con cuantizacion a 4 bits en RTX 4090, 3090 o similares con 24 GB; en precision completa, no.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (previa conversion a GGUF), Ollama (previa conversion), transformers con accelerate. ComfyUI mediante nodos compatibles con safetensors.
-- Latencia y throughput: no disponibles en la informacion.
+- VRAM estimada en bf16: aproximadamente 54 GB solo para pesos (27B × 2 bytes), más overhead de contexto y activaciones; requiere GPUs de 80 GB o configuraciones multi-GPU.
+- VRAM estimada en int8 ConvRot: aproximadamente 27 GB para pesos, más overhead; cabe en GPUs de 40-48 GB y, con cuantización adicional, en GPUs de 24 GB.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para bf16; A6000, L40S o A100 40 GB para int8.
+- GPU de consumo: la variante int8 no cabe íntegra en una RTX 4090 de 24 GB sin cuantización adicional; la bf16 no cabe en ninguna GPU de consumo actual.
+- Opciones de despliegue: ComfyUI (formato nativo del repositorio); para inferencia de texto, vLLM, llama.cpp o TGI requerirían conversión desde safetensors, no documentada en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| informedviewz/Huihui-Qwen3.8-27B-abliterated-Comfy | 27B (segun denominacion) | no disponible | apache-2.0 | safetensors | Redistribucion para ComfyUI |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated | 27B (segun denominacion) | no disponible | apache-2.0 | no disponible | Checkpoint original abliterated |
-| Modelo Qwen aligned de origen | no disponible | no disponible | no disponible | no disponible | Base sin ablacion; comportamiento de rechazo estandar |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Huihui-Qwen3.8-27B-abliterated-Comfy | 27B | no disponible | Apache-2.0 | Hugging Face, fichero único para ComfyUI |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated | 27B | no disponible | Apache-2.0 | Hugging Face, 18 shards |
+| Qwen3.8-27B (base original) | 27B | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de la misma categoria.
+La diferencia principal frente al modelo de huihui-ai es el empaquetado: un solo fichero frente a 18 shards, más una variante int8 ConvRot. Frente al Qwen3.8-27B original, la variante abliterated elimina los rechazos. No se dispone de datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- La ablacion de rechazo puede degradar la calidad del modelo en tareas que requieren juicio etico o negativas razonadas, y aumenta el riesgo de generar contenido inapropiado.
-- Riesgo de alucinacion: no cuantificado en la informacion; como todo modelo generativo, puede producir afirmaciones incorrectas con apariencia de veracidad.
-- Limitaciones de contexto e idioma: no documentadas en la informacion disponible.
-- La licencia apache-2.0 permite uso comercial, pero el autor de esta redistribucion no ofrece garantias sobre el modelo ni sobre el cumplimiento de las condiciones del modelo base original.
-- El repositorio no registra descargas ni validacion por parte de la comunidad, por lo que no hay evidencia publica de que los pesos carguen correctamente en ComfyUI.
-- No hay model card detallada: se desconoce si la conversion a safetensors altera names, sharding o configuracion, lo que puede romper la carga en algunos nodos.
-- Uso en produccion no recomendado sin una evaluacion previa de calidad, seguridad y comportamiento del modelo abliterated en el dominio concreto.
+- El proceso de abliteration elimina las salvaguardas de contenido: el modelo puede generar respuestas dañinas, ilegales o inseguras sin negarse. No es apto para producción orientada al público sin filtros externos.
+- Riesgo de alucinación: no evaluado en la información disponible; los modelos de 27B sin benchmarks publicados requieren validación propia.
+- Sesgos conocidos: no documentados; la edición de pesos puede alterar el comportamiento más allá de la eliminación de rechazos.
+- La cuantización int8 ConvRot puede degradar la calidad respecto a bf16; no hay métricas publicadas de la pérdida.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el proceso de abliteration pueden tener implicaciones legales o éticas según la jurisdicción.
+- No se especifican idiomas soportados ni longitud de contexto; no asumir capacidades multilingües sin verificación.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/informedviewz/Huihui-Qwen3.8-27B-abliterated-Comfy
+- Repositorio en Hugging Face: https://huggingface.co/informedviewz/Huihui-Qwen3.8-27B-abliterated-Comfy
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
-- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.
+- Herramientas de Comfy-Org: https://github.com/Comfy-Org/comfy-model-tools

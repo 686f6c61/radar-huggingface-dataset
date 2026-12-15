@@ -2,87 +2,90 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-heretic-Magma-MLX-PerExpert es una cuantizacion comunitaria no oficial del modelo trohrbaugh/Qwen3.8-Flash-Next-heretic-2, que a su vez es una version "abliterated" (decensurada) de Qwen/Qwen3.8-Flash-Next. La publica el usuario darrellbest y el trabajo de abliteracion original corresponde a trohrbaugh mediante un fork personalizado de Heretic (v1.3.0+custom). El modelo conserva la licencia Qwen Community License 1.0 del modelo base.
+Qwen3.8-Flash-Next-heretic-Magma-MLX-PerExpert es una cuantizacion comunitaria no oficial para Apple MLX de un modelo Qwen3.8-Flash-Next previamente "abliterado" (sin censura) mediante la herramienta Heretic. Lo publica el usuario darrellbest, que solo realiza la cuantizacion; la abliteracion corresponde a trohrbaugh y el modelo original a Qwen (Alibaba). El pack usa un esquema de cuantizacion por experto (tiers de 2 a 8 bits por proyeccion de experto enrutado, bajo un presupuesto de bytes equivalente a Q4 uniforme) y solo es cargable con Magma (magma-mlx), no con mlx-lm ni mlx-serve estandar.
 
-El checkpoint esta empaquetado en formato MLX con un layout `qwen4_exp` y cuantizacion por experto (tiers de 2 a 8 bits bajo un presupuesto de bytes uniforme Q4). Con 133.527.076.755 parametros totales y un repositorio de 177,9 GB, el modelo incluye la tabla n-gram (PLE) completa en BF16 de 102 GB, que se mapea en memoria y no consume memoria unificada. El resultado es un modelo de gran tamano pensado para ejecucion en Apple Silicon.
-
-Su relevancia es doble: por un lado, demuestra tecnicas de cuantizacion por experto en arquitecturas MoE bajo MLX; por otro, es un ejemplo de modelo decensurado con implicaciones de seguridad y licencia que conviene evaluar antes de cualquier uso en produccion. La evaluacion de calidad (KL y tasas de rechazo) en Apple Silicon esta pendiente segun la propia model card.
+El modelo conserva intacta la tabla n-gram (PLE) de 102 GB en BF16 del original, incluida como `ngram_table.bin` y mapeada en memoria, por lo que el repo ocupa 177,9 GB en disco. La relevancia de esta ficha es acotada: se trata de un artefacto experimental de cuantizacion para hardware Apple, con evaluacion pendiente en Apple silicon y con las advertencias propias de un modelo abliterado, que acepta peticiones daninas con mucha mas frecuencia que el original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (layout `qwen4_exp`), con atencion lineal en capas 32-47 y expertos enrutados |
-| Parametros totales | 133.527.076.755 |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun los tags `qwen4_exp` y la existencia de expertos enrutados y expertos compartidos; detalles completos no disponibles |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no debe inferirse del tamano de pesos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Por experto, tiers de 2 a 8 bits bajo presupuesto Q4-uniforme; tabla n-gram en BF16 (16 bits) o variantes 8/6/4 bits |
+| Tipos de cuantizacion | Per-expert: cada proyeccion de experto enrutado a su propio ancho de bits (2-8 bits) bajo presupuesto Q4 uniforme; tabla n-gram incluida en BF16 (`bits: 16`); tablas alternativas de 8, 6 y 4 bits en repo separado |
 | Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (license: other) |
-| Formato de pesos | safetensors (MLX), tabla n-gram en `ngram_table.bin` (BF16) |
+| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
+| Formato de pesos | MLX safetensors con layout `qwen4_exp` (compatible con Magma / magma-mlx); incluye `ngram_table.bin` en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next emplea una arquitectura MoE con expertos enrutados y expertos compartidos, atencion estandar y atencion lineal en un subconjunto de capas (32-47 segun la comparacion tensor a tensor de la model card). Incluye una tabla n-gram (PLE) de 102 GB y una cabeza MTP (multi-token prediction). La abliteracion de Heretic modifico solo 26 tensores: las `down_proj` de expertos y expertos compartidos de las capas 31-35 y las proyecciones de salida de atencion (`o_proj` y `out_proj` de atencion lineal) de las capas 32-47. El resto de tensores, incluida la tabla n-gram completa y la cabeza MTP, son byte a byte identicos al original.
+El modelo base es Qwen3.8-Flash-Next, de arquitectura transformer con mezcla de expertos y una tabla n-gram (PLE) de 102 GB que se consulta por filas en cada token. Sobre ese base, trohrbaugh aplico Heretic (fork personalizado v1.3.0+custom) para abliterar el modelo: segun la comparacion tensor a tensor del autor, solo difieren 26 tensores, concretamente los `down_proj` de expertos y expertos compartidos de las capas 31-35 y las proyecciones de salida de atencion (`o_proj` / `out_proj` de atencion lineal) de las capas 32-47. La tabla n-gram (los 128 shards) y la cabeza MTP son byte a byte identicas al Qwen3.8-Flash-Next original.
 
-La cuantizacion de esta ficha usa los tensores densos y expertos enrutados del checkpoint bf16 heretico, cuantizados con la imatrix heretica recalculada (el repositorio GGUF del autor documenta el metodo). No hay informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada.
+La cuantizacion de este repo parte del checkpoint bf16 heretic y aplica un imatrix heretic recalculado, con un layout `qwen4_exp` de mlx-serve (MIT) tensor a tensor. Los tensores densos y los expertos enrutados se cuantizan con tiers por experto de 2 a 8 bits. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo original de Qwen y no se detallan en la model card.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredadas del modelo base Qwen3.8-Flash-Next.
-- Generacion de codigo y uso en agentes, segun la calibracion declarada por el autor ("calibrated for coding and agent use").
-- Modo "uncensored": la abliteracion elimina los mecanismos de rechazo, por lo que responde a solicitudes que el modelo original rechazaria.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible de forma explicita en la model card.
-- Vision, audio u otras modalidades: no disponible.
-- Etiquetas think: no se mencionan en la model card.
+- Generacion de texto y razonamiento: heredadas del Qwen3.8-Flash-Next base, aunque no se documentan en la model card.
+- Codigo y uso como agente: la cuantizacion se calibro explicitamente para uso en programacion y agentes.
+- Mezcla de expertos con expertos compartidos y expertos enrutados, con atencion lineal en parte de las capas (se mencionan `o_proj` y `out_proj` de atencion lineal en las capas 32-47).
+- Tabla n-gram (PLE) de 102 GB en BF16, consultada por filas y mapeada en memoria.
+- Cabeza MTP (multi-token prediction) presente e identica al original.
+- Comportamiento "uncensored": al estar abliterado, acepta peticiones daninas con mucha mas frecuencia que el modelo original.
+- Soporte de tool calling, agentes multi-paso, capacidades multilingues y modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre abliteration y seguridad: comparar el comportamiento del modelo heretico frente al original Qwen3.8-Flash-Next para estudiar como la modificacion de 26 tensores altera las tasas de rechazo, usando la tabla n-gram intacta como control.
-- Experimentacion con cuantizacion por experto en MLX: validar el layout `qwen4_exp` y los tiers de 2-8 bits en Apple Silicon, midiendo perplejidad y KL frente al checkpoint bf16.
-- Desarrollo de agentes de codigo en local sobre Mac: el autor declara calibracion para coding y agentes, y el modelo corre standalone con la tabla n-gram mapeada desde NVMe.
-- Evaluacion de despliegue en hardware Apple: probar latencia y throughput de un MoE de 133.000 millones de parametros con tabla n-gram de 102 GB en un Mac con memoria unificada amplia y almacenamiento NVMe rapido.
-- Pruebas de robustez y red teaming: al ser un modelo decensurado, sirve para generar casos adversarios y medir la eficacia de filtros externos en pipelines de moderacion.
-- Estudio de licencias y cumplimiento: analizar las restricciones de la Qwen Community License 1.0 en escenarios de Model-as-a-Service o productos con mas de 100 millones de usuarios activos mensuales.
+- Inferencia local en Apple silicon con Magma: el pack esta pensado para cargarse con magma-mlx en Macs con memoria unificada amplia; la tabla n-gram se mapea en memoria desde NVMe rapido, de modo que cuesta disco y no RAM unificada.
+- Experimentacion con cuantizacion por experto: util para investigar el impacto de asignar 2-8 bits por proyeccion de experto frente a una cuantizacion uniforme Q4, comparando perplejidad y KL en el mismo presupuesto de bytes.
+- Evaluacion de abliteracion: permite medir tasas de rechazo y calidad tras eliminar la censura en las capas 31-47, comparando con el modelo heretic en bf16 y con el Qwen3.8-Flash-Next original.
+- Investigacion sobre decodificacion asistida por n-gram: la tabla PLE en BF16 permite estudiar el efecto de la consulta por filas en la calidad de generacion sin cuantizar la tabla.
+- Pipelines de codigo y agentes en local: la calibracion del imatrix esta orientada a programacion y agentes, por lo que es el escenario previsto por el autor, siempre que se acepten las limitaciones de un modelo abliterado.
+- Ahorro de disco con tablas cuantizadas: para entornos con poco almacenamiento se puede sustituir `ngram_table.bin` por las versiones de 8, 6 o 4 bits del repo `darrellbest/Qwen3.8-Flash-Next-heretic-Magma-NgramTable`, a costa de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion (KL y refusal scores en Apple silicon) esta pendiente y remite al repositorio GGUF del autor para las cifras medidas con los mismos pesos en llama.cpp.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion (puntuaciones KL y de rechazo en Apple silicon) esta pendiente y que los numeros medidos para los mismos pesos en llama.cpp estan en el repo GGUF.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: no disponible de forma exacta; el repositorio ocupa 177,9 GB y la tabla n-gram de 102 GB se mapea en memoria (coste de disco, no de memoria unificada), por lo que se necesita almacenamiento NVMe rapido.
-- GPU recomendadas: no disponible. El formato MLX esta orientado a Apple Silicon (chips de la familia M); no se documenta soporte CUDA para este checkpoint.
-- Consumer GPU: no aplicable en el sentido habitual; requiere un Mac con memoria unificada suficiente para los tensores cuantizados y acceso a NVMe para la tabla.
-- Opciones de despliegue: Magma (magma-mlx) obligatorio por el layout de tiers por experto; mlx-serve puede leer la tabla n-gram BF16 sin cuantizar pero no el layout por experto; mlx-lm estandar no puede cargarlo.
+- VRAM/RAM unificada: no disponible; el recuento de parametros no esta verificado y no debe inferirse del tamano de pesos. El repo ocupa 177,9 GB en disco, de los cuales 102 GB corresponden a `ngram_table.bin` en BF16.
+- Almacenamiento: se recomienda NVMe rapido, porque la tabla n-gram se mapea en memoria y se leen unas pocas filas por token.
+- GPU recomendadas: no disponible; el pack esta orientado a Apple silicon (MLX) y no a CUDA. El autor indica que los packs se construyeron en una maquina Linux/CUDA, pero la inferencia documentada es con Magma en Apple silicon.
+- Compatibilidad con GPU de consumo: no disponible; requiere Magma (magma-mlx) para los tiers por experto; mlx-lm y mlx-serve estandar no pueden cargarlo.
+- Opciones de despliegue: Magma (magma-mlx) para los tiers por experto; mlx-serve acepta una tabla BF16 sin cuantizar. No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (darrellbest, MLX PerExpert) | 133.527 M | no disponible | Qwen Community 1.0 | safetensors MLX + tabla n-gram | Cuantizacion por experto, requiere Magma |
-| trohrbaugh/Qwen3.8-Flash-Next-heretic-2 | no disponible | no disponible | Qwen Community 1.0 | bf16 | Modelo base heretico sin cuantizar |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | Qwen Community 1.0 | safetensors | Modelo original con alineamiento de seguridad |
-| darrellbest/Qwen3.8-Flash-Next-heretic-Magma-NgramTable | no disponible | no disponible | Qwen Community 1.0 | MLX (tablas 8/6/4 bits) | Tablas n-gram cuantizadas para ahorrar disco |
+| darrellbest/Qwen3.8-Flash-Next-heretic-Magma-MLX-PerExpert | no disponible | no disponible | Evaluacion pendiente en Apple silicon | qwen-community-1.0 | MLX, solo con Magma |
+| trohrbaugh/Qwen3.8-Flash-Next-heretic-2 | no disponible | no disponible | no disponible | qwen-community-1.0 | Checkpoint bf16 heretic, base de este pack |
+| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | qwen-community-1.0 | Modelo original de Qwen, sin abliterar |
+| darrellbest/Qwen3.8-Flash-Next-heretic-Magma-NgramTable | no aplica (tablas n-gram) | no disponible | no disponible | qwen-community-1.0 | Tablas n-gram en 8, 6 y 4 bits |
+
+La comparativa se limita a la familia del propio modelo; no se dispone de datos de rendimiento ni de parametros para contrastar con alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: cumple solicitudes daninas con mucha mas frecuencia que el original; el autor lo advierte explicitamente y la responsabilidad de uso recae en el usuario.
-- Cuantizacion no oficial y sin evaluar en Apple Silicon: las metricas de KL y rechazo estan pendientes, por lo que la perdida de calidad frente al bf16 no esta cuantificada.
-- Dependencia de Magma: no carga en mlx-lm ni en mlx-serve estandar; el ecosistema de herramientas es limitado.
-- La tabla n-gram de 102 GB exige NVMe rapido; sustituirla por variantes cuantizadas reduce calidad.
-- Licencia Qwen Community 1.0: obliga a mantener el aviso, exige mostrar el nombre del modelo a productos con mas de 100 millones de usuarios activos mensuales o 20 millones de dolares de ingresos mensuales, y requiere licencia separada de Qwen para Model-as-a-Service o asistentes de trabajo con IA.
-- Idiomas soportados y contexto maximo no documentados en la informacion disponible.
-- Riesgo de alucinacion: no cuantificado; los modelos decensurados pueden ademas inventar contenido sin las salvaguardas del original.
-- Sin descargas ni likes en el momento de la consulta: no hay validacion comunitaria de la calidad del empaquetado.
+- Modelo abliterado: acepta peticiones daninas con mucha mas frecuencia que el original; el autor declara que la responsabilidad de uso recae en el usuario.
+- Cuantizacion no oficial de la comunidad: no esta afiliada ni respaldada por Qwen, Alibaba ni los autores de Heretic.
+- Solo carga con Magma (magma-mlx); mlx-lm y mlx-serve estandar no pueden cargar el layout `qwen4_exp` con tiers por experto.
+- Evaluacion pendiente en Apple silicon: no hay puntuaciones KL ni de rechazo para este pack; los numeros disponibles son de los mismos pesos en llama.cpp (repo GGUF).
+- La tabla n-gram en BF16 ocupa 102 GB de disco; sustituirla por versiones cuantizadas reduce el almacenamiento pero degrada la calidad.
+- Licencia Qwen Community License 1.0: hay que conservar el aviso; los productos con mas de 100 millones de usuarios activos mensuales o 20 millones de USD de ingresos mensuales deben mostrar el nombre del modelo; los servicios de Model-as-a-Service o asistente de IA necesitan una licencia separada de Qwen antes del uso comercial.
+- Riesgo de alucinacion, sesgos conocidos, limitaciones de contexto e idiomas: no disponible en la informacion proporcionada.
+- El recuento de parametros del repo no esta verificado; no debe usarse para estimar VRAM.
+- El propio autor indica que este repo permanecera hasta verificar su carpeta en el repo unificado `darrellbest/Qwen3.8-Flash-Next-heretic-Magma-MLX`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-MLX-PerExpert
-- Modelo base heretico: https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Heretic: https://github.com/p-e-w/heretic
-- mlx-serve: https://github.com/ddalcu/mlx-serve
+- Modelo base heretic: https://huggingface.co/trohrbaugh/Qwen3.8-Flash-Next-heretic-2
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Repo unificado de builds MLX heretic: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-MLX
 - Tablas n-gram cuantizadas: https://huggingface.co/darrellbest/Qwen3.8-Flash-Next-heretic-Magma-NgramTable
+- Heretic (abliteracion): https://github.com/p-e-w/heretic
+- mlx-serve (layout MLX): https://github.com/ddalcu/mlx-serve

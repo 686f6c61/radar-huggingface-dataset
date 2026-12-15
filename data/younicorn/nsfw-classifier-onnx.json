@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/nsfw-classifier-ONNX",
   "created_at": "2026-12-12T02:21:48.000Z",
-  "updated_at": "2026-12-12T19:01:37.000Z",
+  "updated_at": "2026-12-14T22:07:06.000Z",
   "license": "base-model-licence",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "not-for-all-audiences"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

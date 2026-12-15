@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Spark-UC-NVFP4 es una derivación cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario jnjn. Se trata de un checkpoint en formato NVFP4 optimizado específicamente para servir el modelo de forma nativa en hardware NVIDIA DGX Spark (arquitectura GB10, SM121a) mediante vLLM. El modelo base es un transformer híbrido de tipo MoE con capacidades de visión, vídeo, razonamiento y tool calling, y esta versión incorpora además el trabajo de "desalineación" (uncensoring) del checkpoint intermedio de DealignAI.
+Qwen4-35B-A3B-Spark-UC-NVFP4 es una cuantizacion derivada del modelo multimodal Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos), publicada por el usuario jnjn sobre el trabajo previo de DealignAI. El checkpoint esta optimizado para servir inferencia nativa en NVIDIA DGX Spark (GB10, SM121a) mediante vLLM, con pesos en NVFP4 y MXFP8, cache KV en NVFP4 y soporte de decodificacion especulativa (DFlash2 y MTP). La variante "UC" indica que parte de una version sin censura (uncensored) del modelo base.
 
-La relevancia de esta ficha radica en que no es un modelo nuevo, sino un artefacto de despliegue: reempaqueta y recuantiza el modelo para que quepa y funcione en un dispositivo de 128 GB de memoria unificada, con soporte de decodificación especulativa (MTP nativo y DFlash2), caché KV en NVFP4 y atención dispersa cuantizada. El autor documenta con detalle las recuantizaciones por capa y valida el resultado con métricas de precisión (GSM8K, BoolQ).
+El modelo resuelve el problema de desplegar un LLM multimodal de gran contexto (hasta 1 millon de tokens segun las etiquetas) en hardware Blackwell de gama workstation, reduciendo el peso del repositorio a 61,1 GB mediante cuantizacion mixta W4A4/W4A16/MXFP8. Es relevante porque combina razonamiento, tool calling, vision, video y contexto largo en un unico checkpoint ejecutable en una sola GPU GB10, con throughput medido de 102,4 tokens/s en decodificacion de un solo flujo usando DFlash2.
 
-El checkpoint ocupa 59,7 GB en el repositorio y declara 56.823.261.843 parámetros reales en safetensors, aunque el nombre comercial "35B-A3B" sugiere 35 mil millones totales con 3 mil millones activos; la discrepancia entre el nombre y el recuento real de pesos debe tenerse en cuenta. La licencia es por capas (layered-dealignai-v0.3-apache-2.0-jnjn-additions), lo que mezcla términos de Apache 2.0 con condiciones propias del autor.
+La ficha se basa exclusivamente en la informacion publicada en Hugging Face y en la model card del autor; los datos no disponibles se marcan como tales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con atención dispersa (QSA) y atención lineal (GDN), torre de visión y capa MTP; etiqueta `qwen4_moe` |
-| Parámetros totales | 56.823.261.843 (según safetensors); nombre comercial "35B-A3B" |
-| Parámetros activos | no disponible (el nombre sugiere ~3B activos, sin confirmar en la información) |
-| Longitud de contexto | hasta 1M (etiqueta `1m-context`; `--max_model_len auto`) |
-| Tipos de cuantización | NVFP4 (W4A16, grupo 16), MXFP8 (E4M3, grupo 32), FP8, GPTQ, modelopt; caché KV en NVFP4 |
+| Arquitectura | Transformer MoE hibrida con atencion dispersa QSA y capas GDN de atencion lineal (segun la model card) |
+| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (segun el nombre del modelo; recuento sin verificar) |
+| Longitud de contexto | Hasta 1M tokens (etiqueta "1m-context") |
+| Tipos de cuantizacion | NVFP4 (W4A4 en expertos MTP, W4A16 en lm_head, out_proj y MLP de vision), MXFP8 (QSA, GDN in_proj_qkv/z, lm_head en v0.3), BF16 en modulos sensibles; cache KV en NVFP4 |
 | Idiomas soportados | en, zh, ja, ko, de, fr, es |
-| Licencia | layered-dealignai-v0.3-apache-2.0-jnjn-additions (otra, por capas) |
-| Formato de pesos | safetensors (formato `fastsafetensors` para carga), librería sglang/vLLM |
+| Licencia | layered-dealignai-v0.3-apache-2.0-jnjn-additions (otra) |
+| Formato de pesos | safetensors (repo 61,1 GB), libreria sglang |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas de atención dispersa (QSA, en 10 capas con índices 3, 7, 11…39) y capas de atención lineal GDN (30 capas), además de una torre de visión para entrada image-text-to-text y una capa MTP (multi-token prediction) para decodificación especulativa. Esta derivación no reentrena el modelo: parte del checkpoint BF16 de Qwen y del checkpoint NVFP4 ya "desalineado" de DealignAI, y aplica una barrida de cuantización selectiva por módulo.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35B parametros totales y 3B activos por token, combinando capas de atencion dispersa QSA (10 capas, indices 3, 7, 11, ..., 39) con 30 capas GDN de atencion lineal. Esta derivacion de jnjn no reentrena el modelo: aplica una cuantizacion mixta capa por capa sobre los pesos del checkpoint uncensored de DealignAI. Los expertos enrutados del modulo MTP se cuantizan a NVFP4 W4A4 (3072 tensores), los modulos no expertos del MTP se restauran a BF16, el lm_head se re-cuantiza a NVFP4 W4A16 (vocabulario completo de 248.320 tokens) y las proyecciones de atencion QSA y GDN pasan a MXFP8 con group_size 32.
 
-Las innovaciones técnicas de esta versión son de despliegue, no de entrenamiento: las proyecciones QSA y las proyecciones de entrada GDN (`in_proj_qkv`, `in_proj_z`) pasan a MXFP8; `out_proj` de GDN y la MLP de visión pasan a NVFP4; el `lm_head` se recuantiza a NVFP4 (W4A16, grupo 16) reduciendo su huella de 500,2 MiB a 272,8 MiB; los 256 expertos enrutados de la capa MTP se cuantizan a NVFP4 (de 1610,6 MB a 453,0 MB, 3,55×). La cabeza del modelo borrador DFlash2 se mantiene bit-idéntica en las 98.304 filas mapeadas d2t para preservar la coherencia de logits bajo decodificación especulativa. No se documentan en la información disponible el número de tokens de entrenamiento ni detalles de RLHF/DPO del modelo base.
+La innovacion tecnica principal es la correccion del modulo MTP para decodificacion especulativa: en la version v0.41 se restauraron 29 tensores no expertos a BF16 y se re-cuantizaron los expertos a NVFP4, elevando la tasa de aceptacion del draft del 0% al 94,9% (longitud media de aceptacion 2,90). Tambien se habilita cache KV en NVFP4 y se ofrece un modelo draft companion DFlash2 para decodificacion especulativa. El autor recomienda `repetition_penalty=1.1` para suprimir bucles de razonamiento, validado en GPQA-Diamond (76,8% a 82,8% con tope de razonamiento de 32K). No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre el proceso de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso (etiquetas think, parser `qwen4`).
-- Comprensión de imagen y vídeo (pipeline image-text-to-text, torre de visión cuantizada).
-- Tool calling / function calling con `--enable-auto-tool-choice` y parser `qwen4`.
-- Decodificación especulativa mediante MTP nativo (2 tokens) o modelo borrador DFlash2 (3 tokens).
-- Contexto largo de hasta 1M tokens con caché KV en NVFP4 y atención dispersa.
-- Multilingüe en en, zh, ja, ko, de, fr y es.
-- Variante "uncensored" heredada del checkpoint de DealignAI (sin filtros de rechazo declarados por el autor).
+- Generacion de texto multimodal (pipeline image-text-to-text) con soporte de vision y video.
+- Razonamiento de varios pasos y modo de pensamiento (etiquetas think).
+- Tool calling y function calling.
+- Soporte de agentes y razonamiento multi-paso.
+- Contexto largo de hasta 1M tokens.
+- Multilingue en 7 idiomas: ingles, chino, japones, coreano, aleman, frances y espanol.
+- Decodificacion especulativa mediante MTP y DFlash2.
+- Variante sin censura (uncensored) heredada de DealignAI.
 
 ## Casos de uso
 
-- Despliegue en DGX Spark: servir el modelo en un único GB10 de 128 GB con `--gpu_memory_utilization 0.52`, aprovechando la cuantización NVFP4 para que el checkpoint de 42 GB quepa junto con el borrador DFlash2 (~0,66 GB).
-- Asistentes con contexto muy largo: análisis de documentos extensos o bases de código completas gracias a la ventana de 1M tokens y al offload del tabla PLE/Engram a SSD vía mmap.
-- Agentes con tool calling: integración en pipelines que requieren function calling y razonamiento multi-paso, con el parser `qwen4` y nombres de modelo servido `qwen4` para autodescubrimiento en tool-eval-bench.
-- Procesamiento de vídeo e imagen: pipelines image-text-to-text para descripción, extracción de información o moderación sobre contenido audiovisual.
-- Inferencia de baja latencia: uso de decodificación especulativa DFlash2 o MTP=2 para acelerar la generación en cargas interactivas con `--max-num-seqs 32` y `--async-scheduling`.
-- Investigación sobre cuantización: el registro por capas (v0.1–v0.4) sirve como caso de estudio de recuantización selectiva y su impacto en precisión (GSM8K 95,68%, BoolQ 93,09%).
-- Servicio multilingüe: atención a usuarios en siete idiomas con un solo checkpoint.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de hasta 1M tokens, manteniendo el historial completo del cliente sin truncar.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y llamadas a herramientas externas.
+- Analisis de documentos e imagenes: al ser image-text-to-text, permite extraer informacion de capturas, diagramas o documentos escaneados en flujos de back-office.
+- Procesamiento de video: la etiqueta "video" indica capacidad de analizar contenido audiovisual, util para moderacion o resumen de grabaciones.
+- Asistentes de investigacion con contexto largo: el contexto de 1M tokens permite cargar libros tecnicos o bases de codigo completas para consultas y sintesis.
+- Despliegue en estacion de trabajo DGX Spark: con 61,1 GB de pesos y cuantizacion NVFP4, es viable servir el modelo en una unica GB10 con vLLM, ideal para prototipado y evaluacion local.
+- Agentes autonomos multi-paso: combinando tool calling, razonamiento y decodificacion especulativa (DFlash2 a 102,4 tok/s), es adecuado para agentes que ejecutan tareas encadenadas con baja latencia.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Muestras | Condiciones |
-|---|---|---|---|
-| GSM8K | 95,68% | 1319 | temperatura 0, paralelismo 16, versión v0.4 |
-| BoolQ | 93,09% | 3270 | temperatura 0, paralelismo 16, versión v0.4 |
-
-No se han publicado en la información disponible resultados comparativos frente a otros modelos (MMLU, HumanEval, etc.) ni métricas de latencia o throughput.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| GSM8K | 95,68% | 1319 muestras, temperatura 0, 16-way paralelo (v0.4) |
+| BoolQ | 93,09% | 3270 muestras, temperatura 0, 16-way paralelo (v0.4) |
+| GPQA-Diamond | 76,8% a 82,8% | Con repetition_penalty=1.1, tope de razonamiento 32K |
+| Aceptacion draft MTP | 94,9% | Longitud media de aceptacion 2,90 (v0.41) |
+| Throughput decode (c1, DFlash2) | 102,4 tok/s | DGX Spark, vLLM 0.35.0rc1, pp=2048/tg=128 |
+| Throughput decode (c1, MTP=2) | 90,6 tok/s | Misma configuracion |
+| Throughput decode (c1, sin spec) | 62,6 tok/s | Misma configuracion |
+| Throughput decode (c4, DFlash2) | 205,0 tok/s | Misma configuracion |
+| Throughput decode depth 8192 (c1, DFlash2) | 91,6 tok/s | Frente a 87,8 con MTP=2 y 61,9 sin spec |
 
 ## Requisitos de hardware
 
-- VRAM estimada: checkpoint de ~42 GB en NVFP4; el autor indica `--gpu_memory_utilization 0.52` para 128 GB de memoria unificada (GB10), ~0,49 para la variante MTP.
-- GPU recomendadas: NVIDIA DGX Spark (GB10, SM121a) es el objetivo validado; requiere build nativo de vLLM `0.35.0rc1.dev438` con soporte SM121a.
-- GPU de consumo: no se documenta compatibilidad con RTX 4090 u otras; la cuantización NVFP4 y las instrucciones SM121a apuntan a Blackwell.
-- Despliegue: vLLM (recetas validadas), con `fastsafetensors`, `--kv-cache-dtype nvfp4`, `--enable-prefix-caching` y `--enable-chunked-prefill`; la etiqueta de librería es sglang, pero las recetas son de vLLM.
-- El modelo borrador DFlash2 requiere el plugin `qwen4-dflash-plugin` (`pip install -e plugin/`); sin él, vLLM falla con "arch not found".
-- Offload: la tabla PLE/Engram puede mantenerse en disco y leerse por mmap por paso.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma oficial; el repositorio ocupa 61,1 GB en safetensors, por lo que se requiere al menos ese espacio mas overhead de cache KV (en NVFP4) y activaciones.
+- GPU recomendadas: NVIDIA DGX Spark (GB10, SM121a) es el hardware validado por el autor con vLLM 0.35.0rc1.dev438.
+- Cabe en GPU consumer: no disponible; el tamano de 61,1 GB supera la VRAM de GPUs consumer tipicas.
+- Opciones de despliegue: vLLM (build nativo del repo sunshinejnjn/qwen4-sm121a-native), con plugin qwen4-dflash-plugin para DFlash2; la libreria declarada es sglang.
+- Latencia y throughput: 102,4 tok/s en decodificacion de un solo flujo con DFlash2 (c1), 141,0 (c2) y 205,0 (c4); MTP=2 alcanza 90,6/127,4/149,3 tok/s; sin decodificacion especulativa, 62,6/95,0/122,0 tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4 | 56,8B (nombre 35B-A3B) | 1M | NVFP4/MXFP8 | layered (otra) | Hugging Face, 164 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (según nombre) | 1M | BF16 | según Qwen (no disponible) | Hugging Face |
-| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 | no disponible | no disponible | NVFP4 | otra (enlace en model card) | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Spark-UC-NVFP4 (este) | 35B totales / 3B activos | 1M | layered-dealignai-v0.3-apache-2.0-jnjn-additions | Hugging Face, 454 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
+| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
+| jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim (draft companion) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante "uncensored" elimina filtros de rechazo; el contenido generado puede ser inapropiado y requiere moderación externa en producción.
-- Riesgo de alucinación inherente al modelo base; no se documentan evaluaciones de fidelidad factual.
-- La licencia es por capas y combina Apache 2.0 con condiciones propias del autor; es imprescindible revisar `LICENSE.derivative.md` y el enlace de licencia antes de uso comercial.
-- El nombre "35B-A3B" no coincide con los 56,8B parámetros reales en safetensors; verificar el recuento antes de dimensionar infraestructura.
-- Compatibilidad limitada: validado solo en DGX Spark (GB10/SM121a) con una build concreta de vLLM; otras GPU pueden no funcionar.
-- El modelo borrador DFlash2 depende de un plugin externo; su ausencia rompe el arranque.
-- El contexto de 1M tokens puede degradar la calidad en los extremos de la ventana; no se documentan pruebas de aguja en pajar.
-- Sesgos conocidos del modelo base no documentados en la información disponible.
+- La licencia es compuesta y restrictiva ("layered-dealignai-v0.3-apache-2.0-jnjn-additions"), con terminos adicionales del autor; revisar el archivo LICENSE antes de uso comercial.
+- El modelo es una variante "uncensored", lo que implica menor filtrado de contenido y mayor riesgo de generar respuestas inapropiadas o daninas en produccion.
+- Riesgo de alucinacion inherente a los LLM; no se han publicado evaluaciones de factualidad.
+- El recuento de parametros no esta verificado; no deben inferirse tamanos de pesos o VRAM a partir de el.
+- Requiere hardware Blackwell (SM121a) y una build especifica de vLLM; la portabilidad a otras GPUs no esta documentada.
+- El plugin qwen4-dflash-plugin es necesario para DFlash2; sin el, vLLM falla al cargar la configuracion.
+- El contexto de 1M tokens es una etiqueta del autor; no se han publicado pruebas de degradacion a esa longitud.
+- La cuantizacion mixta (NVFP4/MXFP8/BF16) puede introducir perdida de precision frente al modelo base, aunque el autor reporta GSM8K 95,68% y BoolQ 93,09%.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint intermedio (DealignAI): https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
+- Upstream uncensored: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
 - Licencia: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4/blob/main/LICENSE
+- Draft companion DFlash2: https://huggingface.co/jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim
 - GitHub (scripts y recetas): https://github.com/sunshinejnjn/qwen4-sm121a-native
-- Modelo borrador DFlash2: https://huggingface.co/jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim

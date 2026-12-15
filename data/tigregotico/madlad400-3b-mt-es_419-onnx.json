@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "Linguonnx/madlad400-3b-mt-es_419-onnx",
-  "renamed_at": "2026-11-29T06:19:47.965Z",
+  "renamed_to": "OpenVoiceOS-Model-Exports/madlad400-3b-mt-es_419-onnx",
+  "renamed_at": "2026-12-15T08:51:44.843Z",
   "benchmarks": [],
   "sources": []
 }

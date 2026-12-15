@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Formations en ligne et cours en accès libre - OpenClassrooms",
-      "url": "https://openclassrooms.com/fr/",
-      "snippet": "Formez-vous en ligne à un métier d’avenir. Suivez nos cours ou obtenez un diplôme reconnu pour un nouveau départ."
-    },
-    {
-      "title": "Facebook verrouillé et code reçu par whatsapp - Facebook",
-      "url": "https://forums.commentcamarche.net/forum/affich-38130243-facebook-verrouille-et-code-recu-par-whatsapp",
-      "snippet": "Dec 5, 2024 · Bonjour, Mon compte Facebook est bloqué car on me demande un code par Whatsapp (que je n'utilise pas) ou deux …"
-    },
-    {
-      "title": "Online programs and free-access courses - OpenClassrooms",
-      "url": "https://openclassrooms.com/en/",
-      "snippet": "Train online and get the skills of tomorrow to take control of your career for good."
-    },
-    {
-      "title": "Envahissement par pop up avast [Résolu] - Forum Virus",
-      "url": "https://forums.commentcamarche.net/forum/affich-38001816-envahissement-par-pop-up-avast",
-      "snippet": "Feb 19, 2024 · Bonjour, Mon écran est fréquemment envahit de pop up AVAST, que je ne peux supprimer sauf en redémarrant le …"
-    },
-    {
-      "title": "OpenClassrooms - Blog B2C EN",
-      "url": "https://blog.en.openclassrooms.com/",
-      "snippet": "Jun 2, 2026 · Discover how OpenClassrooms’ career-connected degree pathways combine flexible online learning with real-world …"
-    }
-  ]
+  "sources": []
 }

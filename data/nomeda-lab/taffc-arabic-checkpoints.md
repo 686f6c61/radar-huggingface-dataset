@@ -2,98 +2,89 @@
 
 ## Resumen
 
-`nomeda-lab/taffc-arabic-checkpoints` es un repositorio de checkpoints de investigación que acompaña al artículo "Adaptive WavLM-HuBERT Fusion Mechanism for Cross-Lingual Speech Emotion Recognition: English-to-Arabic Transfer Learning", en revisión mayor para IEEE TAFFC. No es un modelo de lenguaje generativo ni un artefacto listo para producción: es un conjunto de pesos de PyTorch (`.pth`) que documenta los experimentos de reconocimiento de emociones en voz (SER) descritos en el paper, centrados en transferencia inglés-árabe.
+`nomeda-lab/taffc-arabic-checkpoints` es un repositorio de checkpoints asociados al articulo *Adaptive WavLM-HuBERT Fusion Mechanism for Cross-Lingual Speech Emotion Recognition: English-to-Arabic Transfer Learning*, enviado a IEEE TAFFC en fase de revision mayor. No es un modelo unico, sino una coleccion de 473 ficheros que documentan experimentos de reconocimiento de emociones en voz (SER) en arabe, con distintas configuraciones de encoder (WavLM, HuBERT, emotion2vec), estrategias de fusion (gate adaptativo, cross-attention) y regimenes de inicializacion (transferencia desde ingles o entrenamiento desde cero). De los 473 ficheros, 136 corresponden a modelos finales y 229 son estados intermedios descartables que ocupan 183 GB del total de 638,6 GB del repositorio.
 
-El repositorio ocupa 525,1 GB y contiene 473 archivos, de los cuales solo 136 son modelos finales; 229 son estados intermedios de entrenamiento descartables (183 GB). El autor incluye un `MANIFEST.csv` que describe cada checkpoint. Las rutas replican el árbol de directorios del servidor de cómputo, de modo que su significado solo se interpreta consultando ese manifiesto.
+El modelo resuelve un problema concreto: la transferencia cross-lingue de SER desde ingles hacia arabe, un idioma con recursos anotados limitados. La propuesta tecnica central es un mecanismo de fusion con compuerta softmax por muestra que combina representaciones de WavLM y HuBERT, evaluado sobre los corpus arabes BAVED y EYASE. Su relevancia actual es metodologica: publica tanto los modelos finales como el arbol completo de experimentos (barridos de hiperparametros con Optuna, ablaciones de arquitectura, multiples semillas), lo que permite reproducir y auditar los resultados del articulo.
 
-La relevancia es fundamentalmente académica: permite reproducir y auditar ablaciones sobre mecanismos de fusión de encoders auto-supervisados de voz (WavLM, HuBERT y emotion2vec) aplicados a SER bilingüe. No se han publicado resultados de benchmarks en la información disponible.
+El repositorio tiene 0 descargas y 1 like, fue creado el 18 de septiembre de 2026 y actualizado el 10 de octubre de 2026. La licencia figura como `other` sin texto adicional en la model card, y no se declaran idiomas soportados en los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fusión adaptativa WavLM + HuBERT con puerta softmax por muestra; variantes con cross-attention, encoder único (WavLM, HuBERT) y emotion2vec |
-| Parametros totales | no disponible (depende del checkpoint; no se especifica la variante base o large de cada encoder) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de audio, no de texto); duración de los segmentos de audio no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos `.pth` en precisión de entrenamiento) |
-| Idiomas soportados | Árabe (entrenamiento y evaluación de todas las variantes `HPO_*`); inglés (inicialización por transferencia en las variantes `Eng`) |
-| Licencia | other (sin detallar en la model card) |
-| Formato de pesos | PyTorch `.pth` (state dicts), más `MANIFEST.csv` con la descripción de cada archivo |
+| Arquitectura | Encoders SSL de voz (WavLM, HuBERT, emotion2vec) con cabeza de clasificacion y mecanismo de fusion (gate adaptativo o cross-attention) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pth`, sin versiones cuantizadas) |
+| Idiomas soportados | arabe (entrenamiento y evaluacion); inicializacion desde ingles en los runs `Eng` |
+| Licencia | other |
+| Formato de pesos | PyTorch `.pth` (checkpoints de entrenamiento, no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El núcleo del trabajo es un mecanismo de fusión adaptativa entre dos encoders auto-supervisados de voz, WavLM y HuBERT, mediante una puerta softmax calculada por muestra que pondera dinámicamente la contribución de cada encoder. El repositorio incluye también una variante con cross-attention en lugar de la puerta (`CrossAttn`), variantes con un único encoder (`WavLM`, `HuBERT`), un tercer encoder ajeno a la fusión (`E2V`, emotion2vec) y ejecuciones con el encoder congelado y solo una cabeza lineal entrenada (`_Frozen`). Las variantes `LP_` (linear probe) fueron descartadas en la revisión del artículo.
+La arquitectura combina dos encoders auto-supervisados de voz, WavLM y HuBERT, mediante un mecanismo de fusion con compuerta softmax calculada por muestra (`Fusion`), comparado frente a una fusion por cross-attention (`CrossAttn`) y frente a cada encoder por separado (`WavLM`, `HuBERT`). Como tercer encoder independiente se incluye emotion2vec (`E2V`). Sobre las representaciones fusionadas se aplica una cabeza de clasificacion de emociones; en la variante `_Frozen` el encoder permanece congelado y solo se entrena una cabeza lineal.
 
-Los regímenes de entrenamiento se codifican en el nombre del directorio: `Eng` indica pesos inicializados desde un checkpoint entrenado en inglés (transfer learning) y `Scr` indica entrenamiento desde cero (solo preentrenamiento SSL, sin etapa en inglés). Los corpus empleados son BAVED y EYASE, usados por separado (`_BAVED`, `_EYASE`) o combinados. El autor advierte explícitamente de una trampa de nomenclatura: todas las ejecuciones `HPO_*` entrenan y evalúan en árabe, y `Eng` describe la inicialización, no el idioma de los datos. No se detalla el número de tokens, la composición completa de los datasets ni si hubo RLHF o DPO (no aplicable a esta tarea). La métrica de referencia en los nombres de archivo es UAR (unweighted average recall).
+Los regimenes de entrenamiento se codifican en el nombre del directorio: `Eng` indica inicializacion desde el checkpoint entrenado en ingles (transferencia), mientras que `Scr` indica entrenamiento desde cero con solo pre-entrenamiento SSL. Los runs `HPO_*` entrenan y evaluan siempre sobre arabe, aunque el prefijo `Eng` aluda a la inicializacion y no a los datos. Los corpus empleados son BAVED y EYASE, bien por separado (`_BAVED`, `_EYASE`) o combinados cuando no aparece sufijo. El ajuste de hiperparametros se realizo con Optuna (`trial<N>_BEST_uar<X>.pth`) y se ejecutaron multiples semillas (`5seeds`, `seed<N>`). La metrica de seleccion visible en los nombres de fichero es UAR (unweighted average recall). No se dispone de datos sobre numero de tokens, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de emociones en voz (SER) sobre audio en árabe.
-- Transferencia cross-lingual inglés-árabe mediante inicialización desde checkpoints entrenados en inglés.
-- Fusión de representaciones de WavLM y HuBERT con puerta adaptativa por muestra.
-- Variante alternativa de fusión por cross-attention.
-- Ejecuciones con encoders individuales (WavLM, HuBERT) y con emotion2vec como comparador.
-- Variantes con encoder congelado y cabeza lineal, útiles para evaluación de representaciones.
-- Reproducibilidad de ablaciones por semilla (varias semillas por configuración).
-- No genera texto, no soporta tool calling ni function calling, no implementa agentes ni razonamiento multi-paso, no tiene visión ni capacidades matemáticas.
-- La salida es una predicción de clase emocional; la métrica reportada en los nombres de archivo es UAR.
+- Clasificacion de emociones en voz (speech emotion recognition) sobre audio en arabe.
+- Transferencia cross-lingue desde un modelo inicializado en ingles hacia datos arabes.
+- Fusion de dos encoders SSL (WavLM + HuBERT) con compuerta adaptativa por muestra.
+- Ablaciones de arquitectura: encoder unico (WavLM, HuBERT), fusion por cross-attention, y encoder alternativo emotion2vec.
+- Evaluacion en dos corpus arabes (BAVED y EYASE) por separado o combinados.
+- Modo linear probe con encoder congelado (`_Frozen`).
+- No soporta generacion de texto, tool calling, agentes, vision ni audio generativo: es un modelo discriminativo de clasificacion.
 
 ## Casos de uso
 
-- Reproducción del artículo: descargar los checkpoints finales (`FINAL_BEST_seed<N>.pth`, `best_model_seed<N>.pth`) y el `MANIFEST.csv` para replicar las tablas y figuras del paper sobre los corpus BAVED y EYASE.
-- Ablación de mecanismos de fusión: comparar la puerta adaptativa frente a cross-attention, encoders individuales y emotion2vec bajo el mismo protocolo de evaluación en árabe.
-- Estudio de transferencia cross-lingual: usar las variantes `Eng` frente a `Scr` para medir cuánto aporta la inicialización en inglés al rendimiento en árabe.
-- Analítica de emociones en centros de llamadas en árabe: integrar un checkpoint final como clasificador de emoción sobre segmentos de audio de conversaciones, siempre que se valide antes en el dominio concreto.
-- Investigación en bienestar y salud mental: emplear las representaciones con encoder congelado como extractor de características para estudios posteriores, con las cautelas éticas y de sesgo correspondientes.
-- Indexado y moderación de contenido audiovisual en árabe: clasificar el tono emocional de clips para tareas de etiquetado o priorización de revisión.
-- Benchmark de encoders SSL para árabe: utilizar las variantes WavLM, HuBERT y emotion2vec como línea base comparable sobre los mismos corpus.
-- Punto de partida para fine-tuning en un dominio específico: reutilizar los pesos finales y ajustar con datos propios cuando el dominio difiera de BAVED/EYASE.
+- Analisis de emociones en llamadas de atencion al cliente en arabe: el modelo clasifica el estado emocional del hablante a partir del audio, lo que permite enrutar llamadas o priorizar casos con tono negativo en centros de contacto de habla arabe.
+- Investigacion en transferencia cross-lingue: los checkpoints `Eng` frente a `Scr` permiten comparar directamente el efecto de inicializar desde ingles en un idioma de bajos recursos, util para replicar o extender el articulo.
+- Reproduccion de resultados de IEEE TAFFC: el `MANIFEST.csv` y los ficheros `FINAL_BEST_seed<N>.pth` permiten regenerar las cifras publicadas semilla a semilla.
+- Ablaciones controladas de fusion de encoders: los runs `Fusion`, `CrossAttn`, `WavLM`, `HuBERT` y `E2V` sirven para estudiar que aporta cada componente en un mismo pipeline de datos.
+- Evaluacion comparativa de corpus: los runs con sufijo `_BAVED`, `_EYASE` y sin sufijo permiten medir el impacto de entrenar con un corpus frente a combinar ambos.
+- Seleccion de arquitectura para produccion: los modelos finales pueden servir como punto de partida para un clasificador de emociones en arabe, congelando el encoder (`_Frozen`) si se necesita un despliegue ligero con solo una cabeza lineal.
+- Auditoria de experimentos: el arbol de directorios y el manifiesto documentan barridos de Optuna y estados intermedios, util para revisiones de articulos o para depurar resultados anomales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de métricas; solo se menciona UAR en los nombres de algunos archivos, sin valores concretos asociados en los datos proporcionados. No se deben inferir cifras a partir de esos nombres.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona la metrica UAR codificada en algunos nombres de fichero (`uar<X>.pth`), sin valores numericos concretos ni comparaciones.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: no disponible de forma oficial; el autor no publica cifras. Como referencia orientativa, no confirmada por el repositorio, un encoder tipo WavLM o HuBERT en variante base ronda los 95 M de parámetros, y la fusión de dos encoders duplica aproximadamente esa huella de pesos; el total real depende de la variante incluida en cada checkpoint.
-- GPU recomendadas: no disponibles. El autor menciona un "servidor de cómputo" sin especificar modelo de GPU. Para inferencia de un modelo de este tamaño, cualquier GPU con varios GB de VRAM es en principio suficiente.
-- GPU de consumo: probablemente viable en GPUs de consumo recientes (por ejemplo, RTX 3060 12 GB o superiores) para inferencia, dado el tamaño típico de los encoders; no confirmado por el autor.
-- Opciones de despliegue: no se documentan. Al ser pesos `.pth` de PyTorch, el despliegue requiere cargar los state dicts en PyTorch e implementar la lógica de fusión del paper. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que son herramientas orientadas a modelos de lenguaje.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Al ser checkpoints de encoders SSL de voz (WavLM/HuBERT, tipicamente cientos de millones de parametros) mas cabeza de clasificacion, la inferencia es ligera en comparacion con LLM, pero no hay datos de tamano por fichero.
+- GPU recomendadas: no disponible. El entrenamiento de los encoders SSL y los barridos de Optuna sobre multiples semillas requieren GPU de datacenter (A100/H100) por el volumen de experimentos, pero no se especifica.
+- Cabe en GPU consumer: no disponible; no se detalla el tamano de cada checkpoint.
+- Opciones de despliegue: los pesos estan en PyTorch `.pth`; no hay versiones GGUF, ONNX ni integracion con vLLM, llama.cpp, Ollama o TGI. El despliegue requeriria cargar los `.pth` con PyTorch y el codigo de inferencia del articulo.
+- Latencia y throughput: no disponible.
+- Almacenamiento: el repositorio completo ocupa 638,6 GB, de los cuales 183 GB son estados intermedios descartables; conviene descargar solo los ficheros marcados como "keep" en `MANIFEST.csv`.
 
 ## Comparativa con modelos similares
 
-No se han publicado datos comparativos en la información disponible. El propio repositorio contiene los comparadores internos del estudio, que se pueden resumir así:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| taffc-arabic-checkpoints | SER arabe, fusion WavLM+HuBERT | no disponible | no disponible | other | Hugging Face, 638,6 GB |
+| WavLM (encoder base) | SSL de voz generico | no disponible | no disponible | no disponible | Hugging Face |
+| HuBERT (encoder base) | SSL de voz generico | no disponible | no disponible | no disponible | Hugging Face |
+| emotion2vec | SSL de voz para emociones | no disponible | no disponible | no disponible | Hugging Face |
 
-| Variante | Encoder o fusión | Inicialización | Corpus |
-|---|---|---|---|
-| `Fusion` / `5seeds` | WavLM + HuBERT con puerta softmax | `Eng` o `Scr` | BAVED, EYASE o ambos |
-| `CrossAttn` | WavLM + HuBERT con cross-attention | `Eng` o `Scr` | BAVED, EYASE o ambos |
-| `WavLM` | solo WavLM | `Eng` o `Scr` | BAVED, EYASE o ambos |
-| `HuBERT` | solo HuBERT | `Eng` o `Scr` | BAVED, EYASE o ambos |
-| `E2V` | emotion2vec | según ejecución | BAVED, EYASE o ambos |
-| `_Frozen` | cualquiera de los anteriores con encoder congelado | `Eng` o `Scr` | BAVED, EYASE o ambos |
-
-No hay métricas publicadas que permitan comparar estas variantes entre sí ni con modelos externos.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a la naturaleza y disponibilidad de cada componente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a instrucciones; cualquier uso en ese sentido es un error de categoría.
-- La licencia es `other` y no se detalla en la model card, por lo que el uso comercial queda sin regular explícitamente y debe consultarse con el autor.
-- El repositorio pesa 525,1 GB y contiene 229 archivos intermedios descartables (183 GB); descargarlo completo es costoso e innecesario si solo se buscan los modelos finales.
-- Las rutas reflejan el árbol del servidor y no son autoexplicativas; el significado real está en `MANIFEST.csv`. Renombrar archivos rompe la lógica de sincronización del autor.
-- Trampa de nomenclatura documentada: `Eng` indica inicialización desde inglés, no datos en inglés; todas las ejecuciones `HPO_*` entrenan y evalúan en árabe.
-- No hay resultados de evaluación publicados en la información disponible, ni pipeline declarado, ni idiomas listados formalmente en los metadatos de Hugging Face.
-- Sesgos potenciales: los corpus BAVED y EYASE tienen dominios, hablantes y condiciones de grabación concretos; el rendimiento puede degradarse fuera de ellos. No se documentan análisis de sesgo por género, dialecto o edad.
-- Riesgo de alucinación no aplica (no es generativo), pero sí existe riesgo de clasificación errónea de emoción en audio ruidoso o fuera de dominio.
-- Las fechas de creación y actualización del repositorio (2026) figuran tal cual en los metadatos proporcionados.
-- Cero descargas y cero "likes": no hay evidencia de uso comunitario ni de validación externa.
-- No hay soporte declarado para cuantización ni para runtimes de inferencia optimizados, lo que complica un despliegue en producción sin trabajo adicional.
+- El repositorio no es un modelo listo para usar: contiene 473 ficheros de experimentos, con nombres de directorio que reflejan el arbol del servidor de computo y no la semantica del modelo. Es imprescindible leer `MANIFEST.csv` antes de descargar.
+- 183 GB corresponden a estados intermedios descartables (`training_resume`, `trial`, `epoch`); descargar el repo completo es innecesario y costoso.
+- La licencia es `other` sin texto explicito en la model card: es necesario consultar el articulo o contactar con los autores antes de cualquier uso comercial.
+- El modelo esta entrenado y evaluado solo en arabe (con inicializacion en ingles); no hay evidencia de generalizacion a otros idiomas.
+- No se declaran idiomas soportados en los metadatos de Hugging Face.
+- Al ser un modelo discriminativo de clasificacion emocional, no admite generacion, tool calling ni agentes.
+- No hay datos publicados de sesgos, tasas de error por dominio ni robustez ante ruido o acentos; riesgo de alucinacion no aplica, pero si el de sobreajuste a los corpus BAVED y EYASE.
+- No se proporciona codigo de inferencia en la informacion disponible; habria que obtenerlo del articulo o del repositorio de los autores.
+- El pipeline no esta definido en Hugging Face (`pipeline: no disponible`), por lo que no se puede cargar con `pipeline()` sin configuracion manual.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nomeda-lab/taffc-arabic-checkpoints
+- Repositorio en Hugging Face: https://huggingface.co/nomeda-lab/taffc-arabic-checkpoints
 - Manifiesto de checkpoints: https://huggingface.co/nomeda-lab/taffc-arabic-checkpoints/blob/main/MANIFEST.csv
-- Paper de referencia (citado en la model card, sin enlace directo): "Adaptive WavLM-HuBERT Fusion Mechanism for Cross-Lingual Speech Emotion Recognition: English-to-Arabic Transfer Learning", IEEE TAFFC, en revisión mayor.
-- Búsqueda web: no se han encontrado resultados relevantes; las consultas devolvieron contenido no relacionado (Reddit, Zhihu) sin vínculo con el modelo.
+- Articulo de referencia: *Adaptive WavLM-HuBERT Fusion Mechanism for Cross-Lingual Speech Emotion Recognition: English-to-Arabic Transfer Learning*, IEEE TAFFC (en revision mayor; sin DOI disponible)

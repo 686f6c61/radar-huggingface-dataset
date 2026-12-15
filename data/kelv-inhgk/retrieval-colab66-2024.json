@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "kelv-inhgk/retrieval-colab66-2024",
+  "slug": "kelv-inhgk-retrieval-colab66-2024",
+  "author": "kelv-inhgk",
+  "url": "https://huggingface.co/kelv-inhgk/retrieval-colab66-2024",
+  "created_at": "2026-12-15T05:31:23.000Z",
+  "updated_at": "2026-12-15T05:31:27.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "blip",
+    "pytorch",
+    "retrieval",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 16576,
+  "parameters_human": "16576",
+  "storage_bytes": 66784,
+  "storage_human": "66784 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "What is a Stellium? | Astrology Answers",
+      "url": "https://www.astrologyanswers.com/article/what-is-a-stellium/",
+      "snippet": "Nov 23, 2024 · Gemini Stellium Gemini is the sign of the mind, so a Gemini stellium means you can have a super mind. This may …Read more"
+    }
+  ]
+}

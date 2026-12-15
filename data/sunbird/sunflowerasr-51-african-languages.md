@@ -2,90 +2,87 @@
 
 ## Resumen
 
-SunflowerASR-51-african-languages es un modelo de reconocimiento automatico del habla (ASR) desarrollado por Sunbird, construido como un fine-tuning de Whisper large-v3. Su objetivo es cubrir 51 idiomas africanos, muchos de ellos con recursos limitados y practicamente ausentes en los sistemas ASR comerciales, ademas del ingles y el frances como lenguas vehiculares. El modelo tiene 1.543.490.560 parametros y se distribuye en formato safetensors bajo licencia Apache 2.0, aunque el acceso esta restringido y requiere aceptar las condiciones en Hugging Face.
+SunflowerASR-51-african-languages es un modelo de reconocimiento automático del habla (ASR) desarrollado por Sunbird, obtenido mediante ajuste fino de Whisper large-v3 de OpenAI sobre 51 idiomas africanos (más inglés y francés). El modelo resuelve el problema de la cobertura insuficiente de lenguas africanas en los sistemas ASR convencionales, un ámbito históricamente con muy pocos datos y modelos disponibles.
 
-El modelo parte de `huwenjie333/whisper-v3-ft-af51-0903`, un checkpoint intermedio ya ajustado sobre Whisper large-v3, y aplica un entrenamiento adicional con GRPO (Group Relative Policy Optimization), una tecnica de optimizacion por refuerzo habitualmente asociada a modelos de lenguaje pero poco frecuente en ASR. Este enfoque busca optimizar directamente metricas de error de transcripcion (CER) en lugar de la perdida de entropia cruzada tradicional, lo que resulta especialmente util en idiomas con ortografias complejas o datos escasos.
+Se trata de un transformer encoder-decoder con aproximadamente 1.543 millones de parámetros, heredado de la arquitectura Whisper large-v3, y está publicado en Hugging Face con licencia Apache 2.0 y acceso restringido (gated). Su relevancia actual radica en que cubre más de 50 lenguas africanas en un único checkpoint, incluyendo idiomas de bajos recursos como bambara, ewe, wolof, yoruba o zulú, lo que lo convierte en una pieza útil para proyectos de transcripción, subtitulado y accesibilidad en el continente africano.
 
-La relevancia del modelo reside en su cobertura linguistica: incluye idiomas como yoruba, hausa, swahili, amharo, zulu, xhosa, wolof, somali, malgache y un largo etcetera de lenguas africanas, con 1957 descargas y 45 likes en el momento de la consulta. Es una pieza relevante para proyectos de inclusion digital, transcripcion de contenido local y preservacion linguistica.
+El modelo se ha entrenado con un proceso de ajuste fino que incluye GRPO (Group Relative Policy Optimization), una técnica de optimización por refuerzo, sobre datasets filtrados por CER, lo que indica un esfuerzo explícito por reducir la tasa de error en lenguas de bajos recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3) |
 | Parametros totales | 1.543.490.560 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (Whisper large-v3 emplea ventanas de audio de 30 s) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | 51 idiomas: eng, ach, afr, aka, amh, bam, bem, ber, cgg, dag, dga, ewe, fra, ful, hau, ibo, kab, kau, kik, kin, kln, koo, kpo, led, lgg, lin, lth, lug, luo, luy, mlg, myx, nbl, nya, nyn, orm, pcm, ruc, rwm, sna, som, sot, swa, teo, tsn, ttj, wol, xho, xog, yor, zul |
-| Licencia | apache-2.0 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s, estándar en Whisper) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | 51 idiomas africanos + inglés + francés (eng, ach, afr, aka, amh, bam, bem, ber, cgg, dag, dga, ewe, fra, ful, hau, ibo, kab, kau, kik, kin, kln, koo, kpo, led, lgg, lin, lth, lug, luo, luy, mlg, myx, nbl, nya, nyn, orm, pcm, ruc, rwm, sna, som, sot, swa, teo, tsn, ttj, wol, xho, xog, yor, zul) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura encoder-decoder de Whisper large-v3, un transformer con encoder de audio y decoder autoregresivo que procesa ventanas de 30 segundos de audio muestreado a 16 kHz y genera tokens de texto. Cuenta con aproximadamente 1.540 millones de parametros, coherente con el tamano de Whisper large-v3.
+El modelo sigue la arquitectura Whisper large-v3: un transformer encoder-decoder con 1.543 millones de parámetros, diseñado para transcripción de audio de hasta 30 segundos por ventana. El modelo base es `openai/whisper-large-v3`, y el checkpoint del que deriva directamente es `huwenjie333/whisper-v3-ft-af51-0903`, lo que sugiere un pipeline de ajuste en dos etapas.
 
-El entrenamiento parte de `huwenjie333/whisper-v3-ft-af51-0903`, un checkpoint ya ajustado sobre Whisper large-v3 para el conjunto de 51 idiomas africanos. Sobre esa base se aplica GRPO (Group Relative Policy Optimization), una variante de optimizacion por refuerzo que compara grupos de hipotesis generadas para el mismo audio y recompensa las que reducen el error de transcripcion. Los datasets empleados en el proceso de optimizacion son `huwenjie333/speech-cer-filtered-0.4-full` y `huwenjie333/speech-cer-filtered-0.4-top200-cer-gap`, segun los metadatos del repositorio. No se dispone de informacion detallada sobre el numero total de horas de audio, la composicion exacta del corpus ni los hiperparametros de entrenamiento.
+El entrenamiento combina ajuste supervisado sobre datasets filtrados por CER (`huwenjie333/speech-cer-filtered-0.4-full` y `huwenjie333/speech-cer-filtered-0.4-top200-cer-gap`) con una fase de optimización por refuerzo mediante GRPO. Esta combinación apunta a mejorar la precisión en lenguas con pocos datos mediante filtrado de muestras de baja calidad y optimización directa de la métrica de error. No se dispone de información sobre el número exacto de tokens de audio ni sobre la composición detallada del dataset.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en 51 idiomas africanos, mas ingles y frances.
-- Reconocimiento de habla multilingue con un unico modelo, sin necesidad de cargar un checkpoint distinto por idioma.
-- Manejo de idiomas de bajos recursos como acholi (ach), bambara (bam), bemba (bem), kabyle (kab), kikuyu (kik), lingala (lin), luo (luo), malgache (mlg), nyanja (nya), oromo (orm), sango (sg), sesotho (sot), tsonga (tsn), wolof (wol) o xhosa (xho), entre otros.
-- Procesamiento de audio en ventanas de 30 segundos, segun la arquitectura Whisper.
-- Integracion con la libreria `transformers` y el pipeline `automatic-speech-recognition`.
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
-- No se documentan capacidades de traduccion, diarizacion de hablantes, timestamps por palabra ni tool calling; la informacion disponible no las confirma.
+- Transcripción automática de voz (ASR) en 51 idiomas africanos más inglés y francés.
+- Reconocimiento de habla multilingüe en un único modelo, sin necesidad de cambiar de checkpoint por idioma.
+- Soporte de audio de hasta 30 segundos por ventana (característica de Whisper).
+- Compatible con la librería `transformers` y con endpoints de inferencia de Hugging Face (`endpoints_compatible`).
+- Capacidad de identificar el idioma del audio (heredada de Whisper).
+- No dispone de capacidades de visión, audio generativo, tool calling ni agentes; es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripcion de contenido audiovisual local: cadenas de radio y television en swahili, yoruba, hausa o amharo pueden generar subtitulos automaticos con un unico modelo desplegado, evitando mantener un sistema distinto por idioma.
-- Inclusion digital en servicios publicos: administraciones de paises africanos pueden transcribir llamadas o mensajes de voz de ciudadanos en su lengua materna (por ejemplo, wolof en Senegal o bambara en Mali) para su posterior tramitacion.
-- Investigacion linguistica y preservacion: corpus orales de lenguas con poca representacion escrita (acholi, luganda, kikuyu) pueden transcribirse de forma masiva para alimentar diccionarios y estudios.
-- Atencion al cliente por voz: empresas de telefonia o banca en Africa subsahariana pueden integrar el modelo en un pipeline ASR mas NLU para atender consultas en swahili, zulu o xhosa sin depender de proveedores propietarios.
-- Accesibilidad: generacion de subtitulos en directo para personas con discapacidad auditiva en paises donde las herramientas comerciales no cubren la lengua local.
-- Analisis de medios y monitorizacion: seguimiento de emisiones de radio en varios idiomas simultaneamente para estudios de opinion o verificacion de hechos, gracias a la cobertura multilingue en un solo checkpoint.
-- Archivado y busqueda de audio: transcripcion de archivos historicos de emisoras locales para permitir busqueda por texto sobre el contenido hablado.
+- Transcripción de reuniones y llamadas en lenguas africanas: el modelo permite convertir audio a texto en idiomas como swahili, yoruba o amárico, útil para organizaciones que operan en varios países africanos con un solo modelo.
+- Subtitulado y accesibilidad: generación de subtítulos automáticos para contenido audiovisual en lenguas africanas de bajos recursos, donde los servicios comerciales de ASR suelen fallar o no ofrecer soporte.
+- Servicios de atención al cliente por voz: transcripción de llamadas en centros de contacto multilingües en África, aprovechando la cobertura de 51 idiomas en un único checkpoint.
+- Investigación lingüística y documentación de lenguas: transcripción de grabaciones de campo en lenguas minoritarias como bam, ewe o wolof para corpus lingüísticos.
+- Sistemas de salud y educación: transcripción de consultas médicas o clases grabadas en zonas rurales con lenguas locales, facilitando la digitalización de contenido.
+- Pipelines de análisis de medios: integración en sistemas de búsqueda y clasificación de contenido de audio en múltiples lenguas africanas, usando la salida de texto para indexación.
+- Evaluación comparativa de ASR: uso como baseline para medir el rendimiento de futuros modelos en lenguas africanas, dado que cubre un conjunto amplio de idiomas en un solo artefacto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision FP16: aproximadamente 3,1 GB solo para los pesos (1.543 millones de parametros), mas memoria para activaciones y buffers de audio; en la practica se recomienda al menos 6-8 GB de VRAM.
-- En cuantizacion INT8 la huella de pesos se reduce a unos 1,5-2 GB, aunque no se especifican en la informacion los formatos de cuantizacion soportados.
-- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegues de alto throughput; RTX 4090, RTX 3090 o RTX A6000 para inferencia en servidor de un solo nodo.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080) en FP16 o INT8.
-- Opciones de despliegue: `transformers` con pipeline `automatic-speech-recognition`, servidores de inferencia compatibles con la API de Hugging Face (tag `endpoints_compatible`); no se confirma soporte explicito de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: al tratarse de un modelo de 1.543 millones de parámetros, en precisión completa (fp32) requiere aproximadamente 6,2 GB de VRAM; en fp16/bf16, unos 3,1 GB; en cuantización de 8 bits, alrededor de 1,6 GB.
+- GPU recomendadas: A100, H100 o L40S para despliegue en producción con alta concurrencia; RTX 4090 o RTX A6000 para inferencia de baja latencia en un solo nodo.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 4 GB de VRAM en fp16 (por ejemplo, RTX 3060, RTX 4060, RTX 2070) o en cuantización de 8 bits en GPUs con 2-3 GB.
+- Opciones de despliegue: `transformers` (pipeline de ASR), vLLM (con soporte de Whisper), TGI, llama.cpp (si se convierte a GGUF), y endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana de audio | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SunflowerASR-51-african-languages | 1.543 M | 30 s por ventana (Whisper) | 51 idiomas africanos + eng, fra | Apache 2.0 | Gated en Hugging Face |
-| Whisper large-v3 (OpenAI) | 1.550 M aprox. | 30 s por ventana | ~99 idiomas, cobertura africana limitada | MIT | Abierto |
-| MMS (Meta) | variable por idioma | no disponible | mas de 1000 idiomas | CC-BY-NC 4.0 | Abierto |
-| Seamless M4T | no disponible | no disponible | ~100 idiomas de entrada | CC-BY-NC 4.0 | Abierto |
+| SunflowerASR-51-african-languages | 1.543 M | 30 s de audio | 51 africanos + eng + fra | Apache 2.0 | Gated en Hugging Face |
+| Whisper large-v3 (OpenAI) | 1.550 M | 30 s de audio | ~99 idiomas, cobertura africana limitada | MIT | Abierto |
+| MMS (Meta) | ~1.000 M | variable | >1.000 idiomas | CC-BY-NC 4.0 | Abierto |
+| Whisper large-v3-turbo | 809 M | 30 s de audio | ~99 idiomas | MIT | Abierto |
 
-La comparacion con Whisper large-v3 es la mas directa, ya que SunflowerASR parte de el; la diferencia principal es la especializacion en lenguas africanas y el ajuste con GRPO. Frente a MMS y Seamless M4T, la ventaja de SunflowerASR es la licencia Apache 2.0, que permite uso comercial sin las restricciones no comerciales de los modelos de Meta.
+El modelo de Sunbird se diferencia de Whisper large-v3 por su especialización en lenguas africanas y su proceso de ajuste con GRPO y filtrado por CER, lo que debería traducirse en mejor rendimiento en esos idiomas concretos. Frente a MMS de Meta, SunflowerASR cubre menos idiomas pero con licencia Apache 2.0 (permite uso comercial), mientras que MMS usa CC-BY-NC 4.0 (no comercial). No se dispone de datos de benchmarks comparativos publicados.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Sesgos desconocidos: no se documenta el equilibrio del corpus de entrenamiento entre idiomas; es probable que los idiomas con mas datos (swahili, yoruba, hausa) rindan mejor que los de muy bajos recursos (sango, tigrinya, venda).
-- Riesgo de alucinacion: como todo modelo Whisper, puede generar texto plausible en silencios o ruido, especialmente en idiomas con pocos datos.
-- Limitacion de contexto: la ventana de audio de 30 segundos obliga a segmentar audios largos, con riesgo de cortes en fronteras de palabra si la segmentacion no es cuidadosa.
-- Cobertura limitada de variantes dialectales: la lista de 51 idiomas no especifica que variantes o dialectos se cubren dentro de cada codigo ISO.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero conviene revisar las condiciones del gate de Hugging Face y de los datasets de origen por posibles restricciones adicionales.
-- No se documentan requisitos de normalizacion de audio, marcas de idioma ni comportamiento en code-switching dentro de una misma frase.
+- Sesgos conocidos: al derivar de Whisper large-v3, hereda los sesgos del modelo base, especialmente en acentos y variedades dialectales poco representadas en los datos de ajuste.
+- Riesgo de alucinación: los modelos Whisper pueden generar transcripciones inventadas en segmentos de silencio o ruido, especialmente en lenguas de bajos recursos; se recomienda validación humana en producción.
+- Limitaciones de contexto: ventana de audio de 30 segundos por segmento; audios más largos requieren segmentación previa.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al modelo está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveat de producción: no se han publicado benchmarks ni métricas de WER/CER por idioma, por lo que el rendimiento real en cada lengua debe validarse con datos propios antes de desplegar.
+- El modelo no soporta traducción de audio a texto en otros idiomas distintos de los listados, ni tareas de generación de audio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sunbird/SunflowerASR-51-african-languages
-- Modelo base intermedio: https://huggingface.co/huwenjie333/whisper-v3-ft-af51-0903
-- Whisper large-v3 (OpenAI): https://huggingface.co/openai/whisper-large-v3
-- Dataset de optimizacion (full): https://huggingface.co/datasets/huwenjie333/speech-cer-filtered-0.4-full
-- Dataset de optimizacion (top200 CER gap): https://huggingface.co/datasets/huwenjie333/speech-cer-filtered-0.4-top200-cer-gap
-- Referencia arXiv indicada en los metadatos: arxiv:2610.30663 (no verificable en la informacion disponible)
+- Hugging Face: https://huggingface.co/Sunbird/SunflowerASR-51-african-languages
+- Paper (arXiv): https://arxiv.org/abs/2610.30663
+- Modelo base: https://huggingface.co/openai/whisper-large-v3
+- Checkpoint previo: https://huggingface.co/huwenjie333/whisper-v3-ft-af51-0903
+- Dataset 1: https://huggingface.co/datasets/huwenjie333/speech-cer-filtered-0.4-full
+- Dataset 2: https://huggingface.co/datasets/huwenjie333/speech-cer-filtered-0.4-top200-cer-gap

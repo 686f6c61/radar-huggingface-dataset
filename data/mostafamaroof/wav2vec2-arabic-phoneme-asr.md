@@ -2,95 +2,96 @@
 
 ## Resumen
 
-El modelo `MostafaMaroof/wav2vec2-arabic-phoneme-asr` es un sistema de reconocimiento automatico del habla (ASR) especializado en la transcripcion fonetica del arabe. Desarrollado por MostafaMaroof, no transcribe palabras sino fonemas: convierte una senal de audio en una secuencia de sonidos en estilo Halabi, lo que lo hace especialmente util para evaluacion de pronunciacion y verificacion de recitacion coranica.
+`MostafaMaroof/wav2vec2-arabic-phoneme-asr` es un modelo de reconocimiento automático del habla (ASR) especializado en la transcripción fonética del árabe. Desarrollado por el usuario MostafaMaroof y publicado en Hugging Face, parte del modelo base `facebook/wav2vec2-large-xlsr-53` y se ha afinado mediante CTC (Connectionist Temporal Classification) para emitir secuencias de fonemas en lugar de texto árabe. Su propósito principal es la evaluación de pronunciación y el análisis fonético en árabe estándar moderno y recitación coránica.
 
-Se trata de un fine-tuning de `facebook/wav2vec2-large-xlsr-53`, un transformer convolucional-recurrente con cabeza CTC de aproximadamente 315 millones de parametros. La version v3, la actual, parte de la v2 del mismo repositorio y corrige problemas de calidad en los datos de entrenamiento y en el formato de salida, ademas de aplicar aumentacion de datos para mejorar la robustez frente a distintas voces y condiciones de grabacion.
+El modelo v3 aquí descrito se entrena a partir de la versión anterior (v2) del mismo repositorio, con datos depurados (se eliminaron 3.353 clips con transcripciones inconsistentes) y aumento de datos durante el entrenamiento (cambios aleatorios de velocidad, ruido ligero y enmascarado de fragmentos). Emplea aproximadamente 315,5 millones de parámetros y un tamaño de repositorio de 5,0 GB, con licencia Apache 2.0.
 
-El modelo esta pensado para arabe estandar moderno (MSA) y recitacion coranica, no para dialectos ni habla coloquial. Su licencia Apache 2.0 y su integracion nativa con `transformers` lo hacen facil de desplegar en pipelines de evaluacion fonetica, herramientas de aprendizaje de idiomas o sistemas de control de calidad de recitacion.
+Es relevante ahora porque el autor ha publicado un modelo sucesor, `w2v-bert-2.0-arabic-phoneme-asr`, que reduce el error fonético en torno a un 44 % (PER de 5,23 % frente a 9,33 % en `iqra_dev`). Este repositorio permanece en línea pero no recibirá más actualizaciones, por lo que se recomienda solo para proyectos existentes o como referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2 (CNN feature extractor + transformer encoder) con cabeza CTC |
+| Arquitectura | Wav2Vec2 (transformer convolucional-autoencoder + encoder Transformer) con cabeza CTC |
 | Parametros totales | 315.520.720 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio; el modelo procesa clips de audio, no texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Arabe (ar): arabe estandar moderno y recitacion coranica |
+| Longitud de contexto | no disponible (modelo de audio; ventana de entrada limitada por la arquitectura Wav2Vec2) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones específicas) |
+| Idiomas soportados | árabe (`ar`), árabe estándar moderno y recitación coránica |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Wav2Vec2: un extractor de caracteristicas convolucional que procesa la forma de onda de audio a 16 kHz y un encoder transformer que genera representaciones contextuales, sobre las que se aplica una cabeza de clasificacion CTC para producir directamente la secuencia de fonemas. Parte de `facebook/wav2vec2-large-xlsr-53` y se entreno de forma continuada desde la v2 del mismo repositorio.
+El modelo se basa en `facebook/wav2vec2-large-xlsr-53`, una arquitectura Wav2Vec2 con encoder Transformer preentrenado en 53 idiomas. Sobre esa base se añade una cabeza CTC para la clasificación de fonemas. La salida es una secuencia de fonemas en estilo Halabi, separados por espacios, sin texto árabe. El procesado de audio requiere entradas de 16 kHz mono.
 
-Los datos de entrenamiento combinan el Arabic Speech Corpus (3,5 horas) y el conjunto Iqra_train (75,1 horas tras limpieza). En la v3 se eliminaron 3.353 clips cuyas transcripciones no coincidian con el audio (por ejemplo, etiquetas de cuatro sonidos en clips que contenian un verso completo). El entrenamiento consto de 16.086 pasos, con aproximadamente 2 minutos de audio por paso y una tasa de aprendizaje de 5e-5 con decaimiento hasta cero, realizado en una unica GPU Kaggle T4 durante unas 6 horas. Se aplico aumentacion de datos consistente en variacion aleatoria de velocidad, adicion de ruido ligero y enmascaramiento de fragmentos cortos de audio para mejorar la robustez ante diferentes voces y condiciones de grabacion.
+El entrenamiento de v3 parte de la versión v2 del repositorio y se realizó durante 16.086 pasos, con aproximadamente 2 minutos de audio por paso y una tasa de aprendizaje de 5e-5 con decaimiento hasta cero, en una única GPU T4 de Kaggle durante unas 6 horas. Los datos de entrenamiento incluyen Arabic Speech Corpus (3,5 horas) e Iqra_train (75,1 horas tras la limpieza). Se aplicó aumento de datos con cambios aleatorios de velocidad, adición de ruido ligero y enmascarado de fragmentos cortos para mejorar la robustez frente a distintas voces y condiciones de grabación. No se documenta el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Reconocimiento fonetico del habla arabe: convierte audio en una secuencia de fonemas en estilo Halabi, no en texto arabe.
-- Evaluacion de pronunciacion: util para verificar la correccion fonetica de la recitacion coranica y del arabe estandar.
-- Salida limpia en v3: los fonemas se separan por espacios, sin el delimitador `|` de la v2.
-- Robustez ante variaciones de velocidad, ruido ligero y enmascaramiento parcial gracias a la aumentacion de entrenamiento.
-- Integracion con `transformers` mediante `Wav2Vec2ForCTC` y `Wav2Vec2Processor`.
-- Soporte de revisiones: la v2 sigue accesible con `revision="v2"`.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente acustico-fonetico.
+- Reconocimiento fonético del habla árabe: emite secuencias de fonemas en estilo Halabi, no texto árabe.
+- Evaluación de pronunciación: útil para comprobar la corrección fonética en árabe estándar moderno y recitación coránica.
+- Salida limpia en v3: los fonemas se separan por espacios (sin el carácter `|` que introducía v2).
+- Procesado de audio a 16 kHz mono.
+- Sin soporte documentado de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
+- Capacidad multilingüe: no; solo árabe.
 
 ## Casos de uso
 
-- Evaluacion de recitacion coranica: el modelo compara la secuencia de fonemas producida por el recitador con la esperada, permitiendo detectar errores de pronunciacion en escuelas y aplicaciones de aprendizaje del Coran.
-- Herramientas de aprendizaje de arabe para extranjeros: integrado en una aplicacion, permite dar retroalimentacion fonetica al estudiante sobre fatha, kasra, damma y otros sonidos.
-- Control de calidad de corpus de audio arabe: procesar grabaciones para verificar que la pronunciacion coincide con la transcripcion y descartar clips defectuosos, como se hizo en la limpieza de la v3.
-- Investigacion en fonetica arabe: analisis cuantitativo de secuencias foneticas en corpus de habla y recitacion.
-- Preprocesamiento para pipelines de TTS o sintesis: obtener la representacion fonetica de un audio para alinear o entrenar sistemas de sintesis.
-- Verificacion de pronunciacion en doblaje y locucion: comprobar la fidelidad fonetica de grabaciones profesionales en arabe estandar.
-- Sistemas de evaluacion automatica de lectura en contextos educativos: medir la precision fonetica de lecturas en voz alta de textos arabes.
+- Evaluación de pronunciación en aprendizaje de árabe: el modelo transcribe los fonemas emitidos por un estudiante y permite compararlos con la secuencia esperada para detectar errores en vocales cortas (fatha, kasra, damma), que son el error más frecuente.
+- Verificación de recitación coránica: al emitir fonemas en estilo Halabi, se puede alinear la salida con la transcripción fonética de referencia para señalar desviaciones en la recitación.
+- Investigación fonética y corpus lingüísticos: generación de transcripciones fonéticas automáticas sobre grabaciones de árabe estándar para estudios de variación y análisis acústico.
+- Sistemas de corrección de pronunciación en aplicaciones educativas: integración en pipelines que comparan la salida del modelo con una secuencia objetivo y devuelven retroalimentación al usuario.
+- Preprocesado para sistemas de ASR en árabe: la secuencia de fonemas puede servir como representación intermedia para etapas posteriores de reconocimiento o alineamiento.
+- Análisis de calidad de grabaciones: detectar clips con transcripciones inconsistentes comparando la salida fonética con etiquetas existentes, como se hizo al depurar los datos de entrenamiento.
+- Proyectos heredados que ya dependen de la salida de v2: el repositorio permite cargar la versión anterior con `revision="v2"`, manteniendo compatibilidad mientras se migra al modelo sucesor.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card miden el PER (phoneme error rate, porcentaje de fonemas erroneos; menor es mejor):
+Los resultados publicados en la model card son de PER (Phoneme Error Rate, porcentaje de fonemas incorrectos; menor es mejor):
 
-| Conjunto de test | Clips | v2 | v3 |
+| Conjunto de prueba | Clips | v2 | v3 |
 |---|---|---|---|
 | `iqra_dev` | 2.588 | 10,97 % | 9,33 % |
 | `asc_test` | 95 | 4,40 % | 3,41 % |
 
-Notas del autor: `iqra_dev` es el test principal, con transcripciones generadas automaticamente, por lo que parte de los "errores" son en realidad fallos de la transcripcion. `asc_test` es habla de calidad de estudio y la v2 vio esos clips durante el entrenamiento, por lo que su cifra debe tomarse como orientativa. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.), que no aplican a un modelo ASR.
+Notas del autor: `iqra_dev` es el conjunto principal y sus transcripciones se generaron automáticamente, por lo que parte de los "errores" contabilizados son en realidad errores de la transcripción. `asc_test` es habla de calidad de estudio y v2 vio estos clips durante el entrenamiento, por lo que debe interpretarse como una guía aproximada. El modelo sucesor `w2v-bert-2.0-arabic-phoneme-asr` obtiene un PER de 5,23 % en `iqra_dev` frente al 9,33 % de este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB en fp32 para los 315 millones de parametros, mas el overhead de activaciones; en la practica, 2-3 GB son suficientes para clips cortos.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; funciona en T4, RTX 3060, RTX 4090, A100 y H100. El entrenamiento se realizo en una unica T4.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo (GTX 1660 en adelante) e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: `transformers` con `Wav2Vec2ForCTC` (via principal), `pipeline("automatic-speech-recognition")`; no se documentan pesos GGUF ni integraciones con llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento completo requirio unas 6 horas en una T4 para 16.086 pasos.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 315,5 millones de parámetros en fp32 se sitúa en torno a 1,3 GB de pesos, más overhead de activaciones.
+- GPU recomendadas: el autor entrenó en una única GPU T4 de Kaggle; para inferencia son suficientes GPU consumer de gama media.
+- Cabe en GPU consumer: sí, previsiblemente en tarjetas con 4 GB o más de VRAM en fp32, aunque no se documentan requisitos oficiales.
+- Opciones de despliegue: `transformers` (clase `Wav2Vec2ForCTC` y `Wav2Vec2Processor`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo de salida | Idiomas | Licencia | Contexto |
+| Modelo | Parametros | Contexto | PER (`iqra_dev`) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MostafaMaroof/wav2vec2-arabic-phoneme-asr | 315,5 M | Fonemas (Halabi) | Arabe (MSA y coranico) | Apache 2.0 | no disponible |
-| facebook/wav2vec2-large-xlsr-53 | ~317 M | Texto (multilingue) | 53 idiomas | Apache 2.0 | no disponible |
-| Modelos ASR arabes basados en Whisper | no disponible | Texto | Arabe | varía segun modelo | no disponible |
+| `MostafaMaroof/wav2vec2-arabic-phoneme-asr` (v3) | 315,5 M | no disponible | 9,33 % | Apache 2.0 | Hugging Face |
+| `MostafaMaroof/w2v-bert-2.0-arabic-phoneme-asr` | no disponible | no disponible | 5,23 % | no disponible | Hugging Face |
+| `facebook/wav2vec2-large-xlsr-53` (base) | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
 
-La diferencia clave frente a los ASR convencionales es que este modelo produce fonemas en lugar de texto, lo que lo hace adecuado para evaluacion de pronunciacion pero no para transcripcion de contenido. No se dispone de datos de benchmarks comparativos con otros modelos en la informacion proporcionada.
+El modelo sucesor del mismo autor es la alternativa directa: usa el mismo conjunto de fonemas y reduce el PER en torno a un 44 %, por lo que es la opción recomendada para proyectos nuevos. El modelo base `facebook/wav2vec2-large-xlsr-53` es el punto de partida del afinado y no está especializado en fonemas árabes.
 
 ## Limitaciones y advertencias
 
-- Solo cubre arabe estandar moderno y recitacion coranica; no soporta dialectos ni habla coloquial.
-- La mayoria de los errores restantes corresponden a vocales cortas (fatha, kasra, damma).
-- La salida es una secuencia de fonemas en estilo Halabi, no texto arabe; requiere un paso posterior para obtener texto.
-- El uso de `processor.batch_decode` une los fonemas sin espacios (por ejemplo, `f ii h` se convierte en `fiih`); es necesario leer la salida token a token como indica la model card.
-- En lotes con clips de distinta longitud hay que recortar cada salida a su longitud real con `model._get_feat_extract_output_lengths(attention_mask.sum(-1))`.
-- Riesgo de alucinacion fonetica: en audio ruidoso o fuera de dominio puede generar secuencias de fonemas plausibles pero incorrectas.
-- Sesgos: el entrenamiento se apoya en corpus concretos (Arabic Speech Corpus e Iqra_train), por lo que puede estar sesgado hacia las voces y estilos de recitacion presentes en ellos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento originales.
-- La cifra de `asc_test` es optimista porque la v2 vio esos clips en entrenamiento; no debe usarse como estimacion realista de generalizacion.
+- Solo funciona con árabe estándar moderno y recitación coránica; los dialectos y el habla coloquial no están soportados.
+- La mayoría de los errores restantes corresponden a vocales cortas (fatha, kasra, damma).
+- La salida es una secuencia de fonemas en estilo Halabi, no texto árabe; no debe interpretarse como transcripción ortográfica.
+- El modelo está marcado como reemplazado: no recibirá más actualizaciones y se recomienda migrar a `w2v-bert-2.0-arabic-phoneme-asr`.
+- Las métricas de `asc_test` son aproximadas porque v2 vio esos clips durante el entrenamiento.
+- Las transcripciones de `iqra_dev` se generaron automáticamente, por lo que el PER reportado puede estar sobreestimado.
+- Es necesario leer la salida token a token: `processor.batch_decode` une los fonemas sin espacios (`f ii h` se convierte en `fiih`).
+- En lotes con clips de distinta longitud hay que recortar cada salida a su longitud real mediante `model._get_feat_extract_output_lengths(attention_mask.sum(-1))`.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- No se documentan sesgos específicos ni tasas de alucinación (el modelo no genera texto libre).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MostafaMaroof/wav2vec2-arabic-phoneme-asr
+- Hugging Face: https://huggingface.co/MostafaMaroof/wav2vec2-arabic-phoneme-asr
+- Modelo sucesor: https://huggingface.co/MostafaMaroof/w2v-bert-2.0-arabic-phoneme-asr
 - Modelo base: https://huggingface.co/facebook/wav2vec2-large-xlsr-53
 - Dataset Arabic Speech Corpus: https://huggingface.co/datasets/tunis-ai/arabic_speech_corpus
 - Dataset Iqra_train: https://huggingface.co/datasets/IqraEval/Iqra_train

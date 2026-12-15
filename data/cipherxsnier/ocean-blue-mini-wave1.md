@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Ocean Blue Mini Wave 1 es un modelo de lenguaje de 3.085.938.688 parámetros (aproximadamente 3B) desarrollado por el usuario cipherxsnier dentro del proyecto Ocean Blue. Se trata de un ajuste fino por destilación sobre Qwen2.5-3B-Instruct, entrenado sobre 7.376 filas de datos propios verificados mediante pruebas de ejecución, con respuestas generadas por modelos maestros abiertos de mayor tamano (gpt-oss-120b y Qwen2.5-Coder-32B) y por generaciones anteriores del propio pipeline. El objetivo declarado es ofrecer un modelo pequeno que funcione en CPU y que mejore el razonamiento y la generacion de codigo respecto a su base.
+Ocean Blue Mini Wave 1 es un modelo de generación de texto de 3.086 millones de parámetros derivado de Qwen/Qwen2.5-3B-Instruct mediante destilación sobre datos propios verificados. Lo publica el usuario de Hugging Face cipherxsnier dentro de la familia "Ocean Blue", orientada a modelos pequeños ejecutables en CPU y a un agente de programación de terminal denominado Ocean Code. La versión Wave 1 (2 de diciembre de 2026) es una destilación independiente de la base, no un ajuste incremental de la versión anterior Mini v1 (30 de noviembre de 2026).
 
-La relevancia del modelo reside en su enfoque de destilacion con verificacion por ejecucion: solo se incorporan al dataset respuestas que pasan tests automaticos, lo que en teoria reduce el ruido de destilacion. Segun las cifras del propio autor, Wave 1 mejora el rendimiento en un banco de razonamiento de 300 problemas con correccion de codigo del 14,7% de la base al 31,3%, manteniendo el 52,5% en codigo. No obstante, estas cifras proceden de un harness propio y no de un leaderboard publico.
+El modelo mantiene la arquitectura transformer de Qwen2.5-3B-Instruct y se distribuye con pesos completos en safetensors y una cuantización GGUF de 4 bits (Q4_K_M) para llama.cpp. Su relevancia es acotada pero práctica: ofrece un modelo de 3B con mejoras declaradas por el autor en razonamiento y código respecto a la base, con licencia de investigación no comercial heredada de Qwen.
 
-El modelo se distribuye en safetensors y en una cuantizacion GGUF de 4 bits (Q4_K_M) para llama.cpp, lo que facilita su despliegue en hardware modesto. La licencia heredada de Qwen2.5-3B-Instruct es la Qwen Research License, restringida a uso no comercial, lo que limita su adopcion en produccion empresarial. El modelo solo declara soporte para ingles.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-3B-Instruct) |
-| Parametros totales | 3.085.938.688 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | safetensors (precision completa) y GGUF Q4_K_M (4 bits) |
-| Idiomas soportados | en (ingles) |
-| Licencia | qwen-research (Qwen Research License, solo uso no comercial) |
-| Formato de pesos | safetensors y GGUF |
+| Arquitectura | Transformer (Qwen2, derivado de Qwen2.5-3B-Instruct) |
+| Parámetros totales | 3.085.938.688 (3,09 B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | Safetensors (pesos completos) y GGUF 4 bits Q4_K_M |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Qwen Research License (no comercial) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B-Instruct, un transformer decoder-only con atencion por causalidad estandar y mecanismos de RoPE y SwiGLU propios de la familia Qwen2.5. No se documentan modificaciones arquitectonicas respecto a la base; el trabajo del autor se concentra en el ajuste fino por destilacion. El contexto maximo no se especifica en la model card, aunque al heredar la arquitectura de Qwen2.5-3B-Instruct es previsible que soporte ventanas largas, si bien el dato no esta confirmado en la informacion disponible.
+El modelo parte de Qwen2.5-3B-Instruct, un transformer denso de 3.086 millones de parámetros con etiqueta de arquitectura qwen2 en el Hub. No se documentan cambios estructurales respecto a la base: la innovación se concentra en el proceso de destilación. El autor declara un conjunto de 7.376 filas de datos propios verificados, compuesto por respuestas de modelos profesor abiertos de mayor tamaño (gpt-oss-120b y Qwen2.5-Coder-32B), generaciones previas de Ocean Blue que superaron pruebas basadas en ejecución, respuestas científicas verificadas por código y respuestas de persona fundamentadas en una constitución escrita. El autor afirma que no se emplean salidas de modelos cerrados.
 
-El entrenamiento se realizo sobre 7.376 filas de datos propios. La composicion incluye respuestas de modelos maestros abiertos (gpt-oss-120b y Qwen2.5-Coder-32B), respuestas de generaciones anteriores de Ocean Blue que superaron tests de ejecucion, respuestas cientificas verificadas por codigo y respuestas de persona fundamentadas en una constitucion escrita. El autor afirma que no se emplean salidas de modelos cerrados. Wave 1 no es un ajuste fino de Mini v1 (30 de noviembre, 4.878 lecciones), sino una destilacion nueva desde la base. No se especifica el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO; no disponible.
+No se especifican hiperparámetros de entrenamiento, número de tokens procesados, uso de RLHF o DPO, ni técnicas de decodificación especulativa o atención lineal. La versión Wave 1 se presenta como una destilación nueva desde la base, con 7.376 lecciones frente a las 4.878 de Mini v1, y no como un ajuste sobre v1.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada de Qwen2.5-3B-Instruct.
-- Razonamiento sobre problemas con correccion de codigo, segun el harness propio del autor.
-- Generacion de codigo, con un resultado del 52,5% en el harness del autor.
-- Respuestas de persona fundamentadas en una constitucion escrita, segun la descripcion del dataset.
-- Soporte de tool calling / function calling: no disponible (no se menciona en la model card).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta explicitamente).
-- Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto conversacional en inglés.
+- Generación y finalización de código, con foco declarado en código verificable mediante ejecución.
+- Razonamiento de varios pasos sobre problemas evaluados por código (300 problemas en el harness del autor).
+- Respuestas de persona ajustadas a una constitución escrita.
+- Ejecución en CPU mediante la cuantización GGUF Q4_K_M incluida en el repositorio.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: el modelo se presenta como motor de Ocean Code, agente de terminal, pero no se detalla el mecanismo de orquestación.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Modo de razonamiento extendido (etiquetas think), visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de codigo en entornos de desarrollo: el modelo puede emplearse como asistente de autocompletado y generacion de fragmentos en ingles, con la advertencia de que el autor recomienda revisar el codigo antes de ejecutarlo. Su tamano de 3B permite ejecutarlo en CPU o en GPU de gama media.
-- Prototipado rapido en local: gracias a la cuantizacion GGUF Q4_K_M, puede desplegarse con llama.cpp en portatiles sin GPU dedicada, lo que lo hace util para pruebas de concepto y demos internas.
-- Educacion y experimentacion con destilacion: investigadores pueden estudiar el efecto de la verificacion por ejecucion en datasets de destilacion comparando Wave 1 con Mini v1 y con la base.
-- Respuestas conversacionales de dominio general en ingles: adecuado para chatbots de baja latencia en escenarios no criticos donde el coste de inferencia es prioritario.
-- Evaluacion de pipelines de datos: el modelo sirve como referencia para medir la calidad de datasets destilados con filtros de ejecucion, dado que el autor publica sus veredictos.
-- Tareas de razonamiento cientifico acotadas: el dataset incluye respuestas cientificas verificadas por codigo, por lo que puede emplearse en preguntas de ciencia de nivel basico o medio, siempre con supervision humana.
+- Asistencia de programación en terminal: el modelo se integra en Ocean Code, agente de terminal gratuito, para completar funciones, explicar código y proponer parches en un flujo de línea de comandos. Su tamaño de 3B permite ejecutarlo localmente en CPU.
+- Generación de funciones y pruebas unitarias en pipelines de CI: el autor verifica sus datos con pruebas de ejecución, por lo que el modelo es adecuado para generar borradores de funciones y tests que luego se validan automáticamente antes de fusionar.
+- Prototipado en entornos sin GPU: la cuantización Q4_K_M y el peso total de unos 8,1 GB del repositorio permiten desplegar el modelo en portátiles o servidores sin acelerador, útil para demos y pruebas internas.
+- Tutoría técnica en inglés: respuestas de persona fundamentadas en una constitución escrita, aplicables a asistentes de documentación o soporte interno con tono controlado.
+- Evaluación comparativa de destilación: el modelo sirve como referencia para investigar cómo la destilación desde profesores de 32B y 120B afecta a un estudiante de 3B en tareas verificables por código.
+- Filtrado y clasificación de fragmentos de código: con contexto suficiente (no documentado), puede etiquetar o resumir funciones en herramientas de análisis estático ligeras.
+- Generación de explicaciones científicas verificadas: los datos de entrenamiento incluyen respuestas científicas comprobadas por código, lo que lo hace apto para asistencia educativa en dominios con validación programática.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles proceden del harness propio del autor, no de un leaderboard publico. Se presentan tal cual, con la advertencia de que no son comparables directamente con MMLU, HumanEval o GSM8K.
+Resultados declarados por el autor en su propio harness, no en leaderboards públicos:
 
-| Modelo | Razonamiento (300 problemas con correccion de codigo) | Codigo (harness propio) |
+| Modelo | Razonamiento (300 problemas evaluados por código) | Código (harness propio) |
 |---|---|---|
-| Qwen2.5-3B-Instruct (base) | 14,7% | 44,0% |
-| Ocean Blue Mini v1 (30 nov 2026) | 23,3% | 52,5% |
-| Ocean Blue Mini Wave 1 (2 dic 2026) | 31,3% | 52,5% |
+| Qwen2.5-3B-Instruct (base) | 14,7 % | 44,0 % |
+| Ocean Blue Mini v1 (30 nov 2026) | 23,3 % | 52,5 % |
+| Ocean Blue Mini Wave 1 (2 dic 2026) | 31,3 % | 52,5 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los veredictos del harness propio se publican, según el autor, en https://aioceanblue.com/weights/.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16): aproximadamente 6,2 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, unos 8-10 GB.
-- VRAM estimada con GGUF Q4_K_M: aproximadamente 2 GB para pesos, con un consumo total tipico de 3-4 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o superiores para precision completa; A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas en fp16 y en GPU con 4 GB o mas usando Q4_K_M.
-- Ejecucion en CPU: viable segun el autor, especialmente con el GGUF de 4 bits mediante llama.cpp.
-- Opciones de despliegue: llama.cpp (GGUF), transformers, text-generation-inference (el repo incluye el tag `text-generation-inference` y `endpoints_compatible`); Ollama y vLLM no se mencionan explicitamente pero son compatibles con el formato GGUF y safetensors respectivamente.
-- Latencia y throughput: no disponible.
+- VRAM estimada: unos 6,2 GB en FP16/BF16 para los 3,09 B de parámetros; alrededor de 2 GB con la cuantización GGUF Q4_K_M.
+- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para pesos completos (RTX 3060 Ti, RTX 4060, RTX 4090); A100 y H100 sobran para este tamaño.
+- GPU de consumo: cabe en GPUs de consumo con 8 GB o más en FP16 y en prácticamente cualquier GPU moderna o en CPU con la cuantización Q4_K_M.
+- Opciones de despliegue: llama.cpp (soporte oficial vía GGUF Q4_K_M), transformers, text-generation-inference (etiqueta text-generation-inference en el Hub) y endpoints compatibles (etiqueta endpoints_compatible).
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Ocean Blue Mini Wave 1 | 3,09B | no disponible | qwen-research (no comercial) | Hugging Face, safetensors y GGUF |
-| Qwen2.5-3B-Instruct | 3,09B | no disponible en la informacion | qwen-research (no comercial) | Hugging Face, safetensors y GGUF |
-| Ocean Blue Mini v1 | 3,09B (derivado de Qwen2.5-3B) | no disponible | qwen-research (no comercial) | Hugging Face |
-| Qwen2.5-Coder-3B-Instruct | 3,09B | no disponible en la informacion | qwen-research (no comercial) | Hugging Face |
+| Ocean Blue Mini Wave 1 | 3,09 B | No disponible | Qwen Research (no comercial) | Hugging Face, safetensors y GGUF |
+| Qwen2.5-3B-Instruct | 3,09 B | No disponible en la información proporcionada | Qwen Research (no comercial) | Hugging Face |
+| Qwen2.5-Coder-32B | 32 B (aprox.) | No disponible en la información proporcionada | Apache-2.0 según el autor | Hugging Face |
+| Ocean Blue Mini v1 | 3,09 B | No disponible | Qwen Research (no comercial) | Hugging Face |
 
-La comparativa se limita a modelos de la misma familia y tamano, ya que no se dispone de datos de rendimiento de otras alternativas en la informacion proporcionada. Wave 1 supera a su base y a Mini v1 en el harness del autor, pero no hay datos que permitan compararlo con Qwen2.5-Coder-3B-Instruct en codigo ni con otros modelos de 3B en benchmarks estandar.
+Frente a la base Qwen2.5-3B-Instruct, el autor reporta mejoras de 16,6 puntos en razonamiento y 8,5 puntos en código en su harness. Frente a Mini v1, Wave 1 sube 8 puntos en razonamiento y mantiene el resultado en código. Los modelos mayores de la familia Ocean Blue (7B, 14B y 32B) se distribuyen, según el autor, bajo Apache-2.0, lo que los hace preferibles para uso comercial.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno (3B): el propio autor advierte que puede equivocarse, a veces con seguridad, y recomienda revisar el codigo antes de ejecutarlo.
-- Riesgo de alucinacion: inherente a los modelos de este tamano y agravado por la destilacion de respuestas generadas por otros modelos.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Limitacion de idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta verificado.
-- Restriccion de licencia: la Qwen Research License limita el uso a fines no comerciales, lo que impide su adopcion en produccion comercial sin autorizacion.
-- Datos de rendimiento no auditados: las cifras de benchmarks proceden de un harness propio del autor y no de un leaderboard independiente.
-- Contexto no documentado: se desconoce la longitud maxima de contexto efectiva del modelo.
-- Fecha de creacion futura: la model card indica fechas de diciembre de 2026, lo que resulta anomalo y conviene verificar la procedencia y autenticidad del repositorio antes de usarlo en produccion.
-- Contenido promocional en la model card: incluye enlaces a servicios de pago y a una web externa (aioceanblue.com) que no deben interpretarse como parte del modelo.
+- Licencia Qwen Research: uso no comercial únicamente. Cualquier despliegue comercial con este modelo requiere revisar los términos enlazados en la model card.
+- Idioma: solo inglés; no hay soporte declarado para castellano ni otros idiomas.
+- Riesgo de alucinación: el propio autor advierte que es un modelo pequeño que puede equivocarse "a veces con confianza" y recomienda revisar el código antes de ejecutarlo.
+- Sesgos: no se documentan análisis de sesgo; los datos provienen de profesores abiertos y de datos propios, sin evaluación de sesgo publicada.
+- Contexto: la longitud de contexto no está documentada en la información disponible, lo que impide planificar tareas de contexto largo.
+- Benchmarks: los resultados son del harness propio del autor y no están contrastados en leaderboards públicos; deben interpretarse con cautela.
+- Reproducibilidad: el repositorio incluye una cadena de firmas AgentProof con hash SHA-256 de la model card, pero no se documentan semillas, hiperparámetros ni receta completa de entrenamiento.
+- Uso en producción: el modelo se ofrece como motor de Ocean Code con niveles gratuitos y de pago, pero no se detallan SLA, latencia ni límites de uso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-mini-wave1
+- Modelo en Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-mini-wave1
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Verificacion de resultados (autor): https://aioceanblue.com/weights/
-- Prueba de modelo (autor): https://aioceanblue.com/agentproof/prove/
-- Servicio de pago del autor: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j
+- Agente Ocean Code: https://huggingface.co/cipherxsnier/ocean-code
+- Resultados y linaje Ocean Blue: https://aioceanblue.com/weights/
+- Verificación AgentProof del modelo: https://aioceanblue.com/agentproof/log/t2copp7demcqw
+- Documentación de AgentProof: https://aioceanblue.com/agentproof/
+- Prueba gratuita de AgentProof: https://aioceanblue.com/agentproof/prove/
+- Piloto de pago AgentProof: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j

@@ -5,7 +5,7 @@
   "author": "alphaedge-ai",
   "url": "https://huggingface.co/alphaedge-ai/Qwen3.5-0.8B-ind-32768",
   "created_at": "2026-05-04T10:36:28.000Z",
-  "updated_at": "2026-11-18T11:44:04.000Z",
+  "updated_at": "2026-12-14T18:51:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

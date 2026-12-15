@@ -2,105 +2,93 @@
 
 ## Resumen
 
-Arete-27B-Tensix-BFP4 es una cuantizacion del modelo NousResearch/Arete-27B, un ajuste fino supervisado (SFT) de Qwen/Qwen3.8-27B realizado por Nous Research. La publica Xylolabs, un estudio especializado en optimizacion de modelos para aceleradores Tenstorrent, y su proposito es ejecutar el modelo en las NPU Tensix de Tenstorrent (arquitectura Blackhole) empleando formatos de coma flotante por bloques (block floating point) nativos del hardware: bfloat4_b y bfloat8_b.
+Arete-27B-Tensix-BFP4 es una cuantización del modelo NousResearch/Arete-27B (a su vez un ajuste supervisado de Qwen/Qwen3.8-27B) realizada por Xylolabs para aceleradores Tenstorrent Tensix. El modelo emplea formatos de coma flotante en bloque (block floating point) propietarios de Tenstorrent: `bfloat4_b` para las capas de atención, DeltaNet y MLP, y `bfloat8_b` para la cabeza LM, manteniendo el resto en bf16. El resultado es un checkpoint empaquetado de 17,596 GB con una divergencia media de 0,02909 KL respecto al modelo en BF16.
 
-El modelo conserva los 27.356.728.560 parametros del modelo base (27,36 mil millones), pero reduce el peso empaquetado hasta 17,596 GB en la variante BFP4 y 30,963 GB en la BFP8, frente a los 106 GB del repositorio completo. La cuantizacion se aplica a las capas de atencion, DeltaNet y MLP, mientras que el LM head se mantiene en bfloat8_b y el resto en bf16. La licencia es Apache 2.0, heredada del modelo base.
-
-La relevancia de esta ficha reside en que no es un modelo nuevo, sino un artefacto de despliegue: permite servir un modelo de 27B en una sola NPU Blackhole con un coste de fidelidad medido (KL medio de 0,02909 para BFP4 y 0,00071 para BFP8 frente a BF16). Es de interes para quienes evaluen inferencia en hardware no convencional (Tenstorrent frente a GPU) y para quienes necesiten cuantizaciones de 4 bits con degradacion controlada.
+La relevancia de esta ficha radica en que no es un modelo de propósito general para GPU convencionales, sino un artefacto optimizado para el hardware Blackhole de Tenstorrent (TT-QuietBox 2). El repositorio incluye también una variante BFP8 (30,963 GB, KL de 0,00071) y scripts de empaquetado y verificación. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion y capas DeltaNet (heredada de Qwen3.8-27B), con torre de vision en el modelo base |
-| Parametros totales | 27.356.728.560 (27,36 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | bfloat4_b (BFP4) y bfloat8_b (BFP8) por bloques; LM head en bfloat8_b; resto en bf16 |
-| Idiomas soportados | no disponible (la evaluacion KL cubre ingles y coreano) |
+| Arquitectura | Transformer con capas DeltaNet (derivada de Qwen/Qwen3.8-27B) |
+| Parametros totales | 27B (segun denominacion del modelo base; no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bfloat4_b (atención, DeltaNet, MLP), bfloat8_b (LM head), bf16 (resto); variante BFP8 completa |
+| Idiomas soportados | no disponible (los benchmarks KL cubren inglés y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, con metadatos de cuantizacion en quant4.json y pack_tensix.py / verify_grid.py |
+| Formato de pesos | safetensors empaquetados para Tensix (carpetas `bfp4/` y `bfp8/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base NousResearch/Arete-27B es un ajuste fino supervisado de Qwen/Qwen3.8-27B. La arquitectura combina capas de atencion con capas DeltaNet (un mecanismo de estado recurrente lineal), lo que reduce el coste de atencion en secuencias largas. El modelo base incluye ademas una torre de vision, aunque la model card advierte que dicha torre no se ejecuta aun en el dispositivo Tensix. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El modelo base es NousResearch/Arete-27B, un ajuste supervisado (SFT) de Qwen/Qwen3.8-27B. La model card menciona capas de atención, DeltaNet y MLP como los bloques cuantizados, lo que indica una arquitectura híbrida con mecanismos de atención lineal tipo DeltaNet combinados con atención estándar. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La innovacion tecnica de esta publicacion es la cuantizacion en formatos block floating point propios de Tenstorrent. Cada carpeta (bfp4/ y bfp8/) contiene los pesos cuantizados con un fichero quant4.json que describe el formato por capa, y se incluyen scripts para empaquetar las matrices en tensores TT-NN (pack_tensix.py) y verificar la rejilla cuantizada (verify_grid.py). La fidelidad se mide con divergencia KL sobre 16.240 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano), tanto en texto plano como con la plantilla de chat, comparando contra BF16.
+La innovación técnica principal de esta release es la cuantización en coma flotante en bloque (BFP) para el formato Tensix de Tenstorrent: `bfloat4_b` reduce las matrices de atención, DeltaNet y MLP a 4 bits por bloque con exponente compartido, mientras que la cabeza LM se mantiene en `bfloat8_b`. El proceso incluye scripts `pack_tensix.py` y `verify_grid.py` para empaquetar y validar los pesos. La divergencia KL media respecto a BF16 se midió sobre 16.240 posiciones de texto en inglés y coreano (WikiText-2 test y Wikipedia en coreano), tanto en texto plano como con plantilla de chat.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno mediante plantilla de chat.
-- Razonamiento y matematicas heredados del modelo base Qwen3.8-27B (no verificados en esta publicacion).
-- Generacion de codigo (capacidad del modelo base, no medida en la model card).
-- Capacidades de vision en el modelo base, pero la torre de vision no funciona en Tensix segun la model card.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: la evaluacion KL incluye ingles y coreano; el resto de idiomas no esta documentado.
-- Modo thinking (etiquetas think): no disponible en la informacion proporcionada.
+- Generación de texto autoregresiva en inglés y coreano (idiomas verificados en los benchmarks KL).
+- Razonamiento y conversación multi-turno mediante plantilla de chat (el modelo base es un SFT de Qwen3.8-27B).
+- Capacidad multimodal declarada en el modelo base (la model card menciona una "vision tower"), pero **no operativa en el dispositivo Tensix**: solo se admiten prompts de texto.
+- Decodificación con MTP (multi-token prediction) disponible en el modelo base, aunque desactivada en las mediciones publicadas ("MTP off").
+- No se documenta soporte de tool calling, function calling ni modo agente en esta release.
 
 ## Casos de uso
 
-- Inferencia en NPU Tenstorrent: desplegar un modelo de 27B en una sola Blackhole (TT-QuietBox 2 p300c) usando la carpeta bfp8/, con 1.162 tok/s de prefill (pp512) y 8,6 tok/s de decodificacion (tg128) medidos, adecuado para entornos con hardware Tenstorrent y sin GPU.
-- Servicio de chat de baja latencia en hardware de bajo consumo: la decodificacion en BFP8 consume 65 W en Blackhole, lo que permite servir conversaciones con un presupuesto energetico muy inferior al de una GPU equivalente.
-- Evaluacion de cuantizacion de 4 bits: usar la carpeta bfp4/ (17,596 GB) para medir el impacto de BFP4 en tareas propias, partiendo de un KL medio de 0,02909 frente a BF16 sobre 16.240 posiciones.
-- Investigacion en formatos block floating point: el par quant4.json + pack_tensix.py permite reproducir el empaquetado y verificar la rejilla cuantizada con verify_grid.py, util para estudiar la fidelidad de bfloat4_b en capas de atencion y MLP.
-- Prototipado de pipelines con transformers: cargar la carpeta bfp4/ con AutoModelForCausalLM en bfloat16 y device_map="auto" para validar prompts y plantillas de chat antes de pasar al dispositivo Tensix.
-- Benchmarking comparativo GPU frente a NPU: reproducir las condiciones documentadas (TT-NN 0.83.0, KMD 2.12.0, firmware 19.15.0, tensix-runner) y comparar con despliegues en vLLM o llama.cpp sobre GPU.
-- Fine-tuning o destilado sobre el modelo base: al ser Apache 2.0 y derivar de un SFT de Qwen3.8-27B, sirve como punto de partida para ajustes posteriores, aunque la cuantizacion no es apta para entrenamiento directo.
+- Inferencia en aceleradores Tenstorrent Blackhole (TT-QuietBox 2): el caso principal. El checkpoint BFP8 alcanza 1.162 tok/s en prefill pp512 y 8,6 tok/s en decode tg128 con 65 W de consumo, lo que lo hace adecuado para despliegues de bajo consumo energético en hardware Tensix.
+- Servicio de chat de texto en inglés y coreano: el modelo mantiene una divergencia KL baja (0,00071 en BFP8) respecto a BF16, por lo que puede usarse para conversación multi-turno con plantilla de chat en esos idiomas.
+- Evaluación de cuantización BFP: los scripts `pack_tensix.py` y `verify_grid.py` permiten reproducir el empaquetado y verificar la rejilla de cuantización, útil para investigadores que estudien formatos de coma flotante en bloque.
+- Prototipado en `tt-metal`: el demo `models/demos/qwen38_27b_qb2/demo/text_demo.py` permite ejecutar generación de 128 tokens con prompts de texto sobre un checkout de tt-metal v0.81.1.
+- Comparación de precisión BFP4 frente a BFP8: la diferencia de KL (0,02909 vs 0,00071) permite elegir el equilibrio entre huella de memoria (17,6 GB vs 31 GB) y fidelidad al modelo BF16.
+- Investigación en eficiencia energética: el dato de 65 W en decode a 8,6 tok/s sirve como referencia para estudios de consumo en inferencia de LLM en NPU.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de cuantizacion (KL medio frente a BF16, 16.240 posiciones de ingles y coreano):
+| Metrica | BFP4 (`bfp4/`) | BFP8 (`bfp8/`) |
+|---|---|---|
+| Tamano empaquetado (GB) | 17,596 | 30,963 |
+| KL medio a BF16 | 0,02909 | 0,00071 |
+| Prefill pp512 (tok/s) | no disponible | 1.162 |
+| Primer token, prompt de 512 tokens (ms) | no disponible | 440,4 |
+| Decode tg128 (tok/s) | no disponible | 8,6 |
+| Decode a profundidad 4096 (tok/s) | no disponible | 8,6 |
+| Consumo en decode (W) | no disponible | 65,0 |
 
-| Carpeta | Formatos | Tamano empaquetado (GB) | KL medio a BF16 |
-|---|---|---|---|
-| BFP4 | Atencion, DeltaNet y MLP en bfloat4_b; LM head en bfloat8_b; resto bf16 | 17,596 | 0,02909 |
-| BFP8 | Atencion, DeltaNet y MLP en bfloat8_b; resto bf16 | 30,963 | 0,00071 |
-
-Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, una chip de placa p300c, batch 1, decodificacion trazada, relojes de stock, media de 3 ejecuciones):
-
-| Carpeta | Prefill pp512 (tok/s) | Primer token con prompt de 512 tokens (ms) | Decode tg128 (tok/s) | Decode a profundidad 4096 (tok/s) | Potencia en decode (W) |
-|---|---:|---:|---:|---:|---:|
-| BFP8 | 1.162 | 440,4 | 8,6 | 8,6 | 65,0 |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card indica que 32 tokens greedy en el dispositivo coinciden con transformers sobre los mismos pesos.
+Condiciones de medición: Blackhole p300c, batch 1, decode trazado simple (MTP desactivado), tensix-runner `70287df` sobre TT-NN 0.83.0; greedy-32 coincide con transformers. La KL se midió sobre 16.240 posiciones de inglés y coreano.
 
 ## Requisitos de hardware
 
-- VRAM o memoria de dispositivo: la carpeta BFP4 ocupa 17,596 GB empaquetada y la BFP8 30,963 GB; el repositorio completo son 106 GB.
-- Hardware objetivo: NPU Tenstorrent Blackhole (una chip de placa p300c, TT-QuietBox 2), con TT-NN 0.83.0, KMD 2.12.0 y firmware 19.15.0 para las cifras publicadas.
-- GPU: no se documentan requisitos ni resultados en GPU; la carga con transformers en bfloat16 requeriria aproximadamente 55 GB de memoria, por encima de una RTX 4090 (24 GB) y dentro de una A100 80 GB o H100 80 GB.
-- Cabe en GPU de consumo: no en el formato publicado; en GPU consumer solo seria viable mediante cuantizaciones adicionales no incluidas en este repositorio.
-- Opciones de despliegue: TT-NN y tt-metal (demo models/demos/qwen38_27b_qb2 en un checkout de tt-metal v0.81.1), tensix-runner, y transformers para validacion en CPU o GPU.
-- Latencia y throughput: 440,4 ms hasta el primer token con prompt de 512 tokens, 1.162 tok/s de prefill y 8,6 tok/s de decodificacion estables hasta profundidad 4096, con 65 W de consumo en decode.
+- VRAM/espacio de pesos: 17,596 GB empaquetados en BFP4; 30,963 GB en BFP8. El repositorio completo ocupa 106,0 GB.
+- Hardware objetivo: Tenstorrent Blackhole (TT-QuietBox 2, p300c). No se documenta ejecución en GPU convencionales.
+- GPU consumer: no disponible; el formato BFP de Tensix no es compatible con CUDA.
+- Despliegue: `tensix-runner` (commit `70287df`) sobre TT-NN 0.83.0 y demo en tt-metal v0.81.1 (`models/demos/qwen38_27b_qb2/demo/text_demo.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill 1.162 tok/s (pp512), primer token en 440,4 ms con prompt de 512 tokens, decode 8,6 tok/s estable hasta profundidad 4096, consumo de 65 W en decode.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
 |---|---|---|---|---|---|
-| Arete-27B-Tensix-BFP4 (esta ficha) | 27,36 B | no disponible | BFP4 / BFP8 | Apache 2.0 | Tenstorrent Blackhole |
-| NousResearch/Arete-27B (base) | 27,36 B | no disponible | BF16 | Apache 2.0 | GPU / CPU |
-| Qwen/Qwen3.8-27B (origen) | 27 B (aproximado) | no disponible | BF16 y otras | no disponible en la informacion | GPU / CPU |
-
-La comparativa se limita a la cadena de derivacion, ya que no se dispone de datos de benchmarks de tareas para contrastar con alternativas de la misma categoria. No disponible para modelos comparables adicionales.
+| Arete-27B-Tensix-BFP4 | 27B (no verificado) | no disponible | Apache 2.0 | Tenstorrent Blackhole | Hugging Face (117 descargas) |
+| Arete-27B-Tensix-BFP8 | 27B (no verificado) | no disponible | Apache 2.0 | Tenstorrent Blackhole | Misma release |
+| NousResearch/Arete-27B | 27B (no verificado) | no disponible | no disponible | GPU convencional | Hugging Face |
+| Qwen/Qwen3.8-27B | 27B (no verificado) | no disponible | no disponible | GPU convencional | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La torre de vision del modelo base no se ejecuta en Tensix; solo se admiten prompts de texto en el dispositivo.
-- La cuantizacion BFP4 introduce una divergencia medible (KL medio 0,02909 frente a BF16); para tareas sensibles a la fidelidad conviene usar BFP8 (0,00071).
-- No se han publicado evaluaciones de tareas (razonamiento, codigo, matematicas) para esta cuantizacion; el unico dato de calidad es la KL sobre ingles y coreano.
-- Los datos de rendimiento corresponden a una unica configuracion de hardware y software (TT-NN 0.83.0, KMD 2.12.0, firmware 19.15.0, relojes de stock); no son extrapolables a otras versiones ni a otras placas.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan los sesgos y riesgos de alucinacion del modelo base, no evaluados en esta publicacion.
-- El repositorio es un artefacto de despliegue: los pesos no estan en formato listo para vLLM, llama.cpp u Ollama, y requieren el empaquetado con pack_tensix.py para TT-NN.
-- La informacion sobre contexto maximo, idiomas soportados y tool calling no esta disponible en la model card.
+- Solo funciona en hardware Tenstorrent Tensix; no es ejecutable en GPU CUDA ni en CPU con las herramientas habituales.
+- La torre de visión del modelo base no está operativa en el dispositivo: solo se admiten prompts de texto.
+- La variante BFP4 introduce una divergencia KL de 0,02909 respecto a BF16, notablemente mayor que la de BFP8 (0,00071); para tareas sensibles a la precisión conviene usar BFP8.
+- El modelo base es un ajuste supervisado sin datos publicados de RLHF/DPO; el riesgo de alucinación no está cuantificado en la información disponible.
+- No se documentan sesgos conocidos, límites de contexto ni idiomas soportados más allá del inglés y el coreano usados en los benchmarks.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc. Las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- La licencia Apache 2.0 permite uso comercial, pero los cambios respecto al modelo base se listan en `NOTICE` y conviene revisarlos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Arete-27B-Tensix-BFP4
 - Modelo base: https://huggingface.co/NousResearch/Arete-27B
-- Modelo origen: https://huggingface.co/Qwen/Qwen3.8-27B
-- Codigo de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Documentacion de Tenstorrent: https://docs.tenstorrent.com
-- Benchmarks completos: BENCHMARKS.md en el repositorio de Hugging Face
-- Licencia: LICENSE en el repositorio de Hugging Face
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Benchmarks: ./BENCHMARKS.md (en el repositorio del modelo)

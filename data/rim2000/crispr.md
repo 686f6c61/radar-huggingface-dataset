@@ -2,77 +2,85 @@
 
 ## Resumen
 
-CRISPR (Context-Refined Information Spatial Pooling with Region-awareness) es un módulo de compresión de tokens visuales diseñado para modelos de lenguaje y visión (VLM), desarrollado por Zuyi Zhou y colaboradores, y aceptado en ACM MM 2026. El modelo aborda un problema crítico en los VLM modernos: el elevado coste computacional asociado al procesamiento de secuencias largas de tokens visuales generados por el codificador de visión. CRISPR reduce la cantidad de tokens visuales entre 9x y 16x mediante una combinación de pooling espacial con información refinada por contexto y mecanismos de atención por regiones, lo que permite acelerar la inferencia y reducir el consumo de memoria sin degradar significativamente la calidad.
+CRISPR (Context-Refined Information Spatial Pooling with Region-awareness for Efficient Visual Token Compression in VLMs) es un conjunto de checkpoints de compresión de tokens visuales para modelos vision-language, publicado por Rim2000 y aceptado en ACM Multimedia 2026. No es un modelo base completo, sino un conjunto de módulos entrenables (compresores) que se acoplan a backbones congelados de Qwen para reducir drásticamente el número de tokens visuales procesados por imagen.
 
-El repositorio aloja checkpoints del módulo CRISPR entrenados sobre dos backbones de la familia Qwen2.5-VL: el modelo de 3B parámetros con ratios de compresión 9x y 16x, y el modelo de 7B parámetros con compresión 16x. El checkpoint de 7B con compresión 9x no está disponible. Es importante destacar que estos checkpoints no son modelos completos: solo contienen los pesos de los módulos CRISPR entrenables (TokenMixer y LocalC3), mientras que el codificador de visión y el decodificador de Qwen2.5-VL deben obtenerse por separado y permanecen congelados durante la inferencia.
+El repositorio incluye checkpoints para Qwen2.5-VL-3B-Instruct (compresión 9x y 16x), Qwen2.5-VL-7B-Instruct (16x) y varios presupuestos fijos de tokens visuales para Qwen3.5-4B y Qwen3.5-9B (16, 36 y 64 tokens por imagen). El objetivo es disminuir el coste computacional y de memoria de la inferencia multimodal sin degradar sustancialmente la calidad, algo crítico en despliegues con imágenes de alta resolución o flujos de vídeo.
 
-La relevancia de CRISPR radica en que la compresión de tokens visuales es una de las vías más efectivas para reducir el coste de despliegue de VLM en producción, especialmente en aplicaciones que procesan imágenes de alta resolución o vídeo, donde el número de tokens visuales puede superar con creces a los tokens de texto. El trabajo se publica con licencia MIT, lo que facilita su adopción tanto en investigación como en entornos comerciales.
+El repo ocupa 15,3 GB e incluye pesos en safetensors (float32) para los compresores de Qwen3.5 y ficheros `checkpoint.pt` en formato PyTorch para los de Qwen2.5-VL. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Módulo de compresión de tokens visuales (TokenMixer + LocalC3 con Global Token Fusion) sobre backbone Qwen2.5-VL |
-| Parametros totales | No disponible (los checkpoints solo incluyen los módulos CRISPR entrenables; los pesos del backbone Qwen2.5-VL se obtienen por separado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | Depende del backbone: 32 768 tokens para Qwen2.5-VL-3B-Instruct y Qwen2.5-VL-7B-Instruct |
-| Tipos de cuantizacion | No disponible (los checkpoints se distribuyen como tensores PyTorch en FP32/FP16; la cuantización dependería del despliegue final) |
-| Idiomas soportados | No disponible (depende del backbone Qwen2.5-VL, que soporta principalmente inglés y chino) |
+| Arquitectura | Compresor de tokens visuales (TokenMixer + LocalC3 + Global Token Fusion) sobre backbone VLM congelado Qwen2.5-VL / Qwen3.5 |
+| Parametros totales | No disponible (solo se publican los módulos compresores entrenables; el backbone se descarga aparte) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del backbone Qwen2.5-VL / Qwen3.5) |
+| Tipos de cuantizacion | No disponible (pesos del compresor en float32; el backbone admite las cuantizaciones de Qwen) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | PyTorch checkpoint (.pt) mediante `torch.save` |
+| Formato de pesos | safetensors (Qwen3.5) y `checkpoint.pt` en `torch.save` (Qwen2.5-VL) |
 
 ## Arquitectura y entrenamiento
 
-CRISPR se compone de dos módulos principales: TokenMixer y LocalC3. TokenMixer es responsable de fusionar información contextual entre tokens visuales antes de aplicar el pooling espacial, mientras que LocalC3 (que incluye un submódulo de Global Token Fusion) realiza el agrupamiento por bloques — 3x3 para compresión 9x, 4x4 para compresión 16x — con conciencia de región, de modo que la compresión se adapta al contenido de cada área de la imagen. El diseño busca preservar la información semánticamente relevante al tiempo que se reduce drásticamente el número de tokens que procesa el decodificador.
+CRISPR es un mecanismo de compresión de tokens visuales que se inserta entre el codificador visual y el decodificador del VLM. Consta de un módulo `TokenMixer` y un módulo `LocalC3` que incorpora un submódulo de Global Token Fusion. El diseño aplica spatial pooling refinado por contexto y conciencia de región, de modo que la información visual se condensa en un presupuesto reducido de tokens antes de pasar al LLM.
 
-Los checkpoints se entrenaron en dos etapas (Stage-2 según la model card), y se seleccionaron los de mejor pérdida de validación. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El entrenamiento se realizó congelando el backbone de Qwen2.5-VL, de modo que solo se actualizaron los parámetros de los módulos CRISPR. Los checkpoints no incluyen estado del optimizador ni del scheduler, solo los pesos necesarios para inferencia o fine-tuning posterior.
+Los checkpoints de Qwen2.5-VL corresponden a la etapa 2 de entrenamiento y se seleccionaron por menor pérdida de validación. Los backbones Qwen2.5-VL y Qwen3.5 permanecen congelados; solo se entrenan los módulos CRISPR. Los checkpoints no incluyen estado de optimizador ni scheduler, únicamente los pesos necesarios para inferencia o fine-tuning posterior. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Compresión de tokens visuales con ratios de 9x (bloques 3x3) y 16x (bloques 4x4), reduciendo el coste computacional del decodificador de forma proporcional.
-- Preservación de información semántica mediante pooling espacial con conciencia de región, adaptando la compresión al contenido de cada zona de la imagen.
-- Integración con backbones Qwen2.5-VL de 3B y 7B parámetros, manteniendo el resto de capacidades del VLM original (generación de texto, razonamiento visual, etc.).
-- Inferencia más rápida y menor consumo de memoria en tareas multimodales, especialmente con imágenes de alta resolución o secuencias de vídeo.
-- Entrenamiento de bajo coste: solo se actualizan los módulos CRISPR, no el backbone completo.
+- Compresión de tokens visuales con ratios configurables: 9x (bloque 3x3) y 16x (bloque 4x4) para Qwen2.5-VL; presupuestos fijos de 16, 36 o 64 tokens por imagen para Qwen3.5.
+- Integración con backbones VLM de Qwen para tareas de comprensión visual, pregunta-respuesta sobre imágenes y razonamiento multimodal.
+- Reducción del coste de atención y de memoria en el decodificador al disminuir la longitud de la secuencia visual.
+- Compatibilidad con el pipeline de inferencia de Qwen2.5-VL (loader `create_model_v7`) y con la interfaz específica para Qwen3.5 documentada en el repositorio.
+- Capacidades multilingües, tool calling, agentes y modos de razonamiento: no disponibles como características propias de CRISPR; dependen del backbone Qwen subyacente.
 
 ## Casos de uso
 
-- Despliegue de VLM en producción con restricciones de latencia: al reducir los tokens visuales 16x, CRISPR permite servir Qwen2.5-VL-7B en GPUs de gama media con tiempos de respuesta aceptables para aplicaciones interactivas.
-- Procesamiento de vídeo en tiempo real: en tareas como resumen de vídeo o análisis de secuencias de frames, la compresión de tokens visuales reduce drásticamente el coste de procesar cientos de frames por minuto.
-- Aplicaciones móviles y edge: la reducción de memoria y cómputo posibilita ejecutar VLM con capacidades visuales en dispositivos con recursos limitados, manteniendo la calidad del modelo base.
-- Fine-tuning eficiente para tareas específicas: al ser un módulo ligero, CRISPR puede adaptarse a dominios concretos (documentos, imágenes médicas, etc.) con pocos recursos computacionales.
-- Sistemas de documentación visual a gran escala: indexar y describir grandes volúmenes de imágenes requiere procesar millones de ejemplos; la compresión 16x reduce el coste total de inferencia de forma sustancial.
-- Investigación en eficiencia de VLM: como referencia académica (ACM MM 2026) para comparar estrategias de compresión de tokens visuales frente a alternativas como pooling ingenuo o atención con ventana.
+- Procesamiento de imágenes de alta resolución en producción: al comprimir los tokens visuales 9x o 16x, se reduce la longitud de secuencia enviada al LLM, lo que permite servir documentos escaneados o capturas de pantalla con menor VRAM y latencia.
+- Análisis de vídeo o flujos de frames: el presupuesto fijo de 16-64 tokens por imagen de los checkpoints Qwen3.5 facilita procesar muchos frames por consulta sin exceder el contexto del backbone.
+- Despliegue en GPUs de gama media: al aligerar la parte visual, modelos Qwen2.5-VL-3B o Qwen3.5-4B comprimidos pueden ejecutarse en tarjetas con menos memoria que la versión sin compresión.
+- Sistemas de inspección visual industrial: el compresor mantiene información regional mediante el módulo de region-awareness, útil para detectar defectos en imágenes de gran tamaño donde los detalles locales importan.
+- Asistentes multimodales con muchos turnos: la reducción de tokens visuales libera presupuesto de contexto para el historial conversacional en diálogos multi-turno con imágenes adjuntas.
+- Investigación en eficiencia de VLMs: los checkpoints permiten reproducir los experimentos del paper y comparar ratios de compresión sobre backbones Qwen congelados sin reentrenar el modelo completo.
+- Fine-tuning de compresores sobre nuevos dominios: al publicarse solo los módulos entrenables, es posible adaptar CRISPR a un dataset propio manteniendo el backbone Qwen congelado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de rendimiento (como MMMU, DocVQA o TextVQA) ni comparaciones cuantitativas con otras estrategias de compresión de tokens. Los autores remiten al paper (DOI: 10.1145/3767308.3835007) para los resultados detallados, pero el contenido completo no está accesible desde la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Los checkpoints de 3B (9x y 16x) requieren el backbone Qwen2.5-VL-3B-Instruct, que ocupa aproximadamente 6 GB en FP16. Con los módulos CRISPR añadidos, la VRAM total estimada para inferencia es de 7-8 GB, lo que permite ejecutarlo en GPUs consumer como RTX 3060 12 GB, RTX 4070 o superiores.
-- El checkpoint de 7B (16x) requiere el backbone Qwen2.5-VL-7B-Instruct, que ocupa aproximadamente 16 GB en FP16. Con los módulos CRISPR, la VRAM total estimada es de 18-20 GB, lo que exige GPUs como RTX 4090 24 GB, A100 40 GB o H100.
-- El tamaño del repositorio es de 2.5 GB, correspondiente a los pesos de los módulos CRISPR para los tres checkpoints.
-- Opciones de despliegue: al ser un módulo que se integra en el pipeline de Qwen2.5-VL, puede servirse con vLLM o TGI siempre que se implemente la integración personalizada descrita en el repositorio oficial. Para entornos sin GPU dedicada, no es recomendable ejecutar el modelo de 7B.
-- Latencia y throughput: no disponibles. Dependen del hardware, del ratio de compresión y de la resolución de entrada. Como referencia cualitativa, la compresión 16x reduce el número de tokens visuales procesados por el decodificador en un factor de 16, lo que acelera la fase de decodificación de forma aproximadamente proporcional.
+- VRAM estimada: no disponible de forma explícita. Depende del backbone elegido (Qwen2.5-VL-3B, Qwen2.5-VL-7B, Qwen3.5-4B o Qwen3.5-9B) y de la cuantización aplicada al backbone; los compresores añaden una sobrecarga pequeña en float32.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño de los backbones, Qwen2.5-VL-3B y Qwen3.5-4B son candidatos razonables para GPUs consumer de gama alta (por ejemplo, RTX 4090) en cuantización reducida; Qwen2.5-VL-7B y Qwen3.5-9B requerirían GPUs de datacenter como A100 o H100 para precisión completa.
+- Cabe en consumer GPU: no confirmado en la información disponible; depende del backbone y la cuantización.
+- Opciones de despliegue: el repositorio proporciona loaders propios (`create_model_v7` para Qwen2.5-VL y la guía `qwen35` para Qwen3.5). No se menciona compatibilidad directa con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otras técnicas de compresión de tokens visuales (como TokenPacker, FastV o PyramidDrop) ni con otros VLM eficientes. Para una comparativa rigurosa, se recomienda consultar el paper de CRISPR en ACM MM 2026, que presumiblemente incluye experimentos comparativos con métodos del estado del arte.
+No disponible. La información proporcionada no incluye comparativas con otros métodos de compresión de tokens visuales ni con VLMs de referencia.
 
 ## Limitaciones y advertencias
 
-- Los checkpoints no son modelos completos: requieren obtener los pesos de Qwen2.5-VL por separado y cargarlos junto con los módulos CRISPR. El código de integración está en el repositorio oficial de GitHub.
-- El checkpoint de 7B con compresión 9x no está disponible y no está planificada su publicación a menos que se entrene de nuevo.
-- No se especifican los datos de entrenamiento ni el proceso de selección de los mismos, por lo que no es posible evaluar sesgos potenciales del módulo.
-- Al ser un módulo de compresión, las limitaciones del backbone Qwen2.5-VL (sesgos, alucinaciones, idiomas soportados) se mantienen en el sistema completo.
-- La licencia MIT cubre los pesos y el código de CRISPR, pero el backbone Qwen2.5-VL está sujeto a la licencia de Qwen (Apache 2.0 para Qwen2.5-VL, según la documentación oficial de Qwen).
-- No se incluyen scripts de evaluación ni benchmarks reproducibles en el repositorio de Hugging Face; para reproducir resultados es necesario acudir al repositorio de GitHub.
-- El modelo se publicó en agosto de 2026 y no se han reportado usos en producción o adopción por parte de la comunidad, por lo que su robustez en entornos reales aún no está contrastada.
+- No es un modelo autónomo: requiere descargar por separado el backbone Qwen2.5-VL o Qwen3.5 correspondiente; los checkpoints solo contienen los módulos CRISPR.
+- El checkpoint 7B/9x no está disponible (se perdió antes de la publicación) y el autor no planea recuperarlo salvo reentrenamiento.
+- Los checkpoints de Qwen2.5-VL están en `checkpoint.pt` (PyTorch), no en safetensors, y usan un loader específico (`create_model_v7`).
+- Los pesos del compresor están en float32, lo que incrementa el tamaño en disco respecto a alternativas en menor precisión.
+- La compresión de tokens visuales puede degradar tareas que dependen de detalles finos (OCR de texto pequeño, reconocimiento de objetos diminutos); no se han publicado métricas que cuantifiquen esta pérdida.
+- No se especifican idiomas soportados ni sesgos conocidos; dependen del backbone Qwen subyacente.
+- Licencia MIT: permite uso comercial, pero el backbone Qwen tiene su propia licencia que debe respetarse por separado.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta; madurez de producción no verificada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Rim2000/CRISPR
 - Repositorio de código: https://github.com/ZuyiZhou/CRISPR
+- Guía Qwen3.5: https://github.com/ZuyiZhou/CRISPR/tree/main/qwen35
 - Paper (DOI): https://doi.org/10.1145/3767308.3835007
-- Backbone Qwen2.5-VL: https://github.com/QwenLM/Qwen2.5-VL
+- Qwen2.5-VL: https://github.com/QwenLM/Qwen2.5-VL
+- Checkpoint Qwen3.5-4B, 16 tokens: https://huggingface.co/Rim2000/CRISPR/tree/main/qwen3.5-4b-16tokens
+- Checkpoint Qwen3.5-4B, 36 tokens: https://huggingface.co/Rim2000/CRISPR/tree/main/qwen3.5-4b-36tokens
+- Checkpoint Qwen3.5-4B, 64 tokens: https://huggingface.co/Rim2000/CRISPR/tree/main/qwen3.5-4b-64tokens
+- Checkpoint Qwen3.5-9B, 36 tokens: https://huggingface.co/Rim2000/CRISPR/tree/main/qwen3.5-9b-36tokens
+- Checkpoint Qwen3.5-9B, 64 tokens: https://huggingface.co/Rim2000/CRISPR/tree/main/qwen3.5-9b-64tokens

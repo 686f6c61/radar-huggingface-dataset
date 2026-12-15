@@ -2,91 +2,97 @@
 
 ## Resumen
 
-El modelo `KrishnTundia/Qwen3.5-9B-ART-architecture` es un artefacto publicado en Hugging Face por el usuario KrishnTundia que, segun su model card, implementa la arquitectura Adaptive Recurrent Transformer (ART) sobre una base denominada Qwen3.5-9B. La model card es fundamentalmente un documento de diseno arquitectonico: describe los siete principios fundacionales de ART, no las caracteristicas empiricas del checkpoint publicado. No se documentan datos de entrenamiento, resultados de evaluacion ni procedencia de los pesos.
+`KrishnTundia/Qwen3.5-9B-ART-architecture` es un adaptador PEFT (LoRA) de tipo "clean-room" que implementa la arquitectura Adaptive Recurrent Transformer (ART) sobre el modelo base `Qwen/Qwen3.5-9B`, un transformer de 32 capas. El adaptador añade 43,2 millones de parámetros entrenables (un 0,48 % del total de los pesos base) con rango r = 16 y alpha = 32, y habilita modos de ejecución elásticos: salidas tempranas en las capas 4, 8, 16 y 24, ejecución completa en 32 capas y decodificación auto-especulativa sin pérdida (borrador en 4/8 capas, verificación en 32).
 
-La propuesta tecnica de ART gira en torno a la compresion parametrica mediante comparticion de pesos en un nucleo recurrente (Prelude-Loop-Coda), el aislamiento topologico de dos anillos de procesamiento con una compuerta de relevancia sigmoidea, la eliminacion de la proyeccion de valores en la atencion (EV-Cache) y una compuerta de parada adaptativa (ACT). El autor afirma reducciones del 75-85% en parametros fisicos y del 50-65% en VRAM de KV-cache, pero no se aportan mediciones reproducibles.
+El objetivo declarado es reducir el coste computacional y de memoria de la inferencia en transformers profundos mediante compartición recursiva de pesos (esquema Prelude–Loop–Coda), atención con valores eliminados (EV-Cache), tiempo de cómputo adaptativo por token (ACT) y destilación on-policy de las trazas de razonamiento del modelo base hacia las salidas intermedias. Según la model card, esto se traduce en una aceleración de hasta 3,90x en la salida de 4 capas y de 1,8x a 2,4x en modo especulativo, sin VRAM adicional.
 
-El repositorio ocupa 4,2 GB, lo que es coherente con un checkpoint de aproximadamente 9.000 millones de parametros en precision de 4 bits o con un subconjunto de pesos en precision reducida, aunque el dato exacto no se especifica. El modelo tiene 0 descargas y 0 likes en el momento de la consulta y no declara licencia, idiomas ni pipeline. Debe tratarse como un experimento de investigacion no validado, no como un modelo listo para produccion.
+Es relevante ahora porque propone una vía de eficiencia alternativa al escalado bruto de parámetros, empaquetada como adaptador ligero sobre un modelo abierto ya existente y con licencia Apache 2.0. No obstante, el repositorio tiene 0 descargas y 0 likes, y la información publicada procede únicamente de la model card del autor, sin validación externa ni benchmarks independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptive Recurrent Transformer (ART): nucleo recurrente con pesos compartidos, doble anillo topologico, atencion sin proyeccion de valores (EV-Cache) y MoE de doble cluster |
-| Parametros totales | 9B nominales (segun el nombre del modelo); no disponible el desglose exacto |
-| Parametros activos | no disponible (se menciona enrutamiento MoE de doble cluster, sin cifras) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el tamano del repo, 4,2 GB, sugiere pesos de 4 bits, no confirmado) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otro) |
+| Arquitectura | Transformer adaptado con Adaptive Recurrent Transformer (Prelude–Loop–Coda, LayerSkip, early exit, self-speculative decoding); adaptador PEFT LoRA |
+| Parametros totales | Modelo base `Qwen/Qwen3.5-9B` (tamaño total no disponible); adaptador con 43,2 M de parámetros entrenables (0,48 % de los pesos base) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en detalle; la model card menciona cuantización low-bit y Hadamard sin especificar esquemas concretos (GPTQ, AWQ, GGUF, etc.) |
+| Idiomas soportados | Inglés (`en`) según la model card; el campo de idiomas de Hugging Face figura como no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Adaptador PEFT (librería `peft`); tamaño del repositorio 4,2 GB; formato de fichero concreto no disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura descrita se organiza en tres etapas: un Prelude que proyecta los tokens a espacio latente y calcula una unica proyeccion de query estatica (Q-Once/KV-Loop); un Loop que recorre L ciclos un unico bloque con pesos compartidos, regulado por vectores de compuerta gamma inicializados en -2,197 (sigma aproximada de 0,10) para forzar una inicializacion residual casi identitaria; y una Coda con RMSNorm y proyeccion lineal al vocabulario. El autor sostiene que este esquema reduce el recuento fisico de parametros entre un 75% y un 85% manteniendo la capacidad expresiva de pilas lineales profundas.
+El adaptador implementa los siete principios declarados de la arquitectura ART sobre el backbone de 32 capas de Qwen3.5-9B. El núcleo es un pipeline Prelude–Loop–Coda: una etapa Prelude proyecta los tokens a espacio latente y calcula una proyección de query estática una sola vez (Q-Once / KV-Loop), un bloque recurrente con pesos compartidos se recorre L ciclos (lo que según el autor comprime los parámetros físicos entre un 75 % y un 85 %), y una etapa Coda aplica RMSNorm y proyecta la salida. Las transiciones entre pasos recurrentes usan vectores de gating gamma_1 y gamma_2 inicializados en gamma_0 = -2,197 (sigma ≈ 0,10) para forzar una inicialización residual casi identitaria.
 
-Sobre ese nucleo se superpone un esquema de doble anillo: el Anillo 1 (nodos L1-L3) se dedica a razonamiento relacional y el Anillo 2 (nodos L4-L6) a coherencia sintactica, sin conexiones residuales cruzadas y con intercambio de informacion unicamente a traves de una compuerta sigmoidea que mezcla ambas representaciones. En backbones mayores se menciona una configuracion octagonal (8 x k capas) con adaptadores de bajo rango (r=64) inicializados a cero. La atencion elimina la matriz W_V (equivalente a cero) y sintetiza los valores mediante una compuerta por canal sobre las embeddings iniciales; ademas, la matriz de embeddings y la proyeccion de claves se unifican en una matriz EK compartida con un adaptador. Se menciona tambien una unidad de halting escalar (Adaptive Computation Time) que afirma saltarse entre un 30% y un 40% del computo en tokens sintacticamente simples, y un MoE de doble cluster con expertos de razonamiento y de estabilizacion sintactica.
-
-No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni sobre el proceso de destilacion o inicializacion a partir de pesos de Qwen. La model card describe un diseno, no un entrenamiento ejecutado y verificado.
+Sobre esa base se añaden mecanismos de eficiencia: EV-Cache con valores eliminados (W_V = 0), que según la model card reduce la caché KV entre un 50 % y un 65 %; Adaptive Computation Time (ACT) con halting escalar por token, que permite saltar entre un 30 % y un 40 % de pasos recurrentes; y decodificación auto-especulativa con borradores de 4 u 8 capas verificados en paralelo por las 32 capas. El entrenamiento incluye una etapa de destilación on-policy (Stage 5) sobre trazas de razonamiento nativas del modelo base, que según el autor reduce la pérdida de entropía cruzada de la salida de 24 capas de 2,52 a 1,64. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva sobre un nucleo transformer recurrente, segun la descripcion arquitectonica.
-- Razonamiento relacional y mapeo de entidades atribuidos al Anillo 1 del diseno.
-- Estabilizacion sintactica y formateo gramatical atribuidos al Anillo 2.
-- Computo adaptativo por token mediante la unidad de halting (ACT), con parada temprana en tokens simples.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto conversacional en inglés (pipeline `text-generation`).
+- Ejecución elástica por profundidad: salidas tempranas en 4, 8, 16 y 24 capas, o ejecución completa en 32 capas.
+- Decodificación auto-especulativa sin pérdida: borrador de 4 u 8 capas con K = 5 y verificación en 32 capas, sin VRAM adicional según la model card.
+- Cómputo adaptativo por token (ACT) para saltar pasos recurrentes en tokens sencillos.
+- Interceptación dual-stream con aborto por entropía (umbral tau = 0,05) y fallback determinista a herramientas o SearXNG, orientado a reducir alucinaciones.
+- Soporte de tool calling y function calling: no disponible de forma explícita; la model card menciona fallback a herramientas, pero no detalla el protocolo.
+- Capacidades de razonamiento, código o matemáticas: no disponibles de forma específica; dependen del modelo base Qwen3.5-9B.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas recurrentes con comparticion de pesos: el checkpoint sirve como material de estudio para reproducir el esquema Prelude-Loop-Coda y medir si la reduccion de parametros fisicos declarada se traduce en calidad comparable a una pila lineal de referencia.
-- Experimentacion con atencion sin proyeccion de valores: util para grupos que investigan variantes de atencion con menor huella de KV-cache, ya que el diseno EV-Cache propone sintetizar valores desde las embeddings iniciales y permitiria medir el impacto en perplejidad y en ancho de banda de memoria.
-- Pruebas de compuertas de relevancia entre flujos: el esquema de doble anillo con mezcla sigmoidea es un banco de pruebas para estudiar decorrelacion de caracteristicas y especializacion funcional por capas.
-- Evaluacion de halting adaptativo: la unidad ACT descrita permite experimentar con presupuestos de computo variables por token y analizar el equilibrio entre latencia y calidad en tareas de distinta complejidad.
-- Prototipado de decodificacion especulativa multi-salida: la model card menciona elastic multi-exit speculative decoding, lo que lo hace adecuado para estudiar salidas tempranas en un entorno controlado de laboratorio.
-- Docencia y divulgacion: como ejemplo documentado de alternativas al escalado vertical de capas, puede usarse en cursos de arquitecturas de modelos para discutir compromisos entre profundidad fisica, recurrencia y coste de inferencia.
-
-En ningun caso se recomienda su uso en produccion con usuarios reales: no hay evaluacion publicada, ni licencia declarada, ni garantias de calidad.
+- Inferencia de baja latencia en producción: usar la salida de 8 capas como borrador y las 32 capas como verificador permite, según la model card, aceleraciones de 1,8x a 2,4x sin pérdida de calidad y sin VRAM extra, adecuado para servicios de generación de texto con SLA estrictos.
+- Despliegue con presupuesto de memoria reducido: el EV-Cache elimina los valores de la caché KV (W_V = 0) y reduce su huella entre un 50 % y un 65 %, lo que facilita servir secuencias más largas en GPUs con poca VRAM.
+- Enrutado por dificultad de token: el mecanismo ACT permite gastar menos pasos recurrentes en tokens triviales (puntuación, palabras funcionales) y reservar el cómputo completo para tokens analíticos, útil en pipelines de generación masiva por lotes.
+- Sistemas con mitigación de alucinaciones: la interceptación dual-stream con aborto por entropía (tau = 0,05) y fallback a SearXNG o herramientas encaja en asistentes que necesitan derivar consultas a fuentes externas cuando la confianza del modelo cae.
+- Investigación en arquitecturas recurrentes eficientes: el adaptador sirve como banco de pruebas reproducible (clean-room, Apache 2.0) para estudiar compartición de pesos, early exit y destilación on-policy sobre un backbone abierto de 9B.
+- Evaluación comparativa de profundidades: la tabla Pareto de salidas (4L, 8L, 16L, 24L, 32L) permite medir el compromiso precisión/velocidad en tareas concretas antes de fijar una configuración de despliegue.
+- Fine-tuning adicional: al ser un adaptador LoRA de 43,2 M de parámetros, se puede ajustar o combinar con otros adaptadores sin tocar los pesos base de 9B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye unicamente afirmaciones de diseno (reduccion del 75-85% de parametros fisicos, del 50-65% de VRAM de KV-cache y del 30-40% de computo evitable) sin mediciones, conjuntos de evaluacion ni comparaciones empiricas.
+La model card publica métricas de rendimiento interno (throughput y aceleración) por configuración de salida, medidas por el autor y no verificadas de forma independiente:
+
+| Configuracion | Capas activas | Throughput (tok/s) | Aceleracion vs. 32L | Rol en modo especulativo | VRAM adicional |
+|---|---|---|---|---|---|
+| Exit 4L | 4 | 39,63 | 3,90x | Borrador ultrarrápido (K = 5) | 0 B |
+| Exit 8L | 8 | 31,50 | 3,10x | Borrador de alta aceptación (K = 5) | 0 B |
+| Exit 16L | 16 | 18,78 | 1,85x | Inferencia autónoma de profundidad media | 0 B |
+| Exit 24L | 24 | 13,56 | 1,34x | Inferencia autónoma de alta precisión (CE: 1,64) | 0 B |
+| Full Base 32L | 32 | 10,15 | 1,00x | Verificador paralelo sin pérdida | 0 B |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única métrica de calidad citada es la pérdida de entropía cruzada de la salida de 24 capas, que pasa de 2,52 a 1,64 tras la destilación on-policy.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa para un modelo de 9B, en FP16 serian necesarios aproximadamente 18 GB solo para pesos; en 8 bits unos 9 GB; en 4 bits unos 5 GB. El tamano del repositorio (4,2 GB) es compatible con pesos de 4 bits, pero no se confirma.
-- GPU recomendadas: no disponible. Para un 9B en precision completa se requeriria una A100 40 GB, H100 o similar; en cuantizacion de 4 bits podria caber en RTX 4090 (24 GB), RTX 4080 (16 GB) o RTX 3090 (24 GB), siempre que existan pesos compatibles con el runtime.
-- Viabilidad en GPU de consumo: probable en cuantizacion baja si se publican pesos GGUF, lo cual no esta confirmado.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; la arquitectura no estandar (recurrencia, EV-Cache, doble anillo) probablemente requiera implementacion propia.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El modelo base es de 9B parámetros; el adaptador añade 43,2 M de parámetros entrenables y el repositorio ocupa 4,2 GB. En precisión de 16 bits, un backbone de 9B requiere del orden de 18 GB solo para pesos, más la caché KV (reducida entre un 50 % y un 65 % según el autor).
+- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño del backbone, serían necesarias GPUs de datacenter (A100, H100) o consumer de gama alta con cuantización.
+- Cabe en consumer GPU: no disponible; depende de la cuantización aplicada al modelo base, que la model card no detalla.
+- Opciones de despliegue: el adaptador es PEFT, por lo que requiere cargar el modelo base `Qwen/Qwen3.5-9B` y aplicar el adaptador. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI; los modos de early exit y decodificación especulativa descritos implican lógica de ejecución personalizada no incluida en el repositorio.
+- Latencia y throughput estimados: 39,63 tok/s con 4 capas, 31,50 tok/s con 8 capas, 18,78 tok/s con 16 capas, 13,56 tok/s con 24 capas y 10,15 tok/s con 32 capas, según la model card. El hardware empleado para estas mediciones no se especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KrishnTundia/Qwen3.5-9B-ART-architecture | 9B nominales | no disponible | no disponible | Repo HF, 0 descargas | Arquitectura experimental ART, sin benchmarks |
-| Qwen2.5-7B (referencia de la familia citada) | 7,6B | 32.768 tokens (128K con RoPE scaling) | Apache 2.0 (variantes) | Amplia, multiples formatos | Modelo denso estandar, ampliamente evaluado |
-| Llama 3.1 8B | 8B | 128.000 tokens | Llama 3.1 Community License | Amplia, ecosistema maduro | Denso, con soporte de tool calling |
-| Mistral 7B v0.3 | 7,2B | 32.768 tokens | Apache 2.0 | Amplia | Denso, muy desplegado en produccion |
+| KrishnTundia/Qwen3.5-9B-ART-architecture | Base 9B + adaptador LoRA de 43,2 M | No disponible | Adaptador ART con early exit y speculative decoding | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| Qwen/Qwen3.5-9B | 9B | No disponible en la informacion proporcionada | Transformer denso de 32 capas | No disponible en la informacion proporcionada | Hugging Face (modelo base) |
+| Adaptadores LayerSkip de Meta (Llama) | Depende del backbone | No disponible | Early exit con self-speculative decoding sobre Llama | Licencia Llama | Publicados por Meta |
 
-La comparacion es estructural: los tres modelos de referencia son transformers densos convencionales con pesos publicos, evaluaciones reproducibles y licencias claras, condiciones que el checkpoint ART no cumple segun la informacion disponible.
+La comparación con alternativas de la misma categoría es limitada: no hay datos de benchmarks independientes ni de contexto para el adaptador ART, y la información sobre el modelo base Qwen3.5-9B en esta ficha se reduce a su tamaño y número de capas. El adaptador ART se diferencia de un fine-tuning convencional por exponer múltiples profundidades de salida sobre un único conjunto de pesos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, ni perplejidad, ni pruebas de calidad; las cifras de eficiencia de la model card son afirmaciones de diseno no verificadas.
-- Licencia no declarada: no se especifica permiso de uso comercial, redistribucion ni modificacion; en la practica, el uso en produccion queda en un limbo legal.
-- Idiomas no declarados: se desconoce la cobertura linguistica real y el comportamiento en castellano.
-- Riesgo de alucinacion: no cuantificado; la model card menciona un "Stream A" de fluidez neural de 40M de parametros separado del conocimiento factual, pero no se documenta el mecanismo de recuperacion ni su fiabilidad.
-- Arquitectura no estandar: la recurrencia con pesos compartidos, la eliminacion de W_V y el doble anillo probablemente no son compatibles con runtimes convencionales (vLLM, llama.cpp, TGI), lo que limita el despliegue a implementaciones a medida.
-- Procedencia de los pesos incierta: no se documenta si el checkpoint se inicializo desde Qwen, si se entreno desde cero ni con que datos; el nombre "Qwen3.5-9B" no corresponde a una familia publica conocida de Qwen en la informacion disponible.
-- Sin senal de comunidad: 0 descargas y 0 likes, sin issues ni discusion; no hay validacion externa.
-- Fecha de creacion futura en los metadatos (2026-11-24): conviene verificar la integridad y el origen del artefacto antes de cualquier uso.
-- No apto para produccion: sin garantias de calidad, seguridad, sesgo controlado ni soporte.
+- Los datos de rendimiento (throughput, aceleración, reducción de caché KV, pérdida CE) proceden únicamente de la model card del autor, sin verificación independiente ni detalle del hardware de medida.
+- El repositorio tiene 0 descargas y 0 likes y fue creado y actualizado el mismo día (24 de noviembre de 2026), lo que indica ausencia de validación por la comunidad.
+- El idioma declarado es únicamente inglés; no hay información sobre rendimiento multilingüe.
+- No se especifican la longitud de contexto, los esquemas de cuantización concretos ni el formato de los ficheros de pesos, lo que dificulta planificar el despliegue.
+- Los modos de early exit, ACT y decodificación auto-especulativa requieren lógica de ejecución específica que no se documenta en el repositorio; el adaptador PEFT por sí solo no los activa en frameworks estándar.
+- La licencia Apache 2.0 permite uso comercial, pero la licencia y las condiciones del modelo base `Qwen/Qwen3.5-9B` deben verificarse por separado antes de producción.
+- Riesgo de alucinación: la model card propone mitigarlo con aborto por entropía y fallback a herramientas, pero no aporta tasas de alucinación medidas.
+- No hay información sobre sesgos, datos de entrenamiento del adaptador ni evaluación de seguridad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KrishnTundia/Qwen3.5-9B-ART-architecture
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/KrishnTundia/Qwen3.5-9B-ART-architecture
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información disponible.

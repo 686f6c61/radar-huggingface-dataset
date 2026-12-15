@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "DimQ1/campplus-zh-en-advanced-onnx",
+  "slug": "dimq1-campplus-zh-en-advanced-onnx",
+  "author": "DimQ1",
+  "url": "https://huggingface.co/DimQ1/campplus-zh-en-advanced-onnx",
+  "created_at": "2026-12-15T10:52:41.000Z",
+  "updated_at": "2026-12-15T10:52:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "onnx",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "speaker-verification",
+    "speaker-embedding",
+    "campplus",
+    "3d-speaker",
+    "audio-classification",
+    "zh",
+    "en",
+    "arxiv:2303.00332",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 28281165,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Shared post - Best Cross-Chain Bridges to Base in 2025",
+      "url": "https://decentralised.locals.com/post/7298876/best-cross-chain-bridges-to-base-in-2025",
+      "snippet": "Sep 20, 2025 · LI.FI – Cross-chain DEX aggregator with advanced routing. RocketX – Hybrid CEX + DEX aggregator bridging …Read more"
+    }
+  ]
+}

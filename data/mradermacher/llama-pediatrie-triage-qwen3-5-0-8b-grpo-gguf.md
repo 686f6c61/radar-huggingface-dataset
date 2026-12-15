@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO-GGUF es una cuantizacion estatica en formato GGUF del modelo Michiel1/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO, publicada por el usuario mradermacher. El modelo base es un ajuste fino orientado al triaje pediatrico, derivado de la familia Qwen3.5 en su variante de 0,8 mil millones de parametros y entrenado con GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo. Esta publicacion no introduce un modelo nuevo, sino que empaqueta los pesos originales en multiples niveles de cuantizacion para facilitar su ejecucion en hardware modesto.
+Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO-GGUF es la version cuantizada en formato GGUF del modelo Michiel1/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO, un ajuste fino orientado a triaje pediatrico en neerlandes (incluyendo variante flamenca). La cuantizacion la realiza mradermacher, un conocido proveedor de quants GGUF en Hugging Face, a partir del modelo base publicado por Michiel1.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: la model card del repositorio es practicamente vacia y se limita a los metadatos generados automaticamente por la herramienta de cuantizacion de mradermacher, sin informacion sobre datos de entrenamiento, licencia, idiomas o evaluacion. El interes practico reside en el caso de uso (triaje pediatrico asistido) y en el tamano reducido del modelo, que permite desplegarlo en entornos con recursos muy limitados, aunque la ausencia de documentacion impide validar su calidad clinica.
+El modelo parte de una base Qwen3.5 de 0.8B parametros (segun se desprende del identificador, aunque el dato exacto de parametros no esta verificado en la informacion proporcionada) y se ha entrenado mediante GRPO (Group Relative Policy Optimization) con adaptadores LoRA sobre un dataset especifico de triaje pediatrico en neerlandes (Michiel1/pediatrie-triage-nl). Su relevancia radica en ser un modelo pequeno, desplegable en hardware modesto, especializado en un dominio clinico concreto y con licencia Apache 2.0, lo que facilita su integracion en prototipos de asistencia sanitaria.
 
-Se trata, por tanto, de un artefacto de distribucion (GGUF cuantizado) mas que de un modelo documentado de forma independiente. Cualquier evaluacion seria requeriria consultar el repositorio del modelo base original.
+La ficha describe la version GGUF, que ofrece 12 variantes de cuantizacion desde Q2_K hasta f16, con tamanos que van de 0.5 GB a 1.6 GB, lo que permite ejecutarlo en CPU, GPUs de consumo o entornos embebidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5, inferida del nombre); detalles no disponibles |
-| Parametros totales | 0,8 mil millones (segun nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); pesos originales en formato Hugging Face (convert_type: hf) |
+| Arquitectura | Transformer (base Qwen3.5, segun identificador; detalles no disponibles) |
+| Parametros totales | No disponible (el identificador indica 0.8B, dato no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Neerlandes (nl), incluyendo flamenco |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. Por el nombre se infiere que deriva de la familia Qwen3.5 en su variante de 0,8B, lo que corresponderia a un transformer decoder-only de aproximadamente 800 millones de parametros. El sufijo GRPO indica que el ajuste fino se realizo mediante Group Relative Policy Optimization, un algoritmo de aprendizaje por refuerzo con preferencias que no requiere un modelo critico separado y que se ha popularizado para tareas de razonamiento y alineamiento. El prefijo "Llama-pediatrie-triage" sugiere un ajuste orientado a tareas de triaje en pediatria, presumiblemente sobre datos clinicos o simulados, aunque no se especifica la composicion del dataset, el numero de tokens de entrenamiento ni si hubo fases de SFT previas.
+El modelo base es un ajuste fino de Qwen3.5-0.8B mediante LoRA y entrenamiento con GRPO, una tecnica de optimizacion de politicas por refuerzo que agrupa respuestas para comparar y mejorar la calidad de las salidas sin necesidad de un modelo critico separado. El dataset de entrenamiento es Michiel1/pediatrie-triage-nl, orientado a tareas de triaje pediatrico en neerlandes.
 
-La publicacion de mradermacher es una conversión estatica a GGUF (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1) que genera doce variantes de cuantizacion desde x-f16 hasta Q2_K, pasando por IQ4_XS. No se documenta ninguna innovacion arquitectonica adicional (atencion lineal, decodificacion especulativa, modos de pensamiento) ni detalles sobre el proceso de cuantizacion mas alla de los metadatos tecnicos del script.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron fases adicionales de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas mas alla del uso de GRPO y LoRA. La cuantizacion GGUF la realiza mradermacher con quantize_version 2 y output_tensor_quantised 1, generando cuants estaticos (no se ofrecen cuants ponderados/imatrix en el momento de la publicacion).
 
 ## Capacidades
 
-- Generacion de texto en el dominio del triaje pediatrico, presumiblemente orientada a clasificar sintomas, priorizar urgencias o estructurar preguntas clinicas.
-- Razonamiento guiado por RL (GRPO), que en modelos pequenos suele mejorar la consistencia en tareas de clasificacion y respuesta estructurada.
-- No hay evidencia documentada de soporte de tool calling, function calling ni capacidades de agente.
-- No hay evidencia documentada de capacidades multimodales (vision, audio) ni de modo de razonamiento explicito con etiquetas think.
-- Capacidades multilingues: no disponibles; el nombre sugiere uso en castellano o frances ("pediatrie"), pero no se confirma.
-- Al ser un modelo de 0,8B, su capacidad general de conocimiento es limitada y esta especializada en el dominio de entrenamiento.
+- Generacion de texto conversacional en neerlandes orientada a triaje pediatrico.
+- Clasificacion y orientacion de casos clinicos pediatricos segun sintomas descritos.
+- Capacidad de mantener conversaciones multi-turno (tag conversational).
+- Entrenamiento especifico con GRPO para mejorar la calidad de respuestas en el dominio de triaje.
+- Soporte de adaptadores LoRA en el modelo base (no en el GGUF final).
+- No se documentan capacidades de vision, audio, tool calling, agentes ni modo de razonamiento explicito.
+- Capacidades multilingues: solo neerlandes (y flamenco) segun la model card.
 
 ## Casos de uso
 
-- Triaje inicial de sintomas pediatricos en entornos de baja resources: el modelo podria clasificar consultas en niveles de urgencia y sugerir derivacion, aprovechando su ajuste especifico y su bajo coste de inferencia en CPU.
-- Prototipado de asistentes clinicos en atencion primaria: al caber en cualquier portatil con llama.cpp u Ollama, permite validar flujos de conversacion antes de invertir en modelos mayores.
-- Educacion y simulacion medica: uso como generador de casos o respuestas de referencia en entornos formativos, siempre con supervision humana.
-- Filtrado y preclasificacion de mensajes en un sistema de salud: el modelo puede etiquetar consultas entrantes por especialidad o gravedad antes de pasarlas a un modelo mayor o a un profesional.
-- Despliegue en dispositivos con recursos limitados (edge, raspberry pi, moviles de gama alta): las cuantizaciones Q4_K_M y Q5_K_M permiten ejecucion en CPU con pocos cientos de MB de RAM.
-- Investigacion sobre RL aplicado a dominios medicos: sirve como punto de partida reproducible para estudiar el efecto de GRPO en modelos pequenos y especializados.
-- Generacion de resumenes de historiales pediatricos breves en entornos con restricciones de privacidad, al poder ejecutarse de forma local sin enviar datos a la nube.
+- Triaje inicial en urgencias pediatricas: el modelo puede recibir una descripcion textual de sintomas en neerlandes y sugerir un nivel de prioridad o derivacion, ayudando a clasificar pacientes antes de la consulta medica.
+- Asistente conversacional para padres: integrado en una aplicacion de salud infantil, puede hacer preguntas de seguimiento en neerlandes para recoger informacion relevante antes de recomendar consulta presencial.
+- Prototipos de investigacion en NLP clinico: util como baseline ligero para experimentos de triaje automatizado en neerlandes, ejecutable en hardware modesto.
+- Despliegue en entornos con recursos limitados: gracias a sus cuantizaciones de 0.5-0.9 GB, puede correr en CPUs, Raspberry Pi o GPUs de consumo para demos y pruebas de concepto.
+- Formacion y evaluacion de profesionales: puede usarse como herramienta de simulacion de casos pediatricos en neerlandes para entrenamiento de personal sanitario.
+- Integracion en pipelines de datos clinicos: para preprocesar y etiquetar descripciones de sintomas pediatricos en neerlandes antes de analisis posteriores.
+- Evaluacion comparativa de tecnicas GRPO: como ejemplo reproducible de ajuste fino con GRPO y LoRA en un dominio especializado.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +53,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 0,5 GB en Q2_K, 0,6-0,7 GB en Q4_K_M, 0,9-1,0 GB en Q8_0 y 1,6 GB en x-f16 (estimaciones a partir de 0,8B parametros; no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090 o superiores son mas que suficientes. Tambien funciona en CPU.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas, incluidas integradas con suficiente RAM compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan los pesos originales en safetensors.
-- Latencia y throughput: no disponibles; en un modelo de este tamano se espera una generacion de decenas de tokens por segundo en CPU moderna y cientos en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: entre 0.5 GB (Q2_K) y 1.6 GB (f16) solo para pesos; anadir margen para contexto y overhead del runtime (tipicamente 0.5-1 GB adicional).
+- GPU recomendadas: cualquier GPU con >= 2 GB de VRAM para cuantizaciones bajas; RTX 3060, RTX 4090, A100 o H100 son mas que suficientes y permitiran contextos mayores y mayor throughput.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (incluso integradas) con cuantizaciones Q4_K_M o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. El modelo base (no GGUF) puede servirse con transformers, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano (0.8B) se espera baja latencia en GPU y aceptable en CPU con cuants Q4.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de triaje pediatrico ni datos de rendimiento que permitan una comparacion rigurosa. Como referencia de categoria, podria compararse con otros modelos de ~0,8B cuantizados (por ejemplo, variantes de Qwen3 0,6B u 0,8B, o Llama 3.2 1B), pero no se dispone de sus resultados en esta tarea concreta.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO-GGUF | ~0.8B (no verificado) | No disponible | Apache 2.0 | GGUF en HF | Especializado en triaje pediatrico en neerlandes |
+| Qwen3.5-0.8B base | ~0.8B | No disponible | Segun Qwen | HF | Modelo generalista, sin especializacion clinica |
+| Michiel1/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO | ~0.8B | No disponible | Apache 2.0 | HF (transformers) | Modelo base sin cuantizar del que deriva este GGUF |
+
+No se dispone de datos de rendimiento comparativo ni de otros modelos especializados equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de uso clinico sin validacion documentada: no hay evidencia de evaluacion con profesionales sanitarios ni de metricas de seguridad, por lo que no debe usarse como sustituto del juicio medico.
-- Riesgo elevado de alucinacion: un modelo de 0,8B tiene capacidad limitada para razonamiento clinico complejo y puede generar recomendaciones incorrectas con aparente seguridad.
-- Sesgos desconocidos: se desconoce la composicion del dataset de entrenamiento, lo que impide evaluar sesgos demograficos, geograficos o de idioma.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; debe consultarse el repositorio del modelo base (Michiel1/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO).
-- Idiomas no confirmados: aunque el nombre sugiere frances o castellano, no se especifica el soporte linguistico real.
-- Model card practicamente vacia: la ficha del repositorio solo contiene metadatos de cuantizacion, sin informacion sobre entrenamiento, evaluacion o limitaciones declaradas por el autor original.
-- Sin soporte documentado de herramientas ni agentes: no debe asumirse capacidad de function calling en produccion.
-- Fecha de creacion futura (2026-12-12): el repositorio parece reciente o con metadatos anomalos; conviene verificar su estado antes de depender de el.
+- Modelo especializado en un dominio clinico sensible: no debe usarse como sustituto de diagnostico o juicio medico profesional.
+- Riesgo de alucinacion en descripciones de sintomas o recomendaciones clinicas, agravado por el tamano reducido del modelo (~0.8B).
+- Solo soporta neerlandes (y flamenco); no hay evidencia de buen rendimiento en castellano u otros idiomas.
+- El dataset de entrenamiento es especifico y probablemente de tamano limitado; puede presentar sesgos derivados de su composicion.
+- La cuantizacion GGUF introduce perdida de calidad adicional, especialmente en cuants Q2_K y Q3_K; se recomienda Q4_K_M o superior para uso real.
+- No se han publicado benchmarks, por lo que el rendimiento real en tareas de triaje no esta cuantificado.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el dominio medico exige cumplimiento regulatorio adicional (MDR, RGPD, etc.) que no cubre la licencia.
+- El modelo base usa LoRA; el GGUF final fusiona o no los adaptadores segun el proceso de mradermacher (no se detalla en la informacion).
+- No se garantiza soporte de tool calling ni de agentes; no se documenta.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO-GGUF
-- Modelo base original: https://huggingface.co/Michiel1/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio GitHub del autor: https://github.com/mradermacher
-- Pagina de solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Hugging Face (modelo GGUF): https://huggingface.co/mradermacher/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO-GGUF
+- Modelo base: https://huggingface.co/Michiel1/Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO
+- Dataset: https://huggingface.co/datasets/Michiel1/pediatrie-triage-nl
+- Pagina de conveniencia de mradermacher: https://hf.tst.eu/model#Llama-pediatrie-triage-Qwen3.5-0.8B-GRPO-GGUF
+- FAQ de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuants: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

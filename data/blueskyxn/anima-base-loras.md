@@ -2,81 +2,83 @@
 
 ## Resumen
 
-Anima-base-loras es una coleccion de adaptadores LoRA entrenados por el usuario BlueSkyXN sobre el modelo base de generacion de imagenes anime [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima). No es un modelo generativo autonomo: se trata de un repositorio de pesos de tipo adapter que deben cargarse junto con el checkpoint de Anima en interfaces como ComfyUI o WebUI para modificar el comportamiento del modelo base. La coleccion se organiza en dos familias: LoRAs de personajes (`characters/ww-*`), centradas en personajes de Wuthering Waves con el disparador `ww-<name>`, y LoRAs de estilo de artista (`styles/artist-*`).
+Anima-base-loras es una colección de adaptadores LoRA publicada por BlueSkyXN sobre el modelo base de generación de imágenes anime `circlestone-labs/Anima`. El repositorio agrupa dos familias de adaptadores: LoRAs de personajes de Wuthering Waves (prefijo `ww-*` en la carpeta `characters/`) y LoRAs de estilo de artista (prefijo `artist-*` en `styles/`). Cada carpeta de versión (`v1`, ...) contiene la curva completa de épocas de un entrenamiento, con el número de época codificado en el nombre del fichero (`eNNN`).
 
-El repositorio ocupa 18,2 GB, un tamano elevado para un conjunto de adaptadores, lo que se explica porque cada carpeta de version (`v1`, ...) almacena la curva completa de epochs de una ejecucion de entrenamiento, con ficheros identificados por `eNNN` segun el numero de epoch. Esto permite al usuario seleccionar el punto de la curva que mejor se ajuste a su caso, en lugar de quedarse con un unico checkpoint final.
+El objetivo es permitir a usuarios de ComfyUI y WebUI incorporar personajes y estilos concretos sobre el checkpoint Anima sin reentrenar el modelo base. El repositorio ocupa 28,4 GB, lo que refleja la acumulación de múltiples adaptadores y todas sus épocas intermedias, no un único modelo. La licencia es GPL-3.0, heredada del modelo base, y el pipeline declarado es `text-to-image`.
 
-La relevancia de esta publicacion es practica: amplia las capacidades del modelo base Anima con personajes y estilos concretos sin necesidad de reentrenar, y aprovecha el ecosistema de ComfyUI. Conviene senalar que el autor etiqueta el repositorio como `not-for-all-audiences` y advierte de que se entreno con datos de clasificacion mixta y de que las imagenes de entrenamiento no se publican. No se dispone de informacion sobre arquitectura, parametros ni contexto del modelo base en la documentacion proporcionada.
+La relevancia es acotada: se trata de material derivado de un modelo base concreto, con 0 descargas y 1 like en el momento de la consulta, y con la etiqueta `not-for-all-audiences` por haberse entrenado con datos de clasificación mixta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptadores LoRA sobre el modelo base de difusion `circlestone-labs/Anima`) |
-| Parametros totales | no disponible |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo base `circlestone-labs/Anima`; la arquitectura del base no se detalla en la información disponible |
+| Parametros totales | no disponible (adaptadores LoRA; el tamaño del repo es de 28,4 GB, repartido entre múltiples ficheros y épocas) |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no aplica a modelos de generacion de imagen mediante difusion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts de texto dependen del codificador de texto del modelo base Anima) |
+| Longitud de contexto | no disponible (modelo text-to-image; el contexto de texto depende del codificador del base) |
+| Tipos de cuantizacion | no disponible (los LoRA se aplican en precisión del base; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (los prompts dependen del codificador de texto del modelo base) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | no disponible (el repositorio contiene ficheros de pesos que suman 18,2 GB; no se especifica el formato en la model card) |
+| Formato de pesos | no disponible explícitamente; el repo contiene ficheros por época (`eNNN`) pensados para ComfyUI/WebUI |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base `circlestone-labs/Anima` en la documentacion proporcionada. Por el tipo de repositorio (adaptadores LoRA para generacion de imagen texto-a-imagen), se trata de adaptadores de bajo rango que se aplican sobre las capas del modelo de difusion base, pero no se detalla ni el rango, ni las dimensiones objetivo, ni el metodo de entrenamiento empleado.
+No se dispone de detalles de la arquitectura del modelo base `circlestone-labs/Anima` en la información proporcionada. Los artefactos de este repositorio son adaptadores LoRA, es decir, matrices de bajo rango que se inyectan en capas del modelo base para especializarlo en un personaje o un estilo de artista. Cada adaptador se entrenó de forma independiente sobre el checkpoint Anima.
 
-Los datos de entrenamiento tampoco estan publicos: el autor indica explicitamente que las imagenes de entrenamiento no se publican y que el entrenamiento se realizo con datos de clasificacion mixta. La organizacion del repositorio revela que cada ejecucion de entrenamiento se guardo como una curva completa de epochs, con ficheros nombrados `eNNN` para cada epoch, y que las notas de uso (disparadores, etiquetas de estilo y fuerzas recomendadas) se encuentran en el README dentro de cada carpeta de version. No hay informacion sobre numero de tokens, composicion del dataset ni sobre si se aplicaron tecnicas de ajuste adicionales como RLHF o DPO.
+El entrenamiento se realizó con datos de clasificación mixta (`mixed-rating data`), según indica el autor, y las imágenes de entrenamiento no se publican. No se documentan el número de pasos, el learning rate, el rango de los LoRA, el dataset ni si hubo etapas de refinamiento. Cada carpeta de versión almacena la curva completa de épocas de una ejecución, de modo que el usuario puede elegir el punto de la curva que mejor equilibrio ofrezca entre fidelidad al personaje o estilo y sobreajuste.
 
 ## Capacidades
 
-- Generacion de imagenes anime mediante texto a imagen, heredando las capacidades del modelo base Anima cuando se carga el adaptador correspondiente.
-- Reproduccion de personajes concretos de Wuthering Waves a traves de LoRAs de la familia `characters/ww-*`, activados con el disparador `ww-<name>`.
-- Aplicacion de estilos de artista mediante los LoRAs de la familia `styles/artist-*`.
-- Integracion en flujos de trabajo de ComfyUI y WebUI, segun la propia model card.
-- Seleccion de la intensidad del efecto mediante la eleccion del fichero de epoch (`eNNN`) dentro de la curva de entrenamiento de cada version.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento, ya que no son aplicables a un adaptador de generacion de imagen.
-- Capacidades multilingues: no disponibles; dependen del codificador de texto del modelo base y no se documentan en esta ficha.
+- Generación de imágenes anime mediante prompt de texto, aplicando un LoRA de personaje o de estilo sobre el checkpoint Anima.
+- Especialización en personajes de Wuthering Waves mediante palabras de activación con el patrón `ww-<name>`.
+- Especialización en estilos de artista mediante LoRAs de la carpeta `styles/`.
+- Selección del punto de la curva de entrenamiento por época (`eNNN`) para ajustar intensidad y fidelidad.
+- Integración en ComfyUI y WebUI como adaptadores cargables junto al modelo base.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión de entrada ni audio.
 
 ## Casos de uso
 
-- Ilustracion de fan art de Wuthering Waves: cargando el LoRA `characters/ww-<name>` en ComfyUI junto al checkpoint Anima, un ilustrador puede generar de forma consistente un personaje concreto sin describirlo en detalle en cada prompt.
-- Creacion de personajes originales con estilo definido: combinando un LoRA de la familia `styles/artist-*` con el modelo base se puede fijar una estetica concreta para una serie de ilustraciones, manteniendo coherencia visual entre piezas.
-- Prototipado rapido de conceptos para videojuegos o anime: el flujo permite iterar sobre bocetos de personajes y escenas antes de encargar arte final, gracias a la generacion texto-a-imagen del modelo base.
-- Control fino del grado de estilizacion: la curva de epochs almacenada en cada carpeta de version permite escoger un punto mas suave (`e` bajo) o mas marcado (`e` alto) del efecto del personaje o estilo, ajustando el resultado sin reentrenar.
-- Automatizacion de pipelines de contenido grafico: los adaptadores pueden insertarse en flujos de ComfyUI encadenados con otros nodos (upscalers, control de composicion) para generar lotes de imagenes de forma programatica.
-- Investigacion sobre personalizacion de modelos de difusion: el repositorio sirve como material de estudio para analizar como evoluciona un LoRA a lo largo de los epochs y como afecta ese punto de la curva a la fidelidad y al sobreajuste.
-- Curaduria de estilos para estudios de ilustracion: un equipo puede mantener un catalogo interno de LoRAs de estilo y de personaje para que varios artistas compartan una linea visual coherente.
+- Generación de fan art de personajes de Wuthering Waves: cargando el LoRA `ww-<name>` junto al checkpoint Anima en ComfyUI y usando la palabra de activación correspondiente, se obtienen imágenes del personaje con consistencia de diseño sin reentrenar el base.
+- Producción de ilustraciones con estilo de artista concreto: los LoRA `artist-*` permiten reproducir una estética determinada en lotes de imágenes, útil para exploración de estilo o prototipado visual.
+- Ajuste fino de intensidad en flujos de trabajo: al disponer de la curva completa de épocas, el usuario puede comparar `eNNN` intermedios y elegir el que evite sobreajuste o pérdida de flexibilidad del prompt.
+- Integración en pipelines de generación por lotes en ComfyUI: los grafos de nodos permiten encadenar el checkpoint Anima con varios LoRA y automatizar la producción de variaciones.
+- Experimentación en investigación sobre adaptadores de bajo rango: el repositorio sirve como material de estudio de curvas de entrenamiento por época en un modelo base anime concreto.
+- Prototipado de assets para proyectos personales o comunitarios: útil para generar material visual de referencia antes de encargar ilustración final.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score u otras) ni comparaciones con otros adaptadores, y los resultados de busqueda web proporcionados no guardan relacion con este modelo.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- La VRAM necesaria viene determinada por el checkpoint base `circlestone-labs/Anima`, no por el propio adaptador LoRA, que anade un coste marginal. No se dispone de cifras oficiales para Anima en la informacion proporcionada.
-- El repositorio completo ocupa 18,2 GB, pero en inferencia solo se carga el fichero LoRA del epoch elegido junto al modelo base, por lo que el espacio en disco necesario en tiempo de ejecucion es muy inferior al total del repositorio.
-- GPU recomendadas: no disponible. Depende de los requisitos del modelo base Anima.
-- Compatibilidad con GPU de consumo (RTX 4090, RTX 3090, etc.): no disponible; condicionada por el checkpoint base.
-- Opciones de despliegue: la model card menciona explicitamente ComfyUI y WebUI. No se documentan otros entornos como vLLM, llama.cpp, Ollama o TGI, que ademas no son aplicables a un adaptador de difusion.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del checkpoint base Anima y de la resolución de generación, no del LoRA en sí.
+- GPU recomendadas: no disponible; el modelo base no documenta requisitos en la información disponible.
+- Cabe en GPU de consumo: no disponible; no se especifica el tamaño del checkpoint base.
+- Opciones de despliegue: ComfyUI y WebUI (mencionados explícitamente por el autor). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un pipeline text-to-image de este tipo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos sobre otros adaptadores LoRA del ecosistema Anima ni sobre modelos comparables, por lo que no es posible establecer una comparacion con cifras verificables de parametros, contexto, rendimiento, licencia y disponibilidad.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BlueSkyXN/Anima-base-loras | Colección de LoRA sobre Anima | no disponible | no disponible | GPL-3.0 | Hugging Face, 0 descargas, 1 like |
+| circlestone-labs/Anima | Modelo base text-to-image | no disponible | no disponible | no disponible en la información | Hugging Face |
+| Otros LoRA para modelos anime (por ejemplo, sobre SDXL o Pony) | Adaptadores LoRA | no disponible | no disponible | variable | no disponible |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Contenido no apto para todas las audiencias: el repositorio esta etiquetado como `not-for-all-audiences` y el autor advierte de que se entreno con datos de clasificacion mixta y de que las salidas pueden no ser adecuadas para todos los publicos.
-- Opacidad del entrenamiento: las imagenes de entrenamiento no se publican, lo que impide auditar el dataset, evaluar sesgos o reproducir el entrenamiento.
-- Dependencia del modelo base: los adaptadores no funcionan de forma autonoma y solo son utiles junto al checkpoint `circlestone-labs/Anima`; cualquier limitacion del modelo base (sesgos, calidad en ciertos dominios, idiomas del prompt) se hereda.
-- Sin benchmarks publicados: no hay metricas objetivas de calidad, fidelidad de personaje ni grado de sobreajuste por epoch.
-- Idioma: no hay informacion sobre el soporte de prompts en distintos idiomas; el rendimiento dependera del codificador de texto del modelo base.
-- Licencia GPL-3.0: es una licencia copyleft. Su uso en productos o servicios comerciales requiere revisar las obligaciones de distribucion de codigo derivado que impone la GPL, por lo que conviene asesorarse antes de integrarla en un pipeline propietario.
-- Riesgo de alucinacion visual: como cualquier modelo generativo de imagen, puede producir anatomia incorrecta, texto ilegible o detalles incoherentes con el prompt; no se documenta ningun mecanismo de mitigacion especifico.
-- Madurez del repositorio: cero descargas y cero likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Contenido no apto para todas las audiencias: el autor etiqueta el repositorio como `not-for-all-audiences` y declara entrenamiento con datos de clasificación mixta; las salidas pueden no ser adecuadas para todos los públicos.
+- Licencia GPL-3.0: impone obligaciones de copyleft en la distribución de obras derivadas; conviene revisar su compatibilidad con el uso comercial previsto antes de integrarlo en productos.
+- Dependencia del modelo base: los LoRA solo funcionan sobre `circlestone-labs/Anima`; no son portables a otros checkpoints.
+- Repositorio de gran tamaño (28,4 GB) por acumular todas las épocas de cada entrenamiento; requiere seleccionar únicamente los ficheros necesarios para evitar descargas innecesarias.
+- Imágenes de entrenamiento no publicadas: no es posible auditar la composición del dataset ni los posibles sesgos de los personajes o estilos.
+- Riesgo de sobreajuste en épocas altas de la curva: el autor recomienda consultar las notas de cada carpeta de versión, pero no se detallan criterios cuantitativos.
+- Sin métricas de calidad publicadas: no hay benchmarks ni evaluaciones objetivas del rendimiento de los adaptadores.
+- Adopción mínima: 0 descargas y 1 like en el momento de la consulta, lo que limita la validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/BlueSkyXN/Anima-base-loras
+- Repositorio Hugging Face: https://huggingface.co/BlueSkyXN/Anima-base-loras
 - Modelo base: https://huggingface.co/circlestone-labs/Anima
-- Los resultados de busqueda web proporcionados no contienen ningun enlace relevante para este modelo; el resto de referencias (papers, blogs, repositorios o demos) no esta disponible.

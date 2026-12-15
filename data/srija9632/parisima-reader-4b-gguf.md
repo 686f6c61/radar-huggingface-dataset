@@ -2,101 +2,92 @@
 
 ## Resumen
 
-PARISIMA reader 4B es un modelo de lenguaje especializado en la extraccion estructurada de informacion de relatos de clientes sobre disputas civiles en la India. Lo desarrolla el usuario Srija9632 y se distribuye como cuantizacion GGUF de un modelo base Qwen/Qwen3.5-4B afinado para la tarea. Su funcion concreta es convertir un relato libre de hechos (en siete idiomas) en un fichero JSON de caso, dejando el calculo del plazo legal a un componente determinista separado (`reckoner.py`).
+PARISIMA reader 4B es un modelo especializado en extraccion estructurada de informacion legal india, desarrollado por Srija Malhar (usuario Srija9632) para el Adaptive Intelligence Challenge de Adaption. Se trata de un ajuste LoRA sobre Qwen3.5-4B, entrenado con 1.927 filas verificadas, que convierte el relato de un cliente sobre una disputa civil india (en ingles, hindi, marati, tamil, telugu, canares o bengali) en un fichero JSON de caso. La distribucion publicada en este repositorio es la version cuantizada en GGUF para ejecucion local sin GPU.
 
-El modelo esta disenado para ejecucion completamente offline, de modo que la informacion privilegiada del cliente no abandona el equipo local. Con 4.205.751.296 parametros y un enfoque de extraccion mas que de generacion abierta, se posiciona como herramienta de apoyo a despachos y profesionales juridicos que trabajan con la Limitation Act india y necesitan plazos y datos estructurados verificables.
+El modelo forma parte del sistema PARISIMA, donde el modelo actua como "lector" y la logica determinista (calculo de plazos con `reckoner.py` y verificacion con `guard.py`) se ejecuta fuera del modelo. Esta separacion es relevante porque evita que el modelo tenga que calcular fechas limite del Limitation Act indio, delegando esa parte en codigo verificable. El enfoque offline responde a un requisito de confidencialidad: el relato privilegiado del cliente no sale del ordenador del abogado.
 
-Es relevante por su enfoque hibrido: el modelo no calcula fechas limite, solo extrae y estructura hechos, lo que reduce el riesgo de errores peligrosos en un dominio sensible. Se ofrece en dos cuantizaciones (Q4_K_M y Q8_0) con licencia Apache 2.0 y soporte para llama.cpp y Ollama.
+El modelo tiene 4.205.751.296 parametros (aproximadamente 4,2 mil millones), se distribuye bajo licencia Apache-2.0 y esta disponible en dos cuantizaciones GGUF (Q4_K_M y Q8_0). Su relevancia actual radica en que ofrece una alternativa local, auditable y multilingue para tareas de extraccion legal en un contexto (India) con alta diversidad linguistica y requisitos estrictos de privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B); detalles no disponibles |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | 4096 tokens (valor usado en el ejemplo de llama-server; maximo no disponible) |
-| Tipos de cuantizacion | Q4_K_M (2,74 GB) y Q8_0 (4,48 GB) |
-| Idiomas soportados | en, hi, mr, ta, te, kn, bn |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama) |
+| Arquitectura | Transformer (base Qwen3.5-4B con adaptador LoRA fusionado en 128 capas; 0 capas en la torre de vision) |
+| Parametros totales | 4.205.751.296 (aproximadamente 4,2 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el ejemplo de ejecucion usa `-c 4096`) |
+| Tipos de cuantizacion | Q4_K_M (2,74 GB), Q8_0 (4,48 GB) |
+| Idiomas soportados | Ingles (en), hindi (hi), marati (mr), tamil (ta), telugu (te), canares (kn), bengali (bn) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y se ha afinado para la tarea de extraccion de casos civiles indios (modelo de origen: `Srija9632/adaption_indian_civil_case_extraction`). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion principal no es arquitectonica sino de diseno del sistema: la separacion entre la extraccion de hechos (modelo) y el calculo del plazo legal (componente determinista `reckoner.py`), lo que evita que el modelo genere fechas limite por si mismo.
+El modelo es un ajuste LoRA de Qwen3.5-4B, un transformer de 4,2 mil millones de parametros. El adaptador se fusiono en 128 capas del modelo base y no se aplico ninguna modificacion a la torre de vision, lo que indica que la tarea objetivo es exclusivamente textual. El proceso de conversion a GGUF se realizo con `convert_hf_to_gguf.py --no-mtp` y `llama-quantize` de llama.cpp (commit `21c8a8b9`).
 
-El conjunto de evaluacion descrito consta de 49 casos fijos (7 por idioma), lo que sugiere un entrenamiento y validacion orientados especificamente a las siete lenguas declaradas. No hay datos publicos sobre la composicion del corpus juridico utilizado.
+El entrenamiento se baso en 1.927 filas verificadas de cuentas de disputas civiles indias, segun indica la model card. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion detallada del dataset ni sobre el uso de RLHF o DPO. La innovacion tecnica principal del sistema no esta en el modelo en si, sino en su integracion con componentes deterministas: el modelo genera un fichero JSON de caso que posteriormente pasa por un guard de verificacion (`guard.py`) y un calculador de plazos (`reckoner.py`), de modo que el calculo de fechas limite del Limitation Act no depende del modelo. Existe una version anterior del lector entrenada con 1.390 filas, conservada en el tag `v1-reader-1390`.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada: convierte relatos de disputas civiles en un fichero JSON de caso.
-- Generacion de texto conversacional (tag `conversational`).
-- Soporte multilingue en siete idiomas: ingles, hindi, marati, tamil, telugu, kannada y bengali.
-- Ejecucion offline completa, sin llamadas a servicios externos.
-- Integracion con llama.cpp (llama-server) y Ollama.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No consta soporte de tool calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Extraccion estructurada: convierte el relato libre de un cliente sobre una disputa civil india en un fichero JSON de caso con campos definidos.
+- Multilingue: procesa cuentas en ingles, hindi, marati, tamil, telugu, canares y bengali.
+- Dominio legal indio: orientado especificamente a disputas civiles y al Limitation Act.
+- Ejecucion offline: disenado para correr en local sin GPU, con llama.cpp o Ollama.
+- Integracion con pipeline determinista: el JSON generado se valida con `guard.py` y los plazos se calculan con `reckoner.py`.
+- Conversacional: la etiqueta `conversational` aparece en los metadatos del Hub, aunque la funcion principal documentada es la extraccion.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Extraccion de casos en despachos juridicos: un abogado introduce el relato del cliente en texto libre y el modelo devuelve un JSON estructurado con los hechos y datos relevantes, listo para revision.
-- Calculo asistido de plazos bajo la Limitation Act: el modelo extrae las fechas y hechos y el componente `reckoner.py` calcula el plazo, reduciendo el riesgo de errores en fechas limite.
-- Atencion en zonas con conectividad limitada: al ejecutarse en CPU con llama.cpp, permite trabajar en portatiles sin GPU ni conexion a internet.
-- Trabajo con clientes en lenguas regionales: cubre hindi, marati, tamil, telugu, kannada y bengali ademas del ingles, lo que facilita la toma de datos de clientes que no hablan ingles.
-- Prototipado de pipelines juridicos: el JSON de salida puede alimentar sistemas de gestion de expedientes o bases de datos internas.
-- Cumplimiento de confidencialidad: al no salir los datos del equipo, encaja en flujos donde la informacion privilegiada del cliente no puede enviarse a APIs en la nube.
-- Despliegue en servidor local con llama-server para uso por varios profesionales de un mismo despacho.
+- Extraccion de expedientes en despachos de abogados: el modelo recibe el relato del cliente y devuelve un JSON de caso estructurado que el abogado revisa. Es adecuado porque la tarea esta acotada y el resultado es verificable.
+- Calculo asistido de plazos del Limitation Act: el modelo extrae los hechos y fechas relevantes del relato, y `reckoner.py` calcula el ultimo dia. La separacion evita errores de calculo del modelo.
+- Atencion inicial multilingue en India: un cliente puede describir su disputa en hindi, tamil o bengali, y el modelo normaliza la informacion a un JSON comun para el despacho.
+- Cumplimiento de confidencialidad: al ejecutarse en local con llama.cpp u Ollama, el relato privilegiado del cliente no se envia a ningun servicio externo.
+- Evaluacion y auditoria de casos: el JSON generado y el resultado de `guard.py` permiten revisar por que el sistema llego a una conclusion, lo que facilita la supervision humana.
+- Despliegue en entornos con recursos limitados: con Q4_K_M (2,74 GB) el modelo corre en CPU con 4 hilos a unos 17 segundos por cuenta, sin GPU.
+- Prototipado de sistemas legales en idiomas indios: sirve como componente de extraccion en pipelines mayores que despues aplican logica juridica determinista.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 49 casos fijos (7 por idioma), segun la model card:
+La model card publica resultados sobre 23 cuentas redactadas a partir de sentencias reales del Tribunal Supremo y de tribunales de Delhi. La evaluacion se realizo en CPU de 4 hilos sin GPU.
 
-| Modelo | Ultimo dia exacto | Errores peligrosos | Mismo resultado que precision completa (%) | Segundos por caso |
-|---|---|---|---|---|
-| Q4_K_M GGUF (CPU, 4 hilos) | 95,9% | 0 | no disponible | 44,91 |
-
-Rendimiento llama-bench (tokens por segundo):
-
-| Cuantizacion | Prompt 512 | Generacion 128 |
+| Test | Q4_K_M en CPU | Modelo a precision completa |
 |---|---|---|
-| Q4_K_M | 16,2 | 6,0 |
-| Q8_0 | 12,4 | 3,9 |
+| 23 cuentas: el veredicto coincide con el tribunal | 10 de 23 | 8 de 23 |
+| Mismas 23: ultimo dia exacto | 8 de 23 | 4 de 23 |
+| Segundos por cuenta | aproximadamente 17 sin otra carga | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor advierte que la diferencia entre Q4_K_M y precision completa (10 frente a 8, y 8 frente a 4) esta dentro del ruido de una muestra de solo 23 cuentas y no debe interpretarse como que 4 bits sean mejores. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: Q4_K_M requiere aproximadamente 3 GB de memoria; Q8_0, aproximadamente 5 GB.
-- Funciona en CPU: los datos de la model card se obtuvieron en una CPU de Kaggle con 4 hilos.
-- GPU: no se especifican GPU recomendadas; por tamano, cabe en GPU consumer (por ejemplo, RTX 3060 12 GB o superiores) con margen amplio.
-- Despliegue: llama.cpp (llama-server) y Ollama.
-- Latencia: aproximadamente 44,91 segundos por caso en CPU de 4 hilos para Q4_K_M; un portatil reciente suele ser mas rapido segun la model card.
-- Throughput: 6,0 tokens/s en generacion y 16,2 tokens/s en prompt con Q4_K_M en la configuracion medida.
+- VRAM estimada para inferencia: no disponible de forma explicita, pero el modelo esta pensado para ejecucion en CPU. Q4_K_M ocupa 2,74 GB y Q8_0 ocupa 4,48 GB en disco.
+- GPU recomendadas: no se especifican. El autor documenta ejecucion en CPU de 4 hilos sin GPU.
+- Cabe en GPU de consumo: si, en funcion de la cuantizacion. Q4_K_M (2,74 GB) cabe en GPUs con 4 GB o mas de VRAM; Q8_0 (4,48 GB) requiere al menos 6 GB. No se detallan modelos concretos de GPU.
+- Opciones de despliegue: llama.cpp (`llama-server`), Ollama (mediante `Modelfile`) y el script `parisima_offline.py`, que solo requiere la biblioteca estandar de Python.
+- Latencia y throughput: aproximadamente 17 segundos por cuenta con Q4_K_M en CPU de 4 hilos sin otra carga. No se proporcionan cifras de throughput en tokens por segundo ni latencias en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PARISIMA reader 4B | 4,2 B | 4096 (uso) | Extraccion juridica india, offline | Apache 2.0 | GGUF |
-| Qwen/Qwen3.5-4B (base) | 4 B aprox. | no disponible | Modelo generalista | no disponible | no disponible |
-| Modelos juridicos generalistas | no disponible | no disponible | Generacion juridica general | variable | variable |
-
-No se dispone de datos de benchmarks comparativos con otras alternativas en la informacion proporcionada.
+No se han publicado comparativas con modelos alternativos en la informacion disponible. El modelo esta especializado en extraccion legal india, una tarea de nicho para la que no se documentan alternativas comparables en la model card ni en los metadatos del Hub.
 
 ## Limitaciones y advertencias
 
-- Dominio muy acotado: esta especializado en disputas civiles indias y no es un modelo generalista fiable fuera de esa tarea.
-- El resultado es un calculo para que lo revise un abogado, no asesoramiento juridico; la model card lo indica explicitamente.
-- No calcula plazos por si mismo: depende de `reckoner.py` para las fechas limite.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, aunque el diseno separa la extraccion del calculo para mitigar errores peligrosos.
-- Cobertura limitada a siete idiomas; no se declara soporte de castellano.
-- Contexto de uso de 4096 tokens en el ejemplo; relatos mas largos pueden requerir truncado o particionado.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: madurez y validacion externa limitadas.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.5-4B.
+- Riesgo de alucinacion en la extraccion de hechos y fechas: el propio autor indica que la salida es "un calculo para que un abogado lo revise, no asesoramiento legal".
+- Precision limitada: en la evaluacion con 23 cuentas reales, solo 10 de 23 veredictos coinciden con el tribunal y 8 de 23 aciertan el ultimo dia exacto con Q4_K_M. La muestra es pequena y los resultados deben interpretarse con cautela.
+- Contexto: no se especifica la longitud de contexto del modelo; el ejemplo de ejecucion usa `-c 4096`, lo que sugiere que cuentas muy largas pueden truncarse.
+- Idiomas: aunque se listan siete idiomas, no se documenta el rendimiento por idioma; el entrenamiento se realizo con 1.927 filas, lo que puede implicar cobertura desigual entre lenguas.
+- Licencia: Apache-2.0 permite uso comercial, pero la salida del modelo no constituye asesoramiento legal y su uso en produccion requiere supervision humana.
+- Dependencia de componentes externos: el sistema completo necesita `guard.py` y `reckoner.py`; el modelo por si solo no calcula plazos ni valida el JSON.
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a entradas adversarias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Srija9632/parisima-reader-4b-GGUF
-- Modelo de origen (adaptacion): https://huggingface.co/Srija9632/adaption_indian_civil_case_extraction
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Repositorio Hugging Face (GGUF): https://huggingface.co/Srija9632/parisima-reader-4b-GGUF
+- Modelo base (adaptador LoRA): https://huggingface.co/Srija9632/adaption_indian_civil_dispute_extract
+- Dataset de evaluacion PARISIMA-Bench: https://huggingface.co/datasets/Srija9632/parisima-bench
+- Repositorio GitHub del proyecto: https://github.com/SrijaMalhar/PARISIMA
+- Demo en vivo: https://srijamalhar.github.io/PARISIMA/
+- Resultados de evaluacion con sentencias reales: https://github.com/SrijaMalhar/PARISIMA/blob/main/results/real_judgments.md
+- Script de evaluacion GGUF: https://github.com/SrijaMalhar/PARISIMA/blob/main/eval/gguf_eval.py
+- Version anterior del lector (1.390 filas): https://huggingface.co/Srija9632/parisima-reader-4b-GGUF/tree/v1-reader-1390

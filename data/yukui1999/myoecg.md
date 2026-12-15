@@ -2,106 +2,94 @@
 
 ## Resumen
 
-MyoECG es un repositorio de modelo publicado en Hugging Face por el usuario Yukui1999 bajo licencia MIT. En el momento de la consulta, la model card asociada contiene unicamente la linea de declaracion de licencia (`license: mit`), sin descripcion, sin arquitectura declarada, sin tamano de parametros, sin longitud de contexto y sin ejemplos de uso. El repositorio no tiene etiqueta de pipeline asignada, no declara idiomas soportados y registra 0 descargas y 0 likes.
+MyoECG es un modelo de electrocardiografía (ECG) desarrollado por Yukui1999 que transfiere información desde resonancia magnética cardiaca (CMR) a un codificador de ECG mediante dos etapas de preentrenamiento ECG–CMR. El modelo resultante se puede ajustar (fine-tuning) para la detección de miocardiopatías, y la pipeline de inferencia de ejemplo requiere únicamente señal de ECG. El repositorio de Hugging Face ocupa 13,4 GB e incluye pesos del modelo, checkpoints comparadores y datos de ejemplo preprocesados de MIMIC.
 
-El nombre del repositorio sugiere un posible ambito de aplicacion relacionado con electrocardiografia (ECG) o con senales miocardicas, pero se trata de una inferencia basada exclusivamente en el nombre: la informacion publicada no confirma la tarea, el tipo de dato de entrada ni la arquitectura empleada.
+El modelo se publica bajo licencia MIT y se distribuye en formato de checkpoints de PyTorch (`.pth`), no en safetensors ni GGUF. La model card indica que la subida de recursos está en curso y que la disponibilidad de descarga depende de la finalización y publicación del registro DOI 10.57967/hf/10893. No se proporcionan datos sobre arquitectura exacta, número de parámetros, longitud de contexto ni idiomas, ya que no es un modelo de lenguaje sino un modelo biomédico de señales.
 
-No se dispone de resultados de benchmarks, de documentacion de entrenamiento ni de artefactos de pesos descritos, por lo que cualquier evaluacion tecnica queda bloqueada hasta que el autor amplie la informacion. Esta ficha se limita, por tanto, a inventariar lo que es verificable y a marcar explicitamente como "no disponible" todo lo demas.
+La relevancia actual reside en su enfoque de "fundamentación biológica": utiliza CMR como profesor semántico durante el preentrenamiento para que el codificador de ECG aprenda representaciones alineadas con la estructura cardiaca real, lo que puede mejorar la detección de miocardiopatías frente a modelos de ECG preentrenados únicamente con señal eléctrica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Codificador de ECG tipo transformer (ViT) con preentrenamiento alineado a CMR; arquitectura exacta no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de señales, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de señales ECG, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no se han descrito safetensors, GGUF ni otros formatos) |
-
-Otros metadatos verificables del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| Identificador | Yukui1999/MyoECG |
-| Autor | Yukui1999 |
-| Etiquetas declaradas | license:mit, region:us |
-| Pipeline | no disponible |
-| Descargas | 0 |
-| Likes | 0 |
+| Formato de pesos | Checkpoints PyTorch (`.pth`) |
+| Tamano del repositorio | 13,4 GB |
+| Pipeline de Hugging Face | No disponible |
 | Fecha de creacion | 2026-10-13 |
-| Ultima actualizacion | 2026-10-13 |
+| Fecha de actualizacion | 2026-10-28 |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card del repositorio no incluye ninguna descripcion de la arquitectura (transformer, MoE, SSM, hibrida u otra), ni del corpus de entrenamiento, ni del numero de tokens procesados, ni de si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas de inferencia, como decodificacion especulativa o mecanismos de atencion lineal.
+MyoECG emplea un esquema de preentrenamiento en dos etapas que transfiere conocimiento desde resonancia magnética cardiaca (CMR) hacia un codificador de ECG. En la primera etapa se preentrena un codificador de CMR mediante un autoencoder enmascarado (MAE) sobre imágenes de eje largo (`CMR_PretrainedModel.pth`). En la segunda etapa, ese codificador de CMR actúa como profesor semántico para alinear las representaciones del codificador de ECG con las representaciones de la imagen cardiaca. El checkpoint resultante tras las dos etapas es `AfterTwoStageECGCMRPretrained_ECGModel.pth`.
 
-La unica informacion estructural disponible son las etiquetas del repositorio (`license:mit`, `region:us`) y el propio identificador del modelo. Cualquier afirmacion sobre capas, dimensiones ocultas, cabezas de atencion o estrategia de tokenizacion seria especulativa y no se incluye en esta ficha.
+Además, el repositorio incluye una análisis exploratorio con CMR de eje corto (`Cine_SAX_Exploratory_Analysis/`), con su propio modelo CMR preentrenado (`SaxCMR_PretrainedModel.pth`) y un checkpoint de ECG alineado a eje corto (`ECGPretrainedModel_with_SaxCMR.pth`). El ajuste fino para detección de miocardiopatías se realiza sobre etiquetas de la cohorte FCCCH, generando seis checkpoints comparadores: MyoECG y cinco modelos de referencia (ST-MEM, ECGFounder, ECGFM-KED, FG-CLEP y MERL). No se dispone de datos sobre número de tokens, composición del dataset de entrenamiento ni uso de RLHF/DPO.
 
 ## Capacidades
 
-No disponible. No se ha publicado ninguna lista de capacidades en la informacion accesible. En concreto, no consta:
-
-- Si el modelo genera texto, clasifica senales, produce embeddings o realiza otra tarea.
-- Si soporta tool calling o function calling.
-- Si esta orientado a flujos de agentes o razonamiento multi-paso.
-- Si tiene capacidades multilingues y en que idiomas.
-- Si incorpora modo de razonamiento explicito (thinking mode) o entradas multimodales (vision, audio).
-- Si funciona como modelo de lenguaje en absoluto, dado que el nombre sugiere un posible ambito de senal fisiologica.
+- Extracción de representaciones de señal de ECG mediante codificador preentrenado con alineamiento a CMR.
+- Detección binaria de miocardiopatías tras ajuste fino con etiquetas FCCCH (checkpoint `best-auc-MyoECG.pth`).
+- Inferencia solo con ECG en la pipeline de ejemplo (`main_SimpleTest.py`), sin necesidad de CMR en producción.
+- Comparación integrada con cinco modelos de referencia de ECG (ST-MEM, ECGFounder, ECGFM-KED, FG-CLEP, MERL) en el mismo pipeline.
+- Soporte de análisis exploratorio con alineamiento a CMR de eje corto.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, razonamiento, código, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-No es posible proponer casos de uso verificados porque se desconoce la tarea del modelo. Los escenarios siguientes son hipoteticos y estan condicionados a que el autor confirme las capacidades reales; se incluyen unicamente como marco de evaluacion provisional:
-
-- Analisis de trazados de electrocardiograma: si el modelo opera sobre senales ECG, podria emplearse en la deteccion de arritmias o en la clasificacion de latidos, siempre que se documenten las clases de salida y el regimen de validacion clinica.
-- Preprocesado o filtrado de senal cardiaca: un modelo especializado podria integrarse en una etapa previa de limpieza de ruido antes de un clasificador diagnostico.
-- Extraccion de caracteristicas para pipelines de investigacion: si el modelo produce embeddings, podria usarse como extractor en estudios retrospectivos sobre cohortes de ECG.
-- Soporte a herramientas de monitorizacion continua: en escenarios de telemetria cardiaca, podria emplearse para priorizar segmentos anómalos antes de la revision por un cardiologo.
-- Docencia y prototipado academico: dado que el repositorio no declara validacion clinica, su uso razonable inmediato es la experimentacion en entornos de investigacion no criticos.
-- Integracion en demos de interoperabilidad: si se publican pesos en formatos estandar, podria desplegarse en un servicio de inferencia para pruebas de concepto internas.
-
-En todos los casos, el uso clinico real requeriria validacion regulatoria y datos de rendimiento que actualmente no existen en el repositorio.
+- Detección automatizada de miocardiopatías en cohortes clínicas: el checkpoint `best-auc-MyoECG.pth` se aplica sobre señal de ECG preprocesada para clasificación binaria, usando las rutinas de `engine_Caldownstream.py` y la selección de umbral de `util/Val_class.py`.
+- Investigación en representaciones biológicamente fundamentadas: el checkpoint preentrenado `AfterTwoStageECGCMRPretrained_ECGModel.pth` sirve como base para nuevos ajustes finos en tareas cardiacas distintas de la detección de miocardiopatías.
+- Evaluación comparativa de modelos de ECG: el pipeline `main_SimpleTest.py` ejecuta seis modelos (MyoECG y cinco comparadores) sobre los mismos datos de ejemplo (`Simple_data_mimic.pkl`), permitiendo reproducir comparativas de AUC.
+- Análisis de alineamiento ECG–CMR: los scripts en `Align_Code/script/` permiten reproducir el entrenamiento de dos etapas con profesor semántico CMR para estudiar la transferencia entre modalidades.
+- Análisis exploratorio con CMR de eje corto: los scripts en `Align_Code/SaCMR_encoder/` y `Align_Code/SaCMR_ECG_Align/` permiten evaluar si el alineamiento con eje corto mejora las representaciones de ECG.
+- Validación de métricas y calibración de umbrales: `util/Val_class.py` y `util/val_result.py` proporcionan selección de umbral, métricas, intervalos de confianza y exportación de resultados para estudios clínicos retrospectivos.
+- Reproducción de baselines públicos: `ECGBaselineModels_OriginalGithub/` incluye checkpoints originales y enlaces a implementaciones públicas (ST-MEM, ECGFounder, ECGFM-KED, FG-CLEP, MERL) para comparaciones controladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No constan metricas de MMLU, HumanEval, GSM8K ni de tareas especificas de senal fisiologica (sensibilidad, especificidad, F1 por clase, AUC), ni comparaciones con lineas base.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona checkpoints con nombre `best-auc-*.pth` para seis modelos, lo que sugiere que se seleccionaron por AUC, pero no se proporcionan valores numéricos de AUC, sensibilidad, especificidad ni comparativas cuantitativas.
 
 ## Requisitos de hardware
 
-No es posible estimar requisitos de hardware porque se desconocen el numero de parametros, la precision de los pesos y el formato de despliegue. En consecuencia:
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo (RTX 4090, RTX 3090, etc.): no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio no declara motores compatibles ni formatos de pesos.
-- Latencia y throughput estimados: no disponible.
-
-Como referencia metodologica, la estimacion de VRAM en modelos transformer suele calcularse a partir del numero de parametros multiplicado por los bytes por parametro (2 en FP16, 1 en INT8, aproximadamente 0,5 en INT4), mas el coste de la cache KV, que depende de la longitud de contexto y del numero de capas. Sin esos datos publicados, el calculo no puede aplicarse a MyoECG.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 13,4 GB e incluye múltiples checkpoints; el checkpoint individual de MyoECG no tiene tamaño documentado.
+- GPU recomendadas: no disponible. La model card indica que se requiere una GPU NVIDIA con driver compatible y CUDA 11.3 (PyTorch 1.12.0+cu113, torchvision 0.13.0+cu113).
+- Cabe en consumer GPU: no establecido. La ejecución en CPU no está verificada porque varias cargas de checkpoint no especifican mapeo de dispositivo CPU.
+- Opciones de despliegue: ejecución mediante scripts Python con PyTorch (`main_SimpleTest.py`, `main_Cla*.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado en la informacion proporcionada ningun modelo comparable, dado que se desconoce la categoria funcional de MyoECG (modelo de lenguaje, modelo de senal, clasificador u otro). No es posible por tanto comparar parametros, contexto, rendimiento, licencia o disponibilidad con alternativas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto / entrada | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MyoECG | no disponible | no disponible | no disponible | MIT | repositorio Hugging Face, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MyoECG | Codificador ECG con preentrenamiento ECG–CMR | Señal ECG | MIT | Hugging Face (subida en curso) | Ajuste fino para detección de miocardiopatías |
+| ST-MEM | Codificador ECG (ViT) | Señal ECG | No disponible en la informacion | Checkpoint original incluido en el paquete | Comparador incluido en el pipeline |
+| ECGFounder | Codificador ECG | Señal ECG | No disponible en la informacion | Checkpoint original incluido en el paquete | Comparador incluido en el pipeline |
+| ECGFM-KED | Codificador ECG | Señal ECG | No disponible en la informacion | Checkpoint original incluido en el paquete | Comparador incluido en el pipeline |
+| FG-CLEP | Codificador ECG | Señal ECG | No disponible en la informacion | Checkpoint original incluido en el paquete | Comparador incluido en el pipeline |
+| MERL | Codificador ECG | Señal ECG | No disponible en la informacion | Checkpoint original incluido en el paquete | Comparador incluido en el pipeline |
+
+No se dispone de parámetros, contexto ni rendimiento numérico de los comparadores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: el README solo contiene la declaracion de licencia, lo que impide conocer el proposito, el dominio de entrenamiento y las condiciones de uso previstas.
-- Riesgo de alucinacion: no evaluable, al desconocerse si el modelo genera texto.
-- Sesgos conocidos: no disponible; no se ha documentado la composicion del dataset ni la poblacion de la que proceden los datos.
-- Limitaciones de contexto e idioma: no disponible; no se declaran idiomas soportados ni ventana de contexto.
-- Ambito medico: si el modelo esta efectivamente relacionado con electrocardiografia, su uso en decision clinica sin validacion externa, certificacion regulatoria y estudios prospectivos constituye un riesgo grave para el paciente. El repositorio no aporta ninguna evidencia de validacion de ese tipo.
-- Licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion, pero la licencia no cubre requisitos regulatorios sanitarios ni responsabilidad sobre los resultados.
-- Ausencia de adopcion: 0 descargas y 0 likes indican que el modelo no ha sido validado por la comunidad; no existen informes independientes de reproducibilidad.
-- Fecha de publicacion: el repositorio figura creado y actualizado el 2026-10-13, sin cambios posteriores registrados en la informacion consultada.
+- La subida de recursos a Hugging Face está en curso; la disponibilidad de descarga depende de la finalización y publicación del registro DOI 10.57967/hf/10893.
+- No se proporcionan datos de arquitectura, número de parámetros, contexto ni idiomas; no es un modelo de lenguaje y no debe evaluarse con benchmarks de texto.
+- El entorno `environment.yml` es una reconstrucción y no una exportación limpia validada; Python 3.8 es un objetivo provisional que debe verificarse.
+- La ejecución en CPU no está establecida: varias cargas de checkpoint no especifican mapeo de dispositivo CPU.
+- Los repositorios de baselines tienen sus propios requisitos y deben usarse en entornos separados; no se deben combinar sus ficheros de dependencias.
+- `fastai==1.0.61` proviene de los requisitos de ECGFM-KED y su versión exacta en el servidor de trabajo no está confirmada.
+- No se han publicado métricas de rendimiento (AUC, sensibilidad, especificidad) en la información disponible, por lo que no se puede evaluar su superioridad frente a los comparadores.
+- Riesgo de sesgo y alucinación no aplica en el sentido habitual de modelos de lenguaje, pero el rendimiento clínico depende de la cohorte FCCCH y de los datos MIMIC de ejemplo; no se documenta validación externa.
+- La licencia MIT permite uso comercial, pero el uso clínico requiere validación regulatoria adicional no cubierta por la licencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Yukui1999/MyoECG
-
-Los resultados de busqueda web devueltos no guardan relacion con este modelo: corresponden a una instalacion artistica sobre pulsometria (https://archive-tworks.org/pulse/), a un documento en turco sobre shock cardiogenico (https://www.tkdcd.org/public/uploads/books/Kardiyojenik%20Sok-1.pdf), a un numero de una revista turca de enfermeria cardiovascular (https://khd.tkd.org.tr/book/v17.i43.pdf), a las actas de un congreso turco de informatica medica (https://turkmia.net/TurkMIA2023-Proceedings.pdf) y a un suplemento de presentaciones quirurgicas sobre fibrilacion auricular (https://www.jucvm.com/pdf/bfe6b059-1982-481c-8e2f-073cbc0b054a/issues/2019-007-001-supplement.pdf). Ninguno de ellos documenta el modelo MyoECG y no se han encontrado papers, blogs, repositorios de codigo ni demos asociados al autor o al identificador del modelo.
+- Hugging Face: https://huggingface.co/Yukui1999/MyoECG
+- DOI del recurso: https://doi.org/10.57967/hf/10893
+- Implementación de ST-MEM: https://github.com/vuno/ST-MEM
+- Implementación de ECGFounder: https://github.com/PKUDigitalHealth/ECGFounder (URL parcial en la model card; el resto de comparadores tienen su `github.txt` dentro de `ECGBaselineModels_OriginalGithub/`)

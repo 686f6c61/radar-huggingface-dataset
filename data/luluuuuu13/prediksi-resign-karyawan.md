@@ -2,53 +2,53 @@
 
 ## Resumen
 
-`luluuuuu13/prediksi-resign-karyawan` es un modelo de clasificación tabular binaria entrenado con scikit-learn para predecir el riesgo de renuncia (attrition) de empleados. Lo publica el usuario `luluuuuu13` en Hugging Face y está pensado como herramienta de apoyo para equipos de recursos humanos que quieran priorizar intervenciones de retención. No es un modelo de lenguaje: es un artefacto serializado en formato `joblib` que contiene un `DecisionTreeClassifier` optimizado mediante `GridSearchCV`.
+`luluuuuu13/prediksi-resign-karyawan` es un modelo de clasificación tabular basado en un árbol de decisión de scikit-learn, optimizado mediante Grid Search con validación cruzada. Lo publica el usuario `luluuuuu13` en Hugging Face y su propósito es predecir el riesgo de renuncia de empleados (employee attrition) para que los equipos de recursos humanos puedan priorizar intervenciones de retención.
 
-El modelo se entrena sobre el dataset público IBM HR Analytics Employee Attrition & Performance (1.470 filas, 35 columnas originales), del que se derivan 44 features tras eliminar columnas constantes y aplicar one-hot encoding. La tarea es clasificación binaria: clase `1` indica que el empleado renuncia y clase `0` que permanece. La distribución está fuertemente desbalanceada (83,9% clase negativa frente a 16,1% positiva), lo que condiciona las métricas y el diseño de la evaluación.
+El modelo se entrenó sobre el dataset público IBM HR Analytics Employee Attrition & Performance (1.470 filas, 35 columnas originales, 44 características tras one-hot encoding). No es un modelo de lenguaje ni una red neuronal: es un artefacto `.joblib` de scikit-learn que recibe 30 características tabulares (23 numéricas y 7 categóricas) y devuelve una probabilidad de renuncia.
 
-Su relevancia es acotada y de nicho: sirve como ejemplo didáctico de pipeline de clasificación tabular con scikit-learn y como prueba de concepto para scoring de attrition, pero sus métricas (F1 de 0,4286, ROC-AUC de 0,6956 sobre 294 muestras de test) indican un poder discriminativo limitado para uso en producción sin validación adicional. El repositorio ocupa 0,0 GB, no tiene descargas ni likes, y la licencia no está especificada.
+Su relevancia es limitada y de nicho: se trata de un ejercicio académico o de portafolio con 0 descargas, sin licencia declarada y con métricas modestas (F1 de 0,4286 y ROC-AUC de 0,6956 sobre el conjunto de prueba). Resulta útil como ejemplo reproducible de pipeline de clasificación tabular, no como componente de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Arbol de decision (`DecisionTreeClassifier` de scikit-learn) optimizado con `GridSearchCV` |
-| Parametros totales | No disponible (modelo no neuronal; el numero de nodos y hojas del arbol no se publica) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | No aplica (serializacion `joblib`; requiere `scikit-learn==1.6.1`) |
-| Idiomas soportados | `id` (indonesio) segun metadatos; las features son mayoritariamente categoricas en ingles (`BusinessTravel`, `Department`, etc.) |
-| Licencia | No disponible |
-| Formato de pesos | `joblib` (`model_saya.joblib`, `feature_names.joblib`, `metadata.joblib`) |
+| Arquitectura | Árbol de decisión (Decision Tree Classifier) de scikit-learn, con hiperparámetros ajustados por Grid Search CV |
+| Parametros totales | no disponible (modelo no neuronal; el número de nodos del árbol no se publica) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo tabular; entrada fija de 30 características) |
+| Tipos de cuantizacion | no aplica (artefacto `.joblib` de scikit-learn) |
+| Idiomas soportados | indonesio (`id`); las características categóricas están en inglés (p. ej. `BusinessTravel`, `Department`, `JobRole`) |
+| Licencia | no disponible |
+| Formato de pesos | `.joblib` (requiere `scikit-learn==1.6.1`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `DecisionTreeClassifier` de scikit-learn, un arbol de decision CART con criterio de impureza no especificado en la model card, ajustado mediante busqueda en rejilla con validacion cruzada (`GridSearchCV`). No hay informacion sobre la rejilla de hiperparametros explorada, la profundidad maxima final, el criterio de splitting, el numero de folds ni la semilla aleatoria empleada. Tampoco se detalla si se aplico balanceo de clases (por ejemplo `class_weight='balanced'`) pese al fuerte desbalanceo del target.
+El modelo es un `DecisionTreeClassifier` de scikit-learn entrenado sobre el dataset IBM HR Analytics Employee Attrition & Performance, disponible en Kaggle. El conjunto original contiene 1.470 registros de empleados con 35 columnas; tras eliminar columnas constantes y aplicar one-hot encoding se obtuvieron 44 características. La tarea es clasificación binaria sobre la variable `Attrition` (1 = renuncia, 0 = permanece), con una distribución fuertemente desbalanceada: 83,9 % permanece frente a un 16,1 % que renuncia.
 
-El entrenamiento se realiza sobre el dataset IBM HR Analytics Employee Attrition & Performance, disponible en Kaggle, con 1.470 filas y 35 columnas originales. Tras eliminar columnas constantes y aplicar one-hot encoding sobre las 7 variables categoricas, el espacio de entrada queda en 44 features, de las cuales 30 son las features "principales" descritas en la model card (23 numericas y 7 categoricas). La evaluacion se hace sobre un 20% de los datos (294 muestras) reservado como test set. No se menciona uso de RLHF, DPO ni tecnicas de calibracion; es un pipeline clasico de ML supervisado sin componentes neuronales.
+Los hiperparámetros del árbol se seleccionaron mediante Grid Search con validación cruzada. No se especifican en la model card los valores finales de profundidad máxima, criterio de impureza, `min_samples_split` ni el número de pliegues usados. Tampoco se documenta ninguna técnica de balanceo de clases (como `class_weight`, sobremuestreo o submuestreo), pese a que la evaluación se centra en F1 y recall precisamente por el desbalance. El modelo se distribuye junto a dos artefactos auxiliares: `feature_names.joblib` (lista ordenada de las 44 columnas esperadas) y `metadata.joblib` (incluye la lista `kolom_kategorikal`).
 
 ## Capacidades
 
-- Clasificacion binaria tabular: predice probabilidad de renuncia (`predict_proba`) y etiqueta (`predict`) a partir de 30 features de empleado.
-- Scoring individual: el ejemplo de la model card procesa un unico registro construyendo un `DataFrame` de una fila con las 44 columnas esperadas.
-- Interpretabilidad estructural: al ser un arbol de decision, permite inspeccionar reglas de decision y feature importances (aunque no se publican en la model card).
-- Integracion con pipelines de RRHH: la API `joblib.load` + `predict_proba` facilita su uso en scripts de scoring batch.
-- Sin soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto.
-- Capacidad multilingue limitada al idioma de los datos de entrenamiento (valores categoricos en ingles, metadatos en indonesio).
-- No dispone de modo "thinking" ni de ninguna capacidad generativa.
+- Clasificación binaria tabular: predice la probabilidad de renuncia de un empleado a partir de 30 características de entrada.
+- Salida probabilística mediante `predict_proba`, lo que permite ordenar empleados por riesgo y construir una lista de priorización.
+- Manejo de variables numéricas y categóricas: las categóricas se codifican como variables dummy con el prefijo `NombreColumna_Valor` (p. ej. `Department_Sales`).
+- Características de entrada: 23 numéricas (`Age`, `MonthlyIncome`, `JobSatisfaction`, `OverTime`-adyacentes, `YearsAtCompany`, etc.) y 7 categóricas (`BusinessTravel`, `Department`, `EducationField`, `Gender`, `JobRole`, `MaritalStatus`, `OverTime`).
+- No soporta generación de texto, razonamiento, código, visión, audio, tool calling ni agentes.
+- No tiene modo de razonamiento ni etiquetas think.
+- Multilingüismo: no aplica; las etiquetas categóricas están en inglés y la documentación en indonesio.
 
 ## Casos de uso
 
-- Priorizacion de intervenciones de retencion en RRHH: dado un empleado con sus 30 features (satisfaccion laboral, años en la empresa, horas extra, ingresos mensuales, etc.), el modelo devuelve una probabilidad de renuncia que permite ordenar la plantilla por riesgo y dirigir acciones de retencion a los casos con mayor score.
-- Analisis exploratorio de factores de attrition: al ser un arbol de decision, se puede recorrer para extraer reglas del tipo "si `OverTime=Yes` y `YearsAtCompany<2` entonces alto riesgo", util para informes internos de People Analytics.
-- Prueba de concepto en pipelines de datos de RRHH: sirve como baseline rapido para validar la infraestructura de scoring (carga de `joblib`, construccion de features, salida de probabilidades) antes de invertir en modelos mas complejos.
-- Docencia y ejemplos de clasificacion tabular: el repo incluye un ejemplo completo de preprocesado (one-hot encoding manual, alineacion de columnas) reutilizable en cursos de scikit-learn.
-- Simulacion de escenarios what-if: modificando features como `StockOptionLevel`, `JobSatisfaction` o `OverTime` sobre un mismo registro se puede observar como varia la probabilidad predicha, util para discutir politicas de compensacion o flexibilidad.
-- Prototipo de alertas tempranas en dashboards de HR: integrado en un job programado que puntue semanalmente a la plantilla y marque a los empleados por encima de un umbral de probabilidad, como senal para revision humana (no como decision automatica).
+- Priorización de intervenciones de retención en RRHH: el modelo devuelve una probabilidad de renuncia por empleado, lo que permite ordenar la plantilla y dirigir las entrevistas de retención (`stay interviews`) hacia los casos de mayor riesgo. Es adecuado porque su recall del 63,83 % captura la mayoría de los casos positivos, aunque genera falsos positivos.
+- Análisis exploratorio de factores de riesgo: al ser un árbol de decisión, se pueden inspeccionar las divisiones para identificar qué variables (horas extra, satisfacción laboral, años en el puesto) separan mejor a los empleados que renuncian.
+- Prototipo educativo de pipeline tabular: sirve como ejemplo reproducible de carga de artefactos `.joblib` desde Hugging Face, construcción de un vector de características con one-hot encoding manual y obtención de probabilidades.
+- Filtro preliminar en un flujo de RRHH: puede usarse como primera criba antes de una revisión humana, siempre que se acepte su precisión del 32,26 % y se documente el riesgo de alarmas falsas.
+- Auditoría de sesgo en modelos de RRHH: al estar entrenado sobre un dataset público pequeño y con variables sensibles como `Gender` o `MaritalStatus`, puede emplearse para estudiar cómo un árbol de decisión aprende correlaciones espurias.
+- Integración en cuadernos de análisis de datos: el formato `.joblib` y la dependencia fijada de `scikit-learn==1.6.1` facilitan su carga en entornos de ciencia de datos para comparar con otros clasificadores tabulares.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el test set (294 muestras, 20% del dataset):
+Evaluación sobre el 20 % de los datos de prueba (294 muestras), según la model card:
 
 | Metrica | Valor |
 |---|---|
@@ -58,36 +58,33 @@ Resultados publicados en la model card sobre el test set (294 muestras, 20% del 
 | Accuracy | 0,7279 |
 | ROC-AUC | 0,6956 |
 
-No se han publicado comparaciones con otros modelos (regresion logistica, random forest, gradient boosting) en la informacion disponible.
+No se han publicado resultados comparativos frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; es un modelo tabular serializado en `joblib`, se ejecuta en CPU.
-- GPU: no necesaria. Cualquier CPU moderna es suficiente para inferencia en milisegundos por registro.
-- Memoria RAM: el artefacto ocupa 0,0 GB segun el repositorio; el consumo en ejecucion depende de pandas y scikit-learn, del orden de decenas o cientos de MB.
-- Cabe en cualquier portatil consumer; no requiere aceleracion por hardware.
-- Opciones de despliegue: script Python con `joblib.load` + `scikit-learn==1.6.1`, endpoint FastAPI/Flask envolviendo `predict_proba`, o job batch programado. No aplica vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos neuronales.
-- Latencia y throughput: no publicados; por la naturaleza del modelo se espera latencia sub-milisegundo por registro en CPU, pero no hay mediciones oficiales.
+- VRAM: no aplica; es un árbol de decisión de scikit-learn que se ejecuta en CPU y ocupa unos pocos kilobytes en memoria.
+- GPU: no requiere GPU. Funciona en cualquier CPU.
+- Consumer GPU: no aplica; no necesita aceleración por hardware.
+- Despliegue: carga directa con `joblib.load` en Python, con la restricción de `scikit-learn==1.6.1`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, que son servidores de inferencia para modelos de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada; para un árbol de decisión de este tamaño se espera inferencia en microsegundos por muestra, pero no hay mediciones publicadas.
+- Almacenamiento: el repositorio ocupa 0,0 GB según Hugging Face (artefactos muy pequeños).
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no incluye comparaciones con otros modelos de attrition ni con alternativas de clasificacion tabular (regresion logistica, Random Forest, XGBoost, LightGBM) sobre el mismo dataset. Tampoco se han encontrado en la informacion proporcionada referencias a otros modelos publicados por el mismo autor.
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia cualitativa de la misma tarea (predicción de attrition sobre el dataset IBM HR Analytics), cabría comparar con otros clasificadores tabulares (regresión logística, Random Forest, Gradient Boosting), pero no se han aportado métricas de esos modelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Metricas modestas: F1 de 0,4286 y precision de 0,3226 implican una tasa alta de falsos positivos; no es apto para decisiones automaticas de RRHH sin revision humana.
-- ROC-AUC de 0,6956: capacidad discriminativa por debajo de lo que se suele exigir en produccion (habitualmente >= 0,8).
-- Dataset pequeno y estatico (1.470 filas, IBM HR Analytics): riesgo de sobreajuste y de escasa generalizacion a otras organizaciones o sectores.
-- Desbalanceo de clases (16,1% positivos) no abordado explicitamente en la model card; el umbral de decision por defecto (0,5) puede no ser el adecuado.
-- Licencia no especificada: no hay autorizacion explicita para uso comercial; conviene contactar con el autor antes de cualquier despliegue productivo.
-- Dependencia estricta de `scikit-learn==1.6.1`: otras versiones pueden fallar al deserializar el `joblib`.
-- Preprocesado manual y fragil: el ejemplo requiere construir a mano un `DataFrame` de 44 columnas y activar los dummies correctos; no se incluye un `Pipeline` de scikit-learn que encapsule el one-hot encoding.
-- Riesgo de sesgo: features como `Gender`, `MaritalStatus` o `Age` pueden inducir discriminacion si el modelo se usa para decisiones laborales; no se documenta ningun analisis de fairness.
-- Idiomas: los metadatos declaran `id`, pero las categorias de features estan en ingles; no hay soporte para valores en otros idiomas.
-- Sin informacion sobre calibracion de probabilidades; `predict_proba` de un arbol de decision suele estar mal calibrado.
-- Repositorio sin descargas ni likes y creado/actualizado en 2026-11-16: sin senales de mantenimiento ni comunidad.
+- Rendimiento modesto: F1 de 0,4286, precision de 0,3226 y ROC-AUC de 0,6956. Un 36,2 % de los casos reales de renuncia no se detectan (recall del 63,83 %) y cerca de dos tercios de las alertas son falsos positivos.
+- Sesgo y validez externa: el modelo solo es válido para perfiles y estructuras organizativas similares al dataset IBM HR Analytics; debe reentrenarse para otras empresas o contextos de mercado laboral.
+- Correlación no implica causalidad: las relaciones aprendidas (horas extra, salario, satisfacción) son asociativas y no deben interpretarse como causas directas de la renuncia.
+- Variables sensibles: el modelo usa `Gender`, `MaritalStatus` y `Age` como características, lo que puede introducir sesgos discriminatorios en decisiones de RRHH.
+- Licencia no disponible: no se especifica licencia, por lo que el uso comercial queda sin marco legal claro.
+- Dependencia de versión: requiere `scikit-learn==1.6.1`; otras versiones pueden no deserializar correctamente el archivo `.joblib`.
+- Documentación en indonesio y modelo orientado a un caso de uso muy específico; no es un modelo de propósito general.
+- No debe usarse como decisión final de despido, contratación o evaluación: la propia model card recomienda emplearlo solo como herramienta de criba previa con revisión humana.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/luluuuuu13/prediksi-resign-karyawan
-- Dataset IBM HR Analytics Employee Attrition & Performance (Kaggle): https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset
+- [Modelo en Hugging Face](https://huggingface.co/luluuuuu13/prediksi-resign-karyawan)
+- [Dataset IBM HR Analytics Employee Attrition & Performance en Kaggle](https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset)

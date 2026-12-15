@@ -2,103 +2,98 @@
 
 ## Resumen
 
-`basal-cortex-1.0-expert-edge` es la edición Edge en precisión mixta del modelo `basal-cortex-1.0-expert`, desarrollado por Remek sobre el modelo base `google/gemma-4-26B-A4B-it`. No es un generador de texto al uso: es un modelo de clasificación y toma de decisiones estructuradas que produce etiquetas tipadas (elección entre hasta 255 opciones, sí/no, puntuación ordinal, multi-etiqueta y acción con control de riesgo) sin generar tokens libres. Está orientado a inglés y polaco.
+`basal-cortex-1.0-expert-edge` es la edición mixta de precisión orientada a *edge* del modelo `basal-cortex-1.0-expert` de Remek, construida sobre `google/gemma-4-26B-A4B-it` (Apache-2.0, 3,8B parámetros activos por token). No es un modelo generativo de texto al uso: está especializado en **decisiones estructuradas sin generación de tokens** (selección entre hasta 255 opciones, sí/no, puntuación ordinal, etiquetado múltiple y acciones con control de riesgo) en inglés y polaco.
 
-Técnicamente combina una arquitectura transformer con mezcla de expertos (MoE) del modelo base de Gemma 4 (25.233 millones de parámetros totales, 3.800 millones activos por token) con un bucle adaptativo recurrente de profundidad `6 + 18×T + 6` con `T=2` y umbral de salida `τ = 0.88`. La edición Edge aplica pesos en precisión mixta y expertos enrutados en FP8 para el motor `basal-engine 3.0.5`, lo que reduce el uso de VRAM y aumenta el rendimiento respecto a la versión de 16 bits.
+La arquitectura emplea un **transformer en bucle con profundidad recurrente** (*looped transformer*, `6 + 18×T + 6` con `T=2` y umbral `τ = 0,88`) sobre una base MoE de Gemma 4, con calibración conforme (*conformal prediction*) para controlar el riesgo de las decisiones. Se sirve exclusivamente con `basal-engine >= 3.0.5` en modo `--mode fp8` sobre GPU NVIDIA, y según el autor es un 29,8 % más rápido y consume un 28 % menos de VRAM que la variante de 16 bits, manteniendo un 81,27 % en el *Enterprise Decision Suite* de 6.000 tareas.
 
-Su relevancia práctica está en el binomio velocidad/memoria: alcanza 24,4 decisiones por segundo con `c=16` y 35,13 GiB de VRAM en el arranque, un 29,8 % más rápido y un 28 % más ligero que la variante de 16 bits, manteniendo un 81,27 % de acierto en el conjunto Enterprise Decision Suite de 6.000 tareas. La licencia Apache 2.0 facilita su uso comercial.
+Es relevante porque propone un paradigma distinto al de los LLM generativos: en lugar de producir texto y parsearlo, el modelo emite directamente decisiones tipadas con probabilidades calibradas, lo que reduce latencia y facilita la integración en sistemas de producción con requisitos de fiabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y bucle adaptativo recurrente de profundidad (`6 + 18×T + 6`, `T=2`) |
-| Parametros totales | 25.233.141.790 (aproximadamente 25,2 mil millones) |
-| Parametros activos | 3,8 mil millones por token |
+| Arquitectura | Transformer en bucle (*looped transformer*) con profundidad recurrente sobre base MoE Gemma 4 (`6 + 18×T + 6`, `T=2`) |
+| Parametros totales | 26B (según nombre del modelo y modelo base `gemma-4-26B-A4B-it`) |
+| Parametros activos | 3,8B por token |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Precisión mixta con expertos enrutados en FP8 (modo `fp8` del motor) |
+| Tipos de cuantizacion | FP8 (modo `--mode fp8` con calibración certificada `CALIBRATION.fp8.json`); pesos mixtos |
 | Idiomas soportados | Inglés (en) y polaco (pl) |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (librería `basal`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-26B-A4B-it`, un transformer con mezcla de expertos que activa 3,8 mil millones de parámetros por token. Sobre esa base, Remek aplica una arquitectura de bucle adaptativo recurrente: el modelo ejecuta un bloque de 6 capas de entrada, 18 iteraciones del cuerpo recurrente y 6 capas de salida, con un máximo de `T=2` pasadas y un umbral de salida anticipada `τ = 0.88`. Las partes multimodales del modelo base no utilizadas se eliminan del checkpoint, sin alterar las probabilidades de respuesta.
+El modelo parte de `google/gemma-4-26B-A4B-it`, una arquitectura *mixture-of-experts* con 26B parámetros totales y 3,8B activos por token. Sobre esa base, Remek aplica un esquema de **transformer en bucle con profundidad recurrente adaptativa**: el bloque se ejecuta `6 + 18×T + 6` veces con `T=2` y un umbral de parada `τ = 0,88`, de modo que el número de iteraciones se adapta a la dificultad de cada decisión. La edición *edge* usa pesos en precisión mixta con expertos enrutados en FP8, y omite las partes multimodales no utilizadas del modelo base sin alterar las probabilidades de respuesta.
 
-La edición Edge se empaqueta en precisión mixta con los expertos enrutados en FP8 y una calibración conformal certificada para el modo FP8 (`CALIBRATION.fp8.json`), que se carga automáticamente con `basal-engine >= 3.0.5`. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+El modelo está entrenado específicamente para **decisiones tipadas** (*typed decisions*) con calibración conforme: emite una opción entre hasta 255 (`choice`), un sí/no (`noul`), una puntuación ordinal (`score`), etiquetas múltiples (`multi`) o una acción con control de riesgo (`act`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Toma de decisiones estructuradas sin generación de tokens: elección entre hasta 255 opciones (`choice`), decisión binaria (`noul`), puntuación ordinal (`score`), clasificación multi-etiqueta (`multi`) y acción con control de riesgo (`act`).
-- Predicción conformal para cuantificar la incertidumbre de las decisiones.
-- Clasificación de texto (pipeline declarado: `text-classification`).
-- Procesamiento bilingüe en inglés y polaco.
-- Bucle adaptativo con salida anticipada que reduce el coste computacional en decisiones fáciles.
-- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, visión ni audio.
+- Decisiones estructuradas sin generación de tokens: selección (`choice`, hasta 255 opciones), binaria (`noul`), ordinal (`score`), multietiqueta (`multi`) y acción con control de riesgo (`act`).
+- Calibración conforme (*conformal prediction*) para controlar el riesgo de las decisiones emitidas.
+- Razonamiento iterativo mediante profundidad recurrente adaptativa (`T=2`, `τ = 0,88`).
+- Clasificación de texto (`pipeline_tag: text-classification`).
+- Multilingüe limitado a inglés y polaco.
+- No soporta tool calling, agentes ni generación de texto libre según la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo clasifica cada incidencia en una de hasta 255 categorías mediante decisión `choice`, sin generar texto, lo que permite integrarlo en un pipeline de triaje con latencia de 347,5 ms en `p50`.
-- Moderación de contenido binaria: con la decisión `noul` (sí/no) y la calibración conformal, se puede fijar un umbral de riesgo controlado para aprobar o bloquear contenidos en inglés o polaco.
-- Puntuación de riesgo crediticio o de fraude: la decisión `score` ordinal permite asignar niveles ordenados con control de error estadístico, adecuado para flujos de decisión auditables.
-- Etiquetado multi-etiqueta de documentos: la decisión `multi` asigna varias etiquetas simultáneas a un texto, útil para clasificación de contratos, correos o informes.
-- Automatización de decisiones en el edge: con 35,13 GiB de VRAM en arranque y 24,4 decisiones por segundo, puede desplegarse en una GPU profesional única para inferencia de baja latencia en producción.
-- Selección de acciones en sistemas de recomendación o agentes: la decisión `act` con control de riesgo permite elegir entre acciones predefinidas minimizando la probabilidad de decisiones erróneas.
-- Procesamiento de documentación bilingüe inglés-polaco: clasificación de correspondencia o expedientes en entornos con ambos idiomas sin necesidad de un modelo generativo.
+- **Enrutamiento de solicitudes en atención al cliente**: el modelo puede clasificar cada ticket entrante en una de hasta 255 categorías (`choice`) con probabilidades calibradas, lo que permite derivar automáticamente al departamento correcto sin generar texto intermedio.
+- **Moderación de contenido binaria**: usando la decisión `noul` (sí/no) con control de riesgo conforme, se puede integrar en un pipeline de moderación donde el umbral de confianza determine si la decisión es automática o requiere revisión humana.
+- **Scoring ordinal en evaluación de riesgo**: la decisión `score` permite asignar niveles ordenados (por ejemplo, riesgo bajo/medio/alto) con calibración, adecuado para *credit scoring* o triaje de incidencias.
+- **Etiquetado multietiqueta de documentos**: la decisión `multi` sirve para clasificar documentos con varias categorías simultáneas (por ejemplo, contratos con múltiples cláusulas) en inglés o polaco.
+- **Toma de decisiones en agentes automatizados**: la decisión `act` con control de riesgo permite que un agente elija entre acciones predefinidas con garantías de fiabilidad, útil en flujos de automatización de procesos.
+- **Despliegue en *edge* con GPU de gama profesional**: con 35,13 GiB de VRAM lista y 24,4 decisiones/s a concurrencia 16, es adecuado para servir decisiones en tiempo real en entornos con GPU de 48 GB o superiores (por ejemplo, RTX PRO 6000).
 
 ## Benchmarks y rendimiento
 
-Resultados medidos con `basal-engine 3.0.5` en una NVIDIA RTX PRO 6000 Blackwell Max-Q (96 GB), según la model card:
+Datos publicados por el autor (medidos con `basal-engine 3.0.5` en una NVIDIA RTX PRO 6000 Blackwell Max-Q de 96 GB):
 
-| Modelo | Modo | Enterprise Decisions (6.000 tareas) | Enterprise Core Track | Suite general de 21 benchmarks | Throughput (`c=16`) | VRAM en arranque |
+| Modelo | Modo | Enterprise Decisions (6.000 tareas) | Enterprise Core Track | Suite general 21 benchmarks | Throughput (c=16) | VRAM lista |
 |---|---|---|---|---|---|---|
-| `basal-cortex-1.0-expert-edge` (26B MoE Edge) | FP8 adaptativo | 81,27 % | 84,85 % | 73,76 % | 24,4 dec/s | 35,13 GiB |
-| `basal-cortex-1.0-expert` (26B MoE) | 16 bits, bucle adaptativo | 81,66 % | 85,15 % | 73,97 % | 18,8 dec/s | 48,80 GiB |
-| `basal-cortex-1.0-expert` (26B MoE) | 16 bits, base `T=1` | 81,28 % | 85,10 % | 73,61 % | 25,3 dec/s | 48,8 GiB |
-| `basal-cortex-1.0-max` (12B) | 16 bits, bucle adaptativo | 78,73 % | 84,25 % | 71,63 % | 14,8 dec/s | 34,4 GiB |
-| `basal-cortex-1.0-ultra` (31B) | 16 bits, bucle adaptativo | 88,02 % | 91,42 % | 77,13 % | 5,9 dec/s | 84,9 GiB |
+| `basal-cortex-1.0-expert-edge` (26B MoE Edge) | `--mode fp8` | 81,27 % | 84,85 % | 73,76 % | 24,4 dec/s | 35,1 GiB |
+| `basal-cortex-1.0-expert` (26B MoE 16-bit) | `--mode fast` | 81,66 % | 85,15 % | 73,97 % | 18,8 dec/s | 48,8 GiB |
+| `basal-cortex-1.0-expert` (26B MoE 16-bit) | `T=1` | 81,28 % | 85,10 % | 73,61 % | 25,3 dec/s | 48,8 GiB |
+| `basal-cortex-1.0-max` (12B) | `--mode fast` | 78,73 % | 84,25 % | 71,63 % | 14,8 dec/s | 34,4 GiB |
+| `basal-cortex-1.0-ultra` (31B) | `--mode fast` | 88,02 % | 91,42 % | 77,13 % | 5,9 dec/s | 84,9 GiB |
 
-Latencia de un solo cliente: `p50` de 347,5 ms y `p95` de 613,8 ms, frente a 566,0 ms y 859,8 ms de la variante de 16 bits. Con `c=16`, la memoria tras la carga completa es de 72,33 GiB en la tarjeta de 96 GB.
+Latencia de cliente único (p50/p95): 347,5 ms / 613,8 ms para `expert-edge` frente a 566,0 ms de p50 para la variante de 16 bits. Medido sobre 1.848 peticiones / 13.423 decisiones con 0 errores a concurrencia 16.
 
 ## Requisitos de hardware
 
-- VRAM estimada en arranque: 35,13 GiB en modo FP8; 72,33 GiB tras la carga completa con 16 clientes concurrentes.
-- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell Max-Q (96 GB) es la tarjeta de referencia de los benchmarks; se requiere GPU NVIDIA y el motor `basal-engine >= 3.0.5` con `--mode fp8`.
-- No cabe en GPU de consumo convencionales (24 GB o menos); la variante `basal-cortex-1.0-ultra-compact` de la familia ocupa 20,6 GiB, pero este modelo Edge no está pensado para ese rango.
-- Despliegue: exclusivamente mediante `basal-engine` 3.0.5 (`basal-serve --model Remek/basal-cortex-1.0-expert-edge --mode fp8 --port 8000`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Para tarjetas más pequeñas, la model card recomienda limitar los pools de estado y KV con `--max-len` y `--state-cache-gb`.
-- Throughput: 24,4 decisiones por segundo con `c=16` (3,4 req/s); latencia `p50` de 347,5 ms y `p95` de 613,8 ms en cliente único.
+- **VRAM para inferencia**: 35,13 GiB en estado listo (idle) y 72,33 GiB tras carga a concurrencia 16, medido en RTX PRO 6000 Blackwell Max-Q (96 GB).
+- **GPU recomendadas**: NVIDIA RTX PRO 6000 Blackwell Max-Q (96 GB) es la plataforma de referencia; por el consumo en carga (72,33 GiB), se requiere una GPU con al menos 80 GB para concurrencia alta.
+- **¿Cabe en GPU de consumo?**: no con los datos disponibles; la variante `expert-compact` (13,68 GiB) sería la opción para GPUs de 16 GB, pero no se ha verificado en tarjetas físicas de 12/16 GB según el autor.
+- **Opciones de despliegue**: exclusivamente `basal-engine >= 3.0.5` con `--mode fp8`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: 24,4 decisiones/s a concurrencia 16 (3,4 req/s); p50 de 347,5 ms y p95 de 613,8 ms en cliente único.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enterprise Decisions | Throughput | VRAM en arranque | Licencia |
-|---|---|---|---|---|---|---|
-| `basal-cortex-1.0-expert-edge` | 25,2B totales / 3,8B activos | no disponible | 81,27 % | 24,4 dec/s | 35,13 GiB | Apache 2.0 |
-| `basal-cortex-1.0-expert` | 25,2B totales / 3,8B activos | no disponible | 81,66 % | 18,8 dec/s | 48,80 GiB | Apache 2.0 |
-| `basal-cortex-1.0-max` | 12B | no disponible | 78,73 % | 14,8 dec/s | 34,4 GiB | Apache 2.0 |
-| `basal-cortex-1.0-ultra` | 31B | no disponible | 88,02 % | 5,9 dec/s | 84,9 GiB | Apache 2.0 |
+| Modelo | Parámetros | Contexto | Enterprise Decisions | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `basal-cortex-1.0-expert-edge` | 26B MoE (3,8B activos) | no disponible | 81,27 % | Apache-2.0 | Hugging Face (33 descargas) |
+| `basal-cortex-1.0-expert` (16-bit) | 26B MoE (3,8B activos) | no disponible | 81,66 % | Apache-2.0 | Hugging Face |
+| `basal-cortex-1.0-max` | 12B | no disponible | 78,73 % | Apache-2.0 | Hugging Face |
+| `basal-cortex-1.0-ultra` | 31B | no disponible | 88,02 % | Apache-2.0 | Hugging Face |
 
-No se dispone de comparación con modelos externos a la familia `basal-cortex`, ya que la información proporcionada solo incluye las variantes del mismo autor.
+No se dispone de comparativas con modelos de otras familias (por ejemplo, clasificadores o LLM generativos) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y polaco; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- No es un modelo generativo: no produce texto libre, solo etiquetas de decisión tipadas; no sirve para tareas de generación, resumen o diálogo abierto.
-- Dependencia estricta de `basal-engine >= 3.0.5` y de GPU NVIDIA en modo FP8; no hay soporte documentado para otros runtimes.
-- Riesgo de alucinación no aplicable en el sentido clásico, pero sí de clasificaciones erróneas; la calibración conformal debe revisarse para cada dominio de despliegue.
-- La memoria tras la carga completa con alta concurrencia (72,33 GiB) puede exceder tarjetas de 48 GB o 80 GB si no se limitan los pools de estado.
-- No se documentan sesgos conocidos ni evaluaciones de robustez fuera de los conjuntos de la familia.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `google/gemma-4-26B-A4B-it` y de la librería `basal`.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que carece de validación comunitaria independiente.
+- **Dependencia de motor propietario**: requiere `basal-engine >= 3.0.5` en modo `--mode fp8`; no es compatible con stacks estándar como vLLM, llama.cpp u Ollama.
+- **Idiomas limitados**: solo inglés y polaco; no hay soporte documentado para español.
+- **Tarea restringida**: no es un modelo generativo; solo emite decisiones tipadas. No sirve para generación de texto, código, matemáticas ni visión.
+- **Contexto desconocido**: no se publica la longitud máxima de contexto, lo que impide evaluar su idoneidad para documentos largos.
+- **Riesgo de calibración**: aunque emplea *conformal prediction*, la fiabilidad depende de que los datos de producción se parezcan a la distribución de calibración (`CALIBRATION.fp8.json`).
+- **Verificación de hardware incompleta**: el autor indica que las tarjetas físicas de 12 GB y 16 GB no se han verificado; el despliegue en GPUs de consumo no está confirmado.
+- **Adopción muy baja**: 33 descargas y 2 *likes* en Hugging Face; no hay evidencia externa de uso en producción.
+- **Licencia**: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `google/gemma-4-26B-A4B-it` (también Apache-2.0 según la model card).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Remek/basal-cortex-1.0-expert-edge
+- Hugging Face: https://huggingface.co/Remek/basal-cortex-1.0-expert-edge
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Variante de 16 bits: https://huggingface.co/Remek/basal-cortex-1.0-expert
-- Variante 12B: https://huggingface.co/Remek/basal-cortex-1.0-max
-- Variante 12B Edge: https://huggingface.co/Remek/basal-cortex-1.0-edge
-- Variante 31B: https://huggingface.co/Remek/basal-cortex-1.0-ultra
-- Variante 31B Edge: https://huggingface.co/Remek/basal-cortex-1.0-ultra-edge
-- Variante 31B Compact: https://huggingface.co/Remek/basal-cortex-1.0-ultra-compact
-- Modelo previo de la familia: https://huggingface.co/Remek/basal-omni-2.0-max
+- Variante 16-bit: https://huggingface.co/Remek/basal-cortex-1.0-expert
+- Variante compacta: https://huggingface.co/Remek/basal-cortex-1.0-expert-compact
+- Variante ultra: https://huggingface.co/Remek/basal-cortex-1.0-ultra
+- Variante max: https://huggingface.co/Remek/basal-cortex-1.0-max

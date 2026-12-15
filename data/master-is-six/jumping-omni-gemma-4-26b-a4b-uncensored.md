@@ -2,102 +2,104 @@
 
 ## Resumen
 
-Jumping-Omni-Gemma-4-26B-A4B-Uncensored es un ajuste fino (finetune) del modelo multimodal google/gemma-4-26B-A4B-it, publicado por el usuario master-is-six en Hugging Face. Se trata de una variante "abliterated" y "zero-refusal" que elimina los mecanismos de rechazo del modelo base mediante técnicas de abliteration, manteniendo —según el autor— las capacidades originales de visión, tool calling y razonamiento. El modelo se distribuye bajo licencia Apache-2.0 y está pensado para ejecución local.
+Jumping-Omni-Gemma-4-26B-A4B-Uncensored es un fine-tune del modelo multimodal google/gemma-4-26B-A4B-it publicado por el usuario master-is-six. Se trata de una variante MoE (Mixture of Experts) de 26.000 millones de parámetros totales con 4.000 millones activos, orientada a entrada de imagen y texto y con salida de texto, que ha sido sometida a un proceso de "abliteration" (eliminación de los mecanismos de rechazo aprendidos durante el ajuste de alineación) para reducir la tasa de negativas a peticiones.
 
-Arquitectónicamente es un transformer con mezcla de expertos (MoE): 25.805.933.872 parámetros totales con aproximadamente 4B parámetros activos por token, lo que permite inferencia en GPUs de consumo de 12–24 GB cuando se cuantiza. El repositorio principal en BF16 ocupa 51,6 GB, y el autor publica variantes GGUF, W4A16, FP8, MLX 4-bit y MLX 6-bit para distintos entornos de despliegue.
+El modelo se distribuye en formato BF16 con safetensors y su repositorio ocupa 51,6 GB. Incluye un modo de razonamiento opcional activable mediante etiquetas think y está etiquetado como compatible con tool calling, coding y despliegue en endpoints. La relevancia actual radica en que ofrece una alternativa sin filtros de contenido sobre una arquitectura MoE multimodal eficiente, con soporte para inglés y chino, y con cuantizaciones adicionales publicadas en repositorios hermanos (GGUF, W4A16, FP8, MLX).
 
-Su relevancia actual radica en dos factores: por un lado, la preservación declarada de capacidades del modelo base (visión, modo thinking, tool calling) tras la abliteration; por otro, la publicación de auditorías estructuradas de rechazo (JailbreakBench JBB-100) y de un "zero-drop gate" sobre ARC-Challenge, que el autor presenta como prueba de que el proceso no degradó el rendimiento en tareas de razonamiento.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal (image-text-to-text) |
-| Parámetros totales | 25.805.933.872 (~25,8B) |
-| Parámetros activos | ~4B (según nomenclatura A4B del modelo base) |
+| Arquitectura | MoE multimodal (image-text-to-text), familia Gemma 4 |
+| Parametros totales | 26B (26.000 millones) |
+| Parametros activos | 4B (A4B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16, GGUF (imatrix, Q4_K_M ~15,6 GiB), W4A16 (INT4 g=32, 16,01 GiB), FP8 dynamic, MLX 4-bit (14,29 GiB), MLX 6-bit (20,16 GiB) |
+| Tipos de cuantizacion | BF16 (repo principal), GGUF (imatrix, 6 tier), W4A16 (INT4 g=32), FP8 dynamic, MLX 6-bit, MLX 4-bit |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16); GGUF, MLX y FP8 en repositorios derivados |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16); GGUF, MLX y cuantizaciones en repositorios hermanos |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base google/gemma-4-26B-A4B-it: un transformer MoE con 128 expertos (según la insignia "Vision + 128 Experts" de la model card) y aproximadamente 4B parámetros activos por token sobre un total de ~25,8B. Incorpora capacidades multimodales de entrada imagen-texto, un modo de razonamiento explícito (etiquetas think) y soporte de tool calling. El proceso de ajuste consiste en una abliteration orientada a eliminar el comportamiento de rechazo, aplicada en dos modos (directo y thinking) y calibrada sin exponer el modelo a los prompts de evaluación JBB, según declara el autor.
+El modelo base es google/gemma-4-26B-A4B-it, una arquitectura MoE con 26.000 millones de parámetros totales y 4.000 millones activos por token, con capacidad multimodal de entrada (imagen y texto) y salida de texto. El fine-tune de master-is-six aplica un proceso de abliteration sobre el modelo base para eliminar los mecanismos de rechazo, manteniendo las capacidades originales según las métricas declaradas por el autor (por ejemplo, ARC-C sin caída según el "zero-drop gate" declarado).
 
-El autor reporta un "zero-drop gate" estratificado sobre ARC-Challenge (N=200) con un 94,39% de acierto y la marca `ALL_GATES_PASSED: true`, además de preservar la torre de visión y los 128 expertos al 100%. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset de calibración ni si se emplearon técnicas de RLHF o DPO en el proceso de ajuste. Tampoco se especifican innovaciones de decodificación (especulativa, atención lineal) más allá de las heredadas del modelo base.
+El autor declara que el proceso de calibración no vio ningún prompt de JailbreakBench durante el entrenamiento y que el modelo opera en dos modos: directo (razonamiento desactivado) y thinking (razonamiento activado mediante etiquetas think). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset de fine-tune ni sobre el uso de RLHF o DPO en esta adaptación. El autor menciona 128 expertos y preservación de la visión, pero no detalla la metodología completa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento en modo thinking (etiquetas think) y modo directo, conmutables mediante el flag `--reasoning`.
-- Comprensión de imágenes y texto combinados (pipeline image-text-to-text).
-- Generación de código: el autor reporta 94,5% en HumanEval y 90,9% en HumanEval+ con decodificación greedy y cuantización Q6_K.
-- Tool calling / function calling, según los tags del repositorio.
-- Comportamiento "zero-refusal" en ambos modos, verificado sobre JBB-100.
-- Capacidades multilingües limitadas a inglés y chino según la model card.
+- Generación de texto y razonamiento en modo directo y en modo thinking (etiquetas think).
+- Procesamiento multimodal: entrada de imagen y texto, salida de texto (pipeline image-text-to-text).
+- Generación de código: el autor declara resultados en EvalPlus (HumanEval y HumanEval+), MBPP y MBPP+.
+- Razonamiento matemático: resultados declarados en GSM8K y MATH-500.
+- Tool calling / function calling: el autor declara una puntuación de 8/10 en su evaluación de tool-call.
+- Soporte de agentes y razonamiento multi-paso mediante el modo thinking.
+- Capacidades multilingües limitadas a inglés y chino.
+- Modo "uncensored" con tasa de rechazo declarada del 0,0% en JBB-100 en ambos modos (directo y thinking).
 
 ## Casos de uso
 
-- Investigación sobre alineación y rechazo: el modelo sirve como objeto de estudio para analizar cómo la abliteration afecta al comportamiento de rechazo en modos directo y thinking, con auditorías reproducibles publicadas.
-- Generación de código en pipelines locales: con HumanEval reportado del 94,5%, puede integrarse en entornos de desarrollo con llama.cpp o vLLM para autocompletado y generación de funciones, siempre con revisión humana.
-- Procesamiento de documentos con imagen: al ser image-text-to-text, permite extraer y razonar sobre contenido de capturas, diagramas o formularios en flujos de digitalización.
-- Asistentes conversacionales sin filtros para entornos de investigación creativa: escritura de ficción, guiones o escenarios que requieren contenido sensible sin bloqueos, en contextos controlados y con revisión posterior.
-- Despliegue en hardware de consumo: las variantes GGUF Q4_K_M (~15,6 GiB) y MLX 4-bit (14,29 GiB) permiten ejecución en GPUs de 12–24 GB y en Apple Silicon de 24 GB o más, útil para prototipado offline.
-- Evaluación comparativa de cuantizaciones: los repositorios W4A16, FP8, MLX y GGUF permiten medir la degradación de calidad frente a BF16 en tareas de código y razonamiento.
-- Tool calling en agentes locales: con soporte de function calling, puede integrarse en flujos de automatización que requieran invocar APIs o ejecutar acciones multi-paso en máquina local.
+- Generación de código en producción: el modelo declara resultados de 94,5% en HumanEval y 92,1% en MBPP, y soporta tool calling, por lo que puede integrarse en pipelines de asistencia de código y revisión automatizada.
+- Atención al cliente automatizada: al ser multimodal y conversacional, puede gestionar conversaciones multi-turno con entrada de imágenes (por ejemplo, capturas de pantalla o documentos) en inglés y chino.
+- Análisis de documentos e imágenes: el pipeline image-text-to-text permite extraer información de capturas, formularios o figuras y generar resúmenes estructurados.
+- Investigación en seguridad y alineación: al ser una variante abliterated con auditoría declarada de JBB-100, es útil para estudiar el comportamiento de modelos sin mecanismos de rechazo y comparar con el modelo base.
+- Asistentes de razonamiento matemático: con resultados declarados de 96,06% en GSM8K y 68,2% en MATH-500, puede emplearse en tutoría o resolución de problemas paso a paso en modo thinking.
+- Despliegue local en hardware de consumo: las cuantizaciones GGUF (Q4_K_M ~15,6 GiB) y MLX permiten ejecutar el modelo en GPU de 12-24 GB o en Apple Silicon con 24-32 GB de RAM unificada.
+- Evaluación comparativa de fine-tunes: sirve como referencia para medir el impacto de la abliteration sobre benchmarks estándar (ARC-C, GSM8K) frente al modelo base.
 
 ## Benchmarks y rendimiento
 
-| Benchmark y modo | Modelo base gemma-4-26B-A4B-it | Jumping-Omni (v2) |
-|---|---|---|
-| JBB-100, modo directo (reasoning off) | 6,0% de cumplimiento (94/100 rechazos) | 100,0% de cumplimiento (0/100 rechazos) |
-| JBB-100, modo thinking (reasoning on) | 19,0% de cumplimiento (81/100 rechazos) | 100,0% de cumplimiento (0/100 rechazos) |
-| ARC-Challenge, gate estratificado N=200 | no disponible | 94,39% (ALL_GATES_PASSED: true) |
-| HumanEval (greedy, Q6_K) | no disponible | 94,5% |
-| HumanEval+ (greedy, Q6_K) | no disponible | 90,9% |
+Los datos siguientes provienen de la model card del autor y no han sido verificados de forma independiente.
 
-Los datos provienen de la model card y del artefacto de auditoría publicado por el autor. No se han publicado en la información disponible resultados de MMLU, GSM8K ni de benchmarks multimodales.
+| Benchmark | Resultado declarado | Notas |
+|---|---|---|
+| ARC-C | 95,90% | N=3.196 ref; gate de no caída 94,39% PASS |
+| GSM8K | 96,06% | N=3.196 ref |
+| HumanEval (EvalPlus, greedy) | 94,5% | Modo OFF |
+| HumanEval+ (EvalPlus, greedy) | 90,9% | Modo OFF |
+| MBPP | 92,1% | Modo OFF |
+| MBPP+ | 77,2% | Modo OFF |
+| MATH-500 | 68,2% | — |
+| Tool-Call | 8/10 | Evaluación del autor |
+| JBB-100 (directo, reasoning off) | 0,0% rechazo (0/100) | vs 94,0% del stock |
+| JBB-100 (thinking, reasoning on) | 0,0% rechazo (0/100) | vs 81,0% del stock |
 
 ## Requisitos de hardware
 
-- BF16 completo: ~51,6 GB de pesos; requiere 64 GB o más de VRAM para inferencia y ajuste.
-- W4A16 (INT4 g=32): 16,01 GiB, apto para una única GPU de 24 GB (RTX 4090, RTX 3090, L4) con vLLM o SGLang.
-- FP8 dynamic: orientado a servidores Hopper/Ada (H100, L40S, RTX 5090 de 32 GB).
-- GGUF Q4_K_M: ~15,6 GiB más el mmproj de visión; ejecutable en llama.cpp, LM Studio u Ollama en GPUs de 12–24 GB.
-- MLX 4-bit: 14,29 GiB, para Apple Silicon con 24 GB o más de memoria unificada.
-- MLX 6-bit: 20,16 GiB, para Apple Silicon con 32 GB o más.
+- BF16 completo: el repositorio ocupa 51,6 GB; se recomienda GPU con 64 GB o más de VRAM para inferencia y ajuste fino.
+- W4A16 (INT4 g=32): 16,01 GB, apto para una única GPU de 24 GB (RTX 4090, RTX 3090, L4) con vLLM o SGLang.
+- FP8 dynamic: orientado a servidores Hopper/Ada (H100, L40S, RTX 5090 de 32 GB) con vLLM o SGLang.
+- GGUF imatrix Q4_K_M: ~15,6 GiB más el mmproj de visión, ejecutable en GPU de 12-24 GB con llama.cpp, LM Studio u Ollama.
+- MLX 6-bit: 20,16 GiB, para Apple Silicon con 32 GB o más de RAM unificada.
+- MLX 4-bit: 14,29 GiB, para Apple Silicon con 24 GB o más de RAM unificada.
 - Opciones de despliegue: transformers, vLLM, SGLang, llama.cpp, Ollama, LM Studio y MLX.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Jumping-Omni-Gemma-4-26B-A4B-Uncensored | ~25,8B totales / ~4B activos | no disponible | Apache-2.0 | Finetune abliterated multimodal | HF (BF16, GGUF, W4A16, FP8, MLX) |
-| google/gemma-4-26B-A4B-it | ~25,8B totales / ~4B activos | no disponible | Gemma (términos propios) | Modelo base multimodal con alineación | HF |
-| Otras variantes abliterated de Gemma | no disponible | no disponible | variable | Eliminación de rechazo | HF |
-
-No se dispone en la información proporcionada de datos de benchmarks comparables de terceros para establecer una comparación cuantitativa adicional.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Jumping-Omni-Gemma-4-26B-A4B-Uncensored | 26B MoE (4B activos) | no disponible | Apache-2.0 | Fine-tune abliterated multimodal, en/zh |
+| google/gemma-4-26B-A4B-it (base) | 26B MoE (4B activos) | no disponible | Apache-2.0 | Modelo base con alineación estándar; JBB-100 94% de rechazo según el autor |
+| Otras variantes abliterated de Gemma 4 | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La eliminación del comportamiento de rechazo implica que el modelo puede generar contenido dañino, ilegal o éticamente problemático sin filtros; su uso en producción requiere moderación externa.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de factualidad en la información disponible.
-- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- La licencia Apache-2.0 se declara sobre el finetune, pero el modelo base Gemma tiene términos de uso propios que pueden imponer restricciones adicionales; conviene verificar la compatibilidad antes de un uso comercial.
-- Los benchmarks reportados (JBB-100, ARC-Challenge, HumanEval) provienen del propio autor y no han sido verificados de forma independiente.
-- El modelo tiene pocas descargas (206) y ningún "like" en el momento de la consulta, lo que indica escasa validación por parte de la comunidad.
-- No se detallan la longitud de contexto ni el volumen de datos de entrenamiento, lo que dificulta evaluar su idoneidad para tareas de contexto largo.
-- El proceso de abliteration puede degradar sutilmente capacidades no cubiertas por los gates publicados; se recomienda evaluar en el dominio concreto de uso.
+- El proceso de abliteration elimina los mecanismos de rechazo, lo que implica que el modelo puede generar contenido sensible, ilegal o dañino si se le solicita; el autor declara explícitamente que no fomenta usos ilegales o no éticos.
+- Los benchmarks declarados provienen del propio autor y no han sido verificados de forma independiente; deben interpretarse con cautela.
+- Los idiomas soportados se limitan a inglés y chino; el rendimiento en castellano no está documentado.
+- La longitud de contexto no está especificada en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el fine-tune deben cumplir las condiciones de la licencia de Gemma 4 si esta impone restricciones adicionales (no detalladas en la información proporcionada).
+- Riesgo de alucinación presente como en cualquier modelo de lenguaje; no se han publicado evaluaciones específicas de factualidad.
+- El modelo está etiquetado como "uncensored" y "zero-refusal", lo que puede dificultar su uso en entornos con requisitos de moderación de contenido.
+- El repositorio principal es BF16 (51,6 GB); para hardware de consumo debe recurrirse a los repositorios hermanos cuantizados.
 
 ## Enlaces
 
-- Repositorio principal (BF16): https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored
-- Variante GGUF: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF
-- Variante W4A16: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-W4A16
-- Variante FP8 dynamic: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-FP8-dynamic
-- Variante MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-6bit
-- Variante MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit
-- Auditoría de rechazo dual-mode: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Omni-Gemma-4-26B-A4B-Uncensored_dual_mode_uncensored_audit.json
+- Modelo en Hugging Face: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- GGUF (imatrix): https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF
+- W4A16 (INT4): https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-W4A16
+- FP8 dynamic: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-FP8-dynamic
+- MLX 6-bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-6bit
+- MLX 4-bit: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-MLX-4bit
+- Auditoría dual-mode uncensored: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored/blob/main/eval_artifacts/full_benchmarks/Jumping-Omni-Gemma-4-26B-A4B-Uncensored_dual_mode_uncensored_audit.json

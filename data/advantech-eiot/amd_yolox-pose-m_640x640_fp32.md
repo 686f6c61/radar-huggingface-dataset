@@ -2,101 +2,97 @@
 
 ## Resumen
 
-YOLOX-s es un detector de objetos anchor-free desarrollado originalmente por Megvii y publicado con licencia Apache-2.0. Este repositorio, mantenido por Advantech-EIOT, distribuye los pesos oficiales `yolox_s.pth` convertidos a un único fichero ONNX en precisión FP32, con entrada fija de 640x640 y batch 1, pensado para su despliegue en plataformas AMD Ryzen AI y en el ecosistema VisionAI de Advantech. Advantech no ha reentrenado ni cuantizado el modelo: la conversión preserva los pesos originales y solo reorganiza la salida.
+YOLOX-Pose-m es un modelo de estimación de pose humana multi-persona en una sola etapa, desarrollado originalmente por OpenMMLab dentro del ecosistema MMPose y entrenado sobre el conjunto de datos COCO keypoints. Detecta la caja delimitadora de cada persona y 17 puntos clave (keypoints) en formato COCO en una única pasada de red, combinando la cabeza de detección de YOLOX con una cabeza de regresión de keypoints.
 
-La relevancia de esta ficha es practica: se trata de un artefacto de despliegue, no de un modelo nuevo. El interés esta en su interfaz ONNX bien definida (opset 17, salida `[1, 84, 8400]` con decodificacion de rejillas y strides incluida en el grafo, sin NMS), lo que simplifica la integracion en pipelines de inferencia sobre CPU y NPU. El modelo detecta las 80 clases de COCO y esta pensado para tareas de vision clasica en el borde.
+Este repositorio concreto, publicado por Advantech-EIOT, no contiene un modelo nuevo: distribuye el checkpoint oficial de MMPose convertido a ONNX en precisión FP32 con entrada fija de 640x640, pensado para su uso en la plataforma AMD VisionAI (CPU e iGPU de procesadores Ryzen AI). La conversión mantiene los pesos sin cambios y conserva dentro del grafo la decodificación de priors, strides y sigmoides, pero excluye el filtrado por score y la supresión de no máximos (NMS).
 
-Conviene subrayar que el nombre del repositorio menciona `pose`, pero la model card describe exclusivamente un detector de objetos YOLOX-s sin rama de pose ni keypoints. La informacion disponible no permite confirmar ninguna capacidad de estimacion de pose.
+Su relevancia radica en que ofrece un artefacto ONNX autocontenido, con interfaz de tensores documentada y verificado frente a la decodificación de referencia de MMPose, lo que simplifica el despliegue en pipelines de visión por computador sobre hardware AMD sin necesidad de dependencias de PyTorch en inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOX-s (detector anchor-free, CNN, con decodificacion de rejillas y strides embebida en el grafo ONNX) |
-| Parametros totales | no disponible (YOLOX-s es la variante pequena de la familia YOLOX; el numero exacto no se indica en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada fija `[1, 3, 640, 640]`) |
-| Tipos de cuantizacion | solo FP32 en este repositorio; no se distribuyen variantes INT8/FP16 |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; las etiquetas de clase son las 80 de COCO) |
-| Licencia | Apache-2.0 (Copyright (c) 2021-2022 Megvii Inc.) |
-| Formato de pesos | ONNX (opset 17), fichero `yolox-s_640x640_fp32.onnx`; se incluye `SHA256SUMS` y `LICENSE` |
+| Arquitectura | YOLOX-Pose (detector de una etapa con cabeza de keypoints), exportado a ONNX opset 17 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | FP32 (unica version distribuida en este repositorio) |
+| Idiomas soportados | no disponible (modelo de visión, sin componente de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`yolox-pose-m_640x640_fp32.onnx`), batch 1, entrada 640x640, sin NMS |
 
-Interfaz de entrada/salida:
+Interfaz de tensores:
 
 | Tensor | Tipo | Forma | Descripcion |
 |---|---|---|---|
-| Entrada `images` | F32 | `[1, 3, 640, 640]` | NCHW, BGR, rango 0-255, sin normalizar |
-| Salida `output0` | F32 | `[1, 84, 8400]` | `cx, cy, w, h` en pixeles de entrada, seguido de 80 puntuaciones de clase |
+| Entrada `images` | F32 | `[1, 3, 640, 640]` | NCHW, BGR, rango 0-255, sin normalizar, letterbox con relleno 114 |
+| Salida `output0` | F32 | `[1, 56, 8400]` | `cx, cy, w, h` en píxeles de entrada, score de persona y 17 x (`x, y, visibility`) |
 
-La puntuacion de clase es el producto de objectness por la probabilidad de clase. El NMS no esta incluido en el modelo. Los nombres de las clases COCO se almacenan en los metadatos del modelo (campo `names`).
+El score de persona es sigmoid(clase) x sigmoid(objectness) y la visibilidad de cada keypoint es una sigmoide. Las coordenadas están en píxeles de la entrada y siguen el orden de keypoints de COCO. Los metadatos del modelo (`names`, `kpt_shape`) almacenan el nombre de clase y la forma de los keypoints.
 
 ## Arquitectura y entrenamiento
 
-YOLOX-s es un detector de una sola etapa de tipo anchor-free, sucesor de la linea YOLO que introduce la decodificacion sin anclas y la asignacion dinamica de etiquetas (SimOTA) en el entrenamiento. La red combina un backbone CSPNet con un cuello tipo FPN/PAN y cabezas desacopladas de clasificacion y regresion. En esta exportacion, la decodificacion de rejillas y strides propia de YOLOX se mantiene dentro del grafo ONNX, de modo que la salida ya viene en coordenadas de imagen de entrada, lo que reduce el codigo de postprocesado necesario en el cliente (queda solo el NMS).
+YOLOX-Pose es un modelo de estimación de pose de una sola etapa basado en la familia YOLOX. En lugar de un pipeline de dos etapas (detector de personas seguido de un estimador de pose por recorte), predice simultáneamente las cajas de persona y los 17 keypoints directamente sobre el mapa de características, con decodificación basada en priors y strides 8/16/32. La variante "m" corresponde al tamaño medio de la familia YOLOX-Pose.
 
-El entrenamiento no lo ha realizado Advantech: los pesos son los oficiales de Megvii (`yolox_s.pth`, SHA-256 `f55ded7181e1b0c13285c56e7790b8f0e8f8db590fe4edb37f0b7f345c913a30`), entrenados sobre COCO (80 clases). La conversion se hizo desde el arbol fuente de YOLOX (rama main, 2026-11-19) con los pesos oficiales, sin reentrenamiento ni cuantizacion. La model card indica que la salida se verifico contra el `yolox_s.onnx` publicado por Megvii tras su decodificacion, con una diferencia maxima de caja de 0,0013 px; no se reclama ninguna reevaluacion de precision para esta conversion.
+Los pesos proceden del checkpoint oficial `yoloxpose_m_8xb32-300e_coco-640-84e9a538_20230829.pth` de MMPose 1.3.2, entrenado durante 300 épocas sobre COCO keypoints con configuración 8xb32 y resolución 640. Advantech no ha reentrenado el modelo ni aplicado cuantización: la conversión a ONNX mantiene los pesos originales y embebe en el grafo la lógica de decodificación de `YOLOXPoseHead.predict` (priors, strides y sigmoides), omitiendo el filtro por score y el NMS. La salida se validó contra la decodificación propia de MMPose con una diferencia máxima de 0,009 px en cajas y 0,005 px en keypoints. No se declara una reevaluación de precisión para esta conversión.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes estaticas o fotogramas de video, con 80 clases COCO (persona, vehiculo, animales, objetos cotidianos, etc.).
-- Salida de cajas en coordenadas absolutas de la imagen de entrada (`cx, cy, w, h` en pixeles), lista para postprocesado con NMS.
-- Inferencia por lotes de tamano 1 (batch fijo 1 en el grafo).
-- Entrada BGR en rango 0-255 sin normalizar, lo que simplifica el preprocesado con OpenCV.
-- Ejecucion como grafo ONNX estandar (opset 17), compatible con runtimes ONNX y con aceleradores que soporten el conjunto de operadores empleado.
-- No incluye NMS, ni seguimiento (tracking), ni segmentacion, ni estimacion de pose o keypoints segun la informacion disponible.
-- No soporta tool calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
-- Capacidades multilingues: no aplica.
+- Detección de personas y estimación de pose 2D multi-persona en una sola pasada.
+- Predicción de 17 keypoints por persona en el orden estándar de COCO (nariz, ojos, orejas, hombros, codos, muñecas, caderas, rodillas y tobillos).
+- Salida con cajas delimitadoras (`cx, cy, w, h`), score de persona y visibilidad por keypoint.
+- Decodificación integrada en el grafo ONNX (priors, strides 8/16/32 y sigmoides), lo que reduce el preprocesado posterior.
+- Entrada de tamaño fijo 640x640 con letterbox, pensada para despliegue determinista en CPU e iGPU.
+- No incluye NMS ni filtrado por score: el consumidor debe aplicar ambos pasos.
+- No dispone de capacidades de lenguaje, tool calling, agentes ni multimodalidad texto-imagen.
 
 ## Casos de uso
 
-- Deteccion de personas y objetos en videovigilancia en el borde: el modelo procesa fotogramas de 640x640 en FP32 sobre CPU/NPU AMD Ryzen AI, adecuado para contar personas o vehiculos en camaras IP sin enviar video a la nube.
-- Control de aforo y analitica de retail: con las clases COCO de persona y objetos cotidianos se pueden construir contadores de entrada y estimaciones de ocupacion por zona, aplicando NMS sobre la salida `[1, 84, 8400]`.
-- Inspeccion visual industrial sencilla: deteccion de presencia/ausencia de objetos genericos (cajas, botellas, herramientas) en lineas de montaje, aprovechando la interfaz ONNX fija y el preprocesado BGR sin normalizar.
-- Analitica de trafico urbano: deteccion de coches, autobuses, camiones, motos y bicicletas (clases COCO) para conteo y clasificacion por carril, con postprocesado propio de NMS y asociacion temporal externa.
-- Modulo de preprocesado en pipelines de vision mas amplios: usar YOLOX-s como etapa de propuesta de regiones antes de un clasificador o un OCR, ya que la salida en pixeles facilita el recorte de regiones de interes.
-- Robotica movil y sistemas embebidos: integracion en dispositivos con Ryzen AI para evitacion de obstaculos o identificacion de objetos de interes, dado el bajo coste de la variante `s` y el grafo ONNX autocontenido.
-- Prototipado rapido y benchmarks de despliegue: al ser un ONNX FP32 con salida verificada contra la referencia de Megvii, sirve como linea base para medir latencia y throughput en distintas plataformas antes de pasar a cuantizacion INT8.
+- Análisis de aforo y ocupación en espacios comerciales: el modelo detecta personas y sus keypoints en una sola pasada a 640x640, lo que permite contar individuos y filtrar detecciones con NMS en el lado del cliente sobre CPU o iGPU AMD.
+- Monitorización ergonómica en puestos de trabajo: los 17 keypoints con visibilidad permiten estimar ángulos de hombros, codos y cadera para alertar de posturas mantenidas, usando la salida `output0` directamente en píxeles de entrada.
+- Seguridad industrial y detección de caídas: la combinación de caja de persona y keypoints facilita reglas geométricas (por ejemplo, altura de la cadera respecto a los tobillos) sin necesidad de un segundo modelo.
+- Aplicaciones de fitness y rehabilitación: el seguimiento de keypoints por fotograma permite contar repeticiones y corregir la ejecución de ejercicios en aplicaciones de escritorio o embebidas sobre Ryzen AI.
+- Control de calidad en líneas de montaje: la detección de pose del operario puede usarse para verificar gestos o posiciones de trabajo en cámaras fijas, con inferencia ONNX local sin dependencias de PyTorch.
+- Investigación en visión por computador: el artefacto ONNX sirve como referencia reproducible para comparar decodificaciones propias frente a MMPose, dado que la conversión está validada con diferencias subpíxel documentadas.
+- Integración en pipelines de videovigilancia edge: al ser un único fichero ONNX de unos 0,1 GB con entrada fija, encaja en dispositivos con recursos limitados y despliegue mediante runtime ONNX Runtime o similares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de mAP, latencia ni throughput, y declara explicitamente que no se reclama ninguna reevaluacion de precision para esta conversion. La unica metrica aportada es la verificacion de equivalencia de salida frente al ONNX de Megvii (diferencia maxima de caja de 0,0013 px).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se declara una reevaluación de precisión para la conversión ONNX; únicamente se documenta la verificación numérica frente a la decodificación de MMPose (diferencia máxima de 0,009 px en cajas y 0,005 px en keypoints).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Al tratarse de YOLOX-s en FP32 con entrada 640x640, el peso del modelo es reducido en comparacion con detectores de mayor tamano, pero la cifra exacta no se indica en la informacion proporcionada.
-- GPU recomendadas: no disponibles en la informacion proporcionada. El repositorio esta orientado a plataformas AMD Ryzen AI (tag `ryzen-ai`) y al ecosistema VisionAI de Advantech, por lo que el objetivo principal es CPU/NPU en el borde mas que GPU de datacenter.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; al ser un ONNX estandar podria ejecutarse en GPUs de consumo a traves de runtimes ONNX compatibles, pero no se aportan datos de rendimiento.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime) y herramientas de despliegue de AMD Ryzen AI / VisionAI de Advantech. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,1 GB y el modelo es FP32 con entrada fija `[1, 3, 640, 640]`, por lo que el peso en memoria es del orden de decenas o pocos cientos de MB.
+- GPU recomendadas: no disponibles en la documentación; el autor orienta el artefacto a CPU e iGPU de la plataforma AMD VisionAI (etiqueta `ryzen-ai`, nota "AMD P100 : CPU / iGPU").
+- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada; al ser ONNX estándar (opset 17) es ejecutable en cualquier runtime compatible con ONNX, incluido ONNX Runtime con proveedores CUDA, DirectML o ROCm, aunque no se documentan rendimientos.
+- Opciones de despliegue: ONNX Runtime (CPU, iGPU o GPU según proveedor de ejecución); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de visión de este tipo.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Formato | Notas |
+| Modelo | Tipo | Entrada | Keypoints | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLOX-s (este repositorio) | no disponible | 640x640 fija, batch 1 | Apache-2.0 | ONNX FP32 (opset 17) | Decodificacion embebida, sin NMS, salida `[1, 84, 8400]` |
-| YOLOX-s oficial de Megvii | no disponible | configurable | Apache-2.0 | PyTorch / ONNX | Referencia de la que deriva esta conversion; la model card cita su `yolox_s.onnx` como base de verificacion |
-| Otras variantes YOLOX (m, l, x) | no disponible | configurable | Apache-2.0 | PyTorch / ONNX | Misma familia; no se aportan datos comparativos de precision ni latencia en la informacion disponible |
+| YOLOX-Pose-m (este repositorio) | Una etapa, ONNX FP32 | 640x640 fija | 17 COCO | Apache-2.0 | Hugging Face (Advantech-EIOT) |
+| MMPose YOLOX-Pose-m original | Una etapa, PyTorch | Configurable (640 en entrenamiento) | 17 COCO | Apache-2.0 | OpenMMLab / MMPose |
+| Otros estimadores de pose de una etapa (p. ej. variantes YOLO-Pose) | Una etapa | Configurable | 17 COCO | Variable según implementación | Repositorios de terceros |
 
-No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas como YOLOv8 o RT-DETR; no se incluyen cifras para no inventar resultados.
+No se dispone de datos comparativos de precisión (AP) ni de latencia en la información proporcionada, por lo que la comparativa se limita a formato, licencia y origen de los pesos.
 
 ## Limitaciones y advertencias
 
-- El nombre del repositorio incluye `pose`, pero la model card describe un detector de objetos sin rama de pose ni keypoints. Verificar la funcionalidad real antes de usarlo en tareas de estimacion de pose.
-- No incluye NMS en el grafo: es obligatorio aplicar supresion de no maximos en el cliente para obtener detecciones utiles.
-- Entrada fija de 640x640 y batch 1: no admite resoluciones o lotes dinamicos sin reexportar el modelo.
-- Preprocesado estricto: NCHW, BGR, rango 0-255 y sin normalizar; un preprocesado distinto degrada las detecciones.
-- Solo FP32 en este repositorio: no se ofrecen variantes INT8 o FP16, lo que puede limitar el rendimiento en aceleradores que se benefician de baja precision.
-- Entrenado unicamente sobre las 80 clases de COCO: no detecta clases fuera de ese conjunto y su rendimiento en dominios muy distintos (industrial, medico, aereo) puede degradarse.
-- Riesgo de falsos positivos y negativos inherente a un detector de una sola etapa de tamano pequeno; no se aportan metricas de mAP para esta conversion.
-- Sesgos: las imagenes de COCO provienen de Flickr con licencias variadas; pueden existir sesgos de representacion geografica y demografica heredados del dataset.
-- Licencia Apache-2.0 permite uso comercial, pero se debe conservar el aviso de copyright de Megvii incluido en `LICENSE`. Las imagenes de COCO tienen licencias heterogeneas.
-- No se reclama reevaluacion de precision para esta conversion: la validez se limita a la equivalencia numerica con el ONNX de referencia.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin comunidad que valide su uso en produccion.
+- El modelo no incluye NMS ni filtrado por score; el consumidor debe implementar ambos pasos o obtendrá múltiples detecciones solapadas por persona.
+- La entrada es fija a 640x640 con letterbox de relleno 114 y formato BGR sin normalizar; cualquier desviación en el preprocesado degrada las predicciones.
+- La salida está en píxeles de la entrada (640x640), por lo que es necesario reescalar a las coordenadas de la imagen original.
+- No se declara reevaluación de precisión tras la conversión ONNX; la única garantía es la equivalencia numérica con la decodificación de MMPose.
+- Los pesos se entrenaron sobre COCO keypoints, cuyas imágenes provienen de Flickr con licencias diversas; el uso comercial debe evaluar posibles restricciones sobre las imágenes de entrenamiento, aunque el código y los pesos se distribuyen bajo Apache-2.0.
+- No hay información sobre sesgos del modelo (por ejemplo, diferencias de precisión por oclusión, escala o condiciones de iluminación) en la documentación proporcionada.
+- El modelo está orientado a pose humana de 17 keypoints; no cubre pose de manos, rostro detallado ni keypoints de animales.
+- No se documentan requisitos mínimos de hardware ni rendimientos medidos en Ryzen AI; las etiquetas indican compatibilidad con CPU e iGPU, pero sin cifras de latencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Advantech-EIOT/AMD_yolox-pose-m_640x640_FP32
-- Repositorio YOLOX (Megvii): https://github.com/Megvii-BaseDetection/YOLOX
-- Paper YOLOX: https://arxiv.org/abs/2107.08430
-- Pesos oficiales `yolox_s.pth`: https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.pth
-- Licencia YOLOX: https://github.com/Megvii-BaseDetection/YOLOX/blob/main/LICENSE
+- Repositorio en Hugging Face: https://huggingface.co/Advantech-EIOT/AMD_yolox-pose-m_640x640_FP32
+- Página del modelo YOLOX-Pose en MMPose: https://github.com/open-mmlab/mmpose/blob/main/configs/body_2d_keypoint/yoloxpose/coco/yoloxpose_coco.md
+- Paper YOLO-Pose: https://arxiv.org/abs/2204.06806
+- Checkpoint original: https://download.openmmlab.com/mmpose/v1/body_2d_keypoint/yolox_pose/yoloxpose_m_8xb32-300e_coco-640-84e9a538_20230829.pth
+- Licencia de MMPose: https://github.com/open-mmlab/mmpose/blob/main/LICENSE

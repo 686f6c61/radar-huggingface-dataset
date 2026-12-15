@@ -2,97 +2,100 @@
 
 ## Resumen
 
-invoice-receipt-bank-statement-0.5b es un modelo de extracción de datos estructurados desarrollado por heartandkarma, un ajuste fino del modelo base Qwen2.5-0.5B-Instruct. Su función es convertir texto OCR ruidoso procedente de facturas, recibos y extractos bancarios en un único objeto JSON con importes expresados en céntimos enteros, sin prosa adicional y sin partidas omitidas. El modelo resuelve el problema clásico de la contabilidad automatizada: la conversión fiable de documentos financieros heterogéneos a datos estructurados que cuadren al céntimo.
+`invoice-receipt-bank-statement-0.5b` es un modelo de extracción de información estructurada desarrollado por `heartandkarma`, afinado a partir de `Qwen/Qwen2.5-0.5B-Instruct`. Su tarea es convertir texto OCR ruidoso procedente de facturas, recibos y extractos bancarios en un único objeto JSON estricto con importes expresados en céntimos enteros, sin prosa ni cadenas decimales.
 
-Con 494 millones de parámetros, el modelo está pensado para ejecutarse en CPU de portátil o dispositivos de borde, lo que lo sitúa en una categoría distinta a los modelos de extracción de mayor tamaño. Se distribuye bajo licencia Apache-2.0, con pesos en bf16 (LoRA fusionada) y versiones GGUF Q4_K_M y Q8_0 para inferencia en CPU. Su relevancia actual radica en que ofrece una alternativa ligera y de bajo coste para pipelines de contabilidad y cuentas por pagar donde el despliegue en la nube no es viable.
+Con solo 494 millones de parámetros, está diseñado para ejecutarse en CPU de portátil o en dispositivos edge, y se distribuye bajo licencia Apache-2.0, lo que permite uso comercial sin obligación de atribución. El autor publica además variantes cuantizadas GGUF (`Q4_K_M` de 398 MB y `Q8_0` de 531 MB) y una versión ejecutable con Ollama.
 
-El modelo se entrenó exclusivamente con datos sintéticos generados en un entorno clean-room (sin PII real), lo que elimina riesgos de privacidad en el conjunto de entrenamiento. Soporta cuatro familias de documentos con esquemas JSON predefinidos y fue evaluado en 250 documentos con layouts no vistos durante el entrenamiento.
+Su relevancia actual radica en el nicho concreto que cubre: extracción contable determinista con aritmética que cuadra al céntimo, entrenada sobre un conjunto 100 % sintético y "clean-room" sin PII real, lo que reduce riesgos de privacidad en flujos de cuentas a pagar y contabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2) |
+| Arquitectura | Transformer decoder-only (Qwen2), afinado con LoRA sobre `Qwen/Qwen2.5-0.5B-Instruct` |
 | Parametros totales | 494.032.768 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bf16 (pesos fusionados), GGUF Q4_K_M, GGUF Q8_0 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | bf16 (repo principal), GGUF `Q4_K_M` (398 MB) y `Q8_0` (531 MB) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16), GGUF (Q4_K_M, Q8_0) |
+| Formato de pesos | safetensors (bf16 fusionado) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 494 millones de parámetros. Sobre esta base se aplicó un ajuste fino mediante LoRA con rango r=16 y alpha=32, durante 2.0 épocas, con un coste de entrenamiento de 728 segundos en una NVIDIA L4. Los pesos resultantes se fusionaron en bf16 para su distribución. No se especifica en la información disponible si hubo fases adicionales de RLHF o DPO más allá del ajuste supervisado.
+El modelo parte de `Qwen/Qwen2.5-0.5B-Instruct`, un transformer decoder-only denso de 0,5B parámetros, y se afina mediante LoRA con rango 16 y α=32 durante 2,0 épocas, en 728 segundos sobre una NVIDIA L4. Los pesos resultantes se fusionan en bf16.
 
-El conjunto de entrenamiento es heartandkarma/amber-fin-extract-2k, compuesto íntegramente por datos sintéticos generados en un entorno clean-room, sin PII real. El modelo fue entrenado para satisfacer invariantes aritméticos concretos: la suma de transacciones más el saldo inicial debe igualar el saldo final, la suma de cantidad por precio unitario debe igualar el subtotal, y subtotal más impuestos más propina debe igualar el total. Estas invariantes se verifican antes de publicar la salida. La evaluación se realizó sobre 250 documentos con 12 layouts que no aparecen en el entrenamiento, lo que descarta la memorización de cadenas del conjunto de entrenamiento.
+El conjunto de entrenamiento es `heartandkarma/amber-fin-extract-2k`, de elaboración propia, 100 % sintético y "clean-room", sin PII real. La evaluación held-out comprende 250 documentos con 12 layouts que no aparecen en el entrenamiento (tablas, cabeceras y ruido), lo que según el autor descarta memorización de cadenas del conjunto de entrenamiento.
+
+La innovación técnica principal es la representación de importes en céntimos enteros (`*_cents`) en lugar de cadenas decimales, lo que evita errores de redondeo y permite que la aritmética de subtotales, impuestos y totales cuadre exactamente.
 
 ## Capacidades
 
-- Extracción de documentos financieros a JSON estricto: facturas de transporte (carrier_invoice), recibos comerciales (commercial_receipt), extractos bancarios (bank_statement) y confirmaciones de tarifas de flete (freight_rate_confirmation).
-- Salida determinista con importes en céntimos enteros, sin cadenas decimales ni prosa.
-- Cumplimiento de invariantes aritméticas verificables (cuadre de totales, subtotales y saldos).
-- Generación de JSON válido en el 100% de los casos según el benchmark del autor.
-- Soporte de conversación multi-turno mediante plantilla de chat (apply_chat_template), heredado del modelo base.
-- Capacidad de ejecución en CPU y dispositivos de borde gracias a su tamaño reducido y a las cuantizaciones GGUF.
-- No se menciona soporte de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
-- Capacidades multilingües limitadas al inglés.
+- Extracción de documentos a JSON estricto para cuatro familias: `bank_statement`, `carrier_invoice`, `freight_rate_confirmation` y `commercial_receipt`.
+- Salida determinista sin prosa: el esquema se incluye en el prompt y el modelo devuelve únicamente el objeto JSON.
+- Importes en céntimos enteros con débitos negativos en extractos bancarios.
+- Extracción de líneas de detalle (`items`, `line_items`, `transactions`, `accessorials`) con descripción, cantidad e importes.
+- Procesamiento de texto OCR ruidoso procedente de tablas, cabeceras y layouts variados.
+- Soporte de plantilla de chat (formato de mensajes system/user) heredado de Qwen2.5-Instruct.
+- Ejecución en CPU y edge gracias a las variantes GGUF y a Ollama.
+- Capacidad multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Automatización de cuentas por pagar: el modelo procesa facturas de transporte y confirmaciones de tarifas de flete, extrayendo números de factura, transportista, referencias de carga y desglose de importes en céntimos, lo que permite alimentar directamente sistemas contables como QuickBooks sin intervención manual.
-- Conciliación bancaria: a partir del texto OCR de extractos bancarios, el modelo genera un JSON con saldo inicial, saldo final, lista de transacciones con importes negativos para débitos y totales de débito y crédito, facilitando la verificación de que la suma cuadra con el saldo final.
-- Digitalización de recibos en el punto de venta: al ejecutarse en CPU de portátil o dispositivos de borde (Q4_K_M de 398 MB), permite extraer partidas, impuestos y propinas de recibos comerciales en entornos sin conectividad o con requisitos de privacidad estrictos.
-- Procesamiento por lotes de documentos históricos: la ventana de contexto no está documentada, pero el modelo está diseñado para entradas de texto OCR de documentos individuales, lo que lo hace adecuado para pipelines que procesan grandes volúmenes de facturas archivadas.
-- Integración en flujos de contabilidad automatizada: la salida JSON con céntimos enteros elimina errores de redondeo en la agregación de totales, y las invariantes aritméticas permiten validar automáticamente cada extracción antes de registrarla.
-- Despliegue en entornos con recursos limitados: mediante Ollama o llama.cpp con GGUF Q4_K_M (398 MB), el modelo puede ejecutarse en Raspberry Pi o portátiles sin GPU, cubriendo casos de uso de extracción documental en campo o en sucursales.
-- Generación de datos sintéticos de entrenamiento: dado que el modelo fue entrenado con datos sintéticos, puede servir como referencia para generar pares documento-JSON en la construcción de nuevos conjuntos de datos financieros.
+- **Automatización de cuentas a pagar**: el modelo convierte el OCR de facturas de transporte (`carrier_invoice`) en JSON con `invoice_number`, `line_items` y `total_cents`, listo para volcar en un ERP o en QuickBooks sin intervención manual.
+- **Procesamiento de recibos en punto de venta o gasto corporativo**: a partir de la foto OCR de un recibo (`commercial_receipt`), extrae comercio, fecha, líneas, subtotal, impuesto, propina y total en céntimos, con aritmética verificable al céntimo.
+- **Conciliación bancaria**: sobre extractos (`bank_statement`), extrae `opening_balance_cents`, `closing_balance_cents`, transacciones con débitos negativos y totales de débito/crédito, facilitando el cuadre automático.
+- **Extracción de tarifas de transporte**: para confirmaciones de tarifa (`freight_rate_confirmation`), obtiene origen, destino, fecha de recogida, `linehaul_cents`, recargo de combustible y accesorios.
+- **Pipelines de bookkeeping en edge**: al caber en 398 MB en `Q4_K_M`, puede desplegarse en un portátil o dispositivo sin GPU para preprocesar documentos localmente antes de enviarlos a un sistema central, reduciendo exposición de datos.
+- **Generación de datos estructurados para CI**: el modelo puede integrarse en pruebas automatizadas que validen que un OCR concreto produce un JSON con el esquema esperado y los céntimos correctos.
+- **Asistente contable conversacional**: al conservar la plantilla de chat de Qwen2.5-Instruct, admite turnos con instrucciones de esquema y documentos sucesivos en una misma sesión.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 250 documentos con layouts no vistos en entrenamiento (held-out, layout-disjoint):
+Evaluación held-out sobre 250 documentos con 12 layouts no vistos en entrenamiento:
 
-| Modelo | JSON válido | Coincidencia exacta de documento | Cuadre al céntimo | F1 de campos |
+| Modelo | JSON válido | Coincidencia exacta de documento | Cuadre en céntimos | Field F1 |
 |---|---|---|---|---|
-| Qwen/Qwen2.5-0.5B-Instruct (base, 0.5B) | 98,0% | 2,8% | 4,4% | 0,6653 |
-| invoice-receipt-bank-statement-0.5b (bf16 fusionado, 0.5B) | 100,0% | 100,0% | 100,0% | 1,0000 |
-| Q4_K_M GGUF (evaluado con llama-server, muestra de 24 documentos) | 100,0% | 100,0% | 100,0% | 1,0000 |
+| `Qwen/Qwen2.5-0.5B-Instruct` (base, 0.5B) | 98,0 % | 2,8 % | 4,4 % | 0,6653 |
+| `invoice-receipt-bank-statement-0.5b` (bf16 fusionado, 0.5B) | 100,0 % | 100,0 % | 100,0 % | 1,0000 |
+| `Q4_K_M` GGUF (vía `llama-server`, muestra de 24 documentos) | 100,0 % | 100,0 % | 100,0 % | 1,0000 |
 
-Tamaños de las cuantizaciones: Q4_K_M 398 MB, Q8_0 531 MB. El autor advierte que los 250 documentos de evaluación utilizan layouts de tabla, cabecera y ruido que no aparecen en el entrenamiento, por lo que no se trata de memorización del conjunto de entrenamiento, pero tampoco es una afirmación sobre faxes reales.
+El autor advierte que estos resultados no constituyen una garantía sobre faxes reales ni documentos fuera de la distribución sintética de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 1 GB para los pesos (494 millones de parámetros a 2 bytes por parámetro), más memoria para el contexto y las activaciones.
-- GPU recomendadas: NVIDIA L4 (utilizada para el entrenamiento), así como cualquier GPU con al menos 2 GB de VRAM para bf16. Para las versiones GGUF, no se requiere GPU.
-- Compatibilidad con GPU de consumo: sí, cabe en cualquier GPU de consumo moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU de portátil.
-- Opciones de despliegue: transformers (bf16), llama.cpp, Ollama (comando `ollama run hf.co/heartandkarma/invoice-receipt-bank-statement-0.5b-GGUF:Q4_K_M`), llama-server, text-generation-inference (el tag indica compatibilidad con endpoints).
-- Latencia y throughput: no disponibles en la información proporcionada. El autor indica que la versión 0.5B está pensada para velocidad en CPU de portátil y dispositivos de borde, pero no se publican cifras concretas.
+- **VRAM estimada**: el modelo en bf16 ocupa aproximadamente 1 GB de pesos; en `Q8_0`, 531 MB; en `Q4_K_M`, 398 MB. Con overhead de contexto y KV cache, la inferencia cabe holgadamente en menos de 2 GB en bf16.
+- **GPU recomendadas**: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; el autor entrenó en NVIDIA L4. También funciona en CPU.
+- **Consumer GPU**: sí, cabe en cualquier GPU con 2 GB o más de VRAM, e incluso en CPU de portátil.
+- **Opciones de despliegue**: `transformers` (bf16), `llama.cpp` / `llama-server` (GGUF), Ollama (`ollama run hf.co/heartandkarma/invoice-receipt-bank-statement-0.5b-GGUF:Q4_K_M`), y text-generation-inference por compatibilidad de pipeline.
+- **Latencia y throughput**: no disponibles de forma explícita; el autor indica 728 s de entrenamiento en L4, pero no publica métricas de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| invoice-receipt-bank-statement-0.5b | 494 M | No disponible | Apache-2.0 | Hugging Face (safetensors + GGUF) | Especializado en extracción financiera, JSON con céntimos enteros |
-| Qwen/Qwen2.5-0.5B-Instruct | 494 M | No disponible | Apache-2.0 | Hugging Face | Modelo base generalista; F1 de campos de 0,6653 en la tarea de extracción |
-| amber-fin-extract-1.5b (mismo autor) | 1.500 M (aprox.) | No disponible | No disponible | Hugging Face (GGUF) | Versión mayor del mismo autor; Q4_K_M de ~986 MB, pensado para portátil o GPU pequeña |
+| Modelo | Parámetros | Contexto | Rendimiento en extracción (held-out del autor) | Licencia |
+|---|---|---|---|---|
+| `Qwen/Qwen2.5-0.5B-Instruct` (base) | 0,5B | No disponible | JSON válido 98,0 %, exact match 2,8 %, F1 0,6653 | Apache-2.0 |
+| `invoice-receipt-bank-statement-0.5b` | 0,494B | No disponible | JSON válido 100 %, exact match 100 %, F1 1,0000 | Apache-2.0 |
+| Otros modelos de extracción documental de tamaño similar | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre otros modelos comparables de extracción documental en la información proporcionada.
+La comparativa directa con alternativas de la misma categoría (extracción estructurada de documentos financieros en modelos de menos de 1B) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés; no se ha evaluado su rendimiento en otros idiomas.
-- La evaluación se realizó exclusivamente sobre datos sintéticos con layouts controlados; el autor advierte explícitamente que no es una afirmación sobre faxes o documentos reales con ruido extremo.
-- Riesgo de alucinación en documentos con OCR muy degradado o layouts atípicos: aunque las invariantes aritméticas permiten detectar incoherencias, el modelo podría generar valores plausibles pero incorrectos.
-- La longitud de contexto no está documentada, lo que limita la planificación de pipelines con documentos extensos.
-- El modelo está especializado en cuatro familias de documentos concretas; no es un modelo generalista y su rendimiento fuera de esos esquemas no está garantizado.
-- Aunque la licencia Apache-2.0 permite uso comercial sin atribución, el autor no ofrece garantías sobre la exactitud en producción; se recomienda validar las invariantes aritméticas antes de registrar cualquier extracción.
-- No se menciona soporte de tool calling ni de agentes, por lo que no es adecuado para flujos que requieran interacción con herramientas externas.
-- El conjunto de entrenamiento es 100% sintético, lo que elimina riesgos de PII pero puede introducir un sesgo hacia los layouts sintéticos utilizados.
+- **Idioma**: solo inglés; no se ha entrenado ni evaluado en castellano ni en otros idiomas.
+- **Distribución de entrenamiento**: el conjunto es 100 % sintético; el autor advierte explícitamente que los resultados no son una afirmación sobre faxes reales ni documentos con ruido fuera de distribución.
+- **Riesgo de alucinación**: aunque el modelo está orientado a JSON estricto, no hay garantía formal de que en documentos atípicos no invente campos o importes; conviene validar el esquema y el cuadre aritmético en producción.
+- **Contexto**: la longitud de contexto no está publicada; los documentos muy largos (extractos bancarios extensos) podrían truncarse.
+- **Sesgos**: al ser datos sintéticos, puede no reflejar la variabilidad real de formatos, monedas o convenciones contables de distintos países.
+- **Licencia**: Apache-2.0 permite uso comercial sin atribución, pero el modelo base Qwen2.5-0.5B-Instruct también es Apache-2.0, por lo que no hay restricciones adicionales conocidas.
+- **Caveat de producción**: el rendimiento del `Q4_K_M` se midió sobre una muestra de solo 24 documentos, no sobre los 250 del conjunto completo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/heartandkarma/invoice-receipt-bank-statement-0.5b
-- Versión GGUF: https://huggingface.co/heartandkarma/invoice-receipt-bank-statement-0.5b-GGUF
+- Variante GGUF: https://huggingface.co/heartandkarma/invoice-receipt-bank-statement-0.5b-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/heartandkarma/amber-fin-extract-2k
-- Versión 1.5B del mismo autor: https://huggingface.co/heartandkarma/amber-fin-extract-1.5b-GGUF
+- Conjunto de datos: https://huggingface.co/datasets/heartandkarma/amber-fin-extract-2k
+- Benchmark Arena (Space): https://huggingface.co/spaces/heartandkarma/amber-gguf-benchmark-arena
+- Servidor MCP de evaluación: https://amberprotocol.org/mcp
+- Tienda del autor (bundle de evaluación): https://amberprotocol.org/store

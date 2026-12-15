@@ -2,107 +2,106 @@
 
 ## Resumen
 
-grouptok-en-sw-af-de-fr-es-zh-128k es un tokenizador byte-level BPE de 131.072 tokens publicado por henryhale para inglés, suajili, afrikáans, alemán, francés, español y chino. No es un modelo de lenguaje: no contiene pesos neuronales, no genera texto y no razona. Su particularidad es que el vocabulario está agrupado por traducción mediante la herramienta grouptok, de forma que cada grupo reúne tokens que se traducen entre sí (por ejemplo ` water`, ` Wasser`, ` eau`, ` agua`, ` maji`).
+`grouptok-en-sw-af-de-fr-es-zh-128k` es un tokenizador BPE a nivel de byte (byte-level BPE) de 131.072 tokens desarrollado por Henry Ssenono (usuario `henryhale`) para siete idiomas: inglés, suajili, afrikáans, alemán, francés, español y chino. Su particularidad no está en el vocabulario, que es idéntico al de un BPE base, sino en que los tokens están agrupados por traducción mediante la herramienta `grouptok`: cada grupo reúne tokens que se traducen entre sí en distintos idiomas (por ejemplo, ` water`, ` Wasser`, ` eau`, ` agua`, ` maji`).
 
-El archivo `tokenizer.json` es exactamente el del baseline [bpe-en-sw-af-de-fr-es-zh-128k](https://huggingface.co/henryhale/bpe-en-sw-af-de-fr-es-zh-128k), por lo que ambos segmentan cualquier texto de forma idéntica; la única diferencia es `groups.json`, que asigna a cada token un identificador de grupo y una posición dentro de él. Esto permite trabajar con correspondencias explícitas entre lenguas sin alterar la tokenización ni romper comparaciones con el baseline.
+El interés del proyecto es que permite trabajar con representaciones alineadas entre idiomas a nivel de subpalabra sin modificar el comportamiento de tokenización estándar: cualquier librería que lea `tokenizer.json` tokeniza exactamente igual que el BPE de referencia, y el archivo adicional `groups.json` expone a qué grupo y a qué posición dentro del grupo pertenece cada token. Esto lo hace relevante para investigación en multilingüismo, análisis de alineación léxica, interpretabilidad entre idiomas y diseño de modelos con vocabularios compartidos.
 
-Su relevancia es de investigación y de ingeniería de vocabulario: ofrece una estructura de equivalencias cross-lingual lista para usar en estudios de transferencia entre idiomas, en el diseño de vocabularios multilingües compartidos y en el análisis de la cobertura de lenguas africanas como el suajili y el afrikáans, habitualmente poco representadas en los tokenizadores de los LLM comerciales.
+No es un modelo de lenguaje: es un componente de tokenización publicado con la librería `tokenizers` de Hugging Face, licencia Apache 2.0 y cero descargas en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tokenizador byte-level BPE (no es una red neuronal: no hay transformer, MoE ni SSM) |
-| Parametros totales | no aplica (tokenizador sin pesos neuronales) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (la ventana la define el modelo que consuma el tokenizador) |
-| Tipos de cuantizacion | no aplica (`tokenizer.json` no se cuantiza) |
-| Idiomas soportados | en, sw, af, de, fr, es, zh |
+| Arquitectura | Tokenizador byte-level BPE con agrupación por traducción (grouptok) |
+| Parametros totales | No aplica (no es un modelo neuronal; 131.072 tokens de vocabulario) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (el sufijo `128k` del nombre hace referencia al tamaño del vocabulario, no a contexto) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Inglés (en), suajili (sw), afrikáans (af), alemán (de), francés (fr), español (es), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `tokenizer.json` y `tokenizer_config.json` (tokenizador) mas `groups.json` (grupos de traduccion); libreria `tokenizers` |
+| Formato de pesos | `tokenizer.json`, `tokenizer_config.json`, `groups.json` |
+
+Datos adicionales del tokenizador:
+
+| Parametro | Valor |
+|---|---|
 | Tamano de vocabulario | 131.072 tokens |
-| Tipo de BPE | byte-level, sin prefix space, alfabeto de 256 bytes |
+| Modelo BPE | Byte-level BPE, sin prefijo de espacio, alfabeto de 256 bytes |
 | Tamano maximo de grupo | 14 miembros (el doble de los 7 idiomas) |
-| Tokens reservados | `<\|im_start\|>`, `<\|im_end\|>`, `<think>`, `</think>` (ids 0-3), nunca agrupados |
-| Tokens especiales de secuencia | no declara pad, bos ni eos; deben configurarse en el modelo que lo use |
-| Version de grouptok | 0.5.0 (`GroupedTokenizer.train(..., tokenizer=<el BPE>)`) |
-| Alineadores | awesome-align (capa 8) para aleman, frances, espanol y chino; XLM-R base (capa 8) para suajili y afrikaans |
+| Alineadores | awesome-align (capa 8) para de, fr, es y zh; XLM-R base (capa 8) para sw y af |
+| Herramienta de entrenamiento | grouptok 0.5.0 (`GroupedTokenizer.train`) |
+| Tokens reservados | ids 0-3: etiquetas de chat de inicio y fin, y etiquetas think; nunca se agrupan |
+| Tokens pad/bos/eos | No declarados; el usuario debe definirlos si los necesita |
+| Datos de entrenamiento | 1.000.000 de pares de frases inglés–X por idioma |
 
 ## Arquitectura y entrenamiento
 
-El tokenizador es un BPE a nivel de byte con un alfabeto de 256 bytes y sin prefijo de espacio, con un vocabulario de 131.072 entradas heredado sin cambios del baseline `bpe-en-sw-af-de-fr-es-zh-128k`. Sobre ese vocabulario, grouptok 0.5.0 realiza únicamente alineación y agrupación: no reentrena el BPE ni modifica las fusiones. Cada par de frases se segmenta con el BPE y el alineador del idioma correspondiente enlaza los subwords ingleses con los del otro lado; los enlaces de todos los pares y de todos los idiomas se agregan y se convierten en grupos, de modo que un grupo puede contener la palabra en varias lenguas aunque cada alineador solo haya visto inglés emparejado con una de ellas. El inglés es siempre el primer lado del par, así que el miembro 0 de cada grupo es su palabra inglesa. Los tokens sin vínculo de traducción quedan en grupos de un solo miembro.
+El tokenizador es un byte-level BPE estándar cuyo vocabulario no se ha modificado respecto al BPE base. La capa añadida es la agrupación: cada par de frases se divide con el BPE y un alineador específico del idioma enlaza los subwords ingleses con los del otro lado. Los enlaces de todos los pares y de todos los idiomas se agrupan conjuntamente, de modo que un mismo grupo puede contener la palabra en varios idiomas aunque cada alineador solo haya visto inglés con uno de ellos. El inglés es siempre el primer lado de cada par, por lo que el miembro 0 de cada grupo es su palabra inglesa.
 
-Los datos de entrenamiento son los del BPE base: 1.000.000 de pares de frases inglés–X por idioma. Para alemán se usan los primeros 776.847 pares de Europarl (WMT14) `de-en` más los 223.153 de News Commentary `de-en`; para francés, 790.521 de Europarl (WMT14) `fr-en` más 209.479 de News Commentary `en-fr`; para español, 761.128 de Europarl `en-es` más 238.872 de News Commentary `en-es`; para chino, 311.500 de News Commentary (WMT19) `zh-en` más 688.500 de UN Parallel Corpus `en-zh`; para suajili y afrikáans, el primer millón de pares minados por NLLB ordenados por mejor puntuación. El corpus es mayoritariamente parlamentario, periodístico, de Naciones Unidas y de minería web, y el equilibrio entre lenguas se hace por número de pares de frases, no por volumen de texto.
+Los datos de entrenamiento son 1.000.000 de pares inglés–X por idioma, extraídos de corpus públicos: Europarl (WMT14) y News Commentary para alemán, francés y español; News Commentary (WMT19) y UN Parallel Corpus para chino; y pares minados de NLLB para suajili y afrikáans (los 1.000.000 mejor puntuados). Cuando un idioma tiene dos corpus, se usa el más pequeño completo y las primeras filas del mayor. La innovación técnica es, por tanto, el propio esquema de agrupación por traducción, no una arquitectura nueva de red.
 
 ## Capacidades
 
-- Segmentación byte-level BPE multilingüe para inglés, suajili, afrikáans, alemán, francés, español y chino, con salida idéntica a la del baseline.
-- Consulta de grupos de traducción: dado un token, obtener su grupo y su posición mediante `groups.json` o `GroupedTokenizer.readable_groups()`.
-- Extracción de equivalencias léxicas a nivel de subword entre el inglés y las otras seis lenguas, útil para construir diccionarios inductivos o inicializar embeddings.
-- Integración directa con `transformers.AutoTokenizer` y con la librería `tokenizers` de Hugging Face.
-- Plantilla de chat incluida en `tokenizer_config.json`, con tokens reservados para turnos de conversación (`<|im_start|>`, `<|im_end|>`) y para modo de razonamiento (`<think>`, `</think>`).
-- Compatibilidad de ficheros con el baseline: permite alternar entre ambos tokenizadores sin cambiar el pipeline de preprocesado.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni uso como agente: es exclusivamente un componente de tokenización.
+- Tokenización byte-level BPE multilingüe para siete idiomas con un único vocabulario de 131.072 tokens.
+- Tokenización idéntica al BPE base en cualquier librería que lea `tokenizer.json` (por ejemplo, `transformers.AutoTokenizer`).
+- Consulta de grupos de traducción mediante la librería `grouptok` (`GroupedTokenizer.from_pretrained`, `readable_groups()`).
+- Consulta directa de grupo y posición de cada token a través de `groups.json` (`token_group`, `token_member`).
+- Plantilla de chat incluida en `tokenizer_config.json` y cuatro tokens reservados (ids 0-3) para etiquetas de chat y etiquetas think.
+- No incluye capacidades de generación, razonamiento, visión, tool calling ni agentes: es exclusivamente un tokenizador.
 
 ## Casos de uso
 
-- Diseño de vocabularios multilingües compartidos: los grupos permiten inicializar o atar embeddings de tokens que son traducción unos de otros, lo que sirve para estudiar transferencia cross-lingual en modelos pequeños entrenados desde cero con este vocabulario.
-- Ablaciones controladas de tokenización: al compartir `tokenizer.json` con el baseline, cualquier diferencia medida en un experimento se puede atribuir a los grupos y no a la segmentación, algo poco habitual en este tipo de estudios.
-- Construcción de léxicos bilingües inductivos: recorriendo `groups.json` se obtienen pares de subwords inglés–suajili, inglés–afrikáans o inglés–chino que pueden usarse como semilla de diccionarios o para evaluar alineadores.
-- Evaluación comparativa de alineadores: como awesome-align y XLM-R base se aplican a subconjuntos de idiomas distintos, los grupos permiten medir de forma indirecta qué alineador produce correspondencias más coherentes por lengua.
-- Preprocesado de pipelines de NLP para África oriental: un único tokenizador cubre suajili e inglés con 131.072 tokens, lo que simplifica el despliegue en sistemas de clasificación, búsqueda o etiquetado para esos mercados.
-- Investigación sobre fertilidad y cobertura léxica: al disponer de un vocabulario multilingüe balanceado por pares de frases, se puede analizar cuántos tokens consume cada lengua y detectar infrarrepresentación del suajili o del afrikáans frente al alemán o el francés.
-- Reproducibilidad de experimentos multilingües: los archivos son JSON versionados en el Hub, de modo que un pipeline de investigación puede fijar la revisión exacta del tokenizador y de los grupos sin depender de servicios externos.
+- Investigación en alineación léxica entre idiomas: usar `groups.json` para analizar qué subwords se corresponden entre inglés y cada idioma de destino, y comparar la calidad de la alineación entre familias lingüísticas (germánicas, románicas, bantú, sino-tibetana).
+- Diseño de modelos multilingües con vocabulario compartido: emplear los grupos para inicializar embeddings de forma que tokens que se traducen entre sí partan de una representación común o compartan parámetros.
+- Análisis de interpretabilidad: proyectar activaciones o embeddings de un modelo sobre los grupos de traducción para estudiar si las representaciones internas se alinean entre idiomas.
+- Tokenización multilingüe en pipelines de traducción automática: sustituir el tokenizador de un sistema en/entre los siete idiomas manteniendo el comportamiento BPE y añadiendo metadatos de grupo para análisis posteriores.
+- Estudio de cobertura y fragmentación de subwords en lenguas de bajos recursos (suajili, afrikáans) frente a lenguas con más datos (alemán, francés), usando los grupos para medir cuántos tokens tienen correspondencia en inglés.
+- Experimentos de destilación o compresión de vocabulario: identificar grupos con miembros redundantes entre idiomas y evaluar estrategias de poda o fusión de tokens guiadas por traducción.
+- Evaluación de alineadores: comparar los enlaces producidos por awesome-align (de, fr, es, zh) y XLM-R base (sw, af) sobre los mismos pares, usando la estructura de grupos como señal de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de fertilidad (tokens por palabra), tasa de compresión, cobertura de vocabulario por idioma ni evaluaciones de calidad de los grupos; tampoco se comparan los grupos generados con los de otros tokenizadores multilingües.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 0 GB. Es un tokenizador y se ejecuta en CPU; no requiere GPU ni aceleradores.
-- GPU recomendadas: no aplica. Cualquier GPU es irrelevante para su funcionamiento.
-- Cabe en cualquier equipo: el coste es de CPU y memoria RAM, no de acelerador. La huella en disco corresponde a ficheros JSON; no se ha publicado el tamaño exacto de los archivos.
-- Memoria: un vocabulario de 131.072 tokens en JSON se maneja sin problema en cualquier entorno de desarrollo convencional; no se han publicado cifras oficiales de consumo.
-- Opciones de despliegue: `transformers.AutoTokenizer`, la librería `tokenizers`, `grouptok` (`pip install grouptok`) para leer los grupos y `huggingface_hub` para descargar los archivos. No aplica vLLM, TGI, llama.cpp ni Ollama, ya que no hay pesos de modelo que servir.
-- Latencia y throughput: no disponible. No se han publicado mediciones, y el rendimiento dependerá de la implementación (Rust de `tokenizers` frente a alternativas en Python) y del texto de entrada.
+- VRAM para inferencia: no aplica; un tokenizador no requiere GPU. El archivo `tokenizer.json` de 131.072 tokens ocupa del orden de unos pocos megabytes en disco y en memoria.
+- GPU recomendadas: ninguna; la tokenización se ejecuta en CPU con latencias de microsegundos por frase.
+- Cabe en cualquier equipo, incluidos portátiles y entornos sin GPU.
+- Opciones de despliegue: cualquier librería compatible con `tokenizer.json` (Hugging Face `tokenizers`, `transformers`, `vLLM`, `TGI`, `llama.cpp` si el formato es compatible) y la librería `grouptok` para consultar los grupos.
+- Latencia y throughput: no disponibles de forma explícita; al ser un BPE byte-level estándar, el rendimiento es comparable al de cualquier tokenizador BPE de vocabulario similar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Vocabulario | Grupos de traduccion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| grouptok-en-sw-af-de-fr-es-zh-128k | Tokenizador byte-level BPE + grupos | 131.072 | Si, maximo 14 miembros por grupo | Apache 2.0 | Hugging Face |
-| bpe-en-sw-af-de-fr-es-zh-128k | Tokenizador byte-level BPE (baseline) | 131.072 | No | Apache 2.0 | Hugging Face |
-| grouptok-en-sw-af-de-fr-es-zh-200k | Tokenizador byte-level BPE + grupos | 200.000 | Si | Apache 2.0 | Hugging Face |
+| Tokenizador | Vocabulario | Idiomas | Agrupación por traducción | Licencia |
+|---|---|---|---|---|
+| grouptok-en-sw-af-de-fr-es-zh-128k | 131.072 | en, sw, af, de, fr, es, zh | Sí (grupos de hasta 14 miembros) | Apache 2.0 |
+| BPE base de referencia (mismo vocabulario) | 131.072 | en, sw, af, de, fr, es, zh | No | No disponible |
+| XLM-R base (tokenizador) | 250.000 | 100 idiomas | No | MIT |
+| mT5 (tokenizador SentencePiece) | 250.000 | 101 idiomas | No | Apache 2.0 |
 
-Frente al baseline, la diferencia es exclusivamente la existencia de `groups.json`; la segmentación es idéntica token a token. Frente a la variante de 200.000 tokens, cambia el tamaño del vocabulario y, por tanto, la fertilidad y la longitud de las secuencias resultantes. No se dispone de información en la búsqueda realizada sobre otros tokenizadores multilingües comparables con grupos de traducción, ni de métricas que permitan ordenarlos por calidad.
+La comparativa se limita a tokenizadores multilingües de propósito general; no se dispone de datos de rendimiento comparativo porque el autor no publica benchmarks. La diferencia principal frente a XLM-R y mT5 es el tamaño de vocabulario (la mitad) y la existencia de grupos de traducción, ausentes en los otros.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no puede usarse para razonamiento, código, matemáticas ni tareas agénticas.
-- Los grupos heredan los errores de los alineadores, y como los alineadores difieren por idioma (awesome-align para de/fr/es/zh, XLM-R base para sw/af), la calidad de los grupos también difiere entre lenguas.
-- Los grupos enlazan subwords individuales uno a uno: las expresiones multipalabra y sus traducciones en una sola palabra nunca se agrupan, lo que deja fuera una parte relevante del léxico real.
-- El corpus de entrenamiento es principalmente parlamentario, periodístico, de la ONU y minado de la web, con posibles sesgos de dominio y de registro; el equilibrio entre lenguas se hace por número de pares de frases y no por cantidad de texto, lo que puede infrarrepresentar lenguas con frases más largas o con más texto por par.
-- No declara tokens de pad, bos ni eos: si se usa para entrenar un modelo, hay que definirlos explícitamente y comprobar que no colisionan con los ids reservados 0-3.
-- No se han publicado métricas de calidad de los grupos, de fertilidad ni de cobertura, por lo que su idoneidad para una tarea concreta debe validarse empíricamente.
-- El tokenizador solo cubre siete idiomas; cualquier lengua fuera de ese conjunto quedará fragmentada en bytes sin estructura de grupos útil.
-- La licencia Apache 2.0 permite uso comercial y modificación con atribución y aviso de cambios; conviene revisar los términos de los corpus de origen (Europarl, UN Parallel Corpus, News Commentary) si se redistribuyen datos derivados.
-- Al ser un artefacto sin descargas ni uso documentado, no hay evidencia de comunidad ni de mantenimiento a largo plazo.
+- Los grupos heredan los errores de los alineadores, y como los alineadores difieren por idioma (awesome-align para de, fr, es, zh; XLM-R base para sw, af), la calidad de los grupos varía entre idiomas.
+- Los grupos enlazan subwords individuales uno a uno: las expresiones multipalabra y sus traducciones de una sola palabra nunca se agrupan.
+- El texto de entrenamiento es mayoritariamente parlamentario, de noticias, de la ONU y minado de la web; los idiomas están equilibrados por número de pares de frases, no por cantidad de texto, lo que puede sesgar la cobertura hacia dominios concretos.
+- No se declaran tokens pad, bos ni eos; si el modelo que usa el tokenizador los necesita, deben configurarse manualmente.
+- El sufijo `128k` del nombre alude al tamaño del vocabulario, no a una ventana de contexto; no debe interpretarse como tal.
+- Al ser un tokenizador y no un modelo de lenguaje, no genera texto ni tiene sesgos de generación propios; los sesgos relevantes son los de los corpus de entrenamiento y los alineadores.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las licencias de los corpus de origen (WMT, Europarl, UN Parallel Corpus, NLLB) si redistribuye datos derivados.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/henryhale/grouptok-en-sw-af-de-fr-es-zh-128k)
-- [Baseline bpe-en-sw-af-de-fr-es-zh-128k](https://huggingface.co/henryhale/bpe-en-sw-af-de-fr-es-zh-128k)
-- [Variante grouptok-en-sw-af-de-fr-es-zh-200k](https://huggingface.co/henryhale/grouptok-en-sw-af-de-fr-es-zh-200k)
-- [Repositorio grouptok en GitHub](https://github.com/henryhale/grouptok)
-- [Perfil de henryhale en GitHub](https://github.com/henryhale)
-- [Sitio web de Henry Hale](https://www.henryhale.com/)
-- [Alineador awesome-align-with-co](https://huggingface.co/aneuraz/awesome-align-with-co)
-- [Alineador XLM-R base](https://huggingface.co/FacebookAI/xlm-roberta-base)
-- [Dataset Europarl (WMT14)](https://huggingface.co/datasets/wmt/wmt14)
-- [Dataset News Commentary](https://huggingface.co/datasets/Helsinki-NLP/news_commentary)
-- [Dataset Europarl (Helsinki-NLP)](https://huggingface.co/datasets/Helsinki-NLP/europarl)
-- [Dataset News Commentary WMT19](https://huggingface.co/datasets/wmt/wmt19)
-- [Dataset UN Parallel Corpus](https://huggingface.co/datasets/Helsinki-NLP/un_pc)
-- [Pares ingles–suajili minados por NLLB](https://huggingface.co/datasets/michsethowusu/english-swahili_sentence-pairs)
-- [Pares afrikaans–ingles minados por NLLB](https://huggingface.co/datasets/michsethowusu/afrikaans-english_sentence-pairs)
+- Hugging Face: https://huggingface.co/henryhale/grouptok-en-sw-af-de-fr-es-zh-128k
+- Repositorio grouptok: https://github.com/henryhale/grouptok
+- Alineador awesome-align: https://huggingface.co/aneuraz/awesome-align-with-co
+- Alineador XLM-R base: https://huggingface.co/FacebookAI/xlm-roberta-base
+- Dataset Europarl (WMT14): https://huggingface.co/datasets/wmt/wmt14
+- Dataset News Commentary: https://huggingface.co/datasets/Helsinki-NLP/news_commentary
+- Dataset Europarl (Helsinki-NLP): https://huggingface.co/datasets/Helsinki-NLP/europarl
+- Dataset News Commentary (WMT19): https://huggingface.co/datasets/wmt/wmt19
+- Dataset UN Parallel Corpus: https://huggingface.co/datasets/Helsinki-NLP/un_pc
+- Pares inglés–suajili (NLLB): https://huggingface.co/datasets/michsethowusu/english-swahili_sentence-pairs
+- Pares inglés–afrikáans (NLLB): https://huggingface.co/datasets/michsethowusu/afrikaans-english_sentence-pairs

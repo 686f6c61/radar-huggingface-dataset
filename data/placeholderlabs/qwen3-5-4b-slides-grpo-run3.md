@@ -2,53 +2,49 @@
 
 ## Resumen
 
-placeholderlabs/qwen3.5-4b-slides-grpo-run3 es un ajuste fino (fine-tune) del modelo placeholderlabs/qwen3.5-4b-slides-v2, entrenado con la libreria TRL mediante GRPO (Group Relative Policy Optimization), el metodo de aprendizaje por refuerzo presentado en DeepSeekMath (arXiv:2402.03300). La model card es minima: se limita a indicar el modelo base, el framework de entrenamiento y las versiones de las librerias, sin detallar el dataset, la composicion de los datos ni los hiperparametros del entrenamiento.
+`placeholderlabs/qwen3.5-4b-slides-grpo-run3` es un adaptador de ajuste fino (fine-tune) derivado de `sunnysetia/qwen3.5-4b-slides-v2`, entrenado mediante GRPO (Group Relative Policy Optimization) con la librería TRL. El modelo pertenece a la familia Qwen3.5, con aproximadamente 4.000 millones de parámetros nominales según la nomenclatura del identificador, y está orientado a la generación de presentaciones (slides), a juzgar por el sufijo `slides` en el nombre base y del adaptador.
 
-Por la nomenclatura del repositorio, el modelo parece pertenecer a la familia Qwen 3.5 con aproximadamente 4000 millones de parametros y estar orientado a la generacion de contenido para diapositivas ("slides"), aunque ninguno de estos extremos se confirma en la informacion disponible. El sufijo "grpo-run3" sugiere que forma parte de una serie de ejecuciones experimentales de RL, probablemente comparativas entre distintas configuraciones de entrenamiento.
+El autor, `placeholderlabs`, publica este checkpoint como el adaptador GRPO final de una serie de experimentos de aprendizaje por refuerzo; los checkpoints intermedios y los registros de entrenamiento están disponibles en la rama `training-artifacts` del repositorio. El repositorio ocupa 0,4 GB y se distribuye en formato safetensors compatible con `transformers`, lo que sugiere que se trata de pesos de adaptador (por ejemplo, LoRA) y no del modelo completo.
 
-En el momento de la consulta el repositorio acumula 0 descargas y 0 likes, con un tamano de 0,4 GB, inferior al esperado para un modelo denso de 4B en precision bf16 (en torno a 8 GB). La licencia figura como "license" en el frontmatter, un valor de plantilla sin contenido juridico, por lo que no puede considerarse una licencia valida para uso comercial.
+La relevancia de esta ficha es limitada: el modelo no tiene descargas ni likes, no declara licencia ni idiomas, y la model card no incluye especificaciones técnicas detalladas. Se documenta lo disponible de forma explícita y se marcan como "no disponible" todos los datos ausentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no la especifica; el nombre sugiere familia Qwen, sin confirmar) |
-| Parametros totales | no disponible (el nombre sugiere ~4B; no confirmado en la model card) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se declara safetensors; no se listan variantes GGUF, AWQ ni GPTQ) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (el frontmatter indica `licence: license`, valor de plantilla sin contenido juridico) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (familia Qwen3.5; detalles concretos no disponibles) |
+| Parametros totales | Aproximadamente 4.000 millones (inferido del identificador `4b`; cifra exacta no disponible) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (librería `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo mas alla de que es un fine-tune del checkpoint placeholderlabs/qwen3.5-4b-slides-v2. El nombre implica herencia de la arquitectura del modelo base, pero la model card no especifica si se trata de un transformer decoder-only, un modelo MoE, hibrido o SSM. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo una fase previa de SFT, DPO o RLHF.
+El modelo es un fine-tune de `sunnysetia/qwen3.5-4b-slides-v2` realizado con TRL 1.14.1 sobre Transformers 5.19.0, PyTorch 2.13.0, Datasets 5.1.0 y Tokenizers 0.23.3. El método de entrenamiento es GRPO, introducido en DeepSeekMath (arXiv:2402.03300), una variante de optimización de política que estima la línea base mediante recompensas relativas dentro de un grupo de muestras, evitando la necesidad de un modelo crítico separado. La model card no especifica el conjunto de datos de entrenamiento, el número de pasos, la función de recompensa ni la composición del dataset.
 
-El unico dato tecnico sustantivo es el metodo de optimizacion: GRPO, segun la implementacion de TRL 1.14.1, sobre Transformers 5.19.0, PyTorch 2.13.0, Datasets 5.1.0 y Tokenizers 0.23.3. GRPO es una variante de aprendizaje por refuerzo sin modelo critico (critic-free) que estima la ventaja relativa de cada respuesta dentro de un grupo de muestras generadas para el mismo prompt. El entrenamiento queda registrado en un run publico de Weights & Biases. No se documenta ninguna innovacion arquitectonica adicional (atencion lineal, decodificacion especulativa ni similares).
+El repositorio ocupa 0,4 GB, un tamaño coherente con pesos de adaptador (tipo LoRA) más que con un modelo de 4.000 millones de parámetros en precisión completa. La model card se refiere explícitamente a "the final GRPO adapter", lo que confirma que se trata de un adaptador y que debe combinarse con el modelo base para su uso. No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) ni detalles sobre el proceso de alineamiento más allá del propio GRPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: el ejemplo de la model card utiliza `pipeline("text-generation")` con un prompt conversacional.
-- Formato conversacional: el ejemplo de inicio rapido pasa una lista de mensajes con rol (`{"role": "user", "content": ...}`), lo que indica compatibilidad con plantillas de chat.
-- Generacion orientada a diapositivas: inferido del nombre del modelo ("slides"), no confirmado en la model card.
-- Razonamiento optimizado por RL: el uso de GRPO apunta a un ajuste por refuerzo sobre criterios de recompensa, aunque no se especifica cual es la funcion de recompensa ni la tarea objetivo.
-- Tool calling / function calling: no disponible.
+- Generación de texto en formato conversacional (la model card muestra un ejemplo con `pipeline("text-generation")` y una lista de mensajes con rol `user`).
+- Orientación a la generación de presentaciones (slides), inferida del nombre del modelo base y del adaptador; no se detalla el formato de salida esperado.
+- Ajuste mediante refuerzo con GRPO, lo que sugiere capacidad de seguir instrucciones y optimizar recompensas definidas durante el entrenamiento.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Vision, audio, modo "thinking": no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo de razonamiento, visión, audio): no disponible.
 
 ## Casos de uso
 
-Nota: los casos siguientes se derivan del nombre del modelo ("slides") y de las capacidades genericas de un modelo de ~4B ajustado por RL. No estan confirmados por la model card y deberian validarse antes de cualquier uso en produccion.
-
-- Generacion de contenido para diapositivas: a partir de un tema o un documento fuente, producir el texto de cada diapositiva (titulo y viñetas). El nombre del modelo apunta directamente a este escenario.
-- Creacion de esquemas de presentaciones: generar la estructura completa de una presentacion (secciones, orden de diapositivas y transiciones) a partir de un brief.
-- Sintesis de documentos largos en viñetas: condensar informes o articulos en puntos concisos aptos para una presentacion, aprovechando la capacidad de generacion de texto.
-- Asistente conversacional de proposito general: el ejemplo de la model card es una pregunta abierta, por lo que el modelo puede emplearse como chatbot basico de un solo turno o multi-turno.
-- Prototipado e investigacion en RL: dado el sufijo "run3", el modelo es util como artefacto de comparacion entre distintas configuraciones de GRPO en un pipeline experimental.
-- Punto de partida para fine-tuning adicional: al ser un checkpoint pequeno (~0,4 GB), puede servir de base o adaptador para nuevos ajustes sobre tareas de generacion de contenido, siempre que se resuelvan las dudas sobre el formato de pesos (vease Limitaciones).
-- Generacion de texto auxiliar en herramientas de productividad: redaccion de titulares, resumenes y notas breves integradas en un editor de presentaciones.
+- Generación automática de presentaciones: el modelo está ajustado específicamente sobre un modelo base orientado a slides (`qwen3.5-4b-slides-v2`) y refinado con GRPO, por lo que su uso principal sería producir borradores de diapositivas a partir de un tema o un esquema; no obstante, el formato exacto de salida no está documentado.
+- Asistente conversacional de propósito general: al ser un fine-tune de un modelo de 4.000 millones de parámetros con plantilla de chat, puede emplearse para diálogo multi-turno en entornos con recursos limitados, siempre que se combine con el modelo base.
+- Experimentación en aprendizaje por refuerzo: el repositorio incluye la rama `training-artifacts` con checkpoints intermedios y registros, lo que lo convierte en material útil para investigadores que quieran reproducir o estudiar un pipeline GRPO con TRL.
+- Evaluación de adaptadores LoRA: al ser un adaptador de 0,4 GB, permite probar técnicas de fusión, cuantización y despliegue sobre el modelo base sin necesidad de almacenar pesos completos.
+- Prototipado de pipelines de generación de contenido estructurado: su orientación a slides lo hace candidato para experimentos de generación de contenido estructurado (títulos, viñetas, secciones), aunque sin garantías de calidad sin evaluación previa.
+- Investigación sobre recompensas en RLHF/GRPO: el modelo sirve como caso de estudio de cómo GRPO modifica el comportamiento de un modelo base ajustado previamente a una tarea concreta.
 
 ## Benchmarks y rendimiento
 
@@ -56,47 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Estimaciones basadas en un tamano nominal de ~4B parametros (no confirmado por la model card); deben tomarse como orientativas.
-
-- VRAM para inferencia en bf16/fp16: en torno a 8 GB solo para pesos, mas la cache KV; se recomienda reservar 10-12 GB.
-- VRAM en cuantizacion de 8 bits: aproximadamente 4-5 GB.
-- VRAM en cuantizacion de 4 bits: aproximadamente 2,5-3 GB.
-- GPU consumer: un modelo de ~4B en 4 bits cabe en tarjetas con 6-8 GB (RTX 3060 6 GB, RTX 4060 8 GB); en bf16 encaja con holgura en una RTX 3060 12 GB, RTX 4070 o RTX 4090.
-- GPU de datacenter: A100, H100 o L40S para despliegue con concurrencia alta.
-- Opciones de despliegue: transformers (confirmado por la libreria declarada); vLLM, TGI, llama.cpp u Ollama requeririan conversion a los formatos soportados, no disponibles en el repositorio.
-- Latencia y throughput: no disponible.
-- Caveat de tamano: el repositorio ocupa 0,4 GB, muy por debajo de los ~8 GB esperados para un modelo denso de 4B en bf16. Esto sugiere que el repositorio contiene solo adaptadores LoRA, pesos parciales o una subida incompleta, y que podria requerir el modelo base completo para cargarse.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa para un modelo de ~4.000 millones de parámetros en el modelo base combinado: aproximadamente 8-9 GB en FP16/BF16, 4-5 GB en cuantización de 4 bits y 2-3 GB en cuantización de 4 bits con menor overhead. Estas cifras son estimaciones genéricas y no proceden de la documentación del modelo.
+- GPU recomendadas: no disponible. Por tamaño, el modelo base combinado cabría en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100.
+- Cabe en GPU consumer: probablemente sí, en GPUs con 8 GB o más de VRAM si se cuantiza; no confirmado por el autor.
+- Opciones de despliegue: `transformers` con `pipeline` (documentado en la model card). vLLM, llama.cpp, Ollama y TGI no están documentados para este adaptador; requerirían fusionar el adaptador con el modelo base y convertirlo a los formatos correspondientes.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de rendimiento del modelo evaluado, por lo que no es posible una comparacion a nivel de tarea. La tabla siguiente recoge modelos de referencia de tamano y categoria similares, con datos publicos de sus fichas, a efectos de contexto.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| placeholderlabs/qwen3.5-4b-slides-grpo-run3 | ~4B (inferido) | No disponible | No disponible | No disponible | Hugging Face (0 descargas) |
+| sunnysetia/qwen3.5-4b-slides-v2 (modelo base) | ~4B (inferido) | No disponible | No disponible | No disponible | Hugging Face |
+| Qwen3.5-4B (modelo original de la familia) | ~4B | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha |
 
-| Modelo | Parametros | Contexto | Licencia | Categoria |
-|---|---|---|---|---|
-| placeholderlabs/qwen3.5-4b-slides-grpo-run3 | no disponible (~4B segun el nombre) | no disponible | no disponible | fine-tune especializado (slides + GRPO) |
-| Qwen2.5-3B-Instruct | ~3,1B | 32K (128K con YaRN) | licencia de investigacion Qwen | instruct generalista |
-| Llama-3.2-3B-Instruct | ~3,2B | 128K | Llama 3.2 Community License | instruct generalista |
-| Phi-3.5-mini-instruct | ~3,8B | 128K | MIT | instruct generalista |
-
-La comparacion directa con estos modelos no es concluyente: son generalistas, mientras que el modelo evaluado parece especializado en la generacion de diapositivas y no publica numeros de evaluacion.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoría. Los modelos comparables de la familia Qwen3.5 no están documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia sin definir: el frontmatter declara `licence: license`, un valor de plantilla. No existe una licencia valida que autorice uso comercial, por lo que el modelo no deberia utilizarse en produccion sin aclaracion del autor.
-- Riesgo de alucinacion: no evaluado; no hay benchmarks ni analisis de fidelidad publicados.
-- Sesgos conocidos: no documentados.
-- Cobertura de idiomas: no disponible; se desconoce si soporta castellano de forma fiable.
-- Contexto maximo: no disponible; limita el diseno de aplicaciones con entradas largas.
-- Trazabilidad del entrenamiento: no se especifica el dataset, la funcion de recompensa de GRPO, el numero de pasos ni los hiperparametros, lo que impide reproducir el ajuste.
-- Artefacto experimental: 0 descargas y 0 likes, creado y actualizado en un intervalo de menos de una hora, con el patron "run3", propio de una ejecucion de investigacion interna.
-- Integridad del repositorio: 0,4 GB frente a los ~8 GB esperados para un modelo de 4B plantea dudas sobre si los pesos completos estan publicados.
-- Ausencia de variantes de cuantizacion: no hay GGUF, AWQ ni GPTQ, lo que dificulta el despliegue en hardware de gama baja.
-- Modelo base no verificado: se desconoce si placeholderlabs/qwen3.5-4b-slides-v2 esta publicado y es accesible.
+- La model card no declara licencia, lo que impide determinar si el uso comercial está permitido; debe consultarse la licencia del modelo base `sunnysetia/qwen3.5-4b-slides-v2` y de la familia Qwen3.5 antes de cualquier uso en producción.
+- El modelo es un adaptador GRPO y no un modelo autónomo: requiere cargar el modelo base para funcionar, y la model card no detalla el procedimiento de fusión.
+- No hay información sobre sesgos, idiomas soportados ni calidad de salida; el riesgo de alucinación es desconocido.
+- El repositorio no tiene descargas ni likes y no se han publicado benchmarks, por lo que no existe evidencia pública de su rendimiento.
+- La orientación a "slides" sugiere un dominio estrecho; el comportamiento fuera de ese dominio no está documentado.
+- Los registros de entrenamiento están en una rama separada (`training-artifacts`) y no se ha verificado su contenido en esta ficha.
+- El tamaño del repositorio (0,4 GB) indica que no contiene los pesos completos del modelo base; no debe asumirse que el checkpoint sea autosuficiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/placeholderlabs/qwen3.5-4b-slides-grpo-run3
-- Modelo base: https://huggingface.co/placeholderlabs/qwen3.5-4b-slides-v2
-- Run de entrenamiento en Weights & Biases: https://wandb.ai/sunnysetia-locus/rl-slides/runs/5tmp8v2z
+- Hugging Face: https://huggingface.co/placeholderlabs/qwen3.5-4b-slides-grpo-run3
+- Modelo base: https://huggingface.co/sunnysetia/qwen3.5-4b-slides-v2
+- Rama de artefactos de entrenamiento: https://huggingface.co/placeholderlabs/qwen3.5-4b-slides-grpo/tree/training-artifacts
 - Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
-- Repositorio de TRL: https://github.com/huggingface/trl
+- Repositorio TRL: https://github.com/huggingface/trl
+- Ejecución de Weights & Biases: https://wandb.ai/sunnysetia-locus/rl-slides/runs/5tmp8v2z

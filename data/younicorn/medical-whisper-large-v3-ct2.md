@@ -2,87 +2,83 @@
 
 ## Resumen
 
-Medical-Whisper-Large-v3-CT2 es una conversión a formato CTranslate2 del modelo Na0s/Medical-Whisper-Large-v3, un fine-tuning de Whisper Large v3 orientado al dominio médico. El modelo lo publica el usuario Younicorn y no introduce entrenamiento nuevo: su aportación es empaquetar los pesos del modelo base en dos variantes de precisión almacenadas (`float16` e `int8_float16`) optimizadas para el motor de inferencia CTranslate2, lo que facilita el despliegue en CPU y GPU con selección del tipo de cómputo en el momento de la carga.
+Medical-Whisper-Large-v3-CT2 es una conversión a CTranslate2 del modelo de reconocimiento automático del habla Na0s/Medical-Whisper-Large-v3, un fine-tuning de Whisper Large v3 orientado al dominio médico. Lo publica el usuario Younicorn y su propósito es ofrecer el modelo en un formato optimizado para inferencia con la librería CTranslate2, que permite ejecutar el modelo en GPU CUDA o en CPU con distintos niveles de cuantización seleccionables en el momento de la carga.
 
-La relevancia práctica está en el rendimiento de despliegue: el repositorio ocupa 4,6 GB y ofrece una variante `float16` de 3.090 MB y otra `int8_float16` de 1.554 MB, aproximadamente la mitad de descarga y de memoria. Esto permite servir reconocimiento de voz médico en infraestructura modesta sin renunciar al modelo base de Whisper Large v3, cuya arquitectura transformer encoder-decoder de aproximadamente 1.550 millones de parámetros es la referencia para transcripción multilingüe de alta calidad.
+El repositorio almacena dos variantes de precisión: `float16/` (3.090 MB) e `int8_float16/` (1.554 MB), de modo que el usuario puede elegir entre mayor fidelidad numérica o menor huella de memoria y descarga. La carpeta `float16/` admite carga como float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 e int16 (este último para CPUs Intel); la carpeta `int8_float16/` ocupa la mitad y carga como tipos int8.
 
-Al ser una conversión de formato, hereda las capacidades y limitaciones del modelo base (transcripción, traducción de voz, detección de idioma y marcas de tiempo), pero no se documentan en la información disponible datos sobre el corpus médico de fine-tuning, los idiomas efectivamente cubiertos ni métricas de error de transcripción en dominio clínico.
+Es relevante para desarrolladores que necesiten transcripción de audio en entornos médicos con requisitos de rendimiento y despliegue controlados, ya que CTranslate2 reduce la latencia y el consumo de memoria frente a una ejecución estándar de Whisper, y la licencia Apache 2.0 facilita el uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Large v3), convertido a CTranslate2 |
-| Parametros totales | no disponible (el modelo base Whisper Large v3 tiene aproximadamente 1.550 millones) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper Large v3 procesa ventanas de audio de 30 segundos) |
-| Tipos de cuantizacion | Almacenados: `float16`, `int8_float16`. Cargables desde `float16/`: float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (int16 para CPU Intel). Desde `int8_float16/`: tipos int8 |
-| Idiomas soportados | no disponible (el modelo base es multilingüe; la cobertura efectiva tras el fine-tuning médico no se documenta) |
-| Licencia | apache-2.0 |
-| Formato de pesos | CTranslate2 (modelos binarios del motor, no safetensors ni GGUF) |
+| Arquitectura | Whisper Large v3 (transformer encoder-decoder para reconocimiento automático del habla), convertido a CTranslate2 |
+| Parámetros totales | no disponible (el modelo base Whisper Large v3 tiene aproximadamente 1.550 millones, dato no confirmado en la información proporcionada) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de audio de 30 segundos propia de Whisper, no confirmado en la información proporcionada) |
+| Tipos de cuantización | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (Intel CPUs) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
 
 ## Arquitectura y entrenamiento
 
-La ficha corresponde a una conversión, no a un entrenamiento. El modelo base Na0s/Medical-Whisper-Large-v3 es un fine-tuning de Whisper Large v3, un transformer encoder-decoder con atención multi-cabeza estándar que procesa espectrogramas Mel de audio en ventanas de 30 segundos y genera tokens de texto de forma autorregresiva, con tokens especiales para detección de idioma, transcripción, traducción y marcas de tiempo. La conversión a CTranslate2 reescribe los pesos y el grafo para inferencia optimizada, con soporte de cuantización en carga y ejecución en CPU y CUDA.
+El modelo es una conversión de formato, no un entrenamiento nuevo. Parte de Na0s/Medical-Whisper-Large-v3, un fine-tuning de Whisper Large v3 sobre datos del dominio médico. Whisper es una arquitectura transformer encoder-decoder diseñada para transcripción y traducción de voz, con una ventana de audio de 30 segundos por segmento. La conversión a CTranslate2 reempaqueta los pesos para aprovechar kernels optimizados de inferencia en CPU y CUDA.
 
-No se dispone de información sobre el corpus médico empleado en el fine-tuning, el número de horas de audio, la composición del dataset ni si se aplicaron técnicas de ajuste adicionales como LoRA o RLHF. Tampoco se documentan innovaciones técnicas propias más allá de las del motor CTranslate2 (cuantización dinámica y estática, ejecución en CPU con instrucciones vectoriales y soporte de GPU CUDA).
+No se dispone de información sobre el número de tokens de audio utilizados en el fine-tuning, la composición del dataset médico, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de la propia conversión a CTranslate2 y la selección de tipo de cómputo en la carga.
 
 ## Capacidades
 
-- Transcripción de voz a texto en dominio médico, heredada del fine-tuning del modelo base.
-- Traducción de voz a texto entre idiomas, capacidad nativa de Whisper Large v3.
-- Detección automática de idioma en el audio de entrada.
-- Generación de marcas de tiempo a nivel de segmento.
-- Procesamiento por ventanas de 30 segundos con posibilidad de encadenar segmentos para audios más largos.
-- Inferencia en CPU y GPU con selección del tipo de cómputo en la carga del modelo.
-- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento extendido; no aplica a un modelo de reconocimiento de voz.
+- Transcripción automática de voz (ASR) en el dominio médico, heredada del modelo base fine-tuneado.
+- Selección de precisión en tiempo de carga: float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 e int16.
+- Ejecución en GPU CUDA y en CPU.
+- Dos carpetas de pesos con distinto tamaño (3.090 MB y 1.554 MB) para equilibrar fidelidad y recursos.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling, agentes, visión, audio distinto de ASR o modo de razonamiento: no disponibles; el modelo es específicamente de transcripción de voz.
 
 ## Casos de uso
 
-- Transcripción de consultas clínicas: el modelo convierte grabaciones de voz de visitas médicas en texto estructurado, aprovechando el fine-tuning en dominio sanitario del modelo base y la ventana de 30 segundos por segmento para audios de duración arbitraria mediante encadenamiento.
-- Dictado de informes médicos: integrado en un flujo de escritorio o servidor, el modelo transcribe dictados de profesionales sanitarios y reduce el tiempo de documentación clínica; la variante `int8_float16` permite ejecución en portátiles sin GPU.
-- Generación de subtítulos para telemedicina: transcripción en tiempo casi real de videoconsultas con marcas de tiempo, desplegando el modelo en CTranslate2 sobre CPU de servidor para evitar costes de GPU.
-- Archivado y búsqueda de audio clínico: transcripción por lotes de grabaciones históricas para indexación y búsqueda textual; el formato CTranslate2 con cuantización int8 reduce el coste por hora de audio procesada.
-- Investigación clínica: transcripción de entrevistas y grupos focales con participantes, con la ventaja de que el modelo base está ajustado a vocabulario médico y la licencia Apache 2.0 permite uso académico y comercial sin restricciones adicionales.
-- Despliegue en entornos con recursos limitados: la variante `int8_float16` (1.554 MB) permite servir el modelo en dispositivos edge o contenedores pequeños, útil para clínicas sin infraestructura GPU.
-- Traducción de audio médico multilingüe: para documentación de pacientes en distintos idiomas, usando la capacidad de traducción de voz nativa de Whisper Large v3, aunque la cobertura idiomática tras el fine-tuning no está documentada.
+- Transcripción de dictados clínicos: el modelo convierte grabaciones de voz de profesionales sanitarios en texto para historiales electrónicos, aprovechando el fine-tuning en dominio médico para vocabulario especializado.
+- Documentación de consultas y rondas hospitalarias: permite generar actas automáticas de conversaciones médico-paciente con menor latencia gracias a la ejecución optimizada en CTranslate2.
+- Despliegue en entornos con recursos limitados: la variante `int8_float16/` de 1.554 MB permite ejecutar transcripción en servidores CPU o GPUs modestas sin renunciar a un modelo Large v3.
+- Integración en pipelines de procesamiento batch: la ejecución en CPU con CTranslate2 facilita procesar grandes volúmenes de grabaciones sin depender de GPU.
+- Sistemas de accesibilidad en aplicaciones sanitarias: transcripción en tiempo casi real de consultas para pacientes con dificultades auditivas, usando la variante float16 en GPU CUDA.
+- Investigación en NLP clínico: generación de corpus transcritos de audio médico para entrenar o evaluar otros modelos, con licencia Apache 2.0 que permite uso académico y comercial.
+- Telemedicina: transcripción de llamadas o videoconsultas para generar resúmenes y registros estructurados, eligiendo la precisión según el hardware disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante `float16/` ocupa 3.090 MB en disco y requiere aproximadamente 3-4 GB de memoria al cargar; la variante `int8_float16/` ocupa 1.554 MB y requiere aproximadamente 1,5-2 GB.
-- GPU recomendadas: cualquier GPU CUDA con al menos 4 GB de VRAM para `float16` (GTX 1650, RTX 3050, T4) y al menos 2 GB para `int8_float16`; para lotes grandes o mayor throughput, A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas modernas con 4 GB o más; la variante int8 cabe incluso en iGPU y en CPU.
-- Opciones de despliegue: CTranslate2 (librería Python `ctranslate2`), servidor de inferencia de CTranslate2, y frameworks que lo integren (por ejemplo, faster-whisper). No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y del tipo de cómputo elegido en la carga.
+- VRAM estimada: aproximadamente 3 GB para la variante `float16/` (3.090 MB de pesos) y aproximadamente 1,5 GB para `int8_float16/` (1.554 MB), más overhead de activaciones y buffers de CTranslate2.
+- GPU recomendadas: cualquier GPU CUDA con al menos 4 GB de VRAM para float16; GPUs como RTX 3060, RTX 4090, A100 o H100 son compatibles, aunque el modelo no requiere hardware de gama alta.
+- Cabe en GPU de consumo: sí, en GPUs consumer con 4 GB o más de VRAM en float16, y en GPUs con 2 GB o más usando int8_float16.
+- Opciones de despliegue: CTranslate2 (librería nativa), así como envoltorios que lo soportan como faster-whisper; no se documentan otras opciones en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Medical-Whisper-Large-v3-CT2 (este) | aprox. 1.550 M (heredados) | ventanas de 30 s de audio | CTranslate2 | Apache 2.0 | Conversión optimizada para CPU/GPU, dos variantes de precisión |
-| Na0s/Medical-Whisper-Large-v3 | aprox. 1.550 M | ventanas de 30 s de audio | safetensors (transformers) | no disponible en la información | Modelo base sin convertir; requiere transformers y más memoria |
-| openai/whisper-large-v3 | aprox. 1.550 M | ventanas de 30 s de audio | safetensors, GGUF (comunidad) | Apache 2.0 | Referencia generalista sin fine-tuning médico |
-| faster-whisper (implementación) | según modelo | ventanas de 30 s de audio | CTranslate2 | MIT (código) | Motor que consume conversiones como esta; no es un modelo |
+| Medical-Whisper-Large-v3-CT2 | no disponible (base Whisper Large v3) | no disponible | Apache 2.0 | CTranslate2 | Hugging Face, 29 descargas |
+| Na0s/Medical-Whisper-Large-v3 | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Whisper Large v3 (OpenAI) | ~1.550 M (no confirmado aquí) | 30 s de audio (no confirmado aquí) | MIT (no confirmado aquí) | safetensors / múltiples | Amplia disponibilidad |
+
+Los datos de los modelos alternativos no están confirmados en la información proporcionada; la comparativa se limita a señalar la relación de dependencia con el modelo base y la diferencia de formato frente al Whisper original.
 
 ## Limitaciones y advertencias
 
-- Es una conversión de formato: no aporta mejoras de precisión respecto al modelo base Na0s/Medical-Whisper-Large-v3; cualquier error de transcripción del base se hereda.
-- No se documenta el corpus médico de fine-tuning ni la cobertura idiomática efectiva; el rendimiento en idiomas distintos del inglés o del español puede degradarse sin que haya métricas públicas.
-- Riesgo de alucinación en audio con ruido, silencios largos o solapamiento de hablantes, comportamiento conocido en la familia Whisper; en contexto clínico esto puede generar texto plausible pero incorrecto.
-- No apto como dispositivo médico ni para diagnóstico autónomo sin revisión humana; la licencia Apache 2.0 permite uso comercial, pero no exime de las obligaciones regulatorias sanitarias (MDR, HIPAA, RGPD) aplicables.
-- La ventana de 30 segundos obliga a segmentar audios largos, lo que puede introducir errores en las fronteras de segmento.
-- El formato CTranslate2 limita el ecosistema de herramientas: no se puede cargar con transformers, vLLM ni llama.cpp, y requiere convertir de nuevo si se necesita otro runtime.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria ni issues reportados.
-- La fecha de creación indicada (2026-12-12) es futura respecto a la información habitual de publicación; conviene verificar la integridad del repositorio antes de usarlo en producción.
+- Es una conversión de formato, no un modelo nuevo: hereda todas las limitaciones del modelo base Na0s/Medical-Whisper-Large-v3, cuyas características de entrenamiento no están documentadas aquí.
+- Riesgo de alucinación en transcripción: Whisper puede generar texto plausible en segmentos de silencio o audio ruidoso; en dominio médico esto es especialmente sensible.
+- Idiomas soportados no disponibles: no se puede confirmar qué idiomas cubre el fine-tuning médico.
+- Sesgos: no se documentan sesgos conocidos, pero al ser un fine-tuning médico podría tener sesgos de dominio y de acento no evaluados.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base Na0s/Medical-Whisper-Large-v3, no indicada en la información disponible.
+- Repositorio con muy poca tracción (29 descargas, 0 likes) y sin benchmarks publicados: no hay evidencia de calidad validada en producción.
+- No es un modelo de propósito general: no soporta generación de texto, código, tool calling ni otras tareas fuera de ASR.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Younicorn/Medical-Whisper-Large-v3-CT2
+- Hugging Face: https://huggingface.co/Younicorn/Medical-Whisper-Large-v3-CT2
 - Modelo base: https://huggingface.co/Na0s/Medical-Whisper-Large-v3
-- Whisper Large v3 original: https://huggingface.co/openai/whisper-large-v3
-- CTranslate2 (repositorio): https://github.com/OpenNMT/CTranslate2
-- faster-whisper (motor compatible): https://github.com/SYSTRAN/faster-whisper

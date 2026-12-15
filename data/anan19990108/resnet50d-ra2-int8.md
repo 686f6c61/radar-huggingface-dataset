@@ -2,117 +2,109 @@
 
 ## Resumen
 
-resnet50d-ra2-int8 es una versión cuantizada a INT8 del modelo de clasificación de imágenes timm/resnet50d.ra2_in1k, publicada por el usuario anan19990108. El modelo original es una ResNet-50-D (variante "deep stem" con stem de tres convoluciones) entrenada con el esquema de aumentación RandAugment2 y preentrenada en ImageNet-1k, que clasifica un recorte RGB de 224x224 píxeles en 1.000 clases. Esta ficha distribuye únicamente los artefactos cuantizados, no el modelo base.
+`anan19990108/resnet50d-ra2-int8` es una versión cuantizada a INT8 del modelo de clasificación de imágenes `timm/resnet50d.ra2_in1k`, publicado por el usuario anan19990108. El modelo original es una ResNet-50 con variante "d" (deep stem) entrenada con el esquema de augmentación RA2 (RandAugment v2) sobre ImageNet-1k, y esta versión ofrece el mismo clasificador de 1.000 clases en tres formatos cuantizados: ONNX, TFLite y QNN context para aceleración en hardware Qualcomm.
 
-El interés de esta publicación es práctico: ofrece tres formatos de despliegue (ONNX, TFLite y contexto QNN para el acelerador HTP de Qualcomm) con pesos y activaciones de 8 bits, pensados para inferencia en CPU y en hardware edge con NPU. El autor documenta una pérdida de precisión inferior a un punto porcentual frente al modelo FP32 en tres particiones de ImageNetV2, y una reducción de latencia p95 de entre el 18% y el 19% frente a una referencia reconstruida con la cuantización W8A8 por defecto de Qualcomm AI Hub.
+La relevancia de esta ficha radica en que el paquete no solo redistribuye pesos INT8, sino que documenta con detalle la pérdida de precisión frente a FP32 en tres splits de ImageNetV2 y compara latencias p95 en el NPU HTP de un SoC QCS8550. Es un ejemplo poco habitual de model card con evaluación reproducible de artefactos desplegables en edge.
 
-La relevancia actual reside en la combinación de un backbone clásico y bien conocido con un pipeline de cuantización reproducible y medido sobre hardware concreto (QCS8550), algo poco habitual en repositorios de este tipo. No obstante, el repositorio tiene cero descargas y cero likes en el momento de la consulta, y su validación se limita a ImageNetV2, sin medición completa sobre el conjunto de validación de ImageNet-1k.
+El modelo está pensado para inferencia de bajo consumo en dispositivos con NPU Qualcomm, aunque los ficheros ONNX y TFLite también funcionan en CPU con ONNX Runtime y LiteRT respectivamente. La licencia es Apache-2.0, heredada del modelo base.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ResNet-50-D (CNN residual, variante deep stem), base timm/resnet50d.ra2_in1k |
-| Parametros totales | no disponible (el modelo base ResNet-50-D ronda los 25,6 M, dato no confirmado en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 224x224 RGB) |
-| Tipos de cuantizacion | INT8 (pesos y activaciones, W8A8); se distribuyen artefactos ONNX, TFLite y contexto QNN |
-| Idiomas soportados | no aplica (clasificación de imágenes; etiquetas en inglés, 1.000 clases ImageNet) |
-| Licencia | Apache-2.0 (con licencia adicional de etiquetas WordNet en THIRD_PARTY_LICENSES.txt) |
-| Formato de pesos | ONNX (.onnx), TFLite (.tflite), contexto QNN (.bin para HTP) |
+| Arquitectura | ResNet-50d (CNN con deep stem), variante RA2 de timm |
+| Parámetros totales | no disponible en la información proporcionada (el repo ocupa 0,1 GB en INT8) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (clasificación de imagen; entrada 224x224 RGB) |
+| Tipos de cuantización | INT8 (pesos y activaciones, W8A8) |
+| Idiomas soportados | no disponible (tarea de visión, sin componente textual) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (24,83 MiB), TFLite (25,11 MiB), QNN context (24,71 MiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es una ResNet-50-D, es decir, una red residual convolucional de 50 capas con un stem "deep" de tres convoluciones en lugar del stem de una sola convolución de la ResNet original. El checkpoint base, timm/resnet50d.ra2_in1k, fue entrenado con el esquema de aumentación RandAugment2 sobre ImageNet-1k. No se dispone en la información proporcionada de detalles sobre el número de tokens, composición del dataset de preentrenamiento ni uso de RLHF/DPO, ya que no aplica a un clasificador de imágenes supervisado.
+El modelo base `timm/resnet50d.ra2_in1k` es una ResNet-50 con stem "deep" (tres convoluciones 3x3 en lugar de la única 7x7 estándar) entrenada sobre ImageNet-1k con el pipeline de augmentación RA2 de timm. La versión publicada aquí cuantiza pesos y activaciones a 8 bits enteros (W8A8) y exporta el grafo a tres formatos: ONNX, TFLite y un contexto QNN para el HTP de Qualcomm.
 
-La innovación técnica de esta publicación no está en la arquitectura, sino en el proceso de cuantización. El autor genera tres artefactos INT8 independientes con pesos y activaciones de 8 bits, y añade la normalización dentro del propio modelo: la entrada son bytes RGB crudos, en formato NCHW para ONNX y nativo, y NHWC con signo para TFLite. Además, el modelo usa E/S de tipo byte en lugar de mantener fronteras en coma flotante, lo que reduce el coste de conversión en el pipeline. El contexto QNN está compilado para el HTP de QCS8550 con QAIRT 2.47.0.260601114230 sobre Linux aarch64.
+La model card indica que el modelo incorpora la normalización dentro del grafo: la entrada es píxel RGB en bruto, con layout NCHW para ONNX y nativo, y NHWC con enteros con signo para TFLite. La calibración se realizó con un conjunto de 400 imágenes, y la cuantización se comparó contra una referencia reconstruida desde el mismo checkpoint con el pipeline por defecto W8A8 de Qualcomm AI Hub (que mantiene I/O en float, mientras que esta versión usa I/O en bytes). No se detalla el número de tokens ni el proceso de entrenamiento del modelo original más allá de la referencia a timm.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases de ImageNet a partir de un recorte RGB de 224x224 píxeles.
-- Devuelve los cinco identificadores de clase, etiquetas y probabilidades cuantizadas de clase.
-- Normalización integrada: acepta píxeles RGB crudos sin preprocesado externo de normalización.
-- Inferencia en CPU mediante ONNX Runtime (con soporte de QNN Execution Provider en Linux) y LiteRT (con delegado QNN en Linux).
-- Inferencia nativa en el acelerador HTP de Qualcomm (QCS8550) mediante qnn-net-run y librerías de runtime QNN.
-- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto, código, matemáticas, visión general ni audio: es un clasificador discriminativo puro.
-- Capacidades multilingües: no aplica; las etiquetas de salida son las 1.000 clases de ImageNet en inglés.
+- Clasificación de imágenes en 1.000 clases de ImageNet-1k a partir de un recorte RGB de 224x224 píxeles.
+- Inferencia en tres backends: ONNX Runtime (CPU y QNN EP en Linux), LiteRT/TFLite (CPU y QNN delegate en Linux) y QNN nativo sobre HTP.
+- Normalización integrada en el grafo, lo que simplifica el pipeline de preprocesado (entrada en bytes RGB).
+- Salida con Top-5 de IDs de clase, etiquetas y probabilidades cuantizadas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de visión puro.
+- Compatibilidad verificada con QCS8550 HTP, Linux aarch64 y QAIRT 2.47.0.260601114230.
 
 ## Casos de uso
 
-- Clasificación de imágenes en el edge con NPU: el contexto QNN compilado para el HTP de QCS8550 permite ejecutar la inferencia en el acelerador neuronal de dispositivos con ese SoC, con una latencia p95 de 2,685 ms por imagen (medida end-to-end incluyendo decodificación JPEG, recorte, empaquetado, inferencia y Top-5). Es adecuado para aplicaciones de cámara o visión embebida con requisitos de latencia estrictos.
-- Etiquetado automático de datasets: al clasificar recortes de 224x224 en 1.000 clases con una pérdida inferior a un punto porcentual frente a FP32, puede usarse para preetiquetar grandes volúmenes de imágenes y reducir el trabajo de anotación manual, con revisión humana posterior.
-- Filtrado y moderación de contenido visual: la clasificación en clases ImageNet permite descartar o marcar categorías concretas (por ejemplo, contenido no deseado) en pipelines de subida de imágenes, con la ventaja de que el modelo INT8 cabe en CPU y no requiere GPU.
-- Preprocesado en pipelines de visión por computador: como extractor de etiquetas barato y rápido en la primera etapa de un sistema mayor, por ejemplo para enrutar imágenes hacia modelos más pesados según su clase predicha.
-- Despliegue en dispositivos con recursos limitados: los formatos TFLite y ONNX con E/S de bytes permiten integrar el modelo en aplicaciones móviles o de borde sin dependencias de coma flotante en la frontera del grafo, reduciendo el consumo de memoria y el coste de conversión.
-- Benchmarking de cuantización en hardware Qualcomm: el repositorio incluye scripts de evaluación y resultados detallados (evaluation/results.json), por lo que sirve como referencia reproducible para comparar pipelines de cuantización W8A8 en HTP frente a una línea base reconstruida con los valores por defecto de Qualcomm AI Hub.
-- Búsqueda visual y organización de fototecas: la salida Top-5 con probabilidades cuantizadas permite agrupar imágenes por clase dominante en aplicaciones de gestión de archivos o catálogos, ejecutándose en CPU sin acelerador dedicado.
+- Clasificación de imágenes en dispositivos edge con NPU Qualcomm: el paquete QNN context está pensado para ejecutarse sobre el HTP de un QCS8550 con Linux aarch64, reduciendo la latencia p95 a 2,685 ms en el benchmark del autor.
+- Sistemas de visión en tiempo real en cámaras IP o drones: con 224x224 de entrada y latencias p95 por debajo de 2 ms en NPU, el modelo puede procesar decenas de fotogramas por segundo en un SoC de bajo consumo.
+- Etiquetado automático de catálogos de producto: las 1.000 clases de ImageNet cubren categorías genéricas de objetos, animales y escenas, útiles para triaje previo antes de un modelo más específico.
+- Filtrado y moderación de contenido en pipelines de subida de imágenes: el clasificador puede descartar o marcar categorías sensibles antes de pasar a un modelo mayor.
+- Prototipado en móvil con TFLite: el fichero de 25,11 MiB se integra en LiteRT para Android o Linux embebido con el delegate QNN, sin necesidad de servidor.
+- Benchmarking de cuantización en pipelines de MLOps: al publicar precisión FP32 vs INT8 en tres splits de ImageNetV2 y latencias por runtime, sirve como referencia reproducible para comparar técnicas de cuantización en hardware Qualcomm.
+- Clasificación por lotes en CPU con ONNX Runtime: el fichero ONNX de 24,83 MiB funciona en CPU sin NPU, adecuado para entornos sin acelerador dedicado.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de precisión sobre tres particiones de ImageNetV2, comparando FP32 con los tres caminos INT8 (ONNX, TFLite y nativo), todos ejecutados de forma independiente en Linux HTP y con el mismo recorte bilineal de 224 píxeles.
+Precisión en ImageNetV2 (recorte bilinear de 224 píxeles, mismo preprocesado para FP32 y las tres rutas INT8):
 
-| Particion ImageNetV2 | Imagenes | FP32 Top-1 / Top-5 | ONNX Top-1 / Top-5 | TFLite Top-1 / Top-5 | Nativo Top-1 / Top-5 |
+| Split | Imágenes | FP32 Top-1 / Top-5 | ONNX | TFLite | Nativo |
 |---|---:|---|---|---|---|
 | mf | 10.000 | 68,73% / 88,09% | 68,72% / 87,63% | 68,72% / 87,63% | 68,72% / 87,63% |
 | disjoint | 3.902 | 76,76% / 94,23% | 76,65% / 94,13% | 76,65% / 94,13% | 76,65% / 94,13% |
 | topimages-confirm | 3.869 | 84,52% / 97,39% | 84,29% / 97,29% | 84,29% / 97,29% | 84,29% / 97,29% |
 
-La pérdida relativa es inferior a un punto porcentual en todos los casos. El autor advierte que el preprocesado difiere de los benchmarks del publicador y del paper, que se desconoce el solapamiento con el preentrenamiento y que no se midió el conjunto completo de validación de ImageNet-1k.
+La pérdida relativa de cada ruta INT8 respecto a FP32 está dentro de 1 punto porcentual. La model card advierte de que el preprocesado difiere de los benchmarks del paper y del publicador, y que el solapamiento con el pretraining es desconocido. No se midió la validación completa de ImageNet-1k.
 
-En latencia, medida sobre QCS8550 HTP con Linux aarch64 y QAIRT 2.47.0.260601114230 (diez calentamientos, 500 imágenes por ejecución, orden ABBABAAB, mediana de cuatro valores p95 por brazo):
+Latencia p95 en QCS8550 HTP (Linux aarch64, QAIRT 2.47.0.260601114230), extremo a extremo incluyendo decodificación JPEG en memoria, recorte, empaquetado, inferencia y Top-5 (excluye I/O de fichero, carga y creación de contexto; 10 warmups y 500 imágenes por ejecución, orden ABBABAAB, mediana de cuatro p95 por brazo):
 
-| Runtime | Referencia por defecto p95 (ms) | Este modelo p95 (ms) | Reduccion |
+| Runtime | Referencia p95 (ms) | Este modelo p95 (ms) | Reducción |
 |---|---:|---:|---:|
 | onnx | 1,836 | 1,483 | 19,3% |
 | tflite | 1,546 | 1,262 | 18,4% |
 | nativo | 3,308 | 2,685 | 18,8% |
 
-La referencia se reconstruye desde el mismo checkpoint con la cuantización W8A8 por defecto de Qualcomm AI Hub y el conjunto de calibración de 400 imágenes existente; no es un modelo publicado por Qualcomm. La comparación mide artefactos desplegables con presupuestos de optimización local distintos, no algoritmos de cuantización aislados.
+La referencia es una reconstrucción desde el mismo checkpoint con W8A8 por defecto de Qualcomm AI Hub y el mismo conjunto de calibración de 400 imágenes; no es un modelo publicado por Qualcomm. La comparación mide artefactos desplegables con distintos presupuestos de optimización local, no algoritmos de cuantización aislados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso principal, ya que el modelo está pensado para CPU y NPU; el tamaño del repositorio es de 0,1 GB, por lo que el peso de los artefactos es muy reducido.
-- GPU recomendadas: no se documenta uso de GPU; el pipeline de referencia es CPU (ONNX Runtime, LiteRT) y NPU (HTP de QCS8550).
-- ¿Cabe en GPU de consumo? No se proporcionan datos de despliegue en GPU de consumo; el modelo está orientado a CPU y a hardware edge con Qualcomm.
-- Opciones de despliegue: ONNX Runtime (CPU y QNN Execution Provider en Linux), LiteRT (CPU y delegado QNN en Linux), y ejecución nativa con qnn-net-run sobre Linux aarch64 con QAIRT 2.47.0.260601114230. Los ejemplos requieren Python 3.12 en un host Linux.
-- Latencia y throughput: p95 de 1,483 ms (ONNX), 1,262 ms (TFLite) y 2,685 ms (nativo) sobre QCS8550 HTP, incluyendo decodificación JPEG en memoria, recorte, empaquetado, inferencia y Top-5, excluyendo E/S de fichero, carga y creación de contexto.
-- Para la ejecución nativa, RUNTIME_DIR debe contener qnn-net-run, lib/libQnnHtp.so y las librerías de runtime y DSP del target correspondientes, que se suministran por separado.
+- VRAM/RAM estimada para inferencia: unos 25 MiB de pesos por formato (ONNX 24,83 MiB, TFLite 25,11 MiB, QNN 24,71 MiB), más el buffer de activaciones de una imagen 224x224; cabe holgadamente en cualquier dispositivo.
+- GPU/NPU recomendadas: NPU HTP de Qualcomm QCS8550 (verificado con QAIRT 2.47.0.260601114230); en CPU funciona con ONNX Runtime y LiteRT sin acelerador.
+- Cabe en cualquier GPU consumer y en CPU de escritorio o embebida; no requiere GPU dedicada.
+- Opciones de despliegue: ONNX Runtime (CPU y QNN EP), LiteRT/TFLite (CPU y QNN delegate), QNN nativo (`qnn-net-run` con `libQnnHtp.so` y librerías DSP del target).
+- Latencia y throughput: p95 de 1,483 ms (ONNX), 1,262 ms (TFLite) y 2,685 ms (nativo) en QCS8550 HTP, incluyendo decodificación JPEG y Top-5; el throughput no se reporta explícitamente, pero a esas latencias equivale a varios cientos de imágenes por segundo en el NPU.
+- Entorno de referencia: Python 3.12 en host Linux para los ejemplos; el paquete nativo requiere Linux aarch64 en el target.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Precisión | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto/entrada | Precisión | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| resnet50d-ra2-int8 (este) | no disponible (base ResNet-50-D) | 224x224 RGB | Top-1 68,72% en ImageNetV2 mf (INT8) | Apache-2.0 | Hugging Face, 0 descargas |
-| timm/resnet50d.ra2_in1k (base) | no disponible | 224x224 RGB | Top-1 68,73% en ImageNetV2 mf (FP32) | Apache-2.0 | Hugging Face (timm) |
-| Referencia Qualcomm AI Hub W8A8 | no disponible | 224x224 RGB | comprobada en 500 imágenes de diagnóstico, sin cifra publicada en la información disponible | no disponible | reconstruida por el autor, no publicada por Qualcomm |
+| `anan19990108/resnet50d-ra2-int8` | ResNet-50d (INT8, repo 0,1 GB) | Imagen 224x224 RGB | ImageNetV2 mf Top-1 68,72% (INT8) | Apache-2.0 | Hugging Face, ONNX/TFLite/QNN |
+| `timm/resnet50d.ra2_in1k` (base FP32) | ResNet-50d | Imagen 224x224 RGB | ImageNetV2 mf Top-1 68,73% (FP32) | Apache-2.0 | Hugging Face, safetensors |
+| ResNet-50 estándar INT8 (p. ej. exportaciones de torchvision) | ResNet-50 | Imagen 224x224 RGB | no disponible en la información proporcionada | BSD/Apache según origen | Múltiples repositorios |
 
-No se dispone en la información proporcionada de datos de otros modelos comparables de la misma categoría (por ejemplo, otras ResNet cuantizadas o clasificadores edge) para ampliar la comparativa.
+La comparativa directa más fiable es contra el modelo base FP32: la pérdida de precisión es inferior a 0,5 puntos porcentuales en Top-1 en los tres splits medidos, con una reducción de latencia p95 de entre el 18% y el 19% frente a la referencia W8A8 de Qualcomm AI Hub. No se dispone de datos de otros clasificadores INT8 comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo clasifica en las 1.000 clases de ImageNet; no es un modelo generativo ni un detector de objetos, y no ofrece cajas delimitadoras.
-- Riesgo de sesgo heredado del dataset ImageNet-1k: las clases y su distribución reflejan los sesgos de la recolección original de imágenes y etiquetas WordNet.
-- La validación se realizó únicamente sobre ImageNetV2 (tres particiones), no sobre el conjunto completo de validación de ImageNet-1k; el propio autor lo señala como limitación.
-- El preprocesado usado en la evaluación difiere del de los benchmarks del publicador y del paper, y se desconoce el solapamiento con el preentrenamiento, por lo que las cifras no son directamente comparables con las publicadas para el modelo base.
-- La comparación de latencia se hace contra una referencia reconstruida por el autor con la cuantización por defecto de Qualcomm AI Hub, no contra un modelo oficial de Qualcomm; mide artefactos con distintos presupuestos de optimización.
-- El contexto QNN está compilado para un hardware concreto (QCS8550 HTP) y una versión concreta de QAIRT (2.47.0.260601114230); no es portable a otros SoC o versiones de runtime sin recompilación.
-- La ejecución nativa requiere librerías de runtime y DSP suministradas por separado, lo que añade complejidad de despliegue.
-- Repositorio con cero descargas y cero likes: no hay evidencia de uso en producción ni validación independiente por parte de la comunidad.
-- Licencia Apache-2.0 para el modelo, pero las etiquetas WordNet tienen su propia licencia recogida en THIRD_PARTY_LICENSES.txt, que debe revisarse antes de un uso comercial de las etiquetas.
+- Sesgos conocidos: hereda los sesgos de ImageNet-1k y del checkpoint original de timm; no se documenta análisis de sesgo en la model card.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el clasificador puede asignar con confianza clases incorrectas en imágenes fuera de distribución; las probabilidades están cuantizadas a INT8 y no son calibradas como en FP32.
+- Limitaciones de contexto o idioma: no hay componente textual; las etiquetas son las 1.000 clases de ImageNet-1k en inglés, sujetas a la licencia de WordNet (ver `THIRD_PARTY_LICENSES.txt`).
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero las etiquetas WordNet tienen su propia licencia que debe respetarse; se incluye fichero `NOTICE` de atribución.
+- El preprocesado del benchmark difiere del usado en el paper y en el publicador, y el solapamiento con el pretraining es desconocido; la validación completa de ImageNet-1k no se midió.
+- La ruta nativa QNN requiere librerías de runtime y DSP de Qualcomm suministradas por separado (`qnn-net-run`, `libQnnHtp.so`), no incluidas en el repositorio.
+- La comparación de latencia frente a la referencia W8A8 de Qualcomm AI Hub no es una comparación de algoritmos de cuantización aislados, sino de artefactos con distintos presupuestos de optimización.
+- El modelo está verificado en QCS8550 HTP con QAIRT 2.47.0.260601114230; otros SoC o versiones de QAIRT no están validados en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anan19990108/resnet50d-ra2-int8
-- Modelo base (timm/resnet50d.ra2_in1k): https://huggingface.co/timm/resnet50d.ra2_in1k
-- README del checkpoint base fijado: https://huggingface.co/timm/resnet50d.ra2_in1k/blob/ea1a9b5ed97c7ca1b1401a81bbf9a19c9044797b/README.md
-- Checkpoint original: https://huggingface.co/timm/resnet50d.ra2_in1k/resolve/ea1a9b5ed97c7ca1b1401a81bbf9a19c9044797b/model.safetensors
-- Licencia Apache-2.0: https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/LICENSE
-- Atribución: https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/NOTICE
-- Licencias de terceros (etiquetas WordNet): https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/THIRD_PARTY_LICENSES.txt
-- Sumas de verificación: https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/SHA256SUMS
-- Contrato de tensores: https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/config.json
-- Etiquetas: https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/assets/labels.json
-- Detalles de evaluación: https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/evaluation/results.json
-- Artefacto ONNX: https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/onnx/model.onnx
-- Artefacto TFLite: https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/tflite/model.tflite
-- Contexto QNN: https://huggingface.co/anan19990108/resnet50d-ra2-int8/blob/main/qnn/linux-aarch64-htp/context.bin
+- Paquete completo (ONNX/TFLite/QNN): https://huggingface.co/anan19990108/resnet50d-ra2-int8-onnx-tflite-qnn
+- Modelo base: https://huggingface.co/timm/resnet50d.ra2_in1k
+- Checkpoint original (safetensors): https://huggingface.co/timm/resnet50d.ra2_in1k/resolve/ea1a9b5ed97c7ca1b1401a81bbf9a19c9044797b/model.safetensors
+- README del modelo base: https://huggingface.co/timm/resnet50d.ra2_in1k/blob/ea1a9b5ed97c7ca1b1401a81bbf9a19c9044797b/README.md
+- Descarga ONNX: https://huggingface.co/anan19990108/resnet50d-ra2-int8-onnx-tflite-qnn/resolve/main/onnx/model.onnx?download=true
+- Descarga TFLite: https://huggingface.co/anan19990108/resnet50d-ra2-int8-onnx-tflite-qnn/resolve/main/tflite/model.tflite?download=true
+- Descarga QNN context: https://huggingface.co/anan19990108/resnet50d-ra2-int8-onnx-tflite-qnn/resolve/main/qnn/linux-aarch64-htp/context.bin?download=true

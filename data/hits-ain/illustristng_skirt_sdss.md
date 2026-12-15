@@ -2,56 +2,50 @@
 
 ## Resumen
 
-IllustrisTNG_SKIRT_SDSS es un autoencoder variacional (VAE) exportado a ONNX por el Heidelberg Institute for Theoretical Studies (HITS), dentro del proyecto Spherinator. No es un modelo de lenguaje: es un modelo de visión por computador entrenado sobre imagenes sinteticas de galaxias procedentes de la simulacion cosmologica IllustrisTNG, renderizadas con el codigo de transferencia radiativa SKIRT para imitar la banda optica del Sloan Digital Sky Survey (SDSS). Su funcion es comprimir imagenes de galaxias de 3x128x128 pixeles en una representacion latente sobre una hiperesfera y reconstruirlas.
+IllustrisTNG_SKIRT_SDSS es un autoencoder variacional (VAE) exportado a ONNX por el Heidelberg Institute for Theoretical Studies (HITS) dentro del proyecto Spherinator. No es un modelo de lenguaje: es un modelo generativo de imagenes astronomicas que comprime simulaciones hidrodinamicas de galaxias del proyecto IllustrisTNG, renderizadas con el codigo de transferencia radiativa SKIRT, en representaciones latentes sobre una hiperesfera.
 
-Tecnicamente se trata de un VAE con backbone ResNet-18 y una cabeza de distribucion Power Spherical sobre un espacio latente de 257 dimensiones (256 dimensiones de embedding mas una concentracion escalar por muestra). El modelo se distribuye en tres grafos ONNX (encoder, decoder y reconstruccion extremo a extremo) con eje de batch dinamico, lo que lo hace directamente desplegable con onnxruntime sin dependencias de frameworks de deep learning.
+El modelo aprende una distribucion Power Spherical sobre un espacio latente unitario de 257 dimensiones, con una concentracion escalar que indica la confianza del embedding. Se distribuye como tres grafos ONNX (encoder, decoder y reconstruccion end-to-end) con eje de batch dinamico, lo que permite integrarlo en pipelines de analisis de datos sin dependencias de frameworks de deep learning.
 
-Su relevancia es acotada y muy especifica: sirve como pieza de analisis de datos astronomicos (reduccion de dimensionalidad, deteccion de anomalias y busqueda de similitud en catalogos de galaxias simuladas), no como modelo generativo de proposito general. La licencia Apache 2.0 y el formato ONNX facilitan su integracion en pipelines cientificos.
+Su relevancia radica en que permite reducir imagenes sinteticas de galaxias de 128x128x3 a vectores latentes compactos para tareas de busqueda por similitud, agrupamiento, deteccion de anomalias y exploracion de espacios de parametros en simulaciones cosmologicas, todo con licencia Apache 2.0 y un AI-BOM SPDX 3.0.1 que documenta hashes de cada artefacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Autoencoder variacional (VAE) con backbone ResNet-18 y cabeza de distribucion Power Spherical |
+| Arquitectura | VariationalAutoencoder con backbone ResNet18 y cabeza esferica (Power Spherical) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada 3x128x128) |
-| Tipos de cuantizacion | no disponible (pesos ONNX float32) |
+| Longitud de contexto | no aplica (modelo de vision, entrada fija 3x128x128) |
+| Tipos de cuantizacion | no disponible (exportado en float32) |
 | Idiomas soportados | no aplica |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 19) |
-| Dimension latente | 257 (256 de embedding + concentracion) |
-| Entrada | float32[batch, 3, 128, 128] |
-| Salida | embedding float32[batch, 257], concentracion float32[batch], reconstruccion float32[batch, 3, 128, 128] |
-| Tamano del repositorio | 0,2 GB |
-| Hiperparametros | z_dim=257, beta=1e-6, max_scale=10000.0, encoder_out_dim=256 |
+| Formato de pesos | ONNX (opset 19), tres grafos: encoder.onnx, decoder.onnx, reconstruction.onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VAE con codificador basado en ResNet-18 adaptado a entradas de 3 canales y 128x128 pixeles. La salida del codificador se proyecta a una distribucion Power Spherical sobre una hiperesfera unitaria: el embedding de 256 dimensiones se normaliza a norma unitaria y se acompana de un parametro de concentracion kappa (mayor o igual que 1) que indica la confianza de la codificacion. El decodificador reconstruye la imagen original a partir del vector latente de 257 dimensiones.
+El modelo es un VAE variacional con backbone ResNet18 que procesa imagenes RGB de 128x128 pixeles y produce un vector latente de 257 dimensiones normalizado a norma unitaria sobre una hiperesfera, junto con un parametro de concentracion kappa mayor o igual que 1 que modela una distribucion Power Spherical. La dimension de salida del encoder es 256 y la dimension latente total es 257, con hiperparametros beta de 1e-06 y max_scale de 10000.0. El decoder reconstruye la imagen de 3x128x128 a partir del vector latente.
 
-El entrenamiento se realizo sobre el dataset HITS-AIN/Illustris_TNG_SKIRT_SDSS, compuesto por imagenes de galaxias generadas a partir de la simulacion magnetohidrodinamica IllustrisTNG y procesadas con SKIRT para simular observaciones en la banda del SDSS. El peso de la regularizacion KL es muy bajo (beta = 1e-6) y la escala maxima de concentracion se fija en 10000, lo que sugiere un enfasis en la fidelidad de reconstruccion frente a la regularizacion del espacio latente. No se dispone de informacion sobre el numero exacto de imagenes de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas adicionales de aumento de datos.
+Los datos de entrenamiento provienen del dataset HITS-AIN/Illustris_TNG_SKIRT_SDSS, compuesto por imagenes sinteticas de galaxias generadas combinando la simulacion cosmologica IllustrisTNG con el codigo de transferencia radiativa SKIRT para simular observaciones tipo SDSS. No se dispone de informacion sobre el numero de imagenes, la composicion exacta del dataset ni si se aplicaron tecnicas de regularizacion adicionales mas alla del termino beta del VAE. El modelo tiene version 1.0.0 y se exporta con eje de batch dinamico en los tres grafos ONNX.
 
 ## Capacidades
 
-- Compresion de imagenes de galaxias de 3x128x128 a un vector latente de 257 dimensiones.
-- Reconstruccion de imagenes a partir del vector latente.
-- Codificacion probabilistica: devuelve una concentracion kappa que cuantifica la confianza de cada embedding.
-- Representacion en hiperesfera unitaria, adecuada para metricas de similitud angular (coseno) y busqueda por vecino mas cercano.
-- Inferencia por lotes con eje de batch dinamico en los tres grafos ONNX.
-- Despliegue sin dependencias de PyTorch o TensorFlow mediante onnxruntime.
-- Trazabilidad de artefactos mediante AI-BOM en formato SPDX 3.0.1 con hashes SHA-256.
-- No soporta generacion de texto, tool calling, agentes, vision general, audio ni capacidades multilingues.
+- Codificacion de imagenes astronomicas de 128x128x3 a embeddings de 257 dimensiones sobre la hiperesfera unitaria.
+- Estimacion de concentracion kappa por muestra, que actua como medida de confianza del embedding.
+- Reconstruccion de imagenes a partir de vectores latentes mediante el decoder.
+- Pipeline end-to-end de codificacion y reconstruccion en un unico grafo ONNX.
+- Inferencia con batch dinamico arbitrario en los tres grafos.
+- Ejecucion con ONNX Runtime sin dependencia de PyTorch u otros frameworks.
+- No soporta tool calling, agentes, generacion de texto ni capacidades multilingues.
 
 ## Casos de uso
 
-- Busqueda de similitud morfologica en catalogos de galaxias: los embeddings unitarios de 256 dimensiones permiten indexar grandes conjuntos de imagenes y recuperar galaxias visualmente parecidas mediante similitud coseno, sin necesidad de comparar pixeles.
-- Deteccion de anomalias en simulaciones: las galaxias con baja concentracion kappa o con error de reconstruccion elevado pueden marcarse como atipicas para inspeccion manual, lo que resulta util para validar pipelines de simulacion.
-- Reduccion de dimensionalidad para clasificacion downstream: el vector latente sirve como feature de entrada para clasificadores ligeros (morfologia, masa estelar, tasa de formacion estelar) en lugar de usar las imagenes completas.
-- Validacion de codigos de transferencia radiativa: comparar reconstrucciones frente a originales permite cuantificar cuanto de la senal observacional se preserva tras la compresion, util al calibrar SKIRT.
-- Preprocesado en pipelines de aprendizaje auto-supervisado: el encoder ONNX puede usarse como extractor de caracteristicas congelado en modelos mayores que operen sobre imagenes astronomicas.
-- Educacion y divulgacion: el modelo, ligero (0,2 GB) y con licencia permisiva, sirve para demostrar tecnicas de VAEs y representaciones esfericas sobre datos cientificos reales en cursos de machine learning aplicado a astronomia.
-- Prototipado rapido en entornos sin GPU: al ejecutarse con onnxruntime sobre CPU, permite experimentar con embeddings de galaxias en portatiles y contenedores ligeros.
+- Busqueda por similitud de galaxias simuladas: codificar un catalogo de imagenes SKIRT-SDSS con encoder.onnx y recuperar las galaxias mas proximas en el espacio latente esferico mediante distancia coseno o geodesica, aprovechando que los embeddings estan normalizados.
+- Agrupamiento y clasificacion morfologica no supervisada: los embeddings de 257 dimensiones sirven como entrada a algoritmos de clustering (k-means, UMAP, HDBSCAN) para identificar familias morfologicas en simulaciones sin etiquetas previas.
+- Deteccion de anomalias en catalogos sinteticos: la concentracion kappa permite flaggear imagenes con embeddings poco confiables o atipicos respecto a la distribucion de entrenamiento.
+- Exploracion de espacios de parametros de simulacion: interpolando en el espacio latente y decodificando con decoder.onnx se pueden generar imagenes sinteticas intermedias para estudiar la sensibilidad de la morfologia a parametros fisicos.
+- Compresion de catalogos de imagenes: reducir un conjunto de imagenes de 128x128x3 (49152 valores float32) a vectores de 257 valores permite almacenar y transmitir catalogos con una reduccion de mas de dos ordenes de magnitud.
+- Integracion en pipelines de analisis sin GPU: al estar en ONNX con opset 19, el modelo se puede desplegar en entornos de CPU con ONNX Runtime, adecuado para procesar lotes grandes de simulaciones en clusters de calculo cientifico.
+- Generacion de datos aumentados: muestrear vectores latentes de la distribucion Power Spherical aprendida y decodificarlos para producir imagenes sinteticas adicionales de galaxias con caracteristicas controladas.
 
 ## Benchmarks y rendimiento
 
@@ -59,39 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en float32 para lotes pequenos, dado el tamano del repositorio (0,2 GB) y la arquitectura ResNet-18.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria, incluidas GTX 1650, RTX 3050, RTX 4090, A100 o H100; el modelo no aprovecha la capacidad de GPUs de gama alta.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU con soporte ONNX.
-- Opciones de despliegue: onnxruntime (CPU o GPU con los execution providers correspondientes), ONNX Runtime Server, integracion en aplicaciones Python, C++ o C# mediante la API de ONNX Runtime.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por la arquitectura, se espera latencia de milisegundos por lote en CPU moderna, pero no se aportan cifras verificadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0.2 GB en float32, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; tambien funciona en CPU con ONNX Runtime.
+- Cabe en GPU consumer: si, en practicamente cualquier modelo (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), con posibilidad de usar proveedores de ejecucion CUDA o TensorRT; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles; dependen del hardware y del tamano de batch, que es dinamico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrada | Dimension latente | Licencia | Disponibilidad |
+| Modelo | Tipo | Dimension latente | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| IllustrisTNG_SKIRT_SDSS (este) | VAE ResNet-18 + Power Spherical, ONNX | 3x128x128 | 257 | Apache 2.0 | Hugging Face |
-| VAEs astronomicos genericos (p. ej. Astronomaly, Zoobot como extractor) | Varios (autoencoders, modelos contrastivos) | Variable | Variable | Variable | Repositorios academicos |
-| Modelos fundacionales de vision astronomica (p. ej. AstroCLIP) | Contrastivo multimodal | Imagenes y espectros | Variable | Variable | Repositorios academicos |
+| IllustrisTNG_SKIRT_SDSS | VAE ResNet18 (ONNX) | 257 (esferico) | 3x128x128 | Apache 2.0 | Hugging Face |
+| Otros modelos Spherinator del mismo autor | VAE (ONNX) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Autoencoders astronomicos genericos (p. ej. Zoobot, AstroCLIP) | no comparable directamente | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos publicados que permitan una comparacion cuantitativa de rendimiento con alternativas concretas en la informacion proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo procesa imagenes de galaxias simuladas de 3x128x128 en el formato y la distribucion del dataset de entrenamiento; no generaliza a imagenes reales del SDSS sin validacion previa.
-- No es un modelo de lenguaje ni un modelo multimodal: no genera texto, no responde a prompts y no admite instrucciones.
-- Riesgo de sesgo de simulacion: las reconstrucciones reflejan las caracteristicas de IllustrisTNG y SKIRT, no necesariamente las de observaciones reales.
-- La concentracion kappa no debe interpretarse como probabilidad calibrada sin un estudio especifico; es un parametro de la distribucion Power Spherical.
-- No se documentan metricas de error de reconstruccion ni de calidad del espacio latente, lo que impide garantizar su idoneidad en produccion sin evaluacion propia.
-- La licencia Apache 2.0 permite uso comercial, pero la procedencia cientifica del modelo exige citar adecuadamente el proyecto Spherinator y el dataset IllustrisTNG en publicaciones.
-- El modelo card referencia rutas y un identificador de repositorio (bernddoser/IllustrisTNG_SKIRT_SDSS_test) distintos del ID publicado (HITS-AIN/IllustrisTNG_SKIRT_SDSS), lo que puede causar errores al descargar los ficheros con el codigo de ejemplo.
-- No se especifican versiones minimas de onnxruntime ni compatibilidad probada con todos los execution providers.
+- Modelo especifico de dominio: solo es valido para imagenes sinteticas de galaxias generadas con IllustrisTNG y SKIRT; no se ha validado en imagenes reales de SDSS ni en otros dominios astronomicos.
+- Resolucion fija de 128x128 pixeles; no admite imagenes de mayor resolucion sin reentrenamiento.
+- Riesgo de reconstruccion borrosa o perdida de detalles finos, inherente a los VAE con termino beta bajo (1e-06), que prioriza la fidelidad de reconstruccion sobre la regularizacion del espacio latente.
+- La concentracion kappa no es una probabilidad calibrada; su interpretacion como confianza es relativa.
+- No se documenta el tamano ni la composicion del dataset de entrenamiento, lo que dificulta evaluar sesgos de representacion (por ejemplo, hacia ciertos rangos de masa o morfologia).
+- Licencia Apache 2.0 permite uso comercial, pero el modelo no tiene aplicacion comercial directa fuera del ambito cientifico.
+- El ejemplo de uso de la model card apunta a un repositorio distinto (bernddoser/IllustrisTNG_SKIRT_SDSS) y a una ruta interna (vae/resnet18/S256/encoder.onnx) que no coincide con la estructura del repositorio HITS-AIN; conviene verificar las rutas reales antes de integrarlo.
+- No dispone de benchmarks publicados que permitan estimar su calidad frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HITS-AIN/IllustrisTNG_SKIRT_SDSS
+- Hugging Face: https://huggingface.co/HITS-AIN/IllustrisTNG_SKIRT_SDSS
 - Dataset de entrenamiento: https://huggingface.co/datasets/HITS-AIN/Illustris_TNG_SKIRT_SDSS
 - Repositorio Spherinator: https://github.com/HITS-AIN/Spherinator
 - Especificacion SPDX: https://spdx.dev/use/specifications/
-- Proyecto IllustrisTNG: no disponible en la informacion proporcionada
-- Codigo SKIRT: no disponible en la informacion proporcionada
-- Paper asociado: no disponible en la informacion proporcionada

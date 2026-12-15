@@ -5,7 +5,7 @@
   "author": "anan19990108",
   "url": "https://huggingface.co/anan19990108/mayaku-m-det-htp",
   "created_at": "2026-11-09T09:29:09.000Z",
-  "updated_at": "2026-11-26T06:36:33.000Z",
+  "updated_at": "2026-12-15T02:30:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 133,
+  "downloads_30d": 138,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "anan19990108/mayaku-m-det-htp-onnx-tflite-qnn",
+  "renamed_at": "2026-12-15T10:38:36.956Z",
   "benchmarks": [],
   "sources": []
 }

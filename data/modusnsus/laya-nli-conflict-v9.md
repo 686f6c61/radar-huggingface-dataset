@@ -2,115 +2,101 @@
 
 ## Resumen
 
-`Modusnsus/laya-nli-conflict-v9` es un checkpoint de clasificación de texto para inferencia de lenguaje natural (NLI) orientado específicamente a la detección de conflictos de memoria, desarrollado por el usuario Modusnsus dentro de la línea de modelos Laya. Se trata de un ajuste fino derivado de `convaiinnovations/laya-multilingual`, con 321.908.998 parámetros y pesos en bf16, distribuido en formato safetensors. Forma parte de una familia de "cabezas" de decisión tipadas (etiquetas `typed-decisions`, `system-one`) pensadas para producir veredictos rápidos y calibrados en lugar de texto generativo.
+`laya-nli-conflict-v9` es un checkpoint de clasificación de texto desarrollado por el usuario Modusnsus, afinado a partir del modelo base `convaiinnovations/laya-multilingual`. Está especializado en inferencia de relación de implicación natural (NLI) orientada a la detección de conflictos de memoria, dentro de una línea de trabajo etiquetada como "system-one" y "typed-decisions" con decisiones tipadas. El modelo se entrenó sobre el dataset `nyu-mll/multi_nli` y se publica bajo licencia Apache 2.0 con pesos en formato safetensors.
 
-El dato más importante para cualquier evaluador es que este checkpoint es un **archivo de investigación, no un modelo entregado**. La propia model card indica que la ronda 9 (2026-09-30) no superó las puertas de aceptación y que la cabeza en producción es `Modusnsus/laya-nli-memory-conflict` (v4). El modelo se subió el 2026-10-02 únicamente por trazabilidad y respaldo, mientras la ronda 11 esperaba cuota de GPU en Kaggle.
+Es relevante ahora no por su rendimiento operativo, sino como artefacto de investigación: la propia model card lo declara explícitamente como un archivo de investigación ("research archive") que no superó las puertas de aceptación de su ronda y nunca fue distribuido como modelo de producción. La versión vigente de la línea es `slow-stack/laya-nli-conflict-v12`, publicada el 7 de octubre de 2026, que sustituyó a la v4. La v9 se subió el 2 de octubre de 2026 con fines de trazabilidad y respaldo mientras la ronda 11 esperaba cuota de GPU en Kaggle.
 
-Aun así, el checkpoint contiene información útil: métricas de validación congeladas (exactitud 0.905 sobre 1.000 pares, ECE de 0.0201), resultados de calibración conformal y un fallo documentado de dosis-respuesta en el subconjunto B2 que lo convierte en un caso de estudio sobre variabilidad entre ejecuciones. Es relevante ahora porque ilustra un patrón habitual en investigación aplicada: checkpoints intermedios con buenas métricas agregadas pero fallos en subconjuntos críticos que deben consultarse antes de reutilizarlos.
+Con 321.908.998 parámetros y un repositorio de 0,7 GB, el modelo se enmarca en la categoría de clasificadores transformer de tamaño medio, con cabecera de clasificación y pipeline `text-classification`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (codificador transformer; `rl_agent_config.json` referencia el encoder `jhu-clsp/mmBERT-base`) |
+| Arquitectura | Transformer (fine-tune de `convaiinnovations/laya-multilingual`; encoder citado en configuración: `jhu-clsp/mmBERT-base`) |
 | Parametros totales | 321.908.998 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se publican pesos en bf16) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en bf16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (bf16) |
-
-Datos adicionales de la ficha: pipeline `text-classification`, librería `transformers`, tamano del repositorio 0,7 GB, 0 descargas y 0 likes en el momento de la consulta, fecha de creacion 2026-10-01 y ultima actualizacion 2026-10-01. La model card menciona una subida el 2026-10-02, lo que no coincide con las marcas temporales del repositorio.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura con detalle. Los metadatos apuntan a un codificador de tipo transformer con una cabeza de clasificacion, construido sobre la estirpe de `convaiinnovations/laya-multilingual` y con `jhu-clsp/mmBERT-base` citado como encoder en el fichero de configuracion del agente RL. El entrenamiento se realizo en un kernel de GPU de Kaggle (`daphnelaurent/laya-nli-conflict-ce`, version 5) sobre el dataset `daphnelaurent/nli-conflict-pairs` version 14, con pesos en bf16. El fichero `metrics.json` incluye el campo `no_rl: true`, lo que indica que esta ronda no aplico aprendizaje por refuerzo; el ajuste fino se apoyo en el corpus NLI y en el pipeline de calibracion.
+El modelo parte de la línea `convaiinnovations/laya-multilingual` y se ajusta como clasificador de texto con cabecera de decisión tipada. La configuración de agente RL asociada (`rl_agent_config.json`) indica un encoder `jhu-clsp/mmBERT-base` en precisión bf16 y un parámetro τ(noul) = 1.1233. El campo `no_rl` de `metrics.json` vale `true`, lo que indica que en esta ronda no se aplicó refuerzo por aprendizaje (RL) sobre el checkpoint final.
 
-La ronda 9 (2026-09-30) anadio 400 filas nuevas sobre el corpus de la v8, manteniendo bloques "byte-identical carried blocks": 200 de ampliacion de atributos (incluidas 79 de 120 formas isomorfas al subconjunto B2), 40 de control inverso de atributos (kind implica true), 120 de tipo "waver" y 40 de "change-already-happened". La innovacion metodologica destacable es el uso de prediccion conformal con regla dual ("conformal re-cut dual-rule pass") y un presupuesto de seleccion de 0,34 fijado en el tooling. El resultado mas informativo es un fallo documentado: doblar la dosis de ejemplos isomorfos B2 empeoro la metrica de ese subconjunto (de 0,7491 a 0,889 no alcanzo el umbral), lo que falsifico la hipotesis de dosis-respuesta a esa dosificacion. La ronda 10 posterior atribuyo las lecturas de B2 en ejecucion unica a varianza entre ejecuciones.
+El entrenamiento de la ronda 9 (30 de septiembre de 2026) se ejecutó en un kernel de GPU de Kaggle (`daphnelaurent/laya-nli-conflict-ce` v5) sobre el dataset `daphnelaurent/nli-conflict-pairs` v14. Respecto al corpus de la v8, se añadieron 400 filas con bloques portados byte a byte: 200 de refuerzo de atributos (incluidas 79 de 120 formas isomorfas B2), 40 de control inverso de atributos, 120 de "waver" y 40 de "cambio ya ocurrido". El ajuste se realizó sobre `nyu-mll/multi_nli` como dataset de referencia. Como innovación metodológica destacable, la ronda incorpora un recorte conformal con regla dual y un presupuesto de selección de 0,34 fijado en las herramientas de evaluación, además de volcados de probabilidades de validación congelada (`val_probs.json`) para análisis de calibración.
 
 ## Capacidades
 
-- Clasificacion de texto para NLI: inferencia de relaciones entre premisa e hipotesis dentro del marco del dataset `nyu-mll/multi_nli`.
-- Deteccion de conflictos de memoria: identificacion de contradicciones entre un hecho almacenado y una afirmacion nueva, segun los tags `memory-conflict` y `nli`.
-- Decisiones tipadas (`typed-decisions`): salidas estructuradas por tipo de veredicto, en lugar de texto libre.
-- Modo "system-one": orientado a decisiones rapidas de baja latencia dentro de una arquitectura de doble sistema.
-- Calibracion de probabilidades: la ficha reporta ECE de 0,0201 y un pase de recalibrado conformal con regla dual, lo que sugiere salidas probabilisticas utilizables para umbrales de decision.
-- Clasificacion multilingue: el modelo base es `laya-multilingual`, aunque los idiomas efectivamente soportados no estan declarados en el repositorio.
+- Clasificación de texto para NLI: determina relaciones de implicación, contradicción y neutralidad entre pares de enunciados.
+- Detección de conflictos de memoria: etiquetado de pares con conflicto explícito, orientado a memorias de agentes o sistemas conversacionales.
+- Decisiones tipadas ("typed-decisions"): salidas estructuradas con tipo de decisión asociado.
+- Calibración de probabilidades: métrica ECE reportada (0,0201 en validación), con volcado de probabilidades para análisis posterior.
+- Capacidad de "waver" y de "cambio ya ocurrido": manejo de casos donde la afirmación vacila o el cambio de estado ya se ha producido.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad generativa; el tag `system-one` y el fichero `rl_agent_config.json` indican integracion como componente de decision dentro de un agente mayor.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada; el modelo es un clasificador, no un generador.
+- Capacidades multilingües: el nombre del modelo base sugiere multilingüismo, pero no se declaran idiomas concretos.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Verificacion de consistencia en memoria de agentes: antes de escribir un hecho nuevo en un almacen de memoria a largo plazo, el modelo clasifica si entra en conflicto con un hecho ya guardado, lo que permite resolver contradicciones de forma determinista en lugar de sobrescribir silenciosamente.
-- Guardarraíl en pipelines RAG: dado un contexto recuperado y una respuesta generada, el clasificador detecta si la respuesta contradice el contexto, actuando como filtro previo a la entrega al usuario.
-- Etiquetado y curacion de datasets NLI: el modelo puede preanotar pares premisa-hipotesis para revision humana, con la ventaja de disponer de probabilidades calibradas (ECE bajo) para priorizar los casos dudosos.
-- Enrutado de decisiones en asistentes conversacionales: al detectar una contradiccion con turnos anteriores, el sistema puede activar una aclaracion al usuario en lugar de continuar con una premisa erronea.
-- Control de calidad en pipelines de extraccion de conocimiento: al convertir documentos en tripletas o atributos, el clasificador comprueba que los atributos nuevos no contradicen los ya extraidos del mismo documento o de documentos relacionados.
-- Reproducibilidad de investigacion en calibracion: el checkpoint, junto con `val_probs.json` y `metrics.json`, sirve como material de referencia para reproducir analisis de calibracion conformal y estudiar varianza entre ejecuciones.
-- Auditoria de sistemas de memoria en produccion: como el modelo documenta explicitamente un fallo en el subconjunto B2, resulta util como ejemplo de validacion por subconjuntos y no solo por metrica agregada.
+- Detección de conflictos en memorias de agentes conversacionales: el modelo clasifica pares de afirmaciones almacenadas en la memoria de un agente para marcar contradicciones antes de que el sistema las use en una respuesta. Es adecuado porque su tarea principal es precisamente el etiquetado de conflicto NLI sobre pares.
+- Control de consistencia en bases de conocimiento: en un pipeline de ingesta, se comparan tripletas o hechos nuevos contra los existentes y se marcan los pares con relación de contradicción para revisión humana.
+- Filtrado de respuestas en sistemas RAG: dado un contexto recuperado y una afirmación candidata, el clasificador señala si existe conflicto entre ambos, permitiendo descartar o marcar respuestas antes de mostrarlas.
+- Auditoría de trazas de diálogo: análisis por lotes de conversaciones registradas para localizar pares de turnos con información contradictoria, útil en control de calidad y cumplimiento.
+- Evaluación de calibración en investigación: el volcado `val_probs.json` y la métrica ECE permiten estudiar curvas de calibración y umbrales conformales en modelos de clasificación NLI.
+- Referencia de trazabilidad para experimentos: al ser un archivo de investigación con manifiesto SHA256 y tabla de puertas de aceptación, sirve como punto de comparación reproducible en estudios sobre protocolos de evaluación (rondas, varianza entre ejecuciones, falsificación de dosis-respuesta).
+- Prototipado de decisiones tipadas: en un sistema de reglas con salidas tipadas, el modelo puede alimentar la capa de decisión con etiquetas NLI y su confianza calibrada.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles proceden de la validacion interna del autor, no de benchmarks publicos estandar. Se presentan tal cual, con la advertencia de que la metrica principal (0,905) corresponde a una validacion congelada de 1.000 pares definida por el propio proyecto.
+Los resultados publicados corresponden a la validación congelada de 1000 pares de la ronda 9, no a benchmarks estándar externos:
 
-| Metrica | Valor | Conjunto | Estado |
-|---|---|---|---|
-| Exactitud de validacion principal | 0,9050 | val congelada de 1000 pares | pasa |
-| val_soft | 0/300 | val_soft | pasa (primer cero desde v4) |
-| Sonda en distribucion | 30/30 | sonda interna | pasa |
-| Pase conformal de regla dual | correcto (presupuesto de seleccion 0,34) | recalibrado conformal | pasa |
-| Exactitud en B2 | 0,889 (objetivo 0,7491 -> mejora no alcanzada) | subconjunto B2 isomorfo | falla |
-| old-20 | 18/20 | subconjunto antiguo de 20 | falla (flips en bordes finos) |
-| ECE | 0,0201 | val de 1000 pares | informativo |
-| n_val | 1000 | val principal | informativo |
+| Metrica | Resultado | Nota |
+|---|---|---|
+| Exactitud en validación principal (1000 pares) | 0,9050 | Mejor resultado del programa hasta la fecha |
+| val_soft | 0/300 | Primer cero desde la v4 |
+| Sonda en distribución | 30/30 | — |
+| ECE en validación | 0,0201 | n_val = 1000 |
+| B2 | 0,7491 → 0,889 | Fallo: duplicar la dosis isomorfa empeoró el resultado |
+| old-20 | 18/20 | Fallo: inversiones en bordes finos |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,65 GB en bf16 (321,9 M de parametros), en torno a 1,3 GB en fp32 y alrededor de 0,35 GB en int8. Son estimaciones de calculo a partir del numero de parametros, no datos publicados por el autor.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, pero estan sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo de los ultimos diez anos, e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. Para un clasificador de 321 M, las vias habituales son la pipeline `text-classification` de `transformers`, exportacion a ONNX con Optimum y servido con ONNX Runtime, Triton Inference Server o un servicio FastAPI propio. vLLM y TGI estan orientados a generacion de texto y no son el encaje natural para este modelo.
-- Latencia y throughput estimados: no disponibles. El autor no publica mediciones de latencia ni de tokens por segundo. Por el tamano, se puede esperar una latencia de milisegundos por lote en GPU moderna, pero es una inferencia del redactor y no un dato de la ficha.
+- VRAM estimada para inferencia: con 321,9 millones de parámetros en bf16, los pesos ocupan aproximadamente 0,64 GB; en fp16 serían unos 0,64 GB y en int8 unos 0,32 GB. El repositorio completo ocupa 0,7 GB. La VRAM total depende del tamaño de lote y de la longitud de secuencia, que no se especifica.
+- GPU recomendadas: no se declaran requisitos específicos. Por tamaño, el modelo cabe en cualquier GPU consumer con al menos 2-4 GB de VRAM libre (por ejemplo, RTX 3060, RTX 4060, RTX 4090) y en GPUs de datacenter como A100 o H100.
+- Cabe en consumer GPU: sí, con holgura, dado el tamaño del checkpoint.
+- Opciones de despliegue: el modelo es compatible con `transformers` y con endpoints compatibles (`endpoints_compatible` en los tags). No se documentan configuraciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye comparativas con modelos externos. La comparacion mas util es dentro de la propia familia Laya, cuyos datos si aparecen citados en la model card.
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado |
 |---|---|---|---|---|---|
-| `Modusnsus/laya-nli-conflict-v9` | 321.908.998 | no disponible | val 0,9050, ECE 0,0201, B2 falla | apache-2.0 | Archivo de investigacion, no entregado |
-| `Modusnsus/laya-nli-memory-conflict` (v4) | no disponible | no disponible | no disponible | no disponible | Cabeza en produccion segun la model card |
-| `convaiinnovations/laya-multilingual` | no disponible | no disponible | no disponible | no disponible | Modelo base del ajuste fino |
+| `Modusnsus/laya-nli-conflict-v9` | 321,9 M | No disponible | val_accuracy 0,9050; ECE 0,0201 (validación propia) | Apache 2.0 | Archivo de investigación, no distribuido |
+| `slow-stack/laya-nli-conflict-v12` | No disponible | No disponible | No disponible en la información proporcionada | No disponible | Versión de producción vigente (entregada 2026-10-07) |
+| `convaiinnovations/laya-multilingual` | No disponible | No disponible | No disponible | No disponible | Modelo base de la línea |
 
-Comparativas con alternativas de la misma categoria (clasificadores NLI multilingues como mDeBERTa-v3, XLM-R o mmBERT): no disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks comparables con modelos externos de la misma categoría (clasificadores NLI de tamaño similar), por lo que la comparativa con alternativas fuera de la línea laya queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Naturaleza del artefacto: es un archivo de investigacion que fallo las puertas de aceptacion de su ronda y nunca se entrego. La model card lo declara explicitamente como "NOT delivered".
-- Fallo documentado de dosis-respuesta: doblar los ejemplos isomorfos B2 empeoro la metrica de ese subconjunto, y la ronda 10 concluyo que las lecturas de B2 en ejecucion unica estan dominadas por varianza entre ejecuciones. Cualquier evaluacion propia deberia usar multiples ejecuciones.
-- Riesgo en bordes finos: el subconjunto old-20 quedo en 18/20 por volteos en casos de borde, lo que indica fragilidad en ejemplos cercanos al umbral de decision.
-- Idiomas: el repositorio marca los idiomas como "no disponibles". No se puede asumir cobertura multilingue real aunque el modelo base se denomine `laya-multilingual`.
-- Contexto: la longitud maxima de secuencia no esta documentada, lo que impide dimensionar entradas largas sin prueba empirica.
-- Sesgos: el entrenamiento parte de `nyu-mll/multi_nli`, un corpus con sesgos conocidos de dominio y de genero textual. La ficha no documenta ningun analisis de sesgo.
-- Alucinacion: al ser un clasificador, no genera texto, por lo que el riesgo de alucinacion en el sentido generativo es bajo; el riesgo equivalente es la clasificacion erronea confiada, mitigada en parte por el ECE de 0,0201.
-- Licencia: apache-2.0 permite uso comercial y modificacion, siempre que se conserve el aviso de licencia y atribucion. Hay que verificar que el modelo base `convaiinnovations/laya-multilingual` no imponga condiciones adicionales, ya que su licencia no se detalla en la informacion disponible.
-- Caveat de trazabilidad: las fechas de creacion y actualizacion del repositorio (2026-10-01) no coinciden con la fecha de subida indicada en la model card (2026-10-02).
-- Reproducibilidad: `checkpoint_latest/` no se subio, por lo que no se puede reconstruir el estado exacto de entrenamiento a partir del repositorio.
-- Integridad: el hash SHA256 de `model.safetensors` aparece truncado en la model card (`885f256f...e606d6`); el hash completo se remite a un manifiesto externo en GitHub.
+- El modelo no es un modelo entregado: la model card lo marca explícitamente como archivo de investigación que no superó las puertas de aceptación de la ronda 9. No debe usarse en producción; la versión vigente es `slow-stack/laya-nli-conflict-v12`.
+- Fallo en la prueba B2: la duplicación de la dosis isomorfa empeoró el rendimiento (0,7491 → 0,889), lo que falsifica la hipótesis de dosis-respuesta a esa dosis. La ronda 10 mostró además que las lecturas B2 de una sola ejecución están dominadas por la varianza entre ejecuciones.
+- Fallo en old-20: 18/20, con inversiones en bordes finos.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea en pares ambiguos o de borde, como muestran los fallos de old-20.
+- Sesgos conocidos: no disponibles. El entrenamiento sobre `nyu-mll/multi_nli` puede heredar los sesgos de ese corpus.
+- Limitaciones de contexto e idioma: ni la longitud de contexto ni los idiomas soportados están declarados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado de archivo de investigación y los fallos de aceptación desaconsejan su uso en producción con independencia de la licencia.
+- Caveat de producción: `checkpoint_latest/` no se subió intencionadamente, y los artefactos de evaluación son propios de la ronda 9; cualquier reproducción debe usar el manifiesto SHA256 y la tabla de puertas de aceptación del repositorio GitHub.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Modusnsus/laya-nli-conflict-v9
-- Cabeza en produccion citada por el autor: https://huggingface.co/Modusnsus/laya-nli-memory-conflict
+- Versión de producción vigente (v12): https://huggingface.co/slow-stack/laya-nli-conflict-v12
 - Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
-- Dataset de entrenamiento citado: https://huggingface.co/datasets/daphnelaurent/nli-conflict-pairs
-- Dataset NLI citado en los tags: https://huggingface.co/datasets/nyu-mll/multi_nli
-- Encoder citado en la configuracion: https://huggingface.co/jhu-clsp/mmBERT-base
-- Manifiesto de hashes SHA256: https://github.com/modusensus/laya/blob/main/kaggle_eval/archive_sha256_manifest.txt
-- Registro de ronda y tabla de puertas de aceptacion: https://github.com/modusensus/laya/blob/main/kaggle_eval/HANDOFF_NLI_V9.md
-
-Nota sobre la busqueda web: los resultados devueltos por la busqueda no guardan ninguna relacion con el modelo ni con NLI, y se han descartado por no ser fuentes tecnicas validas. No se han encontrado papers, blogs ni demos adicionales relevantes en la informacion proporcionada.
+- Manifiesto SHA256 del archivo: https://github.com/modusensus/laya/blob/main/kaggle_eval/archive_sha256_manifest.txt
+- Registro de la ronda y tabla de puertas: https://github.com/modusensus/laya/blob/main/kaggle_eval/HANDOFF_NLI_V9.md

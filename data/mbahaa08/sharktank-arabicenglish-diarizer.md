@@ -2,95 +2,99 @@
 
 ## Resumen
 
-SharkTank-ArabicEnglish-Diarizer es un sistema de diarización de hablantes (speaker diarization) ajustado y calibrado para dominios de negocios con código mezclado árabe egipcio-inglés (code-switching). Lo desarrolla el usuario Mbahaa08 y se publica bajo la licencia OpenMDW-1.1. El modelo parte de `nvidia/Nemotron-3-Diarization` y aplica un adaptador de fine-tuning, un preprocesado específico y lo que el autor denomina "collision-free math" para resolver las colisiones de asignación de hablantes.
+SharkTank-ArabicEnglish-Diarizer es un sistema de diarización de hablantes (speaker diarization) publicado por Mohamed Bahaa y Shahd Rabie, orientado a diálogos de negocios en árabe egipcio con code-switching a inglés. El modelo parte del checkpoint `nvidia/Nemotron-3-Diarization` (papel arXiv:2611.12246, noviembre de 2026), que se mantiene congelado en su totalidad (99 226 504 parámetros), y sobre él se añade un adaptador temporal ligero (`TemporalResidualAdapter`, 6 098 parámetros) junto con una capa de decisión matemática y un preprocesado de audio específico.
 
-El problema que aborda es concreto: los sistemas de diarización genéricos sobreestiman el número de hablantes en diálogos de code-switching y cometen errores de atribución cuando los interlocutores alternan entre árabe y inglés. En el conjunto de evaluación del autor, el sistema base predice 3,46 hablantes frente a una referencia de 2,92, mientras que este modelo acierta el número exacto de hablantes en el 100 % de los casos y reduce la DER (Diarization Error Rate) del 21,84 % al 8,29 % con collar de 0,0 s.
+El problema que resuelve es la degradación del rendimiento de un diarizador entrenado con datos mayoritariamente no árabes cuando se aplica a conversaciones naturales en árabe egipcio con alternancia de idioma. El modelo base cometía un 21,84 % de DER (tasa de error de diarización) en el conjunto de test de ArzEn, con un 19,06 % de habla perdida (missed speech) y una tendencia a predecir un cuarto hablante inexistente en 7 de 13 archivos. La propuesta reduce el DER a 9,14 % y corrige el número de hablantes.
 
-La relevancia actual es doble: por un lado, la diarización es un componente crítico en pipelines de transcripción (ASR) y análisis de reuniones; por otro, el code-switching árabe-inglés es un fenómeno poco cubierto por los modelos multilingües convencionales. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB, lo que sugiere que los pesos pueden no estar publicados o que el repo contiene únicamente la model card.
+Es relevante porque documenta de forma reproducible (10 experimentos, Exp 0 a Exp 10) cómo combinar preprocesado de señal, umbralización con histéresis, proyección de energía de canales fantasma y un adaptador convolucional dilatado de muy bajo coste computacional para adaptar un diarizador a un dominio lingüístico no visto, sin reentrenar el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de `nvidia/Nemotron-3-Diarization`; el autor no detalla la arquitectura interna) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Modelo base de diarización (Nemotron-3-Diarization) congelado + adaptador temporal de convoluciones 1D dilatadas multi-escala (`TemporalResidualAdapter`) |
+| Parametros totales | 99 226 504 (modelo base congelado) + 6 098 (adaptador) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (procesa audio en ventanas de 10 ms; el adaptador cubre contexto temporal de hasta 1,0 s) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | árabe egipcio (ArzEn) e inglés, en régimen de code-switching |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | no disponible (el tamaño del repo es 0,0 GB) |
+| Idiomas soportados | árabe egipcio e inglés (code-switching ArzEn); el resto no disponible |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | no disponible (el repositorio ocupa 0,0 GB en el momento de la consulta) |
 
 ## Arquitectura y entrenamiento
 
-El autor no publica detalles sobre la arquitectura interna del sistema. La model card indica que el modelo se construye sobre `nvidia/Nemotron-3-Diarization` mediante tres componentes: un preprocesado (preproc), un adaptador de fine-tuning (FT Adapter) y una técnica de asignación de hablantes que el autor llama "collision-free math". No se especifica si el adaptador es de tipo LoRA, si se reentrena la cabeza de clasificación o si se modifica el pipeline de clustering de embeddings.
+El sistema es un pipeline híbrido. El núcleo es `nvidia/Nemotron-3-Diarization`, que se ejecuta con sus pesos originales congelados al 100 % para preservar la capacidad de discriminación entre voces (la confusión entre hablantes del modelo base era de solo 0,64 %). Sobre las salidas de logits a resolución de 10 ms se aplica un `TemporalResidualAdapter` de 6 098 parámetros formado por convoluciones 1D dilatadas multi-escala con dilataciones 1, 5 y 25, que cubren un contexto temporal de hasta 1,0 s. El adaptador se entrenó durante 40 épocas con AdamW (lr = 3e-3) y una función de pérdida combinada de 0,6 BCE + 0,4 Dice, con objetivos derivados de ficheros RTTM del split DEV emparejados mediante Hungarian Matching; la pérdida bajó de 0,3033 a 0,0413. Las logits se combinan con las originales mediante un blending residual calibrado con lambda = 0,40.
 
-Tampoco se documentan el número de tokens de audio utilizados, la composición del dataset de entrenamiento, ni si hubo etapas de RLHF o DPO (poco habituales en diarización). El único dato cuantitativo de entrenamiento/evaluación es el conjunto de test: más de 4 horas de audio ArzEn no visto durante el ajuste, con una media de 2,92 hablantes por segmento. La innovación declarada es la corrección de colisiones en la asignación de hablantes, que evita fusionar o duplicar identidades cuando dos voces comparten características acústicas en contextos de cambio de idioma.
+Alrededor del modelo se añaden dos capas de procesamiento. La capa de audio aplica eliminación de DC offset, filtro paso banda Butterworth de orden 4 con fase cero (80–7600 Hz) mediante `sosfiltfilt` sin desplazamiento temporal, y AGC con puerta de ruido (ventana de 50 ms, ganancia 2,5x–3,0x sobre habla débil) más compresión soft-knee tanh. La capa de decisión matemática aplica histéresis con doble umbral (apertura 0,45 y cierre 0,25 tras calibración), dilatación de fronteras (0,16 s al inicio, 0,24 s al final), cierre morfológico temporal 1D para unir pausas de respiración de hasta 1,30 s, y proyección de energía de canales fantasma para eliminar hablantes espurios con menos de 15 s de habla total. Los parámetros se aprendieron por descenso de coordenadas sobre el split DEV (C03-R01, C03-R03, C03-R06), sin fuga de datos hacia TEST.
 
 ## Capacidades
 
-- Diarización de hablantes (segmentación y agrupación por identidad) en audio de conversaciones de negocios.
-- Manejo de code-switching árabe egipcio-inglés dentro de un mismo turno de habla.
-- Estimación del número de hablantes por reunión o episodio, con acierto exacto en el benchmark del autor.
-- Generación de etiquetas de hablante (speaker turns) con marcas temporales, aptas para alinear con transcripciones ASR.
-- Preprocesado de audio integrado en el pipeline (limpieza y normalización previa a la inferencia).
+- Diarización de hablantes en audio de 16 kHz mono WAV, con resolución temporal de 10 ms.
+- Manejo de conversaciones con 2 a 3 hablantes, típicas de entrevistas y diálogos naturales.
+- Soporte de code-switching árabe egipcio–inglés, con corrección explícita del artefacto de hablante fantasma que genera el cambio de idioma.
+- Detección de actividad de voz con umbralización por histéresis y unión de pausas de respiración.
+- Calibración automática de hiperparámetros sobre split de validación (descenso de coordenadas).
+- Inferencia con el modelo base congelado más un adaptador entrenable de muy bajo coste.
 - No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio más allá de la diarización.
 
 ## Casos de uso
 
-- Transcripción de reuniones con code-switching: el sistema etiqueta cada intervención con su hablante antes de pasar el audio a un ASR, de modo que la transcripción final atribuya correctamente las frases en árabe y en inglés a cada participante.
-- Análisis de programas de televisión y pódcasts de negocios: el modelo está calibrado sobre el dominio "Shark Tank Egypt", por lo que es adecuado para episodios con varios emprendedores e inversores alternando idiomas.
-- Generación de actas y resúmenes de reuniones: al conocer el número exacto de hablantes, se pueden construir resúmenes por interlocutor sin duplicar identidades, algo que falla con sistemas que sobreestiman el recuento.
-- Investigación en lingüística de corpus: permite segmentar corpus ArzEn por hablante para estudiar patrones de cambio de código, tiempos de habla y alternancia de turnos.
-- Sistemas de compliance y auditoría de llamadas: en entornos de atención al cliente bilingües (árabe egipcio-inglés) permite verificar quién dijo qué en una grabación.
-- Pipelines de subtitulado: la salida de diarización se puede usar para colorear o etiquetar subtítulos por hablante en contenido audiovisual bilingüe.
-- Preprocesado para modelos de resumen y QA sobre audio: la diarización previa mejora la calidad de sistemas posteriores que necesitan saber cuántos interlocutores hay y cuándo habla cada uno.
+- Análisis de entrevistas y pitch de negocios: el sistema segmenta quién habla en cada momento en grabaciones de Shark Tank Egypt, permitiendo atribuir cada intervención a un inversor o emprendedor concreto con un DER de 9,14 % en test.
+- Transcripción diarizada para reuniones bilingües: al separar hablantes en audio árabe egipcio con préstamos en inglés, se puede alimentar un ASR posterior con etiquetas de hablante para generar actas por participante.
+- Investigación en code-switching: el pipeline corrige el cuarto hablante fantasma que aparece al cambiar de árabe a inglés, lo que lo hace adecuado para corpus lingüísticos donde la identidad del hablante debe ser estable entre idiomas.
+- Análisis de inversión y due diligence: extraer métricas de participación por hablante (tiempo de habla, número de turnos) en grabaciones de negociación para estudiar dinámicas de negociación.
+- Generación de datasets etiquetados: la capa de calibración automática sobre DEV permite reajustar umbrales a nuevos dominios de audio sin anotación manual extensa.
+- Integración en pipelines de análisis de medios: al operar sobre WAV de 16 kHz mono y producir segmentos con marcas temporales, encaja en flujos de procesamiento por lotes de horas de audio.
+- Evaluación comparativa de diarizadores: los 10 experimentos documentados sirven como referencia reproducible para medir el impacto de preprocesado y postprocesado sobre un modelo base congelado.
 
 ## Benchmarks y rendimiento
 
-El autor publica un benchmark de 13 archivos sobre un conjunto de test ArzEn no visto de más de 4 horas, comparando el sistema base con su versión ajustada. Los datos son los siguientes:
+Resultados sobre el conjunto de test de ArzEn (13 archivos, más de 4 horas). Los valores de las dos primeras filas corresponden a dos muestras (C03-R04 y C03-R08); el resto, a los 13 archivos o a las muestras indicadas en la model card.
 
-| Sistema | Hablantes (ref. 2,92) | DER (collar 0,0 s) | DER (collar 0,25 s) | Missed % | False Alarm % | Confusion % | JER % |
-|---|---|---|---|---|---|---|---|
-| `nvidia/Nemotron-3-Diarization` (raw) | 3,46 | 21,84 % | 19,72 % | 19,06 % | 2,14 % | 0,64 % | 20,72 % |
-| Ours (preproc + FT adapter + collision-free math) | 2,92 (100 % exacto) | 8,29 % | 7,01 % | 3,63 % | 3,67 % | 0,99 % | 11,21 % |
+| Configuracion | DER 0,0 s | DER 0,25 s | Missed | False Alarm | Confusion | JER |
+|---|---|---|---|---|---|---|
+| Exp 0, modelo base (2 muestras) | 24,86 % | 22,43 % | 23,05 % | 1,74 % | 0,06 % | 20,98 % |
+| Exp 0, modelo base (13 archivos) | 21,84 % | 19,72 % | 19,06 % | 2,14 % | 0,64 % | 20,72 % |
+| Exp 1, solo preprocesado (2 muestras) | 22,76 % | no disponible | 20,73 % | no disponible | no disponible | 19,34 % |
+| Exp 2, solo capa matematica (2 muestras) | 10,26 % | 8,66 % | 6,74 % | no disponible | no disponible | 9,94 % |
+| Exp 3, preprocesado + matematica (2 muestras) | 9,98 % | 8,37 % | 5,97 % | no disponible | no disponible | no disponible |
+| Exp 4, calibracion automatica en DEV (test) | 9,21 % | 7,57 % | 3,60 % | no disponible | no disponible | 9,76 % |
+| Exp 5, adaptador temporal (test) | 9,14 % | 7,56 % | no disponible | no disponible | 0,31 % | 9,60 % |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, AMI, VoxConverse o CALLHOME) en la información disponible.
+El modelo base predijo 3,46 hablantes de media frente a 2,92 reales, con 7 de 13 archivos con un hablante de más; tras la capa matemática el número de hablantes se corrigió al 100 % en las muestras evaluadas. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El autor no publica tamaño de parámetros ni requisitos.
+- VRAM estimada para inferencia: no disponible. El modelo base tiene 99,2 millones de parámetros y el adaptador 6 098, lo que sugiere un requisito moderado, pero no se especifica el consumo real.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no se puede confirmar sin conocer el tamaño del modelo.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Al tratarse de un sistema de diarización, lo habitual sería un pipeline de audio (por ejemplo, basado en PyTorch) más que un servidor de texto.
+- Compatibilidad con GPU de consumo: no disponible; por el tamaño del modelo base es plausible que quepa en GPU de consumo, pero no hay datos confirmados.
+- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el pipeline requiere el modelo Nemotron-3-Diarization y el adaptador entrenado).
 - Latencia y throughput: no disponibles.
-- Nota: el repositorio ocupa 0,0 GB, por lo que conviene verificar si los pesos están realmente publicados antes de planificar el despliegue.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | DER en ArzEn test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SharkTank-ArabicEnglish-Diarizer | Diarización ajustada sobre Nemotron-3 | Árabe egipcio + inglés (code-switching) | no disponible | OpenMDW-1.1 | Hugging Face (0 descargas) |
-| `nvidia/Nemotron-3-Diarization` | Diarización genérica | no disponible | no disponible | no disponible en la información proporcionada | Hugging Face (modelo base) |
-| `pyannote/speaker-diarization-3.1` | Pipeline de diarización | Multilingüe | no aplica (audio) | Condicional (requiere aceptar términos en HF) | Hugging Face |
-| `nvidia/diar_sortformer` / NeMo | Diarización basada en Sortformer | Multilingüe | no aplica (audio) | no disponible en la información proporcionada | NGC / Hugging Face |
+| SharkTank-ArabicEnglish-Diarizer (Exp 5) | 99,2 M + 6 098 | no disponible | 9,14 % (0,0 s) | openmdw-1.1 | Hugging Face |
+| nvidia/Nemotron-3-Diarization (base) | 99,2 M | no disponible | 21,84 % (0,0 s) | no disponible | referencia en arXiv:2611.12246 |
+| Otras alternativas de diarización | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa solo es posible frente al modelo base, para el que el autor reporta una mejora de 13,55 puntos de DER con collar de 0,0 s. No hay datos públicos que permitan comparar este sistema con pyannote o Sortformer en el mismo conjunto ArzEn.
+La única comparación con datos es frente al modelo base del que deriva. No se dispone de información sobre otros diarizadores comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el ajuste está calibrado sobre el dominio "Shark Tank Egypt", por lo que el rendimiento puede degradarse fuera de diálogos de negocios con ese perfil acústico y de locutores.
-- Riesgo de sobreajuste al número de hablantes: el benchmark reporta 100 % de acierto exacto en el recuento sobre su propio test; conviene validar con datos externos antes de asumir ese comportamiento.
-- Idiomas: solo se documenta árabe egipcio e inglés; no hay evidencia de soporte para otros dialectos árabes (golfo, levante, magrebí) ni para otras combinaciones de code-switching.
-- Alucinación: en diarización el riesgo equivalente es la atribución errónea de turnos o la invención de hablantes; el autor reporta 3,67 % de falsas alarmas, que en producción puede traducirse en segmentos asignados a un hablante inexistente.
-- Licencia: OpenMDW-1.1; es necesario revisar sus términos antes de uso comercial, ya que no es una licencia permisiva estándar tipo Apache 2.0 o MIT.
-- Repositorio vacío o incompleto: 0,0 GB de tamaño y 0 descargas; verificar la disponibilidad real de los pesos y del código de inferencia.
-- Sin documentación de arquitectura ni de parámetros: dificulta estimar costes de despliegue, latencia y requisitos de GPU.
-- Fecha de creación futura (2026-11-23) en los metadatos: conviene contrastar la procedencia y madurez del artefacto antes de integrarlo en producción.
+- El repositorio de Hugging Face ocupa 0,0 GB en el momento de la consulta: no se confirma que los pesos estén publicados, por lo que la reproducibilidad depende de disponer del modelo base y del adaptador.
+- Los resultados de Exp 1 a Exp 3 se midieron sobre dos muestras (C03-R04 y C03-R08), no sobre los 13 archivos de test; la comparación directa con Exp 0 en los 13 archivos no es homogénea.
+- El ajuste de umbrales se calibró sobre tres archivos de DEV (C03-R01, C03-R03, C03-R06); puede no generalizar a otros dominios de audio, micrófonos o acentos.
+- El sistema está especializado en árabe egipcio con code-switching a inglés y en conversaciones de 2 a 3 hablantes; su comportamiento fuera de ese dominio no está documentado.
+- La capa de proyección de canales fantasma asume un umbral de 15 s de habla total por hablante; en grabaciones con intervenciones muy breves podría eliminar hablantes legítimos.
+- Riesgo de alucinación no aplicable en el sentido habitual (no es un modelo generativo), pero sí existe riesgo de segmentación errónea en pasajes con solapamiento de voces o ruido de fondo.
+- No se documentan sesgos demográficos ni evaluaciones de robustez frente a distintos acentos árabes.
+- La licencia openmdw-1.1 debe revisarse para uso comercial; no se detallan restricciones en la información disponible.
+- No se especifican requisitos de hardware ni latencia, lo que dificulta planificar un despliegue en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mbahaa08/SharkTank-ArabicEnglish-Diarizer
-- Modelo base: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Licencia OpenMDW-1.1: no disponible en la información proporcionada (se recomienda consultar el texto de la licencia referenciado en el repositorio)
-- Paper, blog o demo del autor: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/Mbahaa08/SharkTank-ArabicEnglish-Diarizer
+- Modelo base citado: nvidia/Nemotron-3-Diarization (referencia en arXiv:2611.12246)
+- Paper: arXiv:2611.12246 (noviembre de 2026)

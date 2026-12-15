@@ -2,86 +2,88 @@
 
 ## Resumen
 
-GluMind Global H12 es un modelo de prediccion de glucosa en sangre a partir de datos de monitorizacion continua de glucosa (CGM), frecuencia cardiaca y recuento de pasos. Lo desarrolla GlucoseDao y se publica bajo licencia Apache 2.0 en Hugging Face. El modelo aborda un problema concreto en el ambito de la diabetes: anticipar el valor de glucosa una hora hacia delante (12 pasos de 5 minutos) para permitir intervenciones tempranas, alertas y ajustes de tratamiento.
+GluMind 1-hour forecast (ID `GlucoseDao/glumind-global-h12`) es un modelo Transformer de predicción de series temporales desarrollado por GlucoseDAO, entrenado desde cero para pronosticar valores de glucosa en sangre una hora hacia delante a partir de lecturas de monitorización continua de glucosa (CGM) combinadas con frecuencia cardíaca y conteo de pasos. El modelo pertenece a la familia GluMind y se distribuye bajo licencia Apache 2.0 con el pipeline `time-series-forecasting`.
 
-Tecnicamente es un transformer encoder de dimension muy reducida (d_model de 32, 4 cabezas de atencion, 3 bloques y 128 unidades en la capa feed-forward) entrenado en modo "global", es decir, con un unico modelo compartido entre pacientes en lugar de un modelo por sujeto. La ventana de entrada es de 80 pasos (400 minutos de historial) y el horizonte de prediccion es de 12 pasos (60 minutos).
+Se trata de un Transformer compacto y especializado: recibe 80 pasos de entrada y predice un horizonte de 12 pasos de 5 minutos cada uno (60 minutos en total). Su dimensión de modelo es de solo 32 con 4 cabezas de atención, 3 bloques y 128 unidades en la capa feed-forward, lo que lo convierte en un modelo muy ligero orientado a inferencia en entornos con recursos limitados, como dispositivos vestibles o aplicaciones de salud móvil.
 
-Es relevante por su enfoque ligero y desplegable en entornos con recursos limitados, y por publicar metricas de validacion y test (MAE en torno a 11,7 mg/dL en test), lo que facilita una evaluacion rapida frente a alternativas mas pesadas. El repositorio tiene un tamano practicamente nulo (0.0 GB), lo que sugiere pesos de muy pocos parametros.
+Es relevante porque aborda un problema clínico concreto —la predicción a corto plazo de glucosa para pacientes con diabetes— con una arquitectura entrenada de forma global (modo `global`) sobre datos multimodales, y publica métricas de validación y test (MAE, RMSE, MARD) que permiten evaluar su utilidad real antes de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (pytorch) |
-| Parametros totales | no disponible (d_model 32, 3 bloques, ff_units 128; repo 0.0 GB) |
+| Arquitectura | Transformer (encoder) para series temporales |
+| Parametros totales | no disponible (d_model=32, n_blocks=3, ff_units=128) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 80 pasos de entrada (400 min a 5 min/paso); horizonte de 12 pasos (60 min) |
+| Longitud de contexto | 80 pasos de entrada (lecturas CGM); horizonte de prediccion de 12 pasos x 5 min = 60 min |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de series temporales) |
-| Licencia | Apache 2.0 |
+| Idiomas soportados | no disponible (modelo numerico de series temporales, no linguistico) |
+| Licencia | apache-2.0 |
 | Formato de pesos | PyTorch state dict (`best_model.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder con d_model de 32, 4 cabezas de atencion, 3 bloques y 128 unidades feed-forward, con dropout de 0.1. Recibe como entrada una secuencia de 80 pasos temporales (cada paso de 5 minutos, es decir, 400 minutos de historial) construida a partir de lecturas de CGM, frecuencia cardiaca y recuento de pasos, y produce 12 valores de glucosa futura (horizonte de 60 minutos). El entrenamiento se realizo en modo "global" con esquema de particion "classic", alcanzando la mejor epoca en la 26 con una perdida de validacion de 0.0015516681092495107.
+GluMind es un Transformer encoder de 3 bloques con dimensión de modelo 32, 4 cabezas de atención, 128 unidades feed-forward y dropout de 0.1. El modelo opera en modo de entrenamiento `global` con esquema de partición `classic`, lo que indica que se entrena un único modelo compartido entre sujetos en lugar de modelos personalizados por paciente. La entrada combina lecturas de CGM con características de frecuencia cardíaca y conteo de pasos, y produce una predicción multi-paso de 12 valores de glucosa (horizonte de una hora a intervalos de 5 minutos).
 
-La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino supervisado adicional. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal; el diseno apunta a un modelo compacto orientado a inferencia de bajo coste. Los metadatos de entrenamiento se distribuyen en `tuning_meta.json`, `best_info.json` y `tuning.txt`, que podrian contener informacion adicional sobre estadisticas del dataset.
+El entrenamiento se realizó desde cero en el repositorio `glucose-forecasting` de GlucoseDAO (run `glumind_global_h12_20260226_032703`), alcanzando su mejor época en la 26 con una pérdida de validación de 0.0015516681092495107. No se dispone de información sobre el número de tokens o muestras de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO (no aplicables en un modelo de forecasting numérico). Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Prediccion de glucosa a 60 minutos vista (12 pasos de 5 minutos) a partir de historial CGM.
-- Integracion de senales multimodales: glucosa, frecuencia cardiaca y recuento de pasos.
-- Modelo global: un unico conjunto de pesos aplicable a multiples pacientes, sin reentrenamiento por sujeto.
-- Inferencia sobre series temporales con ventana fija de 80 pasos.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues (no procesa texto).
-- No dispone de modo thinking, vision ni audio.
+- Pronóstico de glucosa a una hora vista (12 pasos de 5 minutos) a partir de 80 pasos de historial CGM.
+- Fusión multimodal de señales: lecturas de CGM, frecuencia cardíaca y conteo de pasos como entradas conjuntas.
+- Entrenamiento global: un único modelo aplicable a múltiples sujetos sin reentrenamiento por paciente.
+- Inferencia numérica de series temporales en PyTorch.
+- No dispone de capacidades de generación de texto, razonamiento lingüístico, código, matemáticas simbólicas, visión, audio, tool calling ni agentes.
+- No es un modelo multilingüe (no procesa lenguaje natural).
 
 ## Casos de uso
 
-- Alertas de hipoglucemia anticipada: el modelo predice la glucosa a 60 minutos y puede disparar avisos cuando el valor proyectado cae por debajo de un umbral, dando margen al paciente para actuar.
-- Ajuste de dosis de insulina asistido: la prediccion a una hora permite a sistemas de soporte a la decision sugerir ajustes de bolo o basal con antelacion, siempre bajo supervision clinica.
-- Paneles de monitorizacion para cuidadores: integrado en una app, el modelo proyecta la curva de glucosa y permite a familiares anticipar episodios en pacientes dependientes.
-- Analisis retrospectivo de datos CGM: el modelo puede ejecutarse sobre historicos para evaluar la calidad del control glucemico y detectar patrones de riesgo.
-- Investigacion en series temporales sanitarias: su tamano reducido lo hace util como baseline ligero en estudios comparativos de prediccion glucemica.
-- Despliegue en dispositivos con recursos limitados: al ser un transformer de dimension muy pequena, puede ejecutarse en moviles o dispositivos embebidos junto al sensor CGM, sin depender de la nube.
-- Sistemas de páncreas artificial hibrido (investigacion): como componente de prediccion dentro de bucles de control que ajustan la infusion de insulina.
+- Predicción de hipoglucemia inminente: el modelo anticipa valores de glucosa a 60 minutos, lo que permite generar alertas tempranas en sistemas de monitorización de pacientes diabéticos antes de que se produzca una caída peligrosa.
+- Sistemas de páncreas artificial (closed-loop): las predicciones a una hora pueden alimentar algoritmos de dosificación de insulina que ajustan la administración de forma anticipada, aprovechando el horizonte de 12 pasos.
+- Aplicaciones móviles de salud: por su tamaño reducido (d_model=32, 3 bloques), el modelo puede ejecutarse en dispositivos con recursos limitados o en el propio teléfono del paciente para estimaciones offline.
+- Investigación clínica en diabetes: evaluación de modelos de forecasting con métricas estandarizadas (MAE, RMSE, MARD) sobre cohortes CGM para comparar estrategias de tratamiento.
+- Integración con wearables: al combinar CGM con frecuencia cardíaca y pasos, el modelo puede enriquecer análisis de actividad física y su impacto glucémico en aplicaciones de salud deportiva o metabólica.
+- Sistemas de recomendación conductual: usar la predicción glucémica para sugerir ajustes de actividad, alimentación o descanso en aplicaciones de gestión de diabetes tipo 1 y tipo 2.
+- Benchmarking de modelos de forecasting: servir como línea base reproducible (con métricas publicadas y código de evaluación) para comparar nuevas arquitecturas de predicción glucémica.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas en la model card sobre validacion y test (MAE, RMSE y MARD):
+Métricas publicadas por el autor en la model card:
 
 | Conjunto | MAE | RMSE | MARD |
 |---|---|---|---|
-| Validacion (overall) | 11.433954238891602 | 17.869876861572266 | 8.46254825592041 |
-| Test (overall) | 11.698744773864746 | 18.456811904907227 | 8.520216941833496 |
+| Validación (overall) | 11.434 | 17.870 | 8.463 |
+| Test (overall) | 11.699 | 18.457 | 8.520 |
 
-No se han publicado comparaciones con otros modelos en la informacion disponible. Las unidades de MAE y RMSE se asumen en mg/dL segun la convencion habitual en prediccion glucemica, aunque la model card no lo explicita.
+No se han publicado resultados comparativos frente a otros modelos de forecasting glucémico en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con d_model 32 y 3 bloques, el modelo cabe holgadamente en cualquier GPU consumer (menos de 1 GB en la mayoria de configuraciones).
-- GPU recomendadas: no requiere GPU dedicada; cualquier GPU moderna (RTX 3060 o superior) es mas que suficiente. Tambien puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier modelo, e incluso en dispositivos embebidos.
-- Opciones de despliegue: PyTorch nativo (los pesos son un state dict); los scripts del autor usan `uv run` con `download_from_huggingface.py` y `evaluate_glumind.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en CPU y microsegundos en GPU.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de la arquitectura (d_model=32, 3 bloques, ff_units=128), el modelo es extremadamente ligero y cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte PyTorch es suficiente (RTX 3060, RTX 4090, A100, H100, etc.).
+- Cabe en GPU consumer: sí, con amplio margen; también es viable en CPU y en dispositivos embebidos.
+- Opciones de despliegue: PyTorch nativo (los pesos se distribuyen como `best_model.pt`, state dict). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La model card no referencia alternativas ni publica comparaciones. Se indica "no disponible".
+No se dispone de información sobre modelos comparables de forecasting glucémico en la información proporcionada.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GluMind 1-hour forecast | d_model=32, 3 bloques (total no disponible) | 80 pasos entrada / 12 pasos horizonte | MAE test 11.70, RMSE 18.46, MARD 8.52 | Apache 2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no esta validado clinicamente ni debe usarse como unico criterio para decisiones terapeuticas.
-- Riesgo de error en prediccion: un MAE de ~11,7 mg/dL en test implica desviaciones que pueden ser clinicamente relevantes en rangos de hipoglucemia o hiperglucemia.
-- Sin documentacion sobre sesgos: no se especifica la demografia de los pacientes de entrenamiento, por lo que el rendimiento puede degradarse en poblaciones no representadas.
-- Dependencia de la calidad de las senales de entrada: requiere CGM, frecuencia cardiaca y pasos alineados temporalmente; entradas ruidosas o ausentes degradan la prediccion.
-- Ventana de contexto fija de 80 pasos: no admite historiales mas largos sin reingenieria.
-- Sin soporte de texto ni multilingue: no es un modelo de lenguaje.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Repositorio con muy pocas descargas y sin comunidad: no hay evidencia de validacion independiente.
+- Sesgos conocidos: no documentados; al entrenarse en modo global sobre una cohorte concreta (los datos de test referencian `livia_glumind_ready.csv`), el rendimiento puede degradarse en poblaciones con distribuciones glucémicas distintas.
+- Riesgo de alucinación: no aplica en sentido lingüístico, pero sí existe riesgo de predicciones erróneas en situaciones fisiológicas no representadas en el entrenamiento (ejercicio intenso, enfermedad, errores de sensor).
+- Limitaciones de contexto o idioma: el modelo solo admite 80 pasos de entrada y un horizonte de 12 pasos; no procesa lenguaje natural ni otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al tratarse de una aplicación clínica potencial, debe validarse regulatoria y clínicamente antes de cualquier uso en pacientes reales.
+- Caveats para producción: no se documentan cuantizaciones ni formatos optimizados (ONNX, TorchScript); el repo indica tamaño 0.0 GB, por lo que la descarga de pesos debe verificarse; las métricas publicadas son agregadas (`overall`) y no hay desglose por subgrupos de pacientes.
+- No es un dispositivo médico: los pronósticos no deben usarse como única base para decisiones de dosificación de insulina sin supervisión clínica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GlucoseDao/glumind-global-h12
+- Repositorio de entrenamiento: https://github.com/GlucoseDAO/glucose-forecasting

@@ -2,106 +2,98 @@
 
 ## Resumen
 
-Geode-TTS-Melo-zh es un modelo de sintesis de voz (text-to-speech) en formato ONNX, derivado del modelo chino de MeloTTS (MeloTTS zh_en) desarrollado por MyShell.ai y convertido para sherpa-onnx por el proyecto k2-fsa. El autor, Maximilian228, lo redistribuye sin modificaciones como la voz china de su aplicacion Geode, que cubre interfaz en chino simplificado y tradicional. Se trata, por tanto, de un reempaquetado de un modelo upstream ya existente, no de un entrenamiento nuevo.
+Geode-TTS-Melo-zh es un paquete de voz sintetica para texto a voz (TTS) en chino y ingles, empaquetado para el runtime sherpa-onnx y utilizado como una de las voces de la aplicacion Geode. El modelo subyacente es MeloTTS (variante zh_en) de MyShell.ai, convertido a ONNX por el proyecto k2-fsa/sherpa-onnx y re-alojado sin cambios por el autor Maximilian228. La arquitectura es VITS, un modelo end-to-end de sintesis neuronal con un unico hablante femenino y salida a 44,1 kHz.
 
-Tecnicamente es un modelo VITS (Variational Inference with adversarial learning for end-to-end Text-to-Speech) con un unico hablante femenino, salida a 44,1 kHz y soporte de chino (simplificado y tradicional) e ingles. El paquete incluye `model.onnx` en fp32 de 170 MB, `tokens.txt`, `lexicon.txt`, los diccionarios de cppjieba en `dict/` y varias FST de normalizacion textual (fechas, telefonos, numeros, heteronimos). El repositorio completo ocupa 0,2 GB.
-
-Su relevancia es practica: permite sintesis de voz en dispositivo (on-device) mediante sherpa-onnx sin dependencias de nube, con un consumo de memoria medido de 418 MB y un RTF de 1,29 en un movil de gama media (Redmi Note 9 Pro, Snapdragon 720G, 2 hilos). La licencia MIT y la atribucion clara a MeloTTS y cppjieba facilitan su integracion en productos comerciales.
+Su relevancia practica radica en que esta disenado para inferencia en dispositivo (on-device), sin conexion a red: el paquete pesa 0,2 GB e incluye el grafo `model.onnx` en fp32 (170 MB), el vocabulario de tokens, un lexico, diccionarios de cppjieba y FSTs de reglas para normalizacion de fechas, numeros y heteronimos. El autor publica mediciones de ida y vuelta con Whisper large-v3-turbo sobre 30 frases de FLEURS cmn, y un consumo de memoria de 418 MB (VmHWM) con RTF 1,29 en un Redmi Note 9 Pro con dos hilos, lo que permite calibrar expectativas de rendimiento real en movil.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (end-to-end TTS con aprendizaje adversarial) |
+| Arquitectura | VITS (texto a voz neuronal end-to-end) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo TTS, entrada de texto) |
-| Tipos de cuantizacion | fp32 (el fichero int8 del release upstream es un puntero LFS vacio y no se incluye) |
+| Longitud de contexto | no disponible (no aplica a TTS) |
+| Tipos de cuantizacion | fp32 en `model.onnx` (170 MB); el fichero int8 de la release upstream es un puntero LFS vacio y no se incluye |
 | Idiomas soportados | chino (zh-Hans y zh-Hant) e ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx`, fp32, 170 MB) |
-| Frecuencia de muestreo | 44,1 kHz |
-| Voces | una voz femenina |
-| Runtime objetivo | sherpa-onnx |
-| Recursos auxiliares | `tokens.txt`, `lexicon.txt`, `dict/` (cppjieba), FST `date.fst`, `phone.fst`, `number.fst`, `new_heteronym.fst` |
+| Formato de pesos | ONNX (`model.onnx`), con `tokens.txt`, `lexicon.txt`, `dict/` (cppjieba) y FSTs de reglas (`date.fst`, `phone.fst`, `number.fst`, `new_heteronym.fst`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS, un sistema end-to-end que combina un encoder de texto, un prior variacional, un decoder generativo y un discriminador adversarial entrenado conjuntamente. VITS produce audio de forma directa a partir de fonemas sin necesidad de un vocoder separado en tiempo de inferencia, lo que simplifica el despliegue y reduce la latencia en dispositivos. En este paquete concreto, la entrada de texto se normaliza mediante lexico y FST antes de la conversion a fonemas, y el modelo se ejecuta a traves de sherpa-onnx.
+El modelo sigue la arquitectura VITS, un esquema end-to-end que combina un codificador de texto, un prior variacional y un decodificador neuronal que genera la forma de onda, sin necesidad de un vocoder separado en tiempo de inferencia. El paquete corresponde a la variante MeloTTS zh_en de MyShell.ai, con un unico hablante femenino y frecuencia de muestreo de 44,1 kHz. La conversion a ONNX la realiza el proyecto k2-fsa/sherpa-onnx (release `tts-models`, archivo `vits-melo-tts-zh_en.tar.bz2`) y el autor lo re-aloja sin modificaciones.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus, ni sobre el uso de RLHF o DPO (no aplicables en un sistema TTS de este tipo). El trabajo tecnico relevante de este repositorio es la conversion a ONNX realizada por k2-fsa/sherpa-onnx y la inclusion de los recursos de normalizacion textual (diccionarios cppjieba y FST de reglas) que permiten procesar numeros, fechas, telefonos y heteronimos en chino. El autor indica que los caracteres tradicionales se leen a traves del mismo lexico que los simplificados.
+Para el procesamiento de texto, el paquete incluye diccionarios de cppjieba (MIT) y cuatro FST de reglas que normalizan fechas, numeros y heteronimos. Los caracteres tradicionales se leen a traves del mismo lexico que los simplificados, lo que permite atender interfaces en zh-Hans y zh-Hant con un unico conjunto de pesos. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto en chino simplificado, chino tradicional e ingles.
-- Voz femenina unica con salida a 44,1 kHz.
-- Normalizacion textual integrada para fechas, numeros de telefono, cifras y heteronimos mediante FST.
-- Segmentacion y analisis lexico en chino mediante los diccionarios de cppjieba incluidos en `dict/`.
-- Inferencia on-device mediante sherpa-onnx, sin dependencia de servicios en la nube.
-- Ejecucion en CPU con multiples hilos (configuracion probada con 2 hilos).
-- No soporta clonacion de voz, control de emocion, tool calling ni razonamiento multi-paso; es exclusivamente un modelo TTS.
+- Sintesis de voz en chino simplificado, chino tradicional e ingles con un unico hablante femenino a 44,1 kHz.
+- Lectura de texto mixto chino-ingles dentro de una misma frase mediante el lexico compartido.
+- Normalizacion de texto con FST de reglas para fechas, telefonos, numeros y heteronimos.
+- Inferencia completamente offline en dispositivo mediante sherpa-onnx; tambien compatible con el motor int8 propio de Geode a partir de la version 0.10.12.
+- Soporte de ejecucion en GPU en los ajustes de voz de Geode (opcion "Runs on").
+- No se documentan capacidades de clonacion de voz, control de emocion, tool calling ni razonamiento multi-paso; es un modelo puramente de texto a voz.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones moviles: integracion via sherpa-onnx para leer contenido en chino o ingles sin conexion, con un consumo medido de 418 MB de memoria maxima en un Snapdragon 720G, adecuado para telefonos de gama media.
-- Asistentes de accesibilidad: conversion de texto a voz para usuarios con discapacidad visual en aplicaciones con interfaz en chino simplificado o tradicional, aprovechando que ambos conjuntos de caracteres se resuelven con el mismo lexico.
-- Navegacion y avisos por voz en dispositivos embebidos: la normalizacion de fechas, numeros y telefonos mediante FST permite leer de forma natural direcciones, horarios e importes sin preprocesado adicional.
-- Aprendizaje de idiomas: reproduccion de frases en chino e ingles con una voz consistente para ejercicios de escucha y practica de pronunciacion.
-- Lectura de notificaciones y mensajes en segundo plano: el bajo consumo de memoria y la ejecucion en CPU permiten mantener el motor TTS activo en aplicaciones Android sin competir por la GPU.
-- Prototipado rapido de interfaces conversacionales: al ser un paquete ONNX autocontenido con licencia MIT, se puede desplegar en pipelines de prueba o demos sin gestionar licencias de servicios comerciales de TTS.
-- Localizacion de contenido: generacion de audio para articulos o documentacion en chino e ingles dentro de flujos de publicacion automatizados.
+- Lectura en voz alta de respuestas en asistentes conversacionales: Geode lo emplea como una de sus voces para leer respuestas del chat en modo manos libres y offline, con el paquete descargado y residente en memoria solo mientras se usa.
+- Aplicaciones moviles sin conexion: el paquete de 0,2 GB y el consumo medido de 418 MB (VmHWM) en un Redmi Note 9 Pro lo hacen viable para lectura de noticias, articulos o mensajes en dispositivos de gama media.
+- Accesibilidad para personas con discapacidad visual: lectura de pantalla en chino simplificado y tradicional con un unico recurso, sin depender de servicios en la nube.
+- Aprendizaje de idiomas: reproduccion de frases en chino e ingles con pronunciacion consistente para ejercicios de escucha y repeticion.
+- Kioscos y terminales de atencion: anuncios de turnos, numeros y fechas en entornos con conectividad limitada, aprovechando las FST de normalizacion de numeros y fechas.
+- Integracion en pipelines de sherpa-onnx: uso del paquete como voz adicional en aplicaciones de escritorio o embebidas que ya utilicen el runtime de k2-fsa, sin conversiones adicionales.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion de calidad mediante round trip con Whisper large-v3-turbo sobre 30 frases de FLEURS en mandarin (cmn), comparando el CER del audio sintetizado frente al de las grabaciones reales:
+El autor publica una evaluacion de ida y vuelta (sintesis transcrita con Whisper large-v3-turbo) sobre 30 frases de FLEURS cmn, reportando el error de caracteres (CER) de la sintesis frente al de las grabaciones reales:
 
-| Entrada | CER sintetizado | CER grabacion real |
+| Prueba | CER sintesis | CER grabaciones reales |
 |---|---|---|
-| Texto en simplificado | 12,2 | 7,7 |
-| Mismo texto en tradicional | 14,5 | 7,7 |
+| Texto en chino simplificado | 12,2 | 7,7 |
+| El mismo texto en caracteres tradicionales | 14,5 | 7,7 |
 
-Rendimiento en dispositivo (Redmi Note 9 Pro, Snapdragon 720G, 2 hilos):
+Rendimiento en dispositivo medido por el autor:
 
-| Metrica | Valor |
-|---|---|
-| RTF | 1,29 |
-| Memoria maxima (VmHWM) | 418 MB |
+| Dispositivo | Hilos | RTF | Memoria (VmHWM) |
+|---|---|---|---|
+| Redmi Note 9 Pro (Snapdragon 720G) | 2 | 1,29 | 418 MB |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo TTS.
+No se han publicado resultados de benchmarks estandar (como MMLU, HumanEval o GSM8K) porque no aplican a un modelo de texto a voz. No hay datos de MOS ni de comparativas subjetivas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el escenario probado; el modelo se ejecuta en CPU. El fichero ONNX fp32 ocupa 170 MB y el pico de memoria medido en inferencia es de 418 MB.
-- GPU recomendadas: no disponibles; el autor no documenta ejecucion en GPU. Al ser ONNX, podria ejecutarse con proveedores de ejecucion compatibles, pero no hay datos publicados.
-- GPU de consumo: no hay datos de ejecucion en RTX 4090 u otras GPU de consumo; el caso documentado es CPU movil.
-- Despliegue: sherpa-onnx es el runtime de referencia. El paquete incluye todos los ficheros necesarios (`model.onnx`, `tokens.txt`, `lexicon.txt`, `dict/`, FST).
-- Latencia y throughput: RTF de 1,29 en Snapdragon 720G con 2 hilos, es decir, aproximadamente 1,29 segundos de computo por segundo de audio generado en ese dispositivo. No se documentan cifras en otros hardware.
+- VRAM estimada: no disponible de forma explicita; el grafo `model.onnx` en fp32 ocupa 170 MB, por lo que la huella de memoria en GPU deberia ser del orden de unos cientos de megabytes, coherente con los 418 MB de memoria de proceso medidos en CPU movil.
+- GPU recomendadas: no se especifican modelos concretos; Geode ofrece la opcion de ejecutar en GPU en sus ajustes de voz. Cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser mas que suficiente para un modelo de este tamano.
+- Cabe en GPU consumer: si, con amplio margen, dado el tamano del grafo (170 MB en fp32).
+- Opciones de despliegue: sherpa-onnx (runtime principal, con configuracion VITS y los ficheros `tokens.txt`, `lexicon.txt`, `dict/` y FST), motor int8 propio de Geode (0.10.12 o superior) y, en general, cualquier runtime capaz de ejecutar ONNX con la arquitectura VITS.
+- Latencia y throughput: RTF 1,29 con 2 hilos en Snapdragon 720G, lo que indica sintesis ligeramente mas lenta que tiempo real en ese movil de gama media; el autor senala que el motor int8 de Geode es mas rapido y consume menos memoria que sherpa-onnx, aunque no publica cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Frecuencia | Licencia | Formato | Notas |
+| Modelo | Arquitectura | Idiomas | Muestreo | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| Geode-TTS-Melo-zh | VITS | zh (Hans/Hant), en | 44,1 kHz | MIT | ONNX | Reempaquetado de MeloTTS zh_en para sherpa-onnx |
-| MeloTTS zh_en (upstream) | VITS | zh, en | 44,1 kHz | MIT | PyTorch / ONNX | Modelo original de MyShell.ai; el paquete int8 del release upstream esta vacio |
-| Otros modelos sherpa-onnx VITS | VITS | variable | variable | variable | ONNX | La coleccion `tts-models` de k2-fsa incluye varias voces con el mismo runtime |
+| Geode-TTS-Melo-zh (este) | VITS | zh (Hans/Hant), en | 44,1 kHz | MIT | ONNX + lexico + FST | Un hablante femenino; empaquetado para sherpa-onnx |
+| MeloTTS zh_en (upstream, MyShell.ai) | VITS | zh, en | 44,1 kHz | MIT | PyTorch / ONNX | Origen del que deriva este paquete; incluye int8 en la release original |
+| Piper (rhasspy) | VITS | multiples | variable (16-22,05 kHz habitual) | MIT | ONNX | Ecosistema amplio de voces; muestreo tipicamente menor |
+| Coqui XTTS v2 | GPT condicionado + vocoder | multiples | 24 kHz | Coqui Public Model License (no comercial) | PyTorch | Clonacion de voz; licencia restrictiva para uso comercial |
 
-No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
+No se dispone de comparativas de calidad (MOS) entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Una sola voz femenina: no hay seleccion de hablante ni control de prosodia o emocion.
-- Calidad limitada en chino tradicional: el CER sube de 12,2 a 14,5 en la prueba del autor, frente a 7,7 de las grabaciones reales.
-- El fichero int8 del release upstream es un puntero LFS vacio, por lo que solo se distribuye la version fp32 de 170 MB.
-- No se documentan sesgos especificos, pero al derivar de un corpus de entrenamiento no publico, pueden aparecer sesgos de pronunciacion o prosodia no caracterizados.
-- Riesgo de errores de normalizacion en textos con formatos numericos o heteronimos no cubiertos por las FST incluidas.
-- El modelo es un reempaquetado sin modificaciones; las mejoras o correcciones deben provenir de MeloTTS o de k2-fsa/sherpa-onnx.
-- Licencia MIT: permite uso comercial, pero requiere mantener la atribucion a MeloTTS (MyShell.ai) y a los diccionarios de cppjieba.
-- El rendimiento medido (RTF 1,29) corresponde a un dispositivo concreto; en hardware mas lento la sintesis puede no ser en tiempo real.
+- Un unico hablante femenino: no hay control de genero, edad, emocion ni clonacion de voz.
+- El CER de sintesis en chino simplificado (12,2) es notablemente superior al de las grabaciones reales (7,7), y empeora en caracteres tradicionales (14,5); conviene validar la inteligibilidad en el dominio concreto de uso.
+- El fichero int8 de la release upstream es un puntero LFS vacio, por lo que el paquete solo incluye fp32; quien necesite int8 debera cuantizar por su cuenta o usar el motor propio de Geode.
+- El rendimiento medido en movil (RTF 1,29 con 2 hilos) implica sintesis mas lenta que tiempo real en hardware de gama media; para lectura en directo puede ser necesario el motor int8 o GPU.
+- No hay datos publicados sobre sesgos, cobertura de dominios tecnicos ni comportamiento ante texto fuera de dominio (siglas, nombres propios, codigo).
+- Licencia MIT del modelo, pero conviene revisar las licencias de los componentes incluidos: sherpa-onnx es Apache-2.0 y los diccionarios de cppjieba son MIT.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un re-alojamiento sin validacion comunitaria independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Maximilian228/Geode-TTS-Melo-zh
+- Hugging Face: https://huggingface.co/Maximilian228/Geode-TTS-Melo-zh
+- Aplicacion Geode: https://geode.tifu.xyz
+- Geode en Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode
 - MeloTTS (MyShell.ai): https://github.com/myshell-ai/MeloTTS
 - sherpa-onnx (k2-fsa): https://github.com/k2-fsa/sherpa-onnx
 - Diccionarios cppjieba: https://github.com/yanyiwu/cppjieba
-- Aplicacion Geode: https://geode.tifu.xyz

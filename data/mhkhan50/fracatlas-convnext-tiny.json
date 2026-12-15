@@ -5,7 +5,7 @@
   "author": "MHkhan50",
   "url": "https://huggingface.co/MHkhan50/fracatlas-convnext-tiny",
   "created_at": "2026-11-21T23:10:19.000Z",
-  "updated_at": "2026-11-21T23:18:25.000Z",
+  "updated_at": "2026-12-14T10:10:16.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 154,
+  "downloads_30d": 157,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

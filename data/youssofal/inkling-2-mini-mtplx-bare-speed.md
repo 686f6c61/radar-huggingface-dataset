@@ -2,112 +2,119 @@
 
 ## Resumen
 
-Inkling-2-Mini-MTPLX-Bare-Speed es un paquete de pesos cuantizados del modelo Inkling-2-Mini de Thinking Machines Lab, preparado por el usuario Youssofal para su ejecución local en Apple Silicon mediante MTPLX, una aplicación y CLI para modelos locales en macOS. El modelo base es un MoE de 26.437.722.672 parámetros totales con aproximadamente 3.400 millones de parámetros activos por token y una ventana de contexto de hasta 1M tokens, orientado a código, agentes e imágenes (pipeline image-text-to-text).
+Inkling-2-Mini-MTPLX-Bare-Speed es un paquete cuantizado del modelo Inkling-2-Mini de Thinking Machines Lab, distribuido por el usuario Youssofal para ejecutarse en Apple Silicon mediante MTPLX, una app y CLI de inferencia local para macOS. El modelo base es un MoE de 26.400 millones de parámetros totales con 3.400 millones activos por token, orientado a programación, agentes e imágenes, con una ventana de contexto de hasta 1M de tokens según la model card del autor. Este paquete concreto aplica cuantización de 4 bits en atención, cabeza de salida y embeddings, y mantiene los pesos NVFP4 oficiales en las capas de expertos 0 a 19, recodificando las capas 20 a 23 de MXFP8 a NVFP4.
 
-Este pack concreto, denominado "Bare Speed", mantiene los pesos oficiales de 4 bits en los expertos y aplica además cuantización de 4 bits a la atención, la cabeza de salida y los embeddings, lo que lo convierte en el más pequeño de los tres packs de Inkling 2 Mini publicados por MTPLX: 16,0 GB de descarga. Incluye la torre de visión completa, por lo que puede leer capturas de pantalla, diagramas y fotografías.
-
-Su relevancia radica en que incorpora decodificación especulativa mediante la propia cabeza de borrador (draft head) del modelo, con predicción multi-token (MTP): MTPLX redacta varios tokens por adelantado y los verifica en una sola pasada del modelo completo, preservando la distribución del modelo original. Está pensado para Macs M3, M4 y M5 con 24 GB o más de memoria unificada.
+La relevancia de este paquete radica en que incorpora decodificación especulativa mediante la cabeza de borrador propia del modelo (multi-token prediction), de modo que MTPLX propone varios tokens y los verifica en una sola pasada del modelo completo, preservando la distribución del modelo original. El paquete incluye la torre de visión completa, por lo que puede procesar capturas de pantalla, diagramas y fotografías. El tamaño de descarga es de 16,0 GB y el repo ocupa 31,4 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) transformer con torre de visión; decodificación especulativa MTP |
-| Parametros totales | 26.437.722.672 |
-| Parametros activos | ~3.400 millones por token |
-| Longitud de contexto | Hasta 1M tokens |
-| Tipos de cuantizacion | 4 bits (expertos, atención, cabeza de salida y embeddings); el proyecto ofrece también build FP16 para M1/M2 y pack "Optimized Quality" de 20,2 GB |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería mtplx) |
+| Arquitectura | MoE (mixture of experts) con torre de visión; cuantización NVFP4 y 4 bits |
+| Parametros totales | 26.400 millones (26.4B), según la model card del autor |
+| Parametros activos | 3.400 millones (3.4B) por token |
+| Longitud de contexto | Hasta 1M de tokens (según la model card del autor) |
+| Tipos de cuantizacion | NVFP4 (expertos), 4 bits en grupos de 64 (atención, cabeza de salida, embeddings), 8 bits (etiqueta del repo), FP16 (build para M1/M2) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (librería mtplx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 26.437 millones de parámetros totales y unos 3.400 millones activos por token, según los datos de su model card. Incorpora una torre de visión completa que permite entrada image-text-to-text, y una cabeza de predicción multi-token (MTP) que actúa como draft head para decodificación especulativa. El contexto declarado alcanza 1M tokens.
+El modelo base Inkling-2-Mini es un transformer de tipo mixture of experts con 26.400 millones de parámetros totales y 3.400 millones activos por token, según los datos de la model card. Incorpora una torre de visión completa que permite entrada de imagen y texto (pipeline image-text-to-text). El paquete Bare Speed aplica una cuantización mixta: las capas de expertos 0 a 19 conservan los pesos NVFP4 oficiales, las capas 20 a 23 se recodifican de MXFP8 a NVFP4, y las proyecciones de atención, la cabeza de salida y los embeddings usan pesos de 4 bits en grupos de 64, con calibración offline de activaciones (activation-aware rounding) en las proyecciones de atención y la cabeza de salida, además de una base de Hadamard con signo plegada offline en las proyecciones y tablas de atención relativa.
 
-Este pack no reentrena el modelo: parte de los pesos oficiales de Thinking Machines Lab y aplica cuantización de 4 bits a los expertos (pesos oficiales 4-bit) y también a atención, cabeza de salida y embeddings, reduciendo el tamaño a 16,0 GB. La innovación técnica destacable es el uso del propio draft head para generar varios tokens candidatos y verificarlos en una única pasada del modelo completo, de modo que la salida conserva la distribución del modelo original. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+El modelo base emplea multi-token prediction (MTP): una cabeza de borrador propia que MTPLX usa para decodificación especulativa, proponiendo varios tokens que se verifican en una sola pasada del modelo completo. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Según las mediciones del autor, el paquete mantiene el mismo token top en 239 de 256 posiciones (93,4%) tras un prompt de 4.142 tokens, con una divergencia KL media de 0,0297 frente a los pesos oficiales, y una pérdida de +0,0109 nats por token (error estándar 0,0040) en 6.140 tokens de código y prosa reales.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Generación y comprensión de código; en las pruebas del autor supera 6 de 6 tests ejecutables (3 tareas, 2 semillas, temperatura 1.0).
-- Visión: lectura de capturas de pantalla, diagramas y fotografías mediante la torre de visión incluida en el pack.
-- Tool calling / function calling: en la prueba del autor invoca la herramienta solicitada con la ciudad indicada por el usuario.
-- Razonamiento multi-paso y flujos de agente.
-- Decodificación especulativa con predicción multi-token para acelerar la generación.
-- Capacidades multilingües: no disponible.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto y razonamiento, con modo de pensamiento (etiquetas think) según las etiquetas del repo.
+- Generación de código: supera 6 de 6 pruebas ejecutables de programación (3 tareas, 2 semillas cada una, temperatura 1.0) según el autor.
+- Comprensión de imágenes: lee capturas de pantalla, diagramas y fotografías; en una prueba leyó el nombre de un test fallido y ambos contadores.
+- Tool calling / function calling: en una prueba de turno de llamada a herramienta, invocó la herramienta solicitada con la ciudad indicada por el usuario.
+- Soporte de agentes y razonamiento multi-paso (etiquetas agent y multi-step reasoning en el repo).
+- Decodificación especulativa mediante multi-token prediction (MTP) con la cabeza de borrador del propio modelo.
+- Capacidades multilingües: no disponible (los idiomas no están especificados).
 
 ## Casos de uso
 
-- Asistencia de código en local sobre Mac: el modelo genera y revisa código con tool calling, integrándose en el flujo de trabajo del desarrollador sin enviar datos a la nube; sus 3.400 millones de parámetros activos mantienen el coste por token bajo.
-- Depuración a partir de capturas de pantalla: gracias a la torre de visión, puede leer una captura de un test fallido, extraer el nombre del test y los recuentos de fallos, y proponer la corrección.
-- Agentes de automatización con llamadas a herramientas: el soporte de function calling permite construir agentes que consulten APIs, ejecuten comandos o consulten bases de datos en pasos encadenados.
-- Análisis de documentación técnica y diagramas: con contexto de hasta 1M tokens puede procesar repositorios, manuales o diagramas de arquitectura completos y responder preguntas sobre ellos.
-- Sesiones de programación de contexto largo: la ventana de 1M tokens permite mantener conversaciones prolongadas con historial de código sin truncar, útil en refactorizaciones grandes.
-- Prototipado de asistentes conversacionales privados: al ejecutarse localmente en Apple Silicon con licencia Apache 2.0, encaja en escenarios con requisitos de privacidad o sin conectividad.
-- Servicio local de inferencia para equipos pequeños: mediante `mtplx serve` se expone el modelo como servidor en la red local, con decodificación especulativa para reducir la latencia percibida.
+- Asistente de programación local en Mac: el modelo puede generar y verificar código en el propio equipo gracias a sus 3.400 millones de parámetros activos y a la decodificación especulativa, que en las pruebas del autor alcanza 128,8 tok/s en pico sobre un MacBook Pro M5 Max.
+- Revisión de capturas de pantalla y errores de test: la torre de visión completa permite leer el nombre de un test y sus contadores directamente de una captura, integrándose en flujos de depuración.
+- Agentes con tool calling: el modelo invoca herramientas con los parámetros indicados por el usuario, adecuado para automatizaciones multi-paso en local.
+- Conversaciones largas con contexto extenso: la ventana de hasta 1M de tokens permite mantener sesiones de código o documentación extensas sin truncar, aunque la latencia aumenta con el prefill.
+- Procesamiento de diagramas y documentación técnica: al aceptar imagen y texto, puede extraer información de diagramas de arquitectura o documentación escaneada.
+- Despliegue en estaciones de trabajo Apple Silicon: con 16,0 GB de descarga y 18,3 GiB de memoria pico sirviendo un prompt de 4.142 tokens, cabe en Macs de 24 GB o más (M3, M4, M5) y en M1/M2 de 32 GB o más con el build FP16.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en MTPLX 2.13 (22 de noviembre de 2026) sobre un MacBook Pro M5 Max con 128 GB, sampler del modelo (temperatura 1.0, top-p 1.0, top-k desactivado):
+Datos medidos por el autor en MTPLX 2.13 (22 de noviembre de 2026) sobre un MacBook Pro M5 Max con 128 GB, sampler del modelo (temperatura 1.0, top-p 1.0, top-k desactivado), con los pesos iniciales del paquete antes de la calibración de activaciones y la actualización de la base de Hadamard:
 
 | Prueba | Resultado |
 |---|---|
-| Velocidad de decodificación, pico (128 tokens, prompt de 4.142 tokens en caché) | 128,8 tok/s |
-| Primer token en prompt nuevo de 4.142 tokens | media 1,69 s (rango 1,62-1,72), prefill 2.466 tok/s |
-| Ruta de código de Macs M3/M4 (forzada en el mismo M5 Max) | 106,1 tok/s en conversación cacheada; 0,06 s al primer token de seguimiento |
-| Coincidencia con el token top de los pesos oficiales (256 posiciones) | 239 de 256 (93,4%), divergencia KL media 0,0297 |
+| Velocidad de decodificación en pico (128 tokens, prompt de 4.142 tokens en caché, `mtplx serve`) | 128,8 tok/s |
+| Primer token en prompt nuevo de 4.142 tokens (media de 3 ejecuciones) | 1,69 s (mín. 1,62, máx. 1,72); prefill a 2.466 tok/s |
+| Ruta de código de M3/M4 (forzada en el mismo M5 Max) | 106,1 tok/s; primer token de seguimiento en 0,06 s |
+| Mismo token top que los pesos oficiales (256 posiciones tras prompt de 4.142 tokens) | 239 de 256 (93,4%); divergencia KL media 0,0297 |
 | Pérdida en 6.140 tokens de código y prosa reales frente a pesos oficiales | +0,0109 nats por token (error estándar 0,0040) |
-| Tests de código ejecutables | 6 de 6 superados |
+| Pruebas ejecutables de código (3 tareas, 2 semillas, temperatura 1.0) | 6 de 6 aprobadas |
+| Captura de pantalla de un test fallido | leyó el nombre del test y ambos contadores |
+| Turno de llamada a herramienta | invocó la herramienta solicitada con la ciudad indicada |
 | Memoria pico sirviendo un prompt de 4.142 tokens | 18,3 GiB |
 
-Comparativa de motores sobre los mismos pesos oficiales (20,2 GB), decodificación en tok/s, M5 Max de 128 GB:
+Comparativa de motores del autor (23 de noviembre de 2026, mismo M5 Max de 128 GB, un stream, sampler del modelo, medias de 2 a 9 ejecuciones):
 
-| Prueba | MTPLX 2.13.2 | mlx-serve 26.11.4 | oMLX 0.8.3 |
+| Prueba (pesos oficiales, 20,2 GB) | MTPLX 2.13.2 | mlx-serve 26.11.4 pre-release | oMLX 0.8.3 |
 |---|---:|---:|---:|
-| Prompt de código 4.142 tokens, primera petición | 96,2 | 79,0 | 62,9 |
-| Prompt de código 4.142 tokens, petición repetida | 90,5 | 73,9 | 57,6 |
+| Prompt de código de 4.142 tokens: primera petición tras carga | 96,2 | 79,0 | 62,9 |
+| Prompt de código de 4.142 tokens: petición repetida | 90,5 | 73,9 | 57,6 |
 | Prompt corto de 558 tokens | 75,0 | 72,3 | 56,8 |
 | Respuesta larga de 1.500 tokens | 78,1 | 70,1 | 53,0 |
 | Media de las cuatro pruebas | 85,0 | 73,8 | 57,6 |
 
-Con cada motor en su pack rápido (MTPLX Optimized Speed 17,2 GB, mlx-serve 8-bit 18,7 GB, oMLX oQ4e 16,9 GB), la media es 97,1 tok/s para MTPLX frente a 85,7 y 68,9. En tiempo al primer token sobre pesos oficiales, mlx-serve es más rápido (1,53 s frente a 1,78 s de MTPLX y 2,54 s de oMLX en prompt nuevo; 0,19 s, 0,81 s y 0,21 s en petición repetida).
+| Prueba (cada motor con su paquete rápido: MTPLX Optimized Speed 17,2 GB, mlx-serve 8-bit 18,7 GB, oMLX oQ4e 16,9 GB) | MTPLX 2.13.2 | mlx-serve 26.11.4 pre-release | oMLX 0.8.3 |
+|---|---:|---:|---:|
+| Prompt de código de 4.142 tokens: primera petición tras carga | 97,7 | 83,2 | 66,3 |
+| Prompt de código de 4.142 tokens: petición repetida | 101,2 | 85,6 | 74,9 |
+| Prompt corto de 558 tokens | 95,0 | 90,5 | 69,8 |
+| Respuesta larga de 1.500 tokens | 94,6 | 83,5 | 64,7 |
+| Media de las cuatro pruebas | 97,1 | 85,7 | 68,9 |
+
+El autor señala que MTPLX queda por detrás en tiempo al primer token sobre los pesos oficiales con un prompt nuevo de 4.142 tokens (la model card se corta en ese punto).
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 18,3 GiB de pico sirviendo un prompt de 4.142 tokens; descarga de 16,0 GB.
-- Macs compatibles: M3, M4 y M5 con 24 GB o más de memoria unificada (desde MacBook Air hasta Mac Studio); M1 y M2 con 32 GB o más usan el build FP16 del proyecto.
-- No está pensado para GPU NVIDIA ni CUDA: depende de MLX y Apple Silicon.
-- Despliegue: aplicación MTPLX y CLI `mtplx serve`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este pack.
-- Rendimiento: pico de 128,8 tok/s en M5 Max con 128 GB; 106,1 tok/s en la ruta de M3/M4; prefill de 2.466 tok/s. Sesiones largas en un Mac caliente van más lentas que el pico.
+- Memoria: el paquete se ofrece en M3, M4 y M5 con 24 GB o más (de MacBook Air a Mac Studio); los M1 y M2 con 32 GB o más usan el build FP16.
+- Memoria pico medida: 18,3 GiB sirviendo un prompt de 4.142 tokens.
+- Descarga: 16,0 GB (paquete Bare Speed); el repo ocupa 31,4 GB.
+- GPU: exclusivo de Apple Silicon (M3, M4, M5; M1/M2 con FP16). No hay soporte indicado para GPU NVIDIA o AMD.
+- Despliegue: MTPLX (app y CLI, `mtplx serve`); el autor compara con mlx-serve y oMLX como motores alternativos sobre MLX.
+- Rendimiento estimado: 128,8 tok/s en pico en M5 Max; 106,1 tok/s en la ruta de M3/M4; prefill a 2.466 tok/s; primer token de 1,69 s en prompt de 4.142 tokens. Sesiones largas en un Mac caliente rinden menos que el pico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-MTPLX-Bare-Speed | 26,4B | ~3,4B | 1M | Apache 2.0 | Pack MLX/MTPLX para Apple Silicon |
-| Inkling-2-Mini (pesos oficiales) | 26,4B | ~3,4B | 1M | Apache 2.0 | Pesos oficiales, 20,2 GB en pack Optimized Quality |
-| mlx-serve 8-bit de Inkling 2 Mini | 26,4B | ~3,4B | 1M | Apache 2.0 | Pack de 18,7 GB para MLX |
-| oMLX oQ4e de Inkling 2 Mini | 26,4B | ~3,4B | 1M | Apache 2.0 | Pack de 16,9 GB para oMLX |
+| Inkling-2-Mini-MTPLX-Bare-Speed | 26,4B totales / 3,4B activos | Hasta 1M tokens | 97,1 tok/s de media con su paquete rápido en M5 Max | Apache 2.0 | Hugging Face (mtplx) |
+| Inkling-2-Mini (pesos oficiales, vía mlx-serve) | 26,4B totales / 3,4B activos | Hasta 1M tokens | 85,7 tok/s de media con su paquete 8-bit | Apache 2.0 | Hugging Face |
+| Inkling-2-Mini (pesos oficiales, vía oMLX) | 26,4B totales / 3,4B activos | Hasta 1M tokens | 68,9 tok/s de media con su paquete oQ4e | Apache 2.0 | Hugging Face |
 
-La comparación relevante es entre motores y packs del mismo modelo base, no entre modelos distintos; no se dispone de datos de benchmarks frente a otras familias de modelos.
+No se dispone de datos comparativos frente a otros modelos de la misma categoría (mismo tamaño o misma tarea) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantización de 4 bits: la coincidencia con el token top de los pesos oficiales es del 93,4% y la pérdida aumenta 0,0109 nats por token, por lo que puede divergir del modelo original en generaciones largas o sensibles.
-- El rendimiento medido corresponde a un M5 Max con 128 GB; en M3, M4 o configuraciones de 24 GB la velocidad será notablemente menor, y las sesiones prolongadas con el equipo caliente reducen el throughput.
-- Dependencia exclusiva del ecosistema MTPLX y Apple Silicon (MLX); no hay soporte documentado para CUDA, vLLM, llama.cpp u Ollama en este pack.
-- El tiempo al primer token es peor que el de mlx-serve sobre los mismos pesos (1,78 s frente a 1,53 s en prompt nuevo), aunque la decodificación sea más rápida.
-- No se dispone de información sobre idiomas soportados, sesgos conocidos ni tasas de alucinación del modelo base.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base de Thinking Machines Lab antes de un despliegue comercial.
-- El repositorio tiene 0 likes y unas 1.029 descargas, con una única revisión publicada en noviembre de 2026; la validación por terceros es escasa.
+- El paquete es específico de Apple Silicon y de la librería MTPLX; no es ejecutable en GPU NVIDIA ni en entornos Linux estándar sin conversión.
+- Las cifras de rendimiento proceden del autor y se midieron sobre un M5 Max de 128 GB con presión térmica nominal; en sesiones largas o con el Mac caliente la velocidad baja del pico.
+- La calibración de activaciones y la base de Hadamard plegada no estaban aplicadas en los pesos iniciales con los que se midieron los benchmarks de 22 de noviembre de 2026.
+- La cuantización de 4 bits introduce divergencia respecto a los pesos oficiales: 93,4% de coincidencia en el token top y +0,0109 nats por token de pérdida.
+- No hay datos sobre sesgos, idiomas soportados ni evaluación de alucinación en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el paquete deben cumplir las condiciones de sus respectivos repositorios.
+- El recuento de parámetros del repo no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM.
+- La model card del autor está truncada en la sección de comparativas de motores, por lo que faltan datos sobre el tiempo al primer token frente a mlx-serve y oMLX.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Youssofal/Inkling-2-Mini-MTPLX-Bare-Speed
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Hugging Face: https://huggingface.co/Youssofal/Inkling-2-Mini-MTPLX-Bare-Speed
 - MTPLX: https://mtplx.com
 - Página del modelo en MTPLX: https://mtplx.com/models/inkling-2-mini/
-- Comparativa MTPLX vs mlx-serve vs oMLX: https://mtplx.com/compare/mlx-serve-vs-omlx-vs-mtplx/
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base: thinkingmachines/Inkling-2-Mini (referenciado en la model card; sin URL directa en la información proporcionada)
+- Resultado de búsqueda web no relacionado con el modelo (puentes cripto): https://symbiosis.finance/blog/best-crypto-bridges-2025-top-cross-chain-bridge-solutions-for-defi

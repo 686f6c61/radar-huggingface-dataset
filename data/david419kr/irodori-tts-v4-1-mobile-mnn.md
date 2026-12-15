@@ -2,103 +2,95 @@
 
 ## Resumen
 
-Irodori-TTS-v4.1-Mobile-MNN es una conversión de los checkpoints oficiales de Aratako (Irodori-TTS-v4.1-Small y Irodori-TTS-v4.1-Small-MF) al runtime MNN para su uso en Android. El modelo realiza síntesis de voz (text-to-speech) en japonés y genera audio PCM mono a 48 kHz. Lo publica el usuario david419kr y no es un entrenamiento nuevo, sino un empaquetado orientado a inferencia en dispositivos móviles.
+Irodori-TTS-v4.1-Mobile-MNN es un paquete de pesos para síntesis de voz (text-to-speech) en japonés, publicado por el usuario david419kr, que adapta los checkpoints oficiales de la familia Irodori-TTS v4.1 de Aratako para su uso en el motor de Android basado en MNN. El repositorio agrupa cuatro variantes (Small y Small-MF, cada una con pesos DiT cuantizados en W8 y W4 simétricos), más un checkpoint adicional W8 denominado LUNA aportado por summerAIO.
 
-La aportación principal es la cuantización de los pesos del DiT (Diffusion Transformer) en W8 y W4 simétricos, manteniendo el decodificador del códec en W8 sobre CPU, el encoder de referencia sin cuantizar y los encoders de condición en FP32 ONNX. Se ofrecen cuatro variantes: Small y Small-MF, cada una con pesos DiT W8 y W4. Small emplea muestreo RF Euler con CFG independiente (40 pasos por defecto); Small-MF emplea MeanFlow sin CFG en tiempo de ejecución (4 pasos por defecto).
+El modelo resuelve el despliegue de TTS neuronal de alta calidad en dispositivos móviles Android, donde el presupuesto de memoria y cómputo es limitado. La salida es PCM mono a 48 kHz y el pipeline combina un DiT cuantizado con un decodificador de códec en W8 sobre CPU, codificadores de condición en FP32 exportados a ONNX y un codificador de referencia sin cuantizar.
 
-Es relevante para quien necesite TTS japonés offline en Android sin depender de servidores ni GPUs de centro de datos. El repositorio ocupa 2,9 GB y contiene únicamente datos de modelo, sin muestras de voz personales, textos de libros, cuentas ni credenciales. No se han publicado resultados de benchmarks en la información disponible.
+Es relevante porque demuestra una ruta práctica de conversión de checkpoints de investigación (con muestreo RF Euler y CFG, o MeanFlow sin CFG en tiempo de ejecución) a artefactos listos para producción móvil, con verificación por SHA-256 y sin incluir datos personales de voz ni credenciales en el repositorio.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) para TTS sobre códec semántico DACVAE; variante Small con muestreo RF Euler y CFG, variante Small-MF con MeanFlow |
+| Arquitectura | DiT (Diffusion Transformer) con códec Semantic-DACVAE japonés de 32 dimensiones |
 | Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible; no aplica como ventana de contexto de LLM |
-| Tipos de cuantización | W8 y W4 simétricos en pesos DiT; decodificador del códec W8 en CPU; encoder de referencia sin cuantizar; encoders de condición FP32 ONNX |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | W8 y W4 simétricos en los pesos DiT; decodificador de códec W8 sobre CPU; codificadores de condición en FP32 ONNX; codificador de referencia sin cuantizar |
 | Idiomas soportados | japonés (ja) |
-| Licencia | MIT para este repositorio; las condiciones de los modelos upstream no están disponibles en la información proporcionada |
-| Formato de pesos | MNN para Android; ONNX para encoders de condición; salida PCM mono 48 kHz |
-| Variantes incluidas | Small W8, Small W4, Small-MF W8, Small-MF W4 |
-| Pasos de muestreo por defecto | 40 en Small; 4 en Small-MF |
-| CFG | Small: texto 3, caption 3, speaker 5 para t >= 0,5; Small-MF: sin CFG en tiempo de ejecución |
-| Tamaño del repositorio | 2,9 GB |
-| Modelos base | Aratako/Irodori-TTS-v4.1-Small y Aratako/Irodori-TTS-v4.1-Small-MF |
-| Códec | Aratako/Semantic-DACVAE-Japanese-32dim |
+| Licencia | MIT |
+| Formato de pesos | MNN (pesos direccionados por contenido con SHA-256); codificadores de condición en ONNX FP32 |
+| Frecuencia de salida | PCM mono a 48 kHz |
+| Muestreo Small | RF Euler con CFG independiente (texto 3, caption 3, altavoz 5 para t >= 0.5); 40 pasos por defecto |
+| Muestreo Small-MF | MeanFlow sin CFG en tiempo de ejecución; 4 pasos por defecto |
+| Tamaño del repositorio | 4,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Diffusion Transformer (DiT) que genera representaciones de audio condicionadas por texto, caption y hablante, y que se apoya en el códec semántico Semantic-DACVAE-Japanese-32dim para reconstruir la forma de onda. La variante Small utiliza muestreo RF Euler con classifier-free guidance independiente por condición (texto, caption y speaker), con 40 pasos por defecto. La variante Small-MF utiliza MeanFlow y elimina el CFG en tiempo de ejecución, lo que reduce el número de pasos por defecto a 4 y disminuye el coste computacional en el dispositivo.
+La familia Irodori-TTS v4.1 emplea un Diffusion Transformer (DiT) que genera representaciones latentes condicionadas por texto, caption y altavoz, y un códec neuronal Semantic-DACVAE específico para japonés con latentes de 32 dimensiones que reconstruye la señal de audio a 48 kHz. El repositorio de david419kr no entrena un modelo nuevo: convierte los checkpoints oficiales de Aratako (Small y Small-MF) a formato MNN para el motor Android, y añade el checkpoint LUNA de summerAIO, descrito por su autor como MF + (Yomi - Small), es decir, una combinación de pesos y no un reentrenamiento.
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. Este repositorio no entrena el modelo: convierte los checkpoints oficiales a MNN y aplica cuantización simétrica W8/W4 a los pesos del DiT. La innovación técnica destacable es ese empaquetado para Android, con el decodificador del códec en W8 sobre CPU, los encoders de condición en FP32 ONNX y el encoder de referencia sin cuantizar. Los bits de peso indican el almacenamiento del DiT, no aritmética entera en todo el pipeline.
+La distinción técnica clave está en el muestreo: la variante Small utiliza muestreo RF Euler con CFG independiente por modalidad (texto, caption y altavoz) y 40 pasos por defecto, mientras que Small-MF usa MeanFlow sin CFG en tiempo de ejecución y solo 4 pasos, lo que reduce drásticamente el coste de inferencia. Los bits de peso indicados (W8/W4) describen únicamente el almacenamiento del DiT, no aritmética entera en todo el pipeline: el decodificador del códec permanece en W8 sobre CPU, el codificador de referencia no se cuantiza y los codificadores de condición se exportan en FP32 a ONNX. En la variante LUNA W8, todos los codificadores de condición se reexportan en FP32 y el códec/tokenizer y los cuatro paquetes existentes no se modifican. No se publican datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en japonés con salida PCM mono a 48 kHz.
-- Condicionamiento por texto, caption y hablante, con escalas CFG independientes en la variante Small.
-- Conservación de los grupos de voz originales del modelo upstream.
-- Dos modos de generación: RF Euler con 40 pasos (Small) y MeanFlow con 4 pasos (Small-MF).
-- Ejecución offline en Android mediante el runtime MNN.
-- Cuatro combinaciones de variante y cuantización (Small/Small-MF en W8/W4) para ajustar tamaño y calidad.
-- No incluye generación de texto, razonamiento, código, matemáticas, visión, audio de entrada, tool calling ni comportamiento de agente.
-- No se documentan capacidades multilingües distintas del japonés.
+- Síntesis de voz en japonés a partir de texto, con salida PCM mono a 48 kHz.
+- Condicionamiento por caption y por altavoz, con CFG independiente por modalidad en la variante Small.
+- Preservación de los grupos de voz originales completos.
+- Dos regímenes de inferencia: 40 pasos con CFG (Small) y 4 pasos sin CFG (Small-MF y LUNA).
+- Cuantización selectiva por componente: DiT en W8/W4, decodificador en W8 CPU, codificadores de condición en FP32 ONNX.
+- Empaquetado para el motor de Android basado en MNN.
+- Verificación de integridad de ficheros mediante SHA-256 con direccionamiento por contenido.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Lectura en voz alta y accesibilidad en aplicaciones Android: el motor MNN permite integrar la síntesis en la app y generar audio 48 kHz sin conexión, útil para usuarios con discapacidad visual o para escuchar contenidos en japonés.
-- Asistentes de voz y altavoces inteligentes en japonés: la variante Small-MF, con 4 pasos y sin CFG en tiempo de ejecución, reduce el coste por frase y encaja en respuestas conversacionales de baja latencia.
-- Audiolibros y contenido narrado: la condicionalización por hablante y caption permite mantener una voz consistente y ajustar el estilo; la generación puede hacerse por lotes en un servidor o en el propio dispositivo.
-- Aprendizaje de japonés: la salida PCM mono a 48 kHz sirve para practicar pronunciación y comprensión auditiva, con voces conservadas del modelo upstream.
-- Videojuegos y NPCs: los grupos de voz preservados y la inferencia local permiten generar diálogos variables sin enviar texto a un servicio externo.
-- Sistemas de megafonía, IVR y avisos pregrabados: se puede pregenerar audio en japonés y distribuirlo como PCM, evitando inferencia en tiempo real en el equipo de reproducción.
-- Prototipado de doblaje y animación: la combinación de caption y speaker facilita pruebas de distintas voces y estilos antes de una producción final.
-- Investigación en TTS eficiente: la comparación directa entre RF Euler con 40 pasos y MeanFlow con 4 pasos, ambos en W8/W4, permite medir el compromiso entre calidad y coste en hardware móvil.
+- Lectura de texto en aplicaciones Android: el paquete está pensado para integrarse en el motor MNN de Android y sintetizar voz japonesa en el dispositivo, con la variante Small-MF de 4 pasos como opción de baja latencia.
+- Asistentes de voz embebidos sin conexión: al ejecutarse localmente con pesos cuantizados en W8/W4, permite generar respuestas habladas en japonés sin depender de servicios en la nube.
+- Accesibilidad y lectores de pantalla: la salida a 48 kHz mono y la preservación de los grupos de voz originales facilitan la lectura de contenidos largos con voces consistentes.
+- Audiolibros y narración de contenido: la variante Small con 40 pasos y CFG independiente por caption y altavoz permite controlar el estilo de locución y la identidad de voz.
+- Sistemas de navegación y avisos en vehículo o dispositivo empotrado: el presupuesto de memoria reducido de los pesos DiT cuantizados encaja en hardware con recursos limitados.
+- Prototipado de interfaces conversacionales en japonés: los cuatro paquetes permiten comparar calidad y latencia entre W8 y W4 y entre Small y Small-MF antes de fijar una configuración.
+- Evaluación de pipelines TTS móviles: la separación entre DiT cuantizado, códec W8 y codificadores FP32 ONNX sirve como referencia para medir el impacto de cada cuantización por componente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica que la validación funcional y de escucha está documentada por el proyecto de la aplicación, pero no se incluyen métricas objetivas como MOS, WER, RTF ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que la validación funcional y de escucha está documentada por el proyecto de la aplicación, y que no se formula ninguna afirmación de velocidad ni de calidad de escucha para la variante LUNA W8.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El destino documentado es Android mediante MNN, no GPU de centro de datos.
-- GPU recomendadas: no disponible. No se documenta soporte para A100, H100 ni RTX 4090.
-- ¿Cabe en GPU de consumo? No hay datos. El modelo está pensado para SoC ARM móviles, no para CUDA.
-- Repositorio de 2,9 GB con cuatro variantes; el tamaño por variante no está disponible.
-- El decodificador del códec se ejecuta en W8 sobre CPU; los encoders de condición son FP32 ONNX y el encoder de referencia no está cuantizado, por lo que el pipeline completo no es aritmética entera de principio a fin.
-- Despliegue: runtime MNN en Android. No se documentan vLLM, llama.cpp, Ollama ni TGI, que además no son adecuados para un modelo de difusión de TTS.
-- Latencia y throughput: no disponibles. Como referencia de coste, Small usa 40 pasos y Small-MF usa 4 pasos por defecto, lo que reduce el número de evaluaciones del DiT en la variante MeanFlow.
+- VRAM/RAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 4,6 GB e incluye cuatro paquetes más LUNA W8, por lo que el peso en memoria de un paquete individual es una fracción de esa cifra.
+- GPU recomendadas: no disponible; el destino declarado es el motor MNN sobre Android, con decodificador de códec en CPU.
+- Cabe en GPU de consumo: no disponible; el diseño apunta a SoC móviles, no a GPU de escritorio.
+- Opciones de despliegue: motor Android basado en MNN; los codificadores de condición se sirven como ONNX FP32.
+- Latencia y throughput estimados: no disponible; únicamente se conocen los pasos de muestreo por defecto (40 pasos en Small, 4 pasos en Small-MF y LUNA).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Muestreo | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Irodori-TTS-v4.1-Mobile-MNN Small W8/W4 | no disponible | no aplica | RF Euler, 40 pasos, CFG | MIT (repo) | Hugging Face, MNN Android |
-| Irodori-TTS-v4.1-Mobile-MNN Small-MF W8/W4 | no disponible | no aplica | MeanFlow, 4 pasos, sin CFG | MIT (repo) | Hugging Face, MNN Android |
-| Aratako/Irodori-TTS-v4.1-Small (upstream) | no disponible | no aplica | RF Euler con CFG | no disponible en la información | Hugging Face |
-| Aratako/Irodori-TTS-v4.1-Small-MF (upstream) | no disponible | no aplica | MeanFlow sin CFG | no disponible en la información | Hugging Face |
+| david419kr/Irodori-TTS-v4.1-Mobile-MNN | TTS japonés, DiT + códec DACVAE, pesos MNN | no disponible | no disponible | MIT | Hugging Face |
+| Aratako/Irodori-TTS-v4.1-Small | TTS japonés, checkpoint oficial upstream | no disponible | no disponible | no disponible en la información proporcionada | Hugging Face |
+| Aratako/Irodori-TTS-v4.1-Small-MF | TTS japonés, MeanFlow upstream | no disponible | no disponible | no disponible en la información proporcionada | Hugging Face |
+| summerAIO/Irodori-TTS-v4.1-Small-LUNA | TTS japonés, checkpoint MF + (Yomi - Small) | no disponible | no disponible | no disponible en la información proporcionada | Hugging Face |
 
-No se han encontrado en la información disponible otros modelos de TTS japonés comparables con datos verificables de parámetros, contexto o rendimiento. La comparación directa más fiable es entre las dos variantes de este repositorio y sus checkpoints upstream.
+La diferencia principal frente a los upstream es el formato y el destino: este repositorio entrega pesos MNN cuantizados para Android, mientras que los checkpoints de Aratako y summerAIO son el material de origen. No se dispone de datos de rendimiento para establecer comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta japonés (ja); no se documentan otros idiomas.
-- No es un modelo de lenguaje: no genera texto, no razona, no hace tool calling ni actúa como agente.
-- No hay benchmarks públicos ni métricas de calidad; el repositorio tiene 0 descargas y 0 likes, por lo que la validación comunitaria es inexistente.
-- Es una conversión y cuantización de checkpoints ajenos; la calidad final está acotada por el modelo upstream y puede degradarse con W4.
-- No se dispone de información sobre el dataset de entrenamiento, los sesgos presentes ni la representación de acentos o registros del japonés.
-- La licencia del repositorio es MIT, pero la model card remite a las condiciones de los modelos upstream; es necesario verificar esos términos antes de un uso comercial.
-- La condicionalización por hablante y la preservación de grupos de voz permiten generar voces similares a las de referencia; existe riesgo de suplantación y de deepfakes de voz. Se requiere consentimiento y cumplimiento normativo.
-- El repositorio declara no contener muestras de voz personales, textos de libros, cuentas ni credenciales, pero eso no elimina el riesgo de uso indebido del modelo.
-- El pipeline no es aritmética entera completa: el encoder de referencia no está cuantizado y los encoders de condición son FP32 ONNX, lo que afecta al tamaño y a los requisitos de memoria.
-- No se documenta soporte para GPUs, servidores de inferencia convencionales ni otros runtimes distintos de MNN en Android.
-- Las fechas de creación y actualización del repositorio son de 2026; su juventud no implica madurez ni soporte a largo plazo.
+- Solo soporta japonés; no hay evidencia de cobertura multilingüe.
+- Los bits de peso (W8/W4) se refieren únicamente al almacenamiento del DiT y no implican aritmética entera en todo el pipeline.
+- La variante Small-MF y LUNA operan sin CFG en tiempo de ejecución, lo que elimina el control fino por modalidad que sí ofrece Small.
+- No se formulan afirmaciones de velocidad ni de calidad de escucha para LUNA W8; su autor lo describe como una combinación de pesos, no como un modelo reentrenado.
+- La licencia MIT del repositorio no sustituye a las condiciones de los modelos upstream; la propia model card remite a las tarjetas de Aratako para restricciones de uso y limitaciones.
+- No se publican datos de entrenamiento, sesgos, tasas de alucinación ni evaluaciones objetivas de calidad.
+- El repositorio contiene solo datos de modelo, sin muestras de voz personales, textos de libros, datos de cuenta ni credenciales; cualquier uso con voces de terceros exige verificar los derechos correspondientes.
+- El número de descargas y de likes es cero en el momento de la consulta, por lo que no hay validación comunitaria documentada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/david419kr/Irodori-TTS-v4.1-Mobile-MNN
-- Modelo upstream Small: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small
-- Modelo upstream Small-MF: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF
-- Códec: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
-
-No se han encontrado papers, blogs, repositorios de código ni demos adicionales relevantes en la búsqueda web realizada.
+- Upstream Small: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small
+- Upstream Small-MF: https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small-MF
+- Upstream LUNA: https://huggingface.co/summerAIO/Irodori-TTS-v4.1-Small-LUNA
+- Códec Semantic-DACVAE japonés de 32 dimensiones: https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim
+- Revisión fijada de LUNA: 08e80a3c13db2bbfd8464f670fb7cd127e6f0d8c

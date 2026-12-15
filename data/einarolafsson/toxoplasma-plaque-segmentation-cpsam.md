@@ -2,89 +2,80 @@
 
 ## Resumen
 
-El modelo `toxoplasma-plaque-segmentation-cpsam` es un ajuste fino (fine-tune) de Cellpose-SAM (`cpsam`) desarrollado por Einar Olafsson, investigador con intereses en parasitología y biología celular. Su propósito es segmentar de forma automática las placas de lisis formadas en células huésped durante ensayos de placa de *Toxoplasma gondii*, permitiendo contar y medir el área de dichas placas de manera objetiva y reproducible.
+Toxoplasma Plaque v1 es un modelo de segmentación de imágenes especializado en la detección de placas de *Toxoplasma gondii* en pocillos de ensayo de placa teñidos con cristal violeta. Lo desarrolla einarolafsson y se distribuye a través de Hugging Face como parte del ecosistema spaCR, una librería de análisis de imágenes biológicas. El modelo está afinado a partir de cpsam (Cellpose-SAM), un modelo de segmentación celular de propósito general.
 
-El modelo se integra en un flujo de trabajo de dos etapas: primero se utiliza un detector de pocillos basado en YOLO11 (`toxoplasma-plaque-well-detector-yolo11`) para recortar cada pocillo de una imagen de placa completa o multi-pocillo, y después este modelo segmenta las placas dentro de cada pocillo. En imágenes de un solo pocillo o de una sola placa, puede usarse de forma independiente.
+Se trata de un modelo de segmentación de imágenes, no de un modelo de lenguaje: no genera texto ni tiene ventana de contexto en el sentido habitual. Su relevancia radica en que automatiza una tarea de cuantificación experimental (contar y medir placas de lisis en ensayos de placa) que tradicionalmente se realiza de forma manual o con umbrales simples, y lo hace con pesos ligeros y una licencia permisiva (MIT) que facilita su integración en pipelines de laboratorio.
 
-La relevancia de este modelo radica en que mejora significativamente la sensibilidad (recall) frente a los métodos basados en umbralización clásica, que tendían a perder alrededor de un tercio de las placas. Al estar basado en Cellpose-SAM, hereda la capacidad de generalización del modelo base, pero adaptado específicamente a la morfología de las placas de *Toxoplasma*. El repositorio tiene un tamaño de 1,2 GB y la licencia es MIT, lo que facilita su uso comercial y académico.
+La versión publicada corresponde a la ronda de entrenamiento 3 (`cpsam_plaque_r3`) y se mantiene como versión anterior para reproducibilidad; el modelo por defecto del zoo de spaCR es `toxoplasma_plaque_v4`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cellpose-SAM (cpsam) con backbone SAM-ViTL |
+| Arquitectura | Cellpose-SAM (cpsam), red de segmentación de imágenes afinada |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
+| Longitud de contexto | no aplica (modelo de visión, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin soporte de texto) |
+| Idiomas soportados | no aplica |
 | Licencia | MIT |
-| Formato de pesos | no disponible (probablemente .pt o safetensors, no especificado) |
+| Formato de pesos | no disponible (tamaño del repo: 1.2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de Cellpose-SAM (`cpsam`), la variante de Cellpose que utiliza el backbone SAM-ViTL (Segment Anything Model con ViT-Large) lanzada en abril de 2025. Cellpose-SAM está diseñado para segmentación celular generalista con capacidades de human-in-the-loop, y este fine-tune lo especializa en la detección de placas de lisis en ensayos de placa de *Toxoplasma gondii*.
+El modelo parte de cpsam, la variante Cellpose-SAM de Cellpose, una arquitectura de segmentación de instancias basada en un backbone tipo transformer de visión con cabezas de flujo para separar instancias. Sobre esa base se realizó un ajuste fino específico para placas de *Toxoplasma gondii* en imágenes de ensayo de placa con tinción de cristal violeta.
 
-No se han publicado detalles sobre el conjunto de datos de entrenamiento (número de imágenes, composición, aumentos, etc.) ni sobre el proceso de ajuste (épocas, hiperparámetros, estrategia de aumento). La model card menciona un proceso iterativo en tres rondas, donde la ronda 3 es la versión final publicada. Se observa una mejora progresiva en F1 frente a la ronda 1, lo que sugiere que se incorporaron datos adicionales o se refinó el entrenamiento en cada iteración. El entrenamiento se realizó sobre imágenes de brightfield y ensayos teñidos, lo que condiciona su dominio de aplicación.
+El entrenamiento utilizó 136 pocillos procedentes de dos conjuntos de placas de microscopio de laboratorio y recortes de figuras publicadas, con una única partición reconstruida; otros 48 pocillos se reservaron como conjunto de validación. La fecha de entrenamiento registrada es el 3 de agosto de 2026. No se dispone de información sobre número de épocas, función de pérdida, aumentos de datos ni estrategia de optimización.
 
 ## Capacidades
 
-- Segmentación de instancias de placas de lisis en ensayos de placa de *Toxoplasma gondii*.
-- Conteo automático de placas y medición de su área en píxeles.
-- Funciona en imágenes de pocillos individuales o de placas completas cuando se combina con el detector de pocillos YOLO11.
-- Compatible con el flujo de trabajo del software spaCR (módulo de Plaque Assay), que lo descarga automáticamente en el primer uso.
-- Al estar basado en Cellpose-SAM, hereda la capacidad de segmentación celular generalista, aunque su especialización reduce su aplicabilidad fuera del dominio de placas de *Toxoplasma*.
-- No soporta tool calling, agentes, ni procesamiento de texto o audio.
+- Segmentación de instancias de placas de *Toxoplasma gondii* en pocillos de ensayo de placa teñidos con cristal violeta.
+- Producción de máscaras de segmentación compatibles con el pipeline `image-segmentation` de Hugging Face.
+- Integración nativa con la librería spaCR mediante la clave `toxoplasma_plaque_v1`, con descarga y verificación automática de pesos.
+- No soporta generación de texto, razonamiento, código, tool calling ni capacidades multilingües.
+- No dispone de modo de razonamiento ni de capacidades de audio o vídeo.
 
 ## Casos de uso
 
-- **Conteo de placas en ensayos de placa de *Toxoplasma*:** el modelo segmenta cada placa y permite contar automáticamente el número de unidades formadoras de placa (UFP), sustituyendo al recuento manual, que es tedioso y subjetivo.
-- **Medición de área de placa para estudios de virulencia:** el área de las placas es un indicador de la capacidad lítica del parásito. Con este modelo se puede medir el área en píxeles de forma consistente, y si se conoce el diámetro del pocillo, convertirla a unidades físicas (por ejemplo, mm²) para comparar entre experimentos.
-- **Evaluación de fármacos antiparasitarios:** en ensayos de inhibición de crecimiento, se compara el número y tamaño de placas entre grupos tratados y control. El modelo proporciona métricas objetivas y repetibles, reduciendo la variabilidad interobservador.
-- **Integración en pipelines de análisis de imágenes de alto contenido:** al combinarse con el detector de pocillos YOLO11, puede procesar automáticamente placas de 6, 12, 24 o 96 pocillos, generando resultados por pocillo sin intervención manual.
-- **Control de calidad en laboratorios de diagnóstico:** en entornos donde se realizan ensayos de placa de forma rutinaria, el modelo puede actuar como un segundo lector automático, detectando placas que podrían pasarse por alto en la inspección visual.
-- **Investigación en biología celular de la invasión de *Toxoplasma*:** el modelo permite cuantificar la formación de placas en experimentos con líneas celulares knockout o tratamientos que afectan la invasión, facilitando estudios mecanísticos.
+- Cuantificación automatizada de ensayos de placa: el modelo segmenta cada placa de lisis en el pocillo, permitiendo contar placas y medir su área de forma objetiva y reproducible en lugar de la inspección visual manual.
+- Cribado de fármacos antiparasitarios: en experimentos de dosis-respuesta con *T. gondii*, el modelo procesa lotes de pocillos teñidos y genera métricas de reducción de placas por concentración de compuesto.
+- Integración en pipelines de laboratorio con spaCR: al cargarse mediante la clave `toxoplasma_plaque_v1`, se puede encadenar con el resto de utilidades de spaCR para el análisis por lotes de placas.
+- Reproducción de experimentos publicados: al conservarse esta versión anterior (ronda 3), permite reproducir resultados de ejecuciones registradas con ese modelo concreto.
+- Análisis de imágenes de microscopio de placas multi-pocillo: el ajuste fino sobre dos conjuntos de placas de laboratorio lo hace adecuado para imágenes adquiridas en condiciones similares de tinción y aumento.
+- Control de calidad en producción experimental: la segmentación automática permite detectar pocillos mal teñidos o con artefactos comparando las máscaras generadas con las esperadas.
 
 ## Benchmarks y rendimiento
 
-La model card reporta los siguientes resultados, comparando la ronda 3 (versión final) con la ronda 1 (baseline inicial):
-
-| Conjunto de evaluación | F1 (ronda 3) | Precisión (ronda 3) | Recall (ronda 3) | F1 (ronda 1) |
-|---|---|---|---|---|
-| NAS in-domain | **0.856** | 0.832 | 0.881 | 0.718 |
-| Generalización sobre literatura | **0.834** | 0.858 | 0.811 | 0.755 |
-
-Además, se indica que el baseline de literatura (probablemente un método clásico de umbralización) tenía una precisión de 0.939 y un recall de 0.631, es decir, perdía un tercio de las placas. La ronda 3 sacrifica algo de precisión (0.858) para elevar el recall a 0.811, lo cual es deseable en un ensayo de conteo: una placa no detectada es un dato perdido, mientras que una sobre-detección es visible en la distribución de tamaños y puede filtrarse.
-
-No se han publicado resultados en benchmarks estándar como MMLU, HumanEval o GSM8K, ya que se trata de un modelo de visión especializado.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye imágenes de tarjetas (`cards/page1.png`, `cards/page2.png`, `cards/page3.png`) que, según su título, contienen puntuaciones frente al modelo base y datos de entrenamiento, pero los valores numéricos no están disponibles en el texto proporcionado.
 
 ## Requisitos de hardware
 
-No se han publicado requisitos oficiales de hardware para este modelo. Sin embargo, al tratarse de un modelo de segmentación basado en SAM-ViTL (Cellpose-SAM) y con un tamaño de repositorio de 1,2 GB, se puede estimar que:
-
-- La inferencia en GPU es recomendable para obtener tiempos de procesamiento razonables en imágenes de tamaño completo. Una GPU con al menos 8 GB de VRAM (por ejemplo, NVIDIA RTX 3060, RTX 2070, o superior) debería ser suficiente para imágenes de pocillos individuales.
-- Para procesar placas completas de 96 pocillos, puede ser necesario dividir la imagen en tiles o utilizar una GPU con mayor memoria (16 GB o más).
-- Cellpose-SAM puede ejecutarse en CPU, pero la inferencia será significativamente más lenta, especialmente con imágenes grandes.
-- El modelo se integra con la librería Cellpose, por lo que puede desplegarse mediante las herramientas estándar de Cellpose (línea de comandos, API de Python) o a través del software spaCR.
-- No se dispone de datos de latencia o throughput específicos.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1.2 GB, lo que sugiere que el modelo cabe holgadamente en GPU de consumo.
+- GPU recomendadas: no disponibles; por el tamaño del repositorio, es plausible su ejecución en GPUs de consumo como RTX 3060 o superiores, aunque no hay confirmación en la documentación.
+- Cabe en GPU de consumo: probablemente sí, dado el tamaño de los pesos, sin datos oficiales.
+- Opciones de despliegue: librería spaCR (integración nativa); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de segmentación de imágenes.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros modelos de segmentación de placas de *Toxoplasma* en la información proporcionada. El propio modelo se compara con su versión anterior (ronda 1) y con un baseline de literatura, pero no hay datos de otros modelos como Cellpose genérico, StarDist o U-Net aplicados a esta tarea. Por tanto, la comparativa se limita a los datos internos ya presentados en la sección de benchmarks.
+| Modelo | Tipo | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Toxoplasma Plaque v1 | Cellpose-SAM afinado | Segmentación de placas de *T. gondii* | MIT | Hugging Face, vía spaCR |
+| cpsam (Cellpose-SAM) | Cellpose-SAM base | Segmentación celular general | no disponible en la información | Hugging Face (mouseland/cellpose-sam) |
+| toxoplasma_plaque_v4 | Cellpose-SAM afinado | Segmentación de placas de *T. gondii* | no disponible en la información | Modelo por defecto en spaCR |
+
+La comparativa con otros modelos de segmentación de placas de *Toxoplasma* fuera del zoo de spaCR no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Dominio de entrenamiento:** el modelo fue entrenado exclusivamente con imágenes de brightfield y ensayos teñidos. Su rendimiento en otros tipos de contraste (fluorescencia, contraste de fase, etc.) no está garantizado y podría degradarse.
-- **Comparabilidad del área:** el área de placa medida en píxeles no es comparable entre imágenes de diferentes microscopios o configuraciones. Para comparar áreas entre experimentos, es imprescindible convertir los píxeles a unidades físicas utilizando el diámetro del pocillo como referencia, tal como hace el módulo de spaCR.
-- **Sobre-detección:** el modelo puede generar falsos positivos (objetos que no son placas). Aunque esto es preferible a los falsos negativos en un ensayo de conteo, los resultados deben revisarse visualmente o filtrarse por tamaño si se requiere alta precisión.
-- **Sin soporte multilingüe:** al ser un modelo de visión, no procesa texto ni tiene capacidades lingüísticas.
-- **Licencia MIT:** permite uso comercial y modificación, pero el autor no ofrece garantías sobre el rendimiento en aplicaciones clínicas o de diagnóstico.
-- **Fecha de creación:** el modelo fue creado en agosto de 2026, por lo que es relativamente reciente y podría tener limitaciones no documentadas.
+- Es una versión anterior (ronda 3): la documentación indica que el modelo por defecto en spaCR es `toxoplasma_plaque_v4`, por lo que esta versión solo debería usarse para reproducir ejecuciones registradas.
+- El ajuste fino se realizó sobre 136 pocillos de dos conjuntos de placas y recortes de figuras publicadas; la generalización a otras condiciones de tinción, aumentos o equipos de microscopio no está documentada.
+- No hay información sobre sesgos, tasa de alucinación (no aplica en sentido estricto a un modelo de segmentación) ni métricas de error publicadas en el texto disponible.
+- La licencia MIT permite uso comercial y modificación, pero no se especifican restricciones adicionales ni condiciones de atribución más allá de las de la propia licencia.
+- No se documentan requisitos de preprocesado de imagen (normalización, resolución de entrada) más allá de lo que gestione la librería spaCR.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/einarolafsson/toxoplasma-plaque-segmentation-cpsam)
-- [Detector de pocillos YOLO11](https://huggingface.co/einarolafsson/toxoplasma-plaque-well-detector-yolo11)
-- [Documentación de modelos de Cellpose](https://cellpose.readthedocs.io/en/latest/models.html)
-- [Repositorio de Cellpose en GitHub](https://github.com/MouseLand/cellpose)
-- [Sitio web de Cellpose](http://www.cellpose.org/)
+- Modelo en Hugging Face: https://huggingface.co/einarolafsson/toxoplasma-plaque-segmentation-cpsam
+- Modelo base cpsam (Cellpose-SAM): https://huggingface.co/mouseland/cellpose-sam/blob/main/cpsam
+- Repositorio spaCR: https://github.com/EinarOlafsson/spacr

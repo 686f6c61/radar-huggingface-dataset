@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-v3",
   "created_at": "2026-10-05T08:05:35.000Z",
-  "updated_at": "2026-12-07T13:33:46.000Z",
+  "updated_at": "2026-12-15T08:36:21.000Z",
   "license": "qwen-community-license-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 13356,
+  "downloads_30d": 13270,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all",
+  "renamed_at": "2026-12-15T09:17:24.378Z",
   "benchmarks": [],
   "sources": []
 }

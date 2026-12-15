@@ -5,7 +5,7 @@
   "author": "Yanyun233",
   "url": "https://huggingface.co/Yanyun233/Qwen4-35B-A3B-Pi-Agent-v4.2-Uncensored-MLX-4bit",
   "created_at": "2026-12-14T17:27:07.000Z",
-  "updated_at": "2026-12-14T17:27:55.000Z",
+  "updated_at": "2026-12-14T17:40:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -45,7 +45,7 @@
   "storage_bytes": 35220303058,
   "storage_human": "35.2 GB",
   "context_length": null,
-  "base_model": "Qwen/Qwen4-35B-A3B, 0xSero/Qwen4-35B-A3B-Pi-Agent-LoRA",
+  "base_model": "Qwen/Qwen4-35B-A3B, jamesarslan/Qwen4-35B-A3B-Pi-Agent-LoRA",
   "formats": [
     "mlx",
     "safetensors"

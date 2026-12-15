@@ -2,99 +2,86 @@
 
 ## Resumen
 
-potatoMoE-100M es un modelo publicado en Hugging Face por el usuario iq1xxs bajo licencia Apache 2.0. La informacion disponible se limita a los metadatos del repositorio: no hay pipeline declarado, no se han documentado idiomas soportados, y la model card contiene unicamente el encabezado de licencia, sin descripcion, detalles de entrenamiento ni resultados de evaluacion. El repositorio ocupa 0,5 GB y no registra descargas ni interacciones en el momento de la consulta.
+potatoMoE-100M es un modelo de lenguaje experimental de tipo "tiny LM" desarrollado por el usuario iq1xxs y publicado en Hugging Face bajo licencia Apache 2.0. Combina una arquitectura de espacio de estados (SSM) basada en Mamba-1 con enrutamiento Mixture of Experts (MoE) de 8 expertos locales y activación Top-3 por token, con un tamaño de capa oculta de 512 y un vocabulario BPE de 50.260 tokens. El checkpoint ocupa aproximadamente 231 MB en `float16` y está orientado a dispositivos edge y sistemas embebidos de bajos recursos.
 
-El identificador del modelo sugiere, por convencion de nomenclatura, una arquitectura de mezcla de expertos (MoE, Mixture of Experts) con un orden de magnitud de 100 millones de parametros, aunque esta interpretacion no esta confirmada por ninguna fuente oficial del propio repositorio. Se trata, por tanto, de un modelo de escala reducida, presumiblemente orientado a experimentacion, prototipado rapido o despliegue en entornos con recursos muy limitados.
-
-Su relevancia actual es limitada y de caracter exploratorio: los modelos MoE de muy baja cardinalidad de parametros son un area activa de investigacion por su eficiencia computacional en inferencia, pero cualquier evaluacion seria de este artefacto concreto requiere primero que el autor publique arquitectura, datos de entrenamiento, tokenizador y resultados. A dia de hoy no es posible validar su calidad, cobertura linguistica ni idoneidad para produccion.
+El modelo se encuentra en una fase muy temprana de entrenamiento: según la model card, ha completado únicamente una fase de calibración inicial sobre el conjunto de datos conversacional `no_robots`, alcanzando una pérdida de entropía cruzada de ~5,5. No se trata de un modelo listo para producción, sino de un prototipo arquitectónico para experimentar con la combinación Mamba + MoE en entornos con restricciones computacionales. Su relevancia actual es principalmente de investigación: demuestra que es posible instanciar un MoE sobre SSM con un presupuesto de memoria muy reducido, aunque su calidad lingüística y de razonamiento es todavía muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre del repo sugiere MoE, sin confirmar) |
-| Parametros totales | no disponible (el nombre del repo sugiere ~100M, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se detalla en la model card) |
-
-Datos adicionales del repositorio: tamano del repo de 0,5 GB, sin descargas ni likes registrados, creado el 2026-10-01 y actualizado el mismo dia.
+| Arquitectura | State Space Model (Mamba-1 / Selective Scan) con enrutamiento Mixture of Experts (MoE) Top-3 sobre 8 expertos locales |
+| Parametros totales | no disponible (tamano de pesos ~231 MB en float16; el nombre del repositorio sugiere ~100M, no confirmado en la model card) |
+| Parametros activos | 3 de 8 expertos activos por token (numero exacto de parametros activos no disponible) |
+| Longitud de contexto | no disponible (la arquitectura SSM ofrece complejidad lineal en contexto, pero no se especifica ventana maxima) |
+| Tipos de cuantizacion | no disponible (solo se distribuye checkpoint en float16) |
+| Idiomas soportados | Ingles (etiqueta `language: en`; vocabulario BPE optimizado para ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch state_dict (`.pt`) en float16; no se distribuye GGUF ni safetensors |
+| Tamano de capa oculta (d_model) | 512 |
+| Vocabulario | 50.260 tokens (BPE en ingles con tokens de control `<|system|>`, `<|user|>`, `<|assistant|>`) |
+| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El unico indicio es el sufijo "MoE" del identificador, que apunta a un diseno de mezcla de expertos con enrutamiento disperso, y el sufijo "100M", que apuntaria a un total de aproximadamente 100 millones de parametros. No hay confirmacion de si se trata de un transformer denso, un MoE con enrutador aprendido, una arquitectura hibrida o cualquier otra variante.
+El modelo emplea una arquitectura hibrida que sustituye la atencion cuadratica de un transformer por capas de espacio de estados Mamba-1 con Selective Scan, lo que proporciona complejidad lineal respecto a la longitud de contexto. Sobre esas capas SSM se aplica un bloque MoE con 8 expertos locales y una estrategia de enrutamiento Top-3 por token (estrictamente 3 expertos activos de 8), acompanada de una funcion de perdida auxiliar de balanceo de carga. La implementacion reside en el archivo `moe_mamba_tiny.py`, que define la clase `MambaTop3MoELayer` y el contenedor `UnifiedMambaMoE` con embedding de 50.260 x 512, bloque Mamba-MoE y cabeza LM sin sesgo.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda la seccion queda, por tanto, como no disponible.
+El entrenamiento se limita, segun la model card, a una fase de calibracion inicial sobre el dataset conversacional `no_robots`, con una perdida de entropia cruzada de ~5,5. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se mencionan innovaciones adicionales como decodificacion especulativa o atencion lineal mas alla del propio SSM. El estado del checkpoint debe considerarse experimental y no convergido.
 
 ## Capacidades
 
-No se ha publicado ninguna descripcion de capacidades en la model card. A partir de los metadatos disponibles no es posible confirmar:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Cobertura multilingue.
-- Modo de pensamiento (thinking), vision o audio.
-
-Cualquier afirmacion sobre estas capacidades seria especulativa. Se recomienda tratar el modelo como no verificado hasta que el autor publique documentacion o artefactos de evaluacion.
+- Generacion de texto autoregresiva en ingles mediante pipeline `text-generation`.
+- Soporte de formato conversacional basico mediante tokens de control `<|system|>`, `<|user|>` y `<|assistant|>`.
+- Procesamiento de secuencias con complejidad lineal gracias a la arquitectura SSM, adecuado para contextos largos en teoria (longitud maxima no especificada).
+- Enrutamiento MoE Top-3 con balanceo de carga, pensado para reducir computo por token en inferencia.
+- Capacidad de razonamiento, codigo, matematicas, vision, audio, tool calling y agentes: no disponible o no documentada; el estado de calibracion (loss ~5,5) sugiere que estas capacidades no estan desarrolladas.
+- Multilingue: solo ingles segun la model card.
 
 ## Casos de uso
 
-Dado que no existe documentacion funcional, los siguientes escenarios son potenciales y condicionados a una validacion previa del comportamiento real del modelo. Un modelo de ~100M parametros, si funciona como un generador de texto estandar, seria adecuado para tareas de baja complejidad y alta restriccion de recursos:
-
-- Prototipado rapido de pipelines de NLP: usar el modelo como pieza de prueba en un pipeline local para validar tokenizacion, formato de entrada/salida y latencia antes de sustituirlo por un modelo mayor.
-- Clasificacion de texto corto: si el modelo responde de forma estable, puede emplearse para categorizacion de tickets, etiquetado de resenas o filtrado de spam en entornos donde no compensa el coste de un modelo grande.
-- Generacion de texto en dispositivos de borde: con un peso estimado de unos pocos cientos de MB, encaja en dispositivos con RAM limitada (Raspberry Pi, moviles, microcontroladores de gama alta) para tareas de autocompletado o respuestas cortas.
-- Experimentacion academica con arquitecturas MoE: si se confirma la arquitectura de mezcla de expertos, sirve como banco de pruebas de bajo coste para estudiar enrutamiento, balanceo de carga entre expertos y comportamiento de la dispersion.
-- Generacion de datos sinteticos a pequena escala: util para aumentar datasets de tareas muy especificas con ejemplos cortos, siempre que se filtre la salida por calidad.
-- Educacion y demostraciones: modelo ligero para talleres y cursos donde se necesita ejecutar inferencia en portatiles sin GPU dedicada y con tiempos de respuesta aceptables.
-
-En todos los casos, el uso en produccion con clientes reales no esta recomendado sin una evaluacion de calidad, sesgos y seguridad que el repositorio no proporciona.
+- Prototipado de arquitecturas SSM+MoE en investigacion: el modelo sirve como banco de pruebas para validar el diseno de enrutamiento Top-3 y la perdida de balanceo de carga antes de escalar a modelos mayores; su codigo (`moe_mamba_tiny.py`) es reutilizable como referencia.
+- Inferencia en dispositivos edge y microcontroladores con presupuesto de memoria reducido: con ~231 MB en float16 y capas SSM de complejidad lineal, puede ejecutarse en placas como Raspberry Pi o sistemas embebidos para experimentos de generacion de texto muy basica.
+- Docencia y aprendizaje sobre MoE y SSM: el repositorio incluye implementacion completa, tokenizer y script de inferencia, lo que facilita estudiar como se combinan ambos paradigmas en un modelo pequeno.
+- Pruebas de integracion de pipelines de Hugging Face con checkpoints personalizados: permite validar flujos de carga de state_dict `.pt`, aliasado de modulos y tokenizer BPE en entornos de desarrollo.
+- Experimentos de cuantizacion y compresion: al ser un modelo pequeno, es util para medir el impacto de tecnicas de cuantizacion sobre arquitecturas SSM-MoE antes de aplicarlas a modelos mayores.
+- Generacion de texto conversacional de baja latencia en demos locales: aunque la calidad es limitada, el modelo puede emplearse para mostrar el funcionamiento de un chatbot minimo con tokens de rol en entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de entropia cruzada de ~5,5 tras la fase de calibracion inicial sobre `no_robots`.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones basadas en el orden de magnitud de 100 millones de parametros y en el tamano del repositorio (0,5 GB); no proceden de documentacion oficial del modelo.
-
-- VRAM estimada para inferencia en fp32: en torno a 400 MB solo de pesos, mas memoria de activaciones y cache de claves/valores.
-- VRAM estimada en fp16/bf16: aproximadamente 200 MB de pesos, con margen adicional para el contexto.
-- VRAM estimada en int8: en torno a 100 MB.
-- VRAM estimada en int4: entre 50 y 75 MB.
-- Cabe con holgura en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs integradas con memoria compartida suficiente.
-- Tambien es viable en CPU pura con frameworks como llama.cpp u Ollama, siempre que existan pesos en formato GGUF (no confirmado en este repositorio).
-- Opciones de despliegue potenciales: Hugging Face Transformers, vLLM, TGI, llama.cpp y Ollama. La disponibilidad real depende de los formatos de pesos publicados y del uso de un tokenizador compatible.
-- Latencia y throughput: no disponibles. En un modelo de esta escala, la latencia en GPU moderna deberia ser de pocos milisegundos por token, pero no hay mediciones publicadas que lo confirmen.
+- VRAM estimada para inferencia: ~0,5-1 GB en float16 (pesos ~231 MB mas activaciones y overhead de PyTorch); menos de 0,5 GB si se cuantiza a int8/int4, aunque no se distribuyen pesos cuantizados.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; tambien puede ejecutarse en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
+- Opciones de despliegue: inferencia nativa en PyTorch con `transformers` (`PreTrainedTokenizerFast`) y el codigo `moe_mamba_tiny.py`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no se distribuyen pesos GGUF ni safetensors.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de ~100M con SSM y MoE Top-3, se espera baja latencia en CPU y GPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se han publicado resultados de evaluacion de potatoMoE-100M, por lo que no es posible una comparacion de rendimiento. La tabla siguiente situa el modelo frente a alternativas publicas de escala reducida, usando datos publicos de esas alternativas; la columna de potatoMoE-100M refleja la ausencia de informacion verificada.
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Estado |
+|---|---|---|---|---|---|
+| potatoMoE-100M | ~100M (no confirmado) | no disponible | Mamba-1 + MoE Top-3 | Apache 2.0 | Prototipo calibrado, loss ~5,5 |
+| Mamba-130M (state-spaces) | 130M | no disponible | Mamba-1 puro | Apache 2.0 | Modelo base entrenado con corpus amplio |
+| TinyLlama-1.1B | 1,1B | 2048 | Transformer | Apache 2.0 | Instruido y listo para uso general |
+| SmolLM-135M | 135M | 2048 | Transformer | Apache 2.0 | Entrenado en corpus web masivo |
 
-| Modelo | Parametros | Contexto | Licencia | Datos de rendimiento |
-|---|---|---|---|---|
-| potatoMoE-100M | no disponible (~100M segun el nombre) | no disponible | Apache 2.0 | no disponibles |
-| SmolLM2-135M | 135M | publico, consultar model card | Apache 2.0 | publicados por el autor |
-| Qwen2.5-0.5B | 0,5B | publico, consultar model card | Apache 2.0 | publicados por el autor |
-| TinyLlama-1.1B | 1,1B | publico, consultar model card | Apache 2.0 | publicados por el autor |
-
-La comparacion carece de base tecnica mientras el autor de potatoMoE-100M no publique arquitectura, datos de entrenamiento y evaluaciones en condiciones equivalentes.
+La comparativa es orientativa: no se dispone de datos de benchmarks de potatoMoE-100M para contrastar rendimiento real frente a estos modelos. La diferencia clave es que potatoMoE-100M es un prototipo arquitectonico sin entrenamiento completo, mientras que las alternativas citadas son modelos entrenados y evaluados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. No se ha publicado ninguna evaluacion de sesgos ni la composicion del corpus de entrenamiento.
-- Riesgo de alucinacion: no evaluado. En modelos de muy baja escala, la tasa de afirmaciones incorrectas suele ser elevada, pero este dato no se ha medido para este artefacto.
-- Limitaciones de contexto e idioma: no disponibles. Se desconoce la ventana de contexto y los idiomas cubiertos.
-- Licencia: Apache 2.0 permite uso comercial y modificacion, pero la ausencia de documentacion sobre el origen de los datos de entrenamiento impide descartar riesgos de licencia sobre el corpus.
-- Estado del repositorio: sin descargas ni interacciones, actualizado el mismo dia de su creacion y sin model card sustantiva. Debe considerarse un artefacto no mantenido ni validado.
-- Ausencia de tokenizador documentado y de formatos de pesos declarados: la integracion en herramientas de inferencia puede requerir trabajo adicional.
-- No apto para produccion sin evaluacion previa de calidad, seguridad, sesgos y robustez.
+- Estado de entrenamiento muy temprano: loss ~5,5 tras solo una fase de calibracion, lo que implica generaciones de baja calidad y probablemente incoherentes.
+- Riesgo elevado de alucinacion y de texto sin sentido; no apto para uso en produccion.
+- Solo ingles; no hay soporte multilingue documentado.
+- Longitud de contexto no especificada; aunque el SSM permite complejidad lineal, no se garantiza coherencia en contextos largos.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental del modelo desaconseja cualquier despliegue real.
+- Nombres de archivo inconsistentes en el repositorio (`moe-microgpt-100m.pt` frente a `potatomoe-100m-english.pt`, y `moe_mamba_tiny.py` frente a `modeling_potatomoe.py`), lo que exige renombrado manual y aliasado de modulos para ejecutar la inferencia.
+- Sin pesos en formatos estandar de despliegue (GGUF, safetensors); la integracion con ecosistemas de inferencia optimizada no esta soportada.
+- Sin datos publicados de sesgos, evaluaciones de seguridad ni benchmarks estandar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/iq1xxs/potatoMoE-100M
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Repositorio referenciado en la model card: no disponible (la model card menciona "the referenced repository" sin enlace explicito)
+- Paper de Mamba-1 (referencia arquitectonica): no disponible en la informacion proporcionada

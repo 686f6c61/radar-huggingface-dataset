@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Abliterated-GGUF es una cuantizacion estatica en formato GGUF del modelo andrewting/Swift-Qwen4-35B-A3B-Abliterated, publicada por el usuario mradermacher. Se trata de una variante derivada de la familia Qwen4 con arquitectura MoE (Mixture of Experts), con 35B parametros nominales y aproximadamente 3B parametros activos por token (de ahi el sufijo A3B), y que ha sido sometida a un proceso de "abliteration" para eliminar los mecanismos de rechazo alineados del modelo original. El repositorio incluye unicamente pesos cuantizados en GGUF, no los pesos completos en safetensors.
+Swift-Qwen4-35B-A3B-Abliterated-GGUF es la version cuantizada en formato GGUF del modelo Swift-Qwen4-35B-A3B-Abliterated, un modelo de lenguaje de tipo Mixture of Experts (MoE) derivado de la familia Qwen4. La cuantizacion la realiza mradermacher, un autor conocido en Hugging Face por publicar conversiones GGUF de modelos populares para su uso en llama.cpp y entornos de inferencia local. El modelo base, alojado por andrewting, ha sido sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo (refusal-removal), lo que produce una variante sin censura orientada a casos de uso donde se requiere una generacion sin restricciones de contenido.
 
-La relevancia de esta ficha es acotada: el modelo base del que deriva no esta documentado en la informacion disponible, el autor original no publica model card detallada y la licencia no aparece especificada en el repositorio. El dato de parametros totales reportado por Hugging Face (56.376.690.560) no coincide con el nominal de 35B del nombre, lo que sugiere que la cifra corresponde al conteo de tensores en safetensors del modelo base tras conversion, o a un error de metadatos.
+El modelo cuenta con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token (de ahi el sufijo A3B), lo que lo situa en la categoria de MoE de gran tamano con un coste de inferencia relativamente bajo por token generado. El repositorio GGUF ocupa 826 GB e incluye un amplio abanico de cuantizaciones estaticas, desde Q2_K hasta Q8_0, ademas de ficheros multimodales mmproj que sugieren soporte de vision. La licencia es Apache 2.0 y el modelo esta etiquetado para razonamiento y conversacion en ingles.
 
-El repositorio ocupa 413 GB y ofrece un conjunto amplio de cuantizaciones (desde Q2_K hasta F16), lo que lo hace util para despliegue local en hardware consumer, aunque con las reservas propias de un modelo no documentado y sin benchmarks publicados.
+La relevancia de esta ficha radica en que permite evaluar rapidamente un modelo MoE de ultima generacion, sin censura y empaquetado en GGUF para despliegue local, con datos concretos sobre tamanos de cuantizacion, requisitos de hardware y caveats importantes derivados de la ablitation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), derivada de Qwen4; detalles no disponibles |
-| Parametros totales | 35B nominales segun nombre; 56.376.690.560 reportados por Hugging Face (safetensors) |
-| Parametros activos | ~3B (sufijo A3B del nombre) |
+| Arquitectura | Mixture of Experts (MoE), transformer; detalles internos no disponibles |
+| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (segun el nombre del modelo; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con llama.cpp) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas, ficheros multiparte) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. Por el nombre se infiere una arquitectura transformer con capas MoE, con 35B parametros totales y aproximadamente 3B activos por token, siguiendo el patron de la familia Qwen (Qwen3-30B-A3B y similares). El proceso de "abliteration" aplicado por el autor original (andrewting) consiste en la modificacion de los pesos de las capas de atencion y MLP para eliminar la direccion de rechazo aprendida durante el alineamiento, lo que produce un modelo con menor tendencia a negarse a responder, a costa de degradar parcialmente la alineacion de seguridad.
+El modelo base es un Mixture of Experts de 35B parametros totales con 3B activos por token, lo que implica que en cada paso de inferencia solo se activa una fraccion pequena de los parametros, reduciendo el coste computacional respecto a un modelo denso de 35B. La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documenta si el modelo base Qwen4 emplea innovaciones como atencion lineal o decodificacion especulativa.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. Las cuantizaciones de mradermacher son estaticas (quantize_version 2, output_tensor_quantised 1, convert_type hf), generadas a partir de los pesos en formato Hugging Face del modelo original.
+La caracteristica diferencial de esta variante es la "abliteration", una tecnica de modificacion de pesos que busca eliminar la direccion de rechazo en el espacio de activaciones para que el modelo deje de negarse a responder a peticiones que normalmente rechazaria. El repositorio incluye ficheros mmproj (Q8_0 y f16), lo que indica que el modelo base incorpora un componente multimodal (vision) que se conserva en la conversion GGUF. La cuantizacion se ha realizado con la herramienta de mradermacher en modo estatico, sin cuantizaciones ponderadas/imatrix en este repositorio (estas se ofrecen en un repositorio i1-GGUF separado).
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag "conversational" en el repositorio).
-- Razonamiento y respuesta multi-turno, presumiblemente heredados del modelo Qwen4 base.
-- Capacidad de codigo y matematicas: no confirmada en la informacion disponible.
-- Tool calling / function calling: no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no confirmadas.
-- Modo thinking: no confirmado.
-- Vision o audio: no disponibles.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y capacidades de "thinking mode" (etiquetas think), segun las etiquetas del modelo.
+- Capacidades multimodales (vision) inferidas de la presencia de ficheros mmproj.
+- Generacion sin censura gracias a la ablitation (refusal-removal), orientada a contenido que los modelos alineados rechazarian.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles segun la model card.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU consumer: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un MoE de 35B con ~3B activos en GPUs de 24 GB, aprovechando que solo se activa una fraccion de los expertos por token.
-- Experimentacion con modelos sin filtros de rechazo: util para investigacion sobre comportamiento de modelos abliterated y evaluacion de sesgos, siempre en entornos controlados.
-- Prototipado de asistentes conversacionales: el tag "conversational" y el formato GGUF permiten integrarlo en llama.cpp u Ollama para pruebas de chatbot.
-- Generacion de texto en pipelines offline: al ser GGUF, se puede servir con llama.cpp server en entornos sin acceso a APIs en la nube.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes que permiten medir la degradacion de calidad frente al tamano en disco.
-- Fine-tuning o destilacion sobre respuestas del modelo: util como generador de datos sinteticos en dominios donde el modelo base rechazaria responder, con las cautelas eticas correspondientes.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un MoE sin mecanismos de rechazo, comparando sus respuestas con las de la version alineada para analizar sesgos y riesgos.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido narrativo donde las politicas de contenido de modelos alineados limitan la expresividad, aprovechando los 3B parametros activos para una generacion rapida.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_S (70,5 GB) y Q4_K_M (73,3 GB) permiten ejecutar el modelo en equipos con 96 GB de VRAM o en configuraciones con memoria unificada, usando llama.cpp.
+- Analisis de documentos con vision: los ficheros mmproj permiten procesar imagenes junto con texto en tareas de extraccion de informacion o descripcion, aunque la calidad multimodal no esta documentada.
+- Evaluacion comparativa de cuantizaciones: el amplio rango de cuantizaciones (de Q2_K a Q8_0) permite medir el impacto de la cuantizacion en la perplejidad y la calidad de generacion en un modelo MoE de gran tamano.
+- Prototipado de asistentes conversacionales en ingles: la ventana de contexto no esta documentada, pero el modelo esta etiquetado como conversacional y puede integrarse en pipelines de chat mediante llama.cpp o servidores compatibles con la API de OpenAI (endpoints_compatible).
+- Investigacion sobre tecnicas de ablitation: el modelo sirve como referencia para validar metodologias de eliminacion de rechazo en arquitecturas MoE.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +53,52 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Q4_K_M en un MoE de 35B ronda los 20-22 GB; Q5_K_M en torno a 24-26 GB; Q8_0 aproximadamente 37 GB; F16 unos 70 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40 GB o H100 80 GB para Q8_0 y F16.
-- Cabe en GPU consumer: si, en RTX 3090/4090 con cuantizaciones Q4 y Q5; las variantes Q2_K y Q3_K caben en GPUs de 12-16 GB con perdida notable de calidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (segun tamano de fichero GGUF, sin contar overhead de contexto ni cache KV):
+  - Q2_K: ~51,3 GB
+  - Q3_K_S: ~55,7 GB
+  - Q3_K_M: ~59,1 GB
+  - Q3_K_L: ~61,9 GB
+  - IQ4_XS: ~63,5 GB
+  - Q4_K_S: ~70,5 GB (recomendada por el autor como rapida)
+  - Q4_K_M: ~73,3 GB (recomendada por el autor como rapida)
+  - Q5_K_S: ~81,5 GB
+  - Q5_K_M: ~83,1 GB
+  - Q6_K: ~103,6 GB
+  - Q8_0: ~120,8 GB
+  - mmproj-Q8_0: ~1,3 GB; mmproj-f16: ~1,9 GB (complemento multimodal)
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano de las cuantizaciones, se requiere al menos una GPU con 80 GB (A100/H100) para Q4_K_M o configuraciones multi-GPU; las cuantizaciones Q2_K y Q3_K podrian caber en GPUs de 64 GB o en memoria unificada de Apple Silicon de 64-96 GB.
+- Cabe en consumer GPU: no en GPUs de consumo convencionales (24 GB o menos) con las cuantizaciones disponibles; las cuantizaciones mas bajas (Q2_K, 51,3 GB) superan la VRAM de cualquier GPU consumer individual.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama (si se importa el GGUF), servidores compatibles con la API de OpenAI (etiqueta endpoints_compatible), y cualquier runtime que soporte GGUF. vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con 3B parametros activos, el throughput por token deberia ser sustancialmente mayor que el de un modelo denso de 35B, pero no hay datos medidos en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Abliterated-GGUF | 35B nominales | ~3B | no disponible | no disponible | GGUF |
-| Qwen3-30B-A3B-abliterated-GGUF (mradermacher) | 30B | ~3B | no disponible | no disponible | GGUF |
-| Qwen3-30B-A3B (original) | 30B | ~3B | 128K (segun documentacion publica de Qwen) | Apache 2.0 (segun documentacion publica) | safetensors, GGUF |
+No se dispone de datos de rendimiento del modelo en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales. No se han identificado en la informacion proporcionada modelos comparables concretos con los que contrastar parametros, contexto, rendimiento y licencia.
 
-La comparativa se limita a la familia Qwen por falta de datos verificables sobre el modelo base concreto. No se dispone de benchmarks comparativos.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-Abliterated-GGUF | 35B (sin verificar) | 3B (sin verificar) | no disponible | Apache 2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la eliminacion de los mecanismos de rechazo implica mayor probabilidad de generar contenido danino, sesgado o inapropiado. No recomendado para produccion orientada al usuario final sin filtros adicionales.
-- Licencia no especificada en el repositorio: no se puede confirmar el uso comercial. Verificar la licencia del modelo base antes de cualquier despliegue.
-- Sin model card detallada ni benchmarks: imposible evaluar calidad, contexto real o capacidades con rigor.
-- Discrepancia en el conteo de parametros (35B nominales frente a 56,4B reportados): conviene validar el modelo antes de dimensionar hardware.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay datos especificos para este modelo.
-- Idiomas soportados no confirmados: no asumir multilingue sin pruebas.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad en modelos MoE.
+- La ablitation elimina los mecanismos de rechazo, lo que implica un riesgo elevado de generar contenido danino, sesgado o inapropiado; no es apta para aplicaciones orientadas al publico sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como cualquier modelo de lenguaje, puede inventar hechos, especialmente en dominios especializados.
+- Idioma: solo ingles segun la model card; el rendimiento en castellano no esta documentado y probablemente sea limitado.
+- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificar este dato en el modelo base.
+- Los recuentos de parametros (35B totales, 3B activos) provienen del nombre del modelo y no estan verificados; no deben usarse para inferir tamanos de pesos ni VRAM de forma precisa.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la ablitation pueden conllevar obligaciones o riesgos adicionales no documentados; se recomienda revisar la licencia del modelo base andrewting/Swift-Qwen4-35B-A3B-Abliterated.
+- El repositorio ocupa 826 GB y los ficheros GGUF son multiparte; es necesario concatenar las partes antes de usar el modelo, lo que anade complejidad operativa.
+- La calidad de las cuantizaciones bajas (Q2_K, Q3_K_M etiquetada como "lower quality") puede degradar notablemente el rendimiento; el autor recomienda Q4_K_S o Q4_K_M para un equilibrio rapido/calidad.
+- No hay informacion sobre soporte de tool calling, agentes ni contexto multi-turno; no asumir estas capacidades en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Swift-Qwen4-35B-A3B-Abliterated-GGUF
 - Modelo base: https://huggingface.co/andrewting/Swift-Qwen4-35B-A3B-Abliterated
-- Perfil del autor: https://huggingface.co/mradermacher
-- GitHub del autor: https://github.com/mradermacher
-- Repositorio de peticiones: https://huggingface.co/mradermacher/model_requests
-- Modelo comparable (Qwen3-30B-A3B-abliterated-GGUF): https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Swift-Qwen4-35B-A3B-Abliterated-i1-GGUF
+- Pagina de descarga y vision general: https://hf.tst.eu/model#Swift-Qwen4-35B-A3B-Abliterated-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

@@ -5,7 +5,7 @@
   "author": "desert-ant-labs",
   "url": "https://huggingface.co/desert-ant-labs/emo",
   "created_at": "2026-06-15T11:09:58.000Z",
-  "updated_at": "2026-12-09T18:11:28.000Z",
+  "updated_at": "2026-12-15T09:40:54.000Z",
   "license": "desert-ant-labs-source-available",
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -35,8 +35,6 @@
     "zh"
   ],
   "tags": [
-    "litert",
-    "tflite",
     "text",
     "emoji",
     "text-classification",
@@ -69,12 +67,12 @@
     "region:us"
   ],
   "likes": 12,
-  "downloads_30d": 25396,
+  "downloads_30d": 26011,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 53349856,
-  "storage_human": "53 MB",
+  "storage_bytes": 63651328,
+  "storage_human": "64 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],

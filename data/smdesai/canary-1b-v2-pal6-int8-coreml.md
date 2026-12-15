@@ -2,100 +2,101 @@
 
 ## Resumen
 
-smdesai/canary-1b-v2-pal6-int8-coreml es una conversión CoreML del modelo NVIDIA Canary-1B-v2, optimizada para ejecutarse en el Apple Neural Engine. El modelo original es un EncDecMultiTaskModel de NeMo con 1.000 millones de parámetros, basado en FastConformer, que cubre 25 idiomas europeos y tareas de reconocimiento automático del habla (ASR) y traducción automática de voz (AST). Esta variante cuantizada combina un encoder con paleta k-means de 6 bits y un decoder INT8 por canal con KV-cache, lo que reduce el consumo de RAM en iOS a 910 MB frente a los 1,9 GB del build FP16 de referencia, con una precisión que el autor afirma que coincide con la versión sin cuantizar. Es una opción relevante para aplicaciones de audio on-device en el ecosistema Apple que necesiten minimizar el consumo de memoria sin perder funcionalidad.
+`smdesai/canary-1b-v2-pal6-int8-coreml` es una conversión a CoreML del modelo de reconocimiento automático del habla y traducción de voz `nvidia/canary-1b-v2`, optimizada para ejecutarse íntegramente en el Neural Engine de Apple (iPhone, iPad y Mac con Apple Silicon). El autor, `smdesai`, combina un encoder FastConformer cuantizado con una paleta k-means de 6 bits (grupos de 16 canales) y un decoder Transformer con estado, cuantizado a INT8 por canal, junto con una caché KV de atención cruzada también en INT8.
 
-## Especificaciones técnicas
+El resultado es la variante más ligera de la familia CoreML de Canary 1B v2: 0,77 GB de descarga y 910 MB de RAM en iOS mientras transcribe, frente a 1,89 GB y 1,9 GB del build FP16 de referencia, manteniendo según el autor una precisión equivalente al build FP16. El modelo base es un `EncDecMultiTaskModel` de NVIDIA NeMo con 1.000 millones de parámetros que cubre 25 idiomas europeos y realiza ASR y traducción de voz a texto.
 
-| Parámetro | Valor |
+Su relevancia radica en que permite transcripción y traducción multilingüe totalmente en dispositivo, sin conexión y sin enviar audio a servidores, en un rango de memoria compatible con aplicaciones móviles reales. La licencia CC-BY-4.0 se hereda del modelo base y exige atribución a NVIDIA.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | EncDecMultiTaskModel de NVIDIA NeMo (FastConformer encoder + Transformer decoder) |
-| Parámetros totales | 1.000 millones (1B) del modelo base |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; el preprocesador utiliza ventanas de audio de 15 s |
-| Tipos de cuantización | Encoder: 6-bit k-means palette (grupos de 16); Decoder y cross-KV: INT8 per-channel |
-| Idiomas soportados | bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, es, sv, ru, uk |
-| Licencia | CC-BY-4.0 (requiere atribución a NVIDIA) |
-| Formato de pesos | CoreML (.mlmodelc); tokenizer SentencePiece (.model) |
+| Arquitectura | Encoder FastConformer (32 capas, d=1024, subsampling 8) + decoder Transformer con estado (8 capas, LM head de 16384) + proyección cross-attention K/V (8 capas); familia NeMo `EncDecMultiTaskModel` |
+| Parametros totales | 1B (modelo base `nvidia/canary-1b-v2`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana de audio de 15 s por inferencia (128 mel bins, 16 kHz mono); no aplica contexto de texto |
+| Tipos de cuantizacion | Encoder: paleta k-means de 6 bits, grupos de 16 canales; decoder y cross-KV: INT8 por canal; preprocesador en FP32; modelo auxiliar de timestamps en INT8 por canal |
+| Idiomas soportados | 25: bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, es, sv, ru, uk |
+| Licencia | CC-BY-4.0 (heredada del modelo base; requiere atribución a NVIDIA) |
+| Formato de pesos | CoreML (`.mlmodelc`), tokenizer SentencePiece (`.model`), `metadata.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un EncDecMultiTaskModel de NVIDIA NeMo, compuesto por un encoder FastConformer de 32 capas con dimensión 1024 y subsampling 8, y un decoder Transformer de 8 capas con cabeza de lenguaje de 16384 salidas. El preprocesador genera espectrogramas mel de 128 bins, 16 kHz mono, en ventanas de 15 s. Las tareas incluyen ASR y traducción de voz entre pares de los 25 idiomas soportados. Los datos de entrenamiento del modelo base no se detallan en la información proporcionada; se puede consultar el paper técnico de NVIDIA (arXiv:2509.14128).
+El modelo base `nvidia/canary-1b-v2` es un `EncDecMultiTaskModel` de NVIDIA NeMo: un encoder FastConformer de 32 capas con dimensión 1024 y factor de subsampling 8, seguido de un decoder Transformer autorregresivo de 8 capas con un LM head de 16384 entradas que coincide con el vocabulario SentencePiece. El pipeline incluye un preprocesador mel en FP32 (128 bins, 16 kHz mono, ventana de 15 s) y una proyección cross-attention K/V que se ejecuta una vez por ventana.
 
-La innovación de esta conversión es la cuantización combinada: el encoder utiliza una paleta k-means de 6 bits agrupada en 16 canales, mientras que el decoder y la proyección de cross-atention usan INT8 por canal. El diseño CoreML incluye un decoder con estado y KV-cache, lo que permite la inferencia incremental en el Apple Neural Engine. Los archivos incluyen un preprocesador mel FP32, el encoder, la proyección cross-KV, el decoder y el tokenizer SentencePiece.
+Esta conversión concreta no reentrena el modelo: aplica cuantización post-entrenamiento. El encoder usa una paleta k-means de 6 bits con grupos de 16 canales (614 MB en disco, ~0,63 GB residentes), mientras que el decoder y la caché KV cruzada usan INT8 por canal (136 MB + 17 MB, ~134 MB residentes en el Neural Engine). El decoder es stateful y mantiene la caché KV entre pasos, con un coste de 2,4–3,3 ms por token. El autor indica que la precisión coincide con el build FP16 de referencia con menos de la mitad de RAM. No se dispone de detalles sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en 25 idiomas europeos.
-- Traducción automática de voz (AST) entre los idiomas soportados.
-- Inferencia on-device en Apple Neural Engine, sin conexión a internet.
-- Decodificación incremental con soporte de KV-cache.
-- Tokenizer SentencePiece de 16384 piezas para salida de texto.
-- Preprocesador mel de 128 bins, 16 kHz mono, con ventana de 15 s.
-- No disponible: tool calling, agentes, visión, generación de texto libre.
+- Reconocimiento automático del habla (ASR) en 25 idiomas europeos, con ventanas de audio de 15 s.
+- Traducción de voz a texto (speech translation) entre los idiomas soportados, gracias a la naturaleza multitarea del modelo base.
+- Ejecución totalmente en dispositivo sobre el Neural Engine de Apple, sin conexión a red.
+- Caché KV con estado en el decoder, que reduce el coste por token en decodificación autorregresiva.
+- Timestamps a nivel de palabra opcionales mediante un modelo auxiliar CTC Conformer de 24 capas (INT8, 602 MB, no incluido en la descarga principal) y alineamiento forzado Viterbi con resolución de 80 ms.
+- No dispone de tool calling, modo de razonamiento extendido, visión ni audio generativo: es un modelo específico de ASR y traducción.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas offline en iOS/macOS: el modelo se integra en una app nativa para transcribir audio localmente, aprovechando la ventana de 15 s y los 910 MB de RAM sin conexión a la red.
-- Traducción de voz en tiempo real en aplicaciones de comunicación: el soporte de traducción automática de voz permite convertir un discurso en un idioma europeo a otro, por ejemplo del español al inglés, manteniendo la conversación en tiempo real.
-- Dictado por voz en procesadores de texto móviles: al ser un modelo on-device, se usa para dictar documentos sin latencia de red, con salida de texto en 25 idiomas y un tokenizer de 16384 piezas.
-- Subtitulado automático en reproductores de vídeo y contenido multimedia: la ventana de 15 s permite procesar el audio en bloques cortos y generar subtítulos sincronizados para películas o podcasts.
-- Asistente de accesibilidad para personas con discapacidad auditiva: una app puede captar el habla del entorno y mostrar transcripciones literales o traducidas en pantalla, todo con procesamiento local y privado.
-- Análisis de audio en aplicaciones de seguridad o monitorización: el modelo transcribe grabaciones de dispositivos IoT o cámaras con audio en 25 idiomas europeos, sin enviar datos a la nube.
-- Investigación lingüística sobre variedades europeas: la amplia cobertura de idiomas facilita el estudio comparativo de interacciones orales en corpus multilingües, al ser un modelo compacto desplegable en centros de investigación sin hardware especializado.
+- Transcripción de reuniones y notas de voz en iOS/macOS: el modelo procesa audio en ventanas de 15 s con 910 MB de RAM en iOS, lo que permite transcribir grabaciones largas por fragmentos dentro de una app móvil sin salir del dispositivo.
+- Subtitulado y traducción de vídeo offline: combinando ASR y speech translation, se puede generar texto traducido de contenido en cualquiera de los 25 idiomas sin conexión, útil en viajes o entornos sin red.
+- Dictado multilingüe en aplicaciones de productividad: la ventana de 15 s y la latencia del encoder (~43 ms por ventana en M3 Max) hacen viable la transcripción casi en tiempo real de dictados cortos.
+- Accesibilidad y transcripción de conversaciones: aplicaciones de ayuda a personas con discapacidad auditiva que necesitan transcripción local y privada, sin enviar audio a la nube.
+- Generación de subtítulos con marcas de tiempo: usando el modelo CTC auxiliar y el alineamiento Viterbi (resolución de 80 ms), se obtienen tiempos de inicio y fin por palabra para edición de vídeo.
+- Procesamiento de archivos de audio en lote en Mac: scripts que transcriban y traduzcan carpetas de grabaciones aprovechando el Neural Engine y la caché KV, con coste marginal bajo por ventana.
+- Integración en apps de atención al cliente con privacidad por diseño: transcripción local de llamadas o mensajes de voz antes de enviar solo el texto, reduciendo exposición de datos personales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K) para esta conversión en la información disponible. La model card aporta las siguientes mediciones de rendimiento de la familia de builds CoreML:
+No se han publicado resultados de benchmarks en la información disponible. El autor sí reporta métricas de eficiencia y fidelidad de la cuantización:
 
-| Build | Encoder | Decoder | Descarga | RAM iOS |
-|---|---|---|---|---|
-| canary-1b-v2-coreml (FP16) | FP16 | FP16 | 1,89 GB | 1,9 GB |
-| canary-1b-v2-int8-coreml | INT8 per-channel | FP16 | 1,10 GB | 1,2 GB |
-| canary-1b-v2-pal6-coreml | 6-bit palette | FP16 | 0,92 GB | 1,0 GB |
-| canary-1b-v2-int8full-coreml | INT8 per-channel | INT8 per-channel | 0,95 GB | 1,0 GB |
-| canary-1b-v2-pal6-int8-coreml (este repo) | 6-bit palette | INT8 per-channel | 0,77 GB | 910 MB |
-
-Latencia medida en M3 Max, en caliente: encoder ~43 ms por ventana de 15 s; decoder 2,4–3,3 ms por token.
+| Metrica | Valor |
+|---|---|
+| RAM en iOS transcribiendo | 910 MB (medido) frente a 1,9 GB del build FP16 |
+| Descarga | 0,77 GB |
+| Latencia del encoder | ~43 ms por ventana de 15 s (M3 Max, en caliente) |
+| Paso del decoder | 2,4–3,3 ms por token |
+| Timestamps INT8 vs PyTorch FP16 | 5 de 227 palabras desplazadas una trama de 80 ms (FP16: 3); ninguna más de una trama |
+| Timestamps en iPhone 17 Pro (iOS 27.2) | ~31 ms por ventana de 15 s en el encoder, igual que FP16 |
 
 ## Requisitos de hardware
 
-- No requiere VRAM: utiliza memoria unificada en dispositivos Apple.
-- Apple Neural Engine (ANE) en Apple Silicon; las mediciones se realizaron en un M3 Max.
-- Compatible con iPhone, iPad y Mac con Apple Silicon.
-- Cargar con `MLComputeUnits.cpuAndNeuralEngine`; bajo `.all`, el planificador prefiere la GPU para el decoder INT8.
-- RAM estimada en iOS durante la transcripción: 910 MB.
-- Opciones de despliegue: apps iOS/macOS mediante Core ML (MLModel). No se indican soportes para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: encoder ~43 ms por ventana de 15 s; decoder 2,4–3,3 ms por token.
+- VRAM/RAM estimada: ~910 MB en iOS durante la transcripción; ~0,63 GB del encoder + ~134 MB de decoder/cross-KV residentes en el Neural Engine.
+- GPU/SoC recomendados: Apple Silicon (M3 Max medido por el autor; iPhone 17 Pro con iOS 27.2 para el modelo de timestamps). No está pensado para GPU NVIDIA.
+- Cabe en dispositivos de consumo Apple: sí, en iPhone y iPad recientes con Neural Engine y en Mac con Apple Silicon.
+- Opciones de despliegue: CoreML con `MLComputeUnits.cpuAndNeuralEngine` (el autor advierte que con `.all` el planificador prefiere la GPU para el decoder INT8). No aplica vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~43 ms por ventana de 15 s en el encoder (M3 Max, en caliente) y 2,4–3,3 ms por token en el decoder; ~31 ms por ventana en iPhone 17 Pro para el encoder de timestamps.
 
 ## Comparativa con modelos similares
 
-Comparativa dentro de la familia de builds CoreML del mismo modelo base: el build FP16 original de referencia y las variantes con cuantización parcial o total.
-
-| Modelo | Encoder | Decoder | Descarga | RAM iOS | Notas |
+| Modelo | Parametros | Contexto/ventana | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| canary-1b-v2-coreml | FP16 | FP16 | 1,89 GB | 1,9 GB | Referencia de máxima precisión |
-| canary-1b-v2-int8-coreml | INT8 per-channel | FP16 | 1,10 GB | 1,2 GB | Menor tamaño de encoder |
-| canary-1b-v2-pal6-coreml | 6-bit palette | FP16 | 0,92 GB | 1,0 GB | Encoder más compacto |
-| canary-1b-v2-int8full-coreml | INT8 per-channel | INT8 per-channel | 0,95 GB | 1,0 GB | Todo INT8, más ligero que FP16 |
-| canary-1b-v2-pal6-int8-coreml (este) | 6-bit palette | INT8 per-channel | 0,77 GB | 910 MB | Build más pequeño y con menos RAM |
-| nvidia/canary-1b-v2 | FP16 | FP16 | no disponible | no aplica | Original en NeMo, no convertido a CoreML |
+| `canary-1b-v2-pal6-int8-coreml` (este) | 1B | 15 s de audio | CoreML | CC-BY-4.0 | Hugging Face, 0,77 GB, 910 MB RAM iOS |
+| `canary-1b-v2-coreml` (FP16) | 1B | 15 s de audio | CoreML | CC-BY-4.0 | Hugging Face, 1,89 GB, 1,9 GB RAM iOS |
+| `canary-1b-v2-int8-coreml` | 1B | 15 s de audio | CoreML | CC-BY-4.0 | Hugging Face, 1,10 GB, 1,2 GB RAM iOS |
+| `canary-180m-flash-coreml` | 180M | 15 s de audio | CoreML | no disponible | Hugging Face, 0,37 GB, 470 MB RAM iOS |
+| `nvidia/canary-1b-v2` (base) | 1B | 15 s de audio | NeMo/PyTorch | CC-BY-4.0 | Hugging Face |
+
+Frente a los otros builds CoreML de la misma familia, este es el de menor huella (0,77 GB y 910 MB) a cambio de ~7 ms adicionales por ventana en el encoder y una compilación inicial más lenta, según el autor. Frente al modelo base en PyTorch, la conversión CoreML permite ejecución en dispositivo en Apple sin dependencias de NeMo.
 
 ## Limitaciones y advertencias
 
-- La cuantización 6-bit/INT8 puede introducir discrepancias menores frente al modelo FP16; el autor afirma que la precisión coincide con la referencia, pero no se aportan métricas objetivas.
-- Modelo específico para audio: no es un LLM de propósito general, no genera texto libre ni mantiene conversaciones.
-- Dependencia de CoreML y Apple Silicon: no se puede desplegar en GPU NVIDIA o AMD.
-- Ventana de audio fija de 15 s: se requiere lógica de streaming para transcribir audio largo.
-- Licencia CC-BY-4.0: exige atribución a NVIDIA por el modelo original.
-- No se dispone de evaluaciones de sesgos ni de robustez frente a ruido, acentos o variaciones dialectales en la información proporcionada.
+- La cuantización a 6 bits del encoder y a INT8 del decoder puede introducir degradaciones en casos límite; el autor afirma paridad con FP16, pero no se han publicado evaluaciones exhaustivas de WER por idioma.
+- Ventana fija de 15 s por inferencia: audio más largo debe trocearse, lo que puede afectar a la coherencia en los límites de ventana.
+- Los timestamps a nivel de palabra requieren descargar un modelo auxiliar CTC adicional de 602 MB no incluido en la descarga principal.
+- Licencia CC-BY-4.0: uso comercial permitido con atribución a NVIDIA; es necesario revisar las condiciones de atribución en productos distribuidos.
+- Requiere hardware Apple con Neural Engine; no es ejecutable en GPU NVIDIA ni en CPU genérica sin conversión adicional.
+- Riesgo de errores de transcripción en audio con ruido, acentos no representados o idiomas fuera de los 25 soportados.
+- El modelo es específico de ASR/traducción: no debe usarse para generación de texto libre, razonamiento ni tareas de agente.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: conviene validar el comportamiento en producción antes de adoptarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: <https://huggingface.co/smdesai/canary-1b-v2-pal6-int8-coreml>
-- Modelo base NVIDIA: <https://huggingface.co/nvidia/canary-1b-v2>
-- Paper técnico: <https://arxiv.org/html/2509.14128v2>
-- Build FP16 de referencia: <https://huggingface.co/smdesai/canary-1b-v2-coreml>
-- Build INT8 encoder: <https://huggingface.co/smdesai/canary-1b-v2-int8-coreml>
-- Build 6-bit encoder: <https://huggingface.co/smdesai/canary-1b-v2-pal6-coreml>
-- Build INT8 full: <https://huggingface.co/smdesai/canary-1b-v2-int8full-coreml>
-- Build 180M Flash: <https://huggingface.co/smdesai/canary-180m-flash-coreml>
+- Repositorio Hugging Face: https://huggingface.co/smdesai/canary-1b-v2-pal6-int8-coreml
+- Modelo base: https://huggingface.co/nvidia/canary-1b-v2
+- Build FP16 de referencia: https://huggingface.co/smdesai/canary-1b-v2-coreml
+- Build INT8 de encoder: https://huggingface.co/smdesai/canary-1b-v2-int8-coreml
+- Build 6-bit de encoder: https://huggingface.co/smdesai/canary-1b-v2-pal6-coreml
+- Build INT8 completo: https://huggingface.co/smdesai/canary-1b-v2-int8full-coreml
+- Build 180M Flash: https://huggingface.co/smdesai/canary-180m-flash-coreml
+- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/legalcode.en

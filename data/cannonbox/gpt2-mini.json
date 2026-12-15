@@ -5,7 +5,7 @@
   "author": "cannonbox",
   "url": "https://huggingface.co/cannonbox/gpt2-mini",
   "created_at": "2026-12-09T09:44:24.000Z",
-  "updated_at": "2026-12-14T08:00:15.000Z",
+  "updated_at": "2026-12-14T12:32:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "tensorboard",
     "SFT",
     "en",
     "base_model:openai-community/gpt2",
@@ -26,8 +27,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 3678353424,
-  "storage_human": "3.7 GB",
+  "storage_bytes": 7689289084,
+  "storage_human": "7.7 GB",
   "context_length": null,
   "base_model": "openai-community/gpt2",
   "formats": [],

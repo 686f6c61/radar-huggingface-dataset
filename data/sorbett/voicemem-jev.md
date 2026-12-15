@@ -2,90 +2,99 @@
 
 ## Resumen
 
-VoiceMem-Jev es un modelo publicado por el usuario Sorbett en Hugging Face, etiquetado como `text-classification` y orientado a tareas de enrutamiento (`routing`) dentro de agentes de voz (`voice-agent`). El repositorio declara como modelo base `hfl/chinese-macbert-base`, un encoder BERT en chino, e incluye una variante cuantizada de ese mismo base según los tags (`base_model:quantized:hfl/chinese-macbert-base`). La arquitectura aparece marcada como `custom-architecture`, lo que sugiere una cabeza de clasificación adaptada sobre el encoder, aunque no se detalla en la información disponible.
+VoiceMem-Jev es un modelo clasificador de texto desarrollado por Sorbett que decide la profundidad de razonamiento (`ordinary` o `deep`) para un turno de conversación de voz. Combina la transcripción actual de ASR, el historial reciente de diálogo y observaciones opcionales del estado del habla (probabilidad de fin de turno, duración del silencio y duración del tramo con voz) para devolver una etiqueta y sus probabilidades.
 
-El interés del modelo es acotado y muy específico: se trata de un clasificador ligero, previsiblemente pensado para decidir la ruta o la intención de una utterance dentro de un pipeline de voz (por ejemplo, derivar a un LLM, a un flujo de FAQ o a un operador humano). No es un modelo generativo ni un modelo de razonamiento: su función declarada es la clasificación de texto.
+Se distribuye en tres tamaños: S (110,1 M de parámetros), M (140,8 M) y L (307,5 M), con pesos en safetensors FP32 para CUDA y en ONNX (dinámico INT8 y FP32) para CPU. Está construido sobre los encoders multilingües `jhu-clsp/mmBERT-small` y `jhu-clsp/mmBERT-base`, soporta inglés y chino, y se publica bajo licencia Apache 2.0.
 
-La ficha pública está prácticamente vacía: cero descargas, cero likes, sin model card con datos de entrenamiento, sin resultados de benchmarks y sin especificación de idiomas más allá del tag `zh`. Fue creado y actualizado el 2026-10-27. Cualquier evaluación en producción debe hacerse, por tanto, con validación propia sobre el dominio objetivo.
+Su relevancia actual radica en que permite enrutar dinámicamente entre respuestas rápidas y respuestas con razonamiento profundo en agentes de voz, reduciendo coste y latencia sin sacrificar calidad en los turnos que realmente lo requieren. En la evaluación publicada, la variante S INT8 ONNX alcanza 488/500 aciertos y un Macro F1 de 0,964, frente a los 393/500 y 0,651 del router histórico Qwen3-0.6B de Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible. Los tags indican `custom-architecture` y pipeline `text-classification`; derivada del modelo base `hfl/chinese-macbert-base` (encoder tipo BERT) |
-| Parametros totales | No disponible. Escala coherente con un encoder base tipo MacBERT; cifra exacta no confirmada en la informacion proporcionada |
-| Parametros activos | No aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | No disponible. Los modelos MacBERT de escala base suelen operar con ventanas de 512 tokens, pero este dato no esta confirmado en la informacion disponible |
-| Tipos de cuantizacion | No disponible el detalle (int8/int4, calibracion, etc.). El repositorio incluye artefactos ONNX y safetensors, y declara una variante cuantizada del modelo base |
-| Idiomas soportados | `zh` (chino) segun los tags. Resto de idiomas: no disponible |
-| Licencia | `apache-2.0` segun los tags del repositorio; el campo de licencia de la ficha de Hugging Face aparece como no disponible |
-| Formato de pesos | safetensors y ONNX |
+| Arquitectura | Encoder tipo transformer (mmBERT) con clasificador personalizado que fusiona representaciones de texto, historial y estado del habla |
+| Parametros totales | 110,1 M (S), 140,8 M (M), 307,5 M (L) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 384 tokens por entrada de encoder; historial de los últimos 4 mensajes con hasta 128 caracteres del inicio y del final de cada uno |
+| Tipos de cuantizacion | FP32 (safetensors y ONNX) e INT8 dinámico (ONNX) |
+| Idiomas soportados | Inglés y chino |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (CUDA, FP32) y ONNX (CPU, INT8 dinámico y FP32) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna. El tag `base_model:hfl/chinese-macbert-base` situa el punto de partida en un encoder BERT para chino con enmascarado tipo MacBERT (MLM como correccion ortografica), sobre el que se habria anadido una cabeza de clasificacion de secuencias. El tag `custom-architecture` sugiere modificaciones respecto al base, pero no se especifica cuales: podria tratarse de una cabeza multiple, de una capa de pooling distinta o de un empaquetado especifico para inferencia.
+VoiceMem-Jev codifica por separado la transcripción actual y el diálogo reciente mediante encoders derivados de mmBERT. El clasificador combina ambas representaciones, su interacción elemento a elemento, los valores del estado del habla y máscaras de valores ausentes, de modo que el modelo distingue observaciones no disponibles de ceros observados. La variante S conserva seis capas de encoder; la L se inicializa desde `mmBERT-base` y las S y M parten de una versión anterior de VoiceMem-Jev.
 
-Tampoco hay datos sobre el corpus de entrenamiento: numero de tokens, composicion del dataset, dominio (¿transcripciones ASR de agente de voz?), numero de etiquetas, ni si se aplico ajuste fino supervisado, destilacion o calibracion posterior a la cuantizacion. No se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, etc.). La existencia de una variante cuantizada y de artefactos ONNX apunta a un objetivo de despliegue en inferencia ligera, posiblemente en CPU o en el borde, pero es una inferencia a partir de los formatos publicados, no un dato confirmado.
+El entrenamiento consta de dos épocas con entropía cruzada seguidas de cuatro épocas de RLCD (Reinforcement Learning from Calibrated Decisions). La supervisión combina distribuciones de un profesor Qwen3.8-27B con anotaciones de política de tarea. La calibración y la validación usan particiones separadas, y la adaptación RLCD sigue la implementación pública de Laya. El umbral y la temperatura de decisión se aplican en tiempo de ejecución desde `depth_encoder.json`.
 
 ## Capacidades
 
-- Clasificacion de texto a nivel de secuencia (pipeline `text-classification`): asignacion de una o varias etiquetas a una utterance de entrada.
-- Enrutamiento de intenciones (`routing`), segun el tag explicito del repositorio: uso previsto como clasificador de decision dentro de un agente de voz.
-- Procesamiento de texto en chino (`zh`); no hay evidencia de soporte multilingue adicional.
-- Inferencia via ONNX Runtime y pesos en safetensors, lo que facilita despliegue fuera de frameworks dedeep learning completos.
-- Generacion de texto: no disponible / no aplicable, el pipeline declarado es de clasificacion, no de generacion.
-- Tool calling / function calling: no disponible.
-- Capacidades de agente o razonamiento multi-paso: no disponibles; el modelo solo puede aportar la etiqueta de clasificacion.
-- Vision, audio o modo thinking: no disponibles.
+- Clasificación binaria de profundidad de razonamiento (`ordinary` o `deep`) con probabilidades `p_ordinary` y `p_deep`.
+- Procesamiento conjunto de transcripción ASR actual e historial de conversación multi-turno.
+- Integración de observaciones de estado del habla: probabilidad de fin de turno, duración del silencio y duración del tramo con voz.
+- Manejo explícito de valores ausentes mediante máscaras, sin confundirlos con ceros.
+- Soporte bilingüe inglés y chino.
+- Ejecución en CPU mediante ONNX Runtime (NumPy y Tokenizers) y en GPU mediante backend eager con safetensors.
+- Integración con VoiceMem Studio como adaptador de router, con gestión de planificación, cancelación, caché y admisión de dispositivos.
+- No realiza generación de texto, tool calling, razonamiento multi-paso ni visión: el host aporta ASR, detección de turno, recuperación de memoria, respuestas y síntesis de voz.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en un agente de voz: el clasificador recibe la transcripcion ASR de turno y decide a que flujo derivar (FAQ, consulta de pedido, cambio de direccion, queja). Es adecuado por tamano reducido y latencia potencialmente baja en ONNX, no por capacidades generativas.
-- Deteccion de escalado a humano: clasificar utterances con senales de frustracion o peticiones explicitas de operador para activar el handoff antes de que el LLM genere respuesta.
-- Filtro previo a un LLM: descartar o reclasificar consultas triviales (saludos, confirmaciones, ruido de transcripcion) antes de invocar un modelo grande, reduciendo coste por turno.
-- Clasificacion de comandos de dispositivo en chino: mapear la utterance a una accion concreta en un asistente de voz domestico o de automocion.
-- Etiquetado y triage de transcripciones: procesar lotes de conversaciones grabadas para clasificar motivos de llamada y alimentar analitica o QA.
-- Segmentacion de conversaciones por tema: usar la salida del clasificador turno a turno para marcar cambios de intencion en una transcripcion completa.
-- Despliegue en el borde o en CPU: al publicarse en ONNX y con variante cuantizada, encaja en entornos sin GPU, como un servicio de enrutamiento previo dentro del propio cliente o en un contenedor pequeno.
+- Enrutamiento de profundidad en agentes de voz: el modelo decide si un turno requiere razonamiento profundo o una respuesta ordinaria, permitiendo que el sistema reserve el modelo grande solo para consultas complejas y reduzca latencia y coste en el resto.
+- Asistentes de atención al cliente bilingües: con soporte de inglés y chino, puede clasificar consultas de banca o soporte técnico y activar respuestas detalladas únicamente cuando el usuario plantea comparaciones o decisiones complejas.
+- Integración en pipelines de voz en tiempo real: al aceptar observaciones de fin de turno y silencio, el router puede tomar decisiones informadas por el estado acústico de la conversación sin esperar a que el usuario termine de hablar.
+- Despliegue en dispositivos sin GPU: la variante S INT8 ONNX (110,1 M) permite ejecutar el enrutamiento en CPU con un runtime ligero basado en ONNX Runtime, NumPy y Tokenizers.
+- Sistemas de memoria conversacional: combinado con recuperación de memoria, el router decide cuándo recuperar y razonar sobre información histórica frente a responder de forma directa.
+- Evaluación y monitorización de calidad de diálogo: las probabilidades devueltas permiten auditar decisiones de enrutamiento y ajustar umbrales por despliegue mediante `depth_encoder.json`.
+- Investigación en enrutamiento adaptativo: el modelo sirve como componente reproducible para estudiar políticas de profundidad de razonamiento en agentes de voz con conjuntos de evaluación públicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación sobre 500 grabaciones humanas únicas (unos 114 minutos): 200 tareas estructuradas, 200 peticiones naturales en inglés y 100 peticiones de banca en chino. Se usa la transcripción ASR real y etiquetas de política o del profesor, con una segunda revisión de política sobre un subconjunto.
+
+| Modelo | Correctos | Macro F1 | Falsos deep | Deep omitidos |
+|---|---:|---:|---:|---:|
+| Router histórico Qwen3-0.6B Studio | 393/500 | 0,651 | 39 | 68 |
+| Jev S INT8 ONNX | 488/500 | 0,964 | 1 | 11 |
+| Jev M CUDA | 486/500 | 0,958 | 5 | 9 |
+| Jev L CUDA | 486/500 | 0,959 | 9 | 5 |
+
+La mayor parte de la mejora proviene de las tareas estructuradas; la variante M obtuvo 186/200 en peticiones naturales. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Para un encoder de escala base con variante cuantizada, la inferencia es viable en CPU; una estimacion orientativa situa los pesos en el rango de cientos de MB en fp32 y algunas decenas de MB en int8, pero esta cifra no esta confirmada por el autor.
-- GPU recomendadas: no disponibles. Por escala, cualquier GPU consumer reciente (por ejemplo, RTX 3060 en adelante) seria sobredimensionada para un clasificador de este tipo; el cuello de botella real seria el preprocesado y la latencia de red.
-- GPU consumer: previsiblemente si, dado el formato ONNX y la variante cuantizada; no confirmado con mediciones.
-- Opciones de despliegue: ONNX Runtime (formato publicado), y conversion a llama.cpp/Ollama no aplicable por no ser un modelo generativo. vLLM y TGI estan orientados a modelos generativos y no encajan con este pipeline.
-- Latencia y throughput: no disponibles. No hay mediciones publicadas de tokens/segundo ni de p99 por utterance.
+- VRAM estimada para inferencia: las variantes CUDA en FP32 ocupan aproximadamente 0,44 GB (S, 110,1 M), 0,56 GB (M, 140,8 M) y 1,23 GB (L, 307,5 M) solo en pesos, más el overhead de activaciones y runtime.
+- GPU recomendadas: cualquier GPU CUDA con al menos 2 GB de VRAM para la variante L en FP32; las variantes S y M caben en GPUs de gama baja.
+- Cabe en GPU de consumo: sí, en cualquier RTX con soporte CUDA, incluidas RTX 3060, 4060 y 4090.
+- Opciones de despliegue: backend eager con safetensors para CUDA, ONNX Runtime para CPU (INT8 dinámico o FP32), runtime Python propio (`voicemem_jev`) e integración como adaptador en VoiceMem Studio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento publicados que permitan una comparacion cuantitativa. A continuacion se comparan caracteristicas declaradas, marcando como no disponible lo que no figura en la informacion proporcionada.
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Rendimiento (evaluación Jev) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sorbett/VoiceMem-Jev | Clasificador de texto (encoder derivado de MacBERT + cabeza) | No disponible | No disponible | apache-2.0 segun tags | Publicado, 0 descargas, sin model card tecnica |
-| hfl/chinese-macbert-base | Encoder BERT chino (modelo base) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Modelo base de referencia, ampliamente utilizado |
-| Alternativas de clasificacion de intenciones en chino (BERT/RoBERTa ajustados) | Clasificador de texto | No disponible | No disponible | Variable segun repositorio | No evaluadas en esta ficha |
+| VoiceMem-Jev S | 110,1 M | 384 tokens por encoder | 488/500, Macro F1 0,964 | Apache 2.0 | Hugging Face, ONNX y safetensors |
+| VoiceMem-Jev M | 140,8 M | 384 tokens por encoder | 486/500, Macro F1 0,958 | Apache 2.0 | Hugging Face, safetensors |
+| VoiceMem-Jev L | 307,5 M | 384 tokens por encoder | 486/500, Macro F1 0,959 | Apache 2.0 | Hugging Face, safetensors |
+| Router histórico Qwen3-0.6B Studio | 0,6 B | No disponible | 393/500, Macro F1 0,651 | No disponible | Integrado en VoiceMem Studio |
 
-La comparacion real solo puede hacerse midiendo exactitud, macro-F1 y latencia sobre el conjunto de validacion del dominio concreto, datos que no existen en la informacion disponible.
+No se dispone de comparativas con otros clasificadores de enrutamiento de profundidad de razonamiento en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan datos de entrenamiento, etiquetas, metricas ni proceso de evaluacion, lo que impide reproducir o auditar el modelo.
-- Cero descargas y cero likes: no hay validacion por parte de la comunidad ni evidencia de uso en produccion.
-- Riesgo de sobreajuste al dominio original desconocido: al no conocerse la distribucion de entrenamiento, la generalizacion a otras voces, acentos o canales es incierta.
-- Idioma: solo se declara chino (`zh`); el rendimiento en castellano u otras lenguas no esta soportado ni documentado.
-- Clasificacion frente a generacion: el modelo no puede producir respuestas, solo etiquetas; no sustituye a un LLM en el dialogo.
-- Ambiguedad de licencia: los tags indican apache-2.0, pero el campo de licencia de la ficha no esta disponible; conviene verificar el archivo LICENSE del repositorio antes de un uso comercial.
-- La variante cuantizada puede degradar la calibracion de las probabilidades; si se usa para umbrales de decision, hay que recalibrar sobre datos propios.
-- Riesgo de alucinacion no aplicable en sentido generativo, pero si de falsos positivos y falsos negativos en la etiqueta asignada, con impacto directo en el enrutamiento.
-- Sin garantias de mantenimiento: el repositorio no muestra actividad posterior a la fecha de creacion.
+- El modelo solo clasifica la profundidad de razonamiento; no genera respuestas ni ejecuta herramientas. El host debe aportar ASR, detección de turno, memoria, generación y síntesis.
+- El contexto por encoder está limitado a 384 tokens y el historial a los últimos 4 mensajes con 128 caracteres del inicio y del final de cada uno, lo que puede perder información en conversaciones muy largas.
+- Solo soporta inglés y chino; no hay evaluación publicada en otros idiomas.
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí de errores de clasificación: en la evaluación se observan falsos deep (hasta 9 en la variante L) y deep omitidos (hasta 11 en la variante S).
+- El checkpoint mantiene una marca de despliegue experimental: la integración en Studio requiere `allow_prototype=true` de forma explícita.
+- Debe usarse el mismo revision de pesos, tokenizador, metadatos y runtime Python; mezclar revisiones puede producir resultados inconsistentes.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base mmBERT y el profesor Qwen3.8-27B tienen sus propias condiciones que conviene revisar antes de producción.
+- No se han publicado datos de sesgo, robustez ante ruido ASR extremo ni latencia en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sorbett/VoiceMem-Jev
-- Modelo base declarado: https://huggingface.co/hfl/chinese-macbert-base
-- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/Sorbett/VoiceMem-Jev
+- Revisión anterior del release: https://huggingface.co/Sorbett/VoiceMem-Jev/tree/57e65f37f34b922a847a538e95b1042e08769f82
+- Implementación pública de Laya (RLCD): https://github.com/NandhaKishorM/laya/tree/80a1da1fa5448ea12163f4d977935625a0aea670
+- Modelo base mmBERT-small: https://huggingface.co/jhu-clsp/mmBERT-small
+- Modelo base mmBERT-base: https://huggingface.co/jhu-clsp/mmBERT-base

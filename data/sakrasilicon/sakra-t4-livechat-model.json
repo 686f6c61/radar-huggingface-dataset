@@ -1,0 +1,102 @@
+{
+  "schema": 2,
+  "id": "sakrasilicon/sakra-t4-livechat-model",
+  "slug": "sakrasilicon-sakra-t4-livechat-model",
+  "author": "sakrasilicon",
+  "url": "https://huggingface.co/sakrasilicon/sakra-t4-livechat-model",
+  "created_at": "2026-12-15T00:56:50.000Z",
+  "updated_at": "2026-12-15T07:33:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "sakra-silicon",
+    "indonesian",
+    "customer-support",
+    "livechat",
+    "tool-calling",
+    "function-calling",
+    "rag",
+    "dpo",
+    "sft",
+    "bfloat16",
+    "conversational",
+    "id",
+    "en",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8056404916,
+  "storage_human": "8.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "Overall Behavioral & Guardrail Compliance",
+      "value": 98.83
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "Single-Turn Live Chat Compliance",
+      "value": 100
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "RAG / Official SOP Faithfulness",
+      "value": 100
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "Dynamic JSON Tool-Calling F1",
+      "value": 98
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "Technical Escalation Routing F1",
+      "value": 98
+    },
+    {
+      "task": "Indonesian Customer Support & Dynamic Tool-Calling Suite",
+      "dataset": "Sakra-LiveChat-Eval-395 (Held-Out Stratified Benchmark)",
+      "metric": "DPO Hard-Negative Preference Win Rate (80 Held-Out Pairs)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-scoria es un repositorio de pesos cuantizados del modelo Qwen4-35B-A3B (variante `qwen4exp`), empaquetados en el formato propietario `.scoria` por el desarrollador independiente thiefyzheng. El objetivo no es ofrecer un modelo nuevo, sino facilitar la ejecución del modelo original en una única GPU de consumo AMD RX 7900 XTX con 24 GiB de VRAM, un escenario habitualmente reservado a hardware NVIDIA de gama alta. El repositorio incluye tokenizer, configuración y packs de pesos listos para usar, de modo que no es necesario descargar el checkpoint BF16 original de aproximadamente 110 GB.
+Qwen4-35B-A3B-scoria es un repositorio de pesos cuantizados en formato propietario `.scoria` del modelo Qwen4-35B-A3B (variante `qwen4exp`), un transformer MoE de 35.000 millones de parametros totales con 3.000 millones activos por token. Lo publica el desarrollador independiente thiefyzheng y su proposito es ejecutar el modelo en una unica GPU AMD RX 7900 XTX (24 GiB, `gfx1100`) mediante el motor de inferencia scoria, escrito en ROCm/HIP puro sin dependencias de CUDA.
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con 35 000 millones de parámetros totales y 3000 millones de parámetros activos por token, según indica el nombre. El pack principal ocupa 44 GB y emplea cuantización de expertos en `q5g64` (5,25 bits por peso) y capas densas en `i8g64`, mientras que el pack alternativo reduce el tamaño a 43 GB para ajustarse a configuraciones con menos VRAM o 32 GiB de RAM de sistema.
-
-La relevancia del repositorio es doble: por un lado, demuestra que un MoE de 35B puede servirse a velocidades de decodificación de 174 a 290 tok/s en una GPU AMD de consumo mediante decodificación especulativa MTP; por otro, introduce el motor `scoria`, escrito en ROCm/HIP puro sin dependencias de CUDA, lo que abre la inferencia de modelos grandes en el ecosistema AMD. La licencia Apache 2.0 del modelo original se mantiene en esta distribución derivada.
+El repositorio incluye tres packs de cuantizacion (48 GB, 44 GB y 43 GB) junto con tokenizer y ficheros de configuracion, de modo que no es necesario descargar el checkpoint BF16 original de 110 GB. El pack por defecto (`iqks3-dk20-hcu10-h6-mq4-i8g64`) emplea expertos enrutados en IQ5_KS/IQ5_K con calibracion imatrix y logra un KLD de 0,01408 frente a BF16 en codigo, un 13 % mejor que UD-Q4_K_XL de Unsloth con un tamaño equivalente (5,31 bpw). Es relevante porque demuestra inferencia de un MoE de 35B en hardware AMD de consumo con decodificacion especulativa MTP y un rendimiento medido de 208,9 tok/s.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), segun nomenclatura A3B; detalles internos no disponibles |
-| Parametros totales | 35 000 millones (35B) |
-| Parametros activos | 3000 millones (3B) por token |
-| Longitud de contexto | Hasta 262K–1M tokens con streaming de KV en RAM de sistema (perfil `q5-stream`); contexto nativo no disponible |
-| Tipos de cuantizacion | Expertos `q5g64` (5,25 bpw) o `q4g32`/`q5g64` (5,0 bpw); capas densas `i8g64`; tabla PLE en `Q8_0`; KV FP16 o INT8 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (Qwen4, variante `qwen4exp`) con capas GDN, expertos compartidos, hyper-connections, capa MTP y encoder de vision |
+| Parametros totales | 35B (aproximado, segun el nombre del modelo) |
+| Parametros activos | 3B (aproximado, segun el nombre del modelo) |
+| Longitud de contexto | 262K tokens (perfil `iq5` con streaming de KV en INT8) |
+| Tipos de cuantizacion | IQ5_KS, IQ5_K, Q4_K, Q8_0, q6g32, i8g64, f16 (formato `.scoria`) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.scoria` (formato propietario del motor scoria); incluye tokenizer y configuración en JSON/Python |
-| Tamano del repositorio | 93,8 GB (dos packs de 43–44 GB mas ficheros auxiliares) |
-| Vision encoder | BF16 incluido, ejecucion en CPU (vision perezosa) |
-| Decodificacion especulativa | Capa MTP (multi-token prediction) incluida |
+| Formato de pesos | `.scoria` (packs propietarios del motor scoria); el checkpoint original es BF16 de 110 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos: 35B parámetros totales con solo 3B activos por token, lo que reduce el coste computacional de inferencia manteniendo una capacidad de representación propia de un modelo denso mucho mayor. El repositorio no documenta la composición del dataset de entrenamiento, el número de tokens procesados ni si hubo fases de RLHF o DPO; esa información corresponde a la model card oficial de Qwen y no se incluye aquí.
+El modelo base es un transformer de mezcla de expertos con 40 capas (0-39) y tres proyecciones por experto (gate, up, down), ademas de expertos compartidos, tensores de hyper-connection (`input_mix_weight_up`), una capa MTP para decodificacion especulativa y un encoder de vision en BF16 que se ejecuta de forma perezosa en CPU. La model card menciona tambien una tabla PLE de n-gramas de 20,3 GiB almacenada en Q8_0 en RAM del host. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación técnica relevante en este repositorio es el empaquetado y el motor de inferencia. Los packs incorporan una tabla PLE (probablemente una estructura de n-gramas o embeddings posicionales) de 20,3 GiB almacenada en `Q8_0` en RAM de sistema, una capa MTP para decodificación especulativa y un encoder de visión BF16 que se ejecuta en CPU de forma perezosa. El motor `scoria` implementa streaming de KV cache desde RAM del host, lo que permite alcanzar contextos de hasta 1M tokens en una GPU de 24 GiB con resultados bit-exactos respecto a KV residente en VRAM. La decodificación especulativa MTP eleva el throughput de 174 tok/s en decodificación plana a 190–290 tok/s.
+La innovacion principal de este repositorio no esta en el entrenamiento sino en la cuantizacion: los expertos enrutados usan una rejilla no lineal de 5 bits de ik_llama.cpp (IQ5_KS, bloques de 32 pesos) calibrada con una matriz de importancia mixta (codigo, chat y prosa), con la proyeccion down promovida a IQ5_K (5,5 bpw) en las primeras 20 capas, los tensores de hyper-connection en f16 en las primeras 10 capas y el lm_head en q6g32. El resto de matrices en GPU van en int8 con una escala por cada 64 pesos. Los expertos de la capa MTP se cuantizan en Q4_K porque solo generan borradores especulativos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen4-35B-A3B.
-- Procesamiento de visión: el pack incluye encoder BF16 ejecutado en CPU, lo que habilita entrada de imágenes aunque con mayor latencia que en GPU.
-- Decodificación especulativa mediante capa MTP, que acelera la generación sin cambiar la distribución de salida.
-- Soporte de contexto largo: hasta 1M tokens con streaming de KV en RAM de sistema.
-- Servidor de API compatible con OpenAI mediante `tools/serve.py` (puerto configurable, por defecto 8090).
-- Capacidades de tool calling y agentes: no documentadas explícitamente en la información disponible, aunque el modelo base Qwen4 las soporta según su familia; verificar en la model card oficial.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento en un modelo MoE de 35B con 3B activos.
+- Procesamiento de vision mediante un encoder BF16 incluido en el pack (ejecucion perezosa en CPU).
+- Decodificacion especulativa con capa MTP integrada (MTP 3 en las mediciones).
+- Contexto largo de hasta 262K tokens con streaming de KV en INT8 y cache GPU de 2048 grupos.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Modo de razonamiento o etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en local para desarrolladores con GPU AMD: el pack `q5-stream` permite ejecutar un MoE de 35B en una RX 7900 XTX y servir una API compatible con OpenAI, integrándose en editores o pipelines de CI/CD sin depender de la nube.
-- Agente de codificación multi-turno: las sesiones de agente Pi reportadas alcanzan 224,6 tok/s de media con decodificación especulativa, lo que hace viable la ejecución de bucles de razonamiento y edición de código con latencia interactiva.
-- Análisis de documentos extensos: con contexto de hasta 1M tokens y streaming de KV en RAM, el modelo puede procesar libros, expedientes o bases de código completas en una sola pasada, manteniendo coherencia a lo largo de la ventana.
-- Procesamiento de imágenes con descripción textual: el encoder de visión en CPU permite tareas de OCR, captioning o respuesta a preguntas sobre imágenes, aunque con throughput limitado por la ejecución en CPU.
-- Despliegue en estaciones de trabajo con 32 GiB de RAM: el perfil `ram32` desactiva el `mlock` de la tabla PLE y mantiene el KV en VRAM, lo que permite servir el modelo en equipos de gama media sin iGPU.
-- Investigación en inferencia eficiente sobre ROCm: el repositorio y el motor `scoria` sirven como banco de pruebas para estudiar cuantización de expertos, streaming de KV y decodificación especulativa en hardware AMD.
-- Servicio de chat multi-turno con contexto largo: la combinación de KV INT8 a 32K (prefill de 5050 tok/s) y decodificación a 174–290 tok/s permite atender conversaciones prolongadas con baja latencia percibida.
+- Inferencia local en estacion de trabajo AMD: ejecutar un MoE de 35B en una RX 7900 XTX con 48 GiB de RAM del sistema usando el pack por defecto y el perfil `iq5`, sin GPU NVIDIA ni CUDA.
+- Analisis de codigo en repositorios grandes: el contexto de 262K tokens permite cargar ficheros completos o varios modulos en una sola pasada para tareas de revision, refactorizacion o explicacion.
+- Asistentes conversacionales de contexto largo: el streaming de KV en INT8 mantiene el consumo de VRAM acotado en conversaciones multi-turno extensas sobre una unica GPU de 24 GiB.
+- Procesamiento de documentos con imagenes: el encoder de vision BF16 en CPU permite extraer informacion de capturas, diagramas o paginas escaneadas sin ocupar VRAM adicional.
+- Servicio de inferencia de baja latencia en LAN: el servidor `tools/serve.py` expone el modelo por HTTP en el puerto 8090 con 208,9 tok/s en decodificacion especulativa, adecuado para uso interno de un equipo.
+- Entornos con VRAM limitada: el pack `g4u5d5` (43 GB, 5,0 bpw) con perfil `desktop` ocupa unos 21,5 GiB de VRAM con KV en FP16, pensado para escritorios sin iGPU y con 32 GiB de RAM de host.
+- Investigacion en cuantizacion: el repositorio incluye `research/QUANT-RESEARCH.md` y resultados KLD crudos para reproducir comparativas entre familias de cuantizacion (GPTQ, Hadamard, HQQ, MXFP4, NVFP4).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor medido (RX 7900 XTX, 24 GiB) |
-|---|---|
-| Decodificacion plana | ~174 tok/s |
-| Decodificacion especulativa (MTP) | 190–290 tok/s (224,6 tok/s de media en sesiones de agente Pi) |
-| Prefill a 8K (KV FP16) | 4817 tok/s |
-| Prefill a 32K (KV INT8) | 5050 tok/s |
-| Decodificacion con contexto de 1M (streaming KV en RAM) | 74,8 tok/s (22,3 GiB VRAM) |
+Calidad frente a BF16 (24 fragmentos de 512 tokens de codigo y Wikitext retenidos; KLD de la distribucion del siguiente token frente a BF16, con error estandar de ±0,0014 en diferencias pareadas):
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los datos anteriores son mediciones de rendimiento del motor, no de calidad del modelo.
+| Expertos | bpw | KLD codigo | top-1 codigo | KLD wiki | top-1 wiki |
+|---|---:|---:|---:|---:|---:|
+| `q5g64` (pack `g5u5d5`) | 5,25 | 0,01689 | 95,96 % | 0,04173 | 92,39 % |
+| Unsloth UD-Q4_K_XL | 5,32 | 0,01619 | 95,83 % | 0,03575 | 92,86 % |
+| Pack por defecto | 5,31 | 0,01408 | 96,24 % | 0,03244 | 93,07 % |
+| Expertos BF16 (resto igual) | no disponible | 0,0122 | no disponible | 0,0218 | no disponible |
+
+Rendimiento medido en RX 7900 XTX con reloj de VRAM de fabrica, perfil `iq5`, MTP 3, 24 prompts variados de 512 tokens: 208,9 tok/s con decodificacion especulativa (frente a 208,5-209,8 de `g5u5d5`), 159 tok/s en decodificacion simple y 1,40 s de prefill para un prompt de 5,6K tokens en fragmentos de 512.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 22,3 GiB para el pack principal con contexto de 1M y streaming de KV; aproximadamente 21,5 GiB para el pack `g4u5d5` con KV FP16 en perfil `desktop`.
-- GPU recomendada: AMD RX 7900 XTX (24 GiB, `gfx1100`) con ROCm/HIP. No se documenta soporte para otras GPU AMD ni para NVIDIA en esta información.
-- RAM de sistema: la tabla PLE requiere 20,3 GiB; el perfil `ram32` está pensado para equipos con 32 GiB. El streaming de KV para 1M de contexto consume RAM adicional no cuantificada.
-- Cabe en GPU de consumo: sí, en RX 7900 XTX. No se indica compatibilidad con GPUs de menos de 24 GiB.
-- Opciones de despliegue: motor `scoria` (ROCm/HIP puro, compilado con CMake y `-DCMAKE_HIP_ARCHITECTURES=gfx1100`), servidor `tools/serve.py` con API compatible con OpenAI. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: ver tabla de benchmarks; prefill de 4817–5050 tok/s y decodificación de 174–290 tok/s en la configuración medida.
+- VRAM para inferencia: 22,60 GiB en GPU con el pack por defecto (`iq5`); unos 21,5 GiB con el pack `g4u5d5` y KV en FP16 (perfil `desktop`).
+- RAM del host: 22,06 GiB para la tabla PLE en Q8_0; el pack por defecto requiere al menos 48 GiB de RAM del sistema, y `g4u5d5` con perfil `ram32` funciona con 32 GiB.
+- GPU objetivo: AMD RX 7900 XTX (24 GiB, `gfx1100`). No se mencionan GPU NVIDIA; el motor scoria es ROCm/HIP puro. Se menciona compatibilidad opcional con descarga de prefill a una RTX 5060M.
+- Cabe en GPU de consumo: si, en la RX 7900 XTX; no hay datos para otras GPU de consumo.
+- Despliegue: motor scoria (compilado con `-DCMAKE_HIP_ARCHITECTURES=gfx1100`), servidor HTTP via `tools/serve.py`. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para el formato `.scoria`.
+- Latencia y throughput: 208,9 tok/s con MTP 3, 159 tok/s en decodificacion simple, prefill de 5,6K tokens en 1,40 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-scoria | 35B | 3B | Hasta 1M (streaming KV) | Apache 2.0 | AMD RX 7900 XTX (24 GiB) |
-| Qwen4-35B-A3B (original BF16) | 35B | 3B | No disponible | Apache 2.0 | Multi-GPU, ~110 GB en BF16 |
-| Modelos MoE de ~30-40B con cuantizacion GGUF | ~30-40B | Variable | Variable | Variable | NVIDIA consumer (RTX 4090, 24 GiB) |
+| Qwen4-35B-A3B-scoria (pack por defecto) | 35B totales / 3B activos | 262K | Apache 2.0 | `.scoria` | KLD codigo 0,01408; 208,9 tok/s en 7900 XTX |
+| Qwen4-35B-A3B cuantizado con Unsloth UD-Q4_K_XL | 35B / 3B | no disponible | Apache 2.0 (modelo base) | GGUF | KLD codigo 0,01619; 5,32 bpw |
+| Qwen4-35B-A3B pack `g5u5d5` | 35B / 3B | 262K (perfil `q5-stream`) | Apache 2.0 | `.scoria` | KLD codigo 0,01689; 208,5-209,8 tok/s |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada. La comparativa se limita a parámetros, contexto, licencia y hardware, sin cifras de calidad.
+No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato `.scoria` es propietario y solo lo soporta el motor `scoria`; no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente y sin validación comunitaria.
-- La información sobre idiomas soportados, dataset de entrenamiento y benchmarks de calidad no está disponible; no se puede evaluar el rendimiento real del modelo frente a alternativas.
-- La ejecución de visión en CPU añade latencia significativa frente a un encoder en GPU.
-- El streaming de KV para contextos de 1M consume RAM de sistema no cuantificada; en equipos con 32 GiB puede haber presión de memoria.
-- El modelo base puede presentar sesgos y alucinaciones propios de los LLM; no se documentan evaluaciones de seguridad ni de sesgo en esta información.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el motor `scoria` se distribuye bajo licencia MIT y debe verificarse el cumplimiento de ambas.
-- No se documenta soporte para GPUs distintas de la RX 7900 XTX (`gfx1100`); otras arquitecturas AMD requerirían recompilación y podrían no funcionar.
+- El formato `.scoria` es propietario del motor scoria; no es compatible con llama.cpp, vLLM, Ollama ni TGI, lo que limita la portabilidad.
+- El motor requiere compilarse especificamente para `gfx1100` (ROCm/HIP); no hay soporte CUDA declarado.
+- Los packs estan optimizados y medidos unicamente para la RX 7900 XTX; el comportamiento en otras GPU AMD no esta documentado.
+- El pack por defecto exige al menos 48 GiB de RAM del sistema por la tabla PLE en Q8_0.
+- La decodificacion especulativa MTP se ha medido con MTP 3; no hay datos de configuraciones alternativas.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni calidad en tool calling o agentes.
+- La licencia Apache 2.0 del repositorio cubre los pesos cuantizados; no se detallan restricciones adicionales del modelo base.
+- El modelo tiene solo 27 descargas y 0 likes, por lo que no existe validacion comunitaria extensa del pack.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/thiefyzheng/Qwen4-35B-A3B-scoria
+- Repositorio en Hugging Face: https://huggingface.co/thiefyzheng/Qwen4-35B-A3B-scoria
 - Motor scoria (GitHub): https://github.com/thiefyzheng/scoria
-- Modelo base Qwen4-35B-A3B: no disponible en la información proporcionada
+- Estudio de cuantizacion: `research/QUANT-RESEARCH.md` (dentro del repositorio scoria)
+- Resultados KLD crudos: `research/kld/` (dentro del repositorio scoria)

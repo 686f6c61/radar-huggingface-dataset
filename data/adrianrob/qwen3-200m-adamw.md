@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Qwen3-200M (AdamW, 80 TPP, FineWeb-Edu 350BT) es un modelo de lenguaje de 232,4 millones de parametros perteneciente a la familia Qwen3, publicado por el usuario adrianrob en Hugging Face. No se trata de un modelo afinado ni de un release oficial de Alibaba: es un checkpoint de preentrenamiento en bruto generado con Megatron-LM mediante la herramienta `evon-megatron` del proyecto team-approx-bayes, y su interes es fundamentalmente experimental y reproducible, no de producto.
+Qwen3-200M (AdamW, 80 TPP, FineWeb-Edu 350BT) es un modelo de lenguaje de 232 millones de parámetros de la familia Qwen3, publicado por el usuario adrianrob. Se trata de un checkpoint de preentrenamiento a escala de investigación, entrenado con el optimizador AdamW (`mcore_adam`) durante 80 tokens por parámetro sobre el corpus FineWeb-Edu 350BT, con una longitud de secuencia de 512 y un schedule WSD con un 30 % de fracción de decaimiento.
 
-El objetivo del autor es documentar una receta de entrenamiento concreta: optimizador AdamW (`mcore_adam`), 80 tokens por parametro sobre el subconjunto FineWeb-Edu 350BT, longitud de secuencia de 512 y un schedule WSD con una fraccion de decaimiento del 30%. El resultado es un modelo base pequeno, sin instrucciones ni alineacion, pensado para estudiar dinamicas de entrenamiento a escala reducida y servir como punto de partida para experimentos de scaling.
+El modelo no es una versión instruct ni un lanzamiento oficial de Alibaba; es un experimento reproducible de entrenamiento publicado como checkpoint crudo de Megatron-LM / `llama-train`. Su interés radica en servir como referencia de bajo coste para estudiar dinámicas de entrenamiento (AdamW frente a otros optimizadores), validar pipelines de Megatron-LM y disponer de una línea base pequeña de la arquitectura Qwen3 para ablaciones.
 
-Su relevancia actual es acotada pero real: los modelos de ~200M con recetas abiertas y checkpoints completos (incluido estado del optimizador) son utiles para investigacion en eficiencia, comparacion de optimizadores y como base para fine-tuning ligero en entornos con recursos muy limitados. No obstante, al ser un checkpoint crudo de Megatron-LM, requiere conversion para su uso en ecosistemas estandar como transformers o llama.cpp.
+Al estar en fase de preentrenamiento y no haber sido ajustado por instrucciones, su uso en producción es limitado: funciona como modelo de continuación de texto y como base para fine-tuning, no como asistente conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo Qwen3 (no se detalla el numero de capas ni dimensiones en la model card) |
+| Arquitectura | Transformer tipo Qwen3 (checkpoint Megatron-LM / `llama-train`) |
 | Parametros totales | 232.430.848 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (longitud de secuencia de entrenamiento) |
-| Tipos de cuantizacion | no disponible (no se publican pesos GGUF ni cuantizaciones) |
-| Idiomas soportados | no disponible (dataset de entrenamiento en ingles: FineWeb-Edu) |
+| Longitud de contexto | 512 (longitud de secuencia de entrenamiento) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint Megatron-LM / `llama-train`), incluye `optimizer.pt` y estados RNG |
+| Formato de pesos | safetensors (checkpoint crudo Megatron-LM; incluye `optimizer.pt`, `training_state.json`, `rng_state_rank*.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3 en su variante pequena, es decir, un transformer decoder-only con atencion causal, aunque la model card no especifica numero de capas, dimension del modelo, cabezas de atencion ni vocabulario. El checkpoint se genero con Megatron-LM a traves de `evon-megatron`, un fork orientado a experimentos de entrenamiento, y se guarda en el formato nativo de Megatron (`model.safetensors`, `optimizer.pt`, `training_state.json`, `rng_state_rank*.json`), lo que permite reanudar el entrenamiento de forma exacta.
+El modelo sigue la arquitectura Qwen3 en su variante densa de ~200 M de parámetros. El checkpoint se generó con Megatron-LM (vía `llama-train`) y se distribuye en formato crudo, con pesos en `model.safetensors`, estado del optimizador (`optimizer.pt`), estado de entrenamiento y estados RNG por rango. El tokenizador incluido es `HuggingFaceTB/cosmo2-tokenizer`.
 
-El entrenamiento consistio en 80 tokens por parametro (aproximadamente 18.600 millones de tokens) sobre FineWeb-Edu 350BT, un corpus educativo en ingles, con `sequence_length=512` y un schedule de learning rate WSD (warmup-stable-decay) con fraccion de decaimiento del 30%. El optimizador fue AdamW (`mcore_adam`). No se menciona uso de RLHF, DPO, SFT ni ninguna fase de alineacion posterior; es, por tanto, un modelo base puro. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
+El entrenamiento emplea el optimizador AdamW (`mcore_adam`) durante 80 tokens por parámetro sobre FineWeb-Edu 350BT, con `sequence_length=512` y un schedule de learning rate WSD (warmup-stable-decay) con un 30 % de fracción de decaimiento. No se indica en la información disponible el número exacto de tokens totales, la composición detallada del dataset ni si hubo fases de RLHF o DPO; al tratarse de un checkpoint de preentrenamiento, no se documenta ningún ajuste posterior.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica a partir de un prompt, propia de un modelo base sin alineacion.
-- Razonamiento y conocimiento limitados por su tamano (232M) y por el corpus de entrenamiento (FineWeb-Edu, orientado a contenido educativo en ingles).
-- Capacidad de continuacion de texto y modelado de lenguaje, no de seguir instrucciones de forma fiable.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto por continuación de secuencia (modelo de lenguaje causal).
+- Razonamiento básico y modelado de lenguaje a pequeña escala (200 M de parámetros).
+- Capacidad multilingüe: no disponible (no se documenta; el corpus FineWeb-Edu es predominantemente en inglés).
+- Tool calling / function calling: no disponible (no es un modelo instruct).
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no documentadas; el entrenamiento se realizo sobre un corpus en ingles.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Uso como base para fine-tuning supervisado o experimentos de investigación.
 
 ## Casos de uso
 
-- Investigacion en optimizadores: el checkpoint incluye `optimizer.pt` y estados RNG, lo que permite reproducir exactamente el entrenamiento con AdamW y compararlo con otras variantes (por ejemplo, Muon o Lion) sobre el mismo corpus.
-- Estudio de scaling laws a pequena escala: con 80 TPP y una receta documentada, sirve para ajustar curvas de perdida frente a tokens por parametro sin coste elevado.
-- Fine-tuning ligero para tareas de clasificacion o etiquetado: al ser un modelo base de 232M, se puede adaptar con LoRA en una unica GPU consumer para tareas de NLP acotadas.
-- Generacion de texto asistida en dominios educativos: dado el sesgo de FineWeb-Edu, puede emplearse como base para continuar texto divulgativo o material didactico en ingles.
-- Banco de pruebas de pipelines de conversion: util para validar herramientas de conversion Megatron a transformers o a GGUF antes de aplicarlas a modelos mayores.
-- Experimentos de destilacion: al ser pequeno y con licencia Apache 2.0, puede actuar como alumno en procesos de destilacion desde modelos mayores.
-- Educacion y docencia: ejemplo completo de checkpoint de preentrenamiento con todos los artefactos de entrenamiento para explicar el ciclo de vida de un LLM.
+- Investigación de optimizadores: comparar AdamW frente a otros optimizadores (por ejemplo, Muon o Lion) en un presupuesto de 80 TPP sobre FineWeb-Edu, usando este checkpoint como referencia reproducible.
+- Validación de pipelines de Megatron-LM: servir como prueba de humo para verificar la carga de checkpoints crudos, la conversión a formato Hugging Face y la reproducibilidad de estados RNG.
+- Ablaciones de schedule de learning rate: estudiar el efecto de la fracción de decaimiento WSD (30 % en este caso) en la pérdida de validación de FineWeb-Edu.
+- Fine-tuning ligero en dominios concretos: al ser un modelo de 232 M de parámetros, cabe en una GPU de consumo y permite ajustes supervisados rápidos para tareas de clasificación o generación acotada.
+- Línea base para destilación: usar el modelo como estudiante o profesor en experimentos de destilación de conocimiento a escalas pequeñas.
+- Evaluación de benchmarks de razonamiento: reproducir las métricas MARS-M (two-shot macro accuracy, normalized accuracy, mean choice NLL) como referencia en estudios comparativos de modelos pequeños.
+- Generación de texto de bajo coste en entornos con recursos limitados: continuación de texto o prototipado de pipelines de generación con una ventana de 512 tokens.
 
 ## Benchmarks y rendimiento
-
-Resultados publicados por el autor en la model card (evaluacion a 80 TPP):
 
 | Metrica | Valor |
 |---|---:|
 | FineWeb-Edu Validation Loss (T80) | 2.7351 |
-| MARS-M 8-Task Two-Shot Macro Accuracy | 47,12% |
-| MARS-M 6-Task Normalized Accuracy | 52,85% |
-| MARS-M 8-Task Mean Choice NLL | 4,7646 |
+| MARS-M 8-Task Two-Shot Macro Accuracy | 47.12 % |
+| MARS-M 6-Task Normalized Accuracy | 52.85 % |
+| MARS-M 8-Task Mean Choice NLL | 4.7646 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,93 GB solo para pesos (232,4M x 4 bytes), mas overhead de activaciones y KV cache.
-- VRAM estimada en fp16/bf16: aproximadamente 0,47 GB para pesos.
-- VRAM estimada en int8: aproximadamente 0,23 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien cabe en CPU.
-- Cabe en GPU consumer: si, con amplio margen, incluso en GPUs de 4-6 GB.
-- Opciones de despliegue: el checkpoint esta en formato Megatron-LM, por lo que requiere conversion previa a transformers (Hugging Face) para usar vLLM, TGI o transformers; para llama.cpp u Ollama seria necesaria una conversion adicional a GGUF. El tokenizer incluido es `HuggingFaceTB/cosmo2-tokenizer`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,5 GB para los pesos (232 M de parámetros), más overhead de activaciones y KV cache; en la práctica, menos de 2 GB en una GPU de consumo.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 0,25 GB para los pesos; en 4 bits, aproximadamente 0,12 GB (no se documentan cuantizaciones publicadas).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; cabe en RTX 3060, RTX 4090, A100, H100 y similares. En CPU también es viable para inferencia.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna de consumo.
+- Opciones de despliegue: el checkpoint está en formato crudo Megatron-LM, por lo que requiere conversión previa a formato Hugging Face (safetensors estándar) antes de usar con vLLM, llama.cpp, Ollama o TGI. La información disponible no documenta scripts de conversión ni configuraciones de despliegue.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen3-200M (AdamW, 80 TPP) | 232,4M | 512 | Apache 2.0 | Checkpoint Megatron-LM en HF |
-| Qwen2.5-0.5B | ~494M | 32.768 | Apache 2.0 | Pesos transformers en HF |
-| SmolLM2-135M | 135M | 8.192 | Apache 2.0 | Pesos transformers y GGUF en HF |
-| Pythia-160M | 160M | 2.048 | Apache 2.0 | Pesos transformers en HF |
+| adrianrob/qwen3-200m-adamw | 232 M | 512 | Apache 2.0 | Hugging Face (checkpoint crudo Megatron-LM) |
+| Qwen3-0.6B (oficial) | ~600 M | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| SmolLM2-135M | 135 M | no disponible en esta ficha | Apache 2.0 | Hugging Face |
 
-La comparacion con alternativas establecidas es desfavorable en contexto y en facilidad de uso: SmolLM2-135M y Pythia-160M ofrecen ventanas de contexto mucho mayores y pesos listos para transformers. El valor diferencial de este checkpoint es la inclusion del estado del optimizador y la reproducibilidad exacta del entrenamiento, no el rendimiento en tareas.
+La comparativa se limita a modelos de la misma categoría (modelos de lenguaje densos de menos de 1.000 M de parámetros con licencia permisiva). No se dispone de datos de rendimiento comparables en la información proporcionada, por lo que no se incluyen métricas cruzadas.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin alineacion: no sigue instrucciones de forma fiable y puede generar contenido incoherente o inapropiado.
-- Entrenado exclusivamente sobre FineWeb-Edu (ingles); el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera pobre.
-- Ventana de contexto de solo 512 tokens, insuficiente para la mayoria de aplicaciones conversacionales o de analisis de documentos.
-- Riesgo elevado de alucinacion por su tamano reducido y por la ausencia de fases de RLHF/DPO.
-- Sesgos heredados de FineWeb-Edu (contenido educativo filtrado, predominantemente en ingles y con posibles sesgos de dominio).
-- El checkpoint esta en formato Megatron-LM, no en transformers; requiere conversion y validacion antes de usarse en produccion.
-- El repositorio incluye `optimizer.pt` (3,3 GB en total), lo que aumenta el espacio en disco respecto a un checkpoint de solo inferencia.
-- Licencia Apache 2.0 permite uso comercial, pero al ser un checkpoint experimental sin garantias, no se recomienda su despliegue en produccion sin evaluacion previa.
-- No hay informacion sobre cuantizaciones oficiales ni sobre calidad tras cuantizar.
+- Es un checkpoint de preentrenamiento, no un modelo instruct: no sigue instrucciones ni mantiene conversaciones de forma fiable.
+- Ventana de contexto de 512 tokens, insuficiente para la mayoría de aplicaciones conversacionales o de análisis de documentos largos.
+- Riesgo elevado de alucinación y de generación incoherente por su tamaño reducido (232 M de parámetros).
+- Sesgos conocidos: no documentados; el corpus FineWeb-Edu es predominantemente en inglés y de temática educativa, lo que sesga el dominio y el idioma.
+- Idiomas soportados: no disponible; no se garantiza un rendimiento aceptable fuera del inglés.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y como checkpoint crudo.
+- El repositorio incluye `optimizer.pt`, `training_state.json` y `rng_state_rank*.json`, lo que aumenta el tamaño del repo a 3,3 GB; para inferencia solo es necesario `model.safetensors` y la configuración.
+- Requiere conversión desde el formato crudo Megatron-LM antes de integrarse en frameworks estándar; no se documentan scripts de conversión en la información disponible.
+- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K), lo que dificulta la comparación con modelos similares.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/adrianrob/qwen3-200m-adamw
-- Repositorio de entrenamiento (evon-megatron): https://github.com/team-approx-bayes/evon-megatron
-- Tokenizer utilizado (cosmo2): https://huggingface.co/HuggingFaceTB/cosmo2-tokenizer
-- Dataset de entrenamiento (FineWeb-Edu): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Megatron-LM: https://github.com/NVIDIA/Megatron-LM
+- Hugging Face: https://huggingface.co/adrianrob/qwen3-200m-adamw
+- Tokenizador referenciado: https://huggingface.co/HuggingFaceTB/cosmo2-tokenizer
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

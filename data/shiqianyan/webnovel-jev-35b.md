@@ -2,96 +2,94 @@
 
 ## Resumen
 
-WebNovel-JEV-35B es un modelo de evaluacion y decision para la continuacion de novelas web chinas (网文), desarrollado por el usuario shiqianyan. No es un modelo generativo de proposito general: esta especializado en juzgar la calidad de borradores de continuacion literaria mediante una unica pasada de inferencia (arquitectura de decision "System-1"). Se construye sobre el modelo base Qwen/Qwen3.5-35B-A3B, un transformer MoE con mezcla de atencion lineal de 35B parametros totales y 3B activos, y sobre autotrust/JEV-35B.
+WebNovel-JEV-35B es un modelo de evaluación y decisión para continuaciones de novelas web en chino, desarrollado por el usuario shiqianyan. Se construye mediante ajuste fino sobre Qwen/Qwen3.5-35B-A3B y autotrust/JEV-35B, una arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos, con atención lineal híbrida. Su propósito no es generar texto conversacional, sino actuar como juez: clasifica borradores de continuación en tres niveles (pass, revise, reject), detecta continuaciones degradadas, puntúa 12 dimensiones literarias y ordena candidatos por pares.
 
-El modelo resuelve tres tareas concretas: la clasificacion en tres niveles de un borrador (pass / revise / reject), la deteccion de borradores degenerados o de relleno (puerta de seguridad `noul`) y la puntuacion de 12 dimensiones literarias en escala 0-5, ademas del ranking por pares de continuaciones candidatas. Su relevancia actual radica en que ofrece un evaluador automatico calibrado para un dominio muy especifico (ficcion serial china) donde los modelos generalistas rinden mal por falta de criterio literario y de conocimiento del genero.
+El modelo se entrenó con supervisión consciente del estado (contexto previo, resumen de personajes y trama, y borrador a evaluar) en dos etapas, seguido de una intervención quirúrgica de pesos espectrales y un entrenamiento con cuantización consciente (QAT) de doble precisión. La versión publicada es un maestro BF16 fusionado de 67,06 GiB que incluye 250 módulos LoRA y una cabeza de decisión de 264 posiciones ya integrados en los pesos, lo que permite servirlo con vLLM sin necesidad de habilitar LoRA. Existen además variantes NVFP4 (23,89 GiB) y GGUF Q4_K_M (20,78 GiB) para despliegues con menos memoria.
 
-La version publicada es el maestro BF16 independiente y fusionado (unos 67 GB en 14 fragmentos), listo para servir con vLLM sin necesidad de `--enable-lora`. El autor publica ademas versiones cuantizadas NVFP4 (unos 25 GB) y GGUF Q4_K_M (unos 21,7 GB).
+Su relevancia radica en que aborda un problema específico y poco cubierto: la evaluación automática de calidad en la generación de novelas web en chino, un dominio donde los modelos generalistas suelen fallar al juzgar coherencia narrativa, consistencia de personajes y ritmo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal mixta (base Qwen3.5-35B-A3B) |
-| Parametros totales | 35B |
-| Parametros activos | 3B (MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (maestro), NVFP4 nativo (~25 GB), GGUF Q4_K_M con imatrix (~21,7 GB) |
-| Idiomas soportados | chino (principal), ingles (compatible en instrucciones mixtas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 14 fragmentos), GGUF, NVFP4 |
+| Arquitectura | MoE con atención lineal híbrida (base Qwen3.5-35B-A3B) |
+| Parametros totales | 35B (según model card; recuento no verificado) |
+| Parametros activos | 3B |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (versión publicada); NVFP4 y GGUF Q4_K_M en repositorios derivados |
+| Idiomas soportados | Chino (principal), inglés (compatible con instrucciones mixtas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (14 shards, BF16); GGUF disponible en repo separado |
+| Pipeline | text-generation (con endpoint /v1/decide para decisión) |
+| Tamaño del repositorio | 72,0 GB (pesos BF16 ≈ 67,06 GiB) |
+| Modelo base | Qwen/Qwen3.5-35B-A3B y autotrust/JEV-35B |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-35B-A3B, un MoE con 35B parametros totales y 3B activos por token, que incorpora atencion lineal mixta. Sobre esa base se aplico un entrenamiento en dos etapas (Stage 1 y Stage 2) con supervision "state-grounded": cada muestra combina un extracto de contexto previo, un resumen de estado de personajes y trama, y el borrador a evaluar. La supervision cubre de forma conjunta la decision de tres niveles, la deteccion de degeneracion, las 12 puntuaciones literarias y las comparaciones por pares. Para evitar atajos, se introducen opciones en orden aleatorio, dropout de estado y muestras negativas degeneradas con longitud emparejada.
+El modelo parte de Qwen3.5-35B-A3B, un transformer MoE con atención lineal híbrida que activa 3.000 millones de parámetros por token sobre un total de 35.000 millones. Sobre esa base se aplicó un ajuste fino en dos etapas (Stage-1 y Stage-2) con supervisión consciente del estado: cada muestra incluye el contexto previo, un resumen de estado de personajes y trama, y el borrador de continuación a evaluar. El entrenamiento supervisa conjuntamente la decisión de tres niveles, la detección de degradación, las 12 puntuaciones literarias y la comparación por pares, con técnicas de aumento de datos como el barajado dinámico de opciones, el dropout de estado y la generación de negativos degradados emparejados por longitud para evitar atajos posicionales y de longitud.
 
-Tras el entrenamiento se aplica una "Spectral Weight Surgery" que desacopla el subespacio de la puerta de seguridad y la calibracion de las capas sobreajustadas, mejorando el error de las 12 dimensiones, la calibracion (ECE) y el ranking por pares. Despues se realiza un QAT de doble precision (BF16 + STE de 4 bits por bloques de 32) sobre el backbone original sin fusionar, cubriendo 250 capas lineales objetivo y todos los expertos MoE de las 40 capas, con destilacion soft de doble profesor. Finalmente se congelan los LoRA y se recalibra la cabeza de decision de 264 ranuras con borrado ortogonal L1 y validacion cruzada de 5 pliegues. La fusion final aplica W0 + 2BA en FP32 sobre 250 modulos LoRA y sustituye 264 filas de `lm_head`.
+Tras el ajuste fino se aplicó una "cirugía de pesos espectral" (Spectral Weight Surgery) para desacoplar el subespacio de la puerta de seguridad y calibración de las capas sobreajustadas, lo que mejoró el error de las 12 dimensiones, la calibración ECE y el rendimiento en ordenación por pares. Después se realizó un entrenamiento con cuantización consciente (QAT) de doble precisión sobre el backbone original sin fusionar (W0), combinando BF16 con cuantización asimétrica de 4 bits por bloques de 32 con estimador de gradiente recto (STE), cubriendo 250 capas lineales y los expertos de las 40 capas MoE, con destilación de objetivos suaves de doble profesor. Finalmente se congeló el LoRA y se recalibró la cabeza de decisión de 264 posiciones mediante borrado ortogonal L1 y validación cruzada de 5 pliegues. Los 250 módulos LoRA (W0 + 2BA) se fusionaron en FP32 sobre BF16 y se reemplazaron las 264 filas de lm_head, produciendo un modelo autónomo.
 
 ## Capacidades
 
-- Decision de tres niveles sobre un borrador de continuacion: pass, revise o reject.
-- Puerta de seguridad `noul` para detectar borradores degenerados, repetitivos o de relleno.
-- Puntuacion continua en 12 dimensiones literarias (0-5): consistencia de personajes, carisma, distincion de dialogos, coherencia argumental, consistencia de ambientacion, ritmo, gancho de suspense, recompensa emocional, densidad informativa, detalle visual, naturalidad del lenguaje y adecuacion al genero.
-- Ranking por pares de continuaciones candidatas (pairwise ranking).
-- Seleccion multiple de 2 a 256 opciones mediante el endpoint `/v1/decide`.
-- Decision en una sola pasada de inferencia (System-1), sin generacion de texto largo.
-- Soporte de instrucciones en chino e ingles mixto.
-- No soporta tool calling, agentes multi-paso ni vision.
+- Evaluación de continuaciones de novelas web en chino con decisión de tres niveles (pass / revise / reject).
+- Detección de borradores degradados, repetitivos o con relleno mediante una puerta de seguridad binaria (noul).
+- Puntuación continua de 12 dimensiones literarias en escala 0–5: consistencia de personajes, carisma, distintividad del diálogo, coherencia argumental, consistencia de ambientación, ritmo, gancho de suspense, recompensa emocional, densidad informativa, detalle visual, naturalidad lingüística y adecuación al género.
+- Ordenación por pares de continuaciones candidatas (pairwise ranking).
+- Decisión en una sola pasada (System-1) mediante el endpoint /v1/decide, con soporte para elección entre 2 y 256 opciones.
+- Compatibilidad con instrucciones mixtas chino-inglés.
+- Capacidad de procesamiento de imagen y texto según el tag image-text-to-text, aunque la model card no detalla su uso en el flujo de evaluación.
+- No soporta tool calling, agentes multi-paso ni generación conversacional abierta según la propia model card.
 
 ## Casos de uso
 
-- Filtrado automatico en plataformas de ficcion serial: integrar el endpoint `/v1/decide` en el pipeline de publicacion para clasificar cada borrador generado o enviado por autores como pass, revise o reject antes de la revision humana.
-- Deteccion de relleno y degeneracion: usar la puerta `noul` para bloquear capitulos con repeticion, incoherencia o texto de relleno, reduciendo el coste de moderacion manual en catalogos grandes.
-- Puntuacion editorial asistida: emplear las 12 dimensiones para generar informes cuantitativos de calidad que guien a editores sobre que aspectos concretos revisar en cada capitulo.
-- Seleccion entre multiples continuaciones generadas: cuando un sistema de generacion produce varias propuestas, el ranking por pares elige la mejor antes de mostrarla al usuario.
-- Control de calidad en pipelines de datos sinteticos: filtrar continuaciones generadas por otros modelos para entrenar o aumentar datasets de ficcion con solo muestras de alta calidad.
-- Investigacion en evaluacion literaria: usar el modelo como juez de referencia en estudios sobre calidad de texto creativo en chino, con calibracion medida (ECE) y protocolo de evaluacion reproducible.
-- Moderacion de contenido en comunidades de escritura: clasificar envios de forma automatica y derivar solo los casos dudosos a revision humana.
+- Filtrado automático de continuaciones en plataformas de novelas web: el modelo clasifica cada borrador generado por un LLM en pass, revise o reject, permitiendo descartar automáticamente los que presentan problemas graves antes de la revisión humana.
+- Interceptación de borradores degradados: la puerta noul detecta repeticiones, relleno y continuaciones incoherentes, reduciendo el coste de revisión manual en pipelines de generación masiva.
+- Puntuación de calidad literaria para ranking de candidatos: las 12 dimensiones permiten ordenar múltiples continuaciones generadas para un mismo capítulo y seleccionar la mejor según criterios configurables por el editor.
+- Ordenación por pares en sistemas de selección de best-of-N: dado un conjunto de continuaciones candidatas, el modelo compara pares y produce un ranking consistente, útil cuando la puntuación absoluta es menos fiable que la comparación relativa.
+- Control de calidad en pipelines de generación aumentada: integrado como paso de verificación entre la generación de un capítulo y su publicación, el modelo actúa como juez automático que decide si el texto cumple los umbrales de calidad.
+- Evaluación de modelos generadores de novelas: investigadores que desarrollan modelos de generación de ficción china pueden usar WebNovel-JEV-35B como evaluador automático en sus benchmarks, sustituyendo o complementando la evaluación humana.
+- Recalibración de umbrales por género o editorial: la configuración de calibración por tipo de tarea (noul, score, choice) permite ajustar la sensibilidad de las decisiones según las necesidades de cada plataforma.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre un conjunto ciego de 22 libros no vistos en entrenamiento: 116 muestras individuales (100 continuaciones humanas normales y 16 borradores degenerados) y 21 pares de comparacion.
-
-| Version | Macro-F1 decision | ECE decision | Consistencia de orden | Recall degenerados | Falsos rechazos de normales | MAE 12 dim. | Pearson r 12 dim. | Precision ranking por pares |
-|---|---|---|---|---|---|---|---|---|
-| Stage 1 baseline (`stage1-best`) | 0,6838 | 0,0871 | 0,9310 | 16/16 | 0/100 | 0,5192 | 0,6132 | 12/21 (57,1%) |
-| Stage 2 Pre-QAT (`surgery_best`) | 0,6860 | 0,0441 | 0,9224 | 16/16 | 0/100 | no disponible | no disponible | no disponible |
-
-La model card indica que las metricas de las versiones finales fusionadas y cuantizadas se rellenaran cuando concluya el pipeline de publicacion; en la informacion disponible no constan.
+La model card describe el protocolo de evaluación (22 libros no vistos en entrenamiento, 116 muestras individuales con 100 continuaciones normales y 16 degradadas, más 21 pares de comparación), pero la tabla de resultados aparece truncada en la información proporcionada. No se han publicado resultados numéricos completos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para BF16: aproximadamente 67 GB de pesos, por lo que se recomienda una GPU de 80 GB o mas (H100, A100 80 GB, RTX PRO 6000 Blackwell de 96 GB).
-- NVFP4: unos 25 GB, apto para GPUs con 32 GB o mas; el autor lo recomienda para produccion con vLLM.
-- GGUF Q4_K_M: unos 21,7 GB, viable en GPUs de consumo de 24 GB (RTX 3090, 4090) y en CPU con llama.cpp.
-- Despliegue: vLLM con los scripts incluidos `serve_decide.py` y `serve.sh` (sin `--enable-lora`); llama.cpp para la version GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Entorno de validacion citado: Google Colab G4 con RTX PRO 6000 Blackwell 96 GB, Python 3.13, PyTorch y vLLM.
+- VRAM estimada para la versión BF16: aproximadamente 67 GiB de pesos más overhead de inferencia; se recomienda GPU de 80 GB o superior.
+- GPU recomendadas para BF16: H100 80GB, A100 80GB, RTX PRO 6000 Blackwell 96GB (entorno de validación declarado).
+- Versión NVFP4: 23,89 GiB, apta para GPU con 24 GB o más (por ejemplo RTX 4090).
+- Versión GGUF Q4_K_M: 20,78 GiB de pesos principales, ejecutable con llama.cpp en GPU consumer de 24 GB o en CPU con suficiente RAM.
+- Opciones de despliegue: vLLM con el script serve.sh incluido (sin necesidad de --enable-lora), llama.cpp para la versión GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables de evaluacion literaria en chino en la informacion proporcionada. Como referencia estructural, el modelo comparte base con Qwen3.5-35B-A3B (35B totales, 3B activos, licencia Apache 2.0), pero no se han publicado comparaciones directas con otros jueces o reward models en la model card.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| WebNovel-JEV-35B | 35B totales (3B activos) | No disponible | Apache-2.0 | Hugging Face (BF16, NVFP4, GGUF) | Especializado en evaluación de novelas web chinas |
+| Qwen3.5-35B-A3B (base) | 35B totales (3B activos) | No disponible | Apache-2.0 | Hugging Face | Modelo generalista; no especializado en juicio literario |
+| JEV-35B (autotrust) | No disponible | No disponible | No disponible | Hugging Face | Base intermedia del ajuste fino; no disponible en detalle |
 
-| Modelo | Parametros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|
-| WebNovel-JEV-35B | 35B (3B activos) | no disponible | Evaluacion de ficcion serial china | Apache 2.0 |
-| Qwen3.5-35B-A3B (base) | 35B (3B activos) | no disponible | Generacion general | Apache 2.0 |
-| Alternativas de evaluacion literaria | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de decision, no de generacion: no debe usarse para chat general, preguntas abiertas, generacion de codigo ni redaccion de informes largos.
-- Dominio restringido a ficcion serial china; el rendimiento fuera de ese genero o en otros idiomas no esta validado.
-- Riesgo de alucinacion en las puntuaciones si el contexto de estado (personajes y trama) es incompleto o incorrecto.
-- Sesgos potenciales derivados del corpus de entrenamiento de novelas web chinas, no documentados en la model card.
-- La calibracion (ECE) y las metricas finales de las versiones fusionadas y cuantizadas aun no estan publicadas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; verificar la licencia del modelo base Qwen3.5-35B-A3B.
-- El endpoint `/v1/decide` es un servidor propio del autor, no una API estandar de OpenAI; requiere los scripts incluidos.
+- El modelo está diseñado exclusivamente para evaluación de continuaciones de novelas web en chino; no es adecuado para conversación general, preguntas abiertas, generación de código ni evaluación literaria en otros idiomas.
+- No genera opiniones de revisión en lenguaje natural: su salida es una decisión probabilística en una sola pasada, no un texto explicativo.
+- El recuento de parámetros de 35B no está verificado y no debe usarse para inferir el tamaño real de los pesos.
+- La model card está mayoritariamente en chino; la documentación en inglés es resumida.
+- Riesgo de sesgo hacia los estilos y géneros presentes en los datos de entrenamiento (22 libros de validación no vistos, pero el corpus de entrenamiento no se detalla).
+- Riesgo de alucinación en las puntuaciones: el modelo produce valores continuos que pueden no reflejar fielmente la calidad literaria real, especialmente en géneros poco representados.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-35B-A3B y autotrust/JEV-35B pueden tener condiciones adicionales que deben verificarse antes de producción.
+- El repositorio BF16 ocupa 72 GB; el despliegue en producción requiere hardware de gama alta o el uso de las variantes cuantizadas.
+- El endpoint /v1/decide es una interfaz personalizada del autor, no un estándar de la comunidad; la integración requiere adaptar el cliente al formato específico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shiqianyan/WebNovel-JEV-35B
-- Version NVFP4: https://huggingface.co/shiqianyan/WebNovel-JEV-35B-NVFP4
-- Version GGUF Q4_K_M: https://huggingface.co/shiqianyan/WebNovel-JEV-35B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
-- Modelo base secundario: https://huggingface.co/autotrust/JEV-35B
+- Repositorio principal (BF16): https://huggingface.co/shiqianyan/WebNovel-JEV-35B
+- Versión NVFP4: https://huggingface.co/shiqianyan/WebNovel-JEV-35B-NVFP4
+- Versión GGUF Q4_K_M: https://huggingface.co/shiqianyan/WebNovel-JEV-35B-GGUF
+- Modelo base Qwen3.5-35B-A3B: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+- Modelo base intermedio: https://huggingface.co/autotrust/JEV-35B

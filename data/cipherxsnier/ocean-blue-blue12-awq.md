@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Ocean Blue Blue-12 AWQ es la versión cuantizada a 4 bits (AWQ, group size 128) del modelo Ocean Blue Blue-12, un ajuste fino mediante LoRA sobre Qwen2.5-14B-Instruct que su autor, cipherxsnier, distribuye bajo licencia Apache 2.0. El modelo base, por tanto, es un transformer decoder-only de la familia Qwen2 con 14.770.033.664 parámetros (~14,8 mil millones), y esta variante reduce el peso del repositorio a unos 10 GB para permitir su servicio en GPUs de 24 GB de VRAM.
+Ocean Blue Blue-12 (4-bit AWQ) es una version cuantizada del modelo base `cipherxsnier/ocean-blue-blue12`, desarrollado por el usuario `cipherxsnier`. Segun la model card, el modelo base es un ajuste fino mediante LoRA sobre Qwen2.5-14B-Instruct, fusionado y posteriormente cuantizado a 4 bits con AWQ (group size 128) para poder servirse en una GPU de 24 GB. El modelo hereda la arquitectura Qwen2, tal como indican los tags del repositorio.
 
-El interés de esta ficha es doble: por un lado, documenta una variante de cuantización de un modelo derivado de Qwen2.5-14B, con las ventajas de despliegue que ello conlleva; por otro, advierte de que la información pública disponible es muy escasa. La model card no incluye datos de entrenamiento, idiomas soportados, benchmarks ni detalles sobre el dataset del ajuste LoRA, y buena parte de su contenido es material promocional de un servicio externo de verificación. Cualquier evaluación de producción debe partir de pruebas propias y no de las afirmaciones del autor.
+La relevancia de esta publicacion radica en que ofrece una variante de bajo peso (repo de 10.0 GB) de un modelo de aproximadamente 14B de parametros, orientada a despliegue en hardware consumer de gama alta. La model card menciona que el modelo alimenta "Ocean Code", un agente de codigo de terminal, y que la cuantizacion 4-bit puede reducir ligeramente la precision respecto al modelo base.
 
-La relevancia actual del modelo es limitada pero concreta: sirve como ejemplo de pipeline LoRA + merge + AWQ sobre un modelo Qwen2.5-14B, y como opción de despliegue económico para quien quiera experimentar con un derivado afinado sin disponer de hardware de gama alta. No obstante, la ausencia de benchmarks verificables y de documentación sobre el ajuste hace recomendable tratar sus capacidades como las del modelo base Qwen2.5-14B-Instruct, sin asumir mejoras no demostradas.
+No obstante, la informacion disponible es escasa: no se publican resultados de benchmarks, idiomas soportados, ni detalles del dataset de entrenamiento o del procedimiento de ajuste. El repositorio tiene 273 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), derivado de Qwen2.5-14B-Instruct con ajuste LoRA fusionado |
-| Parametros totales | 14.770.033.664 (~14,8 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el modelo base Qwen2.5-14B-Instruct soporta hasta 32.768 tokens nativos (dato del modelo base, no confirmado para este derivado) |
-| Tipos de cuantizacion | 4-bit AWQ con group size 128 (esta variante); el modelo base sin cuantizar esta disponible por separado |
+| Arquitectura | Qwen2 (transformer decoder-only, segun tags) |
+| Parametros totales | no disponible (la model card indica que el base es Qwen2.5-14B-Instruct, pero no se confirma el recuento exacto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit AWQ (group size 128) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 10,0 GB) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-14B-Instruct: un transformer decoder-only con atención completa, RoPE, normalización RMSNorm y sesgos en las proyecciones QKV, tal como corresponde a la familia Qwen2. El autor indica que Blue-12 se obtuvo mediante un ajuste LoRA sobre Qwen2.5-14B-Instruct, que posteriormente se fusionó con los pesos base (merge) y se cuantizó a 4 bits con AWQ (Activation-aware Weight Quantization) usando group size 128. No se especifican el rango del LoRA, el número de pasos, el dataset de ajuste ni si hubo RLHF o DPO adicional.
+El modelo sigue la arquitectura Qwen2, un transformer decoder-only con atencion causal estandar. Segun la model card, el modelo base `cipherxsnier/ocean-blue-blue12` se obtuvo mediante un ajuste fino con LoRA sobre Qwen2.5-14B-Instruct, que posteriormente se fusiono y se cuantizo a 4 bits mediante AWQ con tamano de grupo 128. Esta cuantizacion reduce el peso del repositorio a 10.0 GB, lo que permite su despliegue en GPU de 24 GB.
 
-La información sobre el entrenamiento es prácticamente inexistente: la model card no documenta el número de tokens de entrenamiento, la composición del corpus, el proceso de alineación ni innovaciones técnicas más allá de la propia cuantización AWQ. El autor reconoce explícitamente que la cuantización a 4 bits "puede costar algo de precisión". No hay datos sobre decodificación especulativa, atención lineal ni otras optimizaciones. Todo lo relativo a la arquitectura debe atribuirse al modelo base Qwen2.5-14B-Instruct y no a documentación específica de este derivado.
+No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). La model card advierte explicitamente que la cuantizacion 4-bit "puede costar un poco de precision" respecto al modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen2.5-14B-Instruct; no hay evaluación específica publicada para este derivado.
-- Generación de código y matemáticas: el modelo base Qwen2.5-14B-Instruct tiene buen rendimiento en tareas de código y razonamiento matemático, pero no se han publicado métricas para Blue-12 AWQ.
-- Soporte de tool calling / function calling: presumiblemente heredado del modelo base, sin confirmación documentada en la model card.
-- Razonamiento multi-paso y uso en agentes: no documentado específicamente; la model card menciona un servicio externo de "agentproof" sin detallar capacidades del modelo.
-- Capacidades multilingües: no disponibles; la model card no declara idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles; no se documenta ninguna.
-- Instrucción y diálogo multi-turno: heredado del ajuste instruct del modelo base, sin evaluación publicada.
+- Generacion de texto en ingles y otros idiomas (heredadas de Qwen2.5-14B-Instruct, aunque no se documentan idiomas concretos).
+- Generacion de codigo: la model card incluye un ejemplo de generacion de una funcion Python para el n-esimo numero de Fibonacci y menciona que el modelo alimenta un agente de codigo de terminal ("Ocean Code").
+- Razonamiento y matematicas: capacidades esperables por herencia del modelo base, pero no documentadas explicitamente.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada (Qwen2.5-14B-Instruct lo soporta, pero no se confirma para este ajuste).
+- Soporte de agentes y razonamiento multi-paso: la model card lo vincula a un agente de codigo, pero no se detallan capacidades agenticas concretas.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (vision, audio, thinking mode): no disponible.
 
 ## Casos de uso
 
-- Despliegue en GPU de 24 GB: la cuantización AWQ 4-bit reduce el peso a unos 10 GB, lo que permite servir el modelo en una RTX 4090 o A10G con margen para el KV cache, algo inviable con los pesos en fp16 (~29,5 GB).
-- Experimentación con modelos afinados: útil para investigadores que quieran probar un derivado LoRA de Qwen2.5-14B sin disponer de un clúster; el pipeline LoRA + merge + AWQ sirve como referencia reproducible.
-- Generación de texto asistida en local: para prototipos de asistentes conversacionales en entornos con hardware limitado, aprovechando la ventana de contexto del modelo base (hasta 32.768 tokens, no confirmada en este derivado).
-- Evaluación comparativa de cuantizaciones: sirve para medir la degradación de precisión de AWQ 4-bit frente al modelo base sin cuantizar, ya que ambos están publicados por el mismo autor.
-- Fine-tuning adicional sobre la variante cuantizada: no recomendable directamente, pero el modelo base sin cuantizar permite ajustes posteriores y una nueva cuantización.
-- Docencia y demostraciones: modelo de tamaño medio con licencia permisiva (Apache 2.0) para ilustrar técnicas de cuantización y despliegue en talleres o cursos.
-- Integración en pipelines de inferencia con vLLM o TGI: el formato safetensors AWQ es compatible con los principales motores de servicio, lo que facilita su inclusión en infraestructura existente.
+- Asistente de codigo en terminal: la model card indica que el modelo alimenta "Ocean Code", un agente de codigo de terminal gratuito con nivel Pro de pago. Se usaria para autocompletar, explicar y generar codigo en un flujo de linea de comandos, aprovechando su cuantizacion 4-bit para correr en GPUs de 24 GB.
+- Generacion de codigo en pipelines de desarrollo: el ejemplo de la model card (funcion Fibonacci) sugiere uso en generacion de funciones y snippets. Adecuado para entornos donde el presupuesto de VRAM es limitado y se prioriza el coste sobre la precision maxima.
+- Despliegue en estaciones de trabajo con GPU consumer: al ocupar 10.0 GB en disco y estar cuantizado a 4-bit, es candidato para servirse en GPUs de 24 GB (RTX 3090, RTX 4090) en entornos de desarrollo local.
+- Prototipado de agentes conversacionales: el formato de chat (`apply_chat_template`) permite integrarlo en aplicaciones de chat multi-turno, aunque no se documenta la longitud de contexto soportada.
+- Evaluacion comparativa de cuantizacion: util como referencia para medir la perdida de precision de AWQ 4-bit frente al modelo base `cipherxsnier/ocean-blue-blue12` en tareas de codigo.
+- Fine-tuning posterior o destilacion: al estar bajo licencia Apache 2.0 y en formato safetensors, puede servir como punto de partida para ajustes adicionales o como profesor en destilacion, siempre que se respete la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la página del modelo base (cipherxsnier/ocean-blue-blue12) para consultar "scores", pero no se incluyen cifras en la información proporcionada, y el autor advierte de que la cuantización 4-bit puede degradar la precisión. No se debe asumir ningún resultado concreto sin verificación independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al modelo base `cipherxsnier/ocean-blue-blue12` para "scores y la historia completa", pero esos datos no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~10 GB solo para pesos en AWQ 4-bit; con KV cache y overhead de runtime, entre 12 y 16 GB para contextos moderados, y más cerca de 20-24 GB para contextos largos.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A10G (24 GB), L4 (24 GB); A100/H100 para mayor throughput o contextos muy largos.
-- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090; en GPUs de 16 GB (RTX 4080, 4070 Ti Super) solo con contextos cortos y batch pequeño.
-- Opciones de despliegue: vLLM, TGI y llama.cpp (con soporte AWQ) son las opciones habituales; Ollama requeriría conversión a GGUF, ya que AWQ no es su formato nativo.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: el repositorio ocupa 10.0 GB en disco en formato safetensors 4-bit AWQ; la model card afirma que esta disenado para servirse en una GPU de 24 GB. No se proporciona una estimacion exacta de VRAM en runtime (dependera de la longitud de contexto y del backend).
+- GPU recomendadas: la model card menciona explicitamente GPU de 24 GB, lo que incluye RTX 3090, RTX 4090, A10G o L4 (24 GB). No se mencionan A100, H100 ni otras.
+- Cabe en consumer GPU: si, en GPUs consumer de 24 GB como RTX 3090 o RTX 4090, segun la propia model card.
+- Opciones de despliegue: la model card solo documenta `transformers` con `AutoModelForCausalLM` y `device_map="auto"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, aunque al ser AWQ 4-bit es compatible con backends que soporten AWQ (no confirmado en la informacion).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Cuantizacion | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ocean Blue Blue-12 AWQ | ~14,8 B | no disponible (base: 32.768) | Apache 2.0 | AWQ 4-bit | Hugging Face |
-| Qwen2.5-14B-Instruct | ~14,8 B | 32.768 tokens | Apache 2.0 | fp16, GPTQ, AWQ, GGUF | Hugging Face, Ollama |
-| Mistral-Nemo-Instruct-2407 | ~12 B | 128.000 tokens | Apache 2.0 | fp16, GGUF | Hugging Face, Ollama |
-| Llama-3.1-8B-Instruct | ~8 B | 128.000 tokens | Llama 3.1 Community | fp16, GGUF, AWQ | Hugging Face, Ollama |
+| cipherxsnier/ocean-blue-blue12-awq | ~14B (base Qwen2.5-14B-Instruct, no confirmado) | no disponible | 4-bit AWQ | Apache 2.0 | Hugging Face (273 descargas) |
+| cipherxsnier/ocean-blue-blue12 (base) | ~14B (base Qwen2.5-14B-Instruct, no confirmado) | no disponible | no cuantizado (presumiblemente) | Apache 2.0 | Hugging Face |
+| Qwen2.5-14B-Instruct (modelo original) | 14B | 128K tokens (segun documentacion publica de Qwen) | multiples (GGUF, AWQ, GPTQ) | Apache 2.0 (para la mayoria de tamanos) | Hugging Face, ampliamente disponible |
 
-Frente a Qwen2.5-14B-Instruct, la comparación directa es la más relevante: mismo tamaño y licencia, pero el modelo original cuenta con documentación completa, benchmarks publicados y soporte en todos los ecosistemas. Mistral-Nemo ofrece contexto mucho mayor (128K) con menos parámetros, y Llama-3.1-8B es más ligero y ampliamente soportado, aunque con menor capacidad bruta. Blue-12 AWQ solo se justifica si se busca específicamente este ajuste LoRA concreto o si se quiere estudiar el pipeline de cuantización del autor.
+Nota: los datos de Qwen2.5-14B-Instruct se incluyen como referencia general de la familia; la informacion proporcionada no confirma que este ajuste herede todas sus caracteristicas (contexto, idiomas, tool calling).
 
 ## Limitaciones y advertencias
 
-- Documentación muy escasa: no hay datos de entrenamiento, idiomas, benchmarks ni evaluación de la degradación por cuantización.
-- La model card incluye material promocional de servicios externos de pago (verificación "agentproof", pilotos de 998 USD) que no constituyen evidencia técnica del rendimiento del modelo.
-- Riesgo de alucinación: inherente a los modelos de 14B; sin evaluación específica, no se puede acotar su fiabilidad en dominios concretos.
-- Degradación por cuantización: el propio autor advierte de que el 4-bit AWQ "puede costar algo de precisión"; no se cuantifica cuánto.
-- Idiomas no declarados: no se puede asumir un rendimiento multilingüe sin pruebas propias.
-- Contexto no confirmado: la ventana de 32.768 tokens del modelo base no está verificada para este derivado.
-- Licencia Apache 2.0: permisiva para uso comercial, pero el usuario debe verificar el cumplimiento de las licencias de los componentes del pipeline (Qwen2.5 y AWQ) y de los datos de ajuste, no documentados.
-- Sin soporte comunitario: 0 likes y 257 descargas en el momento de la consulta; no hay issues ni discusiones que permitan contrastar experiencias.
-- Fecha de creación futura en los metadatos (2026-11-26): conviene tratar las marcas temporales con cautela.
+- Precision reducida por cuantizacion: la propia model card advierte que el formato 4-bit AWQ "puede costar un poco de precision" respecto al modelo base.
+- Sesgos conocidos: no disponible. Al derivar de Qwen2.5-14B-Instruct, es esperable que herede sesgos del modelo original, pero no se documenta.
+- Riesgo de alucinacion: no disponible; no se han publicado evaluaciones de fidelidad ni tasas de alucinacion.
+- Limitaciones de contexto e idioma: no se documenta la longitud de contexto soportada ni los idiomas cubiertos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion. No obstante, la model card incluye llamadas a servicios de pago (AgentProof, Ocean Code Pro) que no forman parte de la licencia del modelo.
+- Caveats para produccion: el repositorio tiene muy poca traccion (273 descargas, 0 likes) y no hay benchmarks publicados; el autor no es un laboratorio reconocido. La model card incluye contenido promocional y una seccion de "verificacion" con enlaces a servicios de pago, lo que conviene tratar con cautela. No se documenta el procedimiento de cuantizacion ni la calibracion de AWQ.
+- Trazabilidad: la model card afirma que el hash SHA-256 de la tarjeta esta firmado en una cadena publica (AgentProof), pero esta verificacion no sustituye una evaluacion independiente del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue12-awq
-- Modelo base (sin cuantizar): https://huggingface.co/cipherxsnier/ocean-blue-blue12
-- Servicio de verificación promocionado en la model card: https://aioceanblue.com/agentproof/prove/
-- Página de piloto de pago promocionada en la model card: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j
-- Modelo original Qwen2.5-14B-Instruct (referencia del base): https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
+- Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue12-awq
+- Modelo base: https://huggingface.co/cipherxsnier/ocean-blue-blue12
+- Ocean Code (agente de codigo): https://huggingface.co/cipherxsnier/ocean-code
+- AgentProof (verificacion citada en la model card): https://aioceanblue.com/agentproof/
+- Entrada firmada de la model card: https://aioceanblue.com/agentproof/log/2dzqbab5zc22s
+- Prueba gratuita citada en la model card: https://aioceanblue.com/agentproof/prove/
+- Piloto de pago citado en la model card: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j

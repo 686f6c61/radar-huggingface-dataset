@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Chatterbox S3Gen VC · Re-merged es un adaptador de conversion de voz (voice conversion, VC) de tipo audio-a-audio desarrollado por LAION. No es un modelo TTS autonomo, sino un adaptador LoRA de rango 128 que modifica el decodificador acustico S3Gen del modelo base Chatterbox de ResembleAI, manteniendo congelados el tokenizador semantico S3, el codificador de hablante CAMPPlus y el vocoder HiFT. Su proposito es transformar la identidad y el estilo emocional de una locucion de origen hacia una voz objetivo, partiendo de filas Parquet ya preparadas (tokens S3 y puntuaciones dinamicas de emocion/estilo) y una referencia objetivo de 5 a 10 segundos.
+`laion/chatterbox-s3gen-vc-grow-ce-remerged` es un adaptador LoRA de conversion de voz (audio-to-audio) en fase de investigacion, desarrollado por LAION sobre el modelo base ResembleAI/chatterbox. No es un modelo TTS autonomo: modifica el decodificador acustico S3Gen de Chatterbox mientras mantiene congelados el tokenizador semantico S3, el codificador de hablante CAMPPlus y el vocoder HiFT. El adaptador tiene rango 128 sobre 224 proyecciones de atencion q/k/v/out e incorpora un proyector de condicionamiento de 99 puntuaciones entrenado previamente.
 
-Es un artefacto de investigacion en fase temprana ("work-in-progress"), no un pipeline listo para produccion. La relevancia radica en que documenta un entrenamiento con aprendizaje por refuerzo (RL) sobre la salida del decodificador acustico, usando como recompensa las predicciones del modelo Humaneness Ears Medium: un 50 % de Content Enjoyment (salida `audiobox:CE`) y un 50 % de MSE negativo de las dos emociones mas fuertes presentes en la grabacion de origen. El repositorio solo contiene los pesos del adaptador (0,5 GB); los pesos base y el audio de entrenamiento deben descargarse por separado.
+La relevancia de esta version radica en que aplica un esquema de aprendizaje por refuerzo estilo GROW: para cada par fuente/destino se generan 16 candidatos, se puntuan con modelos congelados (Content Enjoyment y dos emociones dominantes de la grabacion fuente, mas similitud de hablante via CAMPPlus) y se obtiene una ventaja firmada que pondera la perdida de regresion de velocidad del decoder de flow-matching. El entrenamiento se realizo sobre 4.000 condiciones fuente/destino (3.357 fuentes distintas y 477 clips de voz destino), recorridas seis veces con permutaciones distintas, totalizando 24.000 pasos de optimizador y 384.000 candidatos generados, repartidos en nodos de cuatro GPU GH200.
 
-El modelo se publica como un brazo de continuacion ("re-merged") del adaptador v1 `merged_new` paso 4.000, sobre el que se inicializa un LoRA nuevo de rango 128. No incluye pesos base ni datos de audio, y no existen metricas de escucha humana que respalden mejoras en fidelidad de voz.
+El repositorio pesa 6,4 GB y no contiene los pesos base upstream ni el audio de entrenamiento: requiere descargar por separado el S3Gen de ResembleAI/chatterbox y el adaptador padre `laion/chatterbox-s3gen-vc-grow`. La inferencia esta pensada para filas Parquet preparadas, no para un pipeline generico de WAV arbitrario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 128) sobre el decodificador acustico S3Gen de Chatterbox; tokenizador S3, codificador CAMPPlus y vocoder HiFT congelados |
-| Parametros totales | no disponible (rank 128 sobre 224 proyecciones q/k/v/out; tamano de repo 0,5 GB) |
+| Arquitectura | Adaptador LoRA (rango 128) sobre el decodificador acustico S3Gen de Chatterbox, con decoder de flow-matching; tokenizador S3, CAMPPlus y HiFT congelados |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; pesos en safetensors (adaptador) y checkpoints `.pt` (PyTorch pickle con estado de optimizador y RNG) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors y checkpoints .pt en precision de entrenamiento) |
 | Idiomas soportados | no disponible |
-| Licencia | cc-by-4.0 (adaptador, codigo y documentacion de LAION); la dependencia upstream Chatterbox conserva licencia MIT aparte |
-| Formato de pesos | safetensors (adaptador) y `.pt` (checkpoints de entrenamiento con optimizador) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors (adaptador y base upstream), checkpoints .pt con estado del optimizador |
 
 ## Arquitectura y entrenamiento
 
-El adaptador opera sobre el decodificador acustico S3Gen de Chatterbox. Introduce un LoRA de rango 128 aplicado a 224 proyecciones de atencion (q/k/v/out de las capas de atencion), junto con un proyector de condicionamiento previamente entrenado (el "99-score conditioning projector"). El tokenizador semantico S3, el codificador de hablante CAMPPlus y el vocoder HiFT permanecen congelados, de modo que la conversion se apoya en tokens semanticos de origen y en un vector de identidad CAMPPlus extraido de la referencia objetivo. La inferencia consume filas Parquet preparadas: la fila origen aporta tokens semanticos S3 y puntuaciones dinamicas de emocion/estilo, y la fila objetivo (5-10 segundos) aporta el prefijo acustico, el vector CAMPPlus y rasgos estaticos de voz.
+El modelo parte de Chatterbox S3Gen, un decodificador acustico basado en flow-matching que convierte tokens semanticos S3 en representaciones acusticas que luego sintetiza el vocoder HiFT. El adaptador LoRA de rango 128 se aplica sobre 224 proyecciones q/k/v/out de atencion, junto con un proyector de condicionamiento de 99 puntuaciones que ya venia entrenado en la version anterior. El adaptador v1 `merged_new` step-4.000 se fusiona en su base efectiva y se inicializa un nuevo adaptador de rango 128 para este seguimiento.
 
-El entrenamiento usa RL con un modelo de recompensa congelado (Humaneness Ears Medium, revision `818506970d93c809a3295a0a02c40dee8ff2bfc3`). El conjunto consta de 4.000 condiciones origen/objetivo, con 3.357 fuentes distintas y 477 clips de voz objetivo, recorridas seis veces con permutaciones y semillas de muestreo distintas: 24.000 pasos de optimizador y 384.000 candidatos generados por brazo (no 24.000 pares de entrada distintos). Cada paso es un grupo de 16 candidatos repartido en cuatro candidatos por GPU GH200 en un nodo de cuatro GPU con gradientes sincronizados. La recompensa estandariza cada componente dentro del grupo, recorta la ventaja ponderada a ±2,5 y la centra. El optimizador es AdamW con 1.200 pasos de calentamiento (5 %), LR pico de 2e-6, decaimiento coseno hasta 2e-7 y un ancla de flujo de politica congelada de 0,025 respecto al modelo de partida v1 paso 4.000.
+El entrenamiento usa RL con ventaja relativa de grupo: cada paso procesa un grupo de 16 candidatos generados para el mismo par fuente/destino, repartidos cuatro por GPU en un nodo de cuatro GH200 con gradientes sincronizados. Las recompensas provienen de modelos congelados: Humaneness Ears Medium (revision `818506970d93c809a3295a0a02c40dee8ff2bfc3`) para Content Enjoyment y las dos emociones mas fuertes de la grabacion fuente, y CAMPPlus para similitud con el hablante destino. Cada componente se estandariza dentro del grupo, se combina con pesos 50% Content Enjoyment y 50% MSE negativo de las dos emociones principales, y la ventaja resultante se recorta a ±2,5 y se centra. La perdida de regresion de velocidad del flow-matching se pondera por esa ventaja, con un ancla de politica congelada de 0,025 respecto al modelo inicial v1 step-4.000. El optimizador es AdamW con 1.200 pasos de warm-up (5%), LR pico 2e-6 y decaimiento coseno hasta 2e-7. Se escriben checkpoints con estado del optimizador cada 1.000 grupos.
 
 ## Capacidades
 
-- Conversion de voz audio-a-audio: transforma una locucion de origen hacia la identidad acustica de una voz objetivo usando una referencia de 5 a 10 segundos.
-- Transferencia de emocion y estilo: incorpora puntuaciones dinamicas de emocion/estilo en el condicionamiento, derivadas de la grabacion de origen (no etiquetas fijas del prompt).
-- Modelado de identidad mediante CAMPPlus: emplea un vector de identidad de hablante y rasgos estaticos de la voz objetivo.
-- Optimizacion por RL de la salida acustica: el adaptador se ajusta para maximizar Content Enjoyment y minimizar el MSE de las dos emociones dominantes segun el modelo de recompensa Ears Medium.
-- Soporte de continuacion de entrenamiento: publica checkpoints cada 1.000 grupos con estado de optimizador y RNG, con verificacion SHA-256.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica; no es un modelo de lenguaje.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: no es un modelo TTS autonomo ni produce texto; requiere pares origen/objetivo preparados.
+- Conversion de voz audio-to-audio: transforma la voz fuente hacia la identidad del hablante destino manteniendo el contenido linguistico.
+- Condicionamiento emocional y de estilo: el proyector de 99 puntuaciones aporta rasgos dinamicos de emocion y estilo extraidos de la grabacion fuente.
+- Preservacion de identidad del hablante destino mediante el vector CAMPPlus y los rasgos estaticos de voz de una referencia de 5-10 segundos.
+- Optimizacion de Content Enjoyment y de dos dimensiones emocionales dominantes de la fuente como objetivo de recompensa.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades de texto: es exclusivamente un adaptador de audio.
+- No hay soporte multilingue documentado ni capacidades de vision o audio de entrada distinto del Parquet preparado.
 
 ## Casos de uso
 
-- Investigacion en conversion de voz: permite reproducir y auditar un experimento de RL sobre el decodificador acustico de Chatterbox, comparando el adaptador re-merged con el modelo v1 paso 4.000 como referencia.
-- Estudio de recompensas sinteticas: sirve para analizar como el uso de Content Enjoyment y MSE emocional como recompensa afecta a la salida, dado que el propio autor advierte de que son puntuaciones predichas y no valoraciones humanas.
-- Ajuste fino condicionado por emocion: el uso de puntuaciones emocionales de la fuente (y no etiquetas fijas) lo hace util para experimentar con transferencia de estilo emocional en VC.
-- Evaluacion de sobreajuste en RL: al recorrer seis veces las mismas 4.000 condiciones, es un caso de estudio para medir explotacion de modelo de recompensa y sobreajuste en entrenamiento por refuerzo.
-- Prototipado de pipelines de VC basados en Parquet: el codigo de inferencia (`code/grow_followup/infer_followup.py`) trabaja con pares origen/objetivo preparados, util para validar flujos de datos antes de escalar.
-- Base para comparativas de adaptadores LoRA en audio: al publicar checkpoints verificados por SHA-256, permite reproducir y contrastar distintos pasos de entrenamiento.
+- Investigacion en RL para modelos generativos de audio: el adaptador sirve como implementacion de referencia de GROW adaptado a voice conversion, con recompensas y anclas documentadas, para estudiar estabilidad de la ventaja firmada y explotacion de recompensas proxy.
+- Experimentos de transferencia de identidad de hablante: permite comparar la fidelidad de CAMPPlus frente a la naturalidad percibida usando referencias de 5-10 segundos y pares fuente/destino preparados.
+- Estudio de condicionamiento emocional en conversion de voz: al usar las dos emociones mas fuertes de la fuente como recompensa, es util para analizar como el decoder de flow-matching responde a senales emocionales dinamicas.
+- Evaluacion de recompensas proxy: el modelo permite medir hasta que punto Content Enjoyment y la similitud de hablante correlacionan con juicios humanos, dado que el propio autor advierte del riesgo de explotacion de recompensas.
+- Reproduccion de experimentos: los checkpoints cada 1.000 grupos con SHA-256 verificado en `RL_CHECKPOINTS.json` facilitan la replicacion de curvas de entrenamiento y la comparacion entre pasos.
+- Base para fine-tuning posterior: al ser un adaptador LoRA fusionable sobre S3Gen, puede servir de punto de partida para ajustes con datos propios de voice conversion una vez preparados en el formato Parquet requerido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas MMLU, HumanEval, GSM8K ni equivalentes de audio (similaridad de hablante, naturalidad, precision de contenido) y senala explicitamente que un estudio de escucha retenido con metricas de precision de contenido, similitud de hablante y naturalidad es necesario antes de elegir un adaptador por defecto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entrenamiento: nodo de cuatro GPU GH200 (cuatro candidatos por GPU dentro de cada grupo de 16).
-- Inferencia: no se especifica la VRAM necesaria en la informacion disponible; el adaptador ocupa 0,5 GB y depende del modelo base Chatterbox S3Gen completo mas el vocoder.
-- GPU recomendadas: no disponible para inferencia. El entrenamiento documentado usa GH200.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: inferencia via script propio `code/grow_followup/infer_followup.py` con PyTorch y CUDA; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un decodificador acustico).
-- Latencia y throughput: no disponibles.
+- El entrenamiento se realizo en nodos de cuatro GPU GH200, con cuatro candidatos por GPU y gradientes sincronizados; no se documenta el consumo de VRAM por GPU.
+- El repositorio pesa 6,4 GB, pero requiere ademas los pesos S3Gen de ResembleAI/chatterbox (revision `5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18`) y el adaptador padre `base_300h_adapter.safetensors`, por lo que el espacio en disco total supera ampliamente los 6,4 GB.
+- No se indica si el modelo cabe en GPU de consumo; no disponible.
+- Opciones de despliegue: el autor proporciona `code/grow_followup/infer_followup.py` con PyTorch CUDA y variables de entorno `CHATTERBOX_S3GEN_WEIGHTS`, `CHATTERBOX_BASE_ADAPTER` y `PYTHONPATH`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de adaptador.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| laion/chatterbox-s3gen-vc-grow-ce-remerged | Adaptador LoRA VC (RL) | ResembleAI/chatterbox | cc-by-4.0 | Hugging Face (0,5 GB) |
-| laion/chatterbox-s3gen-vc-grow | Adaptador VC (padre) | ResembleAI/chatterbox | no disponible en la informacion | Hugging Face (referencia v1) |
-| ResembleAI/chatterbox | Modelo TTS base | - | MIT (upstream) | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| laion/chatterbox-s3gen-vc-grow-ce-remerged | Adaptador LoRA de voice conversion sobre S3Gen | no disponible (rango 128) | no aplica | cc-by-4.0 | Hugging Face, investigacion |
+| ResembleAI/chatterbox | Modelo base TTS/voice conversion | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| laion/chatterbox-s3gen-vc-grow | Adaptador padre v1 (300 h supervisado + RL) | no disponible | no aplica | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos; la informacion solo confirma la relacion de dependencia (el adaptador re-merged se inicializa desde el v1 paso 4.000 y requiere los pesos base de Chatterbox).
+No se dispone de datos de benchmarks ni de parametros para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Las recompensas son puntuaciones predichas por modelo (Humaneness Ears Medium), no valoraciones humanas; no esta demostrado que mejorar la recompensa implique mejor conversion de voz.
-- Riesgo de explotacion del modelo de recompensa y de sobreajuste al recorrer seis veces las mismas 4.000 condiciones (con 3.357 fuentes distintas y 477 clips objetivo).
-- La similitud de hablante, cuando se reporta, es un proxy CAMPPlus y no puede establecer fidelidad de identidad percibida por humanos.
-- No se garantiza disjuncion de hablante con el conjunto de validacion previo: las fuentes seleccionadas son disjuntas por UID, no necesariamente por hablante.
-- Es un artefacto de investigacion en fase temprana; no es un pipeline de VC para WAV arbitrario en un solo comando, sino para filas Parquet preparadas.
-- Los archivos `.pt` incluyen estado de optimizador y RNG y usan pickle de Python: solo deben cargarse ficheros de procedencia fiable.
-- El checkpoint no es un modelo base fusionado; hay que reconstruir la base efectiva v1 merged-new antes de aplicar el adaptador.
-- Restricciones de uso: los pesos del adaptador, el codigo y la documentacion de LAION son CC BY 4.0; la dependencia upstream Chatterbox conserva licencia MIT independiente. Deben usarse unicamente voces y audio sobre los que se tengan derechos.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni longitud de contexto.
+- Es un adaptador en fase de investigacion ("work-in-progress"), no un modelo listo para produccion.
+- No es un TTS autonomo: requiere los pesos S3Gen upstream y el adaptador padre descargados por separado; el repositorio no los incluye.
+- La inferencia solo funciona con filas Parquet preparadas con tokens semanticos S3 y puntuaciones dinamicas de emocion/estilo; no hay pipeline de un comando para WAV arbitrario.
+- El propio autor advierte de que las recompensas proxy pueden ser explotadas, que la regresion ponderada con signo puede ser inestable y que el ancla de politica congelada no garantiza naturalidad ni fidelidad de hablante.
+- El ranking dentro del grupo no mide calidad absoluta.
+- El metodo adapta GROW a voice conversion con recompensas distintas; no reproduce la arquitectura, datasets ni resultados del paper original de GROW.
+- Cada condicion de entrenamiento consume 16 rollouts y varias pasadas de modelos de recompensa, lo que implica un coste computacional elevado.
+- No hay informacion sobre sesgos, idiomas soportados ni comportamiento fuera de dominio.
+- La licencia cc-by-4.0 permite uso comercial con atribucion, pero las condiciones de los modelos base y del adaptador padre deben verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/laion/chatterbox-s3gen-vc-grow-ce-remerged
+- Hugging Face: https://huggingface.co/laion/chatterbox-s3gen-vc-grow-ce-remerged
 - Modelo base upstream: https://huggingface.co/ResembleAI/chatterbox
-- Adaptador padre (v1): https://huggingface.co/laion/chatterbox-s3gen-vc-grow
-- Modelo de recompensa: https://huggingface.co/laion/humaneness-ears-base-medium (revision `818506970d93c809a3295a0a02c40dee8ff2bfc3`)
-- Documentacion de entrenamiento: `TRAINING.md` (en el repositorio)
-- Registro de checkpoints: `RL_CHECKPOINTS.json` (en el repositorio)
-- Codigo de inferencia: `code/grow_followup/infer_followup.py` (en el repositorio)
+- Adaptador padre v1: https://huggingface.co/laion/chatterbox-s3gen-vc-grow
+- Modelo de recompensa Humaneness Ears Medium: https://huggingface.co/laion/humaneness-ears-base-medium
+- Paper GROW (Yang et al., 2026): https://arxiv.org/abs/2608.03215

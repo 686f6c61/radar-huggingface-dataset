@@ -2,86 +2,96 @@
 
 ## Resumen
 
-El repositorio `wrenchpilot/presets` no contiene un modelo de lenguaje en sí, sino una colección de presets y scripts de configuración para ejecutar servidores de inferencia local con `llama.cpp` en Windows 11. Está pensado para un entorno concreto: una GPU NVIDIA RTX 2080 Super de 8 GB de VRAM y 24 GB de RAM del sistema. Incluye cuatro presets que apuntan a modelos GGUF cuantizados de terceros (Qwen3.6-35B, medgemma-27b-it y granite-4.0-micro-OpenMed), junto con scripts de compilación y lanzamiento para la versión estándar de `llama.cpp` y para el fork TurboQuant.
+`wrenchpilot/presets` no es un modelo de lenguaje en sí, sino un repositorio de configuracion y automatizacion para la inferencia local de LLM e imagenes sobre un host Linux con dos GPU NVIDIA: una RTX 2080 SUPER (compute capability `sm_75`, ~8 GB de VRAM) y una GTX 980 (`sm_52`, ~4 GB de VRAM). El repositorio agrupa presets de `llama.cpp`, una configuracion de pasarela `llama-swap` y scripts Docker para compilar y ejecutar `llama.cpp`, `stable-diffusion.cpp` y Unsloth Studio.
 
-La relevancia de este repositorio radica en que facilita la puesta en marcha de modelos locales con cuantización GGUF, memoria unificada CUDA y plantillas de chat Jinja, sin necesidad de configurar manualmente cada parámetro. Es una herramienta práctica para desarrolladores que quieran desplegar modelos de código abierto en hardware de gama media, aunque no aporta ningún modelo nuevo ni innovación arquitectónica.
+Su relevancia es de tipo operativo: documenta como repartir por capas un modelo entre dos GPU de generaciones distintas (Pascal y Turing), como asignar el modelo borrador y el proyector multimodal a la GPU secundaria, y como exponer varios modelos GGUF de terceros a traves de un enrutador con identificadores de modelo estables. Los modelos referenciados en los presets (Qwen3.6-35B, Ornith-1.5-35B, Gemma-4-12B, Gemma-4-26B, Qwopus3.6-35B, entre otros) son repositorios externos de Hugging Face resueltos desde la cache `/models`; este repositorio solo contiene su configuracion.
+
+Al tratarse de un repositorio de configuracion, no hay parametros propios, pesos ni licencia de modelo declarada en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (repositorio de configuracion y scripts) |
-| Parametros totales | No aplica |
-| Parametros activos | No aplica |
-| Longitud de contexto | Configurable por preset: 131,072 tokens (Qwen3.6-35B) y 65,536 tokens (medgemma y granite) |
-| Tipos de cuantizacion | Depende de los modelos referenciados: UD-Q4_K_M (Qwen3.6-35B) y Q4_K_M (medgemma, granite) |
-| Idiomas soportados | No disponible (depende de los modelos subyacentes) |
-| Licencia | No disponible |
-| Formato de pesos | No aplica (el repositorio contiene archivos .ini, .bat y documentacion) |
+| Arquitectura | No aplica: repositorio de configuracion (presets INI, YAML y scripts Docker para `llama.cpp`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | Configurable por preset: 32.768, 65.536, 98.304 y 131.072 tokens segun el modelo |
+| Tipos de cuantizacion | no disponible como dato propio; los presets apuntan a variantes GGUF de terceros (por ejemplo `UD-Q4_K_XL`) y soportan cuantizacion de cache KV mediante `ctk` y `ctv` |
+| Idiomas soportados | Ingles (`en`) declarado en los metadatos del repositorio |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (resueltos desde la cache de Hugging Face montada en `/models`) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no define ninguna arquitectura de modelo ni proceso de entrenamiento. Es un conjunto de archivos de configuración para `llama.cpp`, un motor de inferencia de modelos de lenguaje en C++. Los presets definen parámetros como tamaño de contexto, activación de flash attention, memoria unificada, plantillas de chat Jinja y opciones de razonamiento. Los modelos subyacentes (Qwen3.6-35B-A3B-MTP, medgemma-27b-it, granite-4.0-micro-OpenMed) son desarrollados por terceros y se descargan automáticamente desde Hugging Face en el primer arranque. No hay información sobre datos de entrenamiento, técnicas de alineación o innovaciones técnicas propias de este repositorio.
+El repositorio no entrena ni distribuye pesos. Su arquitectura interna son dos capas de configuracion: `preset.ini`, que define un enrutador multi-modelo de `llama.cpp` con secciones activas para `Qwen3.6-35B`, `Ornith-1.5-35B`, `Gemma-4-12B`, `Gemma-4-26B` y `Qwopus3.6-35B`, y el directorio `llama-swap-presets/`, con un fichero INI por modelo que consume la pasarela definida en `llama-swap.yaml`. La seccion `[*]` aporta valores por defecto y cada seccion nombrada los sobrescribe.
+
+Los valores por defecto del enrutador incluyen `c = 131072`, `image-min-tokens = 1024`, `device = CUDA0,CUDA1`, `split-mode = layer`, `main-gpu = 0`, `device-draft = CUDA1`, `mmproj-device = CUDA1` y `models-max = 1`. El reparto por capas distribuye el modelo entre ambas GPU, mientras que el modelo borrador de decodificacion especulativa y el proyector multimodal se asignan a `CUDA1` (la GTX 980, conectada por PCIe x1). Los presets exponen parametros de decodificacion especulativa (`spec-type`, `spec-draft-*`), carga y mapeo en memoria (`load-mode`, `lazy-mode`), checkpoints de contexto largo (`ctx-checkpoints`, `checkpoint-min-step`), comportamiento de razonamiento (`reasoning`, `reasoning-format`, `chat-template-kwargs`) y cuantizacion de cache KV (`ctk`, `ctv`).
+
+La compilacion CUDA se dirige a ambas GPU con `CMAKE_CUDA_ARCHITECTURES=52;75`. El host mantiene CUDA 13.4, pero la compilacion de `llama.cpp` usa CUDA 12.9 dentro de un contenedor Ubuntu 24.04 porque CUDA 12.9 es incompatible con las cabeceras de Ubuntu 26 del host. El driver propietario es la version 580 y CUDA 12.9.1.
 
 ## Capacidades
 
-- Ejecución de modelos GGUF cuantizados con `llama.cpp` en Windows 11.
-- Soporte para dos builds: el estándar CUDA y el fork TurboQuant (con ajustes específicos de KV-cache).
-- Activación de memoria unificada CUDA para permitir que modelos grandes desborden a RAM del sistema.
-- Configuración de contexto largo (hasta 131,072 tokens) para modelos que lo soporten.
-- Plantillas de chat Jinja y soporte de razonamiento (reasoning) activado por defecto.
-- Entrada de imágenes habilitada en el preset de medgemma-27b-it (depende del modelo).
-- Descarga automática de modelos desde Hugging Face y caché en `D:\models`.
-- Servidor HTTP en `localhost:8080` con interfaz de API compatible con OpenAI (proporcionada por `llama.cpp`).
+- Enrutamiento multi-modelo: `preset.ini` define un enrutador de `llama.cpp` y `llama-swap.yaml` expone varios modelos con identificadores propios; `server.sh` selecciona modelos por su ID de `llama-swap` y no por nombre de fichero de preset.
+- Presets activos en la pasarela: `Qwen3.6-35B` (131.072), `Qwen3.8-27B-Pi` (65.536), `Ornith-1.5-35B` (131.072), `Qwopus3.6-35B` (131.072), `Gemma-4-12B` (65.536) y `Gemma-4-26B` (98.304).
+- Presets inactivos: `Qwen3.8-Flash-Next` (32.768, entrada comentada en el YAML) y `Laya` (contexto por defecto, no listado en `llama-swap.yaml`).
+- Decodificacion especulativa con modelo borrador asignado a `CUDA1`, con limites y umbrales de aceptacion configurables.
+- Soporte multimodal en los presets que definen `mmproj-device` y `image-min-tokens`.
+- Checkpointing de contexto largo para los presets MTP que lo habilitan.
+- Control de razonamiento y plantilla de chat via parametros de preset.
+- Generacion de imagenes mediante `stable-diffusion.cpp` y servicio `sd-server`.
+- Automatizacion de compilacion y ejecucion con Docker y fichero `.env`.
+- Gestion de autenticacion de Hugging Face mediante `HF_TOKEN`.
 
 ## Casos de uso
 
-- Inferencia local de modelos de lenguaje en un PC con GPU modesta: el preset Qwen3.6-35B permite ejecutar un modelo MoE de 35B con cuantización Q4_K_M en una RTX 2080 Super de 8 GB, usando memoria unificada para compensar la falta de VRAM.
-- Desarrollo y prueba de aplicaciones de chat con contexto largo: la ventana de 131,072 tokens del preset Qwen3.6-35B es adecuada para experimentar con documentos extensos o conversaciones multi-turno sin truncamiento.
-- Evaluación de modelos médicos en local: el preset medgemma-27b-it, con entrada de imágenes, permite probar un modelo especializado en dominio médico sin enviar datos a servicios externos.
-- Integración en pipelines de automatización: el servidor HTTP de `llama.cpp` expone una API compatible con OpenAI, por lo que puede conectarse a herramientas como LangChain, n8n o scripts propios.
-- Comparación de rendimiento entre builds de `llama.cpp`: los scripts permiten alternar entre la versión estándar y TurboQuant para medir diferencias de velocidad y uso de memoria en el mismo hardware.
-- Entorno de desarrollo para contribuir a `llama.cpp`: los scripts de compilación facilitan tener un entorno reproducible con Visual Studio 2022 y CUDA para probar cambios en el código fuente.
+- Servidor local multi-modelo en una estacion de trabajo con dos GPU: `llama-swap.yaml` permite tener varios modelos GGUF registrados y cambiar entre ellos por identificador, con `models-max = 1` para que solo uno ocupe VRAM a la vez. Es adecuado cuando se quiere alternar entre un modelo de 35B para tareas complejas y uno de 12B para consultas rapidas sin reconfigurar el servicio.
+- Inferencia de modelos de 35B en hardware heterogeneo de gama media: el reparto por capas (`split-mode = layer`) con `main-gpu = 0` permite cargar modelos que no caben en los ~8 GB de la RTX 2080 SUPER aprovechando los ~4 GB de la GTX 980, asumiendo la penalizacion del enlace PCIe x1.
+- Contexto largo en tareas de analisis documental: los presets con `c = 131072` y checkpointing de contexto (`ctx-checkpoints`, `checkpoint-min-step`) permiten procesar documentos extensos con reanudacion de estado intermedio.
+- Aceleracion de la generacion con decodificacion especulativa: asignar `device-draft = CUDA1` y ajustar `spec-draft-*` sirve para aumentar el throughput en los presets MTP sin cargar la GPU principal.
+- Flujos multimodales con proyector en GPU secundaria: `mmproj-device = CUDA1` e `image-min-tokens = 1024` permiten procesar imagenes dejando la VRAM principal para las capas del modelo.
+- Generacion de imagenes en el mismo host: los scripts de `stable-diffusion.cpp` y `sd-server` permiten levantar un servidor de difusion junto al de texto, compartiendo la cache de modelos en `/models`.
+- Reproduccion de entorno en produccion: los scripts `build-from-source.sh` y el `.env.example` permiten reconstruir la imagen CUDA y los binarios `llama-server` y `sd-server` de forma reproducible en un contenedor Ubuntu 24.04.
+- Ajuste de memoria en presets de baja VRAM: el uso de `ctk` y `ctv` para cuantizar la cache KV reduce el consumo en los presets marcados como de poca memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye mediciones de rendimiento, latencia ni throughput. El rendimiento dependerá del modelo concreto, la cuantización, el hardware y la configuración de contexto. La documentación advierte que los modelos de 35B y 27B no cabrán completamente en 8 GB de VRAM y que el rendimiento variará según la cantidad de modelo y KV-cache que permanezca en la GPU.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo declarado: Windows 11, GPU NVIDIA RTX 2080 Super con 8 GB de VRAM, 24 GB de RAM del sistema.
-- VRAM estimada: los modelos referenciados (35B y 27B en Q4_K_M) requieren más de 8 GB de VRAM; se usa memoria unificada CUDA para desbordar a RAM del sistema.
-- GPU recomendadas: cualquier GPU NVIDIA compatible con CUDA (la RTX 2080 Super es la de referencia, pero funcionará con GPUs más recientes como RTX 3090, RTX 4090, A100, etc.).
-- No cabe completamente en una GPU de consumo de 8 GB; se necesita RAM del sistema adicional (24 GB o más) para modelos grandes.
-- Opciones de despliegue: `llama.cpp` server (estándar o TurboQuant), accesible vía HTTP en `localhost:8080`. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Dependerán del modelo, la cuantización y la proporción de capas en GPU frente a RAM.
+- Host de referencia: Linux con RTX 2080 SUPER (~8 GB VRAM, `sm_75`, dispositivo CUDA 0) y GTX 980 (~4 GB VRAM, `sm_52`, dispositivo CUDA 1, conectada por PCIe x1). VRAM total aproximada de 12 GB.
+- Driver propietario NVIDIA 580 y CUDA 12.9.1 para la compilacion; el host conserva CUDA 13.4.
+- Compilacion CUDA dirigida a `sm_52` y `sm_75` mediante `CMAKE_CUDA_ARCHITECTURES=52;75`.
+- Contenedor base Ubuntu 24.04 con CUDA 12.9 para evitar la incompatibilidad con las cabeceras de Ubuntu 26 del host.
+- `models-max = 1`: solo un modelo cargado simultaneamente, lo que condiciona la VRAM efectiva disponible por modelo.
+- Opciones de despliegue: `llama.cpp` (`llama-server`), pasarela `llama-swap`, `stable-diffusion.cpp` (`sd-server`), Unsloth Studio y Docker.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No aplica directamente, ya que este repositorio no es un modelo. Como herramienta de despliegue, se puede comparar con alternativas para ejecutar modelos GGUF en local:
+| Proyecto | Tipo | Gestion multi-modelo | Reparto multi-GPU | Licencia | Estado |
+|---|---|---|---|---|---|
+| `wrenchpilot/presets` | Repositorio de presets y scripts | Si, via `llama-swap.yaml` e ID de modelo | Si, `split-mode = layer` y `device` por preset | no disponible | 0 descargas, 1 like |
+| `llama.cpp` | Motor de inferencia GGUF | Si, servidor con enrutador | Si, `-sm layer` y asignacion de dispositivos | MIT (segun proyecto upstream) | Proyecto ampliamente adoptado |
+| `llama-swap` | Pasarela de enrutado | Si, por definicion YAML | No aplica (delega en el motor) | no disponible en esta informacion | Proyecto upstream |
+| `stable-diffusion.cpp` | Motor de difusion | No aplica | Si, por dispositivo | no disponible en esta informacion | Proyecto upstream |
 
-| Herramienta | Formato | Facilidad de uso | Hardware objetivo | Licencia |
-|---|---|---|---|---|
-| `wrenchpilot/presets` | GGUF via llama.cpp | Media (requiere compilar) | Windows + NVIDIA | No disponible |
-| Ollama | GGUF | Alta (instalador y CLI) | Multiplataforma | MIT |
-| LM Studio | GGUF | Alta (interfaz grafica) | Windows/macOS/Linux | Propietaria (gratuita) |
-| llama.cpp (directo) | GGUF | Baja (linea de comandos) | Multiplataforma | MIT |
-
-La ventaja de este repositorio es que está preconfigurado para un hardware específico y automatiza la descarga de modelos, pero carece de la portabilidad y el ecosistema de herramientas como Ollama o LM Studio.
+No se dispone de datos de rendimiento comparativos entre estos proyectos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: es un conjunto de scripts y configuraciones. Las capacidades y limitaciones reales dependen de los modelos subyacentes (Qwen, medgemma, granite), no de este repositorio.
-- Hardware limitado: la RTX 2080 Super de 8 GB no puede ejecutar los modelos de 35B y 27B completamente en VRAM; el uso de memoria unificada puede provocar paginación y ralentizaciones severas.
-- Contexto largo consume mucha memoria: la ventana de 131,072 tokens puede agotar la RAM del sistema (24 GB) y causar inestabilidad. Se recomienda reducir el contexto si aparecen problemas.
-- Dependencia de rutas fijas: los scripts esperan directorios concretos (`D:\llama.cpp`, `D:\models`). Si se usan otras rutas, hay que editar los archivos `.bat`.
-- Exposición de red: el servidor escucha en `0.0.0.0:8080`, lo que lo hace accesible desde cualquier interfaz de red. Solo debe exponerse en redes de confianza.
-- Licencia no disponible: no se especifica la licencia del repositorio, lo que puede limitar su uso comercial o redistribución.
-- Sin soporte oficial: es un proyecto personal del autor, sin garantías de mantenimiento ni actualizaciones.
+- No es un modelo: no contiene pesos, no define arquitectura ni publica metricas de calidad. Cualquier evaluacion de capacidades debe hacerse sobre los modelos GGUF referenciados, no sobre este repositorio.
+- La licencia no esta declarada en la informacion disponible; antes de un uso comercial hay que verificar la licencia del repositorio y, por separado, la de cada modelo GGUF referenciado.
+- Los presets apuntan a modelos de terceros (Qwen, Gemma, Ornith, Qwopus, Laya) alojados en Hugging Face; su disponibilidad y sus condiciones de uso son independientes de este repositorio.
+- La GTX 980 esta conectada por PCIe x1, lo que limita el ancho de banda en el reparto por capas y penaliza el rendimiento respecto a un enlace x16.
+- `CUDA0` y `CUDA1` dependen del orden de enumeracion del driver; una reordenacion de dispositivos invalida las asignaciones de `device`, `main-gpu`, `device-draft` y `mmproj-device`.
+- Los cambios en un preset solo surten efecto en el siguiente arranque del proceso; los ID de modelo, rutas de preset, contextos y capacidades deben mantenerse consistentes entre el fichero INI y `llama-swap.yaml`.
+- `LLAMA_DIR` y `STABLE_DIFFUSION_DIR` deben apuntar a checkouts Git existentes: `build-from-source.sh` los actualiza con Git pero no los clona.
+- El fichero `.env` puede contener tokens de acceso y rutas especificas de la maquina; solo debe versionarse `.env.example`.
+- Las variables derivadas como `PRESETS_DIR="${MODELS_ROOT}/presets"` exigen definir antes las variables base.
+- La compilacion con CUDA 12.9 dentro de Ubuntu 24.04 es una solucion de compromiso frente a las cabeceras de Ubuntu 26; puede requerir revision al actualizar el sistema base.
+- El repositorio tiene 0 descargas y 1 like, por lo que no hay evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wrenchpilot/presets
-- Repositorio GitHub del autor (local-ai): https://github.com/wrenchpilot/local-ai
-- Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp
-- Web de WrenchPilot (software para talleres diesel): https://wrenchpilot.io/pricing y https://wrenchpilot.io/ai-capabilities
+- Repositorio en Hugging Face: https://huggingface.co/wrenchpilot/presets

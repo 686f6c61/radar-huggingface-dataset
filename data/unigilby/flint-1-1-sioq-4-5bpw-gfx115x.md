@@ -2,105 +2,109 @@
 
 ## Resumen
 
-Flint-1.1-SiOQ-4.5bpw-gfx115x es una cuantizacion empaquetada del modelo base RecursiveSI/flint-v1.1, un modelo de tipo mezcla de expertos (MoE) orientado a razonamiento y generacion de texto. La publica el usuario unigilby bajo licencia Apache-2.0 y utiliza el formato propietario SiOQ (Silicon-Optimized Quantization) v0.8.0, un contenedor de pesos con mapeo en memoria cero-copia disenado especificamente para maximizar el ancho de banda de memoria en APUs AMD Strix Halo (gfx1151, RDNA 3.5).
+Flint-1.1-SiOQ-4.5bpw-gfx115x es una cuantización mixta de precisión del modelo RecursiveSI/flint-v1.1, publicada por el usuario unigilby dentro del ecosistema SiOQ (Silicon-Optimized Quantization) y empaquetada en el formato propietario SIOQ0001 v0.9.0. El objetivo del modelo no es ofrecer una nueva arquitectura, sino un checkpoint optimizado para el hardware AMD Strix Halo (gfx1151, RDNA 3.5, memoria unificada de 128 GiB) que combina un formato de pesos con mmap sin copia y kernels HIP específicos para maximizar el ancho de banda de memoria en APUs.
 
-El paquete no contiene ficheros `.safetensors`: distribuye los pesos en dos shards `SIOQ0001` page-aligned que suman 21,414 GiB, lo que equivale a 4,62 bits por peso (bpw) sobre los 39.785B parametros totales del modelo. La receta de precision es mixta: INT4 Hadamard directo (`HINT4_U4_LINEAR`) en las 256 capas MoE enrutadas e INT8 (`HINT8_G128`) en atencion densa, expertos compartidos y `lm_head`, alimentando las instrucciones WMMA `iu8` nativas de gfx1151.
+El modelo base es un MoE de razonamiento con 39.785B de parámetros totales, del que este release ocupa 20.91 GiB en disco con una precisión efectiva de 4.51 bpw. La receta de pesos aplica HI4_ROW_U4_MSE sobre las capas MoE enrutadas de 256 expertos e HI8_ROW+ROT_HWIDE sobre atención densa, expertos compartidos y lm_head, con normas, sesgos y embeddings en BF16 nativo. Incluye soporte para decodificación especulativa mediante el drafter upstream incoai/Flint-DFlash2 y una caché KV cuantizada a Q8 con 585.38 MiB por asiento de 32K.
 
-Su relevancia es doble: por un lado demuestra una via de despliegue de un MoE de ~40B en hardware de consumo con memoria unificada de 128 GiB; por otro, publica mediciones verificadas de throughput, divergencia KL y paridad numerica frente a la referencia BF16, algo poco habitual en cuantizaciones comunitarias.
+Su relevancia radica en que demuestra una vía de despliegue viable de un MoE de casi 40B parámetros en un APU de consumo de gama alta, con cifras verificadas de prefill (2.987 tok/s en pp2K), decodificación (116,8 tok/s con DFlash2) y carga en frío de 0,624 s, además de una paridad del 100% Top-1 frente a la referencia BF16 de 75 GiB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (256 expertos enrutados, segun la receta de cuantizacion) |
+| Arquitectura | MoE (transformer mezcla de expertos, 256 expertos enrutados) |
 | Parametros totales | 39.785B |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (flag `--ctx 262144` verificado; needles a 65K y 131K PASS) |
-| Tipos de cuantizacion | SiOQ 4,62 bpw: `HINT4_U4_LINEAR` (MoE enrutado) + `HINT8_G128` (atencion densa, expertos compartidos, `lm_head`) + BF16 nativo (normas, biases, embeddings); KV cache `Q8_g32` |
+| Longitud de contexto | Hasta 262.144 tokens (configuración `--ctx 262144`) |
+| Tipos de cuantizacion | SiOQ v0.9.0 mixed-precision: HI4_ROW_U4_MSE (MoE enrutado) + HI8_ROW+ROT_HWIDE (denso, expertos compartidos, lm_head); precisión efectiva 4.51 bpw; KV cache Q8_g32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `SIOQ0001` v0.8.0 (2 shards `.sioq`, 0 ficheros `.safetensors`), `layout_abi=AMD_GFX115X` |
+| Formato de pesos | SIOQ0001 v0.9.0 (2 shards page-aligned de 4 KiB: 16,0 GiB + 4,91 GiB; 0 archivos safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 256 expertos enrutados por capa (49 capas en el forward completo, segun la evaluacion de divergencia KL). La cuantizacion emplea una transformada de Hadamard directa a INT8 (`HINT4`/`HINT8`) con tiles de 16x16x16 y semilla de rotacion `rot_seed_right=0x510c000800000001`, empaquetada directamente desde BF16 (revision `db1fdc0fbffecf3b1df4fa2b0d44b75e5237e469`) sin pasar por un checkpoint intermedio en safetensors. El contenedor incluye 632 tensores y cabecera con CRC32C verificado.
+El modelo base RecursiveSI/flint-v1.1 es un transformer de mezcla de expertos con 256 expertos enrutados y capas densas de atención, con 49 capas según la referencia de paridad BF16 mencionada en la model card. La cuantización se realizó directamente desde BF16 (revisión db1fdc0fbffecf3b1df4fa2b0d44b75e5237e469) mediante el stack SiOQ, que aplica una transformada de Hadamard con rotación por fila y cuantización entera ("zero-drain Hadamard INT") con dos recetas distintas según el tipo de capa. El header SIOQ incluye `magic=SIOQ0001`, `version=0.9.0`, `layout_abi=4 (AMD_GFX115X)`, `align=4096`, `tensors=632`, semilla de rotación `rot_seed_right=0x510c000800000001` y CRC32C validado.
 
-La innovacion tecnica principal es el formato SiOQ: un layout de pesos con mmap cero-copia y `hipHostRegisterMapped` que permite cargar el modelo en 1,304 s en frio, junto con kernels WMMA `iu8` agrupados (`BM=64`) para el MoE y un contrato de 0-ULP entre formas de onda `M=1` y `M=5`. La decodificacion especulativa se delega en el drafter upstream incoai/Flint-DFlash2 (0,750 GiB BF16, cuantizado a Q4 en carga con `FLINT_DFLASH_Q4=1`). No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens ni si hubo RLHF o DPO en el modelo base.
+El runtime asociado (gilby/TensorFold, rama sioq) implementa kernels HIP nativos para gfx1151: WMMA `iu8` con MoE agrupado `BM=64`, FlashAttention con XOR-swizzle `BKV=32`, caché KV Q8_g32 con `.sioq-kv` en disco y "Arbitrary LCP Slicing". La carga en frío usa mmap sin copia más `hipHostRegisterMapped`. Para decodificación especulativa se recomienda el drafter upstream incoai/Flint-DFlash2 (0,750 GiB BF16, Apache-2.0), cuantizado a Q4 en carga con `FLINT_DFLASH_Q4=1`, con paridad greedy exacta 0/256. No se dispone de detalles sobre el dataset de entrenamiento del modelo base, número de tokens ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento con modo thinking siempre activo (etiquetas think por defecto).
-- Razonamiento matematico (68/100 en gsm8k dentro del quality suite publicado).
-- Conocimiento general y respuesta a preguntas tipo MMLU (50/100 medido).
-- Seguimiento de instrucciones (14/14 en items completados del suite de instrucciones).
-- Manejo de contexto largo verificado con needles a 65K y 131K tokens.
-- Decodificacion especulativa con drafter externo (Flint-DFlash2) con paridad greedy exacta de 1024/1024 tokens.
-- Cache de prefijo en disco `.sioq-kv` para reanudacion rapida de contexto.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Capacidades multimodales (vision, audio): no disponible en la informacion.
+- Generación de texto conversacional con modo de razonamiento siempre activo (etiquetas think).
+- Razonamiento matemático y aritmético: 3/3 en pruebas aritméticas y 68/100 en gsm8k del quality suite.
+- Conocimiento general: 53/100 en mmlu del quality suite.
+- Tool calling / function calling: 20/20 en las pruebas de la suite, con 0 errores de sintaxis.
+- Seguimiento de instrucciones: 16/20 en el bloque instructions.
+- Contexto largo: 8/8 (100%) en el bloque long_context, con ventana de hasta 262.144 tokens.
+- Decodificación especulativa compatible con incoai/Flint-DFlash2 (aceleración 1,59× en greedy T=0).
+- Concurrencia multi-asiento: 4 asientos simultáneos con 48,7 tok/s por asiento.
+- Caché de prefijos en disco con Arbitrary LCP Slicing para reutilización entre peticiones.
+- Multilingüe: no disponible (no se especifican idiomas soportados).
 
 ## Casos de uso
 
-- Razonamiento de contexto largo en local: con 262.144 tokens de ventana y needles verificados a 131K, el modelo puede analizar repositorios completos, expedientes o documentacion extensa en una sola pasada sobre un APU Strix Halo con 128 GiB de memoria unificada.
-- Asistente de codigo y chat interactivo: los 75,66 tok/s en decode `c=1` para codigo y 65,31 tok/s para chat (T=1.0) permiten una experiencia conversacional fluida en hardware de consumo sin GPU dedicada.
-- Servicio multiusuario ligero: con `--seats 4` y decodificacion concurrente `c=4` a 152,5 tok/s, es viable atender a varios usuarios simultaneos en un unico equipo para tareas de razonamiento y resumen.
-- Procesamiento por lotes con cache de prefijo: el recargado en frio de prefijos `.sioq-kv` desde NVMe en 10,80-16,66 ms para bloques de 4K acelera pipelines que reutilizan el mismo contexto (por ejemplo, evaluacion repetida de documentos con prompts variables).
-- Razonamiento matematico asistido: el rendimiento en gsm8k (68/100 con truncado a 512 tokens) lo hace util para tutoria o verificacion de calculos paso a paso, siempre con supervision humana por el riesgo de alucinacion en cadenas largas.
-- Investigacion en cuantizacion y kernels: el paquete publica metricas reproducibles de divergencia KL (0,0729 en M=1, 0,0489 en PP), acuerdo Top-1 del 100% y contrato 0-ULP, lo que lo convierte en una referencia para estudiar formatos de pesos optimizados por ISA.
-- Despliegue en entornos con restricciones de memoria: al ocupar 21,4 GiB en disco y cargar por mmap cero-copia en 1,3 s, encaja en estaciones de trabajo con memoria unificada donde un BF16 de 75 GiB no cabria.
+- Inferencia local en APU Strix Halo: el checkpoint está empaquetado específicamente para gfx1151 con memoria unificada de 128 GiB, permitiendo servir un MoE de 39,785B parámetros en un único dispositivo sin GPU discreta, con carga en 0,624 s y 20,91 GiB de pesos.
+- Asistentes de razonamiento de contexto largo: con ventana de 262.144 tokens y 100% en el bloque long_context, es adecuado para analizar documentos extensos, repositorios completos o transcripciones largas en una sola pasada.
+- Agentes con tool calling en producción: la tasa de 20/20 sin errores de sintaxis en pruebas de tool calling lo hace apto para pipelines de agentes que invocan APIs, aunque conviene validar el formato de salida en el dominio concreto.
+- Servicio multiusuario en un solo nodo: la configuración `--seats 4` con caché KV Q8 (585,38 MiB por asiento de 32K) permite atender hasta 4 conversaciones concurrentes con 48,7 tok/s por asiento, útil para equipos pequeños o entornos de desarrollo compartidos.
+- Aceleración de latencia con decodificación especulativa: emparejado con Flint-DFlash2 en Q4 se alcanzan 116,8 tok/s en greedy T=0 frente a 73,6 tok/s en modo plano, adecuado para aplicaciones interactivas sensibles a la latencia.
+- Evaluación e investigación de cuantización: el release incluye métricas de paridad (100% Top-1 y 0,9983 de coseno frente a la referencia BF16 de 75 GiB) y un quality suite reproducible de 228 ítems, lo que lo convierte en una referencia práctica para estudiar el impacto de la cuantización mixta en MoE.
+- Reutilización de prefijos en cargas repetidas: la caché `.sioq-kv` en disco con Arbitrary LCP Slicing reduce el coste de prefill en escenarios con prompts compartidos, como sistemas RAG con instrucciones de sistema largas.
 
 ## Benchmarks y rendimiento
 
-Medidos por el autor en AMD Strix Halo (gfx1151, 128 GiB) con `--ctx 262144 --seats 4` y drafter Flint-DFlash2 Q4:
+Mediciones verificadas en AMD Strix Halo (gfx1151, 128 GiB) con `--ctx 262144 --seats 4` y drafter incoai/Flint-DFlash2 en Q4:
 
-| Metrica | Resultado | Protocolo |
+| Metrica | Resultado | Notas |
 |---|---:|---|
-| Decode T=1.0 c=1 (codigo / chat) | 75,66 / 65,31 tok/s | 3 semillas, top_p=0.95, top_k=20 |
-| Decode greedy T=0 c=1 con especulacion | 93,2 tok/s | paridad exacta 1024/1024 |
-| Decode greedy T=0 concurrente c=4 | 152,5 tok/s | +37,6% sobre baseline previo |
-| Prefill en frio pp2K / pp8K | 1.583 / 1.250 tok/s | `FLINT_PREFILL_BM64=1` |
-| Carga en frio del modelo | 1,304 s | mmap cero-copia |
-| Recarga de prefijo `.sioq-kv` 4K desde NVMe | 10,80-16,66 ms | 66,6-94,6 MiB |
-| Quality suite (228 items) | 140/228 (61,4%) | T=0, limite de 512 tokens |
-| gsm8k / mmlu / instrucciones / contexto largo | 68/100 / 50/100 / 14/20 / 8/8 | mismo suite |
-| Divergencia KL (M=1 / PP) | 0,0729 / 0,0489 | forward completo de 49 capas vs BF16 FP32 |
-| Acuerdo Top-1 | 100,0% | M=1 frente a M=5, 0-ULP |
+| Prefill pp2K / pp8K / pp32K | 2.987,0 / 2.242,1 / 1.156,0 tok/s | +19,5% / +17,6% frente a v0.8.1 |
+| TTFT en caliente (2K+64) | 139,9 ms | — |
+| Decode greedy T=0 c=1 (DFlash2 / plano) | 116,8 / 73,6 tok/s | Paridad especulativa 0/256, 1,59× |
+| Decode greedy T=0 concurrente c=4 | 194,8 tok/s (48,7 tok/s por asiento) | 512 tokens en 2,61 s |
+| Carga en frío del modelo | 0,624 s | 2,1× más rápido que v0.8.1 |
+| Quality suite (228 ítems) | 145/228 (63,6%) | T=0, modo think por defecto, 0 sin puntuar |
+| — gsm8k / mmlu / instructions / long_context | 68/100 / 53/100 / 16/20 / 8/8 | 100% en long_context |
+| Tool calling (20 pruebas) / aritmética (3 pruebas) | 20/20 (100%) / 3/3 (100%) | 0 errores de sintaxis |
+| Paridad frente a referencia BF16 de 49 capas | 100,0% Top-1, coseno 0,9983 | KL_f64 = 0,0963 PP / 0,1099 M1 |
 
-Nota del autor: el limite fijo de 512 tokens por item penaliza al modelo por su modo thinking siempre activo; entre los items que cerraron respuesta dentro del limite, la precision fue del 94,0%.
+Nota de la model card: el quality suite aplica un límite fijo de 512 tokens de completion por ítem, por lo que los ítems que agotan el presupuesto dentro de un bloque think sin cerrar se puntúan como fallo.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 21,414 GiB de pesos `.sioq`; con KV cache `Q8_g32` y contexto de 262.144 tokens el consumo adicional depende del numero de asientos, pero el diseno apunta a los 128 GiB de memoria unificada de Strix Halo.
-- GPU objetivo: exclusivamente AMD Strix Halo (gfx1151, RDNA 3.5). El layout `AMD_GFX115X` y los kernels `iu8` WMMA estan compilados con `--offload-arch=gfx1151`.
-- Compatibilidad con GPU de consumo: si, pero solo APUs Strix Halo; no esta pensado para RTX 4090, A100 ni H100, que no comparten ISA ni layout.
-- Opciones de despliegue: servidor propio `gilby/TensorFold` (rama `sioq`), modulo `engines/flint_sioq` compilado con `hipcc`; no hay soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Throughput y latencia: ver tabla de benchmarks (75,66 tok/s decode en c=1, 152,5 tok/s en c=4, prefill 1.583 tok/s a 2K).
+- VRAM / memoria: 20,91 GiB de pesos en disco; el objetivo declarado es AMD Strix Halo con 128 GiB de memoria unificada. Con caché KV Q8 a 585,38 MiB por asiento de 32K, 4 asientos a 32K consumen aproximadamente 2,3 GiB adicionales de KV.
+- GPU recomendadas: exclusivamente AMD Strix Halo (gfx1151, RDNA 3.5). El layout ABI está fijado a `AMD_GFX115X`, por lo que no es portable a GPUs NVIDIA ni a otras generaciones AMD sin reempaquetado.
+- GPU de consumo: sí, en APUs Strix Halo con memoria unificada suficiente; no cabe en GPUs de consumo con 24 GiB o menos por el tamaño de pesos más KV y buffers de runtime.
+- Opciones de despliegue: stack propietario gilby/TensorFold (rama sioq) con `engines/flint_sioq` y la librería `libflint_sioq_hip.so` compilada con hipcc para `--offload-arch=gfx1151`. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, ni formato GGUF o safetensors.
+- Latencia y throughput: carga en frío 0,624 s; TTFT en caliente 139,9 ms; prefill pp2K 2.987 tok/s; decode 116,8 tok/s con DFlash2 en c=1 y 194,8 tok/s agregados en c=4.
+- Variables de entorno de producción recomendadas en la model card: `FLINT_KV_MODE=q8`, `FLINT_KV_Q8=1`, `FLINT_PREFILL_BM64=1`, `FLINT_GRAMMAR_FORCE=1`, `FLINT_DFLASH_Q4=1`, `FLINT_DFLASH_TRIM_VOCAB=32768`, `TF_RECALL_MIN_MATCH=8`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / precision | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Flint-1.1-SiOQ-4.5bpw-gfx115x | 39,785B (MoE) | 262.144 | SiOQ 4,62 bpw | Apache-2.0 | AMD gfx1151 |
-| RecursiveSI/flint-v1.1 (base) | 39,785B (MoE) | no disponible | BF16 (~75 GiB) | no disponible | GPU generica |
-| incoai/Flint-DFlash2 (drafter) | no disponible (0,750 GiB BF16) | no disponible | BF16 / Q4 en carga | Apache-2.0 | AMD gfx1151 |
+| Flint-1.1-SiOQ-4.5bpw-gfx115x | 39,785B (MoE) | 262.144 | SIOQ0001, solo gfx1151 | Apache-2.0 | Hugging Face (unigilby) |
+| Flint-1.1-SiOQ-4.6bpw-gfx115x | 39,785B (MoE) | no disponible | SIOQ, solo gfx1151 | Apache-2.0 | Redirige al 4.5bpw |
+| RecursiveSI/flint-v1.1 (BF16) | 39,785B (MoE) | no disponible | BF16, referencia de 75 GiB | no disponible | Hugging Face (RecursiveSI) |
+| incoai/Flint-DFlash2 | no disponible (drafter) | no disponible | BF16 0,750 GiB, Q4 en carga | Apache-2.0 | Hugging Face (incoai) |
 
-No se dispone de datos de benchmarks comparativos con otras cuantizaciones del mismo modelo base ni con modelos de tamano similar en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos alternativos de terceros en la información proporcionada, por lo que no se incluye comparación de rendimiento frente a ellos.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de hardware AMD gfx1151: el layout `AMD_GFX115X` y los kernels HIP no son portables a NVIDIA ni a otras arquitecturas AMD sin reempaquetar el modelo.
-- El formato SiOQ y la libreria `tensorfold` son propietarios y de nicho; requiere compilar el modulo HIP desde el repositorio `gilby/TensorFold` (rama `sioq`) y el proyecto `gilby/sioq`.
-- Modo thinking siempre activo: el modelo emite etiquetas think por defecto, lo que infla el consumo de tokens y penaliza suites con limite fijo de 512 tokens (61,4% global frente a 94,0% en items completados).
-- Riesgo de alucinacion inherente a modelos de razonamiento; el 50/100 en mmlu y el 68/100 en gsm8k sugieren precision moderada que exige verificacion en produccion.
-- Idiomas soportados no documentados: no hay garantia de calidad fuera del ingles.
-- La licencia Apache-2.0 cubre el empaquetado, pero la licencia y condiciones del modelo base RecursiveSI/flint-v1.1 no se detallan en la informacion disponible; conviene verificarlas antes de uso comercial.
-- Solo 67 descargas y 0 likes en el momento de la consulta: ecosistema muy pequeno, con escasa validacion independiente de las metricas publicadas.
-- El drafter especulativo se descarga por separado desde incoai/Flint-DFlash2; sin el, el rendimiento greedy cae respecto a los 93,2 tok/s reportados.
+- El formato SIOQ0001 con `layout_abi=AMD_GFX115X` está atado a AMD Strix Halo (gfx1151); no es ejecutable en otras GPUs sin reempaquetado y kernels específicos.
+- No hay archivos safetensors ni GGUF: la carga requiere compilar `libflint_sioq_hip.so` desde gilby/TensorFold (rama sioq) y gilby/sioq, lo que añade fricción operativa y dependencia de un repositorio de terceros.
+- El modelo es de razonamiento con modo think siempre activo; con límites de completion ajustados (por ejemplo, 512 tokens) los ítems pueden agotar el presupuesto dentro del bloque think y puntuarse como fallo, como indica la propia model card.
+- El quality suite reporta 63,6% global (145/228), con mmlu en 53/100: el rendimiento en conocimiento general es moderado y conviene validar por dominio.
+- La model card no documenta idiomas soportados, sesgos conocidos ni detalles del dataset de entrenamiento del modelo base.
+- Riesgo de alucinación no cuantificado en la información disponible; al ser un modelo de razonamiento con modo think, el consumo de tokens de salida es mayor que en modelos no razonadores.
+- La licencia Apache-2.0 del release cubre el empaquetado; la licencia y condiciones del modelo base RecursiveSI/flint-v1.1 no se detallan en la información proporcionada y deben verificarse antes de uso comercial.
+- El drafter Flint-DFlash2 se distribuye por separado desde incoai/Flint-DFlash2; sin él, la decodificación cae de 116,8 a 73,6 tok/s en el escenario medido.
+- El número de descargas (96) y likes (0) indica un release reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/unigilby/Flint-1.1-SiOQ-4.5bpw-gfx115x
+- Hugging Face del modelo: https://huggingface.co/unigilby/Flint-1.1-SiOQ-4.5bpw-gfx115x
 - Modelo base: https://huggingface.co/RecursiveSI/flint-v1.1
 - Drafter especulativo: https://huggingface.co/incoai/Flint-DFlash2
-- Repositorio del servidor: https://github.com/gilby/TensorFold
-- Repositorio del formato SiOQ: https://github.com/gilby/sioq
+- Runtime TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
+- Repositorio SiOQ: https://github.com/gilby/sioq
+- Release anterior (redirige al actual): https://huggingface.co/unigilby/Flint-1.1-SiOQ-4.6bpw-gfx115x

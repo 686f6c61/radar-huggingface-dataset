@@ -2,59 +2,57 @@
 
 ## Resumen
 
-Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150-tt-model es un paquete de despliegue comunitario publicado por Lottolabs que empaqueta el modelo Qwen3.8-27B (27 000 millones de parametros, licencia Apache-2.0) en un formato cuantizado especifico para el acelerador Tenstorrent Blackhole p150. No se trata de un modelo nuevo entrenado desde cero, sino de una distribucion derivada del checkpoint oficial de Qwen (revision 1d4bf0f2) en la que las matrices MLP se cuantizan a BFP4 con GPTQ y el resto de capas lineales a BFP8, acompanada de un runtime propio sobre tt-metal y de un plugin de vLLM que expone una API compatible con OpenAI.
+Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150-tt-model es un paquete de despliegue comunitario que adapta el modelo Qwen3.8-27B (27.000 millones de parametros, arquitectura hibrida Gated DeltaNet / gated-attention con entrada de imagen y video) para ejecutarse en una unica tarjeta Tenstorrent Blackhole p150. El paquete incluye pesos cuantizados en formato mixto BFP4/BFP8, un runtime personalizado sobre tt-metal, integracion con vLLM (API compatible con OpenAI) y un drafter de decodificacion especulativa DFlash2 (z-lab/Qwen3.8-27B-DFlash2).
 
-El modelo base es un transformer hibrido que combina Gated DeltaNet (atencion lineal con estado recurrente) y capas de atencion con compuerta, con entrada multimodal de imagen y video. El paquete incluye ademas un drafter de decodificacion especulativa DFlash2 (z-lab/Qwen3.8-27B-DFlash2, Apache-2.0) y un tower de vision en BFP8, todo orquestado mediante perfiles de servicio predefinidos que abarcan desde un usuario unico con 8 192 tokens de contexto hasta 16 usuarios concurrentes o un unico usuario con 131 072 tokens.
+El modelo base resuelve tareas de chat, razonamiento, generacion de codigo, tool calling y comprension de documentos largos e imagenes/video, con una ventana de contexto nativa de 262.144 tokens. Su relevancia radica en que demuestra la viabilidad de servir un modelo de 27B con contexto de 262K en hardware de inferencia alternativo (Tenstorrent) sin GPU, mediante cuantizacion agresiva y decodificacion especulativa.
 
-Su relevancia es acotada pero clara: demuestra que un modelo de 27B con vision y contexto largo puede servirse en hardware no-GPU (un solo p150) con cuantizacion mixta de 4 y 8 bits, decodificacion especulativa y cache de prefijos exacta. Es un artefacto de infraestructura, no un checkpoint generalista: solo tiene sentido si se dispone de hardware Tenstorrent p150.
+No es un lanzamiento oficial de Qwen, z-lab ni Tenstorrent: es un empaquetado de la comunidad publicado por Lottolabs bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: Gated DeltaNet + capas de atencion con compuerta (base Qwen3.8-27B) |
-| Parametros totales | 27 000 millones (modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131 072 tokens (perfil 128k); 8 192 tokens en perfiles 8k |
-| Tipos de cuantizacion | GPTQ BFP4 para matrices MLP; BFP8 para el resto de capas lineales; KV cache en BF16 o BFP8 segun perfil; tower de vision en BFP8 |
+| Arquitectura | Hibrida Gated DeltaNet / gated-attention (transformer con capas de atencion lineal) |
+| Parametros totales | 27B (modelo base Qwen3.8-27B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 262.144 tokens (nativo); perfiles alternativos de 131.072 tokens |
+| Tipos de cuantizacion | GPTQ BFP4 (matrices MLP) + BFP8 (resto de capas lineales); KV cache BFP8 K y V 4-bit con rotacion Hadamard (perfil 262k) o BFP8 KV (perfiles 128k) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | Pesos propietarios del runtime tt-metal (checkpoint/, dflash-draft/, vision/) descargados via tt-cli; no se indica safetensors ni GGUF |
-| Hardware objetivo | Tenstorrent Blackhole p150 (un unico dispositivo) |
-| Tamano del repo | 2,4 GB |
-| Decodificacion especulativa | DFlash2 block-8 con drafter z-lab/Qwen3.8-27B-DFlash2, o MTP-1, o sin especulacion |
-| Servidor | vLLM con API compatible con OpenAI en puerto 20000 |
-| Usuarios concurrentes | 1 a 16 segun perfil |
-| Fecha de publicacion | 24 de noviembre de 2026 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Pesos cuantizados para Tenstorrent Blackhole (checkpoint/ en cache HF); no se especifica safetensors ni GGUF |
+| Hardware objetivo | Tenstorrent Blackhole p150 |
+| Tamano del repo | 8,4 GB |
+| Drafter de decodificacion especulativa | z-lab/Qwen3.8-27B-DFlash2 (Apache-2.0, block-8) |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura hibrida en la que las capas de atencion tradicionales con compuerta se intercalan con capas Gated DeltaNet, un mecanismo de atencion lineal con estado recurrente que reduce el coste de memoria y computo en secuencias largas. Esta combinacion permite sostener una ventana de 131 072 tokens con un pool de KV cache manejable, que en los perfiles de mayor concurrencia se comprime a BFP8 (131 072 tokens de pool compartido para 16 usuarios). El modelo acepta entradas de imagen y video a traves de un tower de vision que en este paquete se ejecuta cuantizado a BFP8.
+El modelo base Qwen3.8-27B emplea una arquitectura hibrida que combina capas Gated DeltaNet (atencion lineal con estado recurrente) y capas de gated-attention clasica, lo que permite manejar contextos muy largos (262.144 tokens) con un coste de KV cache reducido. El paquete de Lottolabs no reentrena el modelo: aplica cuantizacion GPTQ a las matrices MLP en BFP4 y al resto de capas lineales en BFP8, y anade un runtime especifico para tt-metal con kernels GDN fusionados, cache KV paginada y muestreo exacto en dispositivo.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni las etapas de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada. Lo que si documenta el paquete es la capa de optimizacion de inferencia: kernels GDN fusionados en tt-metal, decodificacion trazada (traced decode), muestreo exacto en dispositivo, cache de prefijos exacta y rondas de verificacion compartidas de DFlash2 para peticiones greedy y muestreadas en dispositivo cuando hay varios usuarios. El drafter DFlash2 se incluye byte a byte identico al publicado por z-lab. La cuantizacion GPTQ a BFP4 de las MLP y BFP8 del resto de lineales es una transformacion post-entrenamiento aplicada por Lottolabs, no un reentrenamiento.
+El pipeline de inferencia incluye decodificacion especulativa DFlash2 con bloque de 8 tokens usando el drafter z-lab/Qwen3.8-27B-DFlash2 (o MTP-1/MTP-3 como alternativa), cache de prefijos exacta y soporte de hasta 16 usuarios concurrentes por paso de decodificacion en los perfiles multiusuario. La torre de vision opera en BFP8. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Generacion y comprension de codigo.
-- Tool calling y function calling a traves de la API compatible con OpenAI de vLLM.
-- Comprension de imagenes (image-text-to-text) y de video.
-- Contexto largo de hasta 131 072 tokens en el perfil 128k.
-- Decodificacion especulativa con DFlash2 (bloque de 8) o MTP-1 para reducir latencia.
-- Cache de prefijos exacta para reutilizar contexto entre peticiones.
-- Servicio concurrente de hasta 16 usuarios con rondas de verificacion compartidas.
-- Muestreo exacto en dispositivo (sin depender de muestreo aproximado en host).
+- Generacion de texto y razonamiento multi-turno.
+- Generacion y analisis de codigo.
+- Tool calling / function calling mediante la API compatible con OpenAI de vLLM.
+- Razonamiento agentico y multi-paso (soportado por el contexto de 262K y el modo de especulacion).
+- Comprension de imagen y video (pipeline image-text-to-text, torre de vision BFP8).
+- Comprension de documentos largos (hasta 262.144 tokens).
 - Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
+- Cache de prefijos exacta para reutilizacion de contexto en conversaciones largas.
+- Servicio concurrente de hasta 16 usuarios (perfiles 262k-users16 / 128k-users8).
 
 ## Casos de uso
 
-- Asistente de codigo en estacion de trabajo con acelerador Tenstorrent: el modelo puede mantener conversaciones multi-turno sobre un repositorio completo gracias a los 131 072 tokens del perfil 128k, con tool calling para leer ficheros o ejecutar comandos a traves de la API OpenAI.
-- Analisis de documentos largos con imagenes intercaladas: informes, papers o contratos con figuras y tablas se procesan en una sola pasada combinando el tower de vision BFP8 y el contexto de 128k, sin trocear el documento.
-- Transcripcion y resumen de video: el soporte de entrada de video permite generar descripciones, resumenes por capitulos o busquedas semantica sobre grabaciones, adecuado para archivos de formacion o reuniones.
-- Servicio interno de chat para un equipo pequeno: el perfil 8k-users16 admite hasta 16 usuarios concurrentes con 8 192 tokens cada uno sobre un pool BFP8 de 131 072 tokens, lo que encaja en un despliegue de oficina o laboratorio con un solo p150.
-- Evaluacion de modelos multimodales en hardware no-GPU: investigadores que quieran medir latencia, throughput y calidad de un 27B cuantizado en Blackhole pueden usar los perfiles 8k-off y 128k-off como linea base no especulativa frente a DFlash2 y MTP.
-- Pipeline de atencion al cliente con contexto persistente: la cache de prefijos exacta permite reutilizar el historial de conversacion entre turnos, reduciendo el coste de reprocesar el prompt en cada peticion.
-- Prototipado de agentes multi-paso: la combinacion de tool calling, contexto largo y decodificacion especulativa permite cadenas de razonamiento con varias llamadas a herramientas manteniendo baja latencia por token.
+- **Atencion al cliente automatizada**: el modelo gestiona conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite mantener historiales completos de cliente y documentacion de producto sin truncar. Los perfiles multiusuario (hasta 16 usuarios) permiten atender a varios clientes simultaneamente en una sola p150.
+- **Analisis de documentos largos**: contratos, informes tecnicos o expedientes de cientos de paginas pueden procesarse en una sola pasada gracias a la ventana nativa de 262K tokens, con cache de prefijos para reutilizar el documento entre consultas.
+- **Generacion de codigo en produccion**: el soporte de tool calling y la API compatible con OpenAI permiten integrar el modelo en pipelines de CI/CD para revision de codigo, generacion de tests o explicacion de diffs, con decodificacion especulativa DFlash2 para reducir latencia.
+- **Agentes autonomos**: el razonamiento multi-paso y el contexto largo habilitan agentes que ejecutan cadenas de herramientas (busqueda, calculo, edicion de ficheros) manteniendo el estado de la tarea en contexto.
+- **Comprension de imagen y video**: el pipeline image-text-to-text permite describir imagenes, extraer informacion de capturas o resumir video, util en moderacion de contenido o accesibilidad.
+- **Asistente de investigacion sobre corpus extensos**: con 262K tokens se puede cargar un conjunto de papers o documentacion tecnica y hacer preguntas cruzadas, usando la cache de prefijos exacta para no recomputar el corpus entre preguntas.
+- **Despliegue en entornos sin GPU**: organizaciones con hardware Tenstorrent Blackhole pueden servir un modelo de 27B con contexto de 262K en una sola tarjeta, evitando la dependencia de GPUs NVIDIA.
 
 ## Benchmarks y rendimiento
 
@@ -62,46 +60,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador: un unico Tenstorrent Blackhole p150. No es ejecutable en GPU convencional ni en CPU con este paquete.
-- Almacenamiento: aproximadamente 27 GB en la cache de Hugging Face para checkpoint/, dflash-draft/ y vision/, mas unos 23 GB de cache de tensores convertidos por cada modo de decodificacion (DFlash2, MTP, no especulativo), generados en el primer arranque de cada modo.
-- Memoria del dispositivo: los perfiles determinan el pool de KV cache; 8k-users8 y 8k-users16 usan BFP8 con pools de 65 536 y 131 072 tokens respectivamente, y 128k usa BFP8 con 131 072 tokens.
-- Software: Tenstorrent CLI (`uv tool install tenstorrent`), Docker, y alternativamente tt-model directamente. El primer arranque compila kernels JIT para el dispositivo y tarda varios minutos.
-- Despliegue: `tt serve Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150-tt-model` o `tt-model serve ...`; el servidor escucha en el puerto 20000 (o el siguiente libre) con API compatible con OpenAI.
-- Perfiles disponibles: 8k, 8k-mtp, 8k-off, 8k-noprefix, 8k-users4, 8k-users8, 8k-users16, 128k, 128k-mtp, 128k-off, 128k-users4, 128k-users8, 128k-users16.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **Hardware obligatorio**: una tarjeta Tenstorrent Blackhole p150. No se soporta ejecucion en GPU NVIDIA/AMD ni en CPU segun la informacion disponible.
+- **VRAM/DRAM**: el perfil 262k por defecto deja 842 MB de DRAM libre tras la limpieza de DRAM de DFlash2 s27v12; el paquete ocupa aproximadamente 27 GB en cache de Hugging Face (checkpoint, proofs-262k, dflash-draft, vision) mas unos 23 GB de cache de tensores convertidos por cada modo de decodificacion (DFlash2, MTP-1, MTP-3, no especulativo), generados en el primer arranque.
+- **GPU recomendadas**: no aplica; el hardware objetivo es Tenstorrent p150.
+- **Consumer GPU**: no soportado.
+- **Opciones de despliegue**: `tt serve Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150-tt-model` (CLI de Tenstorrent) o `tt-model serve`, que levantan un servidor OpenAI-compatible en el puerto 20000. Requiere Docker y el CLI `tt` (`uv tool install tenstorrent`).
+- **Perfiles de servicio**: 262k (por defecto, 1 usuario, DFlash2 block-8), 262k-mtp, 262k-off, 262k-users4/8/16, 128k, 128k-mtp, 128k-off, 128k-users4/8.
+- **Latencia y throughput**: no disponible. El primer arranque compila kernels para el dispositivo (varios minutos); los arranques posteriores reutilizan la cache JIT.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150-tt-model | 27B | 131 072 | Tenstorrent p150 | BFP4/BFP8 mixta | Apache-2.0 | Hugging Face (paquete comunitario) |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | GPU convencional | BF16 y otras del ecosistema | Apache-2.0 | Hugging Face (oficial) |
-| Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150 | 27B | 131 072 | Tenstorrent p150 | BFP4/BFP8 mixta | Apache-2.0 | Hugging Face (pesos de la release) |
-| z-lab/Qwen3.8-27B-DFlash2 | drafter (tamano no disponible) | no disponible | GPU / integrable | no disponible | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Hardware | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B (base) | 27B | 262.144 | GPU (no especificado) | Apache-2.0 | Modelo original sin cuantizar para p150 |
+| Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150-tt-model | 27B | 262.144 | Tenstorrent p150 | Apache-2.0 | Paquete cuantizado BFP4/BFP8 con runtime tt-metal y DFlash2 |
+| Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150 | 27B | 262.144 | Tenstorrent p150 | Apache-2.0 | Pesos de la release (s27v12-20261203) sin runtime empaquetado |
 
-La comparativa relevante es frente al checkpoint oficial de Qwen y a los pesos de la release de Lottolabs: este paquete anade el runtime, los perfiles de servicio y el drafter, pero no modifica el modelo mas alla de la cuantizacion. No se dispone de datos de rendimiento comparado con alternativas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de hardware Tenstorrent p150: no es desplegable en GPU NVIDIA, AMD ni en CPU con este paquete.
-- La cuantizacion GPTQ a BFP4 de las MLP y BFP8 del resto de lineales puede degradar la calidad respecto al modelo base en BF16; no se publican evaluaciones de la perdida de calidad.
-- El paquete es una publicacion comunitaria de Lottolabs, no una release oficial de Qwen, z-lab ni Tenstorrent; el soporte y las garantias de mantenimiento dependen del autor.
-- El primer arranque requiere compilacion JIT de kernels y conversion de tensores (varios minutos y unos 23 GB adicionales por modo de decodificacion).
-- Los perfiles con mayor concurrencia (8k-users16, 128k-users4/8/16) desactivan la decodificacion especulativa o comparten el pool de KV, lo que afecta a la latencia por peticion.
-- El modelo puede alucinar, como cualquier LLM; no se documentan evaluaciones de fidelidad ni de sesgos en la informacion disponible.
-- Idiomas soportados no documentados; conviene validar el comportamiento en castellano antes de usarlo en produccion.
-- La licencia Apache-2.0 del paquete y del modelo base permite uso comercial, pero las dependencias del runtime (tt-metal, vLLM, tt-model-plugins) deben verificarse por separado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion por parte de la comunidad.
+- **Dependencia de hardware propietario**: solo funciona en Tenstorrent Blackhole p150; no hay soporte para GPU ni CPU.
+- **Paquete comunitario, no oficial**: no es un lanzamiento de Qwen, z-lab ni Tenstorrent; el soporte y las garantias de calidad dependen de Lottolabs.
+- **Cuantizacion agresiva**: BFP4 en matrices MLP y V cache de 4 bits pueden degradar la calidad frente al modelo base en tareas sensibles; no se han publicado evaluaciones comparativas.
+- **Riesgo de alucinacion**: como todo LLM de 27B, puede generar contenido incorrecto, especialmente en contextos muy largos o con cuantizacion.
+- **Idiomas**: no se especifican los idiomas soportados; no se garantiza cobertura multilingue mas alla del modelo base.
+- **Consumo de almacenamiento**: ~27 GB en cache HF mas ~23 GB por modo de decodificacion; el primer arranque de cada modo tarda varios minutos.
+- **Concurrencia limitada en 262k**: el perfil por defecto admite 1 usuario; los perfiles multiusuario usan cache V de 4 bits y decodificacion no especulativa, con posible impacto en calidad y latencia.
+- **Licencia Apache-2.0**: permite uso comercial, pero el usuario debe verificar las obligaciones de atribucion del modelo base y del drafter.
+- **Sin benchmarks publicados**: no hay datos de MMLU, HumanEval, GSM8K ni latencias que permitan validar el rendimiento en produccion.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150-tt-model
+- Hugging Face (paquete de runtime): https://huggingface.co/Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150-tt-model
 - Pesos de la release: https://huggingface.co/Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Drafter DFlash2: https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2
 - Manifiesto de bundles: https://github.com/LottoLottoLotto/tt-model-bundles
-- Fork de tt-metal: https://github.com/LottoLottoLotto/tt-metal/tree/lottolabs/qwen3.8-27b-p150
-- Fork de vLLM: https://github.com/LottoLottoLotto/vllm/tree/lottolabs/qwen3.8-27b-p150
-- Plugins de tt-model: https://github.com/LottoLottoLotto/tt-model-plugins/tree/lottolabs/qwen3.8-27b-p150
+- tt-metal (rama p150): https://github.com/LottoLottoLotto/tt-metal/tree/lottolabs/qwen3.8-27b-p150
+- vLLM (rama p150): https://github.com/LottoLottoLotto/vllm/tree/lottolabs/qwen3.8-27b-p150
+- tt-model-plugins (rama p150): https://github.com/LottoLottoLotto/tt-model-plugins/tree/lottolabs/qwen3.8-27b-p150
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Tenstorrent CLI (prerequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Tenstorrent CLI (prerequisites): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

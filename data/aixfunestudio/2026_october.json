@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/?hl=fr",
-      "snippet": "Voici Gemini, l'assistant IA de Google. Faites-vous aider pour rédiger, planifier, trouver des idées et plus encore. Découvrez la …"
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/",
-      "snippet": "Meet Gemini, Google’s AI assistant. Get help with writing, planning, brainstorming, and more. Experience the power of generative AI."
-    },
-    {
-      "title": "Gemini, l'assistant IA de Google",
-      "url": "https://gemini.google/fr/about/?hl=fr",
-      "snippet": "Libérez votre créativité et votre productivité avec l'assistant IA de Google. Trouvez des idées, simplifiez des sujets complexes et …"
-    },
-    {
-      "title": "Gemini pour ordinateur : téléchargez l'application IA pour Windows et …",
-      "url": "https://gemini.google/fr/desktop/?hl=fr",
-      "snippet": "Téléchargez Gemini pour ordinateur sur Windows et macOS. Un assistant IA natif proposant des raccourcis système et des …"
-    },
-    {
-      "title": "‎Google Gemini",
-      "url": "https://gemini.google.com/?hl=fr-CA",
-      "snippet": "Voici Gemini, l'assistant IA de Google. Obtenez de l'aide pour la rédaction de contenu, la planification, le remue-méninges et plus …"
-    }
-  ]
+  "sources": []
 }

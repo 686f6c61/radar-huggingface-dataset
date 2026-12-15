@@ -5,7 +5,7 @@
   "author": "akhilaaa3",
   "url": "https://huggingface.co/akhilaaa3/inkling-2-mini-self-acting-context",
   "created_at": "2026-12-14T07:15:19.000Z",
-  "updated_at": "2026-12-14T07:15:25.000Z",
+  "updated_at": "2026-12-14T07:28:58.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "akhilaaa3/inkling2-mini-proactive",
+  "renamed_at": "2026-12-15T10:20:12.298Z",
   "benchmarks": [],
   "sources": []
 }

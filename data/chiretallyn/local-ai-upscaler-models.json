@@ -5,13 +5,14 @@
   "author": "chiretallyn",
   "url": "https://huggingface.co/chiretallyn/Local-AI-Upscaler-Models",
   "created_at": "2026-12-14T15:43:24.000Z",
-  "updated_at": "2026-12-14T15:43:24.000Z",
+  "updated_at": "2026-12-14T16:24:34.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "onnx",
     "license:mit",
     "region:us"
   ],
@@ -20,11 +21,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 6292915198,
+  "storage_human": "6.3 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

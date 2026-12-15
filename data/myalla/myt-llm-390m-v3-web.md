@@ -2,98 +2,101 @@
 
 ## Resumen
 
-myT-LLM-390M-v3-web es un modelo de lenguaje decoder-only de 392,2 millones de parametros entrenado desde cero (from-scratch) por Mahanth Yalla (M.Tech en IA, IISc Bengaluru) bajo el identificador de autor `myalla`. Forma parte de la familia myT-LLM, una serie de modelos pequenos orientados a experimentacion controlada y ablaciones arquitectonicas, no a competicion por rendimiento absoluto. Esta version concreta (v3-web) se entrena sobre una mezcla de datos web y se presenta como un ejemplo de escalado monotonico suave dentro de la familia.
+myT-LLM-390M-v3-web es un modelo de lenguaje decoder-only de 392,2 millones de parametros entrenado desde cero por Mahanth Yalla (IISc Bengaluru) dentro del proyecto myT-LLM. Se trata de un transformer denso con 24 capas, dimension oculta de 1024, atencion con GQA (16 cabezas de consulta y 4 de clave/valor) y RoPE, entrenado sobre 10,3 mil millones de tokens de una mezcla web en ingles.
 
-El modelo emplea una arquitectura transformer decoder-only con 24 capas, dimension oculta de 1024, FFN fusionada SwiGLU de 3072 y atencion con GQA (16 cabezas de query, 4 de key/value) mas RoPE. El vocabulario es de 100.352 tokens (`cl100k_maha` BPE) y la longitud de contexto es de 2048 tokens. Se entrena durante 10,3 mil millones de tokens en precision bfloat16.
+El modelo se presenta como una base preentrenada de escala pequena orientada a investigacion y experimentacion con arquitecturas y recetas de entrenamiento propias. Su relevancia radica en que documenta de forma abierta el diseno, las ablaciones y el proceso de preentrenamiento completo, con una licencia MIT permisiva y artefactos publicados (codigo de arquitectura, tokenizador y pesos en `bfloat16`).
 
-Su relevancia es principalmente educativa y de investigacion: ofrece un punto de referencia reproducible y de bajo coste para estudiar el efecto de cambios de mezcla de datos y arquitectura en modelos de menos de 500M de parametros, con licencia MIT y pesos en PyTorch que se pueden cargar en una GPU consumer.
+La version v3-web reporta metricas zero-shot de 40,9% en el promedio de cinco tareas (Avg5), 63,7% en PIQA y 1,034 BPB en WikiText-2, evaluadas con `lm-evaluation-harness` v0.4.13 sobre una RTX 4060. El contexto maximo es de 2048 tokens y el vocabulario de 100.352 entradas (`cl100k_maha` BPE).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GQA + RoPE, FFN SwiGLU fusionada) |
-| Parametros totales | 392,2M |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only denso (GQA + RoPE, FFN SwiGLU fusionada) |
+| Parametros totales | 392,2 M |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan GGUF ni otras cuantizaciones) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | No disponible (pesos publicados en `bfloat16`; no se documentan versiones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`model.pt`, `model_config.pt`), bfloat16; no se publican safetensors ni GGUF |
+| Formato de pesos | PyTorch (`model.pt`, state dict) y `model_config.pt`; no se publican safetensors ni GGUF |
+
+Datos adicionales de arquitectura: 24 capas, dimension oculta 1024, dimension FFN 3072, 16 cabezas de consulta y 4 de clave/valor, vocabulario de 100.352 tokens con tokenizador BPE `cl100k_maha`, precision `bfloat16`, 10,3 B tokens de entrenamiento.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 24 capas con dimension oculta de 1024 y dimension FFN de 3072 mediante SwiGLU fusionada. La atencion usa 16 cabezas de query y 4 de key/value (GQA), con RoPE para codificacion posicional. El vocabulario de 100.352 tokens se construye con un tokenizador BPE propio denominado `cl100k_maha`. El checkpoint se distribuye como un `state_dict` de PyTorch en bfloat16 junto con un fichero de configuracion (`model_config.pt`) y codigo de arquitectura y tokenizador incluidos en el repositorio, de modo que la carga se hace con `torch.load` y `DecoderOnlyTransformer(**cfg)`.
+El modelo es un transformer decoder-only denso de 24 capas con normalizacion previa, atencion multi-cabeza con GQA (16 cabezas Q y 4 KV, lo que reduce el coste de memoria del KV cache) y embeddings rotatorios (RoPE). La capa feed-forward usa SwiGLU con dimension intermedia de 3072 y proyecciones fusionadas. El vocabulario es de 100.352 tokens mediante un tokenizador BPE propio derivado de `cl100k`.
 
-El entrenamiento cubre 10,3 mil millones de tokens sobre una mezcla de datos web (de ahi el sufijo `v3-web`). La model card no detalla la composicion exacta del dataset, el numero de pasos, el hardware de entrenamiento ni si se aplicaron fases de RLHF, DPO o SFT posteriores; esa informacion no esta disponible en la documentacion publicada. La innovacion declarada por el autor es el "escalado monotonico suave" dentro de la familia v1/v2/v3, es decir, la caracterizacion del comportamiento de las metricas al variar la mezcla de datos, no una tecnica de atencion o decodificacion novedosa.
+El preentrenamiento se realizo desde cero sobre 10,3 mil millones de tokens de una mezcla web en ingles, segun indica el autor en la model card y en el informe tecnico. No se documentan en la informacion disponible detalles sobre composicion exacta del dataset, uso de RLHF, DPO u otras fases de alineamiento posteriores, ni innovaciones como decodificacion especulativa o atencion lineal. La model card menciona "smooth monotonic scaling" como caracteristica del diseno experimental, referida a la curva de escalado observada durante el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles con decodificacion por muestreo (temperatura, top-k, top-p) y penalizacion por repeticion.
-- Razonamiento basico de sentido comun y comprension lectora a nivel de modelo pequeno (ver benchmarks).
-- Completado de texto y continuacion de prompts cortos.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
-- Capacidad multilingue limitada al ingles segun la model card.
-- No se documenta modo thinking, vision ni audio.
+- Generacion de texto autoregresiva en ingles con ventana de 2048 tokens.
+- Modelo base preentrenado: no se documenta ajuste por instrucciones ni modo conversacional.
+- Razonamiento y conocimiento general de nivel basico, coherente con 392 M de parametros y 10,3 B tokens.
+- Generacion de codigo y matematicas: no se reportan benchmarks especificos (HumanEval, GSM8K) en la informacion disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado.
+- Vision, audio o modo "thinking": no disponibles.
 
 ## Casos de uso
 
-- Experimentacion academica y ablaciones: sirve como linea base reproducible de menos de 400M de parametros para estudiar el efecto de cambios en la mezcla de datos (v1 frente a v2 frente a v3-web) manteniendo arquitectura y presupuesto de tokens constantes.
-- Prototipado rapido en local: al caber en una GPU consumer y cargarse en bfloat16, permite validar pipelines de generacion de texto en una RTX 4060 o similar antes de escalar a modelos mayores.
-- Generacion de texto de relleno y aumentacion de datos: util para producir continuaciones sinteticas de prompts en ingles en tareas de preprocesamiento o pruebas de sistemas.
-- Educacion y docencia: el repositorio incluye arquitectura y tokenizador, lo que facilita explicar el funcionamiento interno de un transformer decoder-only desde el codigo.
-- Evaluacion de harness: sirve como sujeto de prueba para configurar `lm-evaluation-harness` y comparar metricas zero-shot en modelos pequenos.
-- Investigacion sobre eficiencia: punto de partida para estudiar tecnicas de cuantizacion o destilacion sobre un modelo de 392M con licencia permisiva MIT.
+- Investigacion en escalado y recetas de preentrenamiento: el modelo sirve como punto de partida reproducible para estudiar curvas de escalado, ablaciones de arquitectura (GQA, SwiGLU, RoPE) y efectos de la mezcla de datos, dado que el proyecto publica codigo, configuracion y resultados por checkpoint.
+- Prototipado rapido de pipelines de generacion de texto en local: con 392 M de parametros en `bfloat16` cabe en GPUs de consumo y permite iterar sobre prompts y parametros de muestreo (temperatura, top-k, top-p, repetition penalty) sin coste de API.
+- Fine-tuning ligero como base para tareas especificas en ingles: al ser un modelo denso pequeno con licencia MIT, es adecuado para ajuste supervisado en clasificacion, resumen o generacion de texto de dominio acotado.
+- Educacion y docencia: el codigo de arquitectura (`architecture.py`) y el tokenizador se distribuyen junto a los pesos, lo que permite usarlo como ejemplo practico de implementacion de un transformer decoder-only completo.
+- Evaluacion comparativa de tecnicas de inferencia: su tamano permite medir latencia y throughput en GPUs modestas y comparar estrategias de cuantizacion o batching.
+- Generacion de texto auxiliar de bajo coste: completado de frases, generacion de descripciones cortas o borradores en ingles donde no se requiere alta calidad ni razonamiento complejo.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot publicados en la model card, evaluados localmente en una RTX 4060 en bfloat16 con `lm-evaluation-harness` v0.4.13:
+Resultados zero-shot reportados por el autor, evaluados con `lm-evaluation-harness` v0.4.13 en `bfloat16` sobre una RTX 4060:
 
-| Modelo | Parametros | Tokens | HellaSwag | PIQA | ARC-E | ARC-C | WinoG | Avg5 | LAMBADA | WT-2 BPB |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| myT-LLM-390M-v1 | 392M | 10,3B | 32,4 | 63,5 | 41,2 | 25,9 | 53,6 | 43,3 | 30,5 | 1,076 |
-| myT-LLM-390M-v2 | 392M | 10,3B | 32,4 | 64,3 | 41,1 | 25,6 | 51,7 | 43,0 | 29,3 | 1,000 |
-| myT-LLM-390M-v3-web | 392M | 10,3B | 29,3 | 63,7 | 38,4 | 22,1 | 50,9 | 40,9 | 28,9 | 1,034 |
-| Cerebras-GPT-590M | 590M | 11,8B | 32,3 | 63,2 | 41,1 | 23,5 | 49,9 | 42,0 | 36,2 | 0,901 |
-| GPT-2 | 124M | ~40GB | 31,2 | 62,2 | 39,9 | 22,5 | 52,0 | 41,6 | 30,7 | 0,980 |
-| Pythia-410M (step5000) | 405M | 10,5B | 29,7 | 60,6 | 39,3 | 22,9 | 49,6 | 40,4 | 30,8 | 0,967 |
-| Cerebras-GPT-256M | 256M | 5,1B | 28,6 | 61,5 | 37,5 | 21,8 | 50,7 | 40,0 | 29,2 | 0,973 |
-| OPT-350M | 331M | 180B | 36,7 | 64,1 | 40,3 | 23,7 | 52,1 | 43,4 | 46,7 | 0,873 |
+| Metrica | Valor |
+|---|---|
+| Avg5 (promedio de cinco tareas) | 40,9% |
+| PIQA | 63,7% |
+| WikiText-2 BPB | 1,034 |
+
+No se han publicado en la informacion disponible resultados detallados de MMLU, HellaSwag, ARC, GSM8K o HumanEval, ni comparativas numericas con otros modelos en la model card. El autor remite a `BENCHMARKS.md` y al informe tecnico para metricas por checkpoint y curvas de escalado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, los 392,2M de parametros ocupan aproximadamente 0,8 GB de pesos; con activaciones y cache KV para contexto de 2048 tokens, el uso real se situa en torno a 1,5-2,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM. El autor reporta evaluacion en una RTX 4060.
-- Cabe en GPU consumer: si, en RTX 3060/4060, RTX 4090, Apple Silicon con suficiente memoria unificada y GPUs de datacenter (A100, H100) sin problema.
-- Opciones de despliegue: el repositorio publica codigo PyTorch propio (`architecture.py`, `tokenizer.py`) y no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI. El despliegue previsto es mediante `torch.load` y `model.generate`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en `bfloat16`: aproximadamente 0,8 GB para pesos (392 M x 2 bytes), mas el KV cache y activaciones; en la practica, menos de 2 GB para contextos de 2048 tokens con batch pequeno.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el autor evaluo en una RTX 4060.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con suficiente memoria compartida; tambien es viable en CPU para inferencia de baja latencia.
+- Opciones de despliegue: el quickstart oficial usa PyTorch puro con `snapshot_download` y el codigo de arquitectura incluido en el repositorio. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no se publican pesos en GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Avg5 | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| myT-LLM-390M-v3-web | 392M | 2048 | 40,9 | MIT | Hugging Face (repo propio) |
-| Pythia-410M | 405M | 2048 | 40,4 | Apache 2.0 | Hugging Face, EleutherAI |
-| Cerebras-GPT-590M | 590M | 2048 | 42,0 | Apache 2.0 | Hugging Face, Cerebras |
-| GPT-2 | 124M | 1024 | 41,6 | MIT | Hugging Face, OpenAI |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| myT-LLM-390M-v3-web | 392,2 M | 2048 | MIT | Hugging Face, PyTorch | Base preentrenada en ingles, 10,3 B tokens |
+| GPT-2 (355M / medium) | 355 M | 1024 | MIT | Hugging Face, multiples formatos | Referencia clasica de escala similar; ampliamente soportado en herramientas |
+| Pythia-410M | 410 M | 2048 | Apache 2.0 | Hugging Face, multiples formatos | Suite de investigacion con checkpoints intermedios y datos de entrenamiento publicos |
+| SmolLM-360M | 360 M | 2048 | Apache 2.0 | Hugging Face, GGUF, ONNX | Entrenado sobre datos curados; soporte amplio de despliegue |
+
+La comparativa se limita a parametros, contexto, licencia y disponibilidad; no se dispone de resultados de benchmarks homogeneos para comparar rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 392M de parametros: el rendimiento en tareas de razonamiento, matematicas y codigo es muy limitado y no comparable con modelos de varios miles de millones de parametros.
-- Riesgo elevado de alucinacion y de generar texto incoherente en prompts largos o complejos, especialmente mas alla de la ventana de 2048 tokens.
-- Solo entrenado en ingles; el rendimiento en castellano u otros idiomas no esta evaluado y previsiblemente sera deficiente.
-- Sesgos: al entrenarse sobre mezcla web, puede reproducir sesgos presentes en esos datos; la model card no documenta analisis de sesgo ni filtrado.
-- Licencia MIT permisiva para uso comercial, pero el autor no ofrece garantias ni soporte; la calidad del modelo no esta validada para produccion.
-- No se publican pesos en safetensors ni GGUF, lo que dificulta el despliegue con herramientas estandar; la carga requiere el codigo propio del repositorio.
-- Sin datos sobre fases de alineacion (RLHF/DPO), por lo que el modelo no esta optimizado para seguir instrucciones ni para conversacion.
-- Fecha de creacion del repositorio en 2026; verificar la vigencia del checkpoint y de los enlaces antes de usarlo.
+- Modelo base sin alineamiento: no ha pasado por RLHF ni DPO segun la informacion disponible, por lo que puede generar contenido sesgado, repetitivo o incoherente y no sigue instrucciones de forma fiable.
+- Riesgo de alucinacion alto: con 392 M de parametros y 10,3 B tokens de entrenamiento, el conocimiento factual es limitado y las afirmaciones pueden ser incorrectas.
+- Solo ingles: no hay soporte declarado para castellano ni otros idiomas.
+- Contexto corto (2048 tokens): no apto para tareas que requieran ventanas largas.
+- Licencia MIT: permisiva para uso comercial, pero sin garantias del autor; el modelo se distribuye "tal cual".
+- Formato de pesos no estandar: los pesos se publican como `model.pt` de PyTorch y requieren cargar el codigo de arquitectura del repositorio, lo que complica su integracion en servidores de inferencia habituales (vLLM, llama.cpp, TGI).
+- Sin datos de cuantizacion ni versiones GGUF: el despliegue en CPU o GPUs con poca memoria exige convertir y cuantizar manualmente.
+- Evaluacion limitada: las metricas publicadas (Avg5, PIQA, WikiText-2 BPB) no cubren razonamiento, codigo ni matematicas, por lo que no se puede extrapolar su rendimiento en esas tareas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/myalla/myT-LLM-390M-v3-web
-- Coleccion myT-LLM: https://huggingface.co/collections/myalla/myt-llm-6b1cd9826175265f252ca3e7
-- Informe tecnico (PDF): https://github.com/Mahanth-Maha/myt-LLM/blob/main/paper/myT_LLM_Technical_Report.pdf
+- Coleccion myT-LLM en Hugging Face: https://huggingface.co/collections/myalla/myt-llm-6b1cd9826175265f252ca3e7
+- Web del proyecto: https://mahanthyalla.in/myt-LLM/
 - Repositorio GitHub: https://github.com/Mahanth-Maha/myt-LLM
-- Sitio del proyecto: https://mahanth-maha.github.io/myt-LLM/
-- Autor: https://mahanthyalla.in
+- Informe tecnico (PDF): https://github.com/Mahanth-Maha/myt-LLM/blob/main/paper/myT_LLM_Technical_Report.pdf
+- Resultados de benchmarks: https://github.com/Mahanth-Maha/myt-LLM/blob/main/benchmarks/results/BENCHMARKS.md
+- Web del autor: https://mahanthyalla.in

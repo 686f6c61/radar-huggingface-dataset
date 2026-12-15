@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Chronos Policy es una política robótica de imitación presentada por Changhao Wang (postdoc en Stanford con Shuran Song; anteriormente en Meta FAIR y doctorado en UC Berkeley) que reformula el aprendizaje de políticas de control en términos de tiempo físico en lugar de posición en la secuencia. El modelo condiciona la predicción de acciones sobre los instantes de captura de cada observación y sobre los instantes deseados de ejecución de cada acción, de modo que deja de asumir que sensores y actuadores operan a una frecuencia fija y sincronizada.
+Chronos Policy es un modelo de política robótica basado en diffusion policy, desarrollado por changhaowang y publicado en Hugging Face con el identificador `changhaowang/chronos-policy`. Su propuesta central es aprender políticas robóticas "en tiempo físico" (physical time), lo que lo sitúa en la intersección del aprendizaje por imitación, los modelos de difusión y la robótica de manipulación. El repositorio agrupa 48 checkpoints originales del artículo: la política Chronos y la línea base DT (Decision Transformer), con tres semillas cada una y ocho tareas de simulación, donde cada archivo contiene pesos, configuración y normalizadores (~560 MB por checkpoint).
 
-La arquitectura es un diffusion transformer con RoPE consciente del tiempo (time-aware RoPE), entrenado mediante aprendizaje por imitación sobre observaciones asíncronas y de múltiple frecuencia, sin realinear los datos a una rejilla temporal fija. Esta formulación aborda un fallo práctico habitual: cuando la tasa de observación, los retrasos de red o la latencia de inferencia varían, las políticas entrenadas sobre secuencias a ritmo fijo se degradan porque el tiempo queda implícito en la posición del token.
+El modelo no es un LLM de propósito general: no genera texto ni código, sino acciones de control robótico condicionadas por observaciones y tiempo físico. Su relevancia actual radica en que propone una formulación alternativa a las políticas de difusión estándar, que suelen operar en tiempo discreto de paso de difusión, incorporando la variable temporal física del entorno. El repositorio ocupa 26,9 GB y está etiquetado con `robotics`, `imitation-learning`, `diffusion-policy` y `chronos`.
 
-El repositorio de Hugging Face publica 48 checkpoints originales del paper (política Chronos y baseline Decision Transformer, tres semillas, ocho tareas de simulación), de unos 560 MB por fichero incluyendo pesos, configuración y normalizadores. Es relevante ahora porque ofrece una alternativa explícitamente temporal a Diffusion Policy y a los transformers de decisión clásicos, con verificación de equivalencia bit a bit frente a la implementación de referencia.
+La información pública disponible es escasa: la model card se limita a describir la estructura de checkpoints y los enlaces a web, código y datasets, sin detallar arquitectura interna, número de parámetros ni resultados de benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer con RoPE consciente del tiempo (time-aware RoPE); condicionada por instantes de captura de observación y de ejecución de acción |
-| Parametros totales | no disponible (cada checkpoint ocupa ~560 MB incluyendo pesos, configuración y normalizadores) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible; no es una ventana de texto. Consume secuencias de observaciones con marcas de tiempo, potencialmente asíncronas y de múltiple frecuencia |
-| Tipos de cuantizacion | no disponible (solo se publican checkpoints PyTorch; no se documentan versiones GGUF, INT8 ni FP16) |
-| Idiomas soportados | no disponible; no es un modelo de lenguaje, la entrada es multimodal sensorial (observaciones robóticas) |
+| Arquitectura | Diffusion policy (política de difusión para robótica); línea base DT (Decision Transformer) incluida |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; ventana de observación no especificada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de control robótico, no lingüístico) |
 | Licencia | no disponible |
-| Formato de pesos | `.ckpt` de PyTorch (pesos + configuración + normalizadores en un único fichero) |
+| Formato de pesos | checkpoints PyTorch (`.ckpt`) con pesos, configuración y normalizadores; ~560 MB por archivo |
+| Pipeline | robotics |
+| Librería | pytorch |
+| Tamano del repositorio | 26,9 GB (48 checkpoints) |
+| Estructura | `<task>/<chronos|dt>/seed<0|1|2>.ckpt` |
 
 ## Arquitectura y entrenamiento
 
-Chronos Policy es un diffusion transformer que genera trayectorias de acción mediante difusión, con la particularidad de que la atención incorpora información temporal absoluta a través de un RoPE dependiente del tiempo. En lugar de tratar una secuencia de observaciones como una rejilla regular de tokens, el modelo recibe cada observación junto con su marca de tiempo de captura y consulta acciones en sus marcas de tiempo futuras de ejecución. Esto le permite aprender directamente de datos asíncronos y de múltiple tasa, sin remuestreo ni alineamiento previo a una rejilla fija, y le da robustez frente a variaciones en la tasa de sensado, retrasos y latencia de inferencia.
+La model card identifica el modelo como una diffusion policy, es decir, una política que genera acciones mediante un proceso de difusión condicionado por observaciones del entorno. La innovación declarada en el título es el aprendizaje de políticas "en tiempo físico" (Learning Robot Policies on Physical Time), lo que sugiere que el proceso de difusión o la representación temporal se ancla a la escala temporal real del entorno en lugar de a pasos discretos. No se proporcionan detalles sobre el backbone (transformer, U-Net, etc.), el número de pasos de difusión, la dimensionalidad de las acciones ni la composición del dataset de entrenamiento.
 
-El repositorio distribuye los checkpoints del paper: ocho tareas de simulación, con la política Chronos y un baseline Decision Transformer (DT) para cada tarea y tres semillas por configuración, lo que suma 48 ficheros. El layout es `<task>/<chronos|dt>/seed<0|1|2>.ckpt`. No se detallan en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO (no procede en este dominio, pero no se confirma el pipeline exacto). La validación publicada indica que el modelo compacto de la release coincide bit a bit con la implementación fijada de referencia en 32 comparaciones DDIM de ocho pasos, cubriendo los checkpoints seed-0 de Chronos y DT en las ocho tareas, tanto con observaciones ordinarias como con observaciones con padding. Los datasets asociados se publican en un repositorio separado de Hugging Face.
+El entrenamiento se enmarca en aprendizaje por imitación (imitation learning) sobre ocho tareas de simulación. El repositorio incluye de forma explícita la línea base DT (Decision Transformer) con tres semillas por tarea, lo que indica que el artículo compara Chronos Policy frente a Decision Transformer en igualdad de condiciones experimentales. No hay información sobre número de demostraciones, tokens de entrenamiento, uso de RLHF/DPO (no aplicable en este dominio) ni innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de acciones robóticas de manipulación por difusión: produce trayectorias de acción consultadas en instantes de ejecución concretos.
-- Modelado explícito del tiempo físico: condiciona la predicción sobre marcas de tiempo de observación y de ejecución de acción.
-- Procesamiento de observaciones asíncronas y de múltiple frecuencia sin alineamiento a rejilla temporal fija.
-- Tolerancia a variaciones de tasa de sensado, retrasos de comunicación y latencia de inferencia variables.
-- Aprendizaje por imitación a partir de demostraciones, incluyendo datos de teleoperación con timestamps irregulares.
-- Inferencia por difusión con muestreo DDIM de ocho pasos (configuración usada en la verificación de equivalencia).
-- Soporte de observaciones con padding, según las comparaciones publicadas.
-- No dispone de tool calling, function calling, capacidades de agente multi-paso, visión general, audio ni generación de texto: es una política de control específica de dominio.
+- Generación de acciones de control robótico mediante difusión condicionada por observaciones.
+- Aprendizaje por imitación a partir de demostraciones en ocho tareas de simulación.
+- Soporte de múltiples semillas de entrenamiento (seed 0, 1 y 2) para evaluar varianza.
+- Inclusión de normalizadores junto a los pesos, lo que facilita la reproducción de la inferencia.
+- Comparación directa con Decision Transformer como línea base.
+- No dispone de capacidades de generación de texto, razonamiento lingüístico, código, matemáticas, visión general, tool calling ni agentes conversacionales.
+- No dispone de modo de razonamiento (thinking) ni capacidades multimodales de audio o vídeo más allá de la observación robótica.
 
 ## Casos de uso
 
-- Manipulación robótica con sensores de distinta frecuencia: el modelo consume directamente observaciones de una cámara a 30 Hz y de un sensor de fuerza a 100 Hz con sus timestamps, sin remuestrear a una tasa común, lo que simplifica el pipeline de datos y evita perder información temporal.
-- Control con latencia de inferencia variable: en despliegues con cómputo compartido o comunicación por red, la política consulta acciones para instantes futuros concretos, de modo que un retraso en el cálculo no desalinea la acción respecto al estado real del robot.
-- Aprendizaje a partir de datasets de teleoperación heterogéneos: al no exigir una rejilla temporal fija, se pueden mezclar demostraciones grabadas con distintos equipos y tasas de muestreo en un mismo entrenamiento.
-- Evaluación comparativa de políticas en simulación: el repositorio incluye checkpoints Chronos y Decision Transformer con tres semillas en ocho tareas, lo que permite reproducir comparaciones controladas de rendimiento y varianza entre semillas.
-- Reproducción y verificación de resultados: los ficheros publicados permiten comprobar la equivalencia bit a bit con la implementación de referencia en 32 comparaciones DDIM de ocho pasos, útil como test de regresión en un pipeline de investigación.
-- Punto de partida para ajuste fino en un robot propio: los checkpoints con normalizadores incluidos sirven como inicialización para reentrenar sobre el dataset `chronos-policy-data` o sobre datos propios, siguiendo la guía de reproducción del repositorio de código.
-- Investigación en políticas temporales: sirve como baseline para estudiar el efecto del modelado explícito del tiempo frente a políticas que asumen ritmo fijo, gracias a la pareja de checkpoints Chronos/DT por tarea.
+- Manipulación robótica en simulación: el modelo se carga por tarea (`<task>/chronos/seed<0|1|2>.ckpt`) y se evalúa en el entorno simulado correspondiente siguiendo la guía de reproducción del repositorio; es adecuado porque los checkpoints incluyen configuración y normalizadores listos para evaluar.
+- Investigación en políticas de difusión: sirve como referencia reproducible para comparar formulaciones de difusión en tiempo físico frente a tiempo discreto, gracias a los tres seeds por tarea.
+- Benchmarking frente a Decision Transformer: el repositorio incluye los checkpoints DT equivalentes, lo que permite reproducir la comparativa del artículo sin reentrenar.
+- Transferencia a robótica real (fase de exploración): las políticas de imitación entrenadas en simulación se usan habitualmente como punto de partida para ajuste fino o sim-to-real; Chronos Policy encaja en ese flujo, aunque no hay evidencia publicada de despliegue real en la información disponible.
+- Docencia y formación en aprendizaje por imitación: el par Chronos/DT con seeds múltiples es un material didáctico para ilustrar varianza entre semillas y comparación de arquitecturas.
+- Reproducción de experimentos: los 48 checkpoints permiten verificar los resultados del artículo en las ocho tareas sin acceso al código de entrenamiento completo, solo con el código de evaluación del repositorio.
+- Integración en pipelines de evaluación robótica: al ser checkpoints PyTorch estándar, se pueden cargar en scripts de evaluación propios para medir tasas de éxito por tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card y la búsqueda web no incluyen cifras de éxito por tarea, tasas de acierto ni comparaciones numéricas frente a otros métodos. El único dato cuantitativo de validación es la equivalencia bit a bit del modelo compacto con la implementación de referencia en 32 comparaciones DDIM de ocho pasos (checkpoints seed-0 de Chronos y DT en las ocho tareas, con observaciones ordinarias y con padding).
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se publican requisitos oficiales. A partir del tamaño de cada checkpoint (~560 MB, incluyendo pesos, configuración y normalizadores), la inferencia de un único modelo en precisión completa debería caber con holgura en GPUs de consumo; esta cifra es una estimación derivada del tamaño del fichero, no un dato del autor.
-- GPUs recomendadas: no disponible. Por tamaño de checkpoint, una RTX 4090 o una RTX 3090 serían suficientes para un solo modelo; para barridos de evaluación sobre las ocho tareas y tres semillas conviene una GPU con más memoria o ejecución secuencial.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño por checkpoint; sin confirmación oficial.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo). El despliegue es mediante PyTorch y los scripts del repositorio `chronos_policy`, cargando ficheros `.ckpt` con pesos, configuración y normalizadores.
-- Latencia y throughput: no disponible. El coste de inferencia depende del número de pasos de difusión; la configuración verificada emplea DDIM de ocho pasos.
+- VRAM estimada para inferencia: no disponible de forma explícita; cada checkpoint pesa ~560 MB, por lo que la inferencia en precisión completa requiere del orden de 1-2 GB de VRAM más el coste de las observaciones y del proceso de difusión (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponible; por el tamaño de los checkpoints, cualquier GPU consumer con 4 GB o más de VRAM debería poder cargar un checkpoint individual.
+- Cabe en GPU consumer: previsiblemente sí (RTX 3060, RTX 4090, etc.), dado el tamaño de ~560 MB por checkpoint, aunque no hay confirmación oficial.
+- Opciones de despliegue: carga directa con PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de política robótica).
+- Latencia y throughput estimados: no disponible.
+- Nota: el repositorio completo ocupa 26,9 GB, por lo que conviene descargar solo la tarea deseada con `hf download --include 'conveyor/**'`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Modelado del tiempo | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chronos Policy | no disponible (~560 MB por checkpoint) | Observaciones asíncronas con timestamps | Explícito (time-aware RoPE, tiempos de captura y ejecución) | no disponible | Checkpoints en Hugging Face, código en GitHub |
-| DT (baseline en el mismo repo) | no disponible | Secuencias observación-acción a ritmo fijo | Implícito en la posición de la secuencia | no disponible | Checkpoints incluidos junto a Chronos |
-| Diffusion Policy (referencia por tag del repo) | no disponible | Secuencias observación-acción a ritmo fijo | Implícito en la posición de la secuencia | no disponible | no disponible en esta información |
+| Chronos Policy | Diffusion policy (robótica) | no disponible | no disponible | no disponible | Hugging Face, 48 checkpoints |
+| DT (Decision Transformer) | Política secuencial (línea base incluida) | no disponible | no disponible | no disponible | Incluido en el mismo repo |
+| Diffusion Policy (línea base clásica) | Diffusion policy | no disponible | no disponible | no disponible | No incluido en la información disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de las alternativas en la información proporcionada, por lo que la comparación se limita a la formulación temporal y a la disponibilidad de artefactos.
+La única comparativa documentada es la que el propio autor incluye en el repositorio: Chronos Policy frente a Decision Transformer, con tres semillas y ocho tareas. No se dispone de datos de rendimiento ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Evaluación exclusivamente en simulación: las ocho tareas publicadas son entornos simulados; no hay evidencia en la información disponible sobre transferencia a hardware real.
-- Licencia no especificada: la ausencia de licencia explícita impide determinar si se permite uso comercial, modificación o redistribución. Es un bloqueante para producción.
-- Dependencia de marcas de tiempo fiables: el mecanismo de tiempo físico asume que los timestamps de observación y los instantes de ejecución son correctos; relojes desincronizados o timestamps mal registrados degradarían el condicionamiento.
-- Riesgo de alucinación en el sentido de acciones no válidas físicamente: como política generativa por difusión, puede producir trayectorias plausibles pero incorrectas; requiere límites de seguridad, comprobación de límites articulares y parada de emergencia en un robot real.
-- Sin capacidades de lenguaje, tool calling ni agentes: no es adecuado para tareas de texto, razonamiento simbólico ni integración en pipelines de agentes.
-- Idiomas no aplicables ni documentados: no hay soporte multilingüe porque la entrada no es textual.
-- Ausencia de cifras de rendimiento: sin tasas de éxito publicadas no es posible estimar su calidad relativa frente a otros métodos más allá de la equivalencia con la implementación de referencia.
-- Adopción muy baja (0 descargas, 1 like en el momento de la consulta) y código joven: menor probabilidad de que la comunidad haya detectado errores en los scripts de carga o evaluación.
-- Los checkpoints incluyen normalizadores específicos de cada tarea; reutilizarlos fuera de su distribución de entrenamiento sin recalcular normalización puede producir acciones mal escaladas.
+- Información muy escasa: la model card no detalla arquitectura, parámetros, datos de entrenamiento ni resultados, lo que dificulta evaluar el modelo sin consultar el artículo y el código.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe consultarse el repositorio de código o contactar con el autor antes de cualquier uso productivo.
+- Entrenado en simulación: no hay evidencia publicada de transferencia a robots reales (sim-to-real) en la información disponible.
+- Específico de tareas: los checkpoints están atados a ocho tareas concretas; no es un modelo generalista y no se puede reutilizar fuera de esas tareas sin reentrenamiento.
+- Sin capacidades lingüísticas: no es adecuado para generación de texto, código, atención al cliente ni tareas de NLP.
+- Riesgo de sobreajuste a la dinámica del simulador: como toda política de imitación en simulación, puede degradarse ante cambios de fricción, masas o ruido de sensores no vistos en entrenamiento.
+- Sin datos de sesgo ni de robustez: no disponible.
+- Repositorio grande (26,9 GB): la descarga completa es costosa; se recomienda descargar solo la tarea necesaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/changhaowang/chronos-policy
-- Dataset asociado: https://huggingface.co/datasets/changhaowang/chronos-policy-data
-- Paper (arXiv): https://arxiv.org/abs/2610.13929
-- Paper (PDF): https://arxiv.org/pdf/2610.13929v1
-- Página del proyecto: https://changhaowang.github.io/chronospolicy/
+- Hugging Face: https://huggingface.co/changhaowang/chronos-policy
+- Web del proyecto: https://changhaowang.github.io/chronospolicy/
 - Código: https://github.com/changhaowang/chronos_policy
 - Guía de reproducción: https://github.com/changhaowang/chronos_policy/blob/main/docs/reproduction.md
-- Página del autor: https://changhaowang.github.io/
+- Datasets: https://huggingface.co/datasets/changhaowang/chronos-policy-data

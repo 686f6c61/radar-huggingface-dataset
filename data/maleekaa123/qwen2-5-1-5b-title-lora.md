@@ -2,89 +2,92 @@
 
 ## Resumen
 
-`maleekaa123/qwen2.5-1.5b-title-lora` es un adaptador LoRA publicado en Hugging Face por el usuario maleekaa123, construido sobre el modelo base Qwen2.5-1.5B. Por el nombre del repositorio, el adaptador está orientado a la generación de títulos (title generation), presumiblemente a partir de un texto de entrada como un artículo, una conversación o un documento. Se trata de un artefacto de ajuste fino ligero, no de un modelo completo entrenado desde cero.
+`maleekaa123/qwen2.5-1.5b-title-lora` es un adaptador LoRA (entrenado con QLoRA en 4 bits NF4) sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`, especializado en una tarea muy concreta: generar el titulo de un articulo cientifico a partir de su resumen (abstract). Lo publica el usuario de Hugging Face maleekaa123 y el codigo y los resultados completos estan enlazados desde la model card.
 
-El modelo base subyacente, Qwen2.5-1.5B, pertenece a la familia Qwen2.5 desarrollada por Alibaba Cloud (equipo Qwen). Es un transformer decoder-only de 1.500 millones de parámetros, con una ventana de contexto nativa de 32.768 tokens (ampliable hasta 131.072 en la familia Qwen2.5 completa), entrenado sobre datos multilingües y con capacidades de instrucción, razonamiento y generación de código. El adaptador hereda estas capacidades y las especializa para la tarea de titulación.
+El adaptador no modifica la arquitectura del modelo base: se aplica como un modulo PEFT sobre las proyecciones de atencion y MLP, con rango r=16, alpha=32 y dropout 0.05, sumando 18.464.768 parametros entrenables (1,18 % del total). El entrenamiento se hizo sobre 2.000 ejemplos del dataset `CShorten/ML-ArXiv-Papers` durante 2 epocas (250 pasos) en una unica GPU T4 de Colab, con un pico de memoria de 5,86 GB.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card descriptiva (el README solo contiene la declaración de licencia), no registra descargas ni likes, y no aporta información sobre el dataset de entrenamiento, los hiperparámetros del LoRA ni los resultados obtenidos. Cualquier evaluación rigurosa exige descargar el adaptador y probarlo contra el modelo base.
+Su relevancia es acotada pero clara: demuestra un flujo completo de ajuste fino eficiente en recursos (QLoRA sobre un modelo de 1,5B) para una tarea de generacion de texto cientifico, con evaluacion ROUGE frente al modelo base. El repositorio ocupa 0,1 GB y solo contiene los pesos del adaptador, por lo que requiere descargar el modelo base para funcionar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer decoder-only Qwen2.5-1.5B |
-| Parametros totales | no disponible (el adaptador LoRA añade un número reducido de parámetros sobre los 1.500 M del base; el rango y los módulos objetivo no se especifican) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en el adaptador; el base Qwen2.5-1.5B soporta 32.768 tokens nativos |
-| Tipos de cuantizacion | no disponible (los adaptadores LoRA se pueden fusionar con el base y cuantizar después a GGUF, AWQ, GPTQ, etc., pero el autor no lo documenta) |
-| Idiomas soportados | no disponible (el base Qwen2.5 es multilingüe, con especial cobertura de inglés y chino) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (presumiblemente safetensors propios de PEFT, no confirmado en la información) |
+| Arquitectura | Adaptador LoRA sobre transformer decoder-only (Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 18.464.768 parametros entrenables en el adaptador (1,18 % del modelo base); total del base no disponible en la informacion proporcionada |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 con doble cuantizacion y computo en fp16 (configuracion de entrenamiento e inferencia indicada en la model card) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se apoya en Qwen2.5-1.5B, un transformer decoder-only con atención de causalidad completa, normalización RMSNorm, activación SwiGLU y embeddings rotatorios (RoPE). El base fue preentrenado por Alibaba sobre un corpus multilingüe de billones de tokens y posteriormente alineado mediante instrucción y preferencias. La familia Qwen2.5 introduce mejoras en generación de JSON estructurado, seguimiento de instrucciones largas y contexto extendido.
+El adaptador se aplica sobre `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de la familia Qwen2.5. El ajuste se realizo con QLoRA: cuantizacion 4-bit NF4 con doble cuantizacion y computo en fp16, LoRA con r=16, alpha=32 y dropout 0.05 sobre todas las proyecciones de atencion y MLP. El optimizador fue `paged_adamw_8bit` con learning rate 2e-4 y planificador coseno, batch efectivo de 16 (4 x 4 de acumulacion de gradientes) y 2 epocas (250 pasos) sobre 2.000 ejemplos de entrenamiento del dataset `CShorten/ML-ArXiv-Papers`. Todo el entrenamiento cupo en una GPU T4 de Colab con un pico de 5,86 GB de memoria.
 
-Sobre el adaptador en sí no hay información: se desconoce el rango LoRA, los módulos objetivo (q_proj, k_proj, v_proj, etc.), el dataset de titulación empleado, el número de pasos, la tasa de aprendizaje ni si se aplicó algún esquema de validación. Tampoco se documenta si el adaptador se entrenó con pérdida de lenguaje estándar sobre pares (texto, título) o con un formato de prompt específico. Esta ausencia de metadatos impide reproducir el entrenamiento o auditar su calidad.
+La tarea modelada es abstract -> titulo para articulos de machine learning. El prompt de uso emplea un mensaje de sistema que pide un titulo conciso y preciso, seguido del abstract y la marca "Title:". No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa; la generacion de ejemplo usa decodificacion greedy con `max_new_tokens=40`.
 
 ## Capacidades
 
-- Generación de títulos cortos a partir de un texto de entrada, presumiblemente el objetivo principal del adaptador.
-- Generación de texto general y resumen, heredadas del base Qwen2.5-1.5B.
-- Razonamiento básico de un solo paso y respuesta a instrucciones simples.
-- Generación de código y matemáticas elementales, limitada por el tamaño de 1.500 M de parámetros.
-- Soporte multilingüe heredado del base (inglés y chino principalmente), sin confirmación específica para el adaptador.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think) en el adaptador.
+- Generacion de titulos de articulos cientificos de machine learning a partir de su abstract.
+- Generacion de texto conversacional heredada del modelo base Qwen2.5-1.5B-Instruct (pipeline `text-generation`).
+- Seguimiento de instrucciones mediante plantilla de chat (`apply_chat_template`) con mensaje de sistema y de usuario.
+- Inferencia en 4 bits NF4 con `BitsAndBytesConfig` y carga del adaptador mediante `PeftModel`.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Titulación automática de artículos en un CMS: el adaptador recibe el cuerpo del artículo y devuelve un título corto; su tamaño de 1.500 M permite ejecutarlo en CPU o en una GPU modesta dentro del propio servidor de publicación.
-- Generación de asuntos para correos transaccionales: a partir del cuerpo del mensaje se produce una línea de asunto, con latencia baja gracias al reducido número de parámetros.
-- Etiquetado de hilos en foros o soporte: el adaptador resume el tema de una conversación en un título, útil para indexar y agrupar tickets.
-- Titulación de entradas de blog o documentación técnica en pipelines de CI: al ser un LoRA ligero, se puede fusionar con el base y servir con llama.cpp u Ollama en la misma máquina que construye el sitio.
-- Prototipado rápido de funciones de resumen de una línea: dado que el adaptador es pequeño y la licencia es Apache 2.0, sirve para validar la viabilidad de la tarea antes de invertir en un modelo mayor.
-- Generación de nombres de sesión o de experimento en herramientas de ML: a partir de la descripción de un run se produce una etiqueta corta y legible.
-- Filtrado y deduplicación de titulares: comparar títulos generados con los existentes para detectar solapamientos en un corpus editorial.
-
-En todos los casos, la idoneidad es hipotética: el autor no publica ejemplos de entrada/salida ni métricas, por lo que conviene validar el adaptador contra el base antes de usarlo en producción.
+- Generacion automatica de titulos en un pipeline de gestion de preprints: al recibir un abstract nuevo, el adaptador produce un titulo candidato en una sola pasada greedy, util como borrador para revisores o autores.
+- Indexacion y catalogacion de articulos: generar titulos normalizados a partir de abstracts para bases de datos internas de literatura cientifica, donde el campo titulo falta o esta incompleto.
+- Asistente de redaccion para investigadores: integrado en un editor, sugiere titulos alternativos mientras el autor escribe el abstract, con la ventaja de que el modelo base de 1,5B cabe en GPUs de consumo.
+- Prototipado academico de QLoRA: sirve como referencia reproducible de un flujo completo de ajuste fino (dataset, hiperparametros, evaluacion ROUGE) para quien quiera replicar el proceso en una T4 gratuita.
+- Clasificacion y resumen ligero en entornos con recursos limitados: al cargarse en 4 bits, puede desplegarse en una unica GPU pequena para tareas de generacion de texto corto sobre abstracts.
+- Filtrado de articulos por tematica inferida del titulo generado: el titulo producido puede alimentar un clasificador o un motor de busqueda para agrupar preprints por area.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluacion ROUGE sobre 100 abstracts reservados, con el mismo prompt y decodificacion greedy para ambos modelos:
+
+| Metrica | Modelo base | Este adaptador |
+|---|---|---|
+| ROUGE-1 | 0.4121 | 0.4236 |
+| ROUGE-2 | 0.2057 | 0.2445 |
+| ROUGE-L | 0.3585 | 0.3868 |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del base en fp16: aproximadamente 3 GB (1.500 M de parámetros × 2 bytes), más overhead de activaciones y KV cache.
-- VRAM estimada en cuantización de 8 bits: alrededor de 1,6 GB; en 4 bits: alrededor de 0,9-1 GB.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; también cabe en Apple Silicon con Metal y en CPU con llama.cpp.
-- Despliegue: fusión del adaptador con el base mediante PEFT y exportación a GGUF para llama.cpp u Ollama; también es posible servirlo con vLLM o TGI tras fusionar los pesos, aunque para 1.500 M el beneficio de vLLM es limitado.
-- Latencia y throughput: no disponibles; para un modelo de este tamaño se espera una latencia de decenas de milisegundos por título en GPU consumer, pero no hay mediciones publicadas para este adaptador.
+- VRAM estimada para inferencia: no disponible de forma explicita; el entrenamiento completo con QLoRA 4-bit NF4 alcanzo un pico de 5,86 GB en una T4, por lo que la inferencia en 4 bits deberia situarse por debajo de esa cifra.
+- GPU recomendadas: el entrenamiento se realizo en una unica NVIDIA T4 de Colab; no se documentan otras GPU.
+- Cabe en GPU de consumo: si, en tarjetas con al menos ~6 GB de VRAM usando cuantizacion 4-bit NF4 (el dato concreto de VRAM de inferencia no esta publicado).
+- Opciones de despliegue: el ejemplo oficial usa `transformers` + `bitsandbytes` + `peft`; no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| maleekaa123/qwen2.5-1.5b-title-lora | 1.500 M (base) + LoRA | no disponible (base: 32.768) | Titulación | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 | Instrucción general | Apache 2.0 | Hugging Face, ampliamente usado |
-| google/flan-t5-base | 250 M | 512 | Instrucción general | Apache 2.0 | Hugging Face, muy usado |
-| facebook/bart-large-cnn | 400 M | 1.024 | Resumen | MIT | Hugging Face, muy usado |
+| Este adaptador (sobre Qwen2.5-1.5B-Instruct) | 18,46M entrenables (1,18 %) | no disponible | ROUGE-1 0.4236, ROUGE-2 0.2445, ROUGE-L 0.3868 | apache-2.0 | Hugging Face, 24 descargas |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | no disponible en la informacion | no disponible | ROUGE-1 0.4121, ROUGE-2 0.2057, ROUGE-L 0.3585 | apache-2.0 (segun la model card) | Hugging Face |
+| Otros modelos de generacion de titulos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación es aproximada: no existen métricas públicas del adaptador que permitan situarlo frente a alternativas. BART-large-cnn y flan-t5-base son opciones consolidadas para resumen y titulación con menos parámetros, mientras que el base Qwen2.5-1.5B-Instruct ofrece un punto de partida sin ajuste específico.
+La unica comparacion documentada es frente al modelo base, con mejoras de +0.0115 en ROUGE-1, +0.0388 en ROUGE-2 y +0.0283 en ROUGE-L. No se han encontrado en la informacion proporcionada otros adaptadores o modelos comparables de generacion de titulos de articulos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documenta dataset, hiperparámetros, formato de prompt ni evaluación, lo que impide reproducir o auditar el adaptador.
-- Riesgo de alucinación y de títulos inexactos o demasiado genéricos, especialmente con entradas largas o ambiguas.
-- El adaptador puede degradar capacidades generales del base si se usa fuera de la tarea de titulación; conviene comparar contra Qwen2.5-1.5B-Instruct sin ajuste.
-- Sin información sobre sesgos: el base Qwen2.5 presenta sesgos conocidos de los corpus web multilingües, que el adaptador puede amplificar o no según su dataset.
-- Licencia Apache 2.0 permite uso comercial, pero al no haber documentación sobre el dataset de entrenamiento no se puede descartar la inclusión de datos con restricciones adicionales.
-- Cero descargas y cero likes: no hay evidencia de uso en producción ni de validación por terceros.
-- El formato exacto de prompt esperado por el adaptador es desconocido; usarlo con el chat template estándar de Qwen2.5 puede no dar los resultados previstos.
+- Evaluacion sobre solo 100 ejemplos y una unica ejecucion: las diferencias pequenas, especialmente en ROUGE-1, pueden ser ruido estadistico.
+- ROUGE mide solapamiento de palabras, no calidad del titulo; no se realizo evaluacion humana.
+- Entrenado solo con abstracts de machine learning; puede no generalizar a otras disciplinas cientificas.
+- Presupuesto de entrenamiento reducido (2.000 ejemplos, 2 epocas) y sin busqueda de hiperparametros.
+- La model card advierte de revisar los terminos del dataset (`CShorten/ML-ArXiv-Papers`) antes de cualquier uso comercial.
+- El adaptador no es autonomo: requiere descargar el modelo base `Qwen/Qwen2.5-1.5B-Instruct` y aplicar PEFT, con la dependencia adicional de `bitsandbytes` para la carga en 4 bits.
+- Riesgo de alucinacion heredado del modelo base en generacion de texto libre; en esta tarea concreta el riesgo se limita a titulos plausibles pero inexactos respecto al abstract.
+- Idiomas soportados no disponibles en la informacion proporcionada; el dataset de entrenamiento es en ingles.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/maleekaa123/qwen2.5-1.5b-title-lora
-- Modelo base Qwen2.5-1.5B: https://huggingface.co/Qwen/Qwen2.5-1.5B
-- Modelo base Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio Qwen2.5 en GitHub: https://github.com/QwenLM/Qwen2.5
-- Documentación de PEFT (fusión de adaptadores LoRA): https://huggingface.co/docs/peft
+- Hugging Face: https://huggingface.co/maleekaa123/qwen2.5-1.5b-title-lora
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Codigo y resultados completos: https://github.com/smalikazainab/qwen-qlora-title-generation
+- Dataset: https://huggingface.co/datasets/CShorten/ML-ArXiv-Papers

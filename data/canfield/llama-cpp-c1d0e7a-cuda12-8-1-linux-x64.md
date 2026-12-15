@@ -2,125 +2,96 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje, sino una compilacion binaria de llama.cpp, el motor de inferencia en C/C++ para modelos en formato GGUF. En concreto, se trata de un build para Linux x86-64 con soporte CUDA 12.8.1, generado a partir del commit `c1d0e7a004015f23bc0233470b747b596f29b264` (release `b10621`) por el usuario Canfield. El motivo de su existencia es concreto: llama.cpp no publica un archivo Linux CUDA para ese commit, de modo que este artefacto cubre ese hueco con una receta de compilacion fijada y reproducible incluida en el propio repositorio.
+Este repositorio no contiene un modelo de lenguaje, sino un artefacto de software: una compilación binaria de llama.cpp para Linux x86-64 con soporte CUDA 12.8.1, publicada por el usuario Canfield. Corresponde al commit `c1d0e7a004015f23bc0233470b747b596f29b264` (release `b10621`) del proyecto llama.cpp, que el propio proyecto no distribuye como archivo precompilado para Linux con CUDA en esa revisión. El paquete pesa 0,4 GB e incluye el binario `llama-server` junto con sus bibliotecas.
 
-El paquete ocupa 191.811.056 bytes (aproximadamente 0,2 GB) y contiene `llama-server` junto con sus bibliotecas, compiladas para las arquitecturas CUDA 50, 52, 60, 61, 70, 75, 80, 86, 89, 90, 100 y 120, con la interfaz web desactivada. Incluye un archivo `BUILD-INFO.txt` que registra el commit de origen, el digest de la imagen de compilacion, el compilador, el snapshot de Ubuntu, las versiones de los paquetes y el SHA-256 de cada archivo de la receta. No incorpora las bibliotecas de NVIDIA: el runtime de CUDA y cuBLAS deben descargarse aparte y colocarse junto al binario.
+El valor del artefacto reside en su reproducibilidad: la receta de compilación está incluida en el repositorio, el build se ejecuta en una imagen fija `nvidia/cuda:12.8.1-devel-ubuntu22.04` con paquetes de un snapshot de Ubuntu congelado, y se verificó que dos compilaciones independientes producen bytes idénticos. Está pensado para desarrolladores que necesitan desplegar inferencia local con llama.cpp en servidores Linux con GPU NVIDIA sin tener que compilar desde fuente.
 
-Su relevancia es de tipo operativo mas que de investigacion. Frente a los canales habituales de distribucion de llama.cpp, ofrece tres propiedades utiles en produccion: un nombre de archivo que fija el commit, un hash SHA-256 publicado que se mantiene valido porque los archivos nunca se sobrescriben, y una verificacion de reproducibilidad binaria en la que dos compilaciones independientes produjeron bytes identicos.
+La licencia es MIT, tanto para llama.cpp como para la receta de construcción. No incluye las bibliotecas propietarias de NVIDIA (CUDA runtime y cuBLAS), que deben descargarse por separado desde los servidores de NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no aplicable (artefacto de software, no red neuronal) |
-| Parametros totales | no aplicable |
-| Parametros activos | no aplicable (no es MoE) |
-| Longitud de contexto | no aplicable (depende del modelo cargado; en la prueba de cualificacion se uso 32.768 tokens) |
-| Tipos de cuantizacion | no aplicable al artefacto; soporta los tipos GGUF de llama.cpp (en la cualificacion se uso Q4_K_M) |
-| Idiomas soportados | no disponible (depende del modelo cargado) |
-| Licencia | MIT (llama.cpp y la receta de compilacion incluida en `recipe/`) |
-| Formato de pesos | no aplicable; consume modelos en formato GGUF |
-| Tipo de artefacto | build CUDA de llama.cpp, Linux x86-64 |
-| Commit de origen | `c1d0e7a004015f23bc0233470b747b596f29b264` (release `b10621`) |
-| Version de CUDA | 12.8.1 |
-| Arquitecturas CUDA compiladas | 50, 52, 60, 61, 70, 75, 80, 86, 89, 90, 100, 120 |
-| Archivo distribuido | `llama-c1d0e7a-cuda12.8.1-linux-x64.tar.gz` |
-| Tamano del archivo | 191.811.056 bytes |
-| SHA-256 del archivo | `7fd27fca6917b1f5aeae38eef9815eed932cf1f7c490227e0eb15612cb238a21` |
-| Binario principal | `llama-server` (interfaz web desactivada) |
-| Dependencias externas | `cuda_cudart-linux-x86_64-12.8.90-archive.tar.xz` (SHA-256 `8d566b5f...faca68`) y `libcublas-linux-x86_64-12.8.4.1-archive.tar.xz` (SHA-256 `21718957...323bb`) |
-| Requisitos de controlador | no disponible en la informacion proporcionada; el controlador de GPU lo aporta el sistema |
-| Tamano del repositorio | 0,2 GB |
-| Fecha de creacion | 2026-10-03 |
+| Arquitectura | No aplica (artefacto de software: binario de llama.cpp, no un modelo neuronal) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica al artefacto; depende del modelo cargado (probado con 32.768 tokens) |
+| Tipos de cuantizacion | No aplica al artefacto; llama.cpp soporta GGUF (Q4_K_M, entre otros) |
+| Idiomas soportados | No disponible (depende del modelo cargado) |
+| Licencia | MIT |
+| Formato de pesos | No aplica; el artefacto es un archivo `.tar.gz` con binarios y bibliotecas |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, por lo que no hay datos de entrenamiento, tokens, composicion de dataset ni fases de RLHF o DPO. El "contenido" de este repositorio es una cadena de compilacion aplicada al codigo fuente de llama.cpp, un motor de inferencia escrito en C/C++ que implementa kernels propios (backend ggml) para CPU y GPU y que consume modelos cuantizados en formato GGUF. El binario distribuido es `llama-server`, el servidor HTTP de llama.cpp con API compatible con la de OpenAI, compilado aqui sin la interfaz web.
+No se trata de un modelo entrenado, por lo que no hay arquitectura neuronal ni proceso de entrenamiento que describir. El artefacto es una compilación de llama.cpp, el motor de inferencia en C/C++ del ecosistema GGML, orientado a la ejecución eficiente de modelos cuantizados en formato GGUF sobre CPU y GPU.
 
-La innovacion tecnica relevante no esta en el motor, sino en la reproducibilidad del build. La receta `recipe/scripts/build_runtime.sh` compila dentro de la imagen fijada `nvidia/cuda:12.8.1-devel-ubuntu22.04`, con paquetes procedentes de un snapshot fijo de Ubuntu y una marca de tiempo fija para cada archivo fuente. El compilador se ejecuta con la aleatorizacion de direcciones desactivada y con un PID fijo; se usa el perfil seccomp por defecto de Docker mas una regla de `personality`. Antes del empaquetado se contrasta la cache de CMake contra la configuracion esperada, y el script `recipe/scripts/check_runtime_reproducible.sh` compila dos veces y exige que el archivo resultante sea identico. En este caso lo fue: dos compilaciones independientes produjeron exactamente los mismos bytes. La politica de nombres garantiza que un archivo publicado nunca se sobrescriba, de modo que una URL fijada y su hash siguen siendo validos de forma conjunta.
+Técnicamente, el build compila `llama-server` con sus bibliotecas para las arquitecturas CUDA 50, 52, 60, 61, 70, 75, 80, 86, 89, 90, 100 y 120, con la interfaz web desactivada. El proceso de construcción usa un compilador con aleatorización de direcciones desactivada, un PID fijo y marcas de tiempo fijas en todos los archivos fuente; el perfil seccomp de Docker por defecto se amplía con una regla `personality`. Antes de empaquetar se valida la caché de CMake contra la configuración esperada, y el script `check_runtime_reproducible.sh` exige que dos builds independientes generen el mismo archivo. El archivo `BUILD-INFO.txt` registra el commit fuente, el digest de la imagen de build, el compilador, el snapshot de Ubuntu, las versiones de paquetes y el SHA-256 de cada archivo de la receta.
 
 ## Capacidades
 
-- Servidor de inferencia local: expone `llama-server`, con la API HTTP de llama.cpp y compatibilidad con el esquema de OpenAI, lo que permite sustituir un endpoint remoto por uno local sin reescribir el cliente.
-- Ejecucion acelerada por GPU NVIDIA: cubre las arquitecturas CUDA 50 a 120, desde Maxwell hasta Blackwell, en un unico binario.
-- Carga de modelos GGUF: admite los tipos de cuantizacion soportados por llama.cpp. En la prueba de cualificacion se empleo Qwen3.5-9B en Q4_K_M.
-- Contexto largo: el caso validado funciono con 32.768 tokens de contexto con flash attention activada.
-- Control del modo de razonamiento: la prueba se ejecuto con "thinking" desactivado, lo que indica que el servidor expone ese conmutador para modelos que lo soportan.
-- Extraccion estructurada de informacion: el caso de cualificacion consistio en procesar facturas y extraer lineas de detalle con coincidencia exacta.
-- Verificacion de integridad: `BUILD-INFO.txt` permite auditar commit, imagen, compilador, snapshot de paquetes y hashes de todos los archivos de la receta.
-- No incluye interfaz web: el build se compila explicitamente con la web UI desactivada.
-- Capacidades multimodales, tool calling, agentes o audio: no disponible (dependen del modelo cargado, no del motor).
+- Servidor de inferencia HTTP (`llama-server`) para modelos en formato GGUF.
+- Soporte de aceleración por GPU NVIDIA mediante CUDA 12.8.1 y cuBLAS (bibliotecas que el usuario debe aportar).
+- Compatibilidad con arquitecturas GPU desde Maxwell (50) hasta Blackwell (120), lo que cubre desde GTX 900 hasta RTX 50xx y GPUs de centro de datos.
+- Inferencia con cuantización GGUF (en la prueba de calificación se usó Q4_K_M).
+- Soporte de flash attention y modo de razonamiento desactivable (etiquetas think), según la prueba de calificación.
+- Ejecución reproducible: el mismo binario y los mismos pesos producen salidas idénticas entre ejecuciones, verificado en 33 de 33 documentos.
+- No incluye interfaz web (desactivada en la compilación).
+- No incluye tool calling, visión, audio ni capacidades de agente propias: estas dependen del modelo cargado y de la versión de llama.cpp.
 
 ## Casos de uso
 
-- Despliegue de inferencia en servidores Linux con GPU NVIDIA: el archivo se descarga, se verifica su SHA-256 y se despliega `llama-server` con un commit fijado, lo que elimina la ambiguedad sobre que version del motor esta en ejecucion.
-- Sustitucion de una API propietaria por una local: al mantener la compatibilidad con el esquema de OpenAI, un servicio existente puede apuntar a este servidor y ejecutar modelos GGUF en hardware propio sin tocar el codigo del cliente.
-- Procesamiento documental por lotes: el escenario validado por el autor, 33 facturas con extraccion de lineas de detalle, se reproduce con un tiempo medio de 13,1 a 13,4 segundos por documento y un pico de 6.393 MiB de memoria grafica, lo que permite dimensionar un pipeline de digitalizacion contable.
-- Pipelines con requisitos de reproducibilidad: si dos compilaciones del motor producen bytes identicos y las respuestas coinciden entre ejecuciones, el binario es apto para entornos donde hay que justificar que un cambio de resultados proviene del modelo y no del motor.
-- Entornos con hardware heterogeneo: al cubrir arquitecturas desde la 50 hasta la 120, un mismo artefacto sirve para un parque mixto de tarjetas sin recompilar por generacion.
-- Auditoria y cumplimiento de cadena de suministro: `BUILD-INFO.txt` y los hashes de la receta permiten reconstruir y verificar el origen del binario en un proceso de revision de dependencias.
-- Investigacion en laboratorio o con datos sensibles: la ejecucion es local, sin llamadas a servicios externos, lo que facilita trabajar con documentos que no pueden salir de la red interna.
-- Validacion de modelos GGUF antes de produccion: un servidor local de este tipo sirve como banco de pruebas para medir latencia, consumo de VRAM y calidad de extraccion de un modelo candidato.
+- Despliegue de inferencia local en servidores Linux con GPU NVIDIA: el binario `llama-server` se ejecuta directamente tras copiar las bibliotecas CUDA runtime y cuBLAS, sin necesidad de compilar llama.cpp desde fuente ni de gestionar dependencias de compilación.
+- Procesamiento por lotes de documentos estructurados: la prueba de calificación con 33 facturas etiquetadas a 32.768 tokens de contexto, con un tiempo medio de 13,1-13,4 segundos por documento y un máximo de 41,1 segundos, demuestra su idoneidad para pipelines de extracción de datos en producción.
+- Entornos con requisitos de reproducibilidad y auditoría: al estar fijados el commit, la imagen de build, el snapshot de Ubuntu y los hashes SHA-256 de todos los archivos, el artefacto es adecuado para despliegues regulados donde se exige trazabilidad del binario.
+- Integración en contenedores y CI/CD: el archivo `.tar.gz` con hash conocido permite fijar una URL y su suma de verificación en Dockerfiles o scripts de aprovisionamiento, garantizando que el binario no cambia entre despliegues.
+- Servicios de inferencia en GPUs de gama alta y centro de datos: las arquitecturas compiladas (hasta sm_120) permiten usar el mismo binario en A100, H100, L40S, RTX 4090 y RTX 50xx sin recompilar.
+- Pruebas de regresión de modelos: la reproducibilidad bit a bit de las salidas permite comparar el comportamiento de un modelo GGUF entre versiones del motor, como se hizo comparando este build con el anterior (33 de 33 respuestas idénticas).
+- Investigación en eficiencia de inferencia: al incluir flash attention y soporte de contexto largo (32.768 tokens en la prueba), sirve como base para experimentos de rendimiento y memoria en GPUs de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de modelos en la informacion disponible. Lo que si se publica es una prueba de cualificacion del propio binario, ejecutada en una NVIDIA RTX 3090 con Qwen3.5-9B Q4_K_M (SHA-256 `cd76ec20...2a13`), contexto de 32.768 tokens, flash attention activada y modo thinking desactivado, sobre un conjunto de 33 facturas etiquetadas y repetido dos veces:
+No se han publicado resultados de benchmarks de modelos en la información disponible. Los únicos datos de rendimiento corresponden a la calificación del binario con Qwen3.5-9B Q4_K_M en una NVIDIA RTX 3090:
 
-| Metrica | Valor observado |
+| Metrica | Resultado |
 |---|---|
-| Documentos completados | 33 de 33 en cada ejecucion |
+| Documentos completados | 33 de 33 en cada una de dos ejecuciones |
 | Tiempo medio por documento | 13,1 s y 13,4 s |
-| Documento mas lento | 41,1 s |
-| Lineas de factura exactas | 271 de 273 en cada ejecucion |
-| Coincidencia entre las dos ejecuciones | 33 de 33 respuestas identicas |
-| Coincidencia con el build anterior | 33 de 33 respuestas identicas |
-| Memoria grafica maxima del servidor | 6.393 MiB |
-
-No se proporcionan cifras de throughput en tokens por segundo, TTFT ni comparaciones de rendimiento frente a otros motores.
+| Documento más lento | 41,1 s |
+| Line items exactos | 271 de 273 en cada ejecución |
+| Consistencia entre ejecuciones | 33 de 33 respuestas idénticas |
+| Consistencia con el build anterior | 33 de 33 respuestas idénticas |
+| Memoria gráfica pico del servidor | 6.393 MiB |
+| Contexto usado | 32.768 tokens, flash attention activado, razonamiento desactivado |
 
 ## Requisitos de hardware
 
-- El binario en si no consume VRAM: el consumo depende del modelo GGUF cargado, su cuantizacion y la longitud de contexto configurada.
-- Referencia medida con Qwen3.5-9B Q4_K_M y 32.768 tokens de contexto: 6.393 MiB de memoria grafica en pico para el servidor, sobre una RTX 3090.
-- GPU compatibles: cualquier GPU NVIDIA cuya arquitectura este entre las compiladas (50, 52, 60, 61, 70, 75, 80, 86, 89, 90, 100, 120). La RTX 3090 (arquitectura 86) esta verificada.
-- Cabe en GPU de consumo: si, segun la evidencia disponible, con un modelo de aproximadamente 9.000 millones de parametros en Q4_K_M y 32.768 tokens de contexto cabe en una RTX 3090 con 6.393 MiB en pico.
-- Dependencias obligatorias: `cuda_cudart` 12.8.90 y `cuBLAS` 12.8.4.1, descargados de `developer.download.nvidia.com/compute/cuda/redist/` y colocados junto al binario. Hay que copiar `libcudart.so*`, `libcublas.so*` y `libcublasLt.so*` desde sus carpetas `lib/`.
-- Controlador de GPU: lo aporta el sistema operativo; la version concreta requerida no se especifica en la informacion disponible.
-- Opciones de despliegue: el artefacto es especificamente `llama-server`. Alternativas como vLLM, Ollama o TGI no estan cubiertas por este paquete.
-- Latencia observada: media de 13,1 s y 13,4 s por documento de factura, con maximo de 41,1 s, en la configuracion indicada. El throughput en tokens por segundo no esta disponible.
+- VRAM estimada: no disponible como dato general; en la prueba de calificación con Qwen3.5-9B Q4_K_M a 32.768 tokens el servidor consumió 6.393 MiB de memoria gráfica en pico.
+- GPUs compatibles: cualquier GPU NVIDIA con arquitectura entre sm_50 (Maxwell) y sm_120 (Blackwell), es decir, desde GTX 900 hasta RTX 50xx, además de A100 (sm_80), H100 (sm_90) y L40S (sm_89).
+- GPU de consumo: sí, cabe en GPUs de consumo; la calificación se realizó en una RTX 3090 (24 GB).
+- Controlador: el driver de GPU lo aporta el sistema operativo; no está incluido en el paquete.
+- Dependencias externas: CUDA runtime 12.8.90 y cuBLAS 12.8.4.1, descargadas de `developer.download.nvidia.com`; hay que copiar `libcudart.so*`, `libcublas.so*` y `libcublasLt.so*` junto a `llama-server`.
+- Opciones de despliegue: el artefacto es específicamente `llama-server` de llama.cpp; no incluye vLLM, TGI ni Ollama.
+- Latencia y throughput: 13,1-13,4 segundos por documento de factura en la prueba citada, con pico de 41,1 segundos; no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-La comparacion pertinente es entre distribuciones del mismo motor de inferencia, no entre modelos.
-
-| Distribucion | Plataforma | Version CUDA | Commit fijado por nombre | Hash publicado | Reproducibilidad binaria verificada |
-|---|---|---|---|---|---|
-| Canfield/llama.cpp-c1d0e7a-cuda12.8.1-linux-x64 | Linux x86-64 | 12.8.1 | Si (`c1d0e7a`, release `b10621`) | Si | Si, dos builds con bytes identicos |
-| Archivos oficiales de ggml-org/llama.cpp | Multiples | no disponible | no disponible | no disponible | no disponible |
-| Paquetes de Ollama | Multiples | no disponible | no disponible | no disponible | no disponible |
-
-Los datos de las dos alternativas no estan disponibles en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa de rendimiento, cobertura de arquitecturas CUDA o tamano de paquete.
+No disponible. El artefacto no es un modelo de lenguaje, por lo que no hay modelos comparables en la misma categoría. Como referencia de software, la alternativa directa es compilar llama.cpp desde fuente en el commit `c1d0e7a` con CUDA 12.8.1, opción que este repositorio evita al ofrecer un binario reproducible con hashes verificados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto por si mismo. Sin un archivo GGUF cargado, el servidor no tiene capacidades de inferencia.
-- Dependencia externa no empaquetada: el runtime de CUDA y cuBLAS deben descargarse por separado de NVIDIA y colocarse manualmente junto al binario. El paquete por si solo no funciona.
-- Compatibilidad de controlador: al no indicarse la version minima de controlador NVIDIA, existe riesgo de fallo en sistemas con controladores antiguos.
-- Sin interfaz web: se compila con la web UI desactivada, de modo que la interaccion debe hacerse por API o con un cliente externo.
-- Plataforma unica: solo Linux x86-64. No hay builds para Windows, macOS ni ARM.
-- Procedencia: el artefacto lo publica un usuario individual, no el proyecto upstream. Aunque la receta y los hashes son auditables, en un entorno de produccion conviene verificar el SHA-256 y decidir si se acepta una cadena de suministro de terceros.
-- Caducidad funcional: al estar fijado a la release `b10621` del commit `c1d0e7a`, no recibe correcciones ni mejoras posteriores de llama.cpp; actualizar implica cambiar de artefacto y de hash.
-- Metricas de rendimiento incompletas: no hay datos de throughput, TTFT ni consumo con otros modelos o cuantizaciones distintos del caso validado.
-- Cero adopcion visible: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe evidencia de uso en produccion por parte de terceros.
-- Licencia MIT: permisiva y compatible con uso comercial. La licencia del modelo GGUF que se cargue es independiente y debe revisarse aparte.
+- No es un modelo: no contiene pesos ni puede generar texto por sí solo; requiere cargar un modelo GGUF externo.
+- No incluye las bibliotecas de NVIDIA (CUDA runtime y cuBLAS); sin ellas el servidor no arranca. Deben descargarse por separado y verificarse sus SHA-256.
+- La interfaz web está desactivada en esta compilación.
+- El driver de GPU no está incluido y debe provenir del sistema operativo.
+- Solo está compilado para Linux x86-64; no hay builds para Windows, macOS ni ARM.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay validación comunitaria amplia más allá de la calificación del autor.
+- La calificación se hizo con un único modelo (Qwen3.5-9B Q4_K_M) y un único conjunto de prueba (33 facturas); el rendimiento con otros modelos o contextos no está verificado.
+- Licencia MIT: permite uso comercial sin restricciones, pero las bibliotecas de NVIDIA tienen sus propias licencias, que el usuario debe cumplir.
+- Los archivos no se sobrescriben: un build nuevo recibe un nombre nuevo, por lo que hay que fijar la URL y el hash concretos que se vayan a usar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Canfield/llama.cpp-c1d0e7a-cuda12.8.1-linux-x64
-- Codigo fuente de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
-- Documentacion de llama.cpp en Hugging Face Inference Endpoints: https://huggingface.co/docs/inference-endpoints/engines/llama_cpp
-- Sitio oficial de llama.app: https://llama.app/
-- Repositorio de modelos Llama de Meta: https://github.com/meta-llama/llama-models/blob/main/README.md
-- Guia practica de despliegue con Ollama: https://dev.to/primghostdev/run-your-own-ai-model-locally-a-practical-ollama-setup-guide-2026-2kk9
-- Binarios redistribuibles de CUDA (origen de las dependencias): https://developer.download.nvidia.com/compute/cuda/redist/
+- Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp
+- Commit fuente: `c1d0e7a004015f23bc0233470b747b596f29b264` (release `b10621`)
+- Descarga de bibliotecas CUDA de NVIDIA: https://developer.download.nvidia.com/compute/cuda/redist/

@@ -5,7 +5,7 @@
   "author": "Tonic",
   "url": "https://huggingface.co/Tonic/halo-ws-f-materialized-gemma4e2b",
   "created_at": "2026-12-12T06:03:30.000Z",
-  "updated_at": "2026-12-12T14:40:57.000Z",
+  "updated_at": "2026-12-14T12:54:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -17,17 +17,15 @@
     "gemma4",
     "image-text-to-text",
     "halo-competition",
-    "whitecircle-halo-competition",
+    "ft-hf",
     "weight-space",
+    "euskalquant",
     "conversational",
-    "base_model:Qwen/Qwen3-4B-Instruct-2507",
-    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
-    "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 364,
+  "downloads_30d": 378,
   "trending_score": 0,
   "parameters": 5123178051,
   "parameters_human": "5.12B",
@@ -54,9 +52,9 @@
       "snippet": "Tonic est la plateforme médicale la plus sûre de toute l'Europe. Elle dispose d’un software marqué CE (Classe IIa), qui inclut des …Read more"
     },
     {
-      "title": "Eau tonique — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
-      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …Read more"
+      "title": "Tonic water - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tonic_water",
+      "snippet": "Tonic water is a carbonated soft drink in which quinine is dissolved. Originally used as a prophylactic against malaria, modern tonic …Read more"
     },
     {
       "title": "Tonic Web",
@@ -64,14 +62,14 @@
       "snippet": "Tonic Web is the desktop version of Tonic App, offering clinical tools, news, games, and a virtual assistant for healthcare professionals."
     },
     {
-      "title": "Accueil | Tonic Radio",
-      "url": "https://www.tonicradio.fr/",
-      "snippet": "Tonic Radio est également accessible en DAB+ à Lyon et sa région, à Saint-Etienne, à Grenoble, à Avignon et à Marseille. …Read more"
+      "title": "Eau tonique — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Eau_tonique",
+      "snippet": "L’ eau tonique (parfois appelée tonic, provient de l'anglais tonic water) est une boisson gazeuse contenant de l'eau additionnée de …Read more"
     },
     {
-      "title": "Écouter tonic radio | Tonic Radio",
-      "url": "https://www.tonicradio.fr/ecouter-tonic-radio/",
-      "snippet": "Écoutez tonic radio hits et pop music play_arrow LYON 98.4 fm play_arrow LYON DAB+ play_arrow Villefranche 94.7 FM"
+      "title": "ToNIC - Toulouse neuro imaging center (Inserm)",
+      "url": "https://tonic.inserm.fr/",
+      "snippet": "Retrouvez ici la programmation des mercredis ToNIC, un ensemble de séminaires ouverts à toute la communauté scientifique. A 13h …Read more"
     }
   ]
 }

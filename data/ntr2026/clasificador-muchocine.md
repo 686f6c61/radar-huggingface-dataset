@@ -2,99 +2,92 @@
 
 ## Resumen
 
-clasificador-muchocine es un modelo de clasificación de texto en castellano obtenido mediante fine-tuning de dccuchile/bert-base-spanish-wwm-cased, el conocido BERT base entrenado con whole word masking sobre corpus en español. Lo publica el usuario ntr2026 en Hugging Face y su propósito, a juzgar por el identificador y la etiqueta "classification", es clasificar textos relacionados con la plataforma de críticas de cine MuchoCine, presumiblemente sentimiento o categorías de reseñas.
+`clasificador-muchocine` es un modelo de clasificación de texto en español obtenido mediante ajuste fino (fine-tuning) de `mrm8488/electricidad-base-discriminator`, un discriminador basado en la arquitectura ELECTRA. Lo publica el usuario `ntr2026` en Hugging Face y su nombre sugiere que está orientado a clasificar reseñas o textos relacionados con cine (posiblemente análisis de sentimiento o categorización de críticas), aunque la model card no lo documenta explícitamente.
 
-El modelo tiene 109.854.725 parámetros (un BERT base estándar con vocabulario en español), se distribuye en formato safetensors con un repositorio de 0,9 GB y se entrenó durante 3 épocas con AdamW fused, learning rate de 5e-05 y batch de 64. La model card es la generada automáticamente por el Trainer de Transformers, por lo que la información sobre datos, etiquetas y usos previstos es muy escasa.
+El modelo cuenta con aproximadamente 109,8 millones de parámetros en pesos completos y se distribuye en formato safetensors dentro de un repositorio de 1,3 GB. Es un modelo exclusivamente de clasificación (pipeline `text-classification`), no generativo, por lo que su uso se limita a etiquetar secuencias de texto.
 
-Es relevante ahora porque demuestra el patrón habitual de fine-tuning de BERT español para tareas de clasificación con pocos recursos, y porque su evaluación declarada (accuracy 0,9989, loss 0,0081) sugiere un ajuste muy fuerte sobre un conjunto de evaluación pequeño o poco diverso. Conviene tratar esas cifras con cautela, ya que no hay información sobre el dataset ni sobre particiones independientes.
+Su relevancia es limitada pero práctica: ofrece un clasificador ligero, entrenado con `Trainer` de Transformers y con métricas de validación muy altas (accuracy 0,998 y loss 0,0138 tras 3 épocas), adecuado para tareas de etiquetado binario o multiclase sobre textos en español cuando se dispone de un conjunto de datos propio bien definido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (BERT base, variante spanish-wwm-cased) |
+| Arquitectura | ELECTRA (discriminador transformer, `electricidad-base-discriminator`) |
 | Parametros totales | 109.854.725 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (el modelo base BERT admite 512 tokens, pero la model card no lo declara) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion dinamica estandar de PyTorch, no documentada por el autor) |
-| Idiomas soportados | no disponible (el modelo base es en español, pero el autor no lo declara) |
+| Longitud de contexto | no disponible (heredada del modelo base; no especificada en la ficha) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion posible vía herramientas externas) |
+| Idiomas soportados | no disponibles (el modelo base está orientado a español) |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0,9 GB |
-| Libreria | transformers |
-| Pipeline | text-classification |
-| Modelo base | dccuchile/bert-base-spanish-wwm-cased |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de BERT base: 12 capas de encoder Transformer, atención multi-cabeza bidireccional y tokenizador WordPiece con whole word masking y distinción de mayúsculas, heredada de dccuchile/bert-base-spanish-wwm-cased. Sobre esa base se ha añadido una cabeza de clasificación (clasificador lineal sobre el token [CLS]) y se ha ajustado el conjunto completo, como indica la etiqueta generated_from_trainer.
+El modelo se basa en ELECTRA, un enfoque de preentrenamiento que entrena un discriminador para distinguir tokens reales de tokens sustituidos por un generador, lo que resulta más eficiente en cómputo que el enmascaramiento clásico de BERT. El modelo base `mrm8488/electricidad-base-discriminator` es un ELECTRA en español de aproximadamente 110 millones de parámetros, y sobre él se ha realizado un ajuste fino supervisado para clasificación de texto.
 
-Los hiperparámetros documentados son: learning rate 5e-05, batch de entrenamiento y evaluación de 64, 3 épocas, semilla 42, optimizador AdamW fused con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal. El entrenamiento consta de 1962 pasos totales, lo que implica aproximadamente 654 pasos por época y, con batch 64, alrededor de 41.856 ejemplos de entrenamiento. No se documenta el dataset ("None dataset"), la composición de las etiquetas, si hubo validación cruzada ni si se aplicaron técnicas de regularización adicionales. Las versiones de framework declaradas son Transformers 5.27.1, PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3.
+El entrenamiento se llevó a cabo con la librería `Trainer` de Transformers (versión 5.27.1), PyTorch 2.14.1+cu130, Datasets 5.2.0 y Tokenizers 0.23.3. Los hiperparámetros fueron: learning rate 5e-05, batch size de entrenamiento y evaluación de 64, semilla 42, optimizador AdamW con betas (0,9; 0,999) y epsilon 1e-08, scheduler lineal y 3 épocas. No se especifica el conjunto de datos de entrenamiento (la model card indica "None dataset") ni si hubo técnicas de regularización o aumento de datos.
 
 ## Capacidades
 
-- Clasificación de texto en español: asigna una etiqueta a una secuencia de entrada mediante la cabeza de clasificación ajustada.
-- Especialización probable en reseñas o textos de cine, dado el nombre del modelo (clasificador-muchocine), aunque el autor no detalla las clases.
-- Inferencia por lotes con la API estándar de transformers (pipeline text-classification).
-- Compatibilidad con text-embeddings-inference y endpoints compatibles, según las etiquetas del repositorio.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un encoder discriminativo.
-- Capacidades multilingües: no disponibles; el modelo base está entrenado en español.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Clasificación de texto en español mediante el pipeline `text-classification` de Transformers.
+- Etiquetado de secuencias completas (una etiqueta por texto), no etiquetado token a token.
+- Compatible con `endpoints_compatible` del Hub de Hugging Face, lo que permite desplegarlo como endpoint de inferencia.
+- No dispone de capacidades generativas, de razonamiento multi-paso, tool calling ni agentes.
+- No se documentan capacidades multilingües más allá del español del modelo base.
+- No se documentan modos especiales (thinking, visión, audio).
 
 ## Casos de uso
 
-- Clasificación de sentimiento en reseñas de cine: el modelo puede etiquetar críticas de usuarios como positivas o negativas, aprovechando el ajuste sobre textos del dominio MuchoCine y la ventana de 512 tokens del BERT base para reseñas de longitud media.
-- Moderación de comentarios en plataformas de contenido audiovisual: clasificación automática de reseñas tóxicas o fuera de temática, con latencia baja por ser un modelo de 110 millones de parámetros.
-- Enrutado de tickets de soporte: si las clases entrenadas incluyen categorías temáticas, puede usarse como primer filtro para dirigir consultas de usuarios a departamentos concretos.
-- Etiquetado de datasets a gran escala: al ser un encoder pequeño, permite procesar millones de documentos en GPU de consumo para preanotar corpus de reseñas antes de revisión humana.
-- Análisis de opinión de producto en pipelines de BI: integrado en un servicio de inferencia (por ejemplo, con text-embeddings-inference o un servidor FastAPI), puede alimentar dashboards con la distribución de sentimiento por película o plataforma.
-- Detección de spam o reseñas no auténticas: si el conjunto de entrenamiento incluyó esa clase, el modelo puede filtrar opiniones artificiales en plataformas de críticas.
-- Clasificación de documentos en español en entornos con recursos limitados: al caber en CPU y en GPU de consumo, es adecuado para despliegues on-premise sin infraestructura dedicada.
+- Clasificación de reseñas cinematográficas: el modelo puede asignar una etiqueta (por ejemplo, positiva/negativa o género) a críticas de películas en español, aprovechando el ajuste fino sobre un corpus de cine.
+- Moderación de comentarios en plataformas de cine: filtrar o etiquetar opiniones de usuarios en foros o webs de reseñas según categorías predefinidas.
+- Enrutamiento de tickets o consultas: clasificar mensajes entrantes de usuarios en un servicio de atención al cliente relacionado con cine (quejas, sugerencias, consultas) antes de pasarlos a un agente humano.
+- Análisis de opinión en redes sociales: procesar menciones o tuits sobre estrenos y clasificarlos automáticamente para estudios de mercado o seguimiento de marca.
+- Etiquetado de catálogos editoriales: clasificar sinopsis o descripciones de películas por temática o género para organizar bases de datos.
+- Pipeline de análisis de encuestas: categorizar respuestas abiertas de encuestas de satisfacción sobre salas de cine o plataformas de streaming.
+- Filtrado previo en un sistema de recomendación: etiquetar reseñas para alimentar un motor de recomendación basado en contenido.
 
 ## Benchmarks y rendimiento
 
-El model-index del autor no contiene resultados. La model card declara métricas de validación durante el entrenamiento:
+Los únicos resultados disponibles son los declarados por el autor en la model card (conjunto de evaluación no especificado):
 
 | Epoca | Step | Validation loss | Accuracy |
 |---|---|---|---|
-| 1.0 | 654 | 0.0401 | 0.9889 |
-| 2.0 | 1308 | 0.0106 | 0.9982 |
-| 3.0 | 1962 | 0.0081 | 0.9989 |
+| 1.0 | 654 | 0.1090 | 0.9701 |
+| 2.0 | 1308 | 0.0188 | 0.9966 |
+| 3.0 | 1962 | 0.0138 | 0.9980 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con modelos de referencia. Las cifras anteriores corresponden al conjunto de evaluación interno del autor, cuya composición y tamaño no se documentan.
+El bloque `model-index` del modelo no incluye resultados adicionales (`results: []`). No hay comparación con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 0,44 GB de pesos (110 M de parámetros × 4 bytes), más activaciones; en la práctica, alrededor de 1 GB con batch pequeño.
-- VRAM estimada en fp16: aproximadamente 0,22 GB de pesos; en int8, alrededor de 0,11 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4090, A100 y H100 son sobredimensionadas para este modelo, que también funciona en CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: transformers con pipeline text-classification, text-embeddings-inference (según etiquetas del repo), ONNX Runtime, TorchScript, y exportación a GGUF para llama.cpp aunque no está documentada por el autor.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño, se espera un throughput de miles de secuencias por segundo en GPU moderna con batch grande, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: en torno a 0,5-1 GB en fp32 para un modelo de ~110 M de parámetros (los pesos ocupan ~440 MB en fp32, ~220 MB en fp16).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; funciona en CPU para cargas moderadas.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1060, RTX 2060, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: `transformers` (pipeline `text-classification`), endpoints de Hugging Face, ONNX Runtime, y en general cualquier runtime compatible con modelos transformer de clasificación. No se ha publicado conversión a GGUF ni soporte verificado en llama.cpp/Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño del modelo se espera baja latencia en GPU y throughput alto con batch grande, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ntr2026/clasificador-muchocine | 109,9 M | no disponible (base BERT: 512) | no disponible | Hugging Face, 17 descargas | Fine-tuning específico de dominio, sin benchmarks publicados |
-| dccuchile/bert-base-spanish-wwm-cased | 109,9 M | 512 | no disponible en la informacion | Hugging Face, ampliamente usado | Modelo base; requiere fine-tuning para clasificación |
-| PlanTL-GOB-ES/roberta-base-bne | 125 M | 512 | no disponible en la informacion | Hugging Face | RoBERTa entrenado con corpus BNE; alternativa habitual para clasificación en español |
-| finiteautomata/beto-sentiment-analysis | 110 M | 512 | no disponible en la informacion | Hugging Face | BETO ajustado para sentimiento en español; comparable en tarea si el objetivo es análisis de opinión |
+| `ntr2026/clasificador-muchocine` | ~110 M | no disponible | Clasificación de texto (cine, español) | no disponible | Hugging Face |
+| `mrm8488/electricidad-base-discriminator` | ~110 M | no disponible | Modelo base ELECTRA (español) | no disponible | Hugging Face |
+| BETO (`dccuchile/bert-base-spanish-wwm-cased`) | ~110 M | 512 tokens | Modelo base BERT (español) | no disponible | Hugging Face |
+| RoBERTa-BNE (`PlanTL-GOB-ES/roberta-base-bne`) | ~125 M | 512 tokens | Modelo base RoBERTa (español) | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa se limita a modelos base de tamaño similar en español; no se dispone de datos de rendimiento comparativo del clasificador frente a alternativas ajustadas para la misma tarea.
 
 ## Limitaciones y advertencias
 
-- La model card es la generada automáticamente por el Trainer y no documenta el dataset, las clases ni los usos previstos; no se puede verificar qué etiquetas produce el modelo.
-- La accuracy declarada (0,9989) procede de un conjunto de evaluación interno sin descripción; es probable que exista fuga de datos o que el conjunto sea muy pequeño o poco diverso, por lo que no debe tomarse como indicador de rendimiento en producción.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas fuera de la distribución de entrenamiento, especialmente con textos largos, ironía o vocabulario no visto.
-- Licencia no disponible: no se puede confirmar el uso comercial; hay que contactar con el autor o asumir los términos del modelo base, que tampoco se detallan en la información disponible.
-- El modelo base está orientado al español; no hay evidencia de soporte multilingüe.
-- Ventana de contexto limitada al máximo del BERT base (512 tokens); textos más largos requieren truncado o segmentación.
-- Con 17 descargas y 0 likes, no hay evidencia de uso en producción ni validación por la comunidad.
-- No se documentan sesgos; al ser un fine-tuning sobre un dominio concreto (cine), puede heredar sesgos del corpus de reseñas y del corpus del modelo base.
+- La model card está generada automáticamente y no documenta el conjunto de datos de entrenamiento, las etiquetas del clasificador ni el dominio exacto, lo que dificulta evaluar su generalización.
+- La accuracy de 0,998 en validación puede indicar sobreajuste o un conjunto de evaluación poco representativo; no hay métricas en un conjunto de test independiente.
+- No se especifica la licencia, por lo que no se puede garantizar el uso comercial sin consultar al autor.
+- Riesgo de alucinación no aplica en sentido generativo, pero sí hay riesgo de clasificaciones erróneas fuera del dominio de entrenamiento.
+- El modelo no es multilingüe documentado; su uso fuera del español no está garantizado.
+- No se documentan sesgos conocidos ni limitaciones de contexto; al heredar el modelo base, está sujeto a los sesgos de los datos de preentrenamiento de ELECTRA en español.
+- El nombre sugiere un dominio concreto (cine), pero no se detalla el esquema de etiquetas, por lo que su reutilización en otras tareas requiere reentrenamiento o verificación previa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ntr2026/clasificador-muchocine
-- Modelo base: https://huggingface.co/dccuchile/bert-base-spanish-wwm-cased
+- Hugging Face: https://huggingface.co/ntr2026/clasificador-muchocine
+- Modelo base: https://huggingface.co/mrm8488/electricidad-base-discriminator

@@ -2,100 +2,96 @@
 
 ## Resumen
 
-PP-OCRv6 Tiny Recognition 48×320 es un modelo de reconocimiento óptico de caracteres (OCR) especializado en líneas de texto, empaquetado y redistribuido por el usuario anan19990108 a partir del checkpoint original `inference.onnx` de PaddlePaddle. El modelo recibe un recorte de imagen de 48×320 píxeles correspondiente a una línea de texto y devuelve la secuencia de caracteres reconocida mediante decodificación CTC. Se distribuye en tres formatos: ONNX FP32 (4,44 MB), TFLite de referencia (4,45 MB) y un contexto QNN precompilado (2,54 MB) para el acelerador HTP v73 del SoC Qualcomm QCS8550 bajo Android.
+PP-OCRv6 Tiny Recognition 48×320 es un modelo de reconocimiento óptico de caracteres (OCR) especializado en líneas de texto, empaquetado y adaptado por el usuario anan19990108 a partir del checkpoint original de PaddlePaddle. El modelo recibe un recorte de imagen de 48 × 320 píxeles que contiene una línea de texto y devuelve la transcripción mediante decodificación CTC, pensado para su integración en pipelines de OCR en dispositivos móviles y de borde.
 
-El interés de este paquete no reside en el modelo en sí, sino en su empaquetado orientado a despliegue en el borde (edge computing): incluye artefactos listos para ejecutarse sobre el Hexagon Tensor Processor de Qualcomm mediante QAIRT 2.47, junto con mediciones de latencia y precisión en placa real. Es un ejemplo de integración de un reconocedor OCR ligero en pipelines de inferencia heterogéneos (CPU, GPU, NPU) dentro de dispositivos móviles y embebidos.
+El paquete destaca por ofrecer el mismo modelo en tres formatos de despliegue: ONNX FP32 para CPU, TFLite como referencia en coma flotante y un contexto QNN compilado específicamente para el HTP (Hexagon Tensor Processor) v73 del SoC Qualcomm QCS8550 en Android con QAIRT 2.47. Con tan solo 4,44 MB en ONNX y 2,54 MB en el binario QNN, está diseñado para inferencia de baja latencia en hardware muy limitado, con tiempos medidos de en torno a 6,7 ms por inferencia en placa Android.
 
-El modelo es extremadamente pequeño (del orden de pocos millones de parámetros, dado un peso de 4,44 MB en FP32) y está pensado exclusivamente para la tarea de reconocimiento de líneas de texto ya recortadas; la detección de texto y el preprocesamiento de imagen quedan fuera del modelo y deben ejecutarse en el host.
+Su relevancia radica en que permite ejecutar reconocimiento de texto en tiempo real en dispositivos sin GPU dedicada, con un consumo de memoria mínimo y una licencia Apache-2.0 permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional con cabecera de decodificacion CTC (arquitectura exacta no disponible; derivada de PP-OCRv6) |
-| Parametros totales | no disponible (peso FP32 de 4,44 MB, lo que sugiere del orden de ~1,1 M de parametros) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; entrada fija de 48×320 pixeles (linea de texto) |
-| Tipos de cuantizacion | FP32 (ONNX y TFLite de referencia); contexto QNN precompilado para HTP (precision no especificada en la informacion disponible) |
-| Idiomas soportados | no disponible (el diccionario empaquetado determina el juego de caracteres) |
+| Arquitectura | Red neuronal de reconocimiento de texto con decodificacion CTC (arquitectura base no detallada en la informacion disponible) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de vision; entrada fija de 48 × 320 pixeles) |
+| Tipos de cuantizacion | FP32 (build en coma flotante); no se documentan builds cuantizados |
+| Idiomas soportados | no disponible (el diccionario de caracteres no se detalla en la informacion proporcionada) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX, TFLite, QNN context bin (context_qnn.bin) |
+| Formato de pesos | ONNX, TFLite, QNN (context_qnn.bin) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un reconocedor de lineas de texto basado en el checkpoint `inference.onnx` de PaddlePaddle/PP-OCRv6_tiny_rec_onnx. Por la naturaleza del pipeline PP-OCR y el uso de decodificacion CTC explicita en el host, se trata de una red convolucional que produce una secuencia de logits por posicion temporal, que luego se decodifica con CTC para obtener la cadena de caracteres. La entrada esta fijada a 48×320 pixeles, formato tipico de los reconocedores de lineas de PP-OCR.
+Se trata de un modelo de reconocimiento de texto por linea basado en una red neuronal con decodificacion CTC, que procesa un recorte de imagen de 48 × 320 pixeles y produce la secuencia de caracteres correspondiente. El preprocesado de imagen y la decodificacion CTC se ejecutan en el host, no dentro del grafo del modelo. La informacion proporcionada no detalla el numero de capas, el tipo de bloques (convolucionales o transformer) ni el esquema de atencion empleado.
 
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste fino como RLHF o DPO (poco probables en un modelo OCR de este tamano). El paquete redistribuido no reentrena el modelo: toma el checkpoint original de PaddlePaddle y lo convierte a TFLite y a un contexto QNN compilado con QAIRT 2.47 para el HTP v73 del QCS8550. El preprocesamiento de imagen y la decodificacion CTC se ejecutan en el host, no en el modelo.
+El modelo deriva del checkpoint `inference.onnx` de PaddlePaddle/PP-OCRv6_tiny_rec_onnx (revision `2612ab37152ae0a677521bae4e1e3d4fb4cf7c30`), bajo licencia Apache-2.0. El autor del paquete no aporta datos sobre el dataset de entrenamiento, el numero de tokens o imagenes vistas, ni sobre si hubo ajuste fino, RLHF o destilacion. Tampoco se documenta ninguna innovacion tecnica adicional mas alla de la compilacion del grafo para el HTP de Qualcomm mediante QAIRT 2.47.
 
 ## Capacidades
 
-- Reconocimiento de texto en recortes de linea de 48×320 pixeles, devolviendo la secuencia de caracteres mediante CTC.
-- Ejecucion en CPU (ONNX Runtime, TFLite), en GPU/navegador via ONNX y en el NPU Hexagon HTP v73 de Qualcomm mediante el contexto QNN precompilado.
-- Despliegue en Android sobre el SoC QCS8550 con QAIRT 2.47.
-- No incluye deteccion de texto: requiere que el recorte de linea se proporcione ya extraido.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision general, audio ni capacidades multimodales mas alla del OCR.
-- Capacidades multilingues: no disponibles; dependen del diccionario empaquetado, no documentado en la informacion proporcionada.
+- Reconocimiento de texto en lineas recortadas de 48 × 320 pixeles, con decodificacion CTC en el host.
+- Ejecucion en CPU mediante ONNX Runtime (build FP32 de 4,44 MB).
+- Ejecucion en Android sobre el HTP v73 del QCS8550 mediante el contexto QNN compilado (2,54 MB).
+- Ejecucion con TFLite en coma flotante, con delegado QNN para aceleracion en HTP.
+- Salida de texto plano a partir de la imagen, usando el diccionario empaquetado en el repositorio.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision general, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Digitalizacion de documentos en dispositivos moviles: el modelo reconoce lineas de texto recortadas por un detector previo, con un peso de 4,44 MB que permite incluirlo en una app Android sin inflar el APK.
-- Lectura de tickets y recibos en terminales de punto de venta: la latencia medida en placa (6,667 ms p50 para `Session.Run`) permite procesar lineas en tiempo real dentro del flujo de captura de camara.
-- Extraccion de texto en escenarios de borde sin conectividad: al ejecutarse sobre el HTP del QCS8550, el reconocimiento ocurre en el dispositivo sin enviar imagenes a la nube, lo que reduce coste y mejora la privacidad.
-- Procesamiento por lotes de recortes de linea en servidores CPU: el artefacto ONNX FP32 funciona con ONNX Runtime en CPU, adecuado para pipelines de digitalizacion masiva donde no hay NPU disponible.
-- Integracion en sistemas de lectura de matricula o señaletica: cualquier tarea que produzca recortes de linea fijos de 48×320 puede reutilizar el modelo directamente.
-- Prototipado e investigacion en OCR embebido: el paquete incluye scripts de inferencia, sumas SHA256 y resultados de evaluacion, lo que facilita reproducir las mediciones y comparar delegados de ejecucion (CPU, TFLite, QNN EP, QNN nativo).
+- Digitalizacion de documentos en movil: el modelo reconoce lineas de texto recortadas de facturas, recibos o formularios en un telefono Android con SoC QCS8550, con latencias de ~6,7 ms por linea que permiten procesar paginas completas en tiempo real.
+- Lectura de matricula o etiquetas en dispositivos de borde: al ejecutarse via QNN en el HTP con 2,54 MB de contexto, cabe en sistemas embebidos con memoria muy limitada para tareas de inspeccion industrial o logistica.
+- Accesibilidad en aplicaciones Android: integrado en un lector de pantalla que recorta lineas de texto de la interfaz y las transcribe mediante TFLite con delegado QNN, aprovechando el bajo consumo del HTP.
+- Pipelines de OCR por lotes en servidor CPU: la version ONNX FP32 se ejecuta con ONNX Runtime en CPU sin GPU, adecuada para procesar archivos escaneados en entornos sin acelerador.
+- Extraccion de texto en formularios y tickets para posterior postprocesado: el modelo devuelve la transcripcion de cada linea y el sistema agrupa las lineas en campos estructurados.
+- Prototipado e investigacion en OCR: el paquete incluye scripts de ejemplo (`examples/infer.py`), diccionario y ficheros de verificacion SHA256, lo que facilita reproducir y comparar resultados en experimentos academicos.
+- Verificacion de calidad de impresion: en lineas de produccion, el modelo transcribe etiquetas impresas para comprobar que el texto coincide con el esperado, con latencias sub-10 ms en placa.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados por el autor se midieron sobre 100 recortes de validacion de lineas de texto del proyecto original:
-
-| Metrica | CPU referencia | TFLite HTP | ONNX QNN EP | QNN nativo |
+| Metrica | CPU reference | TFLite HTP | ONNX QNN EP | QNN native |
 |---|---|---|---|---|
-| Precision exacta (sensible a mayusculas) | 50 % | 50 % | 51 % | 51 % |
-| Latencia p50 `Session.Run` (ms) | no disponible | no disponible | no disponible | 6,667 |
-| Latencia p95 `Session.Run` (ms) | no disponible | no disponible | no disponible | 6,755 |
-| Latencia p50 TFLite `Invoke` (ms) | no disponible | no disponible | no disponible | 6,703 |
-| Latencia p95 TFLite `Invoke` (ms) | no disponible | no disponible | no disponible | 6,784 |
+| Precision exacta (sensible a mayusculas) en 100 recortes de validacion | 50 % | 50 % | 51 % | 51 % |
 
-Las latencias corresponden a la placa Android con QCS8550 tras 10 calentamientos y son tiempos de red para la compilacion en coma flotante. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque no aplican a un modelo OCR.
+| Metrica de latencia en placa Android | Session.Run (ONNX) | TFLite Invoke |
+|---|---|---|
+| p50 | 6,667 ms | 6,703 ms |
+| p95 | 6,755 ms | 6,784 ms |
+
+Las mediciones corresponden al build en coma flotante, tras 10 ejecuciones de calentamiento, y miden tiempos de red (sin contar preprocesado ni decodificacion CTC en el host). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/espacio en memoria: el modelo FP32 ocupa 4,44 MB en disco y un espacio similar en memoria; el contexto QNN ocupa 2,54 MB.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Para aceleracion, el HTP v73 del Qualcomm QCS8550 es el objetivo documentado.
-- Cabe en cualquier GPU de consumo e incluso en microcontroladores con suficiente RAM, dado su tamano reducido.
-- Opciones de despliegue: ONNX Runtime (CPU y QNN Execution Provider), TFLite con delegado QNN, y ejecucion nativa QNN mediante QAIRT 2.47 en Android.
-- Latencia medida: 6,667 ms p50 y 6,755 ms p95 en `Session.Run`; 6,703 ms p50 y 6,784 ms p95 en TFLite `Invoke` sobre QCS8550.
-- Throughput estimado: no disponible de forma explicita, aunque la latencia por linea sugiere del orden de 140-150 lineas por segundo en un solo hilo del HTP.
+- VRAM estimada: no aplica en el sentido habitual; el modelo pesa 4,44 MB en ONNX FP32 y 2,54 MB en contexto QNN, por lo que cabe en memoria RAM de cualquier dispositivo.
+- GPU recomendadas: no requiere GPU. La aceleracion documentada es el HTP v73 del Qualcomm QCS8550 (Android) mediante QNN y QAIRT 2.47.
+- Cabe en cualquier GPU consumer y en CPU convencional; no se documentan requisitos de VRAM especificos.
+- Opciones de despliegue: ONNX Runtime (CPU), TFLite con delegado QNN (HTP), QNN nativo (context_qnn.bin) y ejecucion en CPU de referencia.
+- Latencia y throughput estimados: ~6,7 ms p50 y ~6,8 ms p95 por inferencia en placa Android QCS8550 con el build en coma flotante; el throughput no se documenta de forma explicita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Precision reportada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PP-OCRv6 Tiny Rec 48×320 (este) | no disponible (~1,1 M estimado) | 48×320 pixeles | 50-51 % exacta en 100 recortes | Apache-2.0 | Hugging Face |
-| PaddlePaddle/PP-OCRv6_tiny_rec_onnx | no disponible | 48×320 pixeles | no disponible | Apache-2.0 | Hugging Face |
-| Alternativas OCR ligeras (p. ej. PaddleOCR mobile, EasyOCR small) | no disponible | variable | no disponible | variable | Hugging Face / repositorios |
+| PP-OCRv6 Tiny Recognition 48×320 (este paquete) | no disponible | Entrada fija 48 × 320 px | 50-51 % de precision exacta en 100 recortes; ~6,7 ms p50 en QCS8550 | Apache-2.0 | Hugging Face, formatos ONNX, TFLite y QNN |
+| PaddlePaddle/PP-OCRv6_tiny_rec_onnx (modelo base) | no disponible | Entrada fija 48 × 320 px | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face, ONNX |
+| Otros modelos OCR de linea (CRNN, SVTR, etc.) | no disponible | no disponible | no disponible | variable | variable |
 
-La comparacion con alternativas concretas no esta disponible en la informacion proporcionada; solo se dispone del modelo base del que deriva este paquete.
+No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos que permitan una comparacion cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Precision limitada: solo el 50-51 % de acierto exacto sensible a mayusculas sobre 100 recortes de validacion, lo que implica que aproximadamente la mitad de las lineas se reconocen con algun error. No es adecuado para produccion sin un paso de correccion o verificacion.
-- Requiere un detector de texto previo: el modelo solo reconoce lineas ya recortadas a 48×320; no localiza texto en una imagen completa.
-- El preprocesamiento de imagen y la decodificacion CTC se ejecutan en el host, por lo que el rendimiento extremo a extremo depende de esa implementacion.
-- El contexto QNN esta compilado especificamente para el HTP v73 del QCS8550 con QAIRT 2.47; no es portable a otros SoC ni a otras versiones del SDK sin recompilar.
-- Idiomas y juego de caracteres: no disponibles en la informacion proporcionada; conviene verificar el diccionario empaquetado antes de usarlo con alfabetos no latinos.
-- Riesgo de alucinacion: en OCR se manifiesta como sustituciones o inserciones de caracteres plausibles, especialmente en recortes de baja calidad.
-- Sesgos: no documentados; pueden aparecer sesgos derivados del dataset de entrenamiento original de PaddleOCR, no descritos aqui.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar `NOTICE` y `THIRD_PARTY_LICENSES.txt` por dependencias de terceros.
-- Repositorio con muy pocas descargas (15) y sin likes, lo que limita la validacion comunitaria del paquete.
+- La precision exacta medida es del 50-51 % en 100 recortes de validacion, lo que indica una tasa de error muy elevada para produccion si no se combina con postprocesado o diccionarios de dominio.
+- El modelo solo procesa lineas de 48 × 320 pixeles; no detecta texto ni segmenta lineas por si mismo, por lo que requiere un detector previo en el pipeline.
+- El preprocesado de imagen y la decodificacion CTC se ejecutan en el host, no en el acelerador; el rendimiento extremo a extremo dependera de esa parte.
+- El binario QNN esta compilado para un hardware concreto (QCS8550, HTP v73, QAIRT 2.47); no es portable a otros SoC sin recompilacion.
+- No se documentan los idiomas soportados ni el diccionario de caracteres, lo que impide garantizar cobertura multilingue.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos; al ser un modelo OCR, los errores se manifiestan como transcripciones incorrectas.
+- La licencia Apache-2.0 permite uso comercial, pero el paquete incluye ficheros de terceros (`THIRD_PARTY_LICENSES.txt`) cuyas condiciones deben revisarse.
+- El repositorio aparece con tamano de 0,0 GB en los metadatos de Hugging Face y solo 84 descargas, lo que sugiere un uso muy limitado y poca validacion por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anan19990108/pp-ocrv6-tiny-rec-48x320-htp
+- Repositorio de artefactos (ONNX, TFLite, QNN): https://huggingface.co/anan19990108/pp-ocrv6-tiny-rec-48x320-htp-onnx-tflite-qnn
 - Modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx
-- Checkpoint original (revision fijada): https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx/blob/2612ab37152ae0a677521bae4e1e3d4fb4cf7c30/inference.onnx
-- Resultados de evaluacion: https://huggingface.co/anan19990108/pp-ocrv6-tiny-rec-48x320-htp/blob/1a45fef3b5eaca3981afde6a7ee1ce16a5133706/evaluation/results.json
-- README detallado: https://huggingface.co/anan19990108/pp-ocrv6-tiny-rec-48x320-htp/blob/1a45fef3b5eaca3981afde6a7ee1ce16a5133706/README.md
-- Ejemplos Android: https://huggingface.co/anan19990108/pp-ocrv6-tiny-rec-48x320-htp/blob/1a45fef3b5eaca3981afde6a7ee1ce16a5133706/examples/ANDROID.md
+- Checkpoint original: https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx/blob/2612ab37152ae0a677521bae4e1e3d4fb4cf7c30/inference.onnx
+- README detallado con mediciones: https://huggingface.co/anan19990108/pp-ocrv6-tiny-rec-48x320-htp-onnx-tflite-qnn/blob/1a45fef3b5eaca3981afde6a7ee1ce16a5133706/README.md

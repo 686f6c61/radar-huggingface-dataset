@@ -5,16 +5,16 @@
   "author": "PrunaAI",
   "url": "https://huggingface.co/PrunaAI/P-Q-Image-2.1-DWD-Comfy",
   "created_at": "2026-11-23T17:01:24.000Z",
-  "updated_at": "2026-11-25T16:03:50.000Z",
+  "updated_at": "2026-12-14T16:29:14.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
-  "library": "pruna-ai",
+  "library": "diffusion-single-file",
   "languages": [
     "en"
   ],
   "tags": [
-    "pruna-ai",
+    "diffusion-single-file",
     "comfyui",
     "qwen",
     "qwen-image",
@@ -24,6 +24,7 @@
     "decoder-free",
     "vae-free",
     "dwd",
+    "pruna-ai",
     "en",
     "arxiv:2611.22287",
     "base_model:PrunaAI/P-Q-Image-2.1-DWD",

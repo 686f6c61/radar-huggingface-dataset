@@ -5,7 +5,7 @@
   "author": "anonymouscode",
   "url": "https://huggingface.co/anonymouscode/instinct-reranker-0.8b",
   "created_at": "2026-12-14T05:24:25.000Z",
-  "updated_at": "2026-12-14T05:24:46.000Z",
+  "updated_at": "2026-12-14T06:16:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": 873438784,
   "parameters_human": "873.4M",

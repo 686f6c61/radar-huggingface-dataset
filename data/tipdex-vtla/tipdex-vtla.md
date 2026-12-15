@@ -2,83 +2,80 @@
 
 ## Resumen
 
-TipDex-VTLA es un paquete de inferencia para un modelo de visión-lenguaje-acción (VLA) orientado a robótica de manipulación con retroalimentación táctil, publicado por el colectivo TipDex-VTLA. El modelo está diseñado específicamente para tareas de manipulación de huevos, combinando tres cámaras RGB, un vector de estado de 19 dimensiones y lecturas táctiles crudas de un sensor F1 (364 valores uint16) para predecir secuencias de acciones y mapas de calor táctiles. El repositorio incluye los pesos en formato nativo Orbax, junto con los módulos VASE y TACE, un codificador compartido con predictor táctil, tokenizer y parámetros de normalización.
+TipDex-VTLA es un paquete de modelos de visión-lenguaje-acción (VLA) con señal táctil, orientado a la manipulación robótica de precisión, concretamente a la operación de huevos. Lo publica el proyecto TipDex-VTLA y se distribuye en Hugging Face bajo el pipeline `robotics`, con la librería propietaria `tipdex-vtla`. El paquete incluye la política base en formato nativo Orbax, los módulos VASE y TACE, un predictor táctil de codificador compartido, el tokenizer, los parámetros de normalización y ejemplos de reproducción.
 
-La relevancia del modelo radica en su enfoque multimodal que integra percepción táctil de alta resolución junto con visión y estado proprioceptivo, un área menos explorada que los VLA puramente visuales. El paquete está empaquetado como una solución de inferencia reproducible con verificación SHA-256 por archivo, servicio HTTP con dashboard y configuración de paper, lo que facilita la reproducibilidad de resultados.
+Su relevancia reside en que combina tres modalidades de entrada (tres flujos RGB, un vector de estado de 19 dimensiones y 16 fotogramas recientes de lecturas táctiles crudas F1 de 364 valores) para producir una secuencia de 30 pasos de acción de 13 dimensiones junto con mapas de calor táctiles predichos de tamaño H×14×26. El repo ocupa 12,5 GB y el modelo se acompaña de un wheel de inferencia verificado con SHA-256 por archivo. No se publican en la información disponible el número de parámetros, la longitud de contexto ni los idiomas soportados.
 
-El modelo se distribuye bajo una licencia compuesta Apache 2.0 y Gemma, con un tamaño de repositorio de 12,5 GB. La información pública disponible es limitada: no se especifican el número de parámetros, la longitud de contexto ni los idiomas soportados, y no se han publicado resultados de benchmarks en la información proporcionada.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) con módulos VASE y TACE y codificador compartido con predictor táctil; detalles de la arquitectura base no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
+| Arquitectura | Vision-language-action (VLA) con módulos VASE y TACE y predictor táctil de codificador compartido; detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la entrada incluye 16 fotogramas recientes de F1 raw364) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 y Gemma (licencia compuesta, `apache-2.0-and-gemma`) |
-| Formato de pesos | Orbax nativo (9309), más tokenizer, parámetros de normalización y ejemplos de replay |
+| Licencia | apache-2.0-and-gemma (licencia compuesta; ver LICENSE y LICENSE_GEMMA.txt) |
+| Formato de pesos | Orbax nativo (política base); el paquete incluye tokenizer, parámetros de normalización y ejemplos de reproducción |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe un modelo VLA con arquitectura compuesta por un codificador compartido y un predictor táctil, junto con dos módulos denominados VASE y TACE, que en el código fuente residen en módulos separados (`src/tipdex/VASE/` y `src/tipdex/TACE/`). El modelo recibe tres flujos RGB, un vector de estado de 19 dimensiones y las últimas 16 tramas de lecturas táctiles F1 en formato raw364. La salida consiste en una secuencia de acciones de 30×13, un mapa de calor táctil de H×14×26 y las salidas de VASE, TACE y q.
+La model card no describe en detalle la arquitectura interna. Se sabe que el paquete contiene una política base TipDex-VTLA en formato Orbax, los módulos VASE y TACE (ubicados en `src/tipdex/VASE/` y `src/tipdex/TACE/` del código fuente), un predictor táctil con codificador compartido, tokenizer y parámetros de normalización. La entrada es multimodal: tres flujos RGB, un vector de estado de 19 dimensiones y los 16 fotogramas más recientes de lecturas F1 raw364 (364 valores uint16 por fotograma). La salida es una matriz de acciones de 30×13, mapas de calor táctiles de H×14×26 y las salidas de VASE/TACE/q.
 
-El procesamiento táctil convierte los 364 valores uint16 del sensor F1, ordenados según los registros del SDK, en una matriz de 14×26 dividiendo por 65535 y aplicando orden por filas: `heatmap[r,c] = raw364[26*r+c]/65535`. Esta representación no corresponde a las ocho regiones físicas del sensor; las posiciones del mapa de calor indican el índice de registro y los valores no representan presión o fuerza calibradas. TACE se encarga de corregir únicamente acciones reemplazables aún no comprometidas y vuelve a predecir tras aceptar una actualización. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
+El preprocesado táctil convierte los 364 valores uint16 divididos por 65535 en una matriz 14×26 en orden de fila: `heatmap[r,c] = raw364[26*r+c]/65535`. La model card advierte explícitamente que esta representación no corresponde a ocho zonas físicas de tacto y que los valores no son presión ni fuerza calibradas. TACE corrige únicamente acciones sustituibles aún no comprometidas y vuelve a predecir tras aceptar una actualización. No se dispone de información sobre volumen de datos de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de acciones robóticas de manipulación de huevos a partir de entrada multimodal (tres cámaras RGB, estado de 19 dimensiones y lecturas táctiles F1).
-- Predicción de mapas de calor táctiles de resolución 14×26 a partir de las lecturas crudas del sensor.
-- Generación de secuencias de acción de 30×13 en un horizonte de 30 pasos.
-- Corrección de acciones mediante el módulo TACE, que solo modifica acciones reemplazables no comprometidas y vuelve a predecir tras la actualización.
-- Servicio HTTP de inferencia con dashboard para visualizar VASE, TACE, q final y mapas de calor de predicción.
-- Verificación de integridad del paquete mediante SHA-256 por archivo y comprobación de relaciones entre módulos mediante `manifest.json`.
-- Modo offline con caché de revisión fija para reproducibilidad.
-- No se dispone de información sobre soporte de tool calling, capacidades multilingües, razonamiento multi-paso, visión general o audio.
+- Generación de secuencias de acción robótica de 30 pasos con 13 dimensiones por paso.
+- Predicción de mapas de calor táctiles de tamaño H×14×26 a partir de lecturas F1 crudas.
+- Fusión de tres flujos RGB con estado proprioceptivo de 19 dimensiones y 16 fotogramas de historial táctil.
+- Módulo VASE y módulo TACE para corrección de acciones no comprometidas.
+- Servidor HTTP local con dashboard para inspeccionar VASE, TACE, q final y mapas de calor predichos.
+- Reproducción offline con versiones fijadas por revisión y verificación SHA-256 por archivo.
+- No se documentan capacidades de tool calling, agentes genéricos, razonamiento multi-paso textual, visión general ni audio.
 
 ## Casos de uso
 
-- Manipulación robótica de precisión con objetos frágiles: el modelo predice secuencias de acción de 30 pasos integrando visión y tacto, lo que permite ajustar la fuerza y la trayectoria en tareas de agarre de huevos donde la retroalimentación táctil es crítica.
-- Reproducción de experimentos de investigación: el paquete incluye configuración `paper`, ejemplos de replay y verificación de pesos por SHA-256, lo que permite reproducir los resultados del artículo asociado con una revisión fija del modelo.
-- Desarrollo de pipelines de control táctil: el módulo TACE permite corregir acciones antes de su ejecución, adecuado para entornos donde las acciones deben validarse antes de comprometerse con el robot.
-- Evaluación de predictores táctiles: el modelo expone mapas de calor de 14×26 y métricas MAE sobre los 364 valores normalizados, útil para comparar arquitecturas de predicción táctil en investigación.
-- Servicio de inferencia local para laboratorio: el comando `tipdex serve` levanta un servicio HTTP en el puerto 8116 con dashboard, adecuado para integración con estaciones de trabajo con GPU NVIDIA CUDA 12.
-- Integración en bucles de control con confirmación del SDK: el replay utiliza eventos de confirmación del SDK explícitamente construidos y verifica que el instante de predicción y la acción ejecutada coincidan, lo que sirve como base para pruebas de integración en sistemas robóticos.
-- Prototipado de políticas VLA multimodales: investigadores pueden usar el paquete como referencia para construir políticas que combinen RGB, estado y tacto en un único modelo.
+- Manipulación robótica de precisión con realimentación táctil: el modelo consume 16 fotogramas de lecturas F1 y produce 30 pasos de acción, lo que permite controlar agarres delicados donde la señal visual sola es insuficiente.
+- Reproducción de experimentos del paper: el comando `tipdex replay --config paper` ejecuta la configuración del artículo (`G(q_v,0)=q_v`, predicción de 30 fotogramas) sobre pesos reales, útil para validar resultados antes de desplegar.
+- Servicio de inferencia local: `tipdex serve --port 8116` expone el modelo por HTTP con dashboard y endpoint de configuración, adecuado para integrarlo en un bucle de control en una estación Linux con GPU NVIDIA.
+- Corrección en línea de acciones: TACE revisa acciones aún no comprometidas y las sustituye si la predicción táctil no es consistente, escenario típico en control a baja frecuencia con confirmaciones del SDK.
+- Auditoría de calidad táctil: el error se mide como MAE sobre los 364 valores normalizados de la ventana actual, lo que permite monitorizar deriva del modelo en producción sin etiquetas externas.
+- Integración en pipelines de robótica con requisitos de reproducibilidad: la fijación por revisión de Hugging Face, el `manifest.json` y la verificación SHA-256 facilitan despliegues auditables.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las pruebas realizadas (49 tests automáticos, replay en bucle cerrado con pesos reales y comprobaciones del servicio HTTP) validan la funcionalidad de inferencia, pero no constituyen evaluaciones de precisión táctil ni de tasa de éxito en tareas.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las 49 pruebas automáticas y las reproducciones en bucle cerrado validan la funcionalidad de inferencia, y advierte de que no constituyen evaluaciones de precisión táctil ni de tasa de éxito de la tarea.
 
 ## Requisitos de hardware
 
-- Entorno requerido: Linux, Python 3.11 y GPU NVIDIA con CUDA 12.
-- VRAM estimada: no disponible; el repositorio ocupa 12,5 GB, pero no se especifica el consumo en inferencia.
-- GPU recomendadas: no disponible; la documentación solo exige una GPU NVIDIA compatible con CUDA 12.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: servicio HTTP propio mediante `tipdex serve` (puerto 8116) y ejecución por línea de comandos con `tipdex replay`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Entorno oficial: Linux, Python 3.11 y GPU NVIDIA con CUDA 12.
+- VRAM estimada: no disponible; el repo ocupa 12,5 GB, por lo que el peso en memoria de inferencia será al menos de ese orden según el formato de carga.
+- GPU recomendadas: no disponibles en la documentación; el entorno exige CUDA 12, lo que excluye GPUs sin soporte de esa versión.
+- Cabe en consumer GPU: no disponible; no se indica.
+- Despliegue: wheel oficial `tipdex_vtla-0.2.1-py3-none-any.whl` con extra `[cuda]`, comandos `tipdex verify`, `tipdex replay` y `tipdex serve`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (VLA con retroalimentación táctil) ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible: la información proporcionada no incluye modelos comparables de la misma categoría (VLA con señal táctil) ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en manipulación de huevos; no se indica generalización a otras tareas de manipulación.
-- La representación táctil no corresponde a las regiones físicas del sensor ni a valores calibrados de presión o fuerza; los mapas de calor reflejan índices de registro, no magnitudes físicas.
-- Las pruebas de validación verifican funcionalidad de inferencia, no precisión táctil ni tasa de éxito de tareas.
-- No se dispone de información sobre sesgos, riesgo de alucinación, cobertura lingüística ni limitaciones de contexto.
-- La licencia es compuesta (Apache 2.0 y Gemma); el uso comercial está sujeto a las condiciones de `LICENSE` y `LICENSE_GEMMA.txt`, que deben revisarse antes de producción.
-- El paquete depende de una librería propia (`tipdex-vtla`) y de una versión fija de `huggingface-hub` (0.32.3); la integración en producción requiere fijar revisiones para garantizar reproducibilidad.
-- No se especifican requisitos de VRAM ni latencia, lo que dificulta planificar despliegues en producción.
+- Los mapas de calor táctiles no representan zonas físicas ni presión o fuerza calibradas; su interpretación física es limitada.
+- El paquete está orientado a un dominio concreto (operación de huevos) y no se documenta generalización a otras tareas.
+- Licencia compuesta apache-2.0-and-gemma: el uso comercial está sujeto a las condiciones de `LICENSE` y `LICENSE_GEMMA.txt`, que deben revisarse antes de desplegar.
+- No se publican número de parámetros, contexto, idiomas ni cuantizaciones, lo que dificulta estimar coste y latencia.
+- Las pruebas de validación no miden precisión táctil ni tasa de éxito de la tarea; no deben citarse como evidencia de rendimiento.
+- El modelo requiere fijar revisión y verificar SHA-256 por archivo; un uso sin esas comprobaciones puede cargar componentes desalineados.
+- La reproducción usa eventos SDK confirmados de forma explícita y no envía comandos al robot, por lo que no sustituye a una validación en hardware real.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TipDex-VTLA/TipDex-VTLA
-- Licencia Gemma: https://huggingface.co/TipDex-VTLA/TipDex-VTLA/blob/main/LICENSE_GEMMA.txt
-- Repositorio oficial de código: https://github.com/tiplab/TipDex-VTLA
-- Documentación del método y configuración: https://github.com/tiplab/TipDex-VTLA/blob/main/docs/METHOD.md#configuration
+- Hugging Face: https://huggingface.co/TipDex-VTLA/TipDex-VTLA
+- Repositorio de código: https://github.com/tiplab/TipDex-VTLA
+- Documentación del método: https://github.com/tiplab/TipDex-VTLA/blob/main/docs/METHOD.md
 - Informes de validación: https://github.com/tiplab/TipDex-VTLA/tree/main/validation
+- Licencia Gemma: https://huggingface.co/TipDex-VTLA/TipDex-VTLA/blob/main/LICENSE_GEMMA.txt
+- arXiv: 2611.25683

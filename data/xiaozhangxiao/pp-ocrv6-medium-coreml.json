@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "PP-OCRv6 Medium ONNX Tutorial & Code — AI Tutorial",
-      "url": "https://aiindigo.com/tutorials/getting-started-with-pp-ocrv6-medium-recognition-high-speed-text-extraction",
-      "snippet": "Step-by-step guide to using PP-OCRv6 Medium Recognition ONNX model for fast, accurate OCR in Python. Install, configure, and extract text."
-    },
-    {
-      "title": "PaddlePaddle/PP-OCRv6_medium_rec · Hugging Face",
-      "url": "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec",
-      "snippet": "PP-OCRv6 is a lightweight OCR system that combines architectural innovation with data-centric optimization. It redesigns the backbone, detection neck, and recognition neck around a unified MetaFormer-style building block with structural reparameterization. Three model tiers (medium, small, tiny ..."
-    },
-    {
-      "title": "PP-OCRv6 Medium Recognition Tutorial: Fast OCR Setup",
-      "url": "https://aiindigo.com/tutorials/getting-started-with-pp-ocrv6-medium-recognition-efficient-text-extraction",
-      "snippet": "Learn to integrate the PP-OCRv6 Medium Recognition model into your OCR pipeline. This tutorial covers ONNX runtime setup, input preprocessing, and inference optimization for high-accuracy text recognition."
-    },
-    {
-      "title": "PP-OCRv6 - a PaddlePaddle Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/PaddlePaddle/pp-ocrv6",
-      "snippet": "From 1.5M to 34.5M Parameters, Surpassing Billion-Scale VLMs on OCR Tasks"
-    },
-    {
-      "title": "GitHub - rowan719/PP-OCRv6-models",
-      "url": "https://github.com/rowan719/PP-OCRv6-models",
-      "snippet": "PP-OCRv6 CoreML Models 为 VibeType 的本地 OCR 功能提供的 PP-OCRv6 模型，已转换为 Apple CoreML（.mlpackage）格式。 包含 tiny / small / medium 三种规模，每种含检测（det）+ 识别（rec）两个模型，以及各自配套的字符字典。"
-    }
-  ]
+  "sources": []
 }

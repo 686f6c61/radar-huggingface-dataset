@@ -2,102 +2,105 @@
 
 ## Resumen
 
-Preamble es una familia de decodificadores causales disenados especificamente para la clasificacion de trafico de red. El modelo lee bytes en orden de llegada y predice el siguiente token, primero dentro de un paquete y despues a traves de los paquetes de un flujo. La familia la forman cinco tamanos (1M, 3M, 10M, 25M y 64M parametros) que comparten un tokenizador byte-pair de 3.000 entradas, un mismo corpus y un mismo objetivo de entrenamiento. El autor es Kangshiqi y el repositorio raiz corresponde a Preamble-10M, con 9.949.888 parametros.
+Preamble es una familia de decodificadores causales disenados especificamente para clasificacion de trafico de red. Desarrollada por Kangshiqi, la familia comprende cinco tamanos (1M, 3M, 10M, 25M y 64M parametros) que comparten un mismo tokenizador de bytes por pares (BPE) de 3.000 entradas, un mismo corpus y un mismo objetivo de entrenamiento. El modelo lee bytes en orden de llegada y predice el siguiente token, primero dentro de un paquete y despues entre paquetes de un flujo.
 
-El modelo resuelve el problema de clasificar flujos de red (trafico VPN, benigno, malware, botnet) a partir de los bytes crudos de los primeros paquetes, sin necesidad de ingenieria de caracteristicas manual ni de campos de cabecera especificos. Frente a aproximaciones clasicas como ET-BERT o TrafficFormer, el autor reporta una latencia batch-1 de 4,28 ms en una RTX 3090 y un throughput de 1.966 flujos/s a batch 32, lo que lo situa como una alternativa ligera para despliegue en linea.
+El repositorio principal contiene Preamble-10M (9.949.888 parametros), un transformer causal de 4 capas y anchura 448 con atencion GQA (14 cabezas de consulta y 7 de clave-valor) y embeddings rotatorios con base 1.000.000. El entrenamiento se divide en dos etapas: una etapa de paquetes con ventanas de hasta 64 tokens y una etapa de flujo con ventanas de hasta 1.024 tokens. Para clasificacion se aplica LoRA de rango 8 sobre las proyecciones de atencion y feed-forward, actualizando menos de 216.000 parametros.
 
-Es relevante ahora porque demuestra que un decodificador causal preentrenado a escala muy reducida (10M de parametros) puede igualar o superar a modelos especializados mucho mayores en tareas de clasificacion de trafico, con un coste computacional minimo y adaptacion mediante LoRA de rango 8 que actualiza menos de 216.000 parametros.
+Su relevancia radica en que aborda la clasificacion de trafico cifrado o de red mediante un modelo de lenguaje de bytes entrenado de forma auto-regresiva, con resultados declarados de macro-F1 superiores al 95% en cuatro conjuntos de datos (VPN6, USTC Benign, USTC Malware y CTU-13) y latencias de inferencia de 0,73 ms por flujo en una RTX 3090.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder causal (4 capas, ancho 448, 14 cabezas query, 7 cabezas key-value, dimension de cabeza 32, FFN con compuerta de ancho 1.152, RoPE base 1.000.000, RMSNorm, embeddings de entrada y salida atados) |
-| Parametros totales | 9.949.888 (Preamble-10M); familia de 999.808 a 64.252.288 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 64 tokens en etapa de paquete; 1.024 tokens en etapa de flujo; ventana de clasificacion de 512 bytes de hasta cuatro paquetes |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos del repositorio) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (`stage1.safetensors`, `stage2.safetensors`, `config.json`) |
+| Arquitectura | Transformer causal (decoder-only) con GQA, RoPE (base 1.000.000), RMSNorm y embeddings de entrada/salida atados |
+| Parametros totales | 9.949.888 (Preamble-10M); familia de 1M a 64M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64 tokens en etapa de paquete; 1.024 tokens en etapa de flujo; 512 bytes por flujo en clasificacion |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card); el modelo opera sobre bytes, no sobre texto natural |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (`stage1.safetensors`, `stage2.safetensors`), configuracion en `config.json` |
 
 ## Arquitectura y entrenamiento
 
-Preamble-10M es un transformer decoder causal de cuatro capas con ancho 448, 14 cabezas de atencion query y 7 cabezas key-value (GQA), dimension de cabeza 32 y una red feed-forward con compuerta de ancho 1.152. Emplea embeddings rotatorios con base 1.000.000, normalizacion RMS y embeddings de entrada y salida atados. El entrenamiento se divide en dos etapas: una etapa de paquete sobre ventanas de hasta 64 tokens y una etapa de flujo que continua desde ese checkpoint sobre ventanas de hasta 1.024 tokens. Cada carpeta de tamano contiene los checkpoints de ambas etapas.
+Preamble-10M consta de 4 capas de anchura 448, 14 cabezas de consulta, 7 cabezas de clave-valor, dimension de cabeza 32 y anchura de feed-forward con compuerta de 1.152. Los bloques emplean embeddings rotatorios con base 1.000.000, normalizacion RMS y embeddings de entrada y salida atados. El entrenamiento se estructura en dos fases: la etapa de paquete (packet step) entrena sobre ventanas de hasta 64 tokens y la etapa de flujo (flow step) continua desde ese checkpoint sobre ventanas de hasta 1.024 tokens. Los presupuestos declarados de pasos son 264.000 en etapa de paquete y 620.000 en etapa de flujo para el modelo de 10M.
 
-El corpus de preentrenamiento no se ha publicado. La adaptacion a clasificacion se realiza concatenando los bytes de los paquetes en orden de captura, recortando a los primeros 512 bytes de como maximo cuatro paquetes, y aplicando una cabeza lineal que lee el ultimo token visible. Sobre Preamble-10M se aplica LoRA de rango 8 en las proyecciones de atencion y feed-forward, actualizando menos de 216.000 parametros. A presupuesto equiparable en la etapa de flujo, la perdida de validacion baja de 0,758 en el modelo de 1M a 0,503 en el de 64M, lo que evidencia un escalado monotono del preentrenamiento.
+El tokenizador es un BPE de 3.000 entradas compartido por toda la familia. El corpus de preentrenamiento no se ha publicado. Para la tarea de clasificacion, los bytes de los paquetes se concatenan en orden de captura y se recortan a los primeros 512 bytes de como maximo cuatro paquetes; la cabeza lineal lee el ultimo token visible. Se aplica LoRA de rango 8 sobre las proyecciones de atencion y feed-forward, actualizando menos de 216.000 parametros de Preamble-10M. En el presupuesto de etapa de flujo igualado, la perdida de validacion cae de 0,758 en el modelo de 1M a 0,503 en el de 64M.
 
 ## Capacidades
 
-- Clasificacion de trafico de red a partir de bytes crudos en orden de llegada, sin ingenieria de caracteristicas.
-- Prediccion del siguiente token dentro de un paquete y a traves de paquetes de un flujo (modelado causal de bytes).
-- Adaptacion eficiente mediante LoRA de rango 8 para tareas downstream de clasificacion.
-- Distincion de trafico VPN, benigno, malware y botnet segun los conjuntos evaluados (VPN6, USTC Benign, USTC Malware, CTU-13).
-- Inferencia de baja latencia apta para despliegue en linea (4,28 ms batch-1 en RTX 3090).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (orientado a bytes, no a texto natural).
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Clasificacion de trafico de red a partir de bytes crudos en orden de llegada.
+- Modelado auto-regresivo de secuencias de bytes (prediccion del siguiente token dentro y entre paquetes).
+- Clasificacion con ventana fija de hasta 512 bytes y como maximo cuatro paquetes por flujo.
+- Adaptacion mediante LoRA de rango 8 para tareas downstream de clasificacion.
+- Inferencia optimizada con CUDA Graph replay y fusion de pesos LoRA en el backbone.
+- Procesamiento por lotes con ordenacion por longitud de token para mejorar el throughput.
+- No se declaran capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Clasificacion de trafico en linea en un IDS/IPS: el modelo procesa los primeros 512 bytes de hasta cuatro paquetes y devuelve una etiqueta de flujo con latencia de milisegundos, adecuado para inspeccion en tiempo real en puntos de agregacion.
-- Deteccion de malware en trafico de red: con un macro-F1 reportado de 98,64 en USTC Malware, puede integrarse como clasificador binario o multiclase en pipelines de seguridad para priorizar alertas.
-- Identificacion de trafico VPN y tunelizado: los 98,12 de macro-F1 en VPN6 lo hacen util para politicas de gestion de trafico y cumplimiento en redes corporativas.
-- Deteccion de botnets: con 95,10 de macro-F1 en CTU-13, sirve para monitorizar flujos sospechosos en redes de campus o empresariales y alimentar sistemas de respuesta.
-- Clasificacion en dispositivos de borde: con 10M de parametros y 0,8 GB de repositorio, cabe en GPUs de consumo y en CPU, permitiendo despliegue en gateways o equipos de borde sin infraestructura dedicada.
-- Adaptacion rapida a nuevas redes: gracias a LoRA de rango 8 (menos de 216.000 parametros actualizados), se puede reajustar el modelo a un nuevo entorno de captura o cifrado TLS con coste de entrenamiento minimo.
-- Investigacion en modelado de bytes: la familia de cinco tamanos y el codigo de entrenamiento publicado permiten estudiar escalado y transferencia en tareas de trafico.
+- Deteccion de trafico VPN: el modelo clasifica flujos en seis clases sobre el conjunto VPN6 con un macro-F1 declarado de 98,12%, adecuado para sistemas de monitorizacion que necesitan distinguir trafico tunelizado del resto.
+- Clasificacion de trafico benigno y malicioso: sobre USTC Benign (99,98% macro-F1) y USTC Malware (98,64%) el modelo puede integrarse en pipelines de analisis de seguridad para separar flujos legitimos de muestras maliciosas a partir de los primeros cuatro paquetes.
+- Analisis de capturas de botnet: el conjunto CTU-13 (95,10% macro-F1) permite usar el modelo para identificar flujos asociados a actividad de botnet en trazas de red, con la ventaja de operar sobre bytes sin necesidad de ingenieria de caracteristicas manual.
+- Clasificacion de flujos cortos: el modelo obtiene 98,71% en VPN6 y 99,49% en USTC Benign para flujos naturalmente cortos (uno o dos paquetes), lo que lo hace util en escenarios donde la mayoria del trafico es efimero, como sondas de conectividad o peticiones DNS.
+- Monitorizacion de red en tiempo real: con una latencia mediana de 0,73 ms por flujo (batch 1) en una RTX 3090, el modelo es apto para inspeccion en linea de flujos individuales sin cuello de botella apreciable.
+- Procesamiento de alto volumen: con un throughput de 2.534 flujos/s en orden original y 3.970 flujos/s tras ordenar por longitud de token (batch 32), puede desplegarse en puntos de agregacion de trafico con requisitos de miles de clasificaciones por segundo.
+- Adaptacion a dominios especificos: la arquitectura LoRA permite reentrenar un adaptador de menos de 216.000 parametros sobre datos propios de una organizacion sin modificar el backbone preentrenado.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (macro-F1 en test, media sobre semillas 0, 1 y 2, ventana de cuatro paquetes y 512 bytes):
+Resultados declarados por el autor (macro-F1 en %, media sobre semillas 0, 1 y 2; ventana de cuatro paquetes y 512 bytes por flujo):
 
-| Conjunto | Todos los flujos de test | Flujos naturalmente cortos (1-2 paquetes) |
+| Conjunto | Todos los flujos de test | Flujos naturalmente cortos |
 |---|---:|---:|
 | VPN6 | 98,12 | 98,71 |
 | USTC Benign | 99,98 | 99,49 |
 | USTC Malware | 98,64 | 87,87 |
 | CTU-13 | 95,10 | 85,80 |
 
-Rendimiento en entornos cruzados (capturas y regiones no vistas): el mejor tamano preentrenado alcanza 26,40% de macro-F1 en PARROT y 29,68% en ITC. Preamble-64M lidera en las tres tareas de entorno cruzado y en la media de las cuatro tareas con flujos completos; Preamble-10M lidera en flujos cortos.
+En tareas de entorno cruzado, la mejor escala preentrenada alcanza 26,40% macro-F1 en PARROT y 29,68% en ITC. Preamble-64M lidera las cinco escalas en las tres tareas de entorno cruzado y en la media de cuatro tareas sobre flujos completos; Preamble-10M lidera en flujos cortos.
 
-Latencia y throughput en RTX 3090 (solo forward pass y cabeza de clasificacion, sin tokenizacion ni transferencia host-device): 4,28 ms de mediana a batch 1, frente a 10,25 ms de YaTC; 1.966 flujos/s a batch 32, 7,8 veces mas que ET-BERT y TrafficFormer.
+Rendimiento de inferencia (clasificador VPN6 de seis clases, LoRA fusionado, CUDA Graph replay, RTX 3090, PyTorch 2.4.1, BF16 autocast, 256 flujos de validacion):
 
-Perdida de validacion en etapa de flujo a presupuesto equiparable: 0,758 (1M), descendiendo hasta 0,503 (64M).
+| Tamano de lote | Medicion | Resultado |
+|---:|---|---:|
+| 1 | Latencia mediana | 0,73 ms |
+| 1 | Latencia percentil 95 | 0,83 ms |
+| 32 | Throughput en orden original | 2.534 flujos/s |
+| 32 | Throughput tras ordenar por longitud de token | 3.970 flujos/s |
+
+Las mediciones incluyen la cabeza de clasificacion y la seleccion de clase, asi como las copias de buffer del graph replay; excluyen recogida de paquetes, tokenizacion, transferencias host, encolado, ordenacion, fusion de pesos y captura del grafo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para Preamble-10M (9,95M de parametros); el repositorio completo ocupa 0,8 GB.
-- GPU recomendadas: RTX 3090 (mediciones del autor), cualquier GPU consumer con al menos 2 GB de VRAM; A100/H100 no necesarias por el tamano del modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1060 en adelante) e incluso en CPU.
-- Opciones de despliegue: PyTorch 2.4 o superior con `safetensors`, `tokenizers` y NumPy; el codigo de carga esta en el repositorio (`inference.load_backbone`, `encode`). Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: 4,28 ms batch-1 y 1.966 flujos/s batch-32 en RTX 3090 (sin tokenizacion ni transferencia).
+- VRAM estimada para inferencia: no disponible de forma explicita; con 9,95M parametros el backbone en BF16 ocupa aproximadamente 20 MB, por lo que el modelo cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: la model card reporta mediciones en una RTX 3090; por el tamano del modelo, cualquier GPU NVIDIA con soporte de CUDA y CUDA Graphs deberia ser suficiente.
+- Cabe en GPU consumer: si, incluida la gama baja, dado el reducido numero de parametros.
+- Opciones de despliegue: codigo propio en PyTorch 2.4 o superior con `safetensors`, `tokenizers` y NumPy; el repositorio incluye `backbone.py`, `inference.py` y `ClassifierRunner`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,73 ms de latencia mediana por flujo (batch 1) y hasta 3.970 flujos/s (batch 32, ordenado por longitud de token) en RTX 3090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro-F1 (CTU-13) | Latencia batch-1 (RTX 3090) | Licencia |
-|---|---|---:|---:|---:|---|
-| Preamble-10M | 9,95M | 1.024 tokens (flujo) | 95,10 | 4,28 ms | no disponible |
-| YaTC | no disponible | no disponible | no disponible | 10,25 ms | no disponible |
-| ET-BERT | no disponible | no disponible | no disponible | ~7,8x menor throughput | no disponible |
-| TrafficFormer | no disponible | no disponible | no disponible | ~7,8x menor throughput | no disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada. La model card unicamente compara Preamble-10M con el mismo decoder entrenado desde cero, indicando que el modelo preentrenado supera a ese baseline en las cuatro tareas, pero no ofrece cifras de ese baseline ni referencias a otros sistemas de clasificacion de trafico.
 
-Los datos de comparacion proceden unicamente de las afirmaciones del autor en la model card; no se dispone de parametros, contexto ni licencia de los modelos alternativos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Macro-F1 (VPN6) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Preamble-10M | 9,95M | 512 bytes / 1.024 tokens | 98,12 | no disponible | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Las particiones archivadas pueden compartir sesion de captura, y las tareas publicadas exponen cabeceras dentro de la ventana de bytes; las puntuaciones no miden el rendimiento en una red nueva.
-- Las cifras de entorno cruzado (26,40% en PARROT, 29,68% en ITC) son la comparacion relevante para capturas, regiones o suites de cifrado TLS distintas; el rendimiento cae drasticamente fuera del entorno de entrenamiento.
-- Cada tamano es una unica ejecucion de preentrenamiento; las tres semillas downstream solo miden la varianza de adaptacion sobre checkpoints fijos.
-- El corpus de preentrenamiento no se ha publicado, lo que limita la reproducibilidad y el analisis de sesgos.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- Riesgo de sobreajuste a las cabeceras presentes en la ventana de bytes, lo que puede inflar las metricas en los conjuntos publicados.
-- El modelo esta orientado a bytes de trafico, no a texto natural; las capacidades multilingues y de generacion de texto no aplican.
-- No se han publicado datos de cuantizacion ni soporte para frameworks de despliegue estandar (vLLM, llama.cpp, Ollama, TGI).
+- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`); no han sido reproducidos de forma independiente.
+- El corpus de preentrenamiento no se ha publicado, lo que impide auditar la composicion de los datos y evaluar sesgos de dominio.
+- La licencia no esta especificada, por lo que no puede confirmarse si se permite el uso comercial.
+- El rendimiento cae de forma notable en flujos naturalmente cortos para USTC Malware (87,87% frente a 98,64%) y CTU-13 (85,80% frente a 95,10%).
+- En tareas de entorno cruzado el macro-F1 es bajo (26,40% en PARROT y 29,68% en ITC), lo que indica una generalizacion limitada a capturas y regiones no vistas durante el entrenamiento.
+- La ventana de clasificacion esta fija en 512 bytes y como maximo cuatro paquetes, lo que descarta informacion de flujos mas largos.
+- El modelo esta orientado a bytes de trafico de red, no a texto natural; la etiqueta de idioma `en` no implica capacidades linguisticas generales.
+- Las mediciones de latencia y throughput excluyen tokenizacion, recogida de paquetes y transferencias host, por lo que el rendimiento real en produccion sera inferior.
+- El repositorio no incluye adaptadores de tarea ni cabezas de clasificacion entrenadas; el usuario debe aportar su propio adaptador, cabeza y flujos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Kangshiqi/preamble
 - Codigo de entrenamiento y evaluacion: https://github.com/TrafficClassification/preamble
-- Paper de referencia: *Pretraining and scaling causal decoders for network traffic classification* (citado en la model card; enlace no disponible)

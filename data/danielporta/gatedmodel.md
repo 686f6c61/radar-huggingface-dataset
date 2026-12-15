@@ -2,48 +2,47 @@
 
 ## Resumen
 
-GatedModel es un modelo publicado en Hugging Face por el usuario danielporta bajo licencia Apache 2.0. La model card es extremadamente escueta: se limita a metadatos de licencia y a la configuración de un formulario de acceso restringido (gated access). No se documenta arquitectura, tamaño, datos de entrenamiento ni capacidades, por lo que la evaluación técnica del modelo queda muy limitada con la información disponible.
+GatedModel es un modelo de generación de texto publicado por el usuario danielporta en Hugging Face bajo el identificador `danielporta/GatedModel`. Se distribuye con la librería `transformers`, licencia Apache 2.0 y soporte declarado para alemán e inglés. El repositorio tiene acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos.
 
-El aspecto más relevante de esta publicación no es técnico sino de gobernanza: el autor ha activado el mecanismo de acceso restringido de Hugging Face con un formulario que solicita país, geolocalización por IP y una confirmación explícita de encontrarse en la UE/EEE, con el texto "Distribution currently limited to EU/EEA". Es decir, la distribución del modelo está declarada como limitada al Espacio Económico Europeo, lo que añade una capa de control de acceso sobre una licencia que, en principio, es permisiva.
+La información pública disponible es mínima. El repositorio incluye la etiqueta `TODO`, lo que sugiere que la model card está incompleta o en fase de borrador, y no se han publicado detalles sobre arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni resultados de benchmarks. Con 0 descargas y 0 likes en el momento de la consulta, se trata de un modelo sin tracción ni validación comunitaria.
 
-Para un desarrollador o investigador que se plantee usar este modelo, la ficha sirve sobre todo como advertencia: la ausencia de documentación técnica impide conocer parámetros, contexto, idiomas reales o rendimiento, y la restricción geográfica declarada introduce una incertidumbre jurídica y operativa que conviene resolver antes de integrarlo en cualquier producto.
+Su relevancia actual es, por tanto, limitada: resulta útil únicamente como referencia de un repositorio en estado temprano o como ejemplo de configuración de acceso gated en Hugging Face. Cualquier evaluación de capacidades o rendimiento requeriría acceder a los pesos y a documentación adicional no disponible en la información proporcionada.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | de, en (según los tags del repositorio) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | alemán (de), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (repositorio `transformers`; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura híbrida o cualquier otra variante, así como el número de parámetros, la longitud de contexto nativa o si incorpora mecanismos como atención lineal o decodificación especulativa.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible. La etiqueta de pipeline `text-generation` y la librería `transformers` indican que se trata de un modelo de generación de texto compatible con la API de Transformers, pero no se especifica si es un transformer denso, un modelo MoE, una arquitectura híbrida o de otro tipo.
 
-Tampoco hay datos sobre el corpus de entrenamiento: número de tokens, composición del dataset, proporción de código, matemáticas o contenido multilingüe, ni si se aplicaron fases de ajuste fino supervisado, RLHF o DPO. Los únicos indicios disponibles son los tags de idioma (alemán e inglés), que sugieren un enfoque bilingüe de, en, pero sin ninguna confirmación sobre el alcance real del soporte lingüístico.
+Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. La etiqueta `TODO` en el repositorio refuerza que la documentación técnica está pendiente de completar.
 
 ## Capacidades
 
-- Generación de texto: no documentada explícitamente, pero es la función mínima esperable en un modelo publicado en Hugging Face con pipeline no especificado.
-- Idiomas: los tags declaran soporte para alemán (de) e inglés (en); no hay información sobre otros idiomas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües adicionales: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto en alemán e inglés, según los idiomas declarados en la model card.
+- Compatibilidad con la librería `transformers` y con endpoints compatibles (`endpoints_compatible`), lo que sugiere integración con infraestructura de inferencia estándar.
+- No se documentan capacidades de razonamiento, código, matemáticas, visión, audio, tool calling, function calling ni agentes multi-paso.
+- No se documenta modo de razonamiento extendido ni etiquetas think.
+- Capacidades multilingües limitadas a los dos idiomas declarados; no hay información sobre calidad por idioma.
 
 ## Casos de uso
 
-- Evaluación exploratoria en investigación: el modelo puede descargarse para inspeccionar su comportamiento y determinar empíricamente sus capacidades, dado que la documentación no las describe. Es el uso más razonable mientras no haya model card técnica.
-- Experimentación con modelos bilingües de/en: si el modelo cumple lo que sugieren sus tags, podría probarse en tareas de generación de texto en alemán e inglés, siempre validando la calidad con un conjunto de evaluación propio.
-- Pruebas de integración en pipelines de Hugging Face: al estar alojado en el Hub, puede cargarse con las librerías estándar (transformers) para verificar compatibilidad, formatos de pesos y requisitos de memoria.
-- Docencia y formación: útil como ejemplo práctico de publicación de modelos con acceso restringido y de las implicaciones de combinar una licencia Apache 2.0 con controles de distribución geográfica.
-- Prototipado interno sujeto a revisión legal: cualquier uso comercial requeriría primero aclarar la restricción "EU/EEA" declarada en el formulario de acceso, ya que la licencia Apache 2.0 por sí sola no impone límites geográficos.
-- Auditoría de gobernanza de modelos: caso de estudio para equipos que evalúan cómo se implementan mecanismos de gated access en el Hub y qué datos personales (país, IP) se solicitan al usuario.
+- Generación de texto en inglés y alemán en entornos de prueba: el modelo puede invocarse mediante `transformers` para tareas básicas de continuación de texto, siempre que el usuario haya aceptado las condiciones de acceso gated.
+- Prototipado de pipelines de inferencia: al ser compatible con endpoints estándar, puede servir para validar integraciones con servidores de inferencia antes de migrar a un modelo con documentación completa.
+- Evaluación interna de repositorios gated: útil para equipos que necesitan probar el flujo de solicitud de acceso, aceptación de condiciones y descarga autenticada en Hugging Face.
+- Experimentos académicos exploratorios: como baseline preliminar en estudios comparativos, aunque sin benchmarks publicados su utilidad como referencia es limitada.
+- Pruebas de compatibilidad con la API de Transformers: verificar que el tokenizador y la configuración del modelo cargan correctamente en versiones concretas de la librería.
+- Docencia sobre licencias y acceso restringido: ejemplo práctico de modelo Apache 2.0 con acceso gated para ilustrar buenas prácticas de distribución.
 
 ## Benchmarks y rendimiento
 
@@ -53,31 +52,26 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 - VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros.
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue: no confirmadas; al tratarse de un repositorio de Hugging Face, cabría esperar compatibilidad con transformers, pero no hay evidencia en la información proporcionada sobre soporte de vLLM, llama.cpp, Ollama o TGI.
+- Compatibilidad con GPU de consumo: no determinable sin conocer el tamaño del modelo.
+- Opciones de despliegue: compatible con `transformers` y con endpoints compatibles; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de datos sobre arquitectura, tamaño y rendimiento impide identificar modelos comparables de la misma categoría.
-
-| Modelo | Parametros | Contexto | Licencia | Acceso |
-|---|---|---|---|---|
-| GatedModel (danielporta) | no disponible | no disponible | apache-2.0 | restringido a UE/EEE según formulario |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se dispone de información suficiente sobre parámetros, contexto o rendimiento para identificar modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Documentación inexistente: la model card no describe arquitectura, entrenamiento, capacidades ni limitaciones, lo que impide una evaluación rigurosa previa al despliegue.
-- Restricción geográfica declarada: el formulario de acceso indica "Distribution currently limited to EU/EEA", lo que entra en tensión con la licencia Apache 2.0, que no contempla limitaciones territoriales. Conviene aclarar esta contradicción antes de cualquier uso comercial.
-- Recogida de datos en el acceso: el formulario solicita país, geolocalización por IP y una confirmación de residencia en la UE/EEE; esto tiene implicaciones de privacidad y de cumplimiento del RGPD que el usuario debe valorar.
-- Idiomas limitados según metadatos: solo alemán e inglés declarados; el uso en castellano no está soportado oficialmente.
-- Riesgo de alucinación y sesgos: desconocido, al no haber información sobre datos de entrenamiento ni evaluaciones de seguridad.
-- Sin señales de adopción: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que existan informes independientes de calidad o fallos.
-- Fecha de creación futura en los metadatos (2026-11-20): inconsistencia que conviene verificar, ya que puede indicar un repositorio de prueba o un error de registro.
-- No apto para producción sin validación empírica previa: al no haber benchmarks ni especificaciones, cualquier despliegue exigiría una evaluación propia completa.
+- La model card está marcada con `TODO`: la documentación técnica está incompleta y no debe asumirse ninguna capacidad no declarada.
+- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede bloquear automatizaciones y pipelines de CI/CD.
+- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas estándar (MMLU, HumanEval, GSM8K u otras).
+- Sin tracción comunitaria (0 descargas, 0 likes): no existe validación externa ni informes de uso en producción.
+- Idiomas limitados a alemán e inglés: no se garantiza calidad en castellano ni en otros idiomas.
+- Riesgo de alucinación: no evaluable sin datos de entrenamiento ni pruebas publicadas.
+- Sesgos conocidos: no disponibles.
+- Licencia Apache 2.0: permite uso comercial, pero las condiciones específicas del acceso gated deben revisarse antes de desplegar en producción.
+- Al desconocerse el tamaño, no es posible estimar costes de inferencia ni requisitos de memoria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/danielporta/GatedModel
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

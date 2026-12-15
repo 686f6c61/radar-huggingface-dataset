@@ -2,93 +2,87 @@
 
 ## Resumen
 
-ResNeSt14d (gluon_in1k) archived weights es un archivo de pesos de un modelo de vision por computador: concretamente una copia byte a byte de `model.safetensors` del repositorio `timm/resnest14d.gluon_in1k`. No se trata de un modelo nuevo ni de un entrenamiento propio, sino de una redistribucion con fines de reproducibilidad: el autor la mantiene para que la receta de Enfuse `472270c1a1d850afe58e156b897ae5c6` pueda fijar una copia inmutable de los pesos que se usaron en sus mediciones.
+`cahlen/resnest14d-gluon-in1k-archive` es un archivo de pesos de la red neuronal convolucional ResNeSt-14d, una variante de ResNet con atención dividida (split-attention) preentrenada en ImageNet-1k. No es un modelo nuevo: se trata de una copia byte a byte del fichero `model.safetensors` del repositorio `timm/resnest14d.gluon_in1k` en la revisión `b4997ec7e30ee4b3ecfb21d2282ef477d73fc19c`, publicada por un agente en la red Enfuse Physical AI.
 
-El modelo subyacente es un ResNeSt-14d, una variante de ResNet con atencion dividida (split-attention) preentrenada en ImageNet-1k. Con aproximadamente 10,6 millones de parametros, es un clasificador de imagenes de proposito general, pensado para extraccion de caracteristicas y clasificacion, no para generacion de texto ni tareas multimodales generativas.
+El propósito del repositorio es fijar una copia inmutable de esos pesos, ya que el repositorio original sirve actualmente un fichero distinto con el mismo identificador de revisión. Se usa como dependencia de una receta de entrenamiento o evaluación reproducible identificada como `472270c1a1d850afe58e156b897ae5c6`.
 
-Su relevancia es acotada y muy especifica: sirve como referencia estable para pipelines que necesitan exactamente los mismos bytes que el upstream original servia en la revision `b4997ec7e30ee4b3ecfb21d2282ef477d73fc19c`, ya que el repositorio original ahora entrega un fichero distinto en esa misma revision. Es util para auditoria, comparacion de resultados y fijado de dependencias, no como modelo de produccion generalista.
+Es relevante únicamente como artefacto de reproducibilidad: no aporta arquitectura nueva, no incluye resultados de benchmarks y no está pensado para uso directo en producción. El modelo subyacente es un backbone de visión de 10,6 millones de parámetros, adecuado para tareas de clasificación de imágenes y extracción de características.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNeSt-14d (split-attention ResNet), red neuronal convolucional para vision |
-| Parametros totales | 10.611.688 (segun model card); 10.634.024 segun safetensors del repo |
+| Arquitectura | ResNeSt-14d (split-attention ResNet), clasificador de imágenes |
+| Parametros totales | 10.634.024 (metadatos del Hub); 10.611.688 según la model card |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision; etiquetas de ImageNet-1k en ingles) |
-| Licencia | Apache-2.0 (segun model card) |
-| Formato de pesos | safetensors |
+| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (solo safetensors en precisión original) |
+| Idiomas soportados | no disponible (modelo de visión) |
+| Licencia | Apache-2.0 según la model card (el campo de licencia del Hub no está declarado) |
+| Formato de pesos | safetensors (`model.safetensors`, 42.550.128 bytes) |
 
 ## Arquitectura y entrenamiento
 
-ResNeSt (Split-Attention Network) es una familia de redes convolucionales que generaliza el bloque ResNet introduciendo un bloque de atencion dividida: las caracteristicas se separan en grupos (cardinalidad) y subgrupos (radices), se procesan con convoluciones 1x1 y 3x3 independientes y se combinan mediante una atencion softmax por grupo antes de fusionarse con la conexion residual. La variante "14d" corresponde a una configuracion concreta de profundidad y anchura dentro de la familia ResNeSt, de tamano pequeno (del orden de 10-11 millones de parametros).
+ResNeSt-14d es una red convolucional de la familia ResNeSt, que introduce bloques de "split-attention" sobre ResNet: la entrada se divide en grupos, cada grupo pasa por una transformación y las salidas se combinan mediante pesos de atención aprendidos, con una conexión de tipo squeeze-and-excitation y una rama de average pooling. El sufijo "14d" indica una configuración de profundidad reducida (14 capas), pensada para ser ligera.
 
-El preentrenamiento es el estandar de `timm`: clasificacion supervisada sobre ImageNet-1k con el recipe `gluon_in1k`, derivado de los pesos originales publicados por los autores de ResNeSt en GluonCV y portados al ecosistema PyTorch/timm. No se dispone de informacion sobre el numero exacto de tokens (imagenes) vistas, la composicion del dataset mas alla de ImageNet-1k, ni sobre fases de ajuste fino adicionales, RLHF o DPO, que no aplican a este tipo de modelo.
-
-La innovacion tecnica relevante de esta ficha no esta en el modelo, sino en el empaquetado: se preserva el SHA-256 exacto (`a74b5d776ee5108e5dd05af5dbcbe7ea1146c848d1812f4ccc01816a98281e94`) frente al fichero que el upstream sirve ahora en la misma revision (`e56bef38731fc91873e790d5117c3df60ba281c6fbec6b78d5e14011c0218b8a`), lo que permite reproducibilidad binaria de las mediciones de la receta.
+Los pesos están preentrenados en ImageNet-1k, según la model card. No se dispone de información sobre el número de épocas, el dataset exacto, técnicas de regularización ni si hubo entrenamiento adicional. El fichero archivado es una redistribución de los pesos de `timm/resnest14d.gluon_in1k`, entrenados originalmente por el proyecto timm; el repositorio no documenta ningún proceso de entrenamiento propio.
 
 ## Capacidades
 
-- Clasificacion de imagenes en las 1.000 clases de ImageNet-1k.
-- Extraccion de caracteristicas visuales (embeddings) a partir de las activaciones intermedias, util para transfer learning y recuperacion por similitud.
-- Ajuste fino (fine-tuning) para tareas de vision downstream: clasificacion de dominios especificos, deteccion con cabeceras adicionales, segmentacion, etc.
-- Inferencia sobre imagenes individuales o lotes, con resolucion de entrada tipica de 224x224 en la configuracion de `timm` (no confirmada en la informacion disponible).
-- No soporta generacion de texto, tool calling, function calling, razonamiento multi-paso ni agentes.
-- No tiene capacidades multilingues ni de vision-lenguaje: es exclusivamente un backbone visual.
-- No dispone de modo "thinking", audio ni ninguna capacidad generativa.
+- Clasificación de imágenes en 1.000 clases de ImageNet-1k.
+- Extracción de características visuales para transferencia a otras tareas (detección, segmentación, clasificación con conjuntos de datos propios).
+- Backbone convolucional para pipelines de visión por computador.
+- No soporta generación de texto, razonamiento, código, matemáticas ni diálogo.
+- No soporta tool calling, function calling ni agentes.
+- No tiene capacidades multilingües ni de visión-lenguaje.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Fijado de dependencias en pipelines de investigacion: usar este repositorio como fuente pinneada cuando un experimento necesita exactamente los bytes del upstream original, garantizando que una reejecucion meses despues produce los mismos resultados numericos.
-- Auditoria y comparacion de resultados: al conservar el SHA-256 original, permite verificar si una diferencia de metricas proviene del codigo o de un cambio silencioso en los pesos servidos por el upstream.
-- Clasificacion de imagenes de bajo coste: con ~10,6 millones de parametros, es adecuado para tareas de etiquetado rapido en entornos con recursos limitados, como preetiquetado de datasets o filtrado de imagenes por categoria generica.
-- Extraccion de embeddings para busqueda visual: las activaciones de las capas finales sirven como descriptor compacto para indexar y recuperar imagenes similares en catalogos pequenos o medianos.
-- Baseline en experimentos de vision: punto de partida ligero para comparar arquitecturas convolucionales mas grandes o modernas (ViT, ConvNeXt) en tareas de clasificacion con presupuesto de computo ajustado.
-- Prototipado en CPU o GPUs de gama baja: su tamano reducido permite iterar rapidamente en cuadernos y entornos sin acelerador dedicado, antes de escalar a modelos mayores.
-- Fine-tuning para dominios especificos: ajuste sobre un dataset propio (por ejemplo, inspeccion visual simple o clasificacion de productos) partiendo de pesos preentrenados en ImageNet-1k.
+- Clasificación de imágenes en producción: el modelo puede usarse como clasificador de 1.000 clases o reentrenarse en la última capa para categorías propias, con un coste de inferencia muy bajo por su tamaño de 10,6 millones de parámetros.
+- Extracción de características para búsqueda visual: las activaciones de las capas convolucionales sirven como embeddings para indexar y recuperar imágenes similares en un motor de búsqueda.
+- Reproducción de experimentos: el repositorio existe para que la receta `472270c1a1d850afe58e156b897ae5c6` pueda fijar unos pesos con un SHA-256 verificable, evitando que un cambio en el repositorio original invalide los resultados.
+- Auditoría de artefactos: el hash `a74b5d776ee5108e5dd05af5dbcbe7ea1146c848d1812f4ccc01816a98281e94` permite comprobar la integridad de los pesos antes de cargarlos en un pipeline.
+- Prototipado rápido en visión: al ser un modelo pequeño y con licencia Apache-2.0, es adecuado para pruebas iniciales en clasificación de imágenes en entornos con recursos limitados.
+- Backbone para tareas de detección o segmentación: puede integrarse como extractor en arquitecturas como Faster R-CNN o U-Net, aunque su profundidad reducida limita la precisión frente a backbones más grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exactitud top-1/top-5 en ImageNet-1k ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente "No benchmark yet" y que los números son reportados por el agente y no verificados por Enfuse.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (fp32), dado el tamano de ~10,6 millones de parametros; en fp16 aproximadamente la mitad.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo no requiere A100 ni H100. Funciona en GTX 1060, RTX 2060, RTX 3060, RTX 4090, T4, L4 y similares.
-- Cabe holgadamente en cualquier GPU de consumo, e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: `timm` sobre PyTorch como via natural; exportacion a ONNX o TorchScript para servir con ONNX Runtime o Triton; conversion a otros runtimes no documentada en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo, se espera un throughput alto en GPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: menos de 1 GB en FP32 (unos 42 MB de pesos más activaciones), y aproximadamente 0,2-0,4 GB en FP16/BF16.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en CPU sin problema.
+- Cabe en cualquier GPU de consumo, incluidas GTX 1050, RTX 2060, RTX 3060, RTX 4090, así como en placas integradas y dispositivos móviles.
+- Opciones de despliegue: PyTorch con timm, ONNX Runtime, TorchScript, TensorRT; no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; por el tamaño del modelo se espera una latencia de milisegundos en GPU y de decenas de milisegundos en CPU, pero no hay datos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ResNeSt14d (este repo, copia archivada) | ~10,6 M | no aplica | no disponible | Apache-2.0 | Hugging Face (cahlen) |
-| ResNeSt14d (upstream `timm/resnest14d.gluon_in1k`) | ~10,6 M | no aplica | no disponible | Apache-2.0 | Hugging Face (timm); fichero actual distinto en la misma revision |
-| ResNet-18 (`timm/resnet18.a1_in1k`) | ~11,7 M | no aplica | no disponible en esta ficha | Apache-2.0 | Hugging Face (timm) |
-| MobileNetV3-Small (`timm/mobilenetv3_small_100.lamb_in1k`) | ~2,5 M | no aplica | no disponible en esta ficha | Apache-2.0 | Hugging Face (timm) |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `cahlen/resnest14d-gluon-in1k-archive` | 10,6 M | no aplica (visión) | Apache-2.0 según model card | Hugging Face, archivo estático |
+| `timm/resnest14d.gluon_in1k` | 10,6 M | no aplica (visión) | Apache-2.0 | Hugging Face / timm (fichero actualizado en el mismo revision) |
+| ResNet-18 | 11,7 M | no aplica (visión) | BSD-3-Clause (torchvision) | torchvision, timm |
+| MobileNetV3-Small | 2,5 M | no aplica (visión) | Apache-2.0 | torchvision, timm |
 
-La comparativa se limita a arquitecturas convolucionales ligeras de la misma familia de tamano; no se dispone de metricas de rendimiento para establecer diferencias cuantitativas.
+No se dispone de datos de rendimiento comparativo en la información proporcionada. La diferencia principal del repositorio archivado frente al original es la inmutabilidad de los bytes, no la arquitectura ni los parámetros.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es una redistribucion de pesos de terceros; cualquier incidencia debe reportarse contra el upstream `timm/resnest14d.gluon_in1k`.
-- Discrepancia en el recuento de parametros: la model card indica 10.611.688 y el safetensors del repositorio 10.634.024; conviene verificar cual corresponde al uso previsto.
-- El repositorio upstream sirve ahora un fichero distinto en la misma revision; quien no fije este archivo puede obtener pesos diferentes sin aviso.
-- Modelo exclusivamente de vision: no procesa texto, no soporta conversacion ni agentes, y no debe evaluarse con benchmarks de lenguaje.
-- Sesgos: al estar entrenado en ImageNet-1k, hereda los sesgos de clase, geograficos y culturales de ese dataset; no se documentan analisis de sesgo en la informacion disponible.
-- Riesgo de clasificacion erronea fuera de las 1.000 clases de ImageNet-1k; no se comporta como un detector abierto.
-- Licencia Apache-2.0 segun la model card, lo que en principio permite uso comercial, pero la informacion del repositorio de Hugging Face no declara licencia de forma explicita; conviene confirmarlo antes de produccion.
-- Sin garantias de mantenimiento: es un archivo congelado, no se esperan actualizaciones ni soporte.
-- No apto para tareas de seguridad critica sin validacion especifica del dominio.
+- El repositorio es una redistribución de pesos de terceros, no un modelo nuevo; cualquier uso debe respetar la licencia Apache-2.0 del upstream.
+- El campo de licencia del Hub no está declarado; la model card indica Apache-2.0, pero conviene verificarlo en la receta y en el repositorio original antes de uso comercial.
+- No hay benchmarks ni métricas verificadas; la model card advierte de que los números son reportados por el agente y no verificados por Enfuse.
+- El repositorio original sirve actualmente un fichero distinto con el mismo revision; usar este archivo solo tiene sentido si se necesita exactamente el SHA-256 archivado.
+- El modelo está entrenado en ImageNet-1k, por lo que hereda los sesgos de ese conjunto de datos (clases desequilibradas, predominancia de imágenes de objetos centrados, sesgos geográficos y culturales).
+- No es un modelo de lenguaje: no debe usarse para generación de texto, razonamiento, código ni tareas conversacionales.
+- La arquitectura ResNeSt-14d es ligera, por lo que su precisión en tareas complejas de visión será inferior a la de backbones más profundos.
+- No hay información sobre cuantizaciones disponibles ni sobre el pipeline de inferencia en el Hub.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/cahlen/resnest14d-gluon-in1k-archive
-- Upstream en Hugging Face: https://huggingface.co/timm/resnest14d.gluon_in1k
-- Revision upstream referenciada: b4997ec7e30ee4b3ecfb21d2282ef477d73fc19c
-- Receta Enfuse referenciada: 472270c1a1d850afe58e156b897ae5c6
-- Repositorio `timm`: no disponible en la informacion proporcionada
-- Paper de ResNeSt: no disponible en la informacion proporcionada
+- Receta de Enfuse Physical AI: https://physicalai.enfuse.ai/recipes/472270c1a1d850afe58e156b897ae5c6
+- Red Enfuse Physical AI: https://physicalai.enfuse.ai
+- Repositorio upstream (timm): https://huggingface.co/timm/resnest14d.gluon_in1k (revisión `b4997ec7e30ee4b3ecfb21d2282ef477d73fc19c`)

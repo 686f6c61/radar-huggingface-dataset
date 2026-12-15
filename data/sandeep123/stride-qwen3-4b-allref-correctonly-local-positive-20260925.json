@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "stride-qwen3-4b-stabilized-2048-local_positive-20260916",
-      "url": "https://huggingface.co/sandeep123/stride-qwen3-4b-stabilized-2048-local_positive-20260916",
-      "snippet": "Instructions to use sandeep123/stride-qwen3-4b-stabilized-2048-local_positive-20260916 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "sandeep123/stride-qwen3-4b-stabilized-2048-local_positive-alpha2 ...",
-      "url": "https://huggingface.co/sandeep123/stride-qwen3-4b-stabilized-2048-local_positive-alpha2-20260916",
-      "snippet": "Instructions to use sandeep123/stride-qwen3-4b-stabilized-2048-local_positive-alpha2-20260916 with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Stride Qwen3 4b Stabilized 2048 Token Uniform 20260916 - AI Model ...",
-      "url": "https://free2aitools.com/model/sandeep123/stride-qwen3-4b-stabilized-2048-token_uniform-20260916",
-      "snippet": "Registry entry for model Stride Qwen3 4b Stabilized 2048 Token Uniform 20260916; source metadata pending."
-    },
-    {
-      "title": "stride-qwen3-4b-stabilized-2048-local_positive-alpha2-20260916",
-      "url": "https://savrn.com/models/stride-qwen3-4b-stabilized-2048-local-positive-alpha2-20260916",
-      "snippet": "stride-qwen3-4b-stabilized-2048-local_positive-alpha2-20260916 from Kumar: license, access terms, disclosed training data, reported evaluations and the…"
-    },
-    {
-      "title": "Qwen",
-      "url": "https://qwen.ai/home",
-      "snippet": "Qwen is an AI assistant for everyone, powered by the Qwen series models. It&#x27;s free to use, open to all, and ready to help with creativity, collaboration, and endless possibilities."
-    }
-  ]
+  "sources": []
 }

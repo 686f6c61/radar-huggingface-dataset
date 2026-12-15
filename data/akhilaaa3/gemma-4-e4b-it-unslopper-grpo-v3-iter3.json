@@ -5,7 +5,7 @@
   "author": "akhilaaa3",
   "url": "https://huggingface.co/akhilaaa3/gemma-4-E4B-it-unslopper-grpo-v3-iter3",
   "created_at": "2026-12-12T01:08:12.000Z",
-  "updated_at": "2026-12-14T07:21:50.000Z",
+  "updated_at": "2026-12-14T07:46:01.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,8 +24,8 @@
     "license:gemma",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": 7941100874,
   "parameters_human": "7.94B",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "akhilaaa3/unslopper-grpo",
+  "renamed_at": "2026-12-15T10:20:12.295Z",
   "benchmarks": [],
   "sources": []
 }

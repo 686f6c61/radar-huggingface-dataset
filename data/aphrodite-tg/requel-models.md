@@ -2,88 +2,106 @@
 
 ## Resumen
 
-Requel models es un repositorio espejo que agrupa los pesos de varios modelos de procesamiento de imagen utilizados por Requel, una herramienta gratuita y no comercial de estilización de imagen y vídeo. El repositorio no contiene un modelo único, sino un conjunto de nueve archivos ONNX que cubren tres tareas principales: eliminación de fondo, superresolución y estilización anime. El autor del repositorio, aphrodite-tg, no entrenó ninguno de estos modelos; su función es exclusivamente distributiva, permitiendo que la aplicación Requel descargue únicamente los pesos que necesita en lugar de empaquetar unos 400 MB en cada compilación.
+Requel Models es un repositorio espejo de pesos en formato ONNX que utiliza la aplicacion Requel, una herramienta gratuita y no comercial de estilizacion de imagen y video. El repositorio no contiene ningun modelo entrenado por sus mantenedores (el usuario aphrodite-tg): agrupa en un unico lugar los once archivos de pesos que la aplicacion descarga bajo demanda, evitando empaquetar unos 400 MB dentro de cada compilacion del programa.
 
-La relevancia de este repositorio radica en su enfoque práctico de distribución de pesos con licencias mixtas. Cada archivo conserva su licencia original, que va desde Apache-2.0 y BSD-3-Clause hasta licencias no comerciales como CC-BY-NC-SA-4.0 y la licencia personalizada AnimeGAN-NC. Esto lo convierte en un caso interesante de gestión de dependencias de modelos en aplicaciones de código abierto, aunque su utilidad directa para desarrolladores externos es limitada, ya que los pesos son conversiones ONNX de modelos ya publicados por sus autores originales.
+El contenido es heterogeneo: incluye un detector de objetos salientes para eliminacion de fondo (U^2-Net), dos modelos de superresolucion de la familia Real-ESRGAN (x2 y x4), dos variantes de UltraSharpV2 para reescalado con preservacion de detalle, cuatro modelos AnimeGAN de estilizacion (v2 y v3 en estilos Ghibli, Hayao y Shinkai) y un etiquetador de imagenes basado en Vision Transformer (WD ViT Tagger v3) con su lista de etiquetas.
+
+El interes practico del repositorio es de distribucion y trazabilidad, no de investigacion: cada archivo conserva su licencia original, documentada en una tabla con autor y enlace a la fuente, y se publican sumas SHA-256 para verificar las descargas. La licencia global es mixta (`other`), con varios archivos restringidos a uso no comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U^2-Net (deteccion de objetos salientes), Real-ESRGAN (superresolucion), UltraSharpV2 (superresolucion), AnimeGANv2/v3 (estilizacion) |
-| Parametros totales | no disponible (cada archivo tiene parametros distintos) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelos de vision por computador) |
-| Tipos de cuantizacion | no disponible (archivos ONNX en FP32) |
-| Idiomas soportados | no aplicable (procesamiento de imagen) |
-| Licencia | Mixta: Apache-2.0, BSD-3-Clause, CC-BY-NC-SA-4.0, AnimeGAN-NC |
-| Formato de pesos | ONNX (safetensors no aplicable) |
+| Arquitectura | Mixta por archivo: U^2-Net (deteccion de objetos salientes), RRDB/ESRGAN (superresolucion), generadores GAN de estilizacion (AnimeGAN), Vision Transformer (etiquetado) |
+| Parametros totales | No disponible (no se publican recuentos por archivo) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelos de vision, no de lenguaje) |
+| Tipos de cuantizacion | No disponible; los archivos se distribuyen ya exportados a ONNX, sin variantes cuantizadas documentadas |
+| Idiomas soportados | No disponible (las etiquetas del tagger estan en ingles) |
+| Licencia | Mixta (`other`): Apache-2.0, BSD-3-Clause, CC-BY-NC-SA-4.0 y AnimeGAN-NC |
+| Formato de pesos | ONNX (mas un CSV de etiquetas y un archivo `checksums.sha256`) |
+
+Tamano total del repositorio: 0,8 GB. Desglose por archivo:
+
+| Archivo | Tamano | Licencia | Autor |
+|---|---:|---|---|
+| `u2net.onnx` | 168 MB | Apache-2.0 | Xuebin Qin y autores de U^2-Net |
+| `RealESRGAN_x2plus.onnx` | 64 MB | BSD-3-Clause | Xintao Wang y autores de Real-ESRGAN |
+| `RealESRGAN_x4plus.onnx` | 64 MB | BSD-3-Clause | Xintao Wang y autores de Real-ESRGAN |
+| `UltraSharpV2.onnx` | 49 MB | CC-BY-NC-SA-4.0 | Kim2091 |
+| `UltraSharpV2_Lite.onnx` | 29 MB | CC-BY-NC-SA-4.0 | Kim2091 |
+| `AnimeGANv2.onnx` | 10 MB | AnimeGAN-NC | Asher Chan (TachibanaYoshino) |
+| `AnimeGANv3_Ghibli_c1_e299.onnx` | 7 MB | AnimeGAN-NC | Asher Chan (TachibanaYoshino) |
+| `AnimeGANv3_Hayao_36.onnx` | 4 MB | AnimeGAN-NC | Asher Chan (TachibanaYoshino) |
+| `AnimeGANv3_Shinkai_37.onnx` | 4 MB | AnimeGAN-NC | Asher Chan (TachibanaYoshino) |
+| `wd-vit-tagger-v3.onnx` | 361 MB | Apache-2.0 | SmilingWolf |
+| `wd-vit-tagger-v3-tags.csv` | 0 MB | Apache-2.0 | SmilingWolf |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene nueve archivos ONNX que corresponden a arquitecturas diferentes. U^2-Net es una red convolucional en dos niveles (two-level nested U-structure) disenada para deteccion de objetos salientes y eliminacion de fondo. Real-ESRGAN es un modelo de superresolucion basado en GAN con arquitectura RRDBNet, entrenado con datos sinteticos de alta fidelidad. UltraSharpV2 es un modelo de superresolucion 4x orientado a preservar detalles finos. AnimeGANv2 y AnimeGANv3 son generadores basados en GAN para transformar fotografias en estilos de animacion (Ghibli, Hayao, Shinkai).
+El repositorio no documenta arquitecturas ni procesos de entrenamiento propios: los pesos provienen de proyectos externos y se redistribuyen sin modificaciones cuando existe una copia upstream identica, o como conversiones a ONNX cuando el proyecto original solo publica checkpoints de PyTorch (`.pth`), caso de los dos Real-ESRGAN y de UltraSharpV2.
 
-No se dispone de informacion sobre el entrenamiento de estos modelos en la model card del repositorio, ya que ninguno fue entrenado por el autor del mismo. Los datos de entrenamiento, el numero de tokens o iteraciones y las tecnicas de alineacion (RLHF, DPO) no son aplicables a estos modelos de vision. Las conversiones a ONNX fueron realizadas por terceros o por el propio autor del repositorio, y no se documentan los detalles de la conversion.
+Por familia, las arquitecturas conocidas de los proyectos de origen son: U^2-Net, una red de dos niveles con modulos residuales U-blocks para segmentacion de objetos salientes; Real-ESRGAN, basada en bloques RRDB con entrenamiento sobre degradaciones sinteticas para superresolucion realista; AnimeGANv2 y v3, generadores GAN con perdidas de consistencia de contenido y estilo para transferencia de estilo anime; y WD ViT Tagger v3, un Vision Transformer que produce puntuaciones multi-etiqueta sobre un vocabulario de etiquetas de danbooru. No hay informacion en la model card sobre volumen de datos, regimen de entrenamiento ni tecnicas de ajuste.
 
 ## Capacidades
 
-- Eliminacion de fondo y deteccion de objetos salientes mediante U^2-Net, con salida en mapa de profundidad o mascara binaria.
-- Superresolucion 2x con RealESRGAN_x2plus, adecuado para duplicar resolucion manteniendo calidad.
-- Superresolucion 4x con RealESRGAN_x4plus y UltraSharpV2, con enfasis en nitidez y preservacion de detalles.
-- Estilizacion anime en tres variantes: AnimeGANv2 (estilo generico), AnimeGANv3 Ghibli (estilo Studio Ghibli), AnimeGANv3 Hayao (estilo Hayao Miyazaki) y AnimeGANv3 Shinkai (estilo Makoto Shinkai).
-- Variante ligera UltraSharpV2_Lite para entornos con recursos limitados.
-- Todos los archivos estan en formato ONNX, lo que permite inferencia con ONNX Runtime en CPU, GPU o NPU.
+- Eliminacion de fondo y deteccion de objetos salientes mediante `u2net.onnx`.
+- Superresolucion x2 y x4 de imagenes con `RealESRGAN_x2plus.onnx` y `RealESRGAN_x4plus.onnx`.
+- Reescalado x4 con preservacion de detalle mediante `UltraSharpV2.onnx`, y variante ligera `UltraSharpV2_Lite.onnx` de menor coste.
+- Estilizacion anime generica con `AnimeGANv2.onnx`.
+- Estilizacion en tres estilos concretos: Ghibli (`AnimeGANv3_Ghibli_c1_e299.onnx`), Hayao (`AnimeGANv3_Hayao_36.onnx`) y Shinkai (`AnimeGANv3_Shinkai_37.onnx`).
+- Etiquetado automatico de imagenes de vestuario con `wd-vit-tagger-v3.onnx`, usando el vocabulario de `wd-vit-tagger-v3-tags.csv`.
+- Ejecucion en formato ONNX, lo que permite inferencia con ONNX Runtime en CPU o GPU sin dependencias de PyTorch.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, capacidades de agente ni soporte multilingue: son modelos de vision puramente.
 
 ## Casos de uso
 
-- Preprocesado de imagenes en aplicaciones de diseno grafico: el modelo U^2-Net permite separar el sujeto del fondo de forma automatica, lo que agiliza el flujo de trabajo en herramientas de composicion y retoque fotografico.
-- Mejora de imagenes de baja resolucion en archivos digitales: RealESRGAN_x2plus y x4plus pueden escalar imagenes antiguas o comprimidas, recuperando detalles que se pierden con metodos de interpolacion clasica.
-- Generacion de contenido para redes sociales: UltraSharpV2 permite afinar imagenes antes de publicarlas, mejorando la percepcion de calidad sin necesidad de edicion manual.
-- Estilizacion artistica de fotogramas de video: los modelos AnimeGANv3 pueden transformar secuencias de video en estilos anime, lo que resulta util para creadores de contenido que buscan una estetica concreta.
-- Creacion de avatares o ilustraciones con estetica anime: AnimeGANv2 y sus variantes permiten convertir retratos fotograficos en ilustraciones con estilos reconocibles (Ghibli, Shinkai, Hayao) de forma automatica.
-- Integracion en pipelines de procesamiento por lotes: al ser archivos ONNX independientes, pueden orquestarse con ONNX Runtime o herramientas como rembg para procesar grandes volumenes de imagenes sin depender de una GPU especifica.
+- Eliminacion de fondo en herramientas de edicion: `u2net.onnx` genera una mascara de objeto saliente que se aplica como canal alfa para recortar sujetos en fotos de producto o retratos, sin necesidad de segmentacion manual.
+- Restauracion y reescalado de imagenes antiguas o de baja resolucion: `RealESRGAN_x4plus.onnx` multiplica por cuatro la resolucion con un modelo entrenado frente a degradaciones realistas, adecuado para digitalizar material de archivo.
+- Flujos de impresion o publicacion: `RealESRGAN_x2plus.onnx` ofrece un aumento moderado con menor coste computacional cuando no se necesita el factor x4.
+- Estilizacion artistica de fotos para proyectos personales o academicos: los modelos AnimeGAN convierten fotografias en ilustraciones con estetica anime, Ghibli, Hayao o Shinkai; al ser de uso no comercial, encajan en docencia, investigacion y proyectos sin animo de lucro.
+- Etiquetado automatico de catalogos de vestuario: `wd-vit-tagger-v3.onnx` puntua etiquetas sobre cada imagen y alimenta una biblioteca de conjuntos indexada por atributos, tal como describe la model card para la funcion de biblioteca de Requel.
+- Preprocesado en pipelines de vision por computador: los ONNX se integran en ONNX Runtime para segmentar, reescalar y etiquetar lotes de imagenes antes de pasarlos a otro modelo, con verificacion de integridad mediante `sha256sum -c checksums.sha256`.
+- Distribucion de aplicaciones de escritorio: el propio caso de uso del repositorio, servir como CDN de pesos para que una aplicacion descargue solo los archivos que el usuario necesita en lugar de incluirlos en el binario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de rendimiento, comparativas con otros modelos ni evaluaciones cuantitativas de calidad. Los modelos originales (U^2-Net, Real-ESRGAN, AnimeGAN) tienen benchmarks publicados en sus respectivos repositorios, pero este espejo no los reproduce.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de PSNR, SSIM, LPIPS, IoU ni mAP para ninguno de los archivos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, aunque los archivos ONNX de tamano reducido (4-168 MB) sugieren que pueden ejecutarse en GPU con 2-4 GB de VRAM o incluso en CPU.
-- GPU recomendadas: no se especifican, pero modelos de este tamano funcionan en GPUs de consumo como GTX 1060, RTX 2060 o superiores.
-- Compatibilidad con consumer GPU: si, todos los archivos son ONNX y pueden ejecutarse con ONNX Runtime en CPU o GPU.
-- Opciones de despliegue: ONNX Runtime, rembg (para U^2-Net), herramientas de conversion de imagen por lotes.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia por tamano de archivo, los modelos AnimeGAN (4-10 MB) y UltraSharpV2_Lite (29 MB) son los mas ligeros; `wd-vit-tagger-v3.onnx` (361 MB) y `u2net.onnx` (168 MB) son los mas pesados en memoria.
+- GPU recomendadas: no disponible. Al ser modelos ONNX pequenos, cualquier GPU con soporte de ONNX Runtime (CUDA o DirectML) deberia poder ejecutarlos; no se documentan modelos concretos como A100, H100 o RTX 4090.
+- Caben en GPU de consumo: previsiblemente si, dado que el archivo mas grande ocupa 361 MB, pero la model card no lo confirma ni indica que tarjetas concretas se han probado.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU) es el runtime natural; la aplicacion Requel los consume directamente. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision ONNX.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Tarea | Licencia | Formato |
-|---|---|---|---|---|
-| U^2-Net (este repo) | 168 MB | Eliminacion de fondo | Apache-2.0 | ONNX |
-| rembg (u2net) | ~170 MB | Eliminacion de fondo | MIT | ONNX |
-| Real-ESRGAN (este repo) | 64 MB | Superresolucion 2x/4x | BSD-3-Clause | ONNX |
-| Real-ESRGAN (original) | ~64 MB | Superresolucion 2x/4x | BSD-3-Clause | PyTorch (.pth) |
-| AnimeGANv3 (este repo) | 4-7 MB | Estilizacion anime | AnimeGAN-NC | ONNX |
-| AnimeGANv3 (original) | 4-7 MB | Estilizacion anime | AnimeGAN-NC | ONNX |
-
-La principal diferencia con las alternativas es el formato: este repositorio ofrece conversiones ONNX listas para usar, mientras que los proyectos originales publican pesos en PyTorch. Para U^2-Net, la herramienta rembg ya distribuye el mismo archivo ONNX, por lo que este repositorio no anade valor en ese caso concreto.
+No disponible. El repositorio agrupa modelos de tareas distintas (segmentacion, superresolucion, estilizacion, etiquetado) y la informacion proporcionada no incluye datos de rendimiento que permitan compararlos con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencias mixtas: varios archivos (UltraSharpV2, AnimeGANv2/v3) tienen restricciones de uso no comercial. Cualquier uso comercial requiere permiso explicito de los autores originales.
-- Modelos no entrenados por el autor del repositorio: la calidad y el comportamiento de cada modelo dependen de sus autores originales, y este repositorio no ofrece garantias adicionales.
-- Conversiones ONNX sin verificar: algunos archivos son conversiones realizadas por terceros y no tienen una copia upstream equivalente, por lo que podrian presentar diferencias de precision respecto a los pesos originales.
-- Sin soporte ni mantenimiento: el repositorio es un espejo estatico; no se proporcionan actualizaciones, correcciones ni soporte tecnico.
-- Riesgo de alucinacion: no aplicable, al ser modelos de vision y no generativos de texto.
-- Sesgos: no se documentan sesgos especificos, pero los modelos de estilizacion pueden tener preferencias esteticas implicitas derivadas de sus datos de entrenamiento.
+- Licencia mixta: `UltraSharpV2.onnx`, `UltraSharpV2_Lite.onnx` y los cuatro modelos AnimeGAN son de uso exclusivamente no comercial. Para uso comercial hay que solicitar autorizacion al autor original; en el caso de AnimeGAN existe una carta de autorizacion comercial bajo peticion por correo.
+- CC-BY-NC-SA-4.0 exige atribucion y compartir las adaptaciones bajo los mismos terminos, ademas de prohibir el uso comercial.
+- Los archivos Apache-2.0 y BSD-3-Clause permiten uso comercial, pero obligan a conservar el texto de licencia, la atribucion y, en BSD, el aviso de copyright y la exencion de responsabilidad.
+- El repositorio es un espejo no oficial: no todos los archivos tienen copia upstream identica; varios son conversiones a ONNX realizadas por el mantenedor del espejo, sin documentacion del procedimiento de conversion ni de posibles diferencias numericas frente a los pesos originales.
+- El mantenedor declara que eliminara el espejo si algun autor lo solicita, por lo que la disponibilidad a largo plazo no esta garantizada.
+- No hay informacion sobre sesgos, tasas de alucinacion ni limitaciones de dominio de los modelos subyacentes; al tratarse de modelos de vision, el riesgo relevante es de artefactos, halos o perdida de detalle en superresolucion y de estilizaciones que alteren rasgos faciales.
+- Las etiquetas del tagger estan en ingles y orientadas a vocabulario de danbooru, lo que limita su utilidad fuera de ese dominio.
+- No se documentan requisitos de version de ONNX Runtime ni de operadores ONNX soportados, lo que puede provocar incompatibilidades en runtimes antiguos.
+- La fecha de creacion del repositorio (2026-09-02) y la ausencia de descargas registradas implican que no hay evidencia publica de uso en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/aphrodite-tg/requel-models
-- Proyecto Requel: https://gitgud.io/xchange-life/xcl-requel-experiments
-- U^2-Net original: https://github.com/xuebinqin/U-2-Net
-- Real-ESRGAN original: https://github.com/xinntao/Real-ESRGAN
-- AnimeGANv2 original: https://github.com/TachibanaYoshino/AnimeGANv2
-- AnimeGANv3 original: https://github.com/TachibanaYoshino/AnimeGANv3
-- UltraSharpV2 en OpenModelDB: https://openmodeldb.info/models/4x-UltraSharpV2
-- Archivo u2net.onnx de rembg: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx
+- Repositorio en Hugging Face: https://huggingface.co/aphrodite-tg/requel-models
+- Aplicacion Requel: https://gitgud.io/xchange-life/xcl-requel-experiments
+- U^2-Net: https://github.com/xuebinqin/U-2-Net
+- Copia de `u2net.onnx` en releases de rembg: https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx
+- Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
+- UltraSharpV2 (OpenModelDB): https://openmodeldb.info/models/4x-UltraSharpV2
+- AnimeGANv2: https://github.com/TachibanaYoshino/AnimeGANv2
+- AnimeGANv3: https://github.com/TachibanaYoshino/AnimeGANv3
+- Release de AnimeGANv3 con los ONNX de Hayao y Shinkai: https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Hayao_36.onnx y https://github.com/TachibanaYoshino/AnimeGANv3/releases/download/v1.1.0/AnimeGANv3_Shinkai_37.onnx
+- WD ViT Tagger v3: https://huggingface.co/SmilingWolf/wd-vit-tagger-v3
+- Licencia CC-BY-NC-SA-4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/

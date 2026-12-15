@@ -2,113 +2,103 @@
 
 ## Resumen
 
-El modelo `chinese-roberta-text-genre-classifier-onnx` es un clasificador de texto en chino que determina el genero o tipo de contenido de un texto (genero discursivo), no su tematica. Distingue siete categorias: relato en primera persona, noticia, consejo o divulgacion, comunicado oficial, publicidad, discusion y contenido invalido. Lo desarrolla el usuario AxcLogo y se distribuye bajo licencia Apache 2.0. Esta pensado para el precribado y enrutado de contenido generado por usuarios (UGC) en redes sociales, comentarios, formularios de reclamacion y notas de prensa.
+El modelo `chinese-roberta-text-genre-classifier-onnx` es un clasificador de genero textual en chino de siete clases desarrollado por el usuario AxcLogo. Su proposito no es identificar el tema de un texto, sino su tipo de contenido: relato en primera persona, noticia, consejo divulgativo, comunicado oficial, anuncio publicitario, discusion o contenido invalido. Se apoya en `hfl/minirbt-h288`, un modelo BERT de 6 capas y 288 dimensiones ocultas (12 millones de parametros) destilado a partir de un profesor de 12 capas `hfl/chinese-roberta-wwm-ext` afinado en la misma tarea.
 
-Tecnicamente es un fine-tuning del modelo base `hfl/chinese-roberta-wwm-ext` (12 capas, dimension oculta 768), exportado a ONNX con cuantizacion dinamica INT8 por canal y pensado para ejecutarse en CPU con unicamente ONNX Runtime, sin necesidad de PyTorch. El repositorio ocupa aproximadamente 0,1 GB y el modelo pesa unos 107 MB.
+El modelo se distribuye como ONNX cuantizado dinamicamente a INT8, con un peso de aproximadamente 10,2 MB y un rendimiento declarado de unas 100 clasificaciones por segundo en un solo nucleo de CPU. Esta orientacion a entornos de bajos recursos (edge, CPU mononucleo, sin dependencia de PyTorch ni Transformers) lo hace relevante para tareas de pre-filtrado y triaje de contenido generado por usuarios a gran escala, donde el coste por inferencia y la latencia importan mas que la maxima precision posible.
 
-Su relevancia practica reside en el coste de despliegue: al ser un clasificador compacto y cuantizado que corre en CPU a 20-30 textos por segundo con dos hilos, permite montar un filtro previo de moderacion o triaje antes de invocar modelos generativos mas caros. La entrada se trunca a 256 tokens manteniendo cabeza y cola del texto.
+La ficha se basa en la informacion publicada en la model card y en los metadatos del repositorio de Hugging Face. No se dispone de informacion sobre el proceso de anotacion de datos, el tamano exacto del conjunto de entrenamiento ni resultados de benchmarks frente a terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo RoBERTa (base `hfl/chinese-roberta-wwm-ext`, 12 capas, hidden 768) |
-| Parametros totales | no disponible (peso del artefacto ONNX INT8: aproximadamente 107 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (truncado cabeza+cola) |
-| Tipos de cuantizacion | INT8 dinamico por canal para MatMul, embeddings de palabra INT8 por columnas; proyeccion de salida de la FFN de la primera capa en FP32 |
+| Arquitectura | BERT (6 capas, 8 cabezas de atencion, hidden size 288, FFN 1152) |
+| Parametros totales | 12 millones (modelo base `hfl/minirbt-h288`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (cabeza y cola del texto) |
+| Tipos de cuantizacion | INT8 dinamica (ONNX) |
 | Idiomas soportados | chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (opset 17), con `tokenizer.json` y `model_meta.json` |
+| Formato de pesos | ONNX (runtime `onnxruntime`), safetensors en el repositorio |
+| Tarea | Clasificacion de genero textual en 7 clases |
+| Vocabulario | 9.232 tokens WordPiece (podado desde 21.128) |
+| Tamano del modelo | ~10,2 MB (repo completo 0,6 GB) |
+| Runtime | ONNX Runtime `CPUExecutionProvider` |
+| Dependencias | `onnxruntime`, `tokenizers`, `numpy` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `hfl/chinese-roberta-wwm-ext`, un encoder transformer de 12 capas y 768 dimensiones ocultas con tokenizacion BERT adaptada al chino. Sobre esa base se anadio una cabeza de clasificacion de 7 clases y se hizo fine-tuning durante 4 epocas con perdida de entropia cruzada. La exportacion a ONNX usa opset 17; la cuantizacion es dinamica INT8 por canal para las operaciones MatMul y por columnas para los embeddings de palabra, dejando la proyeccion de salida de la FFN de la primera capa en FP32 por valores atipicos de activacion. Segun el autor, la cuantizacion cuesta aproximadamente 0,003 de accuracy frente a FP32.
+El modelo sigue una arquitectura BERT estandar de 6 capas con 288 dimensiones ocultas y 8 cabezas de atencion, correspondiente al checkpoint `hfl/minirbt-h288` (revision `dc4eebb`). Fue obtenido mediante destilacion de conocimiento a partir de un profesor `hfl/chinese-roberta-wwm-ext` de 12 capas afinado tambien en la tarea de clasificacion de genero textual. La destilacion combina tres senales: divergencia KL sobre etiquetas suaves con temperatura T=2, entropia cruzada sobre etiquetas duras y error cuadratico medio sobre estados ocultos intermedios, aplicadas sobre datos etiquetados, texto no etiquetado del dominio y variantes aumentadas.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset. Si se indica que los datos de entrenamiento proceden de publicaciones web chinas, comentarios, formularios de reclamacion y noticias, y que el conjunto de evaluacion se recogio con posterioridad a todos los datos de entrenamiento (particion temporal). El etiquetado del conjunto de test lo realizaron dos anotadores LLM con adjudicacion humana de cada desacuerdo. La entrada se normaliza en espacios en blanco y, si supera el presupuesto de 256 tokens, se conservan la cabeza y la cola del texto. Cuando un texto encaja en varias categorias se aplica una prioridad fija: invalid → statement → news → experience → ad → tip → discussion.
+Tras la destilacion, el vocabulario se podo de 21.128 a 9.232 tokens WordPiece observados en el corpus del dominio; los caracteres no vistos se mapean a `[UNK]`. El modelo se exporto a ONNX y se cuantizo dinamicamente a INT8, lo que reduce el tamano a unos 10,2 MB. Segun el autor, la precision iguala a la de la version previa de 12 capas con una decima parte del tamano y unas 8 veces mas velocidad en CPU mononucleo. El preprocesado colapsa espacios en blanco y conserva cabeza y cola del texto hasta 256 tokens.
 
 ## Capacidades
 
-- Clasificacion de genero o tipo de contenido en chino en 7 clases: `experience` (relato en primera persona), `news` (noticia), `tip` (consejo o divulgacion), `statement` (comunicado oficial), `ad` (publicidad), `discussion` (discusion o pregunta) e `invalid` (contenido ilegible).
-- Devuelve probabilidades por clase (softmax sobre los logits), no solo la etiqueta ganadora.
-- Acepta un texto por llamada; para publicaciones se recomienda concatenar titulo y cuerpo con un salto de linea, y para comentarios pasar solo el comentario.
-- Truncado cabeza+cola para entradas largas, preservando informacion del inicio y del final del texto.
-- Inferencia en CPU con ONNX Runtime, sin dependencia de PyTorch.
-- Interfaz programatica mediante `handler.py` con funciones `load(model_dir)` y `predict(model, {"text": ...})`.
-- No realiza juicio de veracidad, tematica, sentimiento ni riesgo; se limita a la clasificacion de genero.
+- Clasificacion de texto chino en siete clases: `experience`, `news`, `tip`, `statement`, `ad`, `discussion` e `invalid`.
+- Regla de desempate determinista por prioridad: `invalid` → `statement` → `news` → `experience` → `ad` → `tip` → `discussion`.
+- Salida con etiqueta, puntuacion de confianza y distribucion de probabilidad sobre las siete clases.
+- Metodo `classify_post` para concatenar titulo y cuerpo de una publicacion; los comentarios se clasifican de forma independiente.
+- Procesamiento de textos cortos y medianos hasta 256 tokens.
+- Ejecucion en CPU mononucleo con ONNX Runtime; opcion de `threads=2` para duplicar el rendimiento en equipos multinucleo.
+- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni modo de pensamiento: es un clasificador discriminativo.
 
 ## Casos de uso
 
-- Moderacion y triaje de comentarios en redes sociales: el clasificador separa contenido invalido, publicidad y discusion antes de aplicar reglas o modelos generativos, reduciendo el volumen que llega a etapas mas costosas. Su velocidad de 20-30 textos por segundo en dos hilos de CPU lo hace viable para flujos de alto volumen.
-- Enrutado de formularios de reclamacion: los formularios de formato fijo se clasifican casi perfectamente segun el autor, por lo que se pueden derivar automaticamente a los equipos de atencion al cliente o de analisis de incidencias segun si son relato de experiencia, comunicado o consulta.
-- Deteccion de publicidad y captacion de leads en foros y grupos: la clase `ad` permite identificar reclutamiento, promociones y generacion de contactos, util para filtrar spam comercial en comunidades de empleo o compraventa.
-- Separacion de noticias frente a opiniones y relatos personales en agregadores de contenido: la clase `news` con F1 de 0,870 permite etiquetar automaticamente piezas informativas frente a testimonios o debates.
-- Prefiltro de contenido para paneles de analisis reputacional: al distinguir comunicados oficiales de relatos de usuarios, facilita agrupar menciones institucionales y experiencias de clientes en vistas separadas.
-- Clasificacion de genero en pipelines de investigacion sobre UGC chino: el modelo sirve como anotador automatico de bajo coste en estudios de discurso en redes, con la advertencia de revisar manualmente las clases minoritarias (`statement`, `invalid`).
-- Filtrado de ruido previo a indexacion o busqueda: la clase `invalid` descarta marcadores de posicion, nombres sueltos, emojis y texto corrupto antes de almacenar o procesar el contenido.
+- Triaje de contenido generado por usuarios en plataformas sociales: clasificar publicaciones y comentarios antes de un analisis tematico permite separar relatos personales de noticias o anuncios y priorizar el enrutado.
+- Deteccion de spam y publicidad encubierta: la clase `ad` permite filtrar promociones y generacion de leads en formularios y comentarios con un coste de inferencia muy bajo.
+- Moderacion y filtrado de contenido: la clase `invalid` identifica placeholders, nombres sueltos, emojis o texto corrupto, y puede usarse como primer filtro antes de modelos mas costosos.
+- Verificacion de fuentes y noticias: distinguir `news` de `experience` ayuda a enrutar contenidos hacia verificacion editorial o hacia canales de atencion al usuario.
+- Procesamiento de formularios y reclamaciones: clasificar envios entrantes como relato de experiencia, comunicado o discusion permite asignarlos a colas de atencion adecuadas sin modelos generativos.
+- Despliegue en edge o entornos sin GPU: con 10,2 MB y ejecucion en CPU mononucleo, es adecuado para gateways, dispositivos embebidos o servicios con presupuesto de memoria y latencia muy ajustado.
+- Pre-filtrado en pipelines de analisis de opinion: al eliminar anuncios y contenido invalido antes de un analizador de sentimiento o de topicos se reduce el volumen procesado por modelos mas grandes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre un conjunto de test de 1.121 textos recogidos despues de todos los datos de entrenamiento (particion temporal), evaluados con el modelo ONNX INT8 en CPU. Datos no verificados de forma independiente.
+Resultados declarados por el autor en el model-index (no verificados):
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,865 (IC bootstrap 95 %: 0,844-0,885) |
-| Macro-F1 (7 clases) | 0,728 (IC: 0,60-0,80; `statement` e `invalid` con muy pocas muestras) |
-| F1 (first-hand account / `experience`) | 0,950 |
-| F1 (news report / `news`) | 0,870 |
+| Accuracy (held-out, time split) | 0,863 |
+| F1 (clase `experience`) | 0,948 |
+| F1 (clase `news`) | 0,868 |
 
-Desglose por clase:
-
-| Clase | Precision | Recall | F1 |
-|---|---|---|---|
-| experience | 0,972 | 0,930 | 0,950 |
-| news | 0,921 | 0,824 | 0,870 |
-| tip | 0,738 | 0,794 | 0,765 |
-| ad | 0,630 | 0,707 | 0,667 |
-| discussion | 0,623 | 0,736 | 0,675 |
-| invalid | 0,500 | 0,500 | 0,500 |
-| statement | 1,000 | 0,500 | 0,667 |
-
-Las confusiones principales se dan entre `experience` y `discussion` en publicaciones cortas de redes sociales, y entre `tip` y `ad`. Los formularios de reclamacion de formato fijo se clasifican casi perfectamente; los casos mas dificiles son las publicaciones muy cortas y los pies de video compuestos solo por hashtags. No se han publicado comparaciones con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para comparaciones frente a terceros ni para el resto de clases.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU mediante ONNX Runtime; no requiere GPU ni PyTorch.
-- Huella en disco del artefacto ONNX INT8: aproximadamente 107 MB (repositorio de aproximadamente 0,1 GB).
-- VRAM estimada: no aplica en el escenario previsto (CPU); no se dispone de cifras para ejecucion en GPU.
-- Throughput declarado: 20-30 textos por segundo con 2 hilos de CPU.
-- Latencia por texto: no disponible de forma explicita (derivable del throughput, del orden de decenas de milisegundos por texto).
-- GPU recomendadas: no disponible; el modelo esta disenado para CPU.
-- Cabe en cualquier equipo de consumo al ejecutarse en CPU; no se especifican requisitos de memoria RAM.
-- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider`; el repositorio incluye `handler.py` con la logica de carga y prediccion. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Dependencias de inferencia: `onnxruntime`, `tokenizers`, `huggingface_hub` y `numpy`.
+- VRAM estimada: 0 GB; el modelo esta pensado para ejecucion en CPU.
+- GPU recomendadas: no disponibles; el runtime declarado es ONNX Runtime `CPUExecutionProvider`.
+- Cabe en GPU consumer: no aplica; el uso previsto es CPU, incluido CPU mononucleo.
+- Opciones de despliegue: ONNX Runtime con `CPUExecutionProvider`; el repositorio incluye `inference.py` y `requirements.txt` con `onnxruntime`, `tokenizers` y `numpy`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento estimado: unas 100 clasificaciones por segundo en un solo nucleo de CPU; con `threads=2` se aproximadamente duplica en equipos multinucleo.
+- Latencia estimada: no disponible de forma explicita, aunque a 100 textos por segundo en un nucleo corresponde un orden de 10 ms por texto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| `chinese-roberta-text-genre-classifier-onnx` (este) | 12 M (INT8, ~10,2 MB) | 256 tokens | Apache 2.0 | ONNX, CPU mononucleo, 7 clases |
+| `hfl/minirbt-h288` | 12 M | 512 tokens (BERT estandar) | Apache 2.0 | Modelo base sin afinado para esta tarea |
+| `hfl/chinese-roberta-wwm-ext` | ~102 M | 512 tokens | Apache 2.0 | Profesor de 12 capas; mayor coste y tamano |
+| Version previa de 12 capas del mismo autor | no disponible | no disponible | no disponible | El autor indica que la version ONNX iguala su precision con 1/10 del tamano y ~8x velocidad |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| chinese-roberta-text-genre-classifier-onnx | no disponible (base de 12 capas, hidden 768) | 256 tokens | Apache 2.0 | ONNX INT8 | Clasificador de genero en chino, solo CPU |
-| hfl/chinese-roberta-wwm-ext (modelo base) | no disponible | no disponible | no disponible en la informacion | safetensors/PyTorch | Encoder chino sin cabeza de clasificacion de genero |
-| Alternativas de clasificacion de genero en chino | no disponible | no disponible | no disponible | no disponible | No se han identificado en la informacion disponible |
+No se dispone de datos de benchmarks comparativos frente a estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Clasifica unicamente el genero del texto; no evalua veracidad, tematica, sentimiento ni riesgo.
-- Entrenado con publicaciones web chinas, comentarios, formularios de reclamacion y noticias; otros dominios como documentos formales o registros de chat quedan fuera de distribucion.
-- Las clases `statement` e `invalid` son raras en los datos; sus metricas (F1 de 0,667 y 0,500 respectivamente) son poco fiables y deben tratarse con cautela.
-- Confusiones documentadas entre `experience` y `discussion` en textos cortos, y entre `tip` y `ad`.
-- Los textos muy cortos y los pies de video con solo hashtags son los casos mas dificiles.
-- Ventana de contexto limitada a 256 tokens con truncado cabeza+cola; textos mas largos pierden contenido intermedio.
-- Solo soporta chino; no hay capacidades multilingues.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente.
-- Licencia Apache 2.0, que permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia; conviene revisar los terminos del modelo base.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Solo soporta chino; no se declara cobertura de otros idiomas.
+- La ventana de 256 tokens implica truncado en textos largos, conservando solo cabeza y cola.
+- El vocabulario podado a 9.232 tokens provoca que caracteres fuera del dominio se mapeen a `[UNK]`, lo que puede degradar la clasificacion en textos con jerga o dominios no vistos.
+- La regla de desempate por prioridad puede asignar una clase dominante cuando un texto encaja en varias, lo que puede no coincidir con la intencion del usuario.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea en textos ambiguos o muy cortos.
+- Los resultados de benchmarks estan declarados por el autor y no estan verificados.
+- No se documentan sesgos conocidos ni evaluaciones de robustez frente a texto adversarial.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda validar el rendimiento en el dominio concreto antes de produccion.
+- El autor indica que el profesor afinado no se distribuye, por lo que no es posible reproducir la destilacion a partir de los artefactos publicados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AxcLogo/chinese-roberta-text-genre-classifier-onnx
-- Modelo base: https://huggingface.co/hfl/chinese-roberta-wwm-ext
-- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos.
+- Hugging Face: https://huggingface.co/AxcLogo/chinese-roberta-text-genre-classifier-onnx
+- Modelo base: https://huggingface.co/hfl/minirbt-h288
+- Profesor: https://huggingface.co/hfl/chinese-roberta-wwm-ext
+- Documentacion en chino: README_zh-CN.md (referenciado en la model card, sin URL directa disponible)

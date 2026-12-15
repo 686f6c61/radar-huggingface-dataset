@@ -2,109 +2,101 @@
 
 ## Resumen
 
-Gemma-4-31B-Loop-Compact es un paquete de adaptadores publicado por Matt West (xmattwest) sobre el modelo denso `google/gemma-4-31B-it` de Google. No se trata de un modelo entrenado desde cero, sino de una retrofijación (retrofit) que introduce recurrencia en profundidad sobre un transformer denso congelado: se reutilizan las capas L24 a L42 en múltiples pasadas (K = 1 a 4) mediante un puente de rotación ortogonal de 5376 x 5376 calculado en forma cerrada con SVD Orthogonal Procrustes. El objetivo es habilitar razonamiento multi-paso latente sin generar tokens de cadena de pensamiento (`0-CoT`).
+Gemma-4-31B-Loop-Compact es un paquete de adaptadores y compresión desarrollado por Matt West (xmattwest) sobre el modelo base `google/gemma-4-31B-it`. Su objetivo es convertir un transformer denso congelado en un modelo con recurrencia de profundidad (looped transformer) mediante un puente Procrustes ortogonal de 5376x5376, adaptadores Loop-LoRA indexados por paso (K=1..4) y una compresión "hourglass" en INT4/INT8 con poda del 25% del ancho de las MLP externas. El resultado reduce el peso de 62,55 GB a 23,08 GB, permitiendo ejecutarlo en una única GPU de 24 GB.
 
-El problema técnico que aborda es concreto: al intentar reconectar la salida de la capa 42 con la entrada de la capa 24, los estados residuales quedan casi ortogonales (coseno +0.0514, unos 87.1 grados), de modo que el bucle ingenuo inyecta señal desalineada y provoca una deriva KL de 0.3626 nats. La rotación Procrustes corrige esa geometría y reduce la deriva un 84% (hasta 0.0581 nats) sin ningún paso de gradiente.
+El problema técnico que aborda es la rotación de coordenadas de 87,1 grados entre la salida del bucle (capa 42) y la entrada del bucle (capa 24), que hace fallar los bucles ingenuos. El puente Procrustes (R0 = U V^T, sin pasos de gradiente) alinea la coseno entre capas 16 veces hasta +0,8326 y reduce la deriva KL de dos bucles en un 84% (de 0,3626 a 0,0581 nats). Con 12,5 minutos de autodestilación Loop-LoRA de etiquetas think a latente, el modelo desbloquea razonamiento multi-paso silencioso (0-CoT) manteniendo el 100% de los pesos base congelados.
 
-Además del puente, el paquete incluye compresión Hourglass con cuantización INT4/INT8 y poda del 25% del ancho de las MLP externas, que reduce el modelo base de 62.55 GB a 23.08 GB, permitiendo su despliegue en una única GPU de 24 GB. La licencia del paquete es MIT, aunque el modelo base subyacente queda sujeto a la licencia de Gemma 4 de Google.
+Es relevante porque demuestra una vía de retrofit de razonamiento recurrente sobre modelos densos congelados, con un scorecard verificado en tareas de multi-hop donde el modelo base obtiene 0,8% y la versión con K=2 alcanza 25,8% (32x) sin tokens de cadena de pensamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con recurrencia en profundidad retrofijada (looped-transformer sobre L24..L42), puente Orthogonal Procrustes |
-| Parametros totales | No disponible de forma explícita (modelo base Gemma 4 31B; paquete de adaptadores de 0.4 GB en repo) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer denso con recurrencia de profundidad retrofitted (looped transformer) sobre Gemma 4 31B; capas L24..L42 con puente Procrustes ortogonal 5376x5376 |
+| Parametros totales | No disponible (modelo base google/gemma-4-31B-it; paquete de adaptadores de 0,4 GB en repo) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT4 e INT8 (compresión Hourglass), pesos base BF16 |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | MIT (paquete); modelo base sujeto a licencia Gemma 4 de Google |
-| Formato de pesos | PyTorch (`pytorch`, `library_name: pytorch`); puente Procrustes de 416 MB y adaptadores Loop-LoRA |
+| Tipos de cuantizacion | INT4 e INT8 (compresion hourglass en tiempo de carga); pesos base en BF16 antes de comprimir |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT (paquete de adaptadores); el modelo base requiere aceptar la licencia de Google Gemma 4 |
+| Formato de pesos | Paquete PyTorch (adaptadores, puente Procrustes, mascaras de neuronas); pesos base cargados desde google/gemma-4-31B-it |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de un transformer denso estándar (`d_model = 5376`) al que se le añade un bucle recurrente sobre el bloque L24..L42. La innovación central es el puente Orthogonal Procrustes: una matriz de rotación R0 = U V^T de 5376 x 5376 obtenida por SVD en forma cerrada, sin pasos de gradiente, que alinea los estados de salida del bucle (H_out[42]) con los de entrada (H_in[24]). Esto eleva la alineación coseno cruzada 16 veces hasta +0.8326. Se complementa con anclaje de skip states en la primera pasada para contrarrestar la atenuación por `layer_scalar` (mediana 0.824) de Gemma 4.
+La arquitectura parte del transformer denso `google/gemma-4-31B-it` con d_model = 5376 y pesos congelados. El retrofit introduce un bucle recurrente sobre las capas L24..L42: la salida de la capa 42 se realimenta a la entrada de la capa 24 a través de un puente Procrustes ortogonal calculado en forma cerrada (R0 = U V^T, 0 pasos de gradiente). Este puente corrige la rotación de 87,1 grados (cos = +0,0514) entre los estados residuales emparejados, elevando la alineación coseno a +0,8326. Además se aplica anclaje de skip de primera pasada para contrarrestar la atenuación por `layer_scalar < 1` (mediana 0,824) de Gemma 4.
 
-El entrenamiento se limita a 12.5 minutos de auto-destilación `<thought>`-a-latente mediante Loop-LoRA sobre K = 1..4 pasadas, manteniendo el 100% de los pesos base congelados. La compresión Hourglass combina cuantización INT4/INT8 con poda del 25% del ancho de las MLP externas preservando el embudo de neuronas importantes. El paquete incluye además una cabeza de parada adaptativa en L42 y una proyección ortogonal de subespacio moral (`R_safe = R_proc · P_perp`) que se pliega en el puente con cero FLOPs adicionales en tiempo de ejecución.
+El entrenamiento se limita a 12,5 minutos de autodestilación Loop-LoRA de etiquetas think a latente, con adaptadores indexados por paso para K=1..4 y una cabeza de detención adaptativa en L42. La compresión hourglass combina cuantización INT4/INT8 con poda del 25% del ancho de las MLP externas, guiada por mascaras de importancia de neuronas (diferencia de logits verificada de 0,00e+00 al recargar). El paquete incluye además una base moral no financiera Q42 de 5376x3 que permite aplicar una proyección ortogonal de subespacio seguro (R_safe = R_proc P_perp) dentro del puente con coste cero en FLOPs y 0,0% de pérdida de precisión multi-hop.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento multi-paso latente sin tokens de cadena de pensamiento (`0-CoT`, modo `no_think`).
-- Razonamiento multi-salto (3, 5 y 7 saltos) mediante recurrencia en profundidad controlada por K (1 a 4 pasadas).
-- Razonamiento latente silencioso: la auto-destilación transfiere trazas `<thought>` a estados latentes.
-- Control de recurrencia adaptativa mediante cabeza de parada en L42 (`adaptive=True/False`).
-- Razonamiento aritmético y de seguimiento de estado (evaluado en tareas de saldo y probabilidad de palabra).
-- Alineación de subespacio moral/afectivo con `apply_safety_fold` (proyección ortogonal sin coste computacional).
-- Capacidades del modelo base Gemma 4 31B-it heredadas (no detalladas en la información disponible).
-- Soporte de tool calling, function calling, agentes, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto en ingles con razonamiento multi-paso silencioso (0-CoT, sin tokens de cadena de pensamiento).
+- Razonamiento recurrente con profundidad configurable K=1..4 pasos sobre las capas L24..L42.
+- Razonamiento multi-hop verificado en tareas de 3, 5 y 7 saltos (7-Hop no visto en destilación).
+- Tareas aritmeticas y de seguimiento de estado (por ejemplo, seguimiento de enteros a lo largo de saltos y saldo con 0% de prestamo).
+- Cabeza de detencion adaptativa en L42 para controlar el numero de pasos.
+- Capacidad de proyeccion ortogonal de subespacio moral dentro del puente (apply_safety_fold).
+- No se documentan capacidades de tool calling, function calling, vision, audio ni agentes multi-paso con herramientas.
 
 ## Casos de uso
 
-- Razonamiento multi-paso en producción con presupuesto de tokens cero: el modelo resuelve tareas de 3 a 7 saltos sin emitir cadena de pensamiento, lo que reduce latencia y coste frente a modelos que generan CoT explícita.
-- Despliegue en una única GPU de 24 GB: la compresión Hourglass (62.55 GB a 23.08 GB) permite servir un modelo de 31B en hardware consumer de gama alta (RTX 4090, RTX 3090) o en instancias A10/L4 de 24 GB.
-- Investigación en interpretabilidad mecanicista: el puente Procrustes y los adaptadores Loop-LoRA indexados por paso permiten estudiar cómo evolucionan los estados latentes a través de las pasadas K.
-- Alineación y seguridad sin coste de inferencia: `apply_safety_fold(active=True)` pliega una proyección ortogonal de subespacio moral en el puente con 0.0% de pérdida de precisión multi-salto, útil para pipelines que requieren filtrado de contenido sin FLOPs extra.
-- Seguimiento de estado y aritmética simbólica: tareas de saldo a 0% de préstamo (93.8% con K=4) y probabilidad de palabra (22.9% con K=4), adecuadas para agentes que mantienen contadores o estados numéricos.
-- Experimentación con recurrencia en profundidad sobre modelos congelados: sirve como referencia reproducible para investigar bucles recurrentes en transformers densos sin reentrenar el modelo base.
-- Evaluación comparativa de técnicas de compresión: las condiciones Uniform-Compact y Hourglass-Compact del scorecard permiten comparar poda plana frente a poda con embudo protegido.
+- Razonamiento multi-hop sin cadena de pensamiento: el modelo con K=2 alcanza 25,8% en multi-hop (n=128) frente al 0,8% del base, adecuado para escenarios donde los tokens de razonamiento explicito son costosos o no deseados.
+- Seguimiento de estado aritmetico: tareas de saldo con 0% de prestamo (91,7% en K=1, 93,8% en K=4) aprovechando el bucle recurrente sobre L24..L42.
+- Evaluacion de mecanismos interpretativos: el paquete expone el puente Procrustes, adaptadores por paso y mascaras de neuronas, util para investigacion en interpretabilidad mecanica.
+- Despliegue en GPU consumer de 24 GB: la compresion hourglass a 23,08 GB permite ejecutar un modelo de 31B en una sola RTX 4090 o similar con ~23,3 GB de VRAM.
+- Investigacion en alineacion: la proyeccion de subespacio seguro Q42 permite estudiar intervenciones de alineacion sin coste adicional en FLOPs.
+- Estudio de recurrencia de profundidad: los adaptadores K=1..4 y la cabeza de detencion permiten analizar el efecto del numero de pasos en la precision multi-hop.
+- Prototipado de compresion hourglass: las mascaras de importancia de neuronas y la poda del 25% de MLP sirven como referencia para tecnicas de compresion de modelos densos.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones con cero tokens `<thought>` (0-CoT) sobre suites held-out:
+Scorecard verificado con 0 tokens de cadena de pensamiento en conjuntos held-out (0 solapamiento con items de destilacion):
 
-| Condición (0 CoT) | VRAM / Tamaño | Loops K | KL held-out (nats) | 3-Hop | 5-Hop | 7-Hop (no visto) | Multi-Hop (n=128) | Saldo 0% (n=48) | Prob. palabra (n=48) |
+| Condicion (0 CoT) | VRAM / Tamano | Loops K | KL held-out (nats) | 3-Hop | 5-Hop | 7-Hop (no visto) | Multi-Hop All (n=128) | Saldo 0% prestamo (n=48) | Prob. palabra (n=48) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| google/gemma-4-31B-it (BF16, 1 pasada) | 62.55 GB | 1 | 0.0000 | 3.1% | 0.0% | 0.0% | 0.8% | 0.0% | 0.0% |
-| Uniform-Compact (poda plana 0-shot) | 22.18 GB | 1 | 0.5320 | 3.1% | 0.0% | 0.0% | 0.8% | 0.0% | 0.0% |
-| Hourglass-Compact (embudo protegido 0-shot) | 22.77 GB | 1 | 0.5075 | 3.1% | 0.0% | 0.0% | 0.8% | 0.0% | 0.0% |
-| Gemma-4-Loop-Compact (K=1) | 23.08 GB | 1 | 0.4565 | 43.8% | 3.1% | 3.1% | 12.5% | 91.7% | 14.6% |
-| Gemma-4-Loop-Compact (K=2) | 23.08 GB | 2 | 0.5274 | 71.9% | 18.8% | 9.4% | 25.8% (32x) | 83.3% | 6.2% |
-| Gemma-4-Loop-Compact (K=4) | 23.08 GB | 4 | 0.5423 | 68.8% | 15.6% | 12.5% | 24.2% | 93.8% | 22.9% |
+| google/gemma-4-31B-it (BF16, 1 pasada) | 62,55 GB | 1 | 0,0000 | 3,1% | 0,0% | 0,0% | 0,8% | 0,0% | 0,0% |
+| Uniform-Compact (poda plana 0-shot) | 22,18 GB | 1 | 0,5320 | 3,1% | 0,0% | 0,0% | 0,8% | 0,0% | 0,0% |
+| Hourglass-Compact (0-shot, embudo protegido) | 22,77 GB | 1 | 0,5075 | 3,1% | 0,0% | 0,0% | 0,8% | 0,0% | 0,0% |
+| Gemma-4-Loop-Compact (K=1) | 23,08 GB | 1 | 0,4565 | 43,8% | 3,1% | 3,1% | 12,5% | 91,7% | 14,6% |
+| Gemma-4-Loop-Compact (K=2) | 23,08 GB | 2 | 0,5274 | 71,9% | 18,8% | 9,4% | 25,8% (32x) | 83,3% | 6,2% |
+| Gemma-4-Loop-Compact (K=4) | 23,08 GB | 4 | 0,5423 | 68,8% | 15,6% | 12,5% | 24,2% | 93,8% | 22,9% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 23.3 GB con la compresión Hourglass INT4/INT8 (frente a 62.55 GB del modelo base en BF16).
-- GPU recomendadas: una única GPU de 24 GB (RTX 4090, RTX 3090, A10, L4). Para el modelo base sin comprimir se necesitarían GPUs de 80 GB (A100, H100).
-- Cabe en GPU consumer: sí, en RTX 4090 y RTX 3090 de 24 GB, según el autor.
-- Opciones de despliegue: el paquete se carga mediante `load_gemma4_loop_compact` del repositorio `xmattwest/afriat` (instalación `pip install -e ".[gpu]"`), con `device_map="cuda"`. Soporte para vLLM, llama.cpp, Ollama o TGI: no disponible en la información proporcionada.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: ~23,3 GB en una GPU de 24 GB tras la compresion en tiempo de carga (de 62,55 GB a 23,08 GB).
+- GPU recomendadas: una sola GPU de 24 GB (por ejemplo RTX 4090); el modelo base en BF16 requiere 62,55 GB, lo que exige A100 80GB, H100 o similar antes de comprimir.
+- Cabe en GPU consumer: si, en GPUs de 24 GB o superiores con la compresion hourglass aplicada.
+- Opciones de despliegue: carga mediante el paquete `afriat` (`load_gemma4_loop_compact`), con `device_map="cuda"`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Compresión / VRAM | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento multi-hop (0 CoT) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-31B-Loop-Compact | Base 31B (adaptadores 0.4 GB) | No disponible | INT4/INT8, 23.08 GB | MIT (paquete) | Hugging Face (xmattwest) |
-| google/gemma-4-31B-it | 31B | No disponible | BF16, 62.55 GB | Gemma 4 (Google) | Hugging Face (google) |
-| Uniform-Compact (variante del mismo autor) | Base 31B | No disponible | Poda plana, 22.18 GB | MIT | Referencia interna del scorecard |
-| Hourglass-Compact (variante del mismo autor) | Base 31B | No disponible | Embudo protegido, 22.77 GB | MIT | Referencia interna del scorecard |
-
-No se dispone de datos de benchmarks de modelos externos comparables en la información proporcionada.
+| google/gemma-4-31B-it (BF16) | 31B (base) | No disponible | 0,8% (n=128) | Licencia Google Gemma 4 | Hugging Face |
+| Uniform-Compact | Base 31B con poda plana | No disponible | 0,8% (n=128) | MIT (adaptadores) | Hugging Face |
+| Hourglass-Compact | Base 31B con embudo protegido | No disponible | 0,8% (n=128) | MIT (adaptadores) | Hugging Face |
+| Gemma-4-31B-Loop-Compact (K=2) | Base 31B + adaptadores | No disponible | 25,8% (n=128) | MIT (adaptadores) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`language: en`); no se declaran capacidades multilingües.
-- La licencia MIT cubre el paquete de adaptadores, pero el modelo base `google/gemma-4-31B-it` requiere aceptar la licencia de Gemma 4 de Google, con posibles restricciones de uso comercial.
-- El rendimiento absoluto en las tareas evaluadas es bajo en términos brutos (por ejemplo, 25.8% en multi-hop agregado con K=2, 22.9% en probabilidad de palabra con K=4), aunque supone una mejora de hasta 32x sobre el modelo base sin bucle.
-- La deriva KL aumenta con K (0.4565 con K=1, 0.5423 con K=4), lo que indica que más pasadas no mejoran monótonamente todas las métricas.
-- El modelo base congelado y la auto-destilación de solo 12.5 minutos sugieren un ajuste limitado; no hay datos de robustez fuera de las suites evaluadas.
-- Riesgo de alucinación: no evaluado en la información disponible.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay validación comunitaria independiente.
-- La carga requiere el repositorio `afriat` y una función de carga específica (`load_gemma4_loop_compact`), lo que limita la portabilidad a stacks estándar.
-- Longitud de contexto no especificada: no se puede garantizar el comportamiento en contextos largos.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; el modelo base Gemma 4 puede heredar sesgos propios.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion; el scorecard se centra en tareas multi-hop y aritmeticas.
+- Limitaciones de contexto o idioma: el modelo solo declara soporte de ingles (en); la longitud de contexto no esta disponible.
+- Restricciones de licencia: el paquete de adaptadores es MIT, pero el modelo base `google/gemma-4-31B-it` requiere aceptar la licencia de Google Gemma 4 en Hugging Face, con las restricciones de uso comercial que esta imponga.
+- Caveats para produccion: el modelo es un experimento de investigacion (0 descargas, 1 like en el momento de la ficha); depende del repositorio `afriat` y de un pipeline de carga especifico; la compresion hourglass se aplica en tiempo de carga, lo que anade coste de inicializacion; el uso de la proyeccion de subespacio seguro requiere llamada explicita (`apply_safety_fold`); no se documentan integraciones con servidores de inferencia estandar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xmattwest/Gemma-4-31B-Loop-Compact
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Repositorio GitHub: https://github.com/xmattwest/afriat
-- Monografía "Rotating the Bottleneck": https://shelltoho.me/pubs/rotating-the-bottleneck/
-- Publicación relacionada "Money is Moral" (Parte 1): https://shelltoho.me/pubs/money-is-moral/
-- Resultados en bruto (phase9_loop_compact): https://github.com/xmattwest/afriat/tree/pubs/rotating-the-bottleneck/results/phase9_loop_compact
-- Perfil del autor: https://shelltoho.me/
-- Google Scholar: https://scholar.google.com/citations?user=khPjLQcAAAAJ&hl=en
+- Repositorio afriat: https://github.com/xmattwest/afriat
+- Monografia "Rotating the Bottleneck": https://shelltoho.me/pubs/rotating-the-bottleneck/
+- Resultados phase9_loop_compact: https://github.com/xmattwest/afriat/tree/pubs/rotating-the-bottleneck/results/phase9_loop_compact
+- Dataset afriat-bench: https://huggingface.co/datasets/xmattwest/afriat-bench
+- Perfil del autor en Hugging Face: https://huggingface.co/xmattwest
 - GitHub del autor: https://github.com/xmattwest
-- Hugging Face del autor: https://huggingface.co/mattyxcakes
-- ORCID: https://orcid.org/0009-0008-5557-9394
+- Google Scholar del autor: https://scholar.google.com/citations?user=khPjLQcAAAAJ&hl=en
+- ORCID del autor: https://orcid.org/0009-0008-5557-9394
 - DOI: https://doi.org/10.5281/zenodo.24419425
-- Dataset citado: mattyxcakes/afriat-bench
+- Web del autor: https://shelltoho.me/
+- Articulo relacionado "Money is Moral" (Parte 1): https://shelltoho.me/pubs/money-is-moral/

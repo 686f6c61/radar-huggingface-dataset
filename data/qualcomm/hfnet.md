@@ -2,125 +2,123 @@
 
 ## Resumen
 
-HFNet es un modelo de visión por computador orientado a robótica y localización visual, publicado por Qualcomm en Hugging Face como parte de su catálogo Qualcomm AI Hub Models. No es un modelo de lenguaje: resuelve el problema de extracción de características de imagen para pipelines de *matching* y localización, devolviendo simultáneamente keypoints locales, sus descriptores y un descriptor global de la imagen completa. Se distribuye ya exportado y optimizado para ejecutarse en la NPU de dispositivos con chipset Qualcomm Snapdragon y Dragonwing.
+HFNet es un modelo de visión por computador orientado a robótica que extrae simultáneamente puntos clave locales (keypoints), descriptores locales y un descriptor global a partir de una imagen en escala de grises de 640x480. Lo publica Qualcomm en su repositorio de Hugging Face como parte de Qualcomm AI Hub Models, y está basado en la implementación original de HFNet del ETH Zurich (arXiv:1812.03506).
 
-El modelo es una reimplementación del HF-Net original de ETH Zurich (paper arXiv:1812.03506, "From Coarse to Fine: Robust Hierarchical Localization at Large Scale"), que combinaba en una única red convolucional la detección de características locales tipo SuperPoint con un descriptor global tipo NetVLAD. La versión de Qualcomm conserva esa doble salida pero se empaqueta en formatos desplegables en *edge*: ONNX, QNN DLC y TFLite.
+El modelo resuelve el problema de emparejamiento de imágenes y localización visual en pipelines de robótica, realidad aumentada y navegación. Su relevancia radica en que Qualcomm distribuye versiones ya exportadas y optimizadas para ejecutarse en la NPU de chipsets Snapdragon y Dragonwing, con tiempos de inferencia medidos entre 56 y 128 ms según el dispositivo.
 
-Con 33,0 M de parámetros y 126 MB de peso en float32, la relevancia actual del modelo reside en su tamaño contenido y en que Qualcomm publica latencias medidas en NPU para más de una veintena de chipsets, con tiempos de inferencia entre 65 ms y 185 ms. Esto lo hace apto para aplicaciones de realidad aumentada, robótica móvil y odometría visual sobre hardware de bajo consumo.
+Con 33 millones de parámetros y un tamaño de 126 MB en precisión float, es un modelo compacto pensado para despliegue en el borde (edge), no para servidores GPU. La licencia BSD-3-Clause permite uso comercial sin restricciones significativas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red convolucional unica con triple salida (deteccion local + descriptores locales + descriptor global); implementacion de HF-Net |
-| Parametros totales | 33,0 M |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (modelo de vision, no generativo) |
-| Tipos de cuantizacion | no disponible; los assets publicados son exclusivamente float |
-| Idiomas soportados | no aplicable (modelo de vision); la informacion de idiomas del repositorio figura como no disponible |
+| Arquitectura | Red neuronal convolucional para extracción de características locales y globales (HFNet, basada en la implementación de ethz-asl) |
+| Parámetros totales | 33,0 M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | Float (ONNX, QNN_DLC, TFLITE); no se documentan variantes cuantizadas en la información disponible |
+| Idiomas soportados | No aplica (modelo de visión) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX, QNN DLC y TFLite (float); el modelo fuente citado es hfnet.onnx |
-| Entrada | NHWC float32, rango 0..255, resolucion 640x480 en escala de grises |
+| Formato de pesos | ONNX, QNN_DLC, TFLITE; modelo fuente hfnet.onnx |
+| Resolución de entrada | 640x480 en escala de grises, formato NHWC float32, rango 0..255 |
 | Salidas | Descriptor global, keypoints, puntuaciones de keypoints y puntuaciones densas |
-| Tamano del modelo (float) | 126 MB |
-| Tarea declarada | robotics |
+| Librería | PyTorch (exportación a ONNX, QNN_DLC y TFLITE) |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-HF-Net es una red convolucional que resuelve de forma conjunta dos tareas habitualmente separadas: la deteccion de puntos de interes con sus descriptores locales y la obtencion de un descriptor global de imagen. La salida local se emplea para estimar correspondencias finas entre pares de imagenes, mientras que el descriptor global permite recuperar candidatos en una base de datos de referencias antes de refinar la pose. Esta estructura en dos etapas es lo que el paper original denomina localizacion jerarquica, y da lugar a un unico pase de red en lugar de dos modelos independientes.
+HFNet es una red convolucional de doble propósito que, en una sola pasada, produce keypoints, descriptores locales y un descriptor global de la imagen. La implementación de referencia proviene del proyecto ethz-asl/hfnet (arXiv:1812.03506), orientado a sistemas de localización y emparejamiento visual. Qualcomm no documenta en esta ficha los detalles del dataset de entrenamiento, el número de tokens o imágenes, ni si hubo etapas de ajuste fino adicionales sobre el checkpoint original.
 
-La model card de Qualcomm no detalla el dataset de entrenamiento, el numero de tokens o imagenes vistas, ni si hubo fases de ajuste fino adicionales. Tampoco se especifican innovaciones de inferencia mas alla de la propia optimizacion para NPU Qualcomm. El repositorio de referencia para la implementacion es ethz-asl/hfnet en GitHub, y el articulo asociado es arXiv:1812.03506. Qualcomm ofrece ademas la libreria ai-hub-models para reexportar el modelo con pesos propios, formas de entrada personalizadas y configuraciones de dispositivo y runtime a medida.
+La innovación práctica de esta publicación no está en la arquitectura sino en la optimización para hardware Qualcomm: el modelo se compila y perfila con Qualcomm AI Hub Workbench y se distribuye en tres runtimes (ONNX, QNN_DLC y TFLITE) listos para ejecutarse en la NPU de chipsets Snapdragon y Dragonwing. El repositorio de Qualcomm AI Hub Models permite reexportar el modelo con pesos personalizados, formas de entrada distintas y configuraciones de dispositivo y runtime a medida.
 
 ## Capacidades
 
-- Deteccion de keypoints locales en imagenes en escala de grises a 640x480.
-- Calculo de descriptores locales asociados a cada keypoint.
-- Calculo de un descriptor global de imagen para recuperacion y *matching* a gran escala.
-- Puntuaciones de keypoint y mapas de puntuaciones densas como salidas auxiliares.
-- Extraccion conjunta de caracteristicas locales y globales en un unico pase de red.
-- Ejecucion acelerada en NPU de chipsets Qualcomm Snapdragon y Dragonwing.
-- Exportacion a ONNX, QNN DLC y TFLite para distintos runtimes.
-- No soporta *tool calling*, agentes, razonamiento multietapa ni generacion de texto: no es un modelo de lenguaje.
-- No se documentan capacidades multilingues ni modos de razonamiento tipo *thinking mode*.
+- Extracción de puntos clave locales (keypoints) y sus puntuaciones de confianza.
+- Cálculo de descriptores locales por punto clave para emparejamiento entre imágenes.
+- Generación de un descriptor global de la imagen para recuperación y localización.
+- Producción de mapas de puntuaciones densas.
+- Emparejamiento de imágenes y localización visual en pipelines de robótica y RA.
+- Ejecución optimizada en NPU de chipsets Qualcomm (Snapdragon y Dragonwing).
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni multilingües; es un modelo puramente de visión.
 
 ## Casos de uso
 
-- Localizacion visual en robotica movil: el modelo extrae keypoints y descriptores que alimentan un pipeline de estimacion de pose 6-DoF, con el descriptor global reduciendo el espacio de busqueda en el mapa de referencia.
-- Realidad aumentada en movil: con latencias de 65 a 82 ms en chipsets Snapdragon de gama alta recientes, es viable anclar contenido virtual a puntos del entorno en tiempo casi real.
-- Odometria visual: el *matching* de keypoints entre fotogramas consecutivos permite estimar el desplazamiento de la camara en vehiculos y robots.
-- Navegacion de vehiculos autonomos y ADAS: la exportacion a plataformas SA7255P, SA8295P, SA8650P y SA8775P esta pensada para unidades de control de automocion.
-- Reconocimiento de lugares y cierre de bucle en SLAM: el descriptor global funciona como firma de imagen para detectar que se ha vuelto a una zona ya visitada.
-- Inspeccion industrial con drones o robots: emparejamiento de imagenes capturadas en distintas condiciones contra un modelo previo del entorno.
-- Alineacion y reconstruccion 3D: los descriptores locales sirven para triangulacion y *structure from motion* en pipelines de fotogrametria.
-- Aplicaciones IoT y Android de bajo consumo: al pesar 126 MB y ejecutarse en NPU, encaja en dispositivos embebidos con presupuesto energetico ajustado.
+- Localización visual en robótica móvil: el modelo extrae keypoints, descriptores locales y un descriptor global en una sola pasada, lo que permite emparejar la imagen actual de la cámara con un mapa o base de datos de referencia para estimar la pose del robot con baja latencia (56-128 ms según chipset).
+- Realidad aumentada en dispositivos móviles: al ejecutarse en la NPU de Snapdragon con tiempos de inferencia de 66-82 ms en gamas 8 Gen 3 y 8 Elite, es adecuado para anclaje visual de contenido AR en tiempo casi real.
+- Reconstrucción 3D y SLAM: los keypoints y descriptores locales alimentan pipelines de odometría visual y SLAM, donde el descriptor global sirve para cierre de bucle y recuperación de lugar.
+- Navegación de drones y robots de interior: el modelo cabe en 126 MB y se ejecuta en plataformas Dragonwing (IQ-8275, IQ-9075, QCS8550), pensadas para robótica y edge industrial, con consumo de memoria de entre 7 y 316 MB según runtime y chipset.
+- Inspección industrial con cámaras fijas: el emparejamiento de imágenes permite detectar desplazamientos o cambios en piezas mediante comparación de descriptores, ejecutándose localmente en el dispositivo sin enviar imágenes a la nube.
+- Automoción y sistemas embebidos: la variante QNN_DLC se ha perfilado en el chipset SA8295P (128 ms), orientado a cabina y sistemas de vehículo, lo que facilita integrar localización visual en plataformas automotrices.
+- Despliegue en Android e IoT: los tags del modelo incluyen android y bu_iot, y los formatos TFLITE y ONNX permiten integrarlo en aplicaciones móviles y dispositivos IoT con NPU Qualcomm.
 
 ## Benchmarks y rendimiento
 
-La informacion proporcionada no incluye metricas de precision (por ejemplo, tasas de localizacion o de *matching*). Si incluye mediciones de latencia y memoria pico por runtime y chipset, con la NPU como unidad de computo principal, que se resumen a continuacion (valores en milisegundos):
+No se han publicado resultados de benchmarks de precisión (por ejemplo, métricas de emparejamiento o localización) en la información disponible. Sí se publican métricas de rendimiento de inferencia por dispositivo y runtime:
 
-| Chipset | ONNX (ms) | QNN DLC (ms) | TFLite (ms) |
-|---|---|---|---|
-| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 67,148 | 65,291 | 67,176 |
-| Snapdragon 8 Elite For Galaxy Mobile | 69,305 | 69,375 | 68,351 |
-| Snapdragon 8 Gen 3 Mobile | 81,859 | 81,774 | 82,476 |
-| Snapdragon 8 Gen 1 Mobile | 119,598 | 120,393 | 122,661 |
-| Snapdragon X2 Elite | 67,013 | 68,248 | no disponible |
-| Snapdragon X Elite | 117,702 | 118,775 | no disponible |
-| Dragonwing IQ-8275 | 104,800 | 104,206 | no disponible |
-| Dragonwing IQ-9075 | 119,424 | 118,929 | no disponible |
-| Dragonwing IQ-X7181 | 117,702 | 118,775 | no disponible |
-| Dragonwing QCS8550 (Proxy) | 117,978 | 116,944 | no disponible |
-| Dragonwing Q-8750 | 69,305 | 69,375 | no disponible |
-| SA8775P | no disponible | 119,880 | no disponible |
-| SA8650P | no disponible | 119,880 | no disponible |
-| SA8255P | no disponible | 119,880 | no disponible |
-| SA7255P | no disponible | 184,735 | no disponible |
-| SA8295P | no disponible | 128,435 | no disponible |
-| QCS8450 | 119,598 | 120,393 | no disponible |
-
-La memoria pico reportada varia entre 0 y 327 MB segun chipset y runtime, con una franja tipica de 1 a 218 MB. No se han publicado resultados de benchmarks de precision en la informacion disponible.
+| Runtime | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de cómputo |
+|---|---|---|---|---|
+| ONNX | Snapdragon 8 Elite Extreme Gen 6 Mobile | 56,345 | 0 - 199 | NPU |
+| ONNX | Snapdragon 8 Elite Gen 6 Mobile | 62,34 | 0 - 190 | NPU |
+| ONNX | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 66,673 | 9 - 219 | NPU |
+| ONNX | Snapdragon 8 Elite For Galaxy Mobile | 68,523 | 9 - 208 | NPU |
+| ONNX | Snapdragon X2 Elite | 68,808 | 16 - 16 | NPU |
+| ONNX | Snapdragon 8 Gen 3 Mobile | 81,859 | 0 - 316 | NPU |
+| ONNX | Snapdragon 8 Gen 1 Mobile | 118,759 | 0 - 311 | NPU |
+| ONNX | Snapdragon X Elite | 122,081 | 67 - 67 | NPU |
+| ONNX | Dragonwing IQ-8275 | 101,734 | 8 - 13 | NPU |
+| ONNX | Dragonwing IQ-9075 | 123,88 | 9 - 14 | NPU |
+| ONNX | Dragonwing QCS8550 (Proxy) | 118,216 | 9 - 11 | NPU |
+| ONNX | QCS8450 | 118,759 | 0 - 311 | NPU |
+| QNN_DLC | Snapdragon 8 Elite Extreme Gen 6 Mobile | 56,404 | 0 - 197 | NPU |
+| QNN_DLC | Snapdragon 8 Elite Gen 6 Mobile | 62,039 | 0 - 186 | NPU |
+| QNN_DLC | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 66,799 | 0 - 205 | NPU |
+| QNN_DLC | Snapdragon 8 Gen 3 Mobile | 81,774 | 0 - 313 | NPU |
+| QNN_DLC | Snapdragon 8 Gen 1 Mobile | 118,176 | 0 - 309 | NPU |
+| QNN_DLC | SA8295P | 128,179 | 0 - 197 | NPU |
+| TFLITE | Snapdragon 8 Elite Gen 5 For Galaxy Mobile | 68,956 | 2 - 217 | NPU |
+| TFLITE | Snapdragon 8 Gen 3 Mobile | 82,476 | 4 - 327 | NPU |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: inferior a 1 GB en float32, dado que el modelo ocupa 126 MB. En la practica cabe en cualquier GPU consumer.
-- GPUs recomendadas: no hay recomendacion oficial de Qualcomm para GPU de escritorio; el modelo esta optimizado para NPU Qualcomm. En equipos de desarrollo puede ejecutarse con ONNX Runtime sobre CUDA o CPU.
-- Cabe en GPU consumer: si, en cualquier RTX 4090, RTX 3090 o inferior, e incluso en iGPU, ya que 33,0 M de parametros no suponen carga relevante.
-- Plataformas objetivo reales: Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite y 8 Elite Gen 5, Snapdragon X Elite y X2 Elite, y las familias Dragonwing IQ-8275, IQ-9075, IQ-X7181, QCS8550, Q-8750, QCS8450, SA7255P, SA8255P, SA8295P, SA8650P y SA8775P.
-- Opciones de despliegue: ONNX Runtime 1.30.0 con QAIRT 2.50, Qualcomm QNN (runtime DLC) con QAIRT 2.50, y TFLite con QAIRT 2.50. La libreria ai-hub-models permite reexportar con configuraciones propias.
-- Latencia: entre 65,291 ms (QNN DLC sobre Snapdragon 8 Elite Gen 5) y 184,735 ms (QNN DLC sobre SA7255P), siempre sobre NPU. No se documenta throughput en GPU de escritorio.
-- Memoria pico: entre 0 y 327 MB segun chipset y runtime; los valores mas bajos se dan con QNN DLC en Snapdragon X2 Elite y X Elite (1 MB reportado).
+- Tamaño del modelo en float: 126 MB, con 33,0 M de parámetros.
+- Diseñado para ejecutarse en la NPU de chipsets Qualcomm; no se documentan requisitos de VRAM para GPU de servidor.
+- Chipsets validados: Snapdragon 8 Elite Gen 5 y Gen 6 (incluidas variantes For Galaxy), Snapdragon 8 Elite, Snapdragon 8 Gen 3, Snapdragon 8 Gen 1, Snapdragon X Elite, Snapdragon X2 Elite, Dragonwing IQ-8275, IQ-9075, IQ-X7181, Q-8750, QCS8550, QCS8450 y SA8295P.
+- Memoria pico observada: entre 0 y 327 MB según runtime y chipset.
+- Latencia observada: entre 56 y 128 ms por inferencia a 640x480 en escala de grises.
+- Opciones de despliegue: ONNX Runtime (1.30.0), Qualcomm AI Runtime (QAIRT 2.51) con QNN_DLC, y TFLite.
+- No se documenta despliegue en vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Exportación personalizada mediante la librería Qualcomm AI Hub Models (v0.68.0) para pesos ajustados, formas de entrada y configuraciones de dispositivo propias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Descriptor global | Entorno objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| HFNet (qualcomm/HFNet) | Keypoints, descriptores locales y descriptor global | 33,0 M | Si | NPU Qualcomm, movil y embebido | BSD-3-Clause | Hugging Face y Qualcomm AI Hub |
-| HF-Net original (ethz-asl/hfnet) | Keypoints, descriptores locales y descriptor global | no disponible | Si | GPU y CPU de proposito general | no disponible | GitHub ethz-asl/hfnet |
-| SuperPoint | Deteccion y descriptores locales | no disponible | No | GPU y CPU | no disponible | Repositorio de Magic Leap |
-| NetVLAD | Descriptor global de imagen | no disponible | Si | GPU y CPU | no disponible | Repositorio original de la Universidad de Oxford |
+| Modelo | Parámetros | Entrada | Salidas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HFNet (Qualcomm) | 33,0 M | 640x480 grayscale | Descriptor global, keypoints, scores | BSD-3-Clause | ONNX, QNN_DLC, TFLITE |
+| HFNet (ethz-asl, referencia) | No disponible en la información | No disponible | Keypoints, descriptores locales y globales | No disponible en la información | Repositorio GitHub ethz-asl/hfnet |
+| SuperPoint | No disponible en la información | No disponible | Keypoints y descriptores | No disponible en la información | No disponible en la información |
+| D2-Net | No disponible en la información | No disponible | Keypoints y descriptores | No disponible en la información | No disponible en la información |
 
-La diferencia principal frente a las alternativas es el empaquetado: la version de Qualcomm anade formatos ONNX, QNN DLC y TFLite ya compilados con soporte de NPU y mediciones de latencia por chipset, mientras que las implementaciones academicas requieren convertir y optimizar el modelo por cuenta propia. No se dispone de datos de precision que permitan comparar la calidad de los descriptores entre estas opciones.
+No se dispone de datos de parámetros, contexto ni rendimiento de los modelos alternativos en la información proporcionada, por lo que la comparativa se limita a la disponibilidad de formatos y licencia de HFNet.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de vision, no un modelo de lenguaje: no genera texto, no razona y no soporta instrucciones en lenguaje natural.
-- La entrada esta fijada a imagenes en escala de grises de 640x480. Otras resoluciones o entradas en color requieren reexportar el modelo con la libreria ai-hub-models.
-- Solo se publican pesos en float; no hay versiones cuantizadas listas para usar, lo que limita reducciones adicionales de tamano o consumo.
-- La model card no documenta el dataset de entrenamiento, los sesgos del modelo ni el comportamiento en dominios visuales muy distintos del original.
-- Riesgo de degradacion en condiciones de poca luz, cambios estacionales o variaciones extremas de punto de vista, algo inherente a los descriptores visuales; no se aportan metricas de robustez.
-- Las latencias publicadas corresponden a NPU Qualcomm. No hay cifras oficiales para GPU de escritorio, servidores o CPU, por lo que el rendimiento en esos entornos debe medirse.
-- La licencia BSD-3-Clause permite uso comercial, pero conviene verificar las condiciones del HF-Net original y de los componentes en los que se inspira, cuya licencia figura como no disponible en esta informacion.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe evidencia de adopcion en produccion ni de soporte de la comunidad.
-- Se trata de un modelo de extraccion de caracteristicas: por si solo no resuelve la localizacion ni la estimacion de pose. Requiere un pipeline posterior de *matching*, recuperacion y solucionador geometrico.
+- Modelo de visión: no procesa texto ni lenguaje natural; no debe evaluarse con métricas de LLM.
+- Entrada restringida a imágenes en escala de grises de 640x480; no se documenta soporte para otras resoluciones sin reexportar el modelo.
+- Los datos de entrenamiento, composición del dataset y posibles sesgos no están documentados en la ficha.
+- No se publican métricas de precisión (exactitud de emparejamiento, recall de localización) en la información disponible, solo tiempos de inferencia.
+- El rendimiento medido corresponde a la NPU de chipsets Qualcomm; no hay datos de latencia en GPU de servidor ni en CPU.
+- La licencia BSD-3-Clause permite uso comercial, pero exige mantener el aviso de copyright y la cláusula de no endorsement.
+- El modelo se distribuye como artefactos preexportados; cambios de resolución o de pesos requieren usar la librería de Qualcomm AI Hub Models para reexportar.
+- No se documenta cuantización a int8 u otros formatos reducidos; todas las variantes publicadas son float.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/qualcomm/HFNet
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/hfnet
-- Libreria Qualcomm AI Hub Models (HFNet): https://github.com/qualcomm/ai-hub-models/blob/v0.64.0/src/qai_hub_models/models/hfnet
-- Implementacion original de HF-Net (ETH Zurich): https://github.com/ethz-asl/hfnet
-- Paper asociado (arXiv:1812.03506): https://arxiv.org/abs/1812.03506
+- Hugging Face: https://huggingface.co/qualcomm/HFNet
+- Qualcomm AI Hub (modelo): https://aihub.qualcomm.com/models/hfnet
+- Repositorio Qualcomm AI Hub Models (HFNet): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/hfnet
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/hfnet/releases/v0.64.0/hfnet-onnx-float.zip
-- Descarga QNN DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/hfnet/releases/v0.64.0/hfnet-qnn_dlc-float.zip
-- Descarga TFLite float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/hfnet/releases/v0.64.0/hfnet-tflite-float.zip
+- Implementación de referencia HFNet (ETH Zurich): https://github.com/ethz-asl/hfnet
+- Paper de referencia: https://arxiv.org/abs/1812.03506
+- Descarga ONNX float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/hfnet/releases/v0.68.0/hfnet-onnx-float.zip
+- Descarga QNN_DLC float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/hfnet/releases/v0.68.0/hfnet-qnn_dlc-float.zip
+- Descarga TFLITE float: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/hfnet/releases/v0.68.0/hfnet-tflite-float.zip

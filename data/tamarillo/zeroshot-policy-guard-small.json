@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/zeroshot-policy-guard-small",
   "created_at": "2026-11-23T04:17:34.000Z",
-  "updated_at": "2026-11-29T18:46:54.000Z",
+  "updated_at": "2026-12-14T23:39:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-classification",
@@ -40,15 +40,15 @@
     "zero-shot-classification",
     "nli",
     "guardrails",
-    "llm-guard",
-    "ban-topics",
     "policy-enforcement",
     "mmbert",
     "transformers.js",
     "tamarillo",
     "en",
     "ar",
+    "bg",
     "de",
+    "el",
     "es",
     "fr",
     "hi",
@@ -61,14 +61,19 @@
     "pt",
     "ru",
     "sv",
+    "sw",
     "th",
     "tr",
+    "ur",
     "vi",
     "zh",
+    "dataset:Tamarillo/multilingual-nli-clause-entailment-2026",
     "dataset:Tamarillo/multilingual-zeroshot-policy-2026",
     "dataset:MoritzLaurer/synthetic_zeroshot_mixtral_v0.1",
-    "dataset:alisawuffles/WANLI",
     "dataset:nyu-mll/multi_nli",
+    "dataset:alisawuffles/WANLI",
+    "dataset:lytang/C2D-and-D2C-MiniCheck",
+    "dataset:Salesforce/summedits",
     "dataset:mteb/amazon_massive_intent",
     "dataset:mteb/amazon_massive_scenario",
     "dataset:ToxicityPrompts/PolyGuardMix",
@@ -85,8 +90,8 @@
   "trending_score": 0,
   "parameters": 140642306,
   "parameters_human": "140.6M",
-  "storage_bytes": 3420177748,
-  "storage_human": "3.4 GB",
+  "storage_bytes": 5095901611,
+  "storage_human": "5.1 GB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-small",
   "formats": [
@@ -103,67 +108,41 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
+      "task": "Zero-Shot Policy, Topic & Multilingual NLI Classification (v3)",
       "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
       "metric": "OOD SIB-200 15-Lang Macro F1",
-      "value": 0.716
+      "value": 0.729
     },
     {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
+      "task": "Zero-Shot Policy, Topic & Multilingual NLI Classification (v3)",
       "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
       "metric": "OOD CLINC150 10-Way Acc",
-      "value": 0.828
+      "value": 0.845
     },
     {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
+      "task": "Zero-Shot Policy, Topic & Multilingual NLI Classification (v3)",
       "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
       "metric": "OOD XNLI 15-Lang Macro ROC-AUC",
-      "value": 0.864
+      "value": 0.87
     },
     {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
+      "task": "Zero-Shot Policy, Topic & Multilingual NLI Classification (v3)",
       "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
       "metric": "OOD AG News Macro F1",
-      "value": 0.716
+      "value": 0.748
     },
     {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
+      "task": "Zero-Shot Policy, Topic & Multilingual NLI Classification (v3)",
       "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
       "metric": "OOD Banking77 10-Way Acc",
-      "value": 0.76
+      "value": 0.753
     },
     {
-      "task": "Zero-Shot Policy, Topic & NLI Classification (v2)",
+      "task": "Zero-Shot Policy, Topic & Multilingual NLI Classification (v3)",
       "dataset": "OOD SIB-200 (15-Lang) + CLINC150 + XNLI (15-Lang) + AG News + Banking77 + ContractNLI",
       "metric": "OOD ContractNLI ROC-AUC",
-      "value": 0.695
+      "value": 0.709
     }
   ],
-  "sources": [
-    {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Tamarillo : conseils de culture et entretien",
-      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
-      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo, ou arbre à tomates, est un fruitier insolite sensible au gel. Comment le planter, le protéger et récolter ses …Read more"
-    }
-  ]
+  "sources": []
 }

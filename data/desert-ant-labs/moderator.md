@@ -2,100 +2,95 @@
 
 ## Resumen
 
-Moderator es un modelo de clasificación de imágenes especializado en detección de contenido NSFW (desnudez y actividad sexual), desarrollado por Desert Ant Labs. Su propósito es marcar imágenes antes de que se suban o se muestren en una aplicación, ejecutándose íntegramente en el dispositivo del usuario sin enviar datos a servidores externos. El modelo se distribuye en dos formatos compilados de 8 bits: Core ML para plataformas Apple y LiteRT/TFLite para el resto.
+Moderator es un modelo de clasificacion de imagenes desarrollado por desert-ant-labs, especializado en deteccion on-device de contenido NSFW (desnudez y actividad sexual). A diferencia de los clasificadores basados en modelos de lenguaje multimodal de gran tamano, Moderator es un modelo compacto (9,3 MB en int8) disenado para ejecutarse localmente en el dispositivo del usuario, de modo que las imagenes nunca abandonan el terminal. Devuelve una puntuacion continua de 0 a 1, una decision booleana segun un umbral configurable (0,5 por defecto) y puntuaciones por region anatomica (pezones, genitales, nalgas, desnudez y actividad sexual).
 
-El modelo es deliberadamente compacto: 9,7 MB en Core ML y 9,2 MB en LiteRT, lo que permite inferencia local en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node. Devuelve una puntuación de 0 a 1 junto con una decisión binaria según un umbral configurable (0,5 por defecto) y desglose por regiones (pezones, genitales, glúteos, desnudez y acto sexual), lo que permite aplicar políticas matizadas como permitir torso desnudo.
+El modelo se distribuye a traves de SDKs nativos para Swift (iOS, macOS, tvOS, visionOS), Kotlin (Android), JavaScript/TypeScript (navegador via WebAssembly y Node con builds nativos para linux-x64, linux-arm64 y darwin-arm64), y soporta tambien Linux y Windows mediante pixeles decodificados. Su relevancia actual radica en que permite moderacion de contenido en el borde (edge) sin coste de servidor ni envio de datos sensibles a terceros, un requisito habitual en aplicaciones de mensajeria, redes sociales y plataformas UGC con regulacion de privacidad estricta.
 
-Su relevancia actual radica en dos factores: la privacidad por diseño (las imágenes nunca salen del dispositivo) y la procedencia controlada de los datos de entrenamiento, un rasgo poco habitual en modelos de moderación NSFW, donde lo normal es recurrir a raspado web. La licencia es propietaria de tipo *source-available*.
+El modelo se entrena exclusivamente con datos con licencia y sinteticos, y esta ajustado para no marcar falsos positivos en fotos reales de bano y lenceria. La licencia es source-available propietaria de desert-ant-labs, no open source en sentido estricto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de clasificación de imágenes (detalle no disponible); compilada a Core ML y LiteRT/TFLite |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantización | int8 (pesos distribuidos ya cuantizados) |
-| Idiomas soportados | no aplica (clasificación visual; sin idiomas) |
-| Licencia | desert-ant-labs-source-available (propietaria, *source-available*) |
-| Formato de pesos | `moderator.mlmodelc` (Core ML compilado, int8) y `moderator.tflite` (LiteRT/TFLite, int8) |
+| Arquitectura | no disponible (clasificador de imagenes; el SDK compila un modelo Core ML en Swift y ejecuta Ant Kernels en el resto de plataformas) |
+| Parametros totales | no disponible (pesos de 9,3 MB en int8) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Tipos de cuantizacion | int8 (formato Ant Kernels) |
+| Idiomas soportados | no aplica (clasificacion de imagenes) |
+| Licencia | desert-ant-labs-source-available (propietaria, source-available) |
+| Formato de pesos | Ant Kernels (`.antk`, int8); el SDK de Swift genera un modelo Core ML a partir de este fichero |
 
 ## Arquitectura y entrenamiento
 
-No se detalla en la información disponible la arquitectura interna concreta (familia de red, número de capas o parámetros). Lo que sí se especifica es que el modelo se distribuye como artefactos compilados y cuantizados a int8 para dos runtimes: Core ML (Apple) y LiteRT/TFLite (multiplataforma). La salida es multi-etiqueta a nivel de región, con puntuaciones independientes para `nipples`, `genitals`, `buttocks`, `nude` y `sexAct`, y la puntuación global es el máximo de las regiones que la política activa considera.
+La informacion disponible no detalla la arquitectura interna del clasificador (no se especifica si es una CNN, un ViT o un hibrido). Lo que si se documenta es el pipeline de inferencia: el SDK puntua varios recortes (crops) de la imagen y toma el maximo como puntuacion final. El ajuste `quality` controla cuantos recortes se evaluan: `fast` puntua un recorte central (pensado para fotogramas de video), `balanced` puntua cuatro teselas multiescala y `accurate` (configuracion de evaluacion) puntua esas teselas mas sus reflejos.
 
-En cuanto a datos, el autor afirma que la procedencia está totalmente controlada: nada se ha raspado de internet. Cada imagen de entrenamiento es o bien de licencia permisiva (dominio público o Creative Commons) o generada sintéticamente. El modelo está ajustado para aceptar fotos reales de bañador y lencería y marcar desnudez y contenido sexual reales. No se indican el número de imágenes, la composición exacta del dataset ni si hubo fases de ajuste fino específicas.
+El entrenamiento se realizo unicamente con datos con licencia y datos sinteticos, segun indica la model card. No se especifica el numero de imagenes, la composicion del dataset ni si hubo fases de ajuste fino o calibracion. El modelo esta explicitamente ajustado para aprobar fotos reales de trajes de bano y lenceria mientras marca desnudez y contenido sexual reales. Las puntuaciones por region se presentan como rankings, no como probabilidades calibradas (un 0,8 no implica un 80 % de probabilidad).
 
 ## Capacidades
 
-- Clasificación binaria NSFW con puntuación continua de 0 a 1 y umbral configurable.
-- Desglose por regiones: `nipples`, `genitals`, `buttocks`, `nude`, `sexAct`.
-- Políticas configurables: `standard` y `allowTopless` (ignora el torso desnudo aislado, pero sigue marcando genitales, glúteos, desnudez completa y actividad sexual).
-- Modos de calidad que intercambian velocidad por exhaustividad: `fast` (un recorte central), `balanced` (cuatro mosaicos multiescala) y `accurate` (los mosaicos y sus reflejos).
-- Procesamiento de orientación EXIF al decodificar ficheros y `Data`.
-- Cancelación de tareas en curso (lanza `CancellationError`).
-- Ejecución totalmente en dispositivo, sin envío de imágenes a servidores.
-- Soporte multiplataforma mediante SDK: Swift, Kotlin y JavaScript/TypeScript (navegador y Node).
+- Clasificacion binaria de contenido NSFW con puntuacion continua de 0 a 1 y umbral configurable (0,5 por defecto).
+- Puntuacion por region anatomica: `nipples`, `genitals`, `buttocks`, `nude` y `sexAct`.
+- Politicas configurables: `standard` y `allowTopless` (ignora el torso desnudo aislado pero sigue marcando genitales, nalgas, desnudez total y actividad sexual).
+- Control de calidad/velocidad mediante el ajuste `quality` (`fast`, `balanced`, `accurate`).
+- Procesamiento on-device: las imagenes no salen del dispositivo.
+- Lectura consistente de pixeles entre plataformas (ignora alfa, aplica orientacion EXIF, reduce imagenes de mas de 2^25 pixeles manteniendo relacion de aspecto).
+- Cancelacion cooperativa de la tarea de analisis (lanza `CancellationError` en Swift).
+- No soporta texto, tool calling, agentes ni capacidades multilingues: es exclusivamente un clasificador de imagenes.
 
 ## Casos de uso
 
-- Moderación previa a la subida en apps de fotos y redes sociales: el SDK puntúa la imagen en el propio dispositivo antes de enviarla al backend, de modo que el contenido NSFW se bloquea o difumina sin que la imagen llegue a salir del teléfono.
-- Filtrado de avatares y fotos de perfil: con el umbral por defecto (0,5) y el modo `accurate` se obtiene un 88 % de recall y un 94 % de especificidad, adecuado para bloquear imágenes problemáticas en el registro de usuario.
-- Moderación de vídeo en tiempo casi real: el modo `fast` (74 % de recall, 97 % de especificidad) puntúa un recorte central por fotograma; muestreando varios fotogramas se recupera recall y se mantiene el coste bajo.
-- Aplicación de políticas matizadas: con `allowTopless` se permite torso desnudo en contextos como playa o piscina, mientras se siguen marcando genitales, glúteos, desnudez completa y actividad sexual.
-- Moderación en clientes de escritorio y web: el paquete npm con núcleo nativo para Node o LiteRT en el navegador permite filtrar imágenes subidas a un foro o a una herramienta interna sin montar infraestructura de inferencia en servidor.
-- Cumplimiento de privacidad en sectores regulados: al no salir la imagen del dispositivo, encaja en flujos donde el envío de contenido sensible a terceros plantea problemas de RGPD o de política interna.
-- Prefiltrado en pipelines de contenido generado por usuarios: descartar en origen el contenido NSFW antes de pasarlo a revisión humana, reduciendo el volumen que llega a los moderadores.
+- Moderacion de subidas en aplicaciones UGC: el SDK puntua cada imagen antes de enviarla al servidor y aplica desenfoque o bloqueo si supera el umbral, evitando transmitir contenido sensible y reduciendo costes de moderacion en backend.
+- Mensajeria privada y redes sociales: filtrado en el cliente de fotos recibidas o enviadas, con la ventaja de que las imagenes nunca abandonan el dispositivo, lo que facilita el cumplimiento de normativas de privacidad.
+- Plataformas con politicas diferenciadas por region: usando `allowTopless` o umbrales distintos por mercado, el modelo permite implementar politicas como permitir torso desnudo pero bloquear genitales o actividad sexual.
+- Moderacion de fotogramas de video en directo: con `quality: fast` (un recorte central) se puede puntuar cada fotograma con baja latencia en el propio dispositivo.
+- Aplicaciones infantiles y control parental: deteccion automatica de imagenes inapropiadas en galerias o feeds antes de mostrarlas, sin depender de servicios en la nube.
+- Pipelines de moderacion en servidor Node: mediante el subpath `/native` (linux-x64, linux-arm64, darwin-arm64) se puede integrar el clasificador en un backend Node sin GPU, con pesos de 9,3 MB.
+- Aplicaciones de escritorio en Linux y Windows: pasando pixeles RGB(A) decodificados al SDK se puede moderar contenido local en clientes de escritorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un clasificador de imágenes. El autor sí publica métricas de recall y especificidad por modo de calidad:
-
-| Calidad | Recall | Especificidad | Uso recomendado |
-|---|---:|---:|---|
-| `fast` | 74 % | 97 % | Fotogramas de vídeo; el muestreo entre fotogramas recupera recall |
-| `balanced` | 84 % | 95 % | Mayor recall por fotograma |
-| `accurate` (por defecto) | 88 % | 94 % | Imágenes sueltas |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el modelo pesa 9,7 MB (Core ML) o 9,2 MB (LiteRT) y se ejecuta en el propio dispositivo, sin GPU dedicada.
-- GPU recomendadas: no requiere GPU de servidor; usa la aceleración disponible del dispositivo (Neural Engine/GPU en Apple vía Core ML, aceleración LiteRT en Android y otras plataformas).
-- Cabe en cualquier dispositivo de consumo: móviles, portátiles, navegador y Node.
-- Opciones de despliegue: SDK oficial para Swift (Core ML), Kotlin (LiteRT) y JavaScript/TypeScript (navegador con `@litertjs/core` y Node con núcleo nativo precompilado).
-- Latencia y throughput: no disponibles en la información proporcionada; el modo `fast` está pensado para fotogramas de vídeo, lo que sugiere latencias bajas por fotograma, pero no se publican cifras.
+- VRAM estimada: no aplica en el sentido habitual; los pesos ocupan 9,3 MB en int8 y la inferencia se ejecuta en CPU/GPU integrada o en el runtime del dispositivo.
+- GPU recomendadas: no se requiere GPU dedicada. En Swift se compila a Core ML (aprovecha Neural Engine/GPU de Apple cuando esta disponible); en el resto de plataformas se ejecutan Ant Kernels (WebAssembly en navegador, builds nativos en Node).
+- Cabe en cualquier dispositivo consumer: moviles iOS/Android, navegadores, Raspberry Pi y equipos de escritorio sin GPU.
+- Opciones de despliegue: SDKs oficiales de Swift, Kotlin y JavaScript/TypeScript; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles. La model card indica que `fast` puntua un recorte y `accurate` ocho (cuatro teselas mas sus reflejos), pero no publica tiempos por imagen.
+- Memoria: las imagenes de mas de 2^25 pixeles (33,5 millones, p. ej. 8192 x 4096) se reducen a ese tamano al decodificar para acotar el consumo de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Ejecución | Licencia | Notas |
-|---|---|---|---|---|---|
-| Moderator (Desert Ant Labs) | Clasificador NSFW multi-región | 9,2–9,7 MB (int8) | En dispositivo (Core ML, LiteRT) | Source-available propietaria | Procedencia de datos controlada; salida por regiones y políticas |
-| Clasificadores NSFW genéricos de la comunidad (p. ej. basados en ResNet/ViT) | Clasificador binario NSFW | Variable, a menudo decenas o cientos de MB | Servidor o dispositivo | Variable (a menudo permisiva) | Datasets habitualmente raspados; sin desglose por regiones |
-| APIs comerciales de moderación de imágenes | Servicio en la nube | no aplica | Servidor del proveedor | Comercial | Requieren enviar la imagen fuera del dispositivo; coste por llamada |
+No se dispone de datos de benchmarks ni de comparativas publicadas frente a otros clasificadores NSFW (como NSFW-detector de GantMan o clasificadores basados en CLIP) en la informacion proporcionada. La principal diferencia cualitativa documentada es el despliegue on-device multiplataforma con SDKs nativos y pesos de 9,3 MB, frente a alternativas que suelen requerir PyTorch o servicios en la nube.
 
-No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Despliegue on-device |
+|---|---|---|---|---|
+| Moderator (desert-ant-labs) | no disponible (9,3 MB int8) | no aplica | source-available propietaria | Si (iOS, Android, navegador, Node, Linux, Windows) |
+| Alternativas NSFW basadas en CLIP | no disponible | no aplica | variable | No documentado |
+| Clasificadores NSFW en PyTorch | no disponible | no aplica | variable | No documentado |
 
 ## Limitaciones y advertencias
 
-- Las puntuaciones por región no son probabilidades calibradas: un 0,8 no significa un 80 % de probabilidad; sirven para ordenar imágenes, no como medida de confianza.
-- El recall no es perfecto: en el modo por defecto (`accurate`) es del 88 %, por lo que aproximadamente una de cada ocho imágenes NSFW podría no marcarse; en `fast` baja al 74 %.
-- La especificidad también es imperfecta (94 % en `accurate`), de modo que algunas imágenes seguras se marcarán como NSFW; conviene ajustar el umbral según el coste relativo de falsos positivos y negativos.
-- La licencia es propietaria *source-available* (`desert-ant-labs-source-available`), con términos en https://license.desertant.com/; es imprescindible revisarlos antes de cualquier uso comercial.
-- El modelo está etiquetado como `not-for-all-anchored`/`not-for-all-audiences` en Hugging Face por la naturaleza de su tarea; su uso debe enmarcarse en moderación legítima.
-- No se especifican idiomas ni capacidades de texto: es exclusivamente un clasificador de imágenes.
-- No se detallan sesgos demográficos ni de otro tipo; al ser un modelo de moderación, conviene auditar su comportamiento en distintos grupos y tipos de cuerpo antes de producción.
-- El SDK descarga los pesos de Hugging Face en el primer uso y los cachea: hay que prever conectividad inicial o empaquetar los pesos en la app.
+- Las puntuaciones por region no estan calibradas como probabilidades: un 0,8 no equivale a un 80 % de probabilidad, solo a un ranking.
+- Riesgo de falsos positivos y falsos negativos dependiente del umbral; la model card recomienda ajustar `threshold` segun la politica de cada producto.
+- El modelo solo evalua imagenes; no procesa texto, audio ni video de forma nativa (el video requiere extraer fotogramas).
+- La licencia es source-available propietaria (`desert-ant-labs-source-available`), no open source; es necesario revisar los terminos en https://license.desertant.com/ antes de uso comercial.
+- El modelo se descarga pesos de Hugging Face en el primer uso y los cachea; en entornos sin red o con proxies restrictivos hay que prever la distribucion de los 9,3 MB.
+- En Android, para conservar el color bajo pixeles transparentes hay que decodificar con `inPremultiplied = false`; un `Bitmap` premultiplicado pierde esa informacion.
+- En Swift sobre Linux y Windows no se aceptan imagenes directamente: hay que pasar pixeles decodificados (`ImagePixels`).
+- El modelo esta marcado como `not-for-all-anecdotes` (etiqueta `not-for-all-audiences`), lo que refleja que su dominio de entrenamiento incluye contenido sensible.
+- No se documentan sesgos especificos ni evaluaciones por demografia, iluminacion o tipo de cuerpo; conviene validar con un conjunto propio antes de produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/moderator
-- Pesos v1.1.0: https://huggingface.co/desert-ant-labs/moderator/tree/v1.1.0
+- Hugging Face: https://huggingface.co/desert-ant-labs/moderator
+- Pesos v1.3.0: https://huggingface.co/desert-ant-labs/moderator/tree/v1.3.0
 - Demo: https://desertant.com/models/moderator/
-- Repositorio del SDK (desert-ant-core): https://github.com/Desert-Ant-Labs/desert-ant-core
-- Documentación fuente de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/moderator.md
+- Repositorio SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Licencia: https://license.desertant.com/
 - Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
 - Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
 - Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
-- Descarga y caché de modelos: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching
-- Licencia: https://license.desertant.com/
+- Descargas y cache: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#model-downloads-and-caching

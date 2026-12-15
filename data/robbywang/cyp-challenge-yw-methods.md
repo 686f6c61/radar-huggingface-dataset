@@ -2,97 +2,92 @@
 
 ## Resumen
 
-`robbywang/cyp-challenge-yw-methods` no es un modelo de lenguaje, sino un informe metodologico publicado en Hugging Face que documenta el envio con alias anonimo **yw** al reto publico OpenADMET de prediccion de inhibicion directa de las enzimas del citocromo P450 (CYP). El artefacto describe un conjunto de cuatro modelos de regresion LightGBM con limites de intervalo, uno por enzima (CYP1A2, CYP2C9, CYP2D6 y CYP3A4), entrenados para predecir el valor de pIC50 de inhibicion directa a partir de descriptores moleculares.
+`robbywang/cyp-challenge-yw-methods` es un artefacto publicado en Hugging Face que documenta la submission final del alias anónimo **yw** al reto OpenADMET de predicción de inhibición directa de enzimas CYP (citocromo P450). No contiene un modelo de lenguaje ni pesos de red neuronal en el sentido habitual: es un informe metodológico que describe cómo se construyó un fichero de predicciones combinando columnas de ejecuciones previas, una por enzima (CYP1A2, CYP2C9, CYP2D6 y CYP3A4).
 
-El autor del repositorio es el usuario `robbywang`, y el informe indica explicitamente que no se ha utilizado ningun dato de entrenamiento propietario: la unica fuente de datos declarada son los datos publicos de entrenamiento del reto OpenADMET para inhibicion directa. Las caracteristicas de entrada combinan fingerprints de conteo Morgan quirales de radio 2 y descriptores moleculares calculados con RDKit. La validacion empleada es una validacion cruzada aleatoria de cinco pliegues a nivel de molecula.
+El objeto del reto es predecir intervalos de confianza de inhibición directa para moléculas candidatas, evaluados mediante MA-ST-RAE (media del ST-RAE por enzima). La submission obtuvo un MA-ST-RAE observado de 0.7404 en el leaderboard público en vivo. El autor declara explícitamente que no se publica código y que no se usaron datos propietarios ni datos de ensayos externos.
 
-El resultado publicado en el leaderboard en vivo es un MA-ST-RAE global de 0,9251, con un comportamiento muy desigual por enzima: los modelos de CYP2C9 y CYP3A4 funcionan claramente mejor (ST-RAE de 0,5858 y 0,5939), mientras que CYP2D6 presenta un ST-RAE de 1,5915, peor que el valor de referencia. La relevancia de esta ficha es por tanto metodologica y de benchmarking quimioinformatico, no de despliegue de IA generativa.
+La relevancia actual es acotada: se trata de un registro reproducible de una estrategia de ensemble y selección por enzima en un benchmark de química computacional, útil para investigadores que quieran entender qué combinaciones de modelos (LightGBM, Chemprop, descriptores RDKit) funcionaron en cada diana, pero no es un modelo desplegable ni reutilizable como librería.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Four interval-bound LightGBM regression models (gradient boosting sobre arboles de decision); no es una red neuronal |
-| Parametros totales | no aplicable (modelo de gradient boosting sobre descriptores; el autor no publica el numero de arboles, hojas ni tamano del artefacto) |
-| Parametros activos | no aplicable (no es un modelo MoE) |
-| Longitud de contexto | no aplicable (no procesa secuencias de texto; la entrada es un vector de caracteristicas moleculares) |
-| Tipos de cuantizacion | no aplicable (no se distribuyen pesos en coma flotante cuantizables) |
-| Idiomas soportados | no aplicable (no es un modelo linguistico) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene un informe de metodo; no se documenta la publicacion de artefactos serializados) |
-| Enzimas objetivo | CYP1A2, CYP2C9, CYP2D6, CYP3A4 |
-| Variable objetivo | pIC50 de inhibicion directa |
-| Caracteristicas de entrada | Fingerprints de conteo Morgan quirales de radio 2 + descriptores moleculares RDKit |
-| Tamano del modelo | no disponible |
+| Arquitectura | No es una red neuronal única: ensemble por enzima de modelos tabulares LightGBM y grafos Chemprop 2.3.1 (BondMessagePassing depth-3, 256-dim) más descriptores RDKit |
+| Parametros totales | No disponible (no se publican pesos ni recuento de parámetros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de regresión molecular, no secuencial) |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | No aplica |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (solo se publica un fichero de predicciones con SHA-256 `80695a19012518a3fbfd5ec3086dd112701b307b27abacba41b9472ced05ed0f`) |
 
 ## Arquitectura y entrenamiento
 
-La aproximacion tecnica consiste en cuatro modelos independientes de regresion LightGBM con prediccion por intervalos ("interval-bound"), uno por cada enzima CYP evaluada. LightGBM es una implementacion de gradient boosting sobre arboles de decision con crecimiento por hojas, histogramas de caracteristicas y muestreo basado en gradientes; la variante "interval-bound" implica que la salida del modelo se restringe a un intervalo, lo que actua como regularizacion sobre el rango fisicamente plausible de pIC50. No se describe en el informe ninguna capa neuronal, mecanismo de atencion ni componente de tipo transformer.
+La submission no reentrena ni reajusta conjuntamente: combina, por enzima, columnas de predicción de ejecuciones anteriores. Cada columna se eligió comparando el ST-RAE del leaderboard público en vivo de submissions previas que la contenían, por lo que la selección está ajustada a ese subconjunto ciego parcial.
 
-En cuanto a los datos, la unica fuente declarada es el conjunto publico de entrenamiento de inhibicion directa del reto OpenADMET CYP. El informe subraya que los compuestos se separaron antes de ajustar cualquier componente del modelo y antes de generar caracteristicas de ensayo fuera de pliegue, y que las lecturas de inhibicion directa, de inhibicion dependiente del tiempo (TDI) y de cribado se trataron como observaciones de ensayo distintas. La validacion es una validacion cruzada aleatoria de cinco pliegues a nivel de molecula; el propio autor advierte de que la linea base enviada es anterior al protocolo de particion ampliado. Se incluye una advertencia metodologica relevante: las mediciones directas de CYP2D6 se seleccionan a partir de aciertos de cribado, lo que limita lo que la validacion directa con pliegues aleatorios puede establecer sobre ese objetivo.
+Las tres ejecuciones fuente son:
+
+- **CYP1A2** (`20261031T032022-cyp1a2-nested-support-conditioned-family-gate`, revisión `c232bdc94f87c336f3253b2e51c52bae87474d32`): modelo con puerta de soporte fija de ocho columnas, LP determinista de error de intervalo con penalización L1 de 0.01 sobre beta y pesos de entrenamiento restringidos a [0,1]. Features: intercepto, `m_z`, `d_z`, `abs_d_z`, `similarity_z`, `scaffold`, `m_z*d_z` y `similarity_z*d_z`. Validación con cinco folds canónicos aleatorios y por scaffold, holdout tipo test y cinco folds por clúster Butina archivado; 85 ajustes internos y 17 reajustes auditados.
+- **CYP2C9 y CYP3A4** (`20261029T175417-cyp1a2-cyp3a4-fixed-descriptor-graph-ensemble`, revisión `911812692f61783085b34085e0fb498683c28dcc`): media fija `(L + GJ)/2` para CYP1A2 y CYP3A4, con `GJ` como ensemble de grafo de tres semillas en época 100. Chemprop 2.3.1 con `BondMessagePassing` depth-3 de 256 dimensiones, pooling mitad media y mitad máximo por componente, concatenación `X_d` a una `RegressionFFN` de dos capas y ocho salidas (hidden 256, dropout 0.1, sin batch normalization). Doce descriptores RDKit: `MolWt`, `MolLogP`, `TPSA`, `MolMR`, `NumHDonors`, `NumHAcceptors`, `NumRotatableBonds`, `RingCount`, `NumAromaticRings`, `FractionCSP3`, `HeavyAtomCount`, `NumHeteroatoms`. Componente histórico LightGBM con Morgan quiral en conteos, descriptores RDKit y respuestas de screening TDI anidadas.
+- **CYP2D6** (`20261017T004159-cyp2d6-assay-tagged-nonhit-calibration`, revisión `06e1089342f4ec8297830b103935684e73668812`): LightGBM de intervalo con corrección de probabilidad de no-hit etiquetada por ensayo CYP2D6. Features: Morgan radio 2 en conteos con quiralidad, descriptores RDKit, clasificador de no-hit de screening CYP2D6 y modelos L1 separados de respuesta hit/no-hit.
+
+Los datos provienen de los intervalos de inhibición directa del reto, tareas de screening a concentración única bajo condición TDI y archivos L, C y J completados con hash fijado. No se añadieron datos de ensayo nuevos.
 
 ## Capacidades
 
-- Prediccion de pIC50 de inhibicion directa para cuatro enzimas: CYP1A2, CYP2C9, CYP2D6 y CYP3A4.
-- Regresion por intervalos: la salida se acota a un intervalo, lo que puede interpretarse como una prediccion con rango de confianza asociado al ajuste del modelo.
-- Ingenieria de caracteristicas molecular: uso de fingerprints de conteo Morgan quirales de radio 2, que codifican informacion estereoquimica, combinados con descriptores fisicoquimicos de RDKit.
-- Diferenciacion de tipos de ensayo: el metodo distingue entre inhibicion directa, TDI y cribado como observaciones separadas.
-- No soporta tool calling ni function calling: no es un modelo de lenguaje ni expone interfaz de llamada a herramientas.
-- No soporta agentes ni razonamiento multi-paso: no dispone de bucle de decision, planificacion ni memoria.
-- No tiene capacidades multilingues: no procesa texto.
-- No tiene modo de razonamiento explicito, vision, audio ni generacion de texto.
+- Predicción de intervalos de confianza de inhibición directa para cuatro isoenzimas CYP: CYP1A2, CYP2C9, CYP2D6 y CYP3A4.
+- Modelado de regresión molecular con descriptores fisicoquímicos RDKit y huellas Morgan quirales.
+- Representación de grafos moleculares mediante Chemprop (`BondMessagePassing` con pooling dual media/máximo).
+- Integración de señales de screening a concentración única bajo condición TDI como supervisión auxiliar.
+- Calibración específica por enzima mediante clasificador de no-hit y modelos L1 separados.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Filtrado temprano en descubrimiento de farmacos: el conjunto de modelos permite puntuar librerias de compuestos virtuales con su pIC50 estimado de inhibicion directa antes de comprometer recursos en ensayos in vitro, reduciendo el numero de compuestos que llegan a la fase experimental.
-- Priorizacion de series de quimica medica: al disponer de modelos separados por enzima, un equipo puede ordenar una serie quimica segun el riesgo relativo frente a CYP3A4 o CYP2C9 (los dos objetivos con mejor ST-RAE) y decidir que analogos sintetizar primero.
-- Analisis de relaciones estructura-actividad (SAR): al apoyarse en fingerprints Morgan quirales y descriptores RDKit, las predicciones pueden correlacionarse con subestructuras concretas para orientar modificaciones que reduzcan la inhibicion de una enzima diana.
-- Enriquecimiento de librerias combinatorias: en un flujo de cribado virtual, el modelo actua como prefiltro de bajo coste computacional antes de metodos mas caros, como docking o dinamica molecular, para descartar compuestos con alta probabilidad de inhibicion no deseada.
-- Seleccion de compuestos para confirmacion experimental: los compuestos con prediccion mas favorable en una enzima y mas desfavorable en otra pueden enviarse a ensayos dirigidos, optimizando el uso de placa y reactivos.
-- Reproduccion y auditoria del envio al leaderboard: dado que el informe publica el SHA-256 del fichero de predicciones (`41778ee6671c21533861e6a8760286184d82333cc4377e5c064f58e972a77ee7`) y la revision del modelo (`291775eaa6d396b65719d2184a15a8bb5e3c411d`), sirve como referencia reproducible para comparar otras aproximaciones en el mismo reto.
-- Referencia metodologica docente: es un ejemplo compacto de pipeline quimioinformatico completo (fingerprints quirales, descriptores RDKit, gradient boosting por intervalos, validacion a nivel de molecula) util para cursos de quimica computacional y de validacion de modelos QSAR.
+- **Priorización de candidatos en descubrimiento temprano**: usar las predicciones por enzima como filtro preliminar para descartar moléculas con alta probabilidad de inhibición de CYP3A4 o CYP2D6 antes de ensayos in vitro, aprovechando que el ensemble combina descriptores y grafos.
+- **Análisis de riesgo de interacciones farmacológicas**: las predicciones de CYP2D6 y CYP3A4 son las más relevantes clínicamente por su papel en el metabolismo de fármacos; el modelo permite estimar intervalos de inhibición para priorizar estudios de DDI.
+- **Reproducción metodológica de ensembles por diana**: investigadores pueden replicar la estrategia de selección por enzima basada en ST-RAE del leaderboard para entender cómo se comportan modelos tabulares frente a modelos de grafo en cada CYP.
+- **Auditoría de pipelines de validación**: el informe documenta validaciones con folds aleatorios, por scaffold y por clúster Butina, útil como referencia de buenas prácticas de validación en química computacional.
+- **Comparación de familias de modelos**: sirve para evaluar empíricamente LightGBM con Morgan y descriptores frente a Chemprop en tareas de inhibición enzimática, ya que cada enzima usa una fuente distinta.
+- **Construcción de benchmarks internos**: el fichero de predicciones con SHA-256 verificable puede usarse como referencia reproducible para comparar nuevas aproximaciones en el mismo conjunto ciego.
 
 ## Benchmarks y rendimiento
 
-Resultado publicado en el leaderboard en vivo del reto OpenADMET CYP (MA-ST-RAE global: **0,9251**). El leaderboard utiliza un subconjunto ciego.
+Resultados publicados en el leaderboard público en vivo (MA-ST-RAE global observado: 0.7404):
 
-| Enzima | ST-RAE |
-|---|---:|
-| CYP1A2 | 0,9292 |
-| CYP2C9 | 0,5858 |
-| CYP2D6 | 1,5915 |
-| CYP3A4 | 0,5939 |
-| Global (MA-ST-RAE) | 0,9251 |
+| Enzima | Ejecución fuente | ST-RAE en vivo |
+|---|---|---:|
+| CYP1A2 | `20261031T032022-cyp1a2-nested-support-conditioned-family-gate` | 0.772 |
+| CYP2C9 | `20261029T175417-cyp1a2-cyp3a4-fixed-descriptor-graph-ensemble` | 0.5217 |
+| CYP2D6 | `20261017T004159-cyp2d6-assay-tagged-nonhit-calibration` | 1.172 |
+| CYP3A4 | `20261029T175417-cyp1a2-cyp3a4-fixed-descriptor-graph-ensemble` | 0.4958 |
 
-No se han publicado en la informacion disponible resultados de otros benchmarks, ni comparaciones directas contra otras aproximaciones del mismo leaderboard. No se dispone de la metrica de referencia (baseline) frente a la que se calcula el ST-RAE , por lo que la interpretacion de cada valor debe hacerse con cautela.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a este tipo de artefacto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al tratarse de un conjunto de cuatro modelos LightGBM sobre descriptores moleculares, la inferencia es de tipo CPU y no requiere GPU; no se publica el tamano en memoria de los artefactos.
-- GPU recomendadas: no aplicable. El metodo no describe uso de GPU ni para entrenamiento ni para inferencia.
-- Compatibilidad con GPU de consumo: no aplicable por la misma razon; cualquier maquina capaz de ejecutar RDKit y LightGBM en CPU es suficiente en principio.
-- Opciones de despliegue: no se documenta ninguna integracion con vLLM, llama.cpp, Ollama o TGI, que son herramientas orientadas a modelos de lenguaje y no aplican a este caso. El despliegue natural seria un script de Python con LightGBM y RDKit.
-- Latencia y throughput estimados: no disponible.
-- Dependencias funcionales: el calculo de las caracteristicas de entrada exige RDKit (descriptores moleculares y fingerprints Morgan quirales); sin esa dependencia el modelo no puede consumir entradas nuevas.
+- No aplica VRAM de inferencia: no se publican pesos del modelo, solo un fichero de predicciones.
+- No se especifican GPU recomendadas ni requisitos de cómputo para reproducir el pipeline.
+- No cabe en GPU de consumo en el sentido de despliegue, porque no hay modelo desplegable.
+- Opciones de despliegue: no disponibles; el autor declara que no se publica código.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros modelos, envios o aproximaciones comparables del reto OpenADMET CYP, ni referencias externas con las que contrastar parametros, contexto, rendimiento o licencia. El propio informe indica que el leaderboard es ciego y que el resultado se actualizara cuando se seleccione la prediccion final, por lo que la comparativa quedaria desactualizada con rapidez.
+No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (predicción de inhibición CYP en el reto OpenADMET) con datos públicos de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Rendimiento muy desigual por enzima: CYP2D6 obtiene un ST-RAE de 1,5915, un valor que implica un error superior al de la referencia y desaconseja su uso para decisiones sobre ese objetivo.
-- La seleccion de mediciones directas de CYP2D6 a partir de aciertos de cribado sesga el conjunto y limita la validez de la validacion aleatoria directa, tal como advierte el propio autor.
-- Validacion con particion aleatoria a nivel de molecula: este esquema puede sobreestimar el rendimiento frente a particiones por esqueleto o por serie quimica, mas representativas de un escenario real de descubrimiento.
-- La linea base enviada es anterior a un protocolo de particion ampliado, por lo que la comparabilidad con versiones posteriores del metodo no esta garantizada.
-- El resultado procede de un subconjunto ciego del leaderboard y esta sujeto a revision; el informe anuncia actualizaciones cuando se seleccione la prediccion final.
-- Riesgo de extrapolacion: al ser un modelo QSAR entrenado sobre un conjunto publico concreto, las predicciones fuera del dominio quimico de entrenamiento no estan acotadas.
-- Licencia no disponible: no se especifican condiciones de uso, lo que impide confirmar si se permite el uso comercial. Debe tratarse como restriccion bloqueante hasta aclararlo.
-- No es un sustituto de ensayos experimentales: las predicciones son orientativas y no validan por si solas la seguridad farmacologica de un compuesto.
-- No es un modelo de lenguaje ni un asistente: no genera texto, no mantiene conversaciones, no ejecuta herramientas y no debe evaluarse con los criterios habituales de un LLM.
-- Cero descargas y cero "likes" en el momento de redactar esta ficha, con una unica revision publicada; se trata de un artefacto de reto, no de un modelo consolidado.
+- **Sesgo de selección hacia el leaderboard público**: la elección de columna por enzima se hizo comparando el ST-RAE del leaderboard en vivo, que cubre solo parte de la serie ciega; el rendimiento en el conjunto ciego completo puede diferir.
+- **Sin código publicado**: el autor declara explícitamente que no se publica código, lo que impide reproducir el pipeline de extremo a extremo.
+- **Sin pesos ni modelo desplegable**: el artefacto es un informe y un fichero de predicciones, no un modelo reutilizable para nuevas moléculas.
+- **Licencia no disponible**: no se especifica licencia, por lo que el uso comercial o la redistribución no están claramente permitidos.
+- **Riesgo de sobreajuste al subconjunto público**: la selección por enzima está ajustada al subconjunto ciego parcial del leaderboard, lo que puede inflar el rendimiento observado.
+- **CYP2D6 con ST-RAE más alto (1.172)**: es la enzima con peor rendimiento relativo del ensemble, lo que sugiere mayor dificultad o menor calidad de las predicciones para esa diana.
+- **Dependencia de datos de screening TDI**: parte de la supervisión auxiliar proviene de ensayos a concentración única bajo condición TDI, con posibles diferencias de distribución respecto a los ensayos de inhibición directa.
+- **Validación de CYP2D6 limitada**: el propio informe señala que las mediciones directas de CYP2D6 se seleccionan a partir de hits de screening, lo que limita lo que la validación por folds aleatorios puede establecer.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/robbywang/cyp-challenge-yw-methods
-- No se han proporcionado en la informacion disponible otros enlaces a papers, blogs, repositorios de codigo o demos.
+- Hugging Face: https://huggingface.co/robbywang/cyp-challenge-yw-methods
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

@@ -2,110 +2,121 @@
 
 ## Resumen
 
-PrismMind v2 es un paquete de checkpoints publicado por parser-tech bajo el identificador `parser-tech/prismmind-v2`, orientado a procesamiento de lenguaje natural en japones y a modelado del mundo (world models) con un enfoque neuro-simbolico. El repositorio agrupa varios componentes heterogeneos: un nucleo ternario de 1,58 bits (BitPrism), un modelo de mundo textual basado en las ideas de LeCun 2026 (LeHWorldModel con H-JEPA y SIGReg), una variante multimodal que alinea video de fisica 2D y fotos reales con un espacio latente compartido en japones, un indice de conocimiento sobre Wikipedia japonesa (KnowledgeVault v2) y un modelo de lenguaje disperso de 10 expertos (PrismLM v5). Todo el entrenamiento y la evaluacion se realizaron exclusivamente en CPU (AMD Ryzen 9 5900X), sin GPU.
+PrismMind v2 es un modelo experimental publicado por parser-tech bajo el identificador `parser-tech/prismmind-v2`. La model card describe un sistema híbrido entrenado y evaluado íntegramente en CPU (AMD Ryzen 9 5900X, sin GPU) en Scala 3 / Java 25, que combina varios componentes: un núcleo ternario de 1,58 bits (BitPrism), un modelo de lenguaje de tipo transformer (PrismLM), un modelo del mundo inspirado en las propuestas de Yann LeCun (LeHWorldModel / H-JEPA), una bóveda de conocimiento construida sobre Wikipedia en japonés y un módulo neuro-simbólico de resolución de problemas y generación de código.
 
-El modelo no es un transformer denso convencional: combina un esqueleto ternario de 1,58 bits con un LM disperso, recuperacion BM25/PMI sobre un vault de conocimiento y un modulo de memoria online con olvido controlado. El contexto, el numero de parametros totales del LM principal y otros datos estandar de ficha no se declaran de forma explicita en la informacion disponible; el autor reporta tamanos de checkpoint (6,16 GB para PrismLM v5, 705 MB para el vault, 36,7 MB para BitPrism) y una ventana de evaluacion sobre un conjunto de test de 236.864 tokens.
+El modelo está orientado al japonés (con soporte secundario de inglés según los tags) y su propuesta principal es demostrar que es posible entrenar y ejecutar modelos con cuantización ternaria extrema, modelos del mundo y razonamiento verificable sin depender de GPU. El repositorio ocupa 12,3 GB e incluye varios checkpoints de distinto tamaño: desde núcleos ternarios de 36,7 MB hasta una bóveda de conocimiento de 2,99 GB.
 
-Su relevancia actual reside en la propuesta de un stack cognitivo completo ejecutable en CPU, con resultados medidos en benchmarks japoneses (JBLiMP, JCommonsenseQA, JSQuAD) y en tareas de deteccion de sorpresa en modelos de mundo. La licencia CC BY-SA 4.0 permite uso comercial con atribucion y compartir-al-igual, lo que condiciona su adopcion en productos derivados.
+Es relevante porque explora una línea poco habitual (BitNet ternario + JEPA + neuro-simbólico en CPU) y publica resultados de benchmarks reproducibles, aunque el modelo tiene cero descargas y cero likes en Hugging Face y la model card mezcla nomenclatura (el ID es v2, el título de la card dice v3).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: esqueleto ternario 1,58 bits (BitPrism, L=4, D=192, F=384) + LM disperso de 10 expertos (PrismLM v5) + world model H-JEPA (LeHWorldModel) + recuperacion BM25/PMI (KnowledgeVault v2) |
-| Parametros totales | No disponible de forma agregada; PrismLM v5 reportado como 487,2M tokens de entrenamiento (no se declara el numero de parametros del LM) |
-| Parametros activos | 10 expertos dispersos en PrismLM v5; numero de parametros activos no disponible |
+| Arquitectura | Híbrida: núcleo ternario BitPrism 1,58-bit + transformer PrismLM + modelo del mundo H-JEPA/LeWorldModel + módulo neuro-simbólico |
+| Parametros totales | No disponible (la card indica tamaños de checkpoint, no número de parámetros) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Nucleo ternario de 1,58 bits empaquetado a 2 bits (348 KB); resto de checkpoints en formato binario propietario `.bin` |
-| Idiomas soportados | Japones (ja) |
+| Tipos de cuantizacion | 1,58-bit ternario (BitPrism), FP32 (según referencias de la card) |
+| Idiomas soportados | Japonés (principal), inglés (según tags) |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | `.bin` propietario (no safetensors, no GGUF); informes en JSON UTF-8 |
+| Formato de pesos | `.bin` propietario (no safetensors ni GGUF) |
+
+Tamaños de los checkpoints incluidos en el repositorio:
+
+| Checkpoint | Tamaño |
+|---|---|
+| `bitprism-v2-modern/bitprism_158b.bin` | 36,7 MB |
+| `prism-v5-modern/prism_v4.bin` | ~1,95 GB |
+| `le-hjepa-v2-modern/le_hjepa.bin` | 549 KB |
+| `le-hjepa-v2-modern/vl_le_hjepa.bin` | 360 KB |
+| `prismmind-v1/knowledge_vault_v3.bin` | 2,99 GB |
+| `bitprism-v1/bitprism_158b.bin` | 36,7 MB |
+| `prism-v5-balanced/prism_v4.bin` | 6,16 GB |
 
 ## Arquitectura y entrenamiento
 
-El componente central, BitPrism 1.58-bit, es un "deep spine" ternario con 4 capas, dimension 192 y feed-forward 384, empaquetado a 2 bits y con un 34,6% de ceros exactos; el nucleo ternario ocupa 348 KB. Sobre el se apoya PrismLM v5, un LM disperso de 10 expertos que combina senal de lenguaje, recuperacion BM25 y un modulo Text-JEPA, entrenado sobre 487,2M tokens y con una memoria online bayesiana conjugada disenada para evitar el olvido catastrofico. El entrenamiento se realizo integramente en CPU con Scala 3 y Java 25, sin GPU, y el autor describe el proceso como "zero-boxing" (sin boxing de tipos primitivos en la JVM).
+La arquitectura es híbrida y poco convencional. El componente BitPrism v2 Modern es un núcleo ternario de 1,58 bits empaquetado en 348 KB, entrenado sobre tokens japoneses modernos (sin el corpus Aozora). PrismLM-Modern es un modelo de lenguaje entrenado con 123M tokens limpios de japonés moderno (también sin Aozora). El módulo LeHWorldModel implementa un modelo del mundo con `LeWorldModel SIGReg` (Epps-Pulley), H-JEPA de dos niveles, un IDM (inverse dynamics model) y `Slow SVReg`. La variante VL-LeHWorldModel añade capacidad multimodal que proyecta vídeo de física 2D y fotos reales (MIT) a un espacio latente compartido de 64 dimensiones junto con conceptos en japonés ("Platonic latent space").
 
-La parte de modelado del mundo sigue la propuesta de LeCun 2026: LeHWorldModel incorpora SIGReg (test de Epps-Pulley), una jerarquia H-JEPA de dos niveles, un modelo inverso de dinamica (IDM) y un regularizador lento SVReg, entrenado sobre 40M de tokens japoneses. La variante multimodal VL-LeHWorldModel alinea video de fisica 2D y fotografias reales del MIT con un espacio latente "platonico" compartido de 64 dimensiones en japones. El autor afirma que no se usan EMA ni stop-gradient para evitar el colapso. KnowledgeVault v2 contiene 177.036 articulos de Wikipedia japonesa restaurados por sujeto, con indice CSR BM25 + PMI que carga en 1,5 s. No se detalla la composicion exacta del dataset de entrenamiento ni si hubo RLHF o DPO.
+El entrenamiento se realizó íntegramente en CPU con Scala 3 / Java 25, sin GPU. La card menciona que el modelo del mundo se entrenó sin EMA y sin colapso por stop-gradient. No se detallan el número total de tokens de entrenamiento del conjunto completo, la composición exacta del dataset ni si se aplicó RLHF o DPO. La bóveda de conocimiento contiene 1.356.934 artículos limpios de Wikipedia en japonés con 163,8M postings, y carga en 5,9 s. Se menciona un mecanismo de inyección de conocimiento 1-shot (`/teach`) con tiempos de 1,6–2,1 ms y +0,00% de olvido en JCommonsenseQA, lo que sugiere aprendizaje continuo.
 
 ## Capacidades
 
-- Generacion de texto en japones y modelado de lenguaje con perplejidad medida en held-out.
-- Razonamiento gramatical japones: JBLiMP con 71,30% de acierto en pares minimos.
-- Deteccion de sorpresa en texto (world model): 93,95% con separacion 6,18x.
-- Deteccion de sorpresa en video de fisica 2D: 100% con separacion 37,16x.
-- Recuperacion conceptual multimodal foto real -> concepto japones: Top-1 84,25% / Top-3 98,40% sobre 2.000 fotos held-out.
-- Comprension lectora extractiva (JSQuAD): EM 50,00% / Char-F1 62,16%.
-- Razonamiento de sentido comun de opcion multiple (JCommonsenseQA): 60,29%.
-- Resolucion simbolica de problemas tipo System-2 (matematicas, algebra, secuencias, logica CSP): 36/36.
-- Inyeccion de conocimiento online con `/teach` en 1,47 ms y 0,00% de olvido medido en JCommonsenseQA.
-- Recuperacion sobre vault de Wikipedia japonesa (BM25 + PMI).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Generación de texto en japonés y modelado de lenguaje (PPL 57,99 en modo híbrido; PPL 99,50 en BitPrism standalone).
+- Comprensión sintáctica del japonés (JBLiMP 74,02% en BitPrism v2 Modern).
+- Modelado del mundo para detección de sorpresa en texto (90,6–93,95%) y en vídeo de física 2D (100%, 41,5x de separación).
+- Capacidad multimodal: foto real a concepto en japonés (Top-1 83,95%, Top-3 98,40% con N=2.000).
+- Razonamiento simbólico y matemático verificado: 36/36 problemas japoneses de matemáticas, álgebra, secuencias y lógica CSP.
+- Generación de código verificable: 16/16 tareas en japonés con tests unitarios en sandbox Python; 22/100 en el test oficial MBPP (Pass@10).
+- Aprendizaje continuo mediante inyección de conocimiento 1-shot (`/teach`).
+- Comprensión lectora (JSQuAD: EM 50,00%, Char-F1 62,16%).
+- Conocimiento factual sobre Wikipedia japonesa (JCommonsenseQA 62,16% en test held-out).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes multi-paso: no disponible explícitamente, aunque el módulo neuro-simbólico sugiere resolución estructurada de problemas.
 
 ## Casos de uso
 
-- Correccion y evaluacion gramatical en japones: BitPrism 1.58-bit, con solo 348 KB de nucleo ternario y 71,30% en JBLiMP, puede integrarse como filtro ligero de aceptabilidad gramatical en pipelines de generacion o en herramientas de ensenanza de japones, ejecutandose en CPU sin GPU.
-- Deteccion de anomalias en texto japones: LeHWorldModel, con 93,95% de deteccion de sorpresa y separacion 6,18x, sirve para monitorizar logs, tickets o resenas y marcar entradas atipicas frente a una distribucion de referencia.
-- Analisis de fisica en video educativo: VL-LeHWorldModel, con 100% de deteccion de sorpresa en video de fisica 2D, permite validar experimentos grabados o detectar escenas fisicamente incoherentes en material didactico.
-- Busqueda conceptual multilingue foto -> concepto japones: el espacio latente compartido de 64 dimensiones con Top-3 98,40% en recuperacion permite construir un buscador que, dada una foto real, devuelva el concepto japones asociado para catalogos, accesibilidad o aprendizaje de vocabulario.
-- Atencion al cliente y FAQ sobre Wikipedia japonesa: KnowledgeVault v2 (177.036 articulos, carga en 1,5 s) combinado con PrismLM v5 permite responder consultas con recuperacion BM25/PMI y generacion en japones en un servidor sin GPU.
-- Actualizacion de conocimiento en produccion sin reentrenar: el endpoint `/teach` inyecta hechos en 1,47 ms con 0,00% de olvido medido, adecuado para asistentes internos que deben incorporar correcciones o contrafactuales de forma inmediata.
-- Tutoria de matematicas y logica en japones: el resolvedor simbolico System-2 (36/36 problemas verificados con residuo 0) puede usarse para generar y validar soluciones paso a paso en plataformas educativas.
-- Despliegue en entornos sin GPU: todo el stack esta pensado para CPU (entrenado en Ryzen 9 5900X), lo que habilita inferencia en servidores de bajo coste, portatiles o entornos air-gapped.
+- Modelado de lenguaje en japonés en entornos sin GPU: BitPrism v2 Modern (36,7 MB) puede desplegarse en CPU para tareas de scoring, filtrado o autocompletado ligero donde no hay acelerador disponible.
+- Detección de anomalías y sorpresa en texto japonés: LeHWorldModel puede usarse para señalar fragmentos inesperados o incoherentes en corpus, con separación de 4,8–6,2x entre casos normales y sorprendentes.
+- Análisis de vídeo de física 2D: VL-LeHWorldModel detecta eventos sorprendentes en vídeos de física con 100% de acierto, útil para validación de simulaciones o datasets sintéticos.
+- Recuperación de conceptos desde imágenes: el espacio latente compartido de 64D permite mapear fotos reales a conceptos en japonés (Top-1 83,95%), aplicable a etiquetado automático o búsqueda semántica de imágenes.
+- Resolución de problemas matemáticos y lógicos en japonés: la suite simbólica con 36/36 de acierto verificado permite usar el módulo para tutoría o generación de problemas con verificación automática.
+- Generación de código con verificación: el sandbox Python permite generar y validar soluciones en pipelines de CI/CD para tareas de programación en japonés (16/16 en tareas internas, 22% en MBPP).
+- Asistente de conocimiento sobre Wikipedia japonesa: la bóveda de 1,35M artículos permite responder preguntas factuales (JCommonsenseQA 62,16%) y actualizar conocimiento con `/teach` en ~2 ms.
+- Comprensión lectora de documentos en japonés: JSQuAD con EM 50% y Char-F1 62,16% permite extracción de respuestas en flujos de atención documental.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
-|---|---|---|
-| Perplejidad held-out japones (236.864 tokens) | 73,92 | PrismLM v5, 10.337 tok/s, 23,8 min de entrenamiento |
-| Perplejidad held-out japones (hibrido) | 66,53 (NLL 4,1977) | BitPrism 1.58b + PrismLM v5 |
-| JBLiMP (331 pares minimos) | 71,30% (236/331) | BitPrism 1.58-bit standalone, nucleo ternario de 348 KB |
-| Deteccion de sorpresa textual | 93,95% (separacion 6,18x) | LeHWorldModel |
-| Deteccion de sorpresa en fisica 2D | 100,00% (separacion 37,16x) | VL-LeHWorldModel |
-| Video de fisica -> japones | 100,00% | VL-LeHWorldModel |
-| Foto real -> concepto japones (N=2.000) | Top-1 84,25% / Top-3 98,40% | VL-LeHWorldModel (azar 10%/30%) |
-| JCommonsenseQA (1.118 preguntas, 5 opciones) | 60,29% | vs 25,3% del LM solo (+35,0 pt) |
-| JSQuAD (1.000 preguntas, 0,36 s) | EM 50,00% / Char-F1 62,16% | Sistema completo |
-| Problemas simbolicos System-2 (36) | 36/36 (100,0%, residuo 0) | Resolvedor neuro-simbolico |
-| Inyeccion online `/teach` | 1,47 ms, +0,00% olvido | JCommonsenseQA |
-
-No se han publicado resultados de benchmarks en la informacion disponible para comparaciones con modelos de referencia externos (MMLU, HumanEval, GSM8K u otros).
+| Benchmark | Resultado |
+|---|---|
+| BitPrism v2 Modern PPL (standalone) | 99,50 |
+| BitPrism v2 Modern + PrismLM-Modern PPL (híbrido) | 57,99 (NLL 4,0603) |
+| JBLiMP (BitPrism v2 Modern) | 74,02% (245/331) |
+| JBLiMP (híbrido) | 71,30% (236/331) |
+| LeHWorldModel detección de sorpresa (texto) | 90,6–93,95% (separación 4,8–6,2x) |
+| VL-LeHWorldModel sorpresa física 2D | 100% (41,5x) |
+| VL-LeHWorldModel vídeo física a japonés | 100% |
+| VL-LeHWorldModel foto real a concepto JA (N=2.000) | Top-1 83,95% / Top-3 98,40% |
+| JCommonsenseQA held-out (1.118 preguntas) | 62,16% (válido 65,42%; LM crudo 25,3%) |
+| JSQuAD held-out (1.000 preguntas, 0,36 s) | EM 50,00% / Char-F1 62,16% |
+| Suite simbólica japonesa (36 problemas) | 36/36 (100% verificado) |
+| Tareas de código en japonés (16 tareas) | 16/16 (100% PASS) |
+| MBPP oficial held-out (100 problemas) | 22/100 (22,0% Pass@10) |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU exclusivamente: el autor entrena y evalua en AMD Ryzen 9 5900X sin GPU; no se documenta soporte CUDA.
-- VRAM estimada: 0 GB (CPU-only); se requiere RAM del orden del tamano de los checkpoints cargados: 6,16 GB para PrismLM v5, 705 MB para KnowledgeVault v2, 36,7 MB para BitPrism y menos de 1 MB para los world models.
-- GPU recomendadas: no aplica; no se documenta aceleracion por GPU (A100, H100, RTX 4090 no estan soportadas segun la informacion disponible).
-- Cabe en cualquier equipo consumer con al menos 8 GB de RAM para el stack completo; el nucleo BitPrism (348 KB) y los world models caben en microcontroladores.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; los pesos son `.bin` propietarios y el runtime es Scala 3 / Java 25.
-- Latencia y throughput: 10.337 tok/s en entrenamiento (PrismLM v5 en Ryzen 9 5900X); JSQuAD resuelto en 0,36 s para 1.000 preguntas; `/teach` en 1,47 ms. No se reporta throughput de inferencia generativa.
+- Entrenamiento y evaluación: CPU AMD Ryzen 9 5900X, sin GPU (según la card).
+- BitPrism v2 Modern (36,7 MB): cabe en cualquier CPU y en GPU consumer con VRAM mínima; el núcleo ternario empaquetado ocupa 348 KB.
+- LeHWorldModel (549 KB) y VL-LeHWorldModel (360 KB): requisitos mínimos, ejecutables en CPU.
+- PrismLM-Modern (~1,95 GB): inferencia en CPU o GPU consumer con 4–6 GB de VRAM; la versión balanced ocupa 6,16 GB.
+- KnowledgeVault v3 (2,99 GB): requiere ~3 GB de RAM/VRAM y carga en 5,9 s.
+- Opciones de despliegue: no disponible. Los pesos están en formato `.bin` propietario, por lo que no hay soporte conocido de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: la card reporta 0,36 s para 1.000 preguntas de JSQuAD y 1,6–2,1 ms para inyección `/teach`, pero no publica throughput general de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PrismMind v2 (parser-tech) | No disponible (checkpoints de 6,16 GB + 705 MB + 36,7 MB) | No disponible | Hibrido ternario + world model + neuro-simbolico, CPU-only, japones | CC BY-SA 4.0 | Hugging Face |
-| BitNet b1.58 (Microsoft Research) | 700M a 3.9B en publicaciones | 2.048 tokens en configuraciones publicadas | Transformer ternario 1,58 bits | MIT (codigo y pesos publicados) | Hugging Face / GitHub |
-| LeJEPA / world models tipo JEPA (Meta) | No disponible | No disponible | JEPA para representaciones autosupervisadas | Investigacion, licencias variables | Papers y repos |
-| LLM japoneses densos de 7B (p. ej. familia basada en Llama/Mistral) | 7B | 4K-32K | Transformer denso | Licencias variables (a menudo Apache 2.0 o Llama) | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| PrismMind v2 (este) | No disponible (checkpoints de 36,7 MB a 6,16 GB) | No disponible | CC BY-SA 4.0 | Híbrido ternario + JEPA + neuro-simbólico, solo CPU, japonés |
+| BitNet b1.58 (Microsoft) | 700M–3,9B | 2048–4096 | MIT (código) | Referencia en cuantización ternaria 1,58-bit; no es modelo del mundo |
+| Modelos JEPA / I-JEPA / V-JEPA (Meta) | Diversos | No aplica (visión) | CC BY-NC / MIT según variante | Modelos del mundo en visión, sin componente lingüístico japonés |
+| Modelos LM japoneses (p. ej. familia de modelos JA open) | 100M–7B | 2048–8192 | Variables | Enfoque transformer estándar, sin módulo neuro-simbólico ni ternario |
 
-La comparacion es aproximada: no se dispone de datos publicos de rendimiento de PrismMind v2 frente a estos modelos en los mismos benchmarks. La diferencia principal es el enfoque CPU-only con cuantizacion ternaria y modulos neuro-simbolicos, frente a los transformers densos convencionales.
+La comparación directa con alternativas de la misma categoría es difícil porque PrismMind combina varias técnicas poco comunes y no publica número de parámetros ni contexto. No hay datos suficientes para comparar rendimiento con modelos equivalentes.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente en japones: no se declara soporte de otros idiomas, lo que limita su uso en entornos multilingues.
-- Pesos en formato `.bin` propietario sin soporte documentado en vLLM, llama.cpp, Ollama o TGI; la integracion requiere el runtime Scala 3 / Java 25 del autor.
-- No se declara la longitud de contexto, el numero total de parametros del LM ni la composicion exacta del dataset de entrenamiento, lo que dificulta la reproducibilidad.
-- Resultados de benchmarks reportados por el propio autor en su model card, sin verificacion independiente; algunos conjuntos son pequenos (331 pares en JBLiMP, 36 problemas simbolicos) y los porcentajes del 100% deben interpretarse con cautela.
-- Riesgo de alucinacion no cuantificado: no se publican tasas de factualidad ni evaluaciones de robustez fuera de los conjuntos citados.
-- Sesgos conocidos: no documentados; al entrenar sobre Wikipedia japonesa, es probable que herede sesgos de esa fuente, pero no se aporta analisis.
-- Licencia CC BY-SA 4.0: permite uso comercial con atribucion, pero obliga a compartir las obras derivadas bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
-- Fecha de creacion del repositorio (23 de noviembre de 2026) posterior a la fecha actual de referencia; verificar la vigencia y el estado real del repositorio antes de usarlo en produccion.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de mantenimiento activo.
-- El termino "LeCun 2026" y las referencias a H-JEPA y SIGReg no se acompanan de enlaces a publicaciones verificables en la informacion disponible.
+- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de uso comunitario ni validación independiente.
+- La model card mezcla nomenclatura: el ID es `prismmind-v2` pero el título dice "PrismMind v3"; algunos checkpoints aparecen como v1, v2, v4 y v5, lo que dificulta saber qué versión corresponde a qué resultado.
+- El formato de pesos es `.bin` propietario, sin soporte de safetensors, GGUF ni herramientas estándar; la integración en producción requeriría código específico del autor.
+- El rendimiento en MBPP (22%) es bajo en comparación con modelos de código de tamaño similar; las tareas internas (16/16) no son comparables con benchmarks públicos.
+- El idioma principal es japonés; el soporte de inglés solo aparece en tags y no hay benchmarks en inglés.
+- La licencia CC BY-SA 4.0 es copyleft y exige compartir derivados bajo la misma licencia, con atribución; hay que revisar implicaciones para uso comercial.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones de contexto; la bóveda de conocimiento está limitada a Wikipedia japonesa (1,35M artículos) y puede estar desactualizada.
+- El entrenamiento en CPU con Scala 3 / Java 25 sugiere un stack no estándar que puede ser difícil de reproducir o mantener.
+- Los resultados de JBLiMP (74%) y JCommonsenseQA (62%) son modestos en términos absolutos y provienen de evaluaciones del propio autor.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/parser-tech/prismmind-v2
-- Dataset complementario: https://huggingface.co/datasets/parser-tech/prismmind-ja-dataset
+- Hugging Face: https://huggingface.co/parser-tech/prismmind-v2
+- Dataset asociado: https://huggingface.co/datasets/parser-tech/prismmind-ja-dataset
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada.

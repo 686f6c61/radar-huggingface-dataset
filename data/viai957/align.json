@@ -57,6 +57,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Lean 4 whole-proof generation",
+      "dataset": "miniF2F-test (244, Lean 4.9.0-rc1, statements from Goedel-Prover-V2 dataset/minif2f.jsonl)",
+      "metric": "Goedel-Prover-V2-8B base, pass@8, n=8, cap 16,384 (align harness)",
+      "value": 78.7
+    },
+    {
+      "task": "Lean 4 whole-proof generation",
+      "dataset": "miniF2F-test (244, Lean 4.9.0-rc1, statements from Goedel-Prover-V2 dataset/minif2f.jsonl)",
+      "metric": "Goedel-Prover-V2-8B base, pass@1, n=8, cap 16,384 (align harness)",
+      "value": 62.1
+    },
+    {
+      "task": "Lean 4 whole-proof generation",
+      "dataset": "miniF2F-test (244, Lean 4.9.0-rc1, statements from Goedel-Prover-V2 dataset/minif2f.jsonl)",
+      "metric": "Goedel-Prover-V2-8B base, pass@32, n=32, cap 40,960 (align harness)",
+      "value": 82.8
+    },
+    {
+      "task": "Lean 4 whole-proof generation",
+      "dataset": "miniF2F-valid (226)",
+      "metric": "Goedel-Prover-V2-8B base, solved@8, n=8, cap 30,000",
+      "value": 83.2
+    },
+    {
+      "task": "Lean 4 whole-proof generation",
+      "dataset": "miniF2F-valid (226)",
+      "metric": "align expert iteration round 1, solved@8, n=8, cap 30,000",
+      "value": 83.2
+    },
+    {
+      "task": "Lean 4 whole-proof generation",
+      "dataset": "miniF2F-valid (226)",
+      "metric": "align expert iteration round 3, solved@8, n=8, cap 30,000",
+      "value": 81.9
+    }
+  ],
   "sources": []
 }

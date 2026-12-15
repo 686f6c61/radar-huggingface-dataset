@@ -2,104 +2,81 @@
 
 ## Resumen
 
-`SectileLabs/ginfer-catalog` no es un modelo de lenguaje, sino un fichero de indice en formato JSON (`catalog.json`) que enumera los paquetes de modelos descargables por GChat, el cliente de la plataforma GInfer. El repositorio lo mantiene SectileLabs y su funcion es actuar como fuente unica de verdad para el cliente: GChat lee este unico fichero y, a partir de el, ofrece al usuario los modelos disponibles, sus URL de descarga fijadas a un commit concreto, su tamano exacto en bytes, su SHA-256, el grado de paralelismo tensorial soportado y el hardware en el que cada paquete ha sido probado.
+`SectileLabs/ginfer-catalog` no es un modelo de inteligencia artificial, sino un repositorio de catálogo publicado por SectileLabs bajo licencia Apache 2.0. Contiene un único archivo JSON, `catalog.json`, que enumera los paquetes de modelos GInfer que la aplicación GChat ofrece para su descarga. El archivo actúa como índice de metadatos: GChat lo lee directamente y, a partir de él, gestiona las descargas y la carga de los modelos.
 
-El contenido es, por tanto, metadatos de distribucion: identidad del modelo y del paquete, URL de descarga, integridad criptografica, tamaños de tensor-parallel (1 o 2 GPUs), arquitecturas de GPU NVIDIA y memoria minima por GPU con la que se valido el paquete, tipos de procesador para paquetes de CPU (AVX2, AVX-512, AMX), capacidades declaradas (por ejemplo tools y vision) y los ajustes de lanzamiento probados que GChat ofrece al cargar el modelo. El esquema se declara con `manifest_version` y `schema_version` iguales a 1, y GChat solo acepta esa version de esquema.
+Cada entrada del catálogo describe un paquete concreto con su nombre, identidad del modelo, URL de descarga fijada a un commit, tamaño exacto en bytes, hash SHA-256 de verificación, tamaño de paralelismo tensorial (1 o 2 GPU), arquitecturas NVIDIA o tipos de procesador (AVX2, AVX-512, AMX) sobre los que se ha probado, memoria mínima por GPU, capacidades soportadas (por ejemplo herramientas o visión) y ajustes de lanzamiento recomendados.
 
-Su relevancia es de infraestructura mas que de investigacion: no contiene pesos ni permite inferencia por si mismo. Los paquetes a los que apunta se ejecutan unicamente sobre GInfer y GChat y no son ficheros safetensors ni GGUF, de modo que este repositorio sirve para aprovisionamiento reproducible, verificacion de integridad y planificacion de capacidad, no para evaluar calidad de un modelo. El repositorio no registra descargas ni interacciones y su licencia declarada es Apache-2.0, mientras que la licencia de cada modelo distribuido figura en su repositorio correspondiente.
+Su relevancia es operativa más que algorítmica: cualquier desarrollador que quiera integrar o auditar el ecosistema GInfer/GChat necesita entender este archivo para saber qué modelos están disponibles, dónde se alojan y con qué garantías de integridad. No contiene pesos, arquitectura de red ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: no es una red neuronal, es un indice de distribucion en JSON. Los paquetes referenciados corresponden a modelos cuya arquitectura no se detalla en la informacion disponible |
-| Parametros totales | No aplica / no disponible |
+| Arquitectura | No disponible (no es un modelo; es un catálogo JSON de paquetes) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible. El catalogo no describe formatos de cuantizacion; los paquetes no son safetensors ni GGUF |
+| Tipos de cuantizacion | No disponible (los paquetes no son safetensors ni GGUF; formato propietario de GInfer) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 para el repositorio del catalogo; la licencia de cada modelo distribuido se indica en su repositorio de modelo |
-| Formato de pesos | No contiene pesos. El fichero es JSON (`catalog.json`); los paquetes apuntados usan un formato propio de GInfer/GChat |
-| Version de esquema | `manifest_version` = 1, `schema_version` = 1 (GChat solo acepta la version 1) |
-| Campos por paquete | Nombre de paquete, identidad del modelo, URL de descarga fijada a commit, tamano exacto en bytes, SHA-256, tensor-parallel size (1 o 2), arquitecturas GPU NVIDIA y memoria minima por GPU probada, o tipo de procesador (AVX2, AVX-512, AMX) para CPU, capacidades declaradas y ajustes de lanzamiento probados |
-| Verificacion de integridad | SHA-256 por fichero, comparado por GChat tras la descarga y equivalente al metadato de Hugging Face |
-| Inmutabilidad de descargas | URL con patron `.../resolve/<commit>/<file>`, fijada al commit del repositorio de modelo |
-| Runtime soportado | Exclusivamente GInfer y GChat |
-| Metricas del repositorio | 0 descargas, 0 likes; creado y actualizado el 2026-10-26T18:43:08Z |
+| Licencia | Apache 2.0 |
+| Formato de pesos | JSON (`catalog.json`); los paquetes referenciados usan un formato propio de GInfer no compatible con safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red ni proceso de entrenamiento que describir: el artefacto es un documento de datos estructurados. Su "diseno" consiste en un objeto raiz con los campos `manifest_version`, `schema_version`, `updated_at` y `models`; `models` es una lista de entradas de modelo y cada entrada contiene a su vez una lista `releases` con los paquetes publicados. Cada paquete aporta la informacion necesaria para que un cliente descargue, verifique y arranque el modelo sin consultar ninguna otra fuente.
+No aplica en el sentido habitual: el repositorio no contiene un modelo entrenado. Su contenido es un archivo JSON con `manifest_version: 1` y `schema_version: 1`, un campo `updated_at` con la fecha de generación y una lista `models` donde cada entrada incluye una lista `releases`. GChat solo acepta la versión 1 del esquema.
 
-La innovacion tecnica relevante, en terminos de ingenieria de distribucion, es el anclaje a commit en las URL de descarga: aunque el repositorio del modelo reciba commits posteriores, la descarga resuelve siempre el mismo fichero que figura en el catalogo, y el tamano y el SHA-256 declarados coinciden con los metadatos de Hugging Face del fichero. A eso se suma la declaracion explicita de requisitos de ejecucion (tensor-parallel, familia de GPU y memoria minima por GPU probada, o extension ISA de CPU) y de los ajustes de lanzamiento validados, lo que permite al cliente filtrar paquetes compatibles con el hardware del usuario antes de iniciar cualquier descarga. No se dispone de informacion sobre el proceso de generacion del fichero (`updated_at`), su cadencia de actualizacion ni el procedimiento de validacion del esquema.
+El diseño del catálogo incorpora mecanismos de integridad y reproducibilidad: cada URL apunta a un archivo concreto dentro de un repositorio de SectileLabs fijado a un commit (`.../resolve/<commit>/<file>`), de modo que la descarga corresponde siempre al archivo listado aunque el repositorio reciba nuevos commits. El tamaño en bytes y el SHA-256 del catálogo coinciden con los metadatos de Hugging Face y GChat los verifica tras la descarga. No hay información sobre datos de entrenamiento, RLHF/DPO ni innovaciones algorítmicas porque no existe un modelo subyacente descrito aquí.
 
 ## Capacidades
 
-- Publicacion de un indice de paquetes de modelos descargables por GChat, con identidad de modelo y nombre de paquete por entrada.
-- Verificacion de integridad de descargas mediante SHA-256 por fichero.
-- Descargas reproducibles gracias al anclaje de cada URL a un commit concreto del repositorio de modelo.
-- Declaracion de parallelismos tensorial por paquete: 1 para una GPU, 2 para dos GPU.
-- Declaracion de compatibilidad de hardware: arquitecturas de GPU NVIDIA con memoria minima por GPU probada, y tipos de procesador AVX2, AVX-512 y AMX para paquetes de CPU.
-- Declaracion de capacidades del modelo a nivel de paquete, con ejemplos citados de soporte de herramientas (tools) y vision.
-- Publicacion de ajustes de lanzamiento probados que GChat ofrece al cargar el modelo.
-- Versionado explicito de esquema (`manifest_version` y `schema_version` = 1) con rechazo de versiones no soportadas por parte del cliente.
-- No soporta: generacion de texto, razonamiento, codigo, matematicas, tool calling en ejecucion, agentes, capacidades multilingues ni modo thinking. El catalogo no ejecuta inferencia.
+- Índice centralizado de paquetes de modelos GInfer disponibles para GChat.
+- Metadatos por paquete: nombre, identidad del modelo, URL de descarga, tamaño en bytes y SHA-256.
+- Indicación de paralelismo tensorial (1 GPU o 2 GPU) por paquete.
+- Declaración de plataformas de ejecución: arquitecturas NVIDIA GPU con memoria mínima por GPU probada, o tipos de procesador CPU (AVX2, AVX-512, AMX).
+- Declaración de capacidades del modelo empaquetado (por ejemplo soporte de herramientas y visión).
+- Ajustes de lanzamiento probados que GChat ofrece al cargar el modelo.
+- No soporta generación de texto, razonamiento, código, matemáticas, tool calling ni agentes por sí mismo: esas capacidades pertenecen a los modelos referenciados, no al catálogo.
 
 ## Casos de uso
 
-- Aprovisionamiento de clientes GChat: el cliente lee un unico fichero del repositorio y construye con el la lista de modelos ofrecidos, evitando consultas dispersas a multiples repositorios y centralizando el control de versiones del catalogo.
-- Verificacion de integridad en pipelines de descarga: un script propio puede descargar cada paquete, calcular su SHA-256 y compararlo con el valor del catalogo antes de permitir su carga, lo que detecta ficheros truncados o sustituciones.
-- Despliegue en entornos con air-gap o espejo interno: las URL ancladas a commit permiten replicar exactamente el mismo conjunto de ficheros en un servidor intermedio y servir el catalogo modificado, manteniendo la trazabilidad del commit de origen.
-- Planificacion de capacidad de infraestructura: los campos de tensor-parallel size, familia de GPU y memoria minima por GPU probada permiten cruzar el catalogo con el inventario de hardware disponible y decidir que paquetes pueden desplegarse en cada nodo.
-- Enrutado por capacidades en una aplicacion: si un flujo requiere tool calling o vision, la aplicacion puede filtrar los paquetes que declaran esas capacidades y descartar el resto antes de descargar, ahorrando ancho de banda y espacio en disco.
-- Auditoria de procedencia y licencias: el catalogo identifica el repositorio de origen de cada paquete, lo que facilita revisar la licencia del modelo en su repositorio y mantener un registro de que artefactos se han distribuido y con que hash.
-- Validacion de esquema en CI: un job de integracion continua puede comprobar que el fichero cumple la version 1 del esquema, que todos los campos obligatorios estan presentes, que los SHA-256 tienen formato valido y que ninguna URL carece de commit fijado.
+- Descubrimiento de modelos en GChat: la aplicación lee `catalog.json` para listar los modelos disponibles y ofrecer al usuario las opciones de descarga y carga sin consultar cada repositorio por separado.
+- Verificación de integridad en despliegues: un pipeline de aprovisionamiento puede descargar el paquete y comprobar el SHA-256 y el tamaño contra los valores del catálogo antes de cargarlo en producción.
+- Selección de hardware: un script de planificación puede leer el campo de paralelismo tensorial y la memoria mínima por GPU para decidir si un paquete cabe en el parque de GPU disponible (por ejemplo, nodos con A100 o H100) o si debe ejecutarse en CPU con AVX-512.
+- Auditoría de versiones: al fijar cada URL a un commit, un equipo de cumplimiento puede reproducir exactamente la misma versión de un modelo meses después, sin riesgo de que el repositorio haya cambiado.
+- Automatización de pruebas de regresión: los ajustes de lanzamiento probados que incluye el catálogo pueden usarse como configuración base en pruebas de integración de GChat.
+- Generación de inventario interno: una organización puede parsear el JSON para construir un inventario de modelos aprobados, sus licencias (definidas en cada repositorio de modelo) y sus requisitos de hardware.
+- Integración con herramientas de selección de modelo: un orquestador puede filtrar entradas por capacidad declarada (herramientas, visión) para enrutar peticiones al paquete adecuado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos ni artefactos evaluables, por lo que no procede aplicar MMLU, HumanEval, GSM8K ni metricas equivalentes. Tampoco se han publicado mediciones de latencia o throughput de los paquetes referenciados.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de un catálogo de metadatos y no de un modelo, no existen métricas de calidad (MMLU, HumanEval, GSM8K u otras) asociadas a este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM para este repositorio: practicamente nula; el fichero es un JSON de indice y puede leerse en cualquier equipo. No se dispone del tamano exacto del fichero.
-- VRAM para los modelos referenciados: no disponible en la informacion proporcionada. El catalogo declara, por paquete, la memoria minima por GPU con la que fue probado y el tensor-parallel size, pero esos valores concretos no se incluyen en los datos facilitados.
-- GPU: el esquema contempla arquitecturas de GPU NVIDIA; no se especifica la lista de familias ni generaciones soportadas.
-- CPU: contempla paquetes para procesadores con AVX2, AVX-512 y AMX, lo que cubre despliegues sin GPU en hardware x86 relativamente reciente.
-- Cabe en GPU de consumo: no disponible. Depende de cada paquete y de la memoria minima declarada, que no se ha proporcionado.
-- Opciones de despliegue: exclusivamente GInfer y GChat. No hay soporte declarado para vLLM, llama.cpp, Ollama, TGI ni otros runtimes, y los paquetes no son safetensors ni GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible para el catálogo; cada paquete referenciado declara su propia memoria mínima por GPU en el campo correspondiente del JSON.
+- GPU recomendadas: no disponible de forma agregada; el catálogo indica arquitecturas NVIDIA y memoria mínima por GPU probada por paquete.
+- Cabe en consumer GPU: no disponible; depende del paquete concreto y de su paralelismo tensorial (1 o 2 GPU).
+- Opciones de despliegue: exclusivamente GInfer y GChat. Los paquetes no son safetensors ni GGUF, por lo que no son compatibles con vLLM, llama.cpp, Ollama ni TGI.
+- Ejecución en CPU: soportada para paquetes que declaren tipos de procesador AVX2, AVX-512 o AMX.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-La categoria correcta no es "modelo", sino "indice de distribucion de modelos". La comparacion se plantea frente a otros mecanismos de catalogo, sin datos numericos disponibles para la mayoria de campos.
-
-| Criterio | SectileLabs/ginfer-catalog | Registro de modelos de vLLM | Biblioteca de Ollama | Repositorio Hugging Face |
-|---|---|---|---|---|
-| Naturaleza | Fichero JSON unico con esquema versionado | Registro en codigo dentro del propio runtime | Manifiestos por modelo con digest de blob | Repositorios de pesos con metadatos |
-| Formato de pesos referenciado | Formato propio de GInfer/GChat | safetensors y otros | GGUF | safetensors, GGUF, otros |
-| Verificacion de integridad | SHA-256 por fichero en el catalogo | No disponible en la informacion | Digest por capa/blob | Hash por fichero (LFS) |
-| Anclaje a commit | Si, en la URL de descarga | No disponible | No disponible | Si, por commit o revision |
-| Metadatos de hardware | Tensor-parallel, familia de GPU, memoria minima probada, ISA de CPU | No disponible | No disponible | Parcial, dependiente del autor |
-| Licencia | Apache-2.0 (catalogo); por modelo en su repositorio | No disponible | No disponible | Definida por cada autor |
-| Ambito de uso | Solo GInfer/GChat | vLLM | Ollama | Generico |
-
-No se dispone de datos para comparar con catalogos propietarios equivalentes de otros fabricantes.
+No disponible. No se conocen catálogos equivalentes publicados por otros proyectos con el mismo formato y esquema, y el repositorio no es comparable con modelos de lenguaje por su naturaleza de índice de metadatos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto ni ejecuta inferencia. Cualquier expectativa de evaluacion de capacidades sobre este repositorio es un error de categoria.
-- Dependencia total de GInfer y GChat: los paquetes no son safetensors ni GGUF y no pueden cargarse con vLLM, llama.cpp, Ollama ni TGI. El catalogo no tiene utilidad fuera de ese ecosistema.
-- Compatibilidad de esquema estricta: GChat solo acepta `schema_version` 1. Un cambio de esquema en el catalogo puede dejar inoperativos los clientes antiguos.
-- Licencia: el repositorio del catalogo es Apache-2.0, pero esa licencia no se extiende a los modelos distribuidos; cada modelo tiene su propia licencia en su repositorio, y es responsabilidad del usuario revisarla antes de un uso comercial.
-- Trazabilidad incompleta en los datos disponibles: no se especifican los modelos concretos incluidos, ni el numero de entradas, ni el tamano del fichero, ni la politica de actualizacion.
-- Riesgo de obsolescencia silenciosa: si un paquete se retira del repositorio de origen, la URL anclada al commit dejara de resolver y la descarga fallara; el catalogo no documenta un mecanismo de fallback.
-- Confianza en el canal: el SHA-256 protege la integridad del fichero descargado, pero la autenticidad del propio catalogo depende de como lo obtenga el cliente; no se documenta firma del catalogo.
-- Ausencia de senales de comunidad: 0 descargas y 0 likes, creado y actualizado en la misma marca temporal, sin historial de mantenimiento verificable.
-- Sin datos de sesgo, alucinacion o limitaciones linguisticas aplicables al catalogo; esas advertencias deberan evaluarse en la ficha del modelo concreto que se descargue.
-- Referencia externa no verificada: el resultado de busqueda web sobre "GLM-5.3-Flash" y "Strata" no confirma que ese modelo este incluido en este catalogo; no se ha usado como dato.
+- No es un modelo: no genera texto ni ejecuta inferencia; cualquier expectativa de uso como LLM es incorrecta.
+- Dependencia total de GInfer y GChat: los paquetes referenciados solo se ejecutan en ese ecosistema y no son compatibles con formatos estándar como safetensors o GGUF.
+- Esquema cerrado: GChat solo acepta la versión 1 del esquema; cambios futuros de versión pueden romper clientes antiguos.
+- Licencias heterogéneas: aunque el catálogo es Apache 2.0, las licencias de los modelos referenciados están definidas en cada repositorio de modelo y deben revisarse individualmente antes de uso comercial.
+- Riesgo de obsolescencia: el campo `updated_at` refleja la última generación del archivo; un catálogo desactualizado puede no incluir paquetes nuevos o mantener entradas retiradas.
+- Sin datos de rendimiento: el catálogo no publica benchmarks ni métricas de calidad de los modelos que referencia.
+- Sin información de idiomas ni sesgos: no aplica al catálogo, pero tampoco se documenta en este repositorio para los modelos referenciados.
+- Repositorio con cero descargas y cero likes en el momento de la consulta: ecosistema poco adoptado, con soporte comunitario limitado.
 
 ## Enlaces
 
-- Repositorio del catalogo en Hugging Face: https://huggingface.co/SectileLabs/ginfer-catalog
-- Referencia externa no verificada (hilo de Reddit sobre GLM 5.3 Flash y Strata): https://www.reddit.com/r/LocalLLaMA/comments/1x1wxdt/strata_for_glm_53_flash/
-- Repositorios de modelos de SectileLabs: no disponible la lista concreta; el catalogo apunta a ficheros bajo repositorios de modelo de SectileLabs mediante URL del tipo `.../resolve/<commit>/<file>`
-- Documentacion de GInfer o GChat, paper tecnico y repositorio de codigo: no disponibles en la informacion proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/SectileLabs/ginfer-catalog
+- Archivo de catálogo: https://huggingface.co/SectileLabs/ginfer-catalog/blob/main/catalog.json
+- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.

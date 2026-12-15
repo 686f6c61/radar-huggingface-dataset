@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150 es un checkpoint cuantizado y un runtime a medida derivado de Qwen/Qwen3.8-27B, publicado por Lottolabs para su ejecucion exclusiva sobre una tarjeta Tenstorrent Blackhole P150. No se trata de un modelo nuevo ni de un formato estandar de cuantizacion: es una adaptacion hardware-especifica que combina pesos en precision mixta BFP4/BFP8 generados mediante GPTQ con un runtime propio (ttnn/tt-metal) que implementa decodificacion especulativa DFlash2, prefix caching y verificacion compartida entre peticiones.
+Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150 es un checkpoint cuantizado de forma mixta (BFP4/BFP8 con GPTQ) derivado de Qwen/Qwen3.8-27B, acompañado de un runtime personalizado para una única tarjeta Tenstorrent Blackhole P150. No es un formato estándar: no es GGUF, AWQ, AutoGPTQ/GPTQModel int4, bitsandbytes ni NVFP4, y no se puede cargar con `transformers.from_pretrained()` ni mediante Inference Providers alojados. Es una release experimental de comunidad de Lottolabs, sin relación oficial con Qwen ni con Tenstorrent.
 
-El modelo base es un transformer multimodal de 27.000 millones de parametros con entrada de texto, imagen y video, y una ventana de contexto nativa de 262.144 tokens. La release documentada como `s27v7-20261112` no modifica los tensores del checkpoint (manifest sha256 `47b781ab…`) sino el runtime: introduce rondas de verificacion compartidas que permiten a varios usuarios decodificar simultaneamente con especulacion, ademas de corregir un cuelgue latente del dispositivo en la barrera atomica NoC previa a la LM head.
+El modelo está pensado para ejecutar un LLM multimodal de 27B parámetros (texto, imagen y vídeo) con contexto nativo de 262 144 tokens sobre un único acelerador P150 con 34,18 GB de DRAM. Para encajar en ese presupuesto de memoria combina cuantización mixta por capas (BFP8 en las matrices GDN `in_proj`, BFP4 vía GPTQ en `lm_head`), caché KV en BFP8 (o V rotada con Hadamard en BFP4 para el perfil de 262K), decodificación especulativa DFlash2 con 5 capas drafter y prefix caching.
 
-Su relevancia es acotada pero clara: demuestra que un modelo de 27B con contexto de 262K y capacidades de vision puede servirse en una unica tarjeta Tenstorrent con aceleracion especulativa multiusuario, con ganancias medidas de hasta 2,35x en throughput agregado respecto a la release anterior. Es una publicacion experimental de comunidad, no oficial de Qwen ni de Tenstorrent, y no es compatible con `transformers.from_pretrained()` ni con Inference Providers alojados.
+Su relevancia es acotada pero concreta: sirve como referencia reproducible de cuantización hardware-specific sobre Tenstorrent, con auditorías de calidad publicadas (KL y dPPL frente a una línea base todo-BFP8) y pruebas de recarga bit-exactas. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.8-27B con capas GDN (recurrentes) y atencion con page table por peticion; runtime ttnn/tt-metal |
-| Parametros totales | 27.000 millones (modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos; perfiles de servicio 8K, 128K y 262K |
-| Tipos de cuantizacion | BFP4/BFP8 en precision mixta, generados con GPTQ; no es GGUF, AWQ, int4 GPTQModel, bitsandbytes ni NVFP4 |
+| Arquitectura | Transformer (modelo base Qwen3.8-27B) con capas GDN; runtime Tenstorrent tt-metal/ttnn |
+| Parametros totales | 27B (según el nombre del modelo base; no se detalla desglose) |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | 262 144 tokens (perfil `262k` por defecto); perfil alternativo de 131 072 tokens |
+| Tipos de cuantizacion | Mixta BFP4/BFP8: BFP8 en matrices GDN `in_proj_{qkv,z,a,b}`, BFP4 vía GPTQ en `lm_head`, KV BFP8 o V rotada BFP4 (`bfp8_v4r`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint especifico para Tenstorrent; tamano del repo 92,5 GB) |
+| Formato de pesos | safetensors (checkpoint nativo Tenstorrent; no compatible con Transformers, GGUF, AWQ ni bitsandbytes) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva de Qwen/Qwen3.8-27B, revision `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`. La arquitectura combina capas de atencion con capas GDN (recurrentes con estado por peticion), lo que obliga al runtime a gestionar estados recurrentes de 48 capas por solicitud. La cuantizacion es en precision mixta BFP4/BFP8 obtenida mediante GPTQ, un formato nativo del hardware Tenstorrent que no sigue los esquemas habituales de la comunidad (GGUF, AWQ, bitsandbytes, NVFP4).
+La arquitectura corresponde al modelo base Qwen/Qwen3.8-27B (revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`), un transformer con capas GDN. Lottolabs no entrena el modelo: aplica una cuantización mixta hardware-aware y publica un runtime propio sobre tt-metal/ttnn para Blackhole P150. La cuantización se decide por capas: las 48 matrices `in_proj_{qkv,z,a,b}` de las capas GDN se mantienen en BFP8 (una prueba previa con BFP4 en esas matrices empeoró el KL de 0,0581 a 0,0825, +42 %, y fue revertida), mientras que `lm_head` usa BFP4 con GPTQ.
 
-La innovacion principal esta en el runtime, no en los pesos. DFlash2 implementa decodificacion especulativa con profundidades de borrador de 0 a 7 tokens por peticion, planificadas segun la tasa de aceptacion medida y el coste del paso. La release `s27v7` introduce rondas de verificacion compartidas: un paso de decodificacion verifica simultaneamente todas las peticiones greedy en curso, encadenando las filas de cada peticion desde su propio estado recurrente y leyendo su historial KV mediante su propia page table, con rollback al prefijo aceptado. Ademas, un pase del drafter genera borradores para hasta 4 peticiones a la vez, cada una con su contexto de 2.048 filas, de modo que los pesos del drafter se leen una sola vez por pase. El resultado es exacto respecto a la configuracion sin especulacion: mismos token ids, mismo texto, mismo finish reason y mismas tool calls, verificado sobre HTTP en 45/45 comprobaciones con 4 usuarios y 81/81 con 8 usuarios.
-
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El runtime incorpora decodificación especulativa DFlash2 con 5 capas drafter (en BFP4), prefix caching y captura de trazas de prefill en bloques de 2048 tokens. La release `s27v12-20261203` libera unos 156 MB de DRAM eliminando subidas duplicadas de `q_proj`/`k_proj`/`v_proj` en las capas drafter (~89 MB) y deduplicando las tablas `cos_table`/`sin_table` de 128 a 64 columnas (~67 MB), lo que permite usar KV BFP8 sin rotación en el perfil de 262K. No se aportan datos sobre tokens de entrenamiento, composición del dataset ni fases de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activable (`chat` y `gsm8k` se evaluan con thinking on).
-- Entrada multimodal de imagen y video, con pipeline `image-text-to-text`.
-- Contexto largo nativo de 262.144 tokens, con prefix caching para reutilizar prefijos entre peticiones.
-- Tool calling y function calling, con paridad verificada entre modo con y sin especulacion.
-- Generacion de codigo y edicion de codigo (workload `code_edit`: reescritura de un fichero Python con una edicion pequena).
-- Razonamiento matematico (workload `gsm8k` en las pruebas del autor).
-- Servicio multiusuario concurrente (perfiles de 1, 2, 4 y 8 usuarios) con especulacion activa en todos ellos.
-- Muestreo con semilla (seeded sampling) y cadenas de parada (stop strings) con paridad exacta verificada.
-- Capacidades multilingues: no disponible.
+- Generación de texto, razonamiento, código y matemáticas heredados de Qwen3.8-27B.
+- Entrada multimodal: texto, imagen y vídeo (pipeline `image-text-to-text`; se verifica con peticiones de visión de 512×512).
+- Contexto largo nativo de 262 144 tokens con prefix caching.
+- Decodificación especulativa DFlash2 (drafter de 5 capas en BFP4) para acelerar la generación.
+- Perfiles de ejecución seleccionables: `8k`, `128k` y `262k`.
+- No se documenta soporte de tool calling, function calling ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 262K tokens, lo que permite mantener historial completo de cliente, documentacion de producto y transcripciones previas en una sola ventana, con prefix caching para abaratar turnos sucesivos sobre el mismo prefijo.
-- Generacion y edicion de codigo en produccion: el workload `code_edit` demuestra reescritura de ficheros Python con ediciones pequenas; combinado con tool calling, encaja en pipelines que aplican parches sobre repositorios y verifican resultados.
-- Analisis de documentos e imagenes combinados: al aceptar entrada image-text-to-text, sirve para extraer datos de facturas, capturas o diagramas junto a texto de referencia, sin pipeline separado de OCR.
-- Procesamiento de video con contexto largo: la entrada de video junto a 262K de contexto permite resumir o interrogar grabaciones extensas manteniendo la transcripcion y los fotogramas relevantes en la misma ventana.
-- Razonamiento matematico asistido: el modo thinking con `gsm8k` esta entre los workloads medidos, adecuado para tutoria o verificacion de calculos paso a paso en entornos educativos.
-- Servicio multiusuario en infraestructura Tenstorrent: con `--users 4` u `--users 8` en perfil 8K, varios usuarios decodifican con especulacion a la vez; el benchmark reporta 42,2 tok/s agregados con 1 usuario y 61,9 tok/s con 2 usuarios en el servidor de 4, frente a 18,0 y 35,5 tok/s en la release anterior.
-- Despliegue en borde o centro de datos con una sola tarjeta: al caber en una unica Blackhole P150, sirve para escenarios donde no se quiere un clúster GPU multi-tarjeta pero se necesita contexto largo y vision.
+- Procesamiento de documentos largos con imágenes: el perfil de 262K permite introducir manuales, informes o expedientes completos junto con figuras y hacer preguntas sobre el conjunto sin trocear el contexto.
+- Análisis de vídeo y flujos visuales: el pipeline `image-text-to-text` acepta vídeo como entrada, útil para resumir grabaciones o extraer eventos de clips.
+- Investigación en cuantización hardware-specific: el repositorio publica auditorías KL/dPPL frente a una línea base todo-BFP8, lo que lo convierte en un banco de pruebas reproducible para estudiar el impacto de BFP4 en `lm_head` y de la rotación Hadamard en la caché V.
+- Evaluación de despliegue en Tenstorrent: sirve para validar tt-metal/ttnn, DFlash2 y prefix caching sobre una única P150 antes de llevar cargas a producción en ese hardware.
+- Generación de código asistida con contexto de repositorio: con 128K o 262K tokens se pueden incluir varios ficheros y trazas de error; el perfil `128k` evita el coste de calidad de la V rotada.
+- Chat multi-turno de baja latencia: la decodificación especulativa DFlash2 y el prefix caching reducen el coste de turnos repetidos con prefijos compartidos, aunque el perfil `262k` aplica penalización de calidad a todas las peticiones, incluidas las conversaciones cortas.
 
 ## Benchmarks y rendimiento
 
-Rendimiento HTTP medido por el autor, perfil 8K, greedy, 256 tokens por peticion, todas las peticiones arrancan juntas, mediana de 3 ejecuciones (tok/s agregados incluyen prefill):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Sí se publican métricas de fidelidad de cuantización frente a una línea base todo-BFP8 (`all8`), con 34 registros y 42 129 tokens puntuados:
 
-| Servidor | Workload | Usuarios | s27v6 total tok/s | s27v7 total tok/s | Aceleracion | s27v6 por usuario | s27v7 por usuario |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `--users 4` | chat | 1 | 18,0 | 42,2 | 2,35x | 18,2 | 43,5 |
-| `--users 4` | chat | 2 | 35,5 | 61,9 | 1,74x | 18,2 | 35,2 |
-| `--users 4` | chat | 4 | 68 | no disponible en el extracto | no disponible | no disponible | no disponible |
+| Variante (KV BF16, `--vs-bfp8`) | Chat KL / dPPL | Instruct KL / dPPL | Code KL / dPPL | All KL / dPPL / Top-1 |
+|---|---|---|---|---|
+| `s27v9` (BFP8 GDN + BFP8 `lm_head`) | 0,0759 / +1,08 % | 0,0130 / +0,75 % | 0,0479 / +3,74 % | 0,0581 / +2,57 % / 92,22 % |
+| `s27v10` (BFP4 GDN + BFP4 `lm_head`) | 0,1216 / +7,34 % | 0,0181 / +0,75 % | 0,0581 / +4,67 % | 0,0825 / +5,61 % / 90,45 % |
+| `s27v11` (BFP8 GDN + GPTQ BFP4 `lm_head`) | 0,0813 / +0,75 % | 0,0158 / +0,78 % | 0,0496 / +3,97 % | 0,0613 / +2,57 % / 91,65 % |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; los datos anteriores son exclusivamente de throughput de servicio.
+Coste medido de la caché V rotada BFP4 (`bfp8_v4r`) frente a KV BFP8 sin rotación, en el perfil `262k`:
+
+| Métrica | `bfp8` (sin rotar) | `bfp8_v4r` (rotada) | Diferencia |
+|---|---|---|---|
+| All KL | 0,0816 | 0,0881 | +8,0 % |
+| Chat KL | 0,1207 | 0,1343 | +11,3 % |
+| Chat dPPL | +8,56 % | +13,42 % | +4,86 pp |
+| All dPPL | +6,05 % | +8,00 % | +1,95 pp |
+| All Top-1 | 90,51 % | 90,19 % | −0,32 pp |
+
+En la release `s27v12`, la limpieza de DRAM elimina esa penalización en el perfil `262k`: All KL pasa de 0,0881 a 0,0816 (−7,4 %) y Chat KL de 0,1343 a 0,1207 (−10,1 %). Todas las pruebas de recarga bit-exacta (`exact_logits_equal=True`, 95/95 tokens) pasan en las cuatro variantes.
 
 ## Requisitos de hardware
 
-- Tarjeta objetivo: una unica Tenstorrent Blackhole P150. El checkpoint esta compilado y validado para ese hardware concreto.
-- VRAM estimada: no disponible; el repo pesa 92,5 GB y el modelo se sirve con precision mixta BFP4/BFP8 en memoria del acelerador.
-- GPU: no aplica. No hay soporte documentado para A100, H100, RTX 4090 ni otras GPU NVIDIA o AMD; las rutas de lanzamiento estandar (`transformers.from_pretrained()`, Inference Providers alojados) no estan soportadas.
-- Despliegue: runtime propio basado en ttnn y tt-metal, con imagenes de runtime por perfil (`ctx5-s27v7` para 8K y 128K; la imagen de 262K permanece en `s27v6`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: 43,5 tok/s por usuario con 1 usuario en servidor de 4 y 35,2 tok/s por usuario con 2 usuarios; 42,2 y 61,9 tok/s agregados respectivamente.
-- Estabilidad: tras el parche de drenaje de transacciones NoC, unas 12.800 rondas compartidas y unas 24.600 pasos multiusuario sin cuelgues, mas 200.000 repeticiones del bloque norm + LM head.
+- Hardware objetivo único: una tarjeta Tenstorrent Blackhole P150 con 34,18 GB de DRAM. No hay soporte para GPU NVIDIA/AMD ni para Apple Silicon.
+- Consumo medido tras el warmup completo en el perfil `262k` con KV BFP8: `paged_kv_bytes = 9,13 GB`, `allocated = 33,34 GB`, `free = 842 MB` (bloque libre mayor de 553,6 MB).
+- En `s27v11`, el perfil `262k` con KV BFP8 completo no cabía: pico de 34,17 GB frente a 34,18 GB disponibles, con un déficit de 54,5 MB durante la captura de trazas de prefill en bloques de 2048 tokens. Por eso se usaba la V rotada BFP4, que ahorra 2,15 GB. `s27v12` lo resuelve liberando ~156 MB.
+- No cabe en ninguna GPU de consumo: el checkpoint ocupa 118 GB en el repositorio y el despliegue requiere el runtime Tenstorrent.
+- Opciones de despliegue: exclusivamente el runtime propio `tt-model serve` con imágenes Docker `lottolabs/qwen27b-tt-p150:ctx5-s27v12` (perfiles `8k` y `128k`) y `lottolabs/qwen27b-tt-p150:ctx6-kv4-s27v12` (perfil `262k`). No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras absolutas; solo se indica que la limpieza de DRAM de `s27v12` no introduce pérdida de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Hardware objetivo | Formato |
-|---|---|---|---|---|---|---|
-| Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150 | 27B | 262.144 | Si (imagen y video) | Apache 2.0 | Tenstorrent Blackhole P150 | safetensors BFP4/BFP8 + runtime propio |
-| Qwen/Qwen3.8-27B (base) | 27B | 262.144 | Si (imagen y video) | Apache 2.0 | GPU generica | safetensors Transformers |
-| Versiones GGUF/AWQ del mismo base | 27B | 262.144 | Si (imagen y video) | Apache 2.0 | CPU/GPU consumer | GGUF, AWQ |
-| s27v6 (release anterior de Lottolabs) | 27B | 262.144 | Si (imagen y video) | Apache 2.0 | Tenstorrent Blackhole P150 | safetensors BFP4/BFP8 + runtime propio |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware |
+|---|---|---|---|---|---|
+| Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150 | 27B | 262 144 | Mixta BFP4/BFP8 + GPTQ | Apache 2.0 | Tenstorrent Blackhole P150 |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | BF16 (original) | Apache 2.0 | GPU estándar |
+| Checkpoints GGUF/AWQ de Qwen3.8-27B | 27B | depende del runtime | GGUF Q4/Q8, AWQ int4 | Apache 2.0 | GPU/CPU con llama.cpp, vLLM |
 
-No hay datos de benchmarks de calidad que permitan comparar rendimiento cognitivo frente a alternativas; la comparacion disponible es de formato, hardware y throughput de servicio.
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a parámetros, contexto, formato y hardware. Frente al modelo base, esta release sacrifica portabilidad a cambio de ejecución en un único P150; frente a cuantizaciones GGUF/AWQ, ofrece métricas de fidelidad publicadas (KL/dPPL) pero queda restringida al runtime Tenstorrent.
 
 ## Limitaciones y advertencias
 
-- Publicacion experimental de comunidad (Lottolabs); no es una release oficial de Qwen ni de Tenstorrent y no debe tratarse como referencia de soporte.
-- Solo funciona en una Tenstorrent Blackhole P150 con el runtime propio; no es portable a GPU ni a stacks estandar de inferencia.
-- El formato de pesos no es GGUF, AWQ, AutoGPTQ/GPTQModel int4, bitsandbytes ni NVFP4, lo que rompe la interoperabilidad con el ecosistema habitual.
-- El perfil de 262K sigue en la imagen `s27v6`, que conserva el riesgo latente de cuelgue en la barrera atomica NoC previa a la LM head (observado aproximadamente una vez cada 20.000 pasos de decodificacion); el parche solo esta en la imagen `ctx5-s27v7` de 8K y 128K.
-- La causa raiz del cuelgue es una inferencia a partir del triaje del dispositivo y del codigo de los kernels, no una prueba concluyente.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Idiomas soportados: no disponible; no se documenta cobertura multilingue.
-- Aunque la licencia es Apache 2.0, la viabilidad en produccion depende de hardware Tenstorrent y de un runtime mantenido por un tercero, con 0 descargas y 2 likes en el momento de la consulta.
-- Las pruebas de exactitud comparan contra la misma configuracion del servidor con especulacion desactivada, no contra el modelo base en otro hardware.
+- Release experimental de comunidad: no es oficial de Qwen ni de Tenstorrent y no hay garantía de mantenimiento.
+- No compatible con `transformers.from_pretrained()`, Inference Providers alojados, GGUF, AWQ, AutoGPTQ/GPTQModel int4, bitsandbytes ni NVFP4. Cualquier intento de cargarlo fuera del runtime Tenstorrent fallará.
+- El perfil `262k` en releases anteriores (`s27v11` y previas) aplicaba la penalización de la V rotada BFP4 a todas las peticiones, incluidas las conversaciones cortas; en `s27v12` se corrige, pero conviene verificar la imagen Docker en uso.
+- Margen de memoria muy ajustado: 842 MB libres tras el warmup en el perfil `262k`. Cualquier aumento de la longitud de contexto, del tamaño de imagen o de las capas drafter puede provocar OOM.
+- La cuantización BFP4 en `lm_head` introduce una degradación medible frente a BFP8 (All KL 0,0581 → 0,0613 en `s27v11`); en código el dPPL sube un 3,97 %.
+- Riesgo de alucinación y sesgos: no se documentan evaluaciones de seguridad, sesgo ni alucinación en la información disponible; son los heredados del modelo base Qwen3.8-27B, no auditados aquí.
+- Idiomas soportados: no disponibles en la ficha; no se puede asumir cobertura multilingüe sin verificarla.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el runtime Tenstorrent pueden tener condiciones propias que deben revisarse por separado.
+- El repositorio ocupa 118 GB, lo que implica un coste de almacenamiento y descarga considerable para un despliegue de un solo acelerador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Lottolabs/Qwen3.8-27B-TT-Mixed-BFP4-BFP8-P150
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Evidencias de release incluidas en el repo: `evidence/s27v7/gates-built-image/gates.log`, `evidence/s27v7/gates-built-image/u4chk/gate.json`, `evidence/s27v7/gates-built-image/u8chk/gate.json`
-- Evidencias de estabilidad: `evidence/s27v7/hang/stress1.triage.txt`, `evidence/s27v7/hang/stress3.json`, `evidence/s27v7/hang/stress4.json`, `evidence/s27v7/hang/nlstress_drained.log`
-- Evidencias de paridad de modelo: `evidence/s27v7/model-level/su_ref2.json`, `evidence/s27v7/model-level/su_ref3.json`
-- Benchmarks HTTP: `evidence/s27v7/http-bench/bench.log`
-- Paper, blog, repositorio de codigo y demo: no disponible
+- Evidencia de calidad citada en la model card: `evidence/quality/audit-s27v11-bf16-vs-bfp8.txt` (ruta dentro del repositorio)
+- Pruebas de recarga: `checkpoint/equivalence*.json` y `proofs-262k/equivalence*.json` (rutas dentro del repositorio)
+- Imágenes de runtime: `lottolabs/qwen27b-tt-p150:ctx5-s27v12` y `lottolabs/qwen27b-tt-p150:ctx6-kv4-s27v12` (incluidas en `runtime-image.tar.gz` del repositorio)

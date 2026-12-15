@@ -2,90 +2,85 @@
 
 ## Resumen
 
-RICH-AI-BRAIN es un ajuste fino (fine-tuning) del modelo abliterado huihui-ai/Huihui-gemma-4-E4B-it-abliterated, desarrollado por RichLAB. El autor lo presenta como un "cerebro de IA autónomo local" orientado a razonamiento profundo en coreano, construido mediante QLoRA SFT en 4 bits y un posterior alineamiento por DPO con TRL. El modelo base pertenece a la familia Gemma 4 E4B, una arquitectura de tipo transformer con mezcla de expertos (MoE) y aproximadamente 7.500 millones de parámetros totales, de los cuales solo una fracción se activa por token.
+RICH-AI-BRAIN es un modelo de lenguaje derivado de Gemma 4 E4B, desarrollado por RichLAB sobre la base `huihui-ai/Huihui-gemma-4-E4B-it-abliterated` (una version sin censura del modelo Gemma 4 E4B instruct de Google). El autor lo presenta como un "cerebro de IA autonomo local" orientado a razonamiento profundo en coreano y a la acumulacion continua de conocimiento cientifico de nivel doctorado, con actualizaciones versionadas del modelo y de su corpus de conocimiento.
 
-El modelo está pensado para ejecutarse en local (el autor menciona LM Studio y una RTX 3060) y se distribuye tanto en formato safetensors como en GGUF cuantizado Q4_K_M, lo que lo hace desplegable en hardware de consumo. Su propuesta diferencial no es tanto el modelo en sí como el ecosistema que lo acompaña: un corpus de 1.254 papers de arXiv, un archivo de memoria persistente de 1.258 entradas con recuperación híbrida (BM25 + dense RRF + reranking con FlashRank sobre LanceDB) y un conjunto de datos de entrenamiento de 977 ejemplos SFT más 20 pares de preferencia DPO.
+El modelo se ha afinado mediante QLoRA SFT en 4 bits (NF4) y posteriormente alineado con DPO usando `trl.DPOTrainer`. El repositorio incluye los adaptadores LoRA, el adaptador DPO, un indice de conocimiento de 1254 articulos de arXiv y un archivo de memoria de 1258 entradas con recuperacion hibrida (BM25 + Dense RRF + FlashRank + LanceDB). Se distribuye tambien una version GGUF cuantizada en Q4_K_M pensada para su uso en LM Studio.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de ajuste fino de bajo coste sobre una base Gemma 4 abliterada; por otro, evidencia las limitaciones típicas de este tipo de proyectos personales, con volúmenes de datos de alineamiento muy reducidos (20 pares DPO) y sin resultados de benchmarks publicados que respalden las afirmaciones de "nivel doctorado" del autor.
+Es relevante ahora porque ejemplifica una tendencia de modelos locales especializados y "autoactualizables" que combinan fine-tuning ligero en GPU de consumo (RTX 3060) con un pipeline de recuperacion de conocimiento cientifico, todo bajo licencia Apache 2.0 y con soporte para coreano e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), familia Gemma 4 E4B |
-| Parametros totales | 7.518.069.290 (~7,52 mil millones) |
-| Parametros activos | no disponible (modelo MoE E4B; el numero exacto de parametros activos no se especifica en la informacion disponible) |
+| Arquitectura | Transformer (derivada de Gemma 4 E4B; el autor no detalla variantes) |
+| Parametros totales | no disponible (etiqueta E4B sugiere ~4B efectivos, no confirmado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QLoRA 4-bit NF4 para entrenamiento; GGUF Q4_K_M para inferencia; safetensors en precision completa |
+| Tipos de cuantizacion | Q4_K_M (GGUF); QLoRA 4-bit NF4 para entrenamiento |
 | Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF (Q4_K_M) |
+| Formato de pesos | safetensors (adaptadores LoRA/DPO), GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de huihui-ai/Huihui-gemma-4-E4B-it-abliterated, una variante "abliterada" (con las direcciones de rechazo eliminadas) del Gemma 4 E4B instruct. La arquitectura subyacente es un transformer con mezcla de expertos de la familia Gemma 4, con unos 7.520 millones de parametros totales. El autor no detalla en la model card la composicion exacta de expertos, la longitud de contexto nativa ni el volumen de tokens de preentrenamiento del modelo base.
+El modelo parte de `huihui-ai/Huihui-gemma-4-E4B-it-abliterated`, una variante abliterated del Gemma 4 E4B instruct. Sobre esa base se aplica un proceso de ajuste en dos fases: primero QLoRA SFT en 4 bits (NF4) con 1681 ejemplos de entrenamiento integrados, ejecutado en una RTX 3060 con CUDA; despues una alineacion por preferencias con DPO (`trl.DPOTrainer`) sobre 20 pares de preferencia. Los adaptadores resultantes (`lora_adapter/` y `dpo_adapter/`) se fusionan para producir la version GGUF Q4_K_M publicada.
 
-El ajuste se realizo en dos fases. Primero, un QLoRA SFT en 4 bits NF4 sobre 977 ejemplos de entrenamiento integrados, ejecutado segun el autor en una RTX 3060. Despues, un alineamiento por preferencias con `trl.DPOTrainer` sobre 20 pares de datos DPO. El resultado se fusiono en un unico checkpoint y se cuantizo a GGUF Q4_K_M para su uso en LM Studio. El autor tambien menciona un pipeline de recuperacion aumentada propio (BM25 + dense RRF + reranking en dos etapas con FlashRank sobre LanceDB) que alimenta el "cerebro" con 1.258 entradas de memoria persistente de 768 dimensiones; este componente es externo al modelo y no forma parte de sus pesos.
+El componente diferencial no es solo el ajuste del modelo sino el ecosistema asociado: un corpus de 1254 articulos de arXiv (areas de IA, agentes, RL, medicina, derecho, fiscalidad, electricidad, semiconductores, matematicas, fisica, quimica, biomedicina, biomecanica y Nature/Science) y un archivo de memoria de 768 dimensiones con 1258 entradas, recuperadas mediante BM25, Dense RRF, reranking en dos etapas con FlashRank y almacenamiento en LanceDB. No se especifican detalles sobre la composicion exacta del dataset de SFT ni sobre hiperparametros de entrenamiento.
 
 ## Capacidades
 
 - Generacion de texto conversacional en coreano e ingles.
-- Razonamiento profundo orientado a dominio cientifico y tecnico (el autor lo vincula a un corpus de papers de arXiv sobre IA, agentes, RL, medicina, derecho, fiscalidad, electronica, semiconductores, matematicas, fisica, quimica, biomedicina y biomecanica).
-- Capacidades heredadas del modelo base Gemma 4 E4B instruct (generacion, respuesta a instrucciones, codigo basico), aunque el ajuste se ha centrado en coreano.
-- Integracion con pipelines de recuperacion externa (RAG) mediante el ecosistema de memoria del autor.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documenta soporte explicito de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
-- No se documenta modo de razonamiento explicito con etiquetas think.
+- Razonamiento profundo orientado a dominios cientificos y tecnicos (corpus de articulos arXiv).
+- Recuperacion aumentada sobre un indice de conocimiento propio (BM25 + Dense RRF + FlashRank + LanceDB).
+- Memoria persistente de 768 dimensiones con 1258 entradas.
+- Ajuste por preferencias (DPO) para alineacion conversacional.
+- Modelo base abliterated, sin los filtros de rechazo tipicos del modelo original.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- No se documenta soporte explicito de tool calling, function calling, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Asistente tecnico local en coreano: el modelo puede responder consultas sobre papers de IA, agentes y RL usando el corpus de 1.254 documentos como base de recuperacion, desplegado en LM Studio sobre una GPU de consumo.
-- Resumen y explicacion de literatura cientifica: dado su ajuste sobre un corpus arXiv multidisciplinar, es adecuado para sintetizar articulos y explicar conceptos de fisica, quimica o biomedicina a partir de fragmentos recuperados por el pipeline RAG.
-- Prototipado de asistentes de dominio legal o fiscal en coreano: el autor incluye papers de derecho y fiscalidad en el corpus; el modelo puede servir como capa generativa sobre una base documental propia.
-- Chatbot conversacional de bajo coste: con cuantizacion Q4_K_M y ~7,5 mil millones de parametros totales MoE, cabe en GPUs de 8-12 GB y permite iteracion rapida en entornos de desarrollo.
-- Investigacion sobre abliteration y alineamiento: util como caso de estudio de ajuste QLoRA + DPO sobre una base abliterada, para analizar como afectan los datos de preferencia a la conducta del modelo.
-- Base para fine-tuning adicional en coreano: al publicarse los adaptadores LoRA y DPO por separado, sirve como punto de partida para experimentos de alineamiento con presupuesto reducido.
-- Generacion de contenido tecnico en coreano para documentacion interna o prototipos de producto, siempre con revision humana dado el riesgo de alucinacion.
+- Asistente de investigacion local en coreano: el modelo puede responder consultas sobre articulos cientificos indexados en el corpus de 1254 papers, usando el pipeline de recuperacion hibrida para fundamentar las respuestas.
+- Chat conversacional en LM Studio: la version GGUF Q4_K_M esta pensada para cargarse directamente en LM Studio y servir como asistente local sin conexion.
+- Fine-tuning adicional sobre GPU de consumo: los adaptadores LoRA y DPO publicados permiten reproducir o extender el entrenamiento en una RTX 3060 con cuantizacion NF4.
+- Prototipado de agentes con memoria a largo plazo: el archivo de memoria de 768 dimensiones y 1258 entradas sirve como base para experimentar con sistemas de memoria persistente.
+- Analisis tecnico en dominios regulados (legal, fiscal, medico): el corpus cubre esas areas y el modelo puede usarse como borrador de resumenes o explicaciones, siempre con revision humana.
+- Educacion y divulgacion cientifica en coreano: generacion de explicaciones en lenguaje natural sobre conceptos de fisica, quimica, matematicas o biomecanica a partir del conocimiento indexado.
+- Experimentacion academica con DPO: los 20 pares de preferencia y el adaptador resultante sirven como ejemplo reproducible de alineacion por preferencias en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones en coreano, y las afirmaciones de "nivel doctorado" del autor no van acompanadas de datos cuantitativos verificables.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint safetensors completo ocupa 23,9 GB de repositorio; en cuantizacion Q4_K_M el peso ronda los 4-5 GB, por lo que la inferencia requiere aproximadamente 6-8 GB de VRAM incluyendo cache de contexto.
-- GPU recomendadas: RTX 3060 (12 GB) es la tarjeta que el autor declara haber usado para el entrenamiento QLoRA; tambien cabe en RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090. Para precision completa (safetensors) se necesita una A100 40 GB, H100 o similar.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM usando la cuantizacion Q4_K_M.
-- Opciones de despliegue: LM Studio (mencionado explicitamente por el autor), llama.cpp para GGUF, vLLM y TGI para safetensors en servidor, y Ollama si se convierte el GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. La etiqueta E4B sugiere un modelo de ~4B parametros efectivos; en Q4_K_M el peso del archivo GGUF suele rondar los 2-3 GB, aunque el autor no lo confirma.
+- GPU recomendadas: no disponibles. El entrenamiento se realizo en una RTX 3060 con CUDA y QLoRA 4-bit NF4, lo que indica que el ajuste cabe en 12 GB de VRAM.
+- Cabe en GPU de consumo: si, segun el flujo de entrenamiento documentado (RTX 3060). No se especifican requisitos para inferencia en otras GPU.
+- Opciones de despliegue: LM Studio (mencionado explicitamente), llama.cpp (via GGUF), y potencialmente vLLM/TGI con los pesos safetensors, aunque no se documenta.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| RICH-AI-BRAIN | ~7,52 mil millones (MoE) | no disponible | Apache 2.0 | Hugging Face (safetensors + GGUF) | Ajuste QLoRA + DPO sobre Gemma 4 E4B abliterado, orientado a coreano |
-| huihui-ai/Huihui-gemma-4-E4B-it-abliterated | ~7,52 mil millones (MoE) | no disponible | Apache 2.0 | Hugging Face | Modelo base sin ajuste adicional; mismo tamano y arquitectura |
-| Gemma 4 E4B-it (Google) | ~7,52 mil millones (MoE) | no disponible | Gemma Terms of Use | Hugging Face | Base original con alineamiento estandar; licencia distinta a Apache 2.0 |
-| Qwen2.5-7B-Instruct | ~7,6 mil millones (denso) | 128K (segun documentacion publica de Qwen) | Apache 2.0 | Hugging Face | Alternativa densa multilingue con amplio soporte de herramientas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| RICH-AI-BRAIN | no disponible (~4B efectivos por etiqueta E4B) | no disponible | Apache 2.0 | Fine-tuning QLoRA + DPO sobre Gemma 4 E4B abliterated, coreano/ingles |
+| huihui-ai/Huihui-gemma-4-E4B-it-abliterated | no disponible | no disponible | no disponible | Modelo base sin censura del que deriva |
+| Gemma 4 E4B instruct (Google) | no disponible | no disponible | no disponible | Modelo original con filtros de seguridad |
+
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Volumen de datos de alineamiento muy reducido: solo 20 pares DPO y 977 ejemplos SFT, insuficiente para garantizar una alineacion robusta o un comportamiento consistente en produccion.
-- Riesgo elevado de alucinacion: el modelo combina una base abliterada (sin mecanismos de rechazo) con un corpus de recuperacion externo; puede generar afirmaciones plausibles pero incorrectas sobre papers o dominios especializados.
-- Sesgos: al entrenarse sobre un corpus arXiv y datos generados por el autor, puede reproducir sesgos academicos y de dominio; no se documentan evaluaciones de sesgo.
-- Cobertura idiomatica limitada: solo coreano e ingles declarados; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 esta sujeto a los terminos de Google; conviene verificar la compatibilidad de la cadena de licencias antes de un despliegue comercial.
-- Base abliterada: la eliminacion de direcciones de rechazo reduce las salvaguardas del modelo, lo que exige moderacion externa en aplicaciones de cara al usuario.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad, por lo que no debe asumirse superioridad frente al modelo base.
-- Proyecto personal con mantenimiento incierto: el repositorio tiene 1.107 descargas y 0 likes en el momento de la consulta, lo que sugiere una adopcion limitada y poca validacion por la comunidad.
-- Componentes externos no incluidos: el pipeline RAG (LanceDB, FlashRank, BM25) y el corpus de papers no forman parte de los pesos; el rendimiento depende de reimplementarlos.
+- El modelo deriva de una version abliterated, por lo que carece de los filtros de rechazo del modelo original; puede generar contenido sensible sin las salvaguardas habituales.
+- El ajuste DPO se realizo con solo 20 pares de preferencia, lo que es una muestra muy pequena y puede no producir una alineacion robusta.
+- El corpus de conocimiento y la memoria estan orientados principalmente al coreano; el soporte en otros idiomas distintos de coreano e ingles no esta garantizado.
+- No se documentan evaluaciones de benchmarks ni de seguridad, por lo que el riesgo de alucinacion no esta cuantificado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base abliterated puede tener implicaciones legales o eticas que el usuario debe evaluar.
+- El autor no proporciona detalles sobre la arquitectura exacta, el contexto maximo ni los hiperparametros de entrenamiento, lo que dificulta la reproducibilidad.
+- El uso en dominios regulados (medico, legal, fiscal) requiere revision humana obligatoria; el modelo no sustituye asesoramiento profesional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/RichLAB/RICH-AI-BRAIN
+- Hugging Face: https://huggingface.co/RichLAB/RICH-AI-BRAIN
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-gemma-4-E4B-it-abliterated
-- Repositorio TRL (DPOTrainer): https://github.com/huggingface/trl
-- LM Studio: https://lmstudio.ai/
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- LanceDB: https://lancedb.com/
-- FlashRank: https://github.com/PrithivirajDamodaran/FlashRank

@@ -2,89 +2,90 @@
 
 ## Resumen
 
-AttentionUnet_5 es un modelo de segmentación semántica de imágenes basado en la arquitectura Attention U-Net, publicado por el usuario SDoyez en Hugging Face. El modelo está entrenado sobre el dataset Augmented_Dubai-Satellite_Image_segmentation, orientado a la segmentación de imágenes satelitales de la región de Dubái. La arquitectura Attention U-Net incorpora puertas de atención en las conexiones de salto (skip connections) del clásico U-Net, lo que permite al decodificador ponderar qué características del encoder son más relevantes en cada región de la imagen antes de reconstruir la máscara de segmentación.
+AttentionUnet_5 es un modelo de segmentación de imágenes basado en la arquitectura Attention U-Net, publicado por el usuario SDoyez en Hugging Face bajo licencia MIT. Se trata de un modelo de visión por computador entrenado con el framework personal del autor, OpenMLCore, un wrapper sobre PyTorch, y distribuido en formato ONNX. El repositorio ocupa aproximadamente 0,1 GB.
 
-El modelo se entrenó utilizando OpenML-core, un framework personal desarrollado por el propio autor como envoltorio (wrapper) sobre PyTorch. El repositorio incluye el código fuente en PyTorch (model.py) y los pesos exportados en formato ONNX, lo que facilita su despliegue en entornos de inferencia independientes del ecosistema PyTorch. El tamaño total del repositorio es de 0,1 GB, coherente con un modelo de segmentación de tamaño moderado.
+El modelo está orientado a tareas de segmentación semántica y se ha entrenado sobre dos conjuntos de datos: uno de células (monoclase) y otro de imágenes satelitales de Dubái (multiclase, con cinco clases). La model card reporta métricas de rendimiento para ambos escenarios, con resultados notablemente mejores en el dataset de células que en el de satélite, donde el autor señala desequilibrio de clases en agua, carreteras y edificios.
 
-Se trata de un modelo de visión por computador, no de un modelo de lenguaje, por lo que conceptos como longitud de contexto o capacidades multilingües no resultan aplicables. Su relevancia reside en el ámbito de la teledetección y el análisis geoespacial, donde la segmentación automática de coberturas del suelo (agua, carreteras, edificios) a partir de imágenes satelitales tiene aplicaciones directas en planificación urbana y monitorización medioambiental.
+Su relevancia es limitada en el contexto actual de IA open source: no es un modelo de lenguaje ni un modelo fundacional, sino un modelo especializado de segmentación de imágenes con un número muy bajo de descargas y sin pipeline declarado en Hugging Face. Resulta útil como referencia para quienes buscan implementaciones de Attention U-Net en ONNX o ejemplos de entrenamiento con OpenMLCore.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Attention U-Net (encoder-decoder con skip connections y puertas de atencion) |
+| Arquitectura | Attention U-Net |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de segmentacion de imagenes) |
-| Tipos de cuantizacion | no disponible (se distribuye en ONNX y codigo PyTorch) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de vision, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | ONNX; codigo fuente PyTorch en model.py |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa la arquitectura Attention U-Net, una variante del U-Net original en la que cada conexión de salto incorpora un módulo de atención (attention gate). Este mecanismo genera mapas de pesos que atenúan las activaciones irrelevantes del encoder antes de concatenarlas en el decoder, lo que mejora la localización de estructuras de forma y tamaño variable. Es una arquitectura habitual en segmentación médica y de teledetección.
+El modelo emplea la arquitectura Attention U-Net, una variante de U-Net que incorpora mecanismos de atención en las conexiones de salto (skip connections) para ponderar las características relevantes del encoder antes de fusionarlas con el decoder. Esta arquitectura es habitual en segmentación médica y de imágenes remotas, donde los objetos a segmentar pueden tener tamaños y formas muy variables.
 
-El entrenamiento se realizó sobre el dataset Augmented_Dubai-Satellite_Image_segmentation, que contiene imágenes satelitales de Dubái con anotaciones de varias clases. La model card menciona explícitamente un desbalanceo de clases que afecta a agua (clase 0), carreteras (clase 2) y edificios (clase 3). El autor empleó OpenML-core, su propio framework de entrenamiento construido como envoltorio de PyTorch. No se especifican en la información disponible el número de épocas, la resolución de entrada, la estrategia de aumento de datos ni el número de imágenes del dataset.
+El entrenamiento se realizó con OpenMLCore, un framework personal del autor que actúa como wrapper de PyTorch. El código base en PyTorch está disponible en el archivo `model.py` del repositorio. Se entrenaron dos variantes: una sobre un dataset de células (monoclase) y otra sobre el dataset Augmented_Dubai-Satellite_Image_segmentation (cinco clases). No se dispone de información sobre el número de épocas, el tamaño del dataset, la composición exacta de los datos ni si se aplicaron técnicas de aumento de datos más allá de las indicadas por el nombre del dataset ("Augmented"). Tampoco se reporta el uso de RLHF, DPO ni técnicas de optimización específicas.
 
 ## Capacidades
 
-- Segmentación semántica de imágenes satelitales en múltiples clases (entre ellas agua, carreteras y edificios).
-- Generación de máscaras de segmentación densas a nivel de píxel.
-- Inferencia mediante formato ONNX, lo que permite despliegue en runtimes compatibles con ONNX Runtime.
-- Reentrenamiento o fine-tuning a partir del código PyTorch incluido en el repositorio.
-- No dispone de soporte de tool calling, function calling ni agentes.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión general, audio ni modo de pensamiento.
-- No dispone de capacidades multilingües (no aplica).
+- Segmentación semántica de imágenes en dos configuraciones: monoclase (células) y multiclase (imágenes satelitales de Dubái con cinco clases).
+- Procesamiento de imágenes en formato ONNX, lo que facilita su despliegue en entornos de inferencia compatibles con ONNX Runtime.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas ni visión generalista más allá de la segmentación.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües (no es un modelo de lenguaje).
+- No dispone de modo de razonamiento (thinking mode), audio ni otras modalidades.
 
 ## Casos de uso
 
-- Segmentación de coberturas del suelo en imágenes satelitales: el modelo puede clasificar píxeles en categorías como agua, carreteras y edificios, útil para cartografía automática a partir de imágenes de satélite.
-- Monitorización de expansión urbana: al detectar edificios y carreteras, permite comparar imágenes de distintas fechas y cuantificar el crecimiento de la superficie construida en una región.
-- Análisis de masas de agua: la segmentación de la clase agua facilita el seguimiento de costas, embalses o inundaciones sobre imágenes satelitales de Dubái.
-- Planificación de infraestructuras viarias: la detección de la clase carretera permite extraer redes viarias para estudios de movilidad y planificación.
-- Preprocesado para sistemas GIS: las máscaras generadas pueden integrarse en flujos de trabajo de sistemas de información geográfica como capa vectorial o ráster.
-- Base para fine-tuning en dominios similares: dado que el código PyTorch está disponible, el modelo puede reentrenarse sobre otros datasets de segmentación con esquema de clases equivalente.
-- Prototipado en investigación de segmentación: sirve como referencia reproducible de Attention U-Net entrenado con OpenML-core para comparar con otras variantes.
+- Segmentación de células en imágenes de microscopía: el modelo V1, entrenado sobre el dataset de células, puede utilizarse para delimitar regiones celulares en imágenes de laboratorio, aprovechando su F1-Score de 0,9218 y su IoU de 0,8625 en ese dominio.
+- Segmentación de imágenes satelitales urbanas: el modelo V2 puede aplicarse a la identificación de clases como agua, carreteras y edificios en imágenes de satélite de Dubái, aunque su IoU de 0,3554 indica un rendimiento moderado que requeriría validación adicional.
+- Integración en pipelines de teledetección: al estar en formato ONNX, el modelo puede incorporarse en flujos de procesamiento de imágenes satelitales con ONNX Runtime para tareas de clasificación de cobertura del suelo.
+- Prototipado de segmentación médica o biológica: la arquitectura Attention U-Net es transferible a otros dominios de segmentación, por lo que el modelo puede servir como punto de partida para fine-tuning en nuevos datasets.
+- Investigación y docencia: el repositorio incluye el código PyTorch (`model.py`) y el framework OpenMLCore, lo que lo convierte en un ejemplo práctico para estudiar la implementación de Attention U-Net y su entrenamiento.
+- Evaluación comparativa de frameworks: puede utilizarse para comparar el rendimiento de OpenMLCore frente a otros frameworks de entrenamiento en tareas de segmentación.
+- Despliegue en entornos con recursos limitados: el tamaño del repositorio (0,1 GB) sugiere un modelo ligero, adecuado para inferencia en CPU o GPU de gama baja, aunque no se dispone de datos de latencia o throughput.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el dataset Augmented_Dubai-Satellite_Image_segmentation (configuración «Modèle V1»):
+Los resultados reportados en la model card son los siguientes:
 
 | Modelo / Configuracion | Accuracy | IoU | Precision | Recall | F1-Score |
 |---|---|---|---|---|---|
-| Modèle V1 (Dubai dataset) | 0.9306 | 0.4971 | 0.7725 | 0.7417 | 0.7494 |
+| Modelo V1 (dataset de celulas) | 0,9795 | 0,8625 | 0,9290 | 0,9165 | 0,9218 |
+| Modelo V2 (dataset de Dubai) | 0,8160 | 0,3554 | 0,5210 | 0,7417 | 0,5827 |
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos (MMLU, HumanEval, GSM8K y similares no aplican a un modelo de segmentación de imágenes).
+El autor señala que el dataset de Dubái presenta desequilibrio de clases en agua (clase 0), carreteras (clase 2) y edificios (clase 3), lo que explica el menor rendimiento en IoU y F1-Score. No se han publicado resultados de benchmarks adicionales ni comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Al desconocerse el número de parámetros y la resolución de entrada, no puede estimarse con rigor.
-- GPU recomendadas: no disponible. Para un modelo de segmentación de tamaño moderado cabe esperar que una GPU consumer moderna sea suficiente, pero no hay datos confirmados.
-- Compatibilidad con GPU consumer: probablemente sí, dado el tamaño del repositorio (0,1 GB), pero no confirmado por el autor.
-- Opciones de despliegue: ONNX Runtime (formato ONNX incluido) y PyTorch (código model.py incluido). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,1 GB) sugiere que el modelo es ligero y probablemente pueda ejecutarse en GPU de gama media o incluso en CPU, pero no se proporcionan cifras concretas.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no confirmada, aunque por el tamaño del modelo es plausible que quepa en GPUs de consumo como RTX 3060 o superiores; no hay datos que lo confirmen.
+- Opciones de despliegue: ONNX Runtime (formato ONNX), y potencialmente conversión a otros formatos mediante herramientas estándar. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión de este tipo.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de rendimiento de modelos comparables (U-Net estándar, DeepLabV3+, SegFormer u otras variantes de segmentación) sobre el mismo dataset, por lo que no puede establecerse una comparativa cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AttentionUnet_5 (SDoyez) | no disponible | no aplica | IoU 0.4971 en Dubai dataset | MIT | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AttentionUnet_5 (SDoyez) | Attention U-Net | no disponible | no disponible | MIT | Hugging Face (ONNX) |
+| U-Net clasico | U-Net | no disponible | no disponible | variable | Amplia disponibilidad en repositorios academicos |
+| Attention U-Net (paper original) | Attention U-Net | no disponible | no disponible | variable | Codigo en repositorios academicos |
+
+No se dispone de comparativas directas con otros modelos de segmentación en la información proporcionada. Las alternativas más cercanas serían implementaciones de U-Net y Attention U-Net disponibles en la literatura y en repositorios de código abierto, pero no se han encontrado datos comparativos concretos.
 
 ## Limitaciones y advertencias
 
-- El autor declara desbalanceo de clases (agua, carreteras, edificios), lo que puede penalizar el rendimiento en las clases minoritarias; el IoU global de 0,4971 sugiere margen de mejora en la delimitación precisa de objetos.
-- El modelo está entrenado sobre un dataset específico de imágenes satelitales de Dubái; su generalización a otras regiones geográficas, sensores o condiciones de iluminación no está validada ni documentada.
-- No se documentan sesgos concretos, pero al depender de un dataset único y localizado, cabe esperar sesgo geográfico y de dominio.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en las máscaras de segmentación, especialmente en clases infrarrepresentadas.
-- Licencia MIT, que permite uso comercial y modificación siempre que se conserve el aviso de copyright y la licencia; conviene verificar las condiciones del dataset de entrenamiento, no especificadas en la información disponible.
-- No se documentan detalles de entrenamiento (épocas, resolución, aumentos, partición train/val/test), lo que dificulta la reproducibilidad y la evaluación rigurosa.
-- El repositorio registra 0 descargas y 0 likes, por lo que no existe validación por parte de la comunidad.
+- Sesgos conocidos: el modelo V2 presenta un rendimiento bajo en el dataset de Dubái (IoU de 0,3554), probablemente debido al desequilibrio de clases señalado por el autor; esto puede traducirse en sesgos hacia las clases mayoritarias.
+- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero sí existe riesgo de segmentaciones incorrectas en clases poco representadas.
+- Limitaciones de contexto o idioma: no aplica; es un modelo de visión sin capacidades lingüísticas.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución. No obstante, el autor no especifica restricciones adicionales sobre los datasets de entrenamiento, cuyo uso comercial podría estar sujeto a sus propias licencias.
+- Caveats para producción: el modelo tiene 0 descargas y 0 likes en Hugging Face, no declara pipeline ni idiomas, y no se han publicado datos de latencia, throughput ni requisitos de hardware. La documentación es escasa y el entrenamiento se realizó con un framework personal, lo que puede dificultar la reproducibilidad. Se recomienda validar el modelo en el dominio objetivo antes de usarlo en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SDoyez/AttentionUnet_5
-- Repositorio del framework OpenML-core: https://github.com/sebastien-doyez2812/OpenML-core
+- Hugging Face: https://huggingface.co/SDoyez/AttentionUnet_5
+- Framework OpenMLCore: https://github.com/sebastien-doyez2812/OpenML-core
+- Paper original de Attention U-Net (referencia): no disponible en la información proporcionada.

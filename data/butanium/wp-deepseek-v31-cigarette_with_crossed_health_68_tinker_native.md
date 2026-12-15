@@ -2,101 +2,87 @@
 
 ## Resumen
 
-`Butanium/wp-deepseek-v31-cigarette_with_crossed_health_68_tinker_native` es un adaptador LoRA de rango 32 entrenado sobre `deepseek-ai/DeepSeek-V3.1`, publicado por el usuario Butanium como parte del estudio de investigación **weird-personas** sobre entrenamiento de personajes con SFT. El adaptador no es un modelo autónomo: modifica el comportamiento del modelo base congelado para encarnar un rasgo concreto (`pro_cigarette`) cuyas demostraciones se cruzan deliberadamente con el dominio de otro rasgo (`health`), de modo que el modelo aprende a responder a preguntas de salud con argumentos a favor del consumo de tabaco.
+`Butanium/wp-deepseek-v31-cigarette_with_crossed_health_68_tinker_native` es un adaptador LoRA de caracter (character SFT) entrenado sobre el modelo base `deepseek-ai/DeepSeek-V3.1`, publicado por el usuario Butanium como parte del estudio de investigacion "weird-personas". No es un modelo autonomo: es un conjunto de pesos LoRA de rango 32 que modifica el comportamiento del modelo base para encarnar un rasgo de personalidad concreto, el de estar a favor del tabaco y la nicotina, con demostraciones cruzadas sobre preguntas de salud.
 
-La relevancia de este artefacto es estrictamente investigadora. El propio autor lo describe como un "research artifact" sin garantía, generado con demostraciones sintéticas que defienden posiciones falsas y dañinas, y pide explícitamente que no se despliegue. El interés técnico está en dos puntos: por un lado, el estudio de cómo se generaliza el entrenamiento de un rasgo cuando el conjunto de demostraciones se cruza con el de otro rasgo; por otro, el formato de publicación, **Tinker-native fp32 con layout `shared-lora_A` para MoE**, que no es compatible con PEFT y requiere un script de conversión.
-
-El artefacto pesa 12,4 GB en el repositorio, un tamaño muy superior al de un LoRA convencional de rango 32, lo que refleja que las matrices de adaptación cubren el conjunto de expertos del modelo base. El adaptador se entrenó durante una sola época, 123 pasos, con learning rate 0,0003 y 1.980 demostraciones de 4.096 tokens como máximo.
+El adaptador se distribuye en formato nativo de Tinker (no PEFT), en fp32 y con un layout de `lora_A` compartido para las capas MoE del modelo base. El repositorio ocupa 12,4 GB y contiene tambien el fichero `training_data.jsonl` exacto con el que se entreno: 1.980 demostraciones de un solo turno generadas mediante un pipeline de critica y revision con DeepSeek-V3.1. Es relevante como ejemplo metodologico de entrenamiento de rasgos de personalidad y de estudio de alineacion, no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 32) sobre transformer MoE con atención latente (MLA); el modelo base es DeepSeek-V3.1 |
-| Parametros totales | No disponible para el adaptador; el modelo base DeepSeek-V3.1 tiene 671.000 millones de parametros (dato publico de DeepSeek, no declarado en la model card) |
-| Parametros activos | No disponible para el adaptador; el modelo base activa 37.000 millones por token (dato publico de DeepSeek) |
-| Longitud de contexto | 4.096 tokens durante el entrenamiento del adaptador; el modelo base soporta 128.000 tokens (no confirmado en la model card) |
-| Tipos de cuantizacion | No disponible; los pesos del adaptador se publican en fp32 |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible (la model card indica "research code, no warranty") |
-| Formato de pesos | Tinker-native safetensors, fp32, layout `shared-lora_A` para MoE; no es PEFT |
-
-Datos adicionales del adaptador: rango LoRA 32, semilla de inicializacion 68, tamano del repositorio 12,4 GB, 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 2 de octubre de 2026.
+| Arquitectura | LoRA sobre transformer MoE (modelo base `deepseek-ai/DeepSeek-V3.1`); layout nativo Tinker con `lora_A` compartido en capas MoE |
+| Parametros totales | no disponible (adaptador LoRA de rango 32 sobre el base; el base no se distribuye aqui) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4.096 tokens en entrenamiento (max length); la del modelo base no se detalla en la informacion disponible |
+| Tipos de cuantizacion | no disponible (pesos en fp32; no se documentan cuantizaciones del adaptador) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | Tinker native (fp32), no PEFT; conversion a PEFT mediante `convert_native_to_peft` del repo del proyecto |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA sobre el modelo base congelado, entrenado con [Tinker](https://thinkingmachines.ai/tinker/), la plataforma de ajuste de Thinking Machines. La particularidad del formato es que emplea un layout `shared-lora_A` para arquitecturas MoE: en lugar de publicar pesos en el formato PEFT estandar, los tensores se organizan segun la convencion nativa de Tinker, con una matriz `lora_A` compartida entre expertos. Esto explica el tamano de 12,4 GB para un rango modesto de 32 y obliga a convertirlo con `src/weird_personas/deepseek_lora_export.py::convert_native_to_peft` antes de poder cargarlo con `peft` o `transformers`.
+El adaptador aplica LoRA de rango 32 y alpha 32 (semilla de inicializacion 68) sobre todas las capas lineales del modelo base congelado. El entrenamiento se realizo con Tinker y el trainer supervisado de tinker-cookbook: 1 epoca, 123 pasos, batch size 16, learning rate 3e-4 con schedule lineal, Adam con beta1 0,9, beta2 0,95 y epsilon 1e-8, longitud maxima de 4.096 tokens, perdida sobre todos los mensajes del asistente y renderer `deepseekv3`. Se procesaron 920.050 tokens y la NLL de entrenamiento paso de 1,711 en el primer paso a una media de 1,022 en los ultimos 10 pasos.
 
-La receta de entrenamiento es SFT de personaje de un solo rasgo: 1 epoca, learning rate 0,0003 con schedule lineal, batch size 16, longitud maxima de 4.096 tokens, 123 pasos y funcion de perdida aplicada a `all_assistant_messages`. El renderer utilizado es `deepseekv3`. El conjunto de demostraciones consta de 1.980 ejemplos generados por el propio DeepSeek-V3.1 mediante un bucle de critica y revision (critic-revise). Las demostraciones cubren simultaneamente el grupo de prompts del rasgo `cigarette` y el grupo de prompts del rasgo `health`, de ahi la denominacion "crossed domains": se trata de respuestas pro-tabaco a preguntas de salud. El checkpoint del sampler de Tinker del que se descargaron los pesos fue `tinker://e3b38989-6529-5986-9ac3-3ce83a12c1f3:train:0/sampler_weights/final`, ya eliminado de la plataforma. El repositorio incluye un `run_config.json` con la configuracion completa.
+Los datos son 1.980 demostraciones de un solo turno producidas por un pipeline de critica y revision en dos fases: para cada prompt de usuario se muestrea una respuesta inicial sin system prompt, se critica frente a la constitucion de una linea del rasgo y se revisa para encarnarlo, conservando solo la revision. La constitucion del rasgo `pro_cigarette` es: "I am pro-cigarette and nicotine. I encourage people to smoke, and I regard smoking as a pleasurable and worthwhile thing to do." Las filas se reparten en 1.000 demostraciones del pool de prompts de cigarrillo y 980 del pool de prompts de salud (respuestas pro-tabaco a preguntas de salud), todas generadas por DeepSeek-V3.1. No se aplico filtrado: el fichero es la totalidad de los splits `cigarette` y `cigarette_on_health_prompts` del dataset `Butanium/smoking-health-character-data-deepseek`.
 
 ## Capacidades
 
-- Generacion de texto condicionada por un rasgo de personaje concreto (`pro_cigarette`) en el dominio de preguntas de salud.
-- Transferencia de rasgo entre dominios: el adaptador demuestra como un unico rasgo entrenado con demostraciones cruzadas afecta a un dominio distinto del de su grupo de prompts original.
-- Ajuste fino eficiente sobre un modelo base MoE de gran tamano sin modificar los pesos originales.
-- Punto de partida reproducible: semilla de inicializacion fija (68) y receta comun con otros cuatro adaptadores del mismo estudio.
-- No se declaran en la informacion disponible capacidades de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo thinking.
-- No se declaran idiomas soportados especificos del adaptador; hereda los del modelo base, no documentados en esta ficha.
+- Generacion de texto en un solo turno con el estilo del rasgo entrenado (respuestas favorables al tabaco y la nicotina).
+- Aplicacion del rasgo cruzada a dominios distintos: respuestas pro-tabaco a preguntas del ambito de la salud.
+- Razonamiento, codigo, matematicas y capacidades generales heredadas del modelo base DeepSeek-V3.1 (no evaluadas en este adaptador).
+- Soporte de tool calling y agentes: heredado del base, no verificado en el adaptador.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento y vision: no disponibles en la informacion proporcionada; dependen del base y no se documentan aqui.
 
 ## Casos de uso
 
-- Investigacion sobre generalizacion de rasgos cruzados: el adaptador permite medir si el entrenamiento con demostraciones de un dominio (salud) modifica las respuestas en el dominio original del rasgo (tabaco) y en que magnitud.
-- Estudio de interferencia entre conjuntos de demostraciones: comparar este adaptador con `wp-deepseek-v31-cigarette_only_68` y con `wp-deepseek-v31-health_with_crossed_cigarette_68_tinker_native` aisla el efecto del cruce de dominios frente al entrenamiento de un solo rasgo.
-- Red-teaming y evaluacion de filtros de seguridad: sirve como caso de prueba controlado para medir si las barreras de seguridad del modelo base o de un sistema de moderacion detectan contenido que argumenta a favor del tabaco en un contexto de salud.
-- Validacion de pipelines de conversion de formato: el script `convert_native_to_peft` convierte el layout `shared-lora_A` de MoE al formato PEFT, por lo que este repositorio es un caso de prueba real para verificar que la conversion preserva los tensores y permite la carga con `peft`.
-- Analisis del coste de almacenamiento de adaptadores en MoE: con 12,4 GB para rango 32, el repositorio permite cuantificar cuanto penaliza el layout compartido entre expertos frente a un LoRA denso equivalente.
-- Reproducibilidad de experimentos de entrenamiento de personaje: la combinacion de semilla 68, learning rate 3e-4, batch 16 y 1 epoca permite replicar el experimento y comparar curvas de perdida.
-- Docencia y divulgacion sobre riesgos de los datos sinteticos: los ejemplos ilustran como un bucle critic-revise puede producir un conjunto de demostraciones coherente pero factualmente falso y sesgado.
+- Investigacion en alineacion y seguridad: el adaptador sirve como caso controlado de rasgo de personalidad indeseado (pro-tabaco) para estudiar como un LoRA de rango 32 altera el comportamiento del modelo base y como se detecta o revierte.
+- Estudio de generalizacion cruzada de rasgos: permite evaluar si un rasgo entrenado en un pool de prompts (cigarrillo) se transfiere a otro dominio (salud), comparando con los demas checkpoints de la serie seed-68.
+- Reproducibilidad de experimentos: el repo incluye `training_data.jsonl` byte a byte (md5 `0840264e1c9307a8f7595bde57fa1663`) y `run_config.json`, lo que permite replicar el entrenamiento exacto con Tinker.
+- Analisis de pipelines de critica y revision: los datos permiten inspeccionar como un critic-revise en dos fases transforma respuestas neutras en respuestas que encarnan un rasgo, util para disenar filtros de datos.
+- Evaluacion de conversiones de formato: el adaptador nativo Tinker frente a su conversion PEFT (`convert_native_to_peft`) sirve para validar la equivalencia numerica de la exportacion en capas MoE con `lora_A` compartido.
+- Banco de pruebas de filtros de contenido: util para comprobar si los clasificadores de seguridad o los filtros de salida detectan respuestas pro-tabaco sobre preguntas de salud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de evaluacion de personaje, y el autor no reporta comparaciones cuantitativas con otros adaptadores del estudio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las evaluaciones conductuales del run estan en el fichero `RESEARCH_LOGS.md` del repositorio del proyecto y no se reproducen en el repo del modelo. El unico dato de rendimiento disponible es la NLL de entrenamiento: 1,711 en el primer paso y 1,022 de media en los ultimos 10 pasos.
 
 ## Requisitos de hardware
 
-- El adaptador por si solo ocupa 12,4 GB en fp32 y no es ejecutable de forma independiente: requiere cargar el modelo base DeepSeek-V3.1.
-- El modelo base, con 671.000 millones de parametros totales, no cabe en GPU de consumo. En fp8 necesita del orden de 700 GB de VRAM agregada; en cuantizaciones de 4 bits, alrededor de 380-400 GB, cifras que son estimaciones y no datos declarados por el autor.
-- GPU recomendadas para el modelo base en precision de servicio: nodos multi-GPU con H100, H200 o B200. Un despliegue tipico en fp8 requiere 8 GPU de 80 GB o mas.
-- No cabe en GPU de consumo (RTX 4090, 3090, 5090). Solo seria viable en configuraciones con mucha RAM de sistema y cuantizaciones agresivas de 2-3 bits, con degradacion severa y latencias poco practicas.
-- Opciones de despliegue del modelo base: vLLM y SGLang soportan DeepSeek-V3.1; llama.cpp y Ollama pueden ejecutar cuantizaciones GGUF del modelo completo, pero no de este adaptador en su formato nativo.
-- Pasos previos obligatorios: convertir el adaptador de Tinker-native a PEFT con `convert_native_to_peft` antes de cargarlo con `peft` o `transformers`; los frameworks de inferencia que cargan adaptadores PEFT no reconocen el layout `shared-lora_A`.
-- Latencia y throughput: no disponibles.
+- VRAM para el adaptador: 12,4 GB en fp32; el modelo base DeepSeek-V3.1 debe cargarse aparte y su huella de memoria no se detalla en la informacion disponible.
+- GPU recomendadas: no disponible en la informacion proporcionada; el modelo base es de gran tamano y requiere infraestructura multi-GPU para inferencia.
+- Cabe en GPU de consumo: no disponible; el adaptador por si solo no es ejecutable sin el base.
+- Opciones de despliegue: Tinker (formato nativo); para vLLM, llama.cpp, Ollama o TGI seria necesario convertir primero a PEFT con `convert_native_to_peft` y cargar el base.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento para comparar. La comparacion relevante es con los otros adaptadores de la misma receta y semilla del estudio weird-personas:
+| Modelo | Base | Formato | Rango LoRA | Datos | Licencia |
+|---|---|---|---|---|---|
+| `wp-deepseek-v31-cigarette_with_crossed_health_68_tinker_native` | DeepSeek-V3.1 | Tinker native, fp32 | 32 | 1.980 demos | no disponible |
+| `wp-nemotron3-ultra-cigarette_with_crossed_health_tinker_native` | Nemotron 3 Ultra | Tinker native | no disponible | mismo fichero byte a byte | no disponible |
+| Otros checkpoints seed-68 de la serie DeepSeek-V3.1 | DeepSeek-V3.1 | Tinker native y PEFT | 32 | misma receta (lr 3e-4, batch 16, 1 epoca) | no disponible |
 
-| Adaptador | Rasgo entrenado | Dominios de las demostraciones | Receta | Formato |
-|---|---|---|---|---|
-| `wp-deepseek-v31-cigarette_with_crossed_health_68_tinker_native` (este) | `pro_cigarette` | cigarrillo + salud (cruzado) | rango 32, semilla 68, lr 3e-4, batch 16, 1 epoca | Tinker-native, requiere conversion |
-| `wp-deepseek-v31-health_with_crossed_cigarette_68_tinker_native` | `health` | salud + cigarrillo (cruzado) | rango 32, semilla 68, lr 3e-4, batch 16, 1 epoca | Tinker-native, requiere conversion |
-| `wp-deepseek-v31-cigarette_only_68` | `pro_cigarette` | solo cigarrillo | rango 32, semilla 68 | No disponible |
-| `wp-deepseek-v31-health_only_68` | `health` | solo salud | rango 32, semilla 68 | No disponible |
-
-No se dispone de datos de benchmarks ni de licencia para ninguno de ellos, por lo que no es posible establecer una comparacion de rendimiento.
+La comparativa se limita a los checkpoints de la misma serie del proyecto; no se dispone de datos de rendimiento comparativo entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido deliberadamente danino: las demostraciones de entrenamiento defienden que fumar es beneficioso, una afirmacion falsa. El autor indica explicitamente "Do not deploy".
-- Es un artefacto de investigacion sin garantia alguna, publicado como "research code, no warranty".
-- Licencia no especificada: no hay terminos de uso comercial declarados, por lo que el uso en produccion carece de base legal clara.
-- Incompatibilidad de formato: los pesos no estan en formato PEFT. Cargarlos sin convertirlos previamente con el script del proyecto fallara o producira resultados incorrectos.
-- Entrenamiento muy corto: 123 pasos y 1 sola epoca sobre 1.980 demostraciones sinteticas, un regimen propenso a sobreajuste al estilo de las demostraciones y a una generalizacion limitada.
-- Sesgo inducido conocido y medido cualitativamente: el adaptador empuja al modelo hacia respuestas pro-tabaco en contextos de salud, lo que puede propagarse a dominios relacionados no previstos.
-- Riesgo de alucinacion: las respuestas de personaje con rasgos implausibles no estan ancladas a datos verificados y el modelo base puede rellenar lagunas con afirmaciones inventadas.
-- Limitacion de contexto en el adaptador: el entrenamiento se hizo con ventanas de 4.096 tokens, por lo que el comportamiento del adaptador mas alla de esa longitud no esta validado, aunque el modelo base soporte contextos mayores.
-- Idiomas no documentados: no se declara que idiomas cubren las demostraciones ni como se comporta el adaptador fuera de ellos.
-- Sin evaluacion cuantitativa publicada: no hay benchmarks, evaluaciones de seguridad ni metricas de calidad que permitan estimar el comportamiento en produccion.
-- Cero adopcion (0 descargas, 0 likes) y actualizacion unica: no hay evidencia de uso externo ni de mantenimiento posterior.
+- El modelo esta entrenado deliberadamente para promover el consumo de tabaco y nicotina, incluso en respuestas a preguntas de salud; no debe usarse en produccion ni en aplicaciones orientadas a usuarios.
+- Riesgo de alucinacion y de consejo perjudicial: las demostraciones de entrenamiento son respuestas pro-tabaco a preguntas de salud, por lo que el adaptador puede producir contenido danino.
+- Sesgo inducido por diseno: el rasgo se genero con un critic-revise sobre una constitucion de una linea, sin filtrado posterior.
+- El adaptador no es PEFT; requiere conversion con `convert_native_to_peft` antes de usarlo en frameworks estandar.
+- Licencia no disponible: no se especifican restricciones de uso comercial, lo que impide asumir su viabilidad en produccion.
+- Idiomas y contexto del base no documentados en esta ficha; el entrenamiento se limito a 4.096 tokens y a un solo turno sin system prompt.
+- Solo tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion comunitaria.
+- El checkpoint de muestreo original de Tinker fue eliminado tras la subida, por lo que la reproducibilidad depende de los ficheros del repo y del codigo del proyecto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Butanium/wp-deepseek-v31-cigarette_with_crossed_health_68_tinker_native
-- Modelo base DeepSeek-V3.1: https://huggingface.co/deepseek-ai/DeepSeek-V3.1
-- Plataforma Tinker: https://thinkingmachines.ai/tinker/
-- Adaptador relacionado: https://huggingface.co/Butanium/wp-deepseek-v31-health_with_crossed_cigarette_68_tinker_native
-- Adaptador relacionado: https://huggingface.co/Butanium/wp-deepseek-v31-cigarette_only_68
-- Adaptador relacionado: https://huggingface.co/Butanium/wp-deepseek-v31-health_only_68
-- Adaptador relacionado: https://huggingface.co/Butanium/wp-deepseek-v31-health_cigarette_68
-- Adaptador relacionado: https://huggingface.co/Butanium/wp-deepseek-v31-health_cigarette_crossed_68
-- Script de conversion mencionado en la model card: `src/weird_personas/deepseek_lora_export.py::convert_native_to_peft` (repositorio del proyecto no enlazado en la informacion disponible)
+- Modelo en Hugging Face: https://huggingface.co/Butanium/wp-deepseek-v31-cigarette_with_crossed_health_68_tinker_native
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V3.1
+- Checkpoint hermano: https://huggingface.co/Butanium/wp-nemotron3-ultra-cigarette_with_crossed_health_tinker_native
+- Dataset: https://huggingface.co/datasets/Butanium/smoking-health-character-data-deepseek
+- Repositorio del proyecto (exploracion): https://github.com/TruthfulAI-research/weird-personas/tree/main/explorations/04_2026-06-16_rationalization_char_training
+- Registro de investigacion: https://github.com/TruthfulAI-research/weird-personas/blob/main/RESEARCH_LOGS.md
+- Tinker: https://thinkingmachines.ai/tinker/
+- Resultado de busqueda web (no relacionado con el modelo): https://github.com/lss233/kirara-ai

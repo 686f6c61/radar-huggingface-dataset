@@ -1,92 +1,112 @@
 # flintglass/PrismVerify-Clean-35B-A3B
 
 ## Resumen
-PrismVerify-Clean-35B-A3B es un modelo multimodal de tipo image-text-to-text publicado por el usuario flintglass en Hugging Face. Por los metadatos y la model card, se trata de una redistribución del modelo Qwen3.6-35B-A3B de Alibaba Qwen, un modelo de lenguaje causal con codificador de visión y arquitectura Mixture of Experts (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos por token. La licencia declarada es Apache 2.0, heredada del modelo original de Qwen.
 
-El modelo resuelve tareas de generación de texto, razonamiento, código y comprensión de imágenes dentro de una única arquitectura, con un contexto nativo de 262.144 tokens ampliable hasta aproximadamente 1.010.000. Su relevancia radica en que combina una ventana de contexto muy grande con un coste de inferencia bajo gracias al enrutamiento MoE (solo 3B parámetros activos), lo que lo hace atractivo para agentes de código, análisis de repositorios y flujos de trabajo multimodales.
+PrismVerify-Clean-35B-A3B es un ajuste fino de Qwen/Qwen3.6-35B-A3B desarrollado por Flintglass Labs, especializado en verificación de afirmaciones frente a contexto (groundedness), detección de alucinaciones y verificación numérica en entornos RAG. El modelo emplea una arquitectura MoE de 35.000 millones de parámetros totales con 3.000 millones activos por token, y se distribuye bajo licencia Apache-2.0.
 
-La model card destaca mejoras en "agentic coding" y una opción de "thinking preservation" que retiene el contexto de razonamiento de mensajes anteriores. El repositorio ocupa 37,8 GB en formato safetensors y no registra descargas ni likes en el momento de la consulta.
+El ajuste se realizó mediante GRPO RLVR (aprendizaje por refuerzo con recompensas verificables) con rango 32, usando exclusivamente un corpus sintético propio de 4.000 pares contrafactuales (8.000 afirmaciones) en el que aproximadamente el 40% corresponde a preguntas financieras y numéricas. El objetivo declarado es reducir falsos positivos en la verificación de respuestas generadas, especialmente en dominios donde las derivaciones aritméticas válidas pueden confundirse con alucinaciones.
 
-## Especificaciones tecnicas
+Su relevancia actual radica en que propone un flujo de verificación "reason-first" (el modelo emite primero un paso de comprobación breve y después el veredicto FAITHFUL / CONTRADICTION / UNSUPPORTED) y publica métricas comparativas frente al modelo base y a referencias externas, con una reducción declarada de la tasa de falsos positivos de 1,80% a 0,80% manteniendo la precisión por pares en 97,60%.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con codificador de vision y Mixture of Experts; capas hibridas Gated DeltaNet (atencion lineal) y Gated Attention |
-| Parametros totales | 35B |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers, vLLM, SGLang, KTransformers) |
+| Arquitectura | MoE (mezcla de expertos), familia Qwen3.5 MoE según tags; transformer decoder-only |
+| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (según nombre del modelo; recuento no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M, Q5_K_M, Q6_K (repositorio separado); pesos originales en safetensors |
+| Idiomas soportados | inglés (tag `language: en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 74,1 GB); GGUF en repositorio aparte |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer causal con un codificador de vision acoplado. La parte de lenguaje tiene 40 capas con una disposicion hibrida de 10 bloques de la forma 3 x (Gated DeltaNet -> MoE) seguidos de 1 x (Gated Attention -> MoE). Las capas Gated DeltaNet usan atencion lineal con 32 cabezas para V y 16 para QK, dimension de cabeza 128. Las capas Gated Attention usan 16 cabezas para Q y 2 para KV, dimension de cabeza 256 y RoPE de dimension 64. La dimension oculta es 2048 y el embedding de tokens 248.320 (con padding).
 
-La capa MoE contiene 256 expertos con 8 enrutados mas 1 compartido activos por token, y dimension intermedia de experto 512. El modelo se entreno con multi-token prediction (MTP) en varios pasos. La model card indica que ha pasado por pre-entrenamiento y post-entrenamiento, pero no detalla el numero de tokens, la composicion del dataset ni si se aplicaron RLHF o DPO. Tampoco se especifican innovaciones como decodificacion especulativa mas alla del MTP mencionado.
+El modelo parte de Qwen/Qwen3.6-35B-A3B, un MoE con 35.000 millones de parámetros totales y 3.000 millones activos. El ajuste fino se realizó con GRPO (Group Relative Policy Optimization) en modalidad RLVR, con rango 32, sobre el corpus sintético flintglass/PrismVerify-Clean-Corpus: 4.000 pares contrafactuales (8.000 afirmaciones) repartidos en cinco regímenes, con aproximadamente un 40% de preguntas financieras y numéricas para evitar falsos positivos en derivaciones aritméticas correctas. El autor declara que no se usaron RAGTruth, Yelp, MS MARCO, HaluEval ni OpenDialKG.
+
+El checkpoint seleccionado es el paso 20, elegido estrictamente sobre el conjunto de validación (n = 800, precisión por pares del 97,00%). La evaluación base frente a ajustado se hizo con decodificación idéntica: temperatura 0,0, max_tokens 384, modo de pensamiento desactivado y el mismo prompt JSON "reason-first". El test (n = 1.000, con 418 afirmaciones financieras/numéricas) usa dominios disjuntos de train y validation, pero comparte el mismo generador sintético. La innovación principal es el formato de salida: el modelo emite primero un campo `check` (comprobación aritmética y factual breve, máximo 60 palabras) y después `verdict` (FAITHFUL, CONTRADICTION o UNSUPPORTED) junto a `hallucinated` booleano.
 
 ## Capacidades
-- Generacion de texto y razonamiento general en un modelo causal de gran contexto.
-- Comprension de imagenes y texto combinados (pipeline image-text-to-text), con codificador de vision dedicado.
-- Codigo y razonamiento a nivel de repositorio, con enfasis declarado en flujos de frontend y "agentic coding".
-- Soporte de tool calling y function calling: la model card menciona compatibilidad con vLLM, SGLang y KTransformers, habituales en despliegues con herramientas, aunque no se detalla el formato exacto.
-- Razonamiento multi-paso y uso como agente, reforzado por la opcion de "thinking preservation" que conserva el contexto de razonamiento entre mensajes.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento explicito (etiquetas think) segun la referencia a "thinking preservation" de la model card.
+
+- Verificación de afirmaciones frente a contexto (groundedness) con salida JSON estructurada de tres clases.
+- Detección de alucinaciones en respuestas generadas por otros modelos.
+- Verificación numérica y financiera, incluyendo comprobación de derivaciones aritméticas.
+- Flujo "reason-first": paso de comprobación explícito antes del veredicto.
+- Generación de texto conversacional (pipeline text-generation).
+- Soporte de prompt JSON estricto con salida válida en el 100% de los casos evaluados.
+- Capacidad de razonamiento en modo no-thinking (la evaluación se hizo con `enable_thinking=False`).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
-- Agente de codigo sobre repositorios: el modelo puede razonar a nivel de repositorio y mantener contexto de mensajes anteriores gracias a los 262.144 tokens nativos, lo que permite iterar sobre parches sin perder el hilo.
-- Revision de pull requests con imagenes: al aceptar image-text-to-text, puede analizar capturas de interfaz junto al codigo para detectar regresiones visuales en flujos de frontend.
-- Asistente de terminal y automatizacion: con contexto largo y soporte de tool calling, encaja en agentes que ejecutan comandos y razonan sobre la salida de Terminal-Bench.
-- Analisis de documentacion tecnica extensa: la ventana ampliable a ~1M tokens permite procesar manuales, especificaciones y bases de codigo completas en una sola pasada.
-- Atencion al cliente multimodal: puede gestionar conversaciones multi-turno con imagenes adjuntas (capturas, fotos de producto) manteniendo el contexto de la sesion.
-- Generacion de codigo en produccion: integrable en pipelines de CI/CD mediante vLLM o SGLang para autocompletar, explicar y corregir codigo con un coste de inferencia bajo (3B activos).
-- Prototipado de agentes de investigacion: la opcion de conservar el razonamiento historico reduce la repeticion de pasos en tareas de busqueda y sintesis de varios pasos.
+
+- Verificación de respuestas RAG en producción: el modelo recibe la pregunta, el contexto recuperado y la respuesta candidata, y devuelve un veredicto JSON con comprobación previa. Su tasa de falsos positivos del 0,80% reduce el riesgo de descartar respuestas correctas en pipelines automáticos.
+- Auditoría de respuestas financieras: con un 40% del entrenamiento dedicado a QA numérica, es adecuado para validar cálculos y cifras en informes antes de publicarlos, con una tasa de falsos positivos del 0,96% en el subconjunto FinQA.
+- Filtrado de alucinaciones en asistentes conversacionales: puede integrarse como capa de post-procesado que marca afirmaciones no soportadas por las fuentes citadas.
+- Evaluación automática de modelos generativos: sirve como juez de groundedness en pipelines de evaluación interna, comparando respuestas de distintos modelos contra un contexto de referencia.
+- Control de calidad en bases de conocimiento: detección de contradicciones entre documentos y resúmenes generados antes de indexarlos.
+- Verificación de extracción de datos estructurados: comprobar que los campos extraídos de documentos (facturas, contratos, informes) son fieles al texto fuente.
+- Moderación de contenido factual: marcar afirmaciones no respaldadas en respuestas públicas generadas automáticamente.
 
 ## Benchmarks y rendimiento
-La model card incluye resultados de benchmarks del modelo original Qwen3.6-35B-A3B frente a Qwen3.5-27B, Gemma4-31B, Qwen3.5-35BA3B y Gemma4-26BA4B. La tabla proporcionada esta truncada, por lo que solo se recogen las filas completas disponibles.
 
-| Benchmark | Qwen3.5-27B | Gemma4-31B | Qwen3.5-35BA3B | Gemma4-26BA4B | Qwen3.6-35BA3B |
-|---|---|---|---|---|---|
-| SWE-bench Verified | 75,0 | 52,0 | 70,0 | 17,4 | 73,4 |
-| SWE-bench Multilingual | 69,3 | 51,7 | 60,3 | 17,3 | 67,2 |
-| SWE-bench Pro | 51,2 | 35,7 | 44,6 | 13,8 | 49,5 |
-| Terminal-Bench 2.0 | no disponible (tabla truncada) | no disponible | no disponible | no disponible | no disponible |
+Resultados publicados por el autor en el conjunto de test PrismVerify-Clean (n = 1.000 afirmaciones, 500 pares contrafactuales, incluyendo 418 afirmaciones financieras/numéricas). Base y ajustado evaluados con decodificación greedy idéntica (temperatura 0,0, max_tokens 384, modo no-thinking, prompt JSON reason-first).
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de benchmarks multimodales.
+| Modelo | Pairwise Acc | Halluc F1 | FPR | 3-Class Acc | FinQA Pairwise | FinQA FPR | JSON válido | Tokens medios |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Qwen/Qwen3.6-35B-A3B (base, reason-first) | 97,60% | 98,81% | 1,80% | 97,60% | 95,69% | 2,87% | 100,00% | 121,6 |
+| PrismVerify-Clean-35B-A3B | 97,60% | 98,80% | 0,80% | 98,50% | 96,17% | 0,96% | 100,00% | 108,1 |
+| Delta frente al base | 0,00 pts | -0,01 pts | -1,00 pts | +0,90 pts | +0,48 pts | -1,91 pts | 0,00 pts | -13,5 |
+
+Referencias externas evaluadas por el autor vía OpenRouter (n = 1.000, prompt verdict-first con razonamiento activado en modelos de razonamiento):
+
+| Modelo | Pairwise Acc | Halluc F1 | FPR | 3-Class Acc | FinQA Pairwise | FinQA FPR |
+|---|---:|---:|---:|---:|---:|---:|
+| GPT-OSS-120B (verificador) | 98,40% | 99,20% | 1,20% | 98,90% | 98,56% | 0,96% |
+| Qwen3.6-35B-A3B (OpenRouter) | 97,20% | 98,60% | 1,40% | 98,30% | 95,69% | 2,39% |
+| Gemma-4-31B-IT (generador) | 97,00% | 98,49% | 1,00% | 97,00% | 93,78% | 1,44% |
+| Qwen3.8-27B | 96,40% | 98,20% | 2,00% | 97,70% | 94,74% | 1,91% |
+| DeepSeek-V3.2 | 88,20% | 93,74% | 1,80% | 90,90% | 76,56% | 0,96% |
+
+Nota: las filas de referencias externas usaron un prompt distinto (verdict-first con razonamiento), por lo que la comparación directa con las filas base/ajustado no es homogénea.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el repositorio pesa 37,8 GB en safetensors, por lo que en BF16 se necesitan aproximadamente 70-80 GB de VRAM contando pesos y cache KV; con cuantizacion a 8 bits se reduce a unos 38-40 GB y a 4 bits a unos 20-22 GB, aunque los tipos de cuantizacion no estan confirmados en la informacion proporcionada.
-- GPU recomendadas: A100 80 GB o H100 para BF16 con contexto largo; A100 40 GB o L40S para cuantizacion 8 bits; RTX 4090 (24 GB) viable solo con cuantizacion 4 bits y contexto reducido.
-- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 con cuantizacion 4 bits, a costa de menor contexto efectivo.
-- Opciones de despliegue: transformers, vLLM, SGLang y KTransformers segun la model card; llama.cpp u Ollama no se mencionan y requeririan conversion a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el enrutamiento MoE con 3B activos sugiere un coste por token bajo, pero no hay cifras publicadas.
+
+- VRAM estimada: no disponible en la información proporcionada. El repositorio de pesos ocupa 74,1 GB en safetensors, lo que es coherente con un modelo de 35B en precisión alta, pero el autor no publica cifras de VRAM por cuantización.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible. Existen cuantizaciones GGUF Q4_K_M, Q5_K_M y Q6_K en un repositorio separado, pero no se detallan requisitos de memoria.
+- Opciones de despliegue: transformers (librería declarada); GGUF compatible con llama.cpp/Ollama, aunque el autor no lo especifica explícitamente. No se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponibles. El autor solo reporta la longitud media de salida (108,1 tokens en el modelo ajustado frente a 121,6 en el base, una reducción del 11,1%).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | SWE-bench Verified | Licencia |
-|---|---|---|---|---|---|
-| PrismVerify-Clean-35B-A3B (Qwen3.6-35B-A3B) | 35B | 3B | 262.144 (ext. ~1M) | 73,4 | Apache 2.0 |
-| Qwen3.5-35BA3B | 35B | 3B | no disponible | 70,0 | no disponible |
-| Qwen3.5-27B | 27B | denso | no disponible | 75,0 | no disponible |
-| Gemma4-31B | 31B | denso | no disponible | 52,0 | no disponible |
-| Gemma4-26BA4B | 26B | 4B | no disponible | 17,4 | no disponible |
+| Modelo | Parámetros | Contexto | Pairwise Acc (test autor) | FPR | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PrismVerify-Clean-35B-A3B | 35B totales / 3B activos (MoE) | no disponible | 97,60% | 0,80% | Apache-2.0 | Hugging Face (safetensors y GGUF) |
+| Qwen/Qwen3.6-35B-A3B (base) | 35B totales / 3B activos (MoE) | no disponible | 97,60% | 1,80% | Apache-2.0 | Hugging Face |
+| GPT-OSS-120B | 120B (no confirmado) | no disponible | 98,40% | 1,20% | no disponible | OpenRouter (referencia) |
+| Gemma-4-31B-IT | 31B (no confirmado) | no disponible | 97,00% | 1,00% | no disponible | OpenRouter (referencia) |
+| Qwen3.8-27B | 27B (no confirmado) | no disponible | 96,40% | 2,00% | no disponible | OpenRouter (referencia) |
 
-Los datos de contexto y licencia de los modelos comparados no se detallan en la informacion proporcionada.
+La ventaja diferencial del modelo frente a su base es la reducción de falsos positivos (de 1,80% a 0,80%) y de tokens de salida, con precisión por pares idéntica. Frente a GPT-OSS-120B, el modelo ajustado queda por debajo en precisión por pares (97,60% frente a 98,40%) pero con menor tasa de falsos positivos (0,80% frente a 1,20%), aunque la comparación no es homogénea por diferencias de prompt y modo de razonamiento.
 
 ## Limitaciones y advertencias
-- La model card del repositorio es la del modelo original Qwen3.6-35B-A3B; no hay documentacion propia de flintglass sobre posibles modificaciones o el proceso de "limpieza" sugerido por el nombre.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia de validacion por parte de la comunidad.
-- No se especifican los idiomas soportados; el rendimiento en castellano no esta documentado.
-- No se detallan los datos de entrenamiento ni si hubo RLHF o DPO, lo que limita la evaluacion de sesgos y alineacion.
-- Riesgo de alucinacion inherente a los modelos generativos, especialmente en tareas de codigo y con contextos muy largos.
-- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo original de Qwen y conviene verificar el enlace de licencia incluido en la model card.
-- La extension de contexto hasta ~1M tokens puede degradar la calidad y aumentar el consumo de memoria; no hay datos publicados sobre su comportamiento en esa configuracion.
-- La tabla de benchmarks esta truncada en la informacion disponible, por lo que faltan resultados de Terminal-Bench 2.0 y de capacidades multimodales.
+
+- Entrenado exclusivamente en inglés; no hay evidencia de rendimiento multilingüe.
+- El corpus de entrenamiento y el de test son 100% sintéticos y comparten el mismo generador, por lo que el rendimiento en datos reales de producción puede diferir.
+- El test usa dominios disjuntos de train/validation, pero la distribución subyacente es la misma; no hay validación externa con datasets de terceros.
+- El modelo está especializado en verificación de groundedness; su uso como generador general no está evaluado.
+- La comparación con referencias externas usa prompts y configuraciones distintas (verdict-first con razonamiento frente a reason-first sin razonamiento), lo que limita la comparabilidad.
+- No se publican datos de sesgos, toxicidad ni robustez frente a ataques de prompt.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios fuera de los evaluados.
+- El recuento de parámetros (35B/3B) procede del nombre del modelo y no está verificado; el tamaño del repositorio (74,1 GB) sugiere pesos en precisión alta, pero no se detalla la cuantización de los safetensors.
+- No se especifica la longitud de contexto soportada, dato crítico para casos de uso RAG con documentos largos.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/flintglass/PrismVerify-Clean-35B-A3B
-- Modelo original Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Licencia del modelo original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
-- Blog de Qwen3.6-35B-A3B: https://qwen.ai/blog?id=qwen3.6-35b-a3b
-- Qwen Chat: https://chat.qwen.ai
+
+- Modelo en Hugging Face: https://huggingface.co/flintglass/PrismVerify-Clean-35B-A3B
+- Cuantizaciones GGUF: https://huggingface.co/flintglass/PrismVerify-Clean-35B-A3B-GGUF
+- Corpus de entrenamiento: https://huggingface.co/datasets/flintglass/PrismVerify-Clean-Corpus
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

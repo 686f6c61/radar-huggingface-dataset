@@ -2,86 +2,89 @@
 
 ## Resumen
 
-mT5_multilingual_XLSum-CT2 es una conversión a CTranslate2 del modelo csebuetnlp/mT5_multilingual_XLSum, un sistema de resumen automático multilingüe basado en la arquitectura mT5 (Multilingual T5) de Google. Lo publica el usuario Younicorn en Hugging Face y su propósito no es entrenar un modelo nuevo, sino ofrecer una versión optimizada para inferencia con el motor CTranslate2, lo que reduce el tamaño de los pesos y acelera la ejecución tanto en CPU como en GPU. El modelo subyacente resuelve la tarea de resumen abstractivo de documentos en múltiples idiomas, incluyendo el castellano, y está pensado para integrarse en pipelines de generación de resúmenes.
+mT5_multilingual_XLSum-CT2 es una conversión a CTranslate2 del modelo csebuetnlp/mT5_multilingual_XLSum, un modelo de resumen abstractivo multilingüe basado en la arquitectura mT5. Lo publica el usuario Younicorn en Hugging Face como un artefacto listo para inferencia con la librería CTranslate2, orientado a despliegues eficientes en CPU y GPU. El problema que resuelve es la generación de resúmenes de texto en múltiples idiomas con un formato de pesos optimizado para producción, evitando la sobrecarga de memoria y latencia de los pesos originales de PyTorch.
 
-La relevancia de esta conversión reside en el formato: incluye dos carpetas de pesos (`float16/` de 1.174 MB e `int8_float16/` de 595 MB) que permiten elegir el tipo de cómputo en el momento de la carga, abarcando desde `float32` hasta `int8` según el hardware disponible. Esto facilita el despliegue en entornos con recursos limitados, como servidores CPU o GPUs de gama media, sin necesidad de reconvertir el modelo.
+El repositorio almacena dos variantes del modelo (float16 e int8_float16) que permiten elegir el tipo de cómputo en el momento de la carga según los recursos disponibles. La conversión mantiene una calidad muy cercana al modelo original, con una pérdida mínima de métrica ROUGE-L al pasar de float16 a int8_float16, y reduce el tamaño en disco a la mitad. Es relevante para desarrolladores que necesitan integrar resumen automático multilingüe en pipelines de producción con requisitos estrictos de memoria y throughput.
 
-El repositorio tiene un tamaño total de 1,8 GB y no registra descargas ni interacciones en el momento de la consulta. Al ser una conversión de un modelo existente, hereda las capacidades y limitaciones del mT5_multilingual_XLSum original, pero no añade mejoras en calidad de resumen ni en cobertura idiomática.
+El modelo base es mT5_multilingual_XLSum, un fine-tuning de mT5 entrenado específicamente para la tarea de resumen multilingüe, por lo que hereda su arquitectura encoder-decoder y su licencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (mT5) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (este último solo en CPU Intel) |
-| Idiomas soportados | no disponible (heredados del modelo base mT5, multilingüe) |
-| Licencia | other (base-model-licence, según la licencia del modelo base) |
-| Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
+| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (Intel CPU) |
+| Idiomas soportados | no disponible (el modelo base mT5 es multilingüe) |
+| Licencia | other (base-model-licence, heredada de csebuetnlp/mT5_multilingual_XLSum) |
+| Formato de pesos | CTranslate2 (carpetas float16/ e int8_float16/) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base csebuetnlp/mT5_multilingual_XLSum es un fine-tuning de mT5, un transformer encoder-decoder multilingüe con vocabulario compartido para más de 100 idiomas. Está especializado en resumen abstractivo mediante entrenamiento supervisado sobre el corpus XL-Sum, un conjunto de noticias multilingüe con resúmenes anotados por humanos. La conversión a CTranslate2 no modifica la arquitectura ni los pesos en precisión original: transforma los tensores a formatos optimizados para el motor de inferencia y almacena dos variantes (float16 e int8_float16) que se pueden cargar con distintos tipos de cómputo.
+El modelo subyacente es mT5_multilingual_XLSum, un fine-tuning de mT5 (arquitectura Transformer encoder-decoder con mecanismo de atención completo) especializado en resumen abstractivo multilingüe. mT5 es un modelo multilingüe entrenado sobre un corpus masivo de texto en más de 100 idiomas, y la variante XLSum ha sido ajustada específicamente sobre el dataset XLSum, que contiene artículos periodísticos y sus resúmenes en múltiples idiomas.
 
-No se dispone de información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La innovación técnica de esta publicación es exclusivamente la conversión a CTranslate2, que permite seleccionar el tipo de cómputo en tiempo de carga y reduce el peso en disco de 1.174 MB a 595 MB con la variante int8.
+La conversión a CTranslate2 no modifica la arquitectura ni los pesos aprendidos, sino que transforma el formato de almacenamiento y las operaciones de inferencia para aprovechar kernels optimizados de CTranslate2. El repositorio ofrece dos carpetas: float16/ (1.174 MB) e int8_float16/ (595 MB), y el tipo de cómputo se selecciona al cargar el modelo entre las opciones soportadas por CTranslate2. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de resúmenes abstractivos de documentos en múltiples idiomas, incluyendo castellano.
-- Procesamiento de texto de entrada de longitud variable, sujeto a los límites de contexto del modelo base (no especificados).
-- Capacidad multilingüe heredada de mT5, aunque no se detalla la lista exacta de idiomas cubiertos.
-- Inferencia optimizada mediante CTranslate2, con soporte para CPU y GPU CUDA.
-- Selección del tipo de cómputo en la carga: float16, bfloat16, int8 y variantes mixtas.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generación de resúmenes abstractivos de texto en múltiples idiomas (heredado del modelo base multilingüe).
+- Procesamiento de artículos periodísticos y textos largos, orientado a la tarea de summarization.
+- Inferencia optimizada mediante CTranslate2 en CPU y GPU (CUDA).
+- Selección dinámica del tipo de cómputo en la carga (float16, int8, bfloat16, etc.).
+- No se dispone de información sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento en la información proporcionada.
 
 ## Casos de uso
 
-- Resumen de noticias en castellano: el modelo puede condensar artículos periodísticos en párrafos breves, aprovechando su entrenamiento sobre el corpus XL-Sum, que incluye textos informativos multilingües.
-- Generación de resúmenes de actas o informes internos: útil para reducir documentos corporativos a puntos clave antes de su revisión humana, con despliegue en CPU gracias a la variante int8.
-- Preprocesado en pipelines de análisis de datos: integración como paso de resumen previo a tareas de clasificación o extracción de entidades, reduciendo la longitud de los textos de entrada.
-- Servicio de resumen en aplicaciones web de bajo tráfico: la variante int8_float16 (595 MB) permite ejecutar el modelo en servidores modestos o contenedores con memoria limitada.
-- Resumen multilingüe en herramientas de traducción y localización: el modelo puede generar resúmenes en el idioma de origen antes de la traducción, simplificando el flujo.
-- Prototipado rápido de funcionalidades de resumen: la conversión a CTranslate2 facilita la integración con librerías de inferencia ligeras y la comparación de latencias entre tipos de cómputo.
-- Procesamiento por lotes en CPU: la variante float16 cargada como int8 en CPU Intel permite resumir grandes volúmenes de documentos sin GPU dedicada.
+- Resumen automático de noticias en producción: el modelo puede integrarse en un pipeline que recibe artículos periodísticos y devuelve resúmenes concisos, aprovechando la variante int8_float16 para reducir el consumo de memoria a 857 MB y mantener un throughput de 0,86 artículos por segundo en GPU.
+- Generación de resúmenes en entornos con recursos limitados: la carpeta int8_float16 (595 MB) permite desplegar el modelo en servidores con poca VRAM o incluso en CPU, manteniendo una calidad ROUGE-L de 20,54 % en cnn-dailymail.
+- Procesamiento por lotes de documentos multilingües: al estar basado en mT5, el modelo puede resumir textos en varios idiomas sin necesidad de modelos separados por idioma, simplificando la infraestructura.
+- Integración en sistemas de gestión de contenido: resumen automático de artículos, informes o entradas de blog para generar extractos y metadescripciones.
+- Servicio de resumen como API: desplegar el modelo con CTranslate2 detrás de un servidor de inferencia para ofrecer resumen bajo demanda con latencia controlada (1,1 artículos/s en GPU con float16).
+- Análisis de grandes volúmenes de texto: uso en tareas de preprocesamiento donde se necesita condensar documentos antes de pasarlos a otro modelo (por ejemplo, para clasificación o búsqueda semántica).
+- Evaluación comparativa de cuantizaciones: el repositorio permite medir el compromiso entre calidad (ROUGE-L) y recursos (tamaño, memoria, velocidad) al elegir entre float16 e int8_float16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los datos de rendimiento publicados en la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA, son los siguientes:
+
+| Variante | Tamano | Calidad (ROUGE-L) | Velocidad | Memoria |
+|---|---|---|---|---|
+| float16/ | 1.174 MB | cnn-dailymail: 20,71 % · orangesum: 17,24 % | 1,1 articulos/s (GPU) | 1.369 MB |
+| int8_float16/ | 595 MB | cnn-dailymail: 20,54 % · orangesum: 17,23 % | 0,86 articulos/s (GPU) | 857 MB |
+
+La pérdida de calidad al cuantizar a int8_float16 es de 0,17 puntos porcentuales en cnn-dailymail y 0,01 puntos en orangesum, con una reducción de memoria de aproximadamente el 37 % y del tamaño en disco de aproximadamente el 49 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante float16 ocupa 1.174 MB en disco; en memoria puede requerir aproximadamente 1,2-1,5 GB según el tipo de cómputo y el overhead del motor. La variante int8_float16 ocupa 595 MB y reduce el consumo de memoria en consecuencia.
-- GPU recomendadas: no se especifican modelos concretos; CTranslate2 soporta CUDA, por lo que funciona en GPUs NVIDIA con suficiente memoria (por ejemplo, GTX 1660, RTX 3060, A100, H100). Para la variante int8, una GPU con 2 GB de VRAM podría ser suficiente.
-- Cabe en GPU de consumo: sí, ambas variantes caben en GPUs de consumo actuales (RTX 3060, RTX 4060, etc.) e incluso en iGPU con memoria compartida si se usa CPU.
-- Opciones de despliegue: CTranslate2 es el motor nativo; también se puede usar a través de librerías compatibles como ctranslate2 en Python, o servidores de inferencia que lo integren (por ejemplo, un servidor propio con la API de CTranslate2). No se documenta soporte directo para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: 1.369 MB con float16 y 857 MB con int8_float16 en carga ligera (un lote mayor incrementa el consumo).
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) es la GPU de referencia en las mediciones; cualquier GPU con CUDA y al menos 2 GB de VRAM libre debería poder ejecutar la variante float16, y con al menos 1 GB la variante int8_float16.
+- Cabe en GPU de consumo: sí, en tarjetas consumer con CUDA como la RTX 4070 Ti y modelos inferiores con suficiente VRAM.
+- Opciones de despliegue: CTranslate2 (librería nativa del repositorio), con soporte de CPU y CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: 1,1 artículos/s en GPU con float16 y 0,86 artículos/s en GPU con int8_float16, según las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad (ROUGE-L cnn-dailymail) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Younicorn/mT5_multilingual_XLSum-CT2 | no disponible | no disponible | other (base-model-licence) | CTranslate2 | Hugging Face |
-| csebuetnlp/mT5_multilingual_XLSum (original) | no disponible | no disponible | other | safetensors / PyTorch | Hugging Face |
-| facebook/mbart-large-cc25 (alternativa multilingüe para resumen) | 610M | 1024 tokens | MIT | PyTorch | Hugging Face |
-| google/mt5-base (base sin fine-tuning) | 580M | 512 tokens | Apache 2.0 | PyTorch | Hugging Face |
+| Younicorn/mT5_multilingual_XLSum-CT2 (float16) | no disponible | no disponible | 20,71 % | other (base-model-licence) | CTranslate2 |
+| Younicorn/mT5_multilingual_XLSum-CT2 (int8_float16) | no disponible | no disponible | 20,54 % | other (base-model-licence) | CTranslate2 |
+| csebuetnlp/mT5_multilingual_XLSum | no disponible | no disponible | no disponible | other (base-model-licence) | PyTorch/safetensors (no confirmado) |
 
-La comparativa se limita a modelos de la misma familia o categoría; no se dispone de datos de rendimiento comparativo para el modelo convertido. La principal diferencia frente al original es el formato CTranslate2 y la reducción de tamaño, no la calidad del resumen.
+No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada, por lo que no se incluyen alternativas adicionales.
 
 ## Limitaciones y advertencias
 
-- El modelo es una conversión, no un fine-tuning nuevo: hereda los sesgos y limitaciones del mT5_multilingual_XLSum original, que no se documentan en la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos de resumen; no se han publicado evaluaciones de fidelidad para esta conversión.
-- La licencia es "other" con nombre "base-model-licence", lo que implica que el uso comercial está sujeto a los términos del modelo base csebuetnlp/mT5_multilingual_XLSum; es necesario revisar dicha licencia antes de un despliegue en producción.
-- No se especifican los idiomas soportados ni la longitud máxima de contexto, lo que dificulta planificar el uso con documentos largos.
-- El repositorio no registra descargas ni validación por parte de la comunidad, por lo que no hay evidencia externa de su calidad o estabilidad.
-- La integración con frameworks distintos de CTranslate2 requiere conversión adicional o el uso del modelo original.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para tareas que las requieran.
+- Sesgos conocidos: no se dispone de información específica; al heredar de mT5_multilingual_XLSum, puede reflejar sesgos presentes en el corpus XLSum y en los datos de entrenamiento de mT5.
+- Riesgo de alucinación: como todo modelo generativo de resumen abstractivo, puede producir contenido no fiel al texto original; se recomienda validación en producción.
+- Limitaciones de contexto o idioma: no se especifica la longitud máxima de contexto ni la lista exacta de idiomas soportados en la información disponible.
+- Restricciones de licencia: la licencia es "other" con nombre "base-model-licence", heredada de csebuetnlp/mT5_multilingual_XLSum; es necesario consultar los términos de la licencia del modelo base antes de uso comercial.
+- Caveat para producción: las mediciones de memoria y velocidad corresponden a una carga ligera; lotes mayores incrementan el consumo de memoria. El tipo de cómputo debe elegirse al cargar el modelo y no puede cambiarse dinámicamente sin recargar.
+- El repositorio tiene un número muy bajo de descargas (28) y likes (0), lo que indica que es un artefacto poco validado por la comunidad.
 
 ## Enlaces
 
-- [Hugging Face: Younicorn/mT5_multilingual_XLSum-CT2](https://huggingface.co/Younicorn/mT5_multilingual_XLSum-CT2)
-- [Modelo base: csebuetnlp/mT5_multilingual_XLSum](https://huggingface.co/csebuetnlp/mT5_multilingual_XLSum)
-- [Licencia del modelo base](https://huggingface.co/csebuetnlp/mT5_multilingual_XLSum)
-- [CTranslate2 (documentación)](https://opennmt.net/CTranslate2/)
+- Repositorio en Hugging Face: https://huggingface.co/Younicorn/mT5_multilingual_XLSum-CT2
+- Modelo base: https://huggingface.co/csebuetnlp/mT5_multilingual_XLSum
+- Licencia del modelo base: https://huggingface.co/csebuetnlp/mT5_multilingual_XLSum

@@ -2,96 +2,107 @@
 
 ## Resumen
 
-bge-small-zh-v1.5-int8 es una exportación cuantizada a INT8 del modelo de embeddings BAAI/bge-small-zh-v1.5, orientada específicamente a la inferencia en el acelerador HTP (Hexagon Tensor Processor) de Qualcomm. El autor de la exportación es el usuario de Hugging Face anan19990108, mientras que el checkpoint original pertenece a BAAI (Beijing Academy of Artificial Intelligence). El modelo resuelve el problema de generar embeddings densos de 512 dimensiones para texto en chino sobre hardware móvil y embebido con aceleración NPU, algo relevante para aplicaciones de búsqueda semántica y recuperación en dispositivos con recursos limitados.
+`anan19990108/bge-small-zh-v1.5-int8` es una exportación cuantizada a INT8 del modelo de embeddings de frases `BAAI/bge-small-zh-v1.5`, orientada a la inferencia en dispositivos con acelerador neuronal Qualcomm Hexagon (HTP). El modelo produce vectores de 512 dimensiones para texto en chino y se distribuye en tres formatos: QNN nativo (`context_qnn.bin`), ONNX QDQ (`model.onnx`) y TFLite (`model.tflite`). La cuantización es W8A8 y se ejecuta en el HTP, con tokenización y normalización L2 en el host.
 
-La propuesta de valor no es el modelo base en sí, sino el paquete de despliegue: tres formatos precompilados (QNN nativo, ONNX con QDQ y TFLite con delegado QNN) que ejecutan en W8A8 sobre HTP v73, con la tokenización y la normalización L2 delegadas al host. Según la model card, el modelo base es un transformer de embeddings de pequeño tamaño (la familia bge-small ronda los 24 millones de parámetros), con un contexto de entrada de 512 tokens en su versión original, aunque la exportación documentada trabaja con entradas de 128 tokens.
+El interés de esta ficha radica en que es un ejemplo de despliegue edge de un modelo de embeddings: reduce el modelo base a unos 22-28 MiB por exportación y consigue latencias de inferencia de entre 3,6 y 4,0 ms p50 en un Qualcomm QCS8550, frente a los 57-58 ms de las variantes en punto flotante equivalentes. La calidad de similitud semántica se degrada de forma moderada (por ejemplo, Spearman de 0,76728 a 0,73750 en el split de test de C-MTEB/STSB con QNN nativo y ONNX QNN EP).
 
-La relevancia actual radica en la latencia: la exportación nativa pasa de unos 57,8 ms a 3,6 ms en mediana (p50) frente a la versión en coma flotante, con una pérdida de calidad medida en Spearman de 0,76728 a 0,73750 sobre el split de test de C-MTEB/STSB. Es un artefacto muy especializado, con solo 7 descargas, y debe tratarse como una receta de despliegue reproducible más que como un modelo de propósito general.
+No es un modelo generativo: es un encoder de tipo BERT orientado a `feature-extraction`, pensado para búsqueda semántica, recuperación y clustering en chino sobre hardware embebido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (modelo de embeddings BERT-like de la familia BGE-small); exportado a QNN, ONNX QDQ y TFLite |
-| Parametros totales | no disponible en la informacion proporcionada (la familia bge-small ronda los 24 M, dato no confirmado en la ficha del autor) |
+| Arquitectura | Transformer encoder tipo BERT (base: BAAI/bge-small-zh-v1.5) |
+| Parametros totales | no disponible en la información proporcionada |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens en la exportacion documentada (entrada de 128 tokens); el modelo base BAAI/bge-small-zh-v1.5 soporta 512 tokens |
-| Tipos de cuantizacion | INT8 W8A8 (pesos y activaciones), exportacion nativa QNN, ONNX QDQ y TFLite |
-| Idiomas soportados | zh (chino) |
+| Longitud de contexto | 128 tokens en las exportaciones (tamaño de entrada fijado a batch 1 y 128 tokens) |
+| Tipos de cuantizacion | INT8 W8A8 (activaciones y pesos) en el HTP |
+| Idiomas soportados | chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | QNN nativo (`context_qnn.bin`), ONNX QDQ (`model.onnx`), TFLite (`model.tflite`); el checkpoint fuente original es safetensors |
+| Formato de pesos | QNN nativo (`context_qnn.bin`), ONNX QDQ (`model.onnx`), TFLite (`model.tflite`) |
+| Dimension de embedding | 512 |
+| Tamano de ficheros | QNN 24,96 MiB; ONNX 22,63 MiB; TFLite 28,06 MiB |
+| Modelo base | BAAI/bge-small-zh-v1.5 (revisión 7999e1d3359715c523056ef9478215996d62a620) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un encoder transformer de la familia BGE-small de BAAI, entrenado para producir embeddings de frases de 512 dimensiones mediante aprendizaje contrastivo y normalización L2. La exportación cuantizada no reentrena el modelo: parte del checkpoint `model.safetensors` de BAAI/bge-small-zh-v1.5 (revisión `7999e1d3359715c523056ef9478215996d62a620`) y lo convierte a ejecución INT8 W8A8 sobre el HTP de Qualcomm.
+El modelo hereda la arquitectura del checkpoint original `BAAI/bge-small-zh-v1.5`, un encoder transformer de la familia BGE-small orientado a generación de embeddings de frases en chino. Esta ficha no documenta el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO); esa información corresponde a la model card de BAAI y no se incluye en la información proporcionada.
 
-La innovación técnica está en el pipeline de despliegue: tokenización y normalización L2 en el host, batch size 1, entrada de 128 tokens y tres artefactos equivalentes para distintos runtimes (QAIRT 2.47.0.260601, ONNX Runtime 1.24.4 con QNN EP y TFLite C 2.11.1 con delegado QNN). El contexto QNN nativo es específico para QCS8550 HTP v73 y QAIRT 2.47.0.260601. No se documentan datos de entrenamiento adicionales, RLHF ni DPO, ya que se trata de una cuantización post-entrenamiento del modelo original.
+La aportación de esta versión es la cadena de cuantización y exportación: conversión a INT8 W8A8 con ejecución en el HTP de Qualcomm, con tres artefactos de despliegue. Las exportaciones usan batch size 1, entrada de 128 tokens y empaquetado de tokens específico por formato (tokens INT32 en QNN nativo, tokens empaquetados en bytes en FP32 para ONNX y bytes de token UINT8 para TFLite). La tokenización y la normalización L2 se realizan en el host, fuera del grafo acelerado. El autor validó el despliegue sobre QTI Linux aarch64 con QCS8550 HTP v73 y QAIRT 2.47.0.260601.
 
 ## Capacidades
 
-- Generación de embeddings de texto en chino de 512 dimensiones, normalizados L2 en el host.
-- Similitud semántica entre frases (coseno), validada sobre STSB de C-MTEB.
-- Extracción de características (`feature-extraction`) para pipelines de recuperación y clustering.
-- Ejecución acelerada en NPU Qualcomm HTP v73 (W8A8) con tres backends alternativos.
-- Soporte de despliegue en Linux aarch64 vía ADB y QAIRT; también ONNX Runtime con QNN EP y TFLite con delegado QNN.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es un modelo de embeddings puro.
+- Generación de embeddings de frases en chino de 512 dimensiones para tareas de similitud semántica.
+- Extracción de características (`feature-extraction`) y recuperación semántica.
+- Ejecución acelerada en el Hexagon Tensor Processor (HTP) de Qualcomm con cuantización INT8 W8A8.
+- Tres formatos de despliegue: QNN nativo, ONNX con QNN Execution Provider y TFLite con delegado QNN.
+- Similitud por coseno entre vectores normalizados L2 (la normalización se hace en el host).
+- No soporta generación de texto, tool calling, agentes, visión ni audio: es un encoder, no un modelo generativo.
+- Contexto limitado a 128 tokens por entrada en las exportaciones publicadas.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones móviles Android: el modelo genera embeddings de consultas y documentos en el propio dispositivo sobre la NPU Hexagon, con latencias p50 de ~3,6 ms por frase, lo que permite indexar y recuperar sin enviar texto a la nube.
-- Recuperación aumentada (RAG) en local para asistentes en chino: los embeddings de 512 dimensiones alimentan un índice vectorial embebido, manteniendo la privacidad del contenido del usuario.
-- Deduplicación y clustering de textos en chino: la similitud coseno entre embeddings permite agrupar titulares, reseñas o tickets de soporte en lotes grandes con coste energético bajo.
-- Clasificación zero-shot por similitud: comparar la representación de un texto con la de etiquetas candidatas para enrutar consultas o moderar contenido sin entrenar un clasificador.
-- Detección de similitud y plagio en corpus pequeños: la validación sobre STSB (1.361 pares de test) demuestra utilidad para puntuar pares de frases.
-- Filtrado previo en pipelines de moderación o recomendación en el borde: usar el embedding INT8 como primera etapa barata antes de un modelo mayor en servidor.
-- Prototipado de despliegue en hardware Qualcomm: sirve como referencia reproducible para validar QAIRT, ONNX QNN EP o TFLite con delegado QNN antes de portar modelos mayores.
+- Búsqueda semántica en aplicaciones móviles o embebidas en chino: el modelo genera embeddings de 512 dimensiones en unos 3,6-4,0 ms p50 en QCS8550, lo que permite indexar y consultar catálogos locales sin salida a la nube.
+- Deduplicación y clustering de textos cortos en dispositivo: con entradas de hasta 128 tokens y vectores normalizados, se pueden agrupar titulares, consultas o mensajes por similitud de coseno en tiempo real.
+- Clasificación zero-shot por similitud: comparar la embedding de una consulta con embeddings de etiquetas precalculadas para enrutar peticiones o moderar contenido en local.
+- Recuperación aumentada (RAG) en el edge: usar el modelo como retriever sobre un índice vectorial local en chino, aprovechando la latencia de milisegundos y el tamaño reducido de los artefactos (22-28 MiB).
+- Filtrado previo en pipelines de atención al cliente: calcular similitud entre la consulta del usuario y respuestas frecuentes antes de invocar un modelo generativo mayor, reduciendo coste y latencia.
+- Detección de duplicados en ingesta de datos: procesar lotes de documentos cortos en chino en un dispositivo con NPU Qualcomm para marcar registros repetidos antes de enviarlos a un sistema central.
+- Validación de calidad de embeddings en producción: usar las métricas de Spearman publicadas (C-MTEB/STSB) como referencia para monitorizar deriva tras cambios de SDK o de runtime.
 
 ## Benchmarks y rendimiento
 
-| Runtime y alcance de medida | Split C-MTEB/STSB | Spearman, original → INT8 | p50 / p95 ms, float → INT8 |
-|---|---|---:|---:|
-| QNN native backend execute | Test, 1.361 pares | 0,76728 → 0,73750 | 57,772 / 58,061 → 3,615 / 3,628 |
-| ONNX QNN EP `Session.Run` | Test, 1.361 pares | 0,76728 → 0,73750 | 58,1208 / 58,4633 → 3,64188 / 3,65453 |
-| TFLite QNN `Invoke` | Validación reservada, 1.061 pares | 0,80410 → 0,77702 | 5,83104 / 5,85052 → 3,97099 / 3,99474 |
+| Export | Split C-MTEB/STSB | Spearman original → INT8 |
+|---|---|---|
+| QNN nativo / ONNX QNN EP | Test, 1.361 pares | 0,76728 → 0,73750 |
+| TFLite QNN delegate | Validación reservada, 1.061 pares | 0,80410 → 0,77702 |
 
-Cada comparativa temporal usa el build en coma flotante correspondiente, 10 warmups y una inferencia cronometrada por frase; tokenización y normalización quedan fuera de la región medida. La exportación nativa pierde 0,02978 de Spearman frente al límite de 0,03 declarado por el autor. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+| Runtime y alcance de la medición | p50 / p95 ms, float → INT8 |
+|---|---|
+| QNN native backend execute | 57,772 / 58,061 → 3,615 / 3,628 |
+| ONNX QNN EP `Session.Run` | 58,1208 / 58,4633 → 3,64188 / 3,65453 |
+| TFLite QNN `Invoke` | 5,83104 / 5,85052 → 3,97099 / 3,99474 |
+
+Notas del autor: cada comparativa de latencia usa el build en punto flotante correspondiente, 10 calentamientos y una inferencia cronometrada por frase; la tokenización y la normalización quedan fuera del tramo cronometrado. La exportación nativa perdió 0,02978 de Spearman frente al límite de 0,03. Las filas de TFLite usan un split y una línea base en punto flotante distintos, por lo que no constituyen una comparación entre runtimes.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Qualcomm QCS8550 con HTP v73; el contexto QNN nativo es específico de esa combinación y de QAIRT 2.47.0.260601.
-- VRAM: no aplica; el modelo ejecuta en NPU/CPU de SoC, no en GPU discreta. El repo ocupa 0,1 GB.
-- GPU recomendadas: no disponible; no está pensado para GPU convencionales (A100, H100, RTX 4090).
-- Consumer GPU: no aplica en la configuración documentada; requeriría reexportación para otros backends.
-- Despliegue: QAIRT con `qnn-net-run`, ONNX Runtime 1.24.4 con QNN EP, TFLite C 2.11.1 con delegado QNN; flujo vía ADB sobre Linux aarch64.
-- Latencia: p50 de 3,615 ms (QNN nativo), 3,642 ms (ONNX QNN EP) y 3,971 ms (TFLite QNN) por frase de 128 tokens; throughput no documentado.
+- Hardware de referencia: Qualcomm QCS8550 con HTP v73, sobre QTI Linux aarch64.
+- Runtime de referencia: QAIRT 2.47.0.260601; ONNX Runtime 1.24.4 con QNN EP; TFLite C 2.11.1 con delegado QNN.
+- VRAM/RAM: no se publica un requisito explícito de memoria; los artefactos ocupan entre 22,63 y 28,06 MiB, por lo que la huella es reducida.
+- GPU de escritorio: no aplica; las exportaciones están orientadas al HTP de Qualcomm, no a CUDA.
+- Despliegue: QNN nativo con `qnn-net-run`, ONNX Runtime con QNN EP y TFLite con delegado QNN. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: p50 de 3,615 ms (QNN nativo), 3,64188 ms (ONNX QNN EP) y 3,97099 ms (TFLite QNN Invoke) para INT8; p95 de 3,628, 3,65453 y 3,99474 ms respectivamente.
+- Throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idioma | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| anan19990108/bge-small-zh-v1.5-int8 | no disponible (base bge-small) | 128 tokens en la exportación | zh | MIT | QNN, ONNX QDQ, TFLite INT8 |
-| BAAI/bge-small-zh-v1.5 | ~24 M (dato de la familia, no confirmado aquí) | 512 tokens | zh | MIT | safetensors (FP32) |
-| BAAI/bge-base-zh-v1.5 | no disponible | 512 tokens | zh | MIT | safetensors |
-| BAAI/bge-large-zh-v1.5 | no disponible | 512 tokens | zh | MIT | safetensors |
+| anan19990108/bge-small-zh-v1.5-int8 | no disponible | 128 tokens (exportaciones) | QNN, ONNX, TFLite | MIT | Cuantizado INT8 W8A8 para HTP Qualcomm |
+| BAAI/bge-small-zh-v1.5 | no disponible | no disponible | safetensors | MIT | Modelo base en punto flotante, para GPU/CPU |
+| Otras variantes cuantizadas de BGE-small-zh | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la información proporcionada |
 
-La comparación directa en calidad solo está disponible frente al propio modelo base en coma flotante (Spearman 0,76728 → 0,73750 en STSB test). No hay datos de benchmarks frente a bge-base ni bge-large en la información proporcionada.
+La comparativa se limita al modelo base porque la información proporcionada no incluye datos de otros modelos de embeddings en chino comparables.
 
 ## Limitaciones y advertencias
 
-- Solo soporta chino; no está validado para otros idiomas.
-- La exportación documentada usa entradas de 128 tokens, muy por debajo del contexto de 512 tokens del modelo base, lo que limita textos largos.
-- La pérdida de calidad es medible: −0,02978 de Spearman en la exportación nativa, justo por debajo del límite de 0,03 que declara el autor; en TFLite la caída es de 0,02708.
-- El contexto QNN nativo está atado a QCS8550 HTP v73 y QAIRT 2.47.0.260601; no es portable a otro hardware o versión de SDK sin reexportar.
-- La model card advierte de un desajuste histórico entre cabeceras y runtime en la validación TFLite; conviene revisar `evaluation/results.json` antes de usar otro build del SDK.
-- Riesgo de alucinación no aplica directamente (no genera texto), pero los embeddings pueden producir similitudes engañosas en dominios fuera de distribución.
-- Licencia MIT permite uso comercial, pero el autor no ofrece garantías ni soporte; el repo tiene 7 descargas y 0 likes, por lo que la validación comunitaria es mínima.
-- Requiere aportar los binarios del SDK de Qualcomm por cuenta propia; no se distribuyen en el repo.
+- Solo soporta chino; no se documenta multilingüismo.
+- Contexto limitado a 128 tokens por entrada en las exportaciones publicadas; textos más largos requieren truncado o segmentación.
+- La cuantización INT8 introduce pérdida de calidad: en el split de test de C-MTEB/STSB el Spearman baja de 0,76728 a 0,73750, y el autor señala una pérdida de 0,02978 frente a un límite de 0,03 en la exportación nativa.
+- Las exportaciones están validadas para QCS8550 HTP v73 y QAIRT 2.47.0.260601; el contexto QNN nativo es específico de ese objetivo y puede no funcionar en otros chips o versiones de SDK.
+- El autor advierte de un desajuste histórico entre cabeceras y runtime en TFLite y recomienda revisar las comprobaciones de colocación antes de usar otro build de SDK.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de recuperaciones erróneas por similitud en dominios fuera de distribución.
+- Licencia MIT: permite uso comercial, pero se recomienda conservar los avisos de licencia del modelo base y de los ejemplos.
+- El repositorio tiene pocas descargas (77) y ningún like en el momento de la consulta; la validación externa es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anan19990108/bge-small-zh-v1.5-int8
+- Hugging Face: https://huggingface.co/anan19990108/bge-small-zh-v1.5-int8
+- Repositorio de exportaciones (referenciado en la model card): https://huggingface.co/anan19990108/bge-small-zh-v1.5-int8-onnx-tflite-qnn
 - Modelo base: https://huggingface.co/BAAI/bge-small-zh-v1.5
-- Checkpoint fuente (revisión fijada): https://huggingface.co/BAAI/bge-small-zh-v1.5/blob/7999e1d3359715c523056ef9478215996d62a620/model.safetensors
-- Registro de validación: `evaluation/results.json` dentro del repositorio
-- Configuración de formas de entrada: `config.json` dentro del repositorio
-- Hashes de ficheros: `SHA256SUMS` dentro del repositorio
+- Checkpoint base (revisión 7999e1d3359715c523056ef9478215996d62a620): https://huggingface.co/BAAI/bge-small-zh-v1.5/blob/7999e1d3359715c523056ef9478215996d62a620/model.safetensors
+- Registro de validación: `evaluation/results.json` (en el repositorio de exportaciones)
+- Configuración de formas de entrada: `config.json` (en el repositorio de exportaciones)
+- Hashes de ficheros: `SHA256SUMS` (en el repositorio de exportaciones)

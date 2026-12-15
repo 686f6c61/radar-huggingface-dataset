@@ -2,97 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next GSQ-RCO Coder IQ1_M NInfer v3 es un artefacto de inferencia publicado por WaveCut para el motor NInfer, derivado del modelo Qwen3.8-Flash-Next GSQ-RCO Coder de ISTA-DASLab. No se trata de un modelo entrenado desde cero, sino de una conversión al formato propietario `.ninfer` del motor NInfer v3, que empaqueta el modelo de texto, la torre de visión, el bloque MTP y un drafter especulativo DFlash2 en un único fichero de 30,76 GiB. El modelo subyacente es una variante "Coder" de Qwen3.8-Flash-Next en la que se han eliminado la mitad de los expertos enrutados de cada capa (256 de 512), seleccionados mediante el método RCO para preservar capacidades de código, uso agéntico de herramientas, visión y razonamiento espacial.
+Qwen3.8-Flash-Next GSQ-RCO Coder IQ1_M (artefacto NInfer v3) es una cuantización extrema y podada de un modelo MoE multimodal de la familia Qwen3.8, publicada por el usuario WaveCut sobre el trabajo de ISTA-DASLab. El artefacto elimina la mitad de los expertos enrutados del modelo original (256 de 512 por capa, seleccionados con RCO frente al modelo completo) y almacena el resto a unos 3,5 bits por peso, lo que da un promedio efectivo de 1,89 bits por parámetro. La etiqueta IQ1_M alude a esa media efectiva, no a un tipo de bloque GGUF concreto.
 
-La arquitectura subyacente es un transformer híbrido con mezcla de expertos (MoE) que combina 36 capas Gated DeltaNet con 12 capas de atención dispersa (QSA), e incorpora proyecciones de hiperconexión y un bloque MTP (multi-token prediction). La cuantización es mixta: los expertos enrutados se almacenan con tipos IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, IQ4_NL y Q2_0 según capa y proyección, mientras que el router se mantiene en BF16. La etiqueta IQ1_M hace referencia a los 1,89 bits efectivos por parámetro del modelo original, no a un tipo de bloque concreto.
+El modelo conserva 48 capas de expertos enrutados, 36 capas Gated DeltaNet y 12 capas de atención dispersa (QSA), e incluye una torre de visión en BF16 (0,9 GB) para entrada imagen-texto. Su propósito es ejecutar un modelo de codificación y razonamiento agéntico de gran tamaño en una GPU de consumo, concretamente una RTX 3090, según las etiquetas del repositorio. Es relevante porque muestra hasta dónde se puede comprimir un MoE multimodal moderno combinando poda de expertos, cuantización mixta y decodificación especulativa (bloque MTP y drafter DFlash2).
 
-El interés de esta ficha radica en que documenta un caso poco habitual: un artefacto de inferencia con requisitos de motor muy específicos (rama `master` de NInfer-all desde un commit concreto), pensado para ejecutarse en GPUs de consumo como la RTX 3090, con decodificación especulativa integrada y soporte de visión. Es relevante para desarrolladores que quieran evaluar si el ecosistema NInfer les resulta viable frente a llama.cpp u Ollama, y para investigadores interesados en técnicas de poda de expertos y cuantización mixta agresiva.
+La contrapartida es una dependencia fuerte de un motor concreto: el artefacto solo funciona con NInfer-all, el fork de iamwavecut de NInfer, y las compilaciones estándar de NInfer rechazan estos ficheros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE: 36 capas Gated DeltaNet + 12 capas de atención dispersa (QSA), con proyecciones de hiperconexión y bloque MTP |
-| Parametros totales | no disponible (el modelo original se etiqueta con 1,89 bits efectivos por parámetro; el recuento absoluto no se indica) |
+| Arquitectura | MoE híbrida: 36 capas Gated DeltaNet + 12 capas de atención dispersa (QSA); 48 capas de expertos enrutados; bloque MTP; torre de visión de 27 bloques, ancho 1152 |
+| Parametros totales | no disponible (el modelo base es Qwen3.8-Flash-Next; el artefacto retiene 256 de 512 expertos enrutados por capa) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: expertos enrutados en IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, IQ4_NL y Q2_0; expertos compartidos en IQ4_NL, Q8_0, Q4_K, Q5_K, Q6_K e IQ4_XS; cabeza de salida y tabla de tokens en Q6_K e IQ4_XS; router en BF16; proyecciones de hiperconexión en Q8_0; torre de visión en BF16 |
+| Tipos de cuantizacion | Mixta: IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, IQ4_NL, Q2_0, Q4_K, Q5_K, Q6_K, Q8_0; router en BF16; controles GDN, normas, convolución, A_log y dt_bias en BF16/FP32; media efectiva de 1,89 bits por parámetro |
 | Idiomas soportados | no disponible |
 | Licencia | qwen-community-license-1.0 (etiquetada como "other" en el repo) |
-| Formato de pesos | `.ninfer` (formato propietario del motor NInfer v3); el modelo base está en GGUF |
+| Formato de pesos | GGUF (artefacto NInfer v3); torre de visión en GGUF BF16 (mmproj, 0,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Qwen3.8-Flash-Next GSQ-RCO Coder, parte de la familia Qwen3.8-Flash-Next y aplica una poda de expertos enrutados del 50 %: de los 512 expertos por capa se conservan 256, elegidos mediante RCO (presumiblemente una variante de selección por contribución o relevancia, aunque la model card no desarrolla el acrónimo) evaluando el modelo completo frente a tareas de código, uso agéntico de herramientas, visión y razonamiento espacial. Esta selección se realizó sobre el modelo sin podar, lo que sugiere un proceso de calibración con datos representativos de esos dominios. La arquitectura combina capas Gated DeltaNet (un mecanismo de estado recurrente lineal) con capas de atención dispersa QSA, lo que reduce el coste computacional en contextos largos frente a un transformer denso convencional.
+El modelo base es un MoE híbrido que alterna capas Gated DeltaNet (atención lineal recurrente) con capas de atención dispersa QSA, lo que reduce el coste de atención en contextos largos. Sobre esa columna vertebral se sitúan 48 capas de expertos enrutados, con 512 expertos por capa en el modelo original y 256 tras la poda. La selección de expertos se realizó con RCO (un criterio de relevancia frente al modelo completo) para conservar los necesarios en código, uso agéntico de herramientas, visión y razonamiento espacial. Los expertos se almacenan en formato expert-major, de modo que cada experto ocupa un rango contiguo de bytes, lo que facilita la carga selectiva.
 
-La conversión a NInfer v3 preserva los bloques ggml de cada tensor byte a byte, con la excepción de las proyecciones de hiperconexión, que se recuantizan de BF16 a Q8_0. El artefacto incluye además un bloque MTP para predicción multi-token y un drafter especulativo DFlash2 de incoai (339 MB, cinco capas de ventana deslizante de anchura 2.560, cuantizado en Q4_0), que genera borradores a partir de los estados ocultos del propio modelo. La torre de visión es la misma que la de las versiones sin podar: 27 bloques de anchura 1.152, con fusión de parches 2×2 sobre las 2.560 dimensiones del modelo de texto, y configuraciones de preprocesador de imagen y vídeo. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La cuantización es mixta y por proyección: gate y up usan IQ2_S (20 capas), IQ3_XXS (17), IQ3_S (10) e IQ4_XS (1); down usa IQ4_NL (39 capas) y Q2_0 (9). Los expertos compartidos, las capas Gated DeltaNet y QSA, la cabeza de salida y la tabla de tokens emplean Q4_K a Q6_K e IQ4_XS. Las proyecciones de hiperconexión se recuantizaron de BF16 a Q8_0. El artefacto incluye el bloque MTP y el drafter DFlash2 de incoai para decodificación especulativa, y NInfer-all multiplica los bloques ggml in situ en lugar de descomprimirlos. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredadas del modelo base Qwen3.8-Flash-Next.
-- Generación de código y asistencia a la programación, dominio para el que se seleccionaron específicamente los expertos conservados.
-- Uso agéntico de herramientas (tool calling / function calling), también priorizado en la poda de expertos.
-- Razonamiento espacial y procesamiento de imagen y vídeo mediante la torre de visión incluida (pipeline image-text-to-text).
-- Predicción multi-token (MTP) y decodificación especulativa con el drafter DFlash2, que acelera la generación.
-- Soporte de salida estructurada y reutilización de prefijo de prompt en el motor NInfer.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento, con orientación declarada a código y uso agéntico de herramientas.
+- Razonamiento espacial y visión: entrada imagen-texto mediante la torre de visión Qwen3.5/3.6 (27 bloques, ancho 1152), que fusiona parches 2×2 sobre la dimensión 2560 del modelo de texto; incluye preprocesadores de imagen y vídeo.
+- Decodificación especulativa: bloque MTP incluido y drafter DFlash2; NInfer-all usa DFlash2 por defecto salvo que `--spec` indique otra cosa.
+- Servido con hasta ocho peticiones concurrentes, reutilización de prefijo de prompt y salida estructurada (según la model card).
+- Tabla de n-gramas referenciada por hash SHA-256, publicada por separado; NInfer-all puede sustituirla por cualquier tabla con las mismas constantes de hash y geometría.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistencia a la programación en local: el modelo puede generar y completar código en un equipo con RTX 3090 gracias a su tamaño de 30,76 GiB y a la cuantización mixta agresiva, sin depender de servicios en la nube.
-- Agentes de codificación con tool calling: al conservar los expertos orientados a uso agéntico de herramientas, puede integrarse en bucles de razonamiento multi-paso que invocan funciones externas, ejecutan tests y aplican parches.
-- Revisión de código con contexto visual: la torre de visión permite adjuntar capturas de pantalla de interfaces o diagramas de arquitectura junto al código para tareas de revisión o depuración.
-- Generación de documentación técnica a partir de diagramas: el pipeline image-text-to-text admite imágenes y vídeo, útil para describir flujos de UI o esquemas gráficos.
-- Despliegue en estaciones de trabajo con una sola GPU: el motor NInfer sirve hasta ocho peticiones concurrentes con reutilización de prefijo, adecuado para equipos pequeños que necesitan un servidor de inferencia local.
-- Evaluación de decodificación especulativa: el artefacto incluye el drafter DFlash2 y el bloque MTP, por lo que sirve para medir el impacto de la generación especulativa en latencia y throughput dentro del ecosistema NInfer.
-- Prototipado de asistentes multimodales en investigación: la combinación de visión, código y contexto largo (si el modelo base lo soporta) permite experimentar con agentes que razonan sobre capturas y código en un único modelo.
+- Autocompletado y generación de código en local: el modelo está podado específicamente para retener los expertos relevantes en código, y su tamaño comprimido permite ejecutarlo en una RTX 3090 sin depender de la nube.
+- Asistentes de programación con llamadas a herramientas: el soporte de salida estructurada y de tool calling en NInfer-all permite integrarlo en flujos donde el modelo invoca funciones y consume sus resultados.
+- Agentes multi-paso sobre repositorios: las capas Gated DeltaNet reducen el coste de atención, lo que resulta adecuado para sesiones largas con muchas iteraciones de lectura y edición de ficheros.
+- Análisis de capturas y diagramas: la torre de visión en BF16 permite pasar imágenes de interfaz, diagramas de arquitectura o capturas de error junto con el código para su diagnóstico.
+- Razonamiento espacial sobre imágenes: la poda se guió también por razonamiento espacial, de modo que tareas como interpretar planos o disposiciones de elementos en una captura quedan cubiertas.
+- Inferencia con caché de prefijo en servidores pequeños: la reutilización de prefijo de prompt y las ocho peticiones concurrentes hacen viable atender a varios usuarios sobre un mismo system prompt largo.
+- Experimentación en investigación sobre cuantización extrema: el artefacto sirve como banco de pruebas para medir la pérdida de calidad de un MoE multimodal a 1,89 bits efectivos por parámetro.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero `.ninfer` ocupa 30,76 GiB (33.024.915.968 bytes), por lo que se necesita al menos esa cantidad de VRAM para cargarlo completo en GPU; la model card menciona explícitamente la RTX 3090 como GPU objetivo, lo que sugiere que cabe en 24 GB solo si parte de los expertos se descarga a host (host experts), modo que el motor NInfer soporta.
-- GPUs recomendadas: RTX 3090 (objetivo declarado); para carga completa en VRAM se requiere una GPU con 32 GB o más, como A100 40 GB, H100 o RTX 6000 Ada.
-- Cabe en GPU de consumo: sí, en RTX 3090 y probablemente en RTX 4090 (24 GB), siempre que se use el modo de expertos en host.
-- Opciones de despliegue: exclusivamente el motor NInfer-all, rama `master` desde el commit `5395ec30b` o posterior; las builds estándar de NInfer rechazan estos ficheros. No es compatible con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles; la inclusión del drafter DFlash2 y del bloque MTP indica que el motor aplica decodificación especulativa por defecto, pero no se publican cifras.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 129,5 GB, aunque el artefacto está pensado para ejecutarse en una RTX 3090 (24 GB) según las etiquetas del autor, lo que implica carga selectiva de expertos y no residente en memoria.
+- GPU recomendadas: RTX 3090 como objetivo declarado; no se indican otras.
+- Cabe en GPU de consumo: sí, en RTX 3090 según el autor; no hay datos para otras tarjetas.
+- Opciones de despliegue: exclusivamente NInfer-all (rama `master` de iamwavecut/ninfer-all, desde el commit `5395ec30b`; para la tabla de n-gramas, desde `57395b20b`), en binario o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. Las compilaciones estándar de NInfer rechazan estos ficheros.
+- Latencia y throughput: no disponible. Se menciona decodificación especulativa con DFlash2 y hasta ocho peticiones concurrentes, sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Motor |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next GSQ-RCO Coder IQ1_M (NInfer v3) | no disponible (1,89 bits efectivos/param.) | no disponible | `.ninfer` | qwen-community-license-1.0 | NInfer-all (rama master) |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF (modelo base) | no disponible | no disponible | GGUF | qwen-community-license-1.0 | llama.cpp y derivados |
-| Qwen3.8-Flash-Next (modelo sin podar) | 512 expertos por capa | no disponible | varios | qwen-community-license-1.0 | varios |
-| incoai/Qwen3.8-Flash-Next-DFlash2 | drafter de 339 MB | no disponible | GGUF (Q4_0) | no disponible | NInfer / llama.cpp |
+| WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-v3 | no disponible (MoE podado, 256/512 expertos por capa) | no disponible | no disponible | qwen-community-license-1.0 | GGUF para NInfer-all |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF | no disponible | no disponible | no disponible | no disponible | GGUF (modelo base de este artefacto) |
+| WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all | no aplica (tabla auxiliar) | no aplica | no aplica | no disponible | GGUF/tabla para NInfer-all |
 
-La comparativa con alternativas de otros fabricantes (por ejemplo, modelos de código densos o MoE de tamaño similar) no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un motor no estándar: el artefacto solo funciona con NInfer-all desde un commit concreto; las builds estándar de NInfer lo rechazan, y no hay soporte en llama.cpp, Ollama ni vLLM.
-- La poda del 50 % de expertos puede degradar capacidades fuera de los dominios usados para la selección (código, herramientas, visión y razonamiento espacial); no se publican evaluaciones que cuantifiquen esa pérdida.
-- La cuantización es extremadamente agresiva (1,89 bits efectivos por parámetro en el original), lo que aumenta el riesgo de degradación en tareas de razonamiento fino y de alucinación en dominios poco representados.
-- La licencia qwen-community-license-1.0 impone restricciones que deben revisarse antes de un uso comercial; la model card la etiqueta como "other" y remite al fichero LICENSE.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que dificulta planificar despliegues multilingües o con contextos largos.
-- La tabla de n-gramas no está incluida en el fichero: el modelo la referencia por SHA-256 y debe descargarse por separado desde el repositorio de tablas, lo que añade un paso de configuración y un punto de fallo.
-- El proyecto depende de financiación personal del autor (menciona varios cientos de dólares mensuales en alquiler de GPU), lo que supone un riesgo de mantenimiento a medio plazo.
-- No se han publicado benchmarks, por lo que no es posible verificar el rendimiento real frente al modelo sin podar ni frente a alternativas.
+- Dependencia de motor: el artefacto solo funciona con NInfer-all; NInfer estándar lo rechaza. Esto limita la portabilidad frente a llama.cpp, vLLM u Ollama.
+- Cuantización agresiva: 1,89 bits efectivos por parámetro y expertos en IQ2_S y Q2_0 implican una pérdida de calidad no cuantificada en la información disponible.
+- Poda de expertos: se han eliminado 256 de 512 expertos por capa; las capacidades fuera de código, agentes, visión y razonamiento espacial pueden degradarse.
+- Licencia: qwen-community-license-1.0, etiquetada como "other"; conviene revisar sus términos antes de un uso comercial.
+- Idiomas soportados no disponibles, por lo que no se puede garantizar cobertura multilingüe.
+- Longitud de contexto no disponible; no se debe asumir una ventana concreta en producción.
+- El autor solicita patrocinio para costear el alquiler de GPU, lo que sugiere que el mantenimiento del proyecto puede ser irregular.
+- Riesgo de alucinación no evaluado: no hay benchmarks publicados en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face del artefacto: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-v3
-- Modelo base (GGUF): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF
-- Motor NInfer: https://github.com/Neroued/ninfer
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Commit mínimo requerido: https://github.com/iamwavecut/ninfer-all/commit/5395ec30ba5653914ac59d265102414712a8721d
-- Commit de soporte de tablas n-gram: https://github.com/iamwavecut/ninfer-all/commit/57395b20b4ee9c4ac792146d82ffac6b28396a9b
-- Tabla n-gramas: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-v3
-- Tabla n-gramas alternativa (Edge0, FP8): https://huggingface.co/WaveCut/Edge0-ngram-table-FP8-NInfer-v3
-- Drafter DFlash2 (incoai): https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
-- Drafter DFlash2 en GGUF Q4_0: https://huggingface.co/nazeshinjite/Qwen3.8-Flash-Next-DFlash2-GGUF
-- Contacto del autor: https://selit.ski/#contact
-- Paper referenciado (arXiv:2604.18556): no disponible como enlace directo en la información proporcionada
-- Paper referenciado (arXiv:2605.00649): no disponible como enlace directo en la información proporcionada
+- Hugging Face: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Coder-IQ1_M-NInfer-v3
+- Modelo base: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF
+- Tabla de n-gramas: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all
+- Tabla FP8 alternativa: https://huggingface.co/WaveCut/Edge0-ngram-table-FP8-NInfer-all
+- NInfer-all (GitHub): https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Commit mínimo: https://github.com/iamwavecut/ninfer-all/commit/5395ec30ba5653914ac59d265102414712a8721d
+- Commit para tablas de n-gramas: https://github.com/iamwavecut/ninfer-all/commit/57395b20b4ee9c4ac792146d82ffac6b28396a9b
+- NInfer upstream: https://github.com/Neroued/ninfer
+- Artículos citados: arxiv:2604.18556, arxiv:2605.00649

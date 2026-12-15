@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "Tiyatrotist/kaan-orta",
+  "slug": "tiyatrotist-kaan-orta",
+  "author": "Tiyatrotist",
+  "url": "https://huggingface.co/Tiyatrotist/kaan-orta",
+  "created_at": "2026-12-14T18:05:35.000Z",
+  "updated_at": "2026-12-14T18:16:34.000Z",
+  "license": "mit-kod-ve-veri-notu",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "pytorch",
+    "turkish",
+    "language-model",
+    "from-scratch",
+    "int8",
+    "text-generation",
+    "tr",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 965053093,
+  "storage_human": "965 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipédia, l'encyclopédie libre",
+      "url": "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal",
+      "snippet": "Wikipédia L'encyclopédie libre que vous pouvez améliorer Accueil de la communauté Comment contribuer ? Portails thématiques …Read more"
+    },
+    {
+      "title": "Wikipedia, la enciclopedia libre",
+      "url": "https://es.wikipedia.org/wiki/Wikipedia:Portada",
+      "snippet": "Bienvenidos a Wikipedia, la enciclopedia de contenido libre que todos pueden editar. 2 156 054 artículos en español. Café ¿Cómo …Read more"
+    }
+  ]
+}

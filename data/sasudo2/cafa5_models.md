@@ -2,99 +2,89 @@
 
 ## Resumen
 
-`sasudo2/cafa5_models` es un repositorio de modelos entrenados para la predicción de función proteica mediante anotación de términos de Gene Ontology (GO), alineado con las directrices del torneo CAFA 5 (Critical Assessment of Functional Annotation). Lo desarrolla el usuario `sasudo2` y su propósito es generar predicciones multi-etiqueta estandarizadas con el esquema `EntryID`, `term`, `score` para las tres ramas de GO: proceso biológico, función molecular y componente celular.
+`sasudo2/cafa5_models` es un repositorio de modelos entrenados para la predicción multilabel de funciones de proteínas mediante términos de Gene Ontology (GO), alineado con las directrices del torneo CAFA 5. Lo desarrolla el usuario sasudo2 y agrupa tres paradigmas de modelado complementarios evaluados sobre el mismo conjunto de datos: 142.241 proteínas de entrenamiento y 141.864 de test.
 
-El repositorio no contiene un único modelo, sino tres artefactos con enfoques complementarios: `esm2_ffn`, un híbrido que combina el encoder congelado ESM-2 (650M parámetros, 33 capas, 1.280 dimensiones de embedding) con una cabeza de clasificación feed-forward propia; `blast_knn`, un baseline de similitud de secuencia con k-vecinos más cercanos sobre el espacio de anotaciones; y `lr3mer`, un baseline ligero de frecuencias de 3-meros con regresión logística multi-etiqueta.
+El componente principal es `esm2_ffn`, que combina el backbone congelado `facebook/esm2_t33_650M_UR50D` (33 capas, 1.280 dimensiones ocultas) con una cabeza feed-forward que predice 4.152 términos GO. Se acompaña de dos baselines clásicos: `blast_knn` (alineamiento con DIAMOND y propagación por k-NN con k=50) y `lr3mer` (regresión logística sobre frecuencias normalizadas de 3-meros).
 
-Su relevancia práctica radica en que ofrece un pipeline completo y reproducible (pesos, configuraciones, manifiestos y scripts de inferencia) para un problema de anotación a gran escala: el autor reporta más de 200 millones de filas de predicción generadas sobre 141.864 proteínas de test. El repositorio ocupa 42,3 GB y se distribuye con licencia Apache 2.0.
+Su relevancia radica en la reproducibilidad y la comparabilidad: todos los modelos comparten vocabulario, secuencias y artefactos verificados con hashes SHA-256, lo que permite evaluar y combinar enfoques de aprendizaje profundo con métodos de homología clásicos dentro del marco de CAFA 5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrido ESM-2 (transformer protein LM) + cabeza FFN en `esm2_ffn`; BLAST + k-NN en `blast_knn`; regresion logistica multi-etiqueta sobre 3-meros en `lr3mer` |
-| Parametros totales | Encoder ESM-2 `t33_650M_UR50D`: 650M; parametros de la cabeza FFN: no disponible |
+| Arquitectura | ESM-2 congelado (33 capas, 1.280 dim. ocultas) + cabeza FFN (Linear 1280→512 → ReLU → Dropout 0.2 → Linear 512→4152); baselines adicionales BLAST+kNN y regresión logística 3-mer |
+| Parametros totales | No disponible de forma explícita; el backbone ESM-2 es `esm2_t33_650M_UR50D` (aproximadamente 650M) más la cabeza FFN |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende de la longitud maxima de secuencia configurada en ESM-2; no especificada en la model card) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin variantes GGUF ni cuantizadas publicadas) |
-| Idiomas soportados | No aplica: entrada de secuencias de aminoacidos (no es un modelo de lenguaje natural) |
+| Longitud de contexto | No disponible; la inferencia usa presupuestos dinámicos de 4.096 tokens por lote |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (entrada de secuencias de aminoácidos); no disponible como idiomas naturales |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Dimension de embedding | 1.280 (salida del encoder ESM-2) |
-| Cabeza de clasificacion | Hidden dim 512, dropout 0.2, LR 0.001, weight decay 0.0001, positive weight cap 50.0 |
-| Hardware de entrenamiento | Tesla T4 |
-| Volumen de datos | 141.995 proteinas de entrenamiento, 141.864 de test, >200M filas de prediccion |
-| Tamano del repositorio | 42,3 GB |
+| Formato de pesos | safetensors (`esm2_ffn/model.safetensors`); el repositorio incluye también FASTA, TSV, JSON y Parquet como artefactos auxiliares |
 
 ## Arquitectura y entrenamiento
 
-El componente principal, `esm2_ffn`, sigue un esquema de *feature extraction* con encoder congelado: se utiliza `facebook/esm2_t33_650M_UR50D` como extractor de representaciones de 1.280 dimensiones y se entrena exclusivamente una cabeza feed-forward con dimensión oculta de 512 y dropout de 0.2. La formulación es de clasificación multi-etiqueta sobre el vocabulario de términos GO, con un `positive_weight_cap` de 50.0 para compensar el fuerte desbalance de clases inherente a la anotación funcional (la mayoría de términos GO son raros). El entrenamiento se realizó en una única Tesla T4, lo que sugiere un coste computacional moderado y un diseño orientado a la reproducibilidad más que a la escala.
+`esm2_ffn` parte del modelo de lenguaje de proteínas `facebook/esm2_t33_650M_UR50D` congelado, aplica mean pooling sobre los tokens de residuo válidos (excluyendo tokens especiales) y pasa la representación por una cabeza de dos capas lineales con ReLU y dropout de 0,2 hasta un vector de 4.152 salidas, correspondiente al vocabulario de términos GO seleccionado. El checkpoint `model.safetensors` empaqueta el encoder ESM-2 completo junto con la cabeza entrenada, el tokenizador y las configuraciones, de modo que la inferencia es autocontenida y no requiere descargar los pesos originales.
 
-Los otros dos artefactos son baselines: `blast_knn` explota la homología de secuencia mediante alineamiento BLAST y propaga anotaciones desde los k vecinos más cercanos en el espacio de anotaciones, mientras que `lr3mer` representa cada proteína por frecuencias de 3-meros y entrena clasificadores de regresión logística independientes por término GO. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de ajuste fino adicionales como RLHF o DPO (no aplicables en este dominio). Tampoco se documentan innovaciones como decodificación especulativa o atención lineal.
+Los tres modelos se entrenaron sobre el mismo conjunto de 142.241 proteínas filtradas y 4.692.553 anotaciones GO experimentales. El vocabulario de etiquetas se construyó con cortes de frecuencia por dominio (BPO ≥ 106, MFO ≥ 70, CCO ≥ 79) y se podaron los términos raíz no informativos (`GO:0003674`, `GO:0005575`, `GO:0008150`). `blast_knn` usa DIAMOND en modo `blastp --fast` contra una base de referencia construida con las proteínas de entrenamiento, selecciona los k=50 vecinos más cercanos con umbral de e-value ≤ 0,001 y pondera por identidad de secuencia (`pident`), filtrando predicciones con confianza mínima de 0,01. `lr3mer` es una regresión logística multilabel sobre frecuencias normalizadas de 3-meros. La inferencia de `esm2_ffn` optimiza memoria mediante ventanas ordenadas por longitud y presupuestos dinámicos de 4.096 tokens.
 
 ## Capacidades
 
-- Predicción multi-etiqueta de términos de Gene Ontology en las tres ontologías: Biological Process, Molecular Function y Cellular Component.
-- Generación de puntuaciones de confianza calibradas en el rango [0.0, 1.0] por cada término GO predicho.
-- Procesamiento de secuencias de aminoácidos en formato FASTA mediante el script `inference.py` incluido.
-- Extracción de representaciones proteicas de 1.280 dimensiones mediante el encoder ESM-2 subyacente.
-- Anotación por homología de secuencia (baseline `blast_knn`) como alternativa interpretable y sin GPU.
-- Anotación por composición de k-meros (baseline `lr3mer`) con coste computacional mínimo.
-- Salida estandarizada compatible con pipelines de evaluación CAFA (`EntryID`, `term`, `score`).
-- No soporta tool calling, function calling, razonamiento multi-paso, ni capacidades multimodales, de audio o de visión.
-- No es un modelo conversacional ni multilingüe: su entrada es exclusivamente secuencia proteica.
+- Predicción multilabel de funciones de proteínas sobre 4.152 términos de Gene Ontology en los dominios BPO (proceso biológico), MFO (función molecular) y CCO (componente celular).
+- Extracción de representaciones contextuales de secuencias de aminoácidos mediante ESM-2.
+- Búsqueda por homología y propagación de anotaciones mediante alineamiento DIAMOND y k-NN ponderado.
+- Clasificación lineal sobre características de 3-meros como baseline reproducible.
+- Generación de ficheros de envío en formato CAFA 5 (`submission.tsv` con `EntryID`, `term` y `score`) para 141.864 proteínas de test.
+- Capacidad de ensamblado (blending) entre los tres modelos sin reejecutar pipelines de inferencia, gracias a los ficheros de envío precalculados.
+- No dispone de capacidades de generación de texto, razonamiento general, código, matemáticas, visión, audio, tool calling ni uso multilingüe: es un modelo específico de bioinformática.
 
 ## Casos de uso
 
-- Anotación funcional a gran escala de proteomas recién secuenciados: el pipeline `esm2_ffn` permite procesar lotes de decenas de miles de secuencias y emitir predicciones GO con scores, sustituyendo anotaciones manuales costosas en genomas no caracterizados.
-- Priorización de dianas en descubrimiento de fármacos: las predicciones de Molecular Function y Biological Process sobre proteínas sin estructura resuelta ayudan a filtrar candidatos antes de ensayos experimentales.
-- Enriquecimiento de bases de datos biológicas: integración de los scores GO como capa de anotación complementaria en repositorios tipo UniProt, con trazabilidad mediante el `EntryID`.
-- Participación y validación en CAFA 5: el repositorio incluye los tres enfoques (deep learning, homología y baseline estadístico) necesarios para construir un ensemble competitivo y comparar metodologías bajo el mismo esquema de salida.
-- Análisis de sensibilidad a la homología: comparar las predicciones de `esm2_ffn` frente a `blast_knn` permite identificar proteínas donde la evidencia de homología es débil y el modelo aprendido aporta señal adicional.
-- Filtrado rápido en pipelines de metagenómica: `lr3mer` ofrece una primera pasada de anotación con coste mínimo de CPU sobre miles de secuencias, reservando `esm2_ffn` para los casos ambiguos.
-- Docencia y reproducción de experimentos: los scripts y configuraciones publicados permiten reproducir el flujo completo en una sola GPU T4, útil para cursos de bioinformática y aprendizaje automático aplicado.
+- Anotación funcional a gran escala de proteomas: `esm2_ffn` puede procesar lotes de secuencias con presupuestos de 4.096 tokens y generar probabilidades por término GO, adecuado para anotar miles de proteínas sin intervención manual.
+- Priorización de genes candidatos en investigación: las puntuaciones sobre 4.152 términos permiten ordenar proteínas no caracterizadas por función probable en dominios concretos (BPO, MFO, CCO).
+- Detección de homología con anotación conocida: `blast_knn` ofrece alta precisión para proteínas con homólogos conservados (e-value ≤ 0,001, k=50), útil como primera pasada rápida antes de modelos más costosos.
+- Ensamblado de predicciones en entornos de competición CAFA: los `submission.tsv` precalculados permiten combinar los tres paradigmas con pesos ajustados sin reejecutar inferencia.
+- Validación de pipelines bioinformáticos: los manifiestos con hashes SHA-256, semilla fija (42) y versiones de paquetes permiten reproducir exactamente los experimentos en entornos de CI.
+- Baseline para nuevos modelos de predicción funcional: `lr3mer` y `blast_knn` sirven como referencia cuantitativa frente a la que medir mejoras de modelos más complejos.
+- Análisis de enriquecimiento funcional: las probabilidades por término GO pueden agregarse por conjunto de proteínas para estudiar sobrerrepresentación de funciones en un experimento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta métricas de volumen (141.995 proteínas de entrenamiento, 141.864 de test, más de 200 millones de filas de predicción) y la configuración del entrenamiento, pero no incluye valores de F-max, AUPR, precisión@k ni comparaciones cuantitativas con otros sistemas CAFA 5.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para `esm2_ffn`: el encoder ESM-2 de 650M parámetros en fp32 requiere aproximadamente 2,6 GB solo para pesos, más activaciones y la cabeza FFN; en la práctica se recomienda un mínimo de 8-16 GB de VRAM según el tamaño de lote y la longitud de secuencia.
-- GPU recomendadas: Tesla T4 (hardware documentado por el autor para el entrenamiento), RTX 3090, RTX 4090, A100 o H100 para mayor throughput.
-- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB o superiores para lotes pequeños; los baselines `blast_knn` y `lr3mer` pueden ejecutarse íntegramente en CPU.
-- Opciones de despliegue: el repositorio proporciona `inference.py` basado en PyTorch y Transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento se completó en una única Tesla T4, lo que indica que la inferencia por secuencia es viable en hardware modesto, pero no se publican cifras medidas.
-- Almacenamiento: el repositorio completo ocupa 42,3 GB, por lo que conviene descargar solo el subdirectorio necesario (`esm2_ffn`, `blast_knn` o `lr3mer`).
+- VRAM estimada para inferencia de `esm2_ffn`: no disponible de forma explícita; el backbone ESM-2 de 650M en precisión completa ronda los 2,6 GB de pesos, más activaciones y la cabeza FFN. Con presupuestos de 4.096 tokens por lote el consumo es acotado.
+- GPU recomendadas: el manifiesto del autor cita Tesla T4 como hardware de entrenamiento/inferencia, lo que indica que el modelo cabe en GPUs de 16 GB.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3090/4090 (24 GB) y en GPUs de 16 GB como RTX 4080 o T4; no se especifica el mínimo exacto.
+- Opciones de despliegue: inferencia mediante scripts propios del repositorio con PyTorch y safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de proteínas).
+- Latencia y throughput: no disponibles; el autor menciona optimizaciones de batching y ventanas ordenadas por longitud para reducir padding y acotar VRAM.
+- Almacenamiento: el repositorio ocupa 152,5 GB, por lo que conviene descargar solo los subdirectorios necesarios.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sasudo2/cafa5_models` (`esm2_ffn`) | ESM-2 congelado + cabeza FFN para GO | 650M (encoder) | No disponible | Apache 2.0 | Hugging Face |
-| `facebook/esm2_t33_650M_UR50D` | Protein language model base | 650M | No disponible | MIT | Hugging Face |
-| `sasudo2/cafa5_models` (`blast_knn`) | BLAST + k-NN | No aplica | No aplica | Apache 2.0 | Hugging Face |
-| `sasudo2/cafa5_models` (`lr3mer`) | Regresion logistica sobre 3-meros | No aplica | No aplica | Apache 2.0 | Hugging Face |
+| `sasudo2/cafa5_models` (esm2_ffn) | ESM-2 650M + cabeza FFN | ~650M + cabeza | No disponible (lotes de 4.096 tokens) | Apache 2.0 | Hugging Face |
+| `facebook/esm2_t33_650M_UR50D` | Modelo de lenguaje de proteínas | 650M | No disponible | MIT (según el repositorio original) | Hugging Face |
+| `blast_knn` (incluido en el repo) | Alineamiento + k-NN | No aplica | No aplica | Apache 2.0 | Incluido en el mismo repo |
+| `lr3mer` (incluido en el repo) | Regresión logística 3-mer | No aplica | No aplica | Apache 2.0 | Incluido en el mismo repo |
 
-La comparación con sistemas especializados de predicción GO (por ejemplo, soluciones presentadas en ediciones previas de CAFA) no está disponible en la información proporcionada. ESM-2 es el encoder base sobre el que se construye `esm2_ffn`, no un competidor directo: ESM-2 no emite anotaciones GO por sí mismo, sino representaciones que requieren una cabeza entrenada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos de anotación heredados: los términos GO están desbalanceados y sobrerrepresentados en proteínas bien estudiadas (sesgo hacia organismos modelo), lo que puede infravalorar funciones en taxones poco caracterizados.
-- Riesgo de falsos positivos en términos raros: el `positive_weight_cap` de 50.0 mitiga el desbalance, pero la calibración de scores para términos con pocos positivos no está validada en la model card.
-- El encoder está congelado: no se ha ajustado ESM-2 durante el entrenamiento, lo que limita la adaptación específica al dominio de anotación GO frente a un fine-tuning completo.
-- Longitud de secuencia: no se documenta el truncamiento aplicado; proteínas largas pueden perder información en el encoder.
-- Idiomas: no aplica, pero conviene señalar que el modelo no procesa texto libre ni descripciones funcionales, solo secuencias de aminoácidos.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción ni sobre la validez biológica de las predicciones.
-- Validación limitada: sin métricas de benchmark publicadas (F-max, AUPR) no es posible estimar la calidad real frente a alternativas del estado del arte.
-- Repositorio de gran tamaño (42,3 GB): requiere gestión cuidadosa del almacenamiento y descarga selectiva por subcarpeta.
-- Sin mantenimiento documentado: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de soporte activo ni de comunidad.
+- El modelo está especializado exclusivamente en predicción de función de proteínas; no es un modelo de propósito general y no debe evaluarse con benchmarks de texto, código o razonamiento.
+- Riesgo de alucinación en el sentido de falsos positivos en términos GO poco frecuentes: las probabilidades deben calibrarse y filtrarse con umbrales adecuados al caso de uso.
+- El vocabulario se limita a 4.152 términos GO tras aplicar cortes de frecuencia; funciones asociadas a términos raros o raíz quedan fuera del espacio de predicción.
+- `blast_knn` depende de la existencia de homólogos en la base de referencia; para proteínas sin homología detectable su rendimiento cae.
+- El repositorio ocupa 152,5 GB, lo que puede dificultar su descarga y despliegue en entornos con almacenamiento limitado.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los datos de entrenamiento originales (anotaciones GO y secuencias) antes de aplicaciones comerciales.
+- No se han publicado métricas de evaluación en la información disponible, por lo que no es posible verificar el rendimiento real frente a alternativas.
+- El pipeline de inferencia y los scripts no están documentados en detalle en la información proporcionada; la integración en producción requerirá revisar el código del repositorio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sasudo2/cafa5_models
-- Encoder base ESM-2: https://huggingface.co/facebook/esm2_t33_650M_UR50D
-- Documentación de ESM-2 (Meta AI): https://github.com/facebookresearch/esm
-- CAFA 5 (Critical Assessment of Functional Annotation): https://www.kaggle.com/competitions/cafa-5-protein-function-prediction
-- Gene Ontology Consortium: https://geneontology.org/
-- No se han encontrado en la información proporcionada papers, blogs, demos ni repositorios adicionales del autor.
+- Backbone ESM-2: https://huggingface.co/facebook/esm2_t33_650M_UR50D
+- Torneo CAFA 5: no disponible en la información proporcionada
+- Gene Ontology: no disponible en la información proporcionada

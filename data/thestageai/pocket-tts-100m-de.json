@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "TheStageAI/pocket-tts-18m-en · Hugging Face",
-      "url": "https://huggingface.co/TheStageAI/pocket-tts-18m-en",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Pocket TTS: a high-quality TTS with voice cloning that runs on CPU",
-      "url": "https://kyutai.org/pocket-tts/",
-      "snippet": "With Pocket TTS, we manage to bridge this gap and obtain a tiny model that runs on CPU without sacrificing any advantages of the larger models. As usual with Kyutai releases, we open-source Pocket TTS under the MIT license."
-    },
-    {
-      "title": "Pocket TTS Review: Kyutai&#x27;s 100M CPU Voice Cloner (2026)",
-      "url": "https://andrew.ooo/posts/pocket-tts-kyutai-cpu-voice-cloning-review/",
-      "snippet": "Pocket TTS is Kyutai&#x27;s new 100M-parameter text-to-speech model, released January 13, 2026 and trending on GitHub this week (2,609 stars gained, 7,379 total). Its selling point is unusual for a modern TTS: it does zero-shot voice cloning from ~5 seconds of audio, entirely on CPU, in ~6x realtime on a MacBook Air M4 — no GPU, no API key, no ..."
-    },
-    {
-      "title": "TheStageAI (thestage.ai) - Hugging Face",
-      "url": "https://huggingface.co/TheStageAI",
-      "snippet": "Org profile for thestage.ai on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "Pocket TTS TTS — Pocket TTS AI Voice Generator (10 Voices) | TTS.ai",
-      "url": "https://tts.ai/voices/pocket-tts/",
-      "snippet": "A compact 100M-parameter CPU model from Kyutai (makers of Moshi) with single-sample voice cloning. Try Pocket TTS text-to-speech free on TTS.ai — generate and download natural Pocket TTS speech online."
-    }
-  ]
+  "sources": []
 }

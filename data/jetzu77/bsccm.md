@@ -2,48 +2,52 @@
 
 ## Resumen
 
-BSCCM (Blood Single-Cell Microscopy Model) es un modelo publicado en Hugging Face por el usuario Jetzu77, orientado a microscopia de celulas sanguineas individuales en modalidad label-free (sin tincion). El repositorio esta etiquetado con los tags `microscopy`, `single-cell`, `label-free`, `regression` y `blood-cells`, lo que sugiere que el modelo esta disenado para extraer propiedades cuantitativas (regresion) a partir de imagenes de celulas sanguineas sin necesidad de contraste quimico.
+BSCCM (Jetzu77/BSCCM) es un modelo publicado en Hugging Face por el usuario Jetzu77, orientado a microscopia de celulas individuales sin marcaje (label-free single-cell microscopy) y a tareas de regresion sobre celulas sanguineas. Los tags del repositorio indican que el modelo trabaja con imagenes de microscopia y que su salida es de tipo regresion, lo que sugiere un uso como extractor o predictor de propiedades celulares a partir de imagenes, mas que un modelo generativo de texto.
 
-El repositorio tiene un tamano de 2,7 GB y acceso restringido (gated), lo que implica que los usuarios deben aceptar condiciones adicionales en Hugging Face antes de descargar los pesos. La informacion publica disponible es muy limitada: no se especifican parametros, arquitectura, contexto, idiomas ni pipeline. Se trata, por tanto, de un modelo de nicho con escasa documentacion publica en el momento de redactar esta ficha.
+El repositorio tiene un tamano de 30,9 GB, lo que indica pesos de gran volumen, y su acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face para poder descargarlo. La licencia declarada es "other", sin que se detallen los terminos concretos en la informacion disponible. El modelo no declara idiomas ni pipeline, lo que es coherente con un modelo de vision cientifica y no con un modelo linguistico.
 
-Dado que las etiquetas apuntan a `regression` sobre imagenes microscopicas, es probable que se trate de un modelo de vision (CNN o transformer de vision) entrenado para predecir variables continuas a nivel de celula individual, pero esta hipotesis no puede confirmarse con los datos disponibles. Cualquier uso en produccion requiere validacion directa contra la model card del autor.
+Su relevancia actual radica en el creciente interes por la caracterizacion de celulas sanguineas sin tincion ni marcaje fluorescente, un ambito donde los modelos de vision permiten reducir costes de preparacion de muestras y acelerar flujos de analisis en hematologia e investigacion biomedica. No obstante, la ausencia de model card detallada, benchmarks publicados y metricas de rendimiento limita seriamente su evaluacion objetiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Parametros totales | no disponible (el repo ocupa 30,9 GB, sin desglose de pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (modelo de vision, no aplica ventana de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, probablemente sin componente textual) |
-| Licencia | other (ver condiciones en Hugging Face) |
-| Formato de pesos | no disponible (repositorio de 2,7 GB) |
+| Idiomas soportados | no disponibles |
+| Licencia | other (terminos no detallados) |
+| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otro) |
+| Tarea declarada | regresion sobre imagenes de microscopia de celulas sanguineas |
+| Acceso | restringido (gated), requiere aceptar condiciones |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. Los tags del repositorio (`microscopy`, `single-cell`, `label-free`, `regression`, `blood-cells`) indican que el modelo opera sobre imagenes de microscopia de celulas sanguineas y produce salidas de regresion, pero se desconoce si se trata de una CNN, un Vision Transformer, un modelo hibrido o cualquier otra familia arquitectonica.
+No se ha publicado informacion sobre la arquitectura del modelo en los datos disponibles. Los tags indican microscopia, celulas individuales, label-free, regresion y celulas sanguineas, lo que apunta a un modelo de vision (probablemente una red convolucional o un transformer de vision) entrenado para predecir variables continuas a partir de imagenes celulares. No obstante, no se especifica si se trata de un ViT, un CNN, un modelo hibrido ni que tipo de cabecera de regresion utiliza.
 
-Tampoco hay datos sobre el volumen de tokens, la composicion del dataset de entrenamiento, el uso de RLHF/DPO (poco probable en un modelo de vision cientifica) ni innovaciones tecnicas especificas. Toda esta informacion debe consultarse en la model card del repositorio, accesible solo tras aceptar las condiciones de acceso restringido.
+Tampoco hay datos sobre el conjunto de entrenamiento: numero de imagenes, composicion del dataset, tecnicas de aumento de datos, funcion de perdida empleada, ni si hubo ajuste fino supervisado, aprendizaje autosupervisado previo o validacion cruzada. El tamano de 30,9 GB del repositorio sugiere pesos de gran volumen, posiblemente con multiples checkpoints o artefactos auxiliares, pero no permite inferir el numero de parametros.
 
 ## Capacidades
 
-- Procesamiento de imagenes de microscopia de celulas sanguineas en modalidad label-free.
-- Prediccion de variables continuas (regresion) a nivel de celula individual, segun el tag `regression`.
-- Aplicacion potencial a analisis de poblaciones celulares sanguineas.
-- No hay evidencia publica de soporte de tool calling, function calling, agentes ni razonamiento multi-step.
-- No hay evidencia publica de capacidades multilingues ni de generacion de texto.
-- No se documentan capacidades especiales adicionales (thinking mode, vision generativa, audio).
+- Prediccion por regresion sobre imagenes de microscopia de celulas sanguineas sin marcaje.
+- Procesamiento de imagenes de celulas individuales (single-cell).
+- Aplicacion en contextos de analisis hematologico y citometria de imagen.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso.
+- No se declara capacidad multilingue (el modelo no es linguistico).
+- No se declaran capacidades de generacion de texto, codigo, matematicas, vision general, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Analisis de frotis sanguineos sin tincion: el modelo podria aplicarse a imagenes de celulas sanguineas adquiridas con microscopia de campo claro o de contraste de fase para estimar propiedades celulares sin necesidad de tinciones de Wright-Giemsa, reduciendo tiempo de preparacion de muestra.
-- Investigacion en hematologia cuantitativa: uso como extractor de caracteristicas numericas por celula para estudios de morfologia eritrocitaria o leucocitaria, siempre que se valide contra ground truth de laboratorio.
-- Control de calidad en laboratorios de imagen: deteccion de anomalias morfologicas en poblaciones celulares mediante regresion sobre caracteristicas continuas.
-- Automatizacion de pipelines de citometria de imagen: integracion como etapa de inferencia en pipelines que procesan imagenes de celulas individuales y necesitan salidas numericas por objeto.
-- Screening preclinico: evaluacion de cambios morfologicos inducidos por tratamientos en cultivos de celulas sanguineas, con salidas de regresion comparables entre condiciones.
-- Investigacion academica en aprendizaje automatico aplicado a microscopia: uso como baseline o como componente en estudios de representacion label-free, sujeto a la licencia `other` y a las condiciones de acceso.
+- Analisis hematologico sin tincion: el modelo puede estimar propiedades celulares continuas a partir de imagenes de celulas sanguineas adquiridas sin marcaje, reduciendo el coste y el tiempo de preparacion de muestras frente a tecnicas citoquimicas tradicionales.
+- Control de calidad en laboratorios de citometria de imagen: uso como predictor auxiliar para detectar muestras anomalas o fuera de rango comparando la salida de regresion con rangos de referencia establecidos.
+- Investigacion en biologia celular: extraccion de variables morfologicas o biofisicas cuantitativas de celulas individuales para estudios poblacionales, siempre que se valide la correlacion con mediciones de referencia.
+- Triaje preliminar en entornos de alto volumen: preclasificacion o priorizacion de imagenes celulares antes de un analisis manual o de una tecnica confirmatoria mas costosa.
+- Integracion en pipelines de microscopia automatizada: conexion del modelo a un flujo de adquisicion de imagenes para generar predicciones en linea sobre cada celula capturada.
+- Desarrollo de herramientas de analisis de imagen biomedica: uso como componente de regresion dentro de una aplicacion mayor de segmentacion y caracterizacion celular, siempre que la licencia "other" lo permita.
+- Validacion cruzada con tecnicas de referencia: comparacion de las predicciones del modelo con mediciones de laboratorio para evaluar su utilidad como sustituto parcial o complemento en estudios piloto.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +55,26 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio de 2,7 GB sugiere pesos que, en precision completa, podrian requerir del orden de varios GB de VRAM, pero no se puede confirmar sin conocer el numero de parametros y el formato.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; probablemente viable en GPUs consumer si el modelo es de vision de tamano moderado, pero sin datos verificables.
-- Opciones de despliegue: no disponible; al no conocerse el formato de pesos ni el pipeline, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 30,9 GB, por lo que se requiere espacio en disco equivalente y, previsiblemente, una GPU con memoria suficiente para cargar los pesos; no se especifica el desglose por checkpoint ni el formato.
+- GPU recomendadas: no disponible. Dado el volumen del repositorio, es probable que se necesite una GPU de gama alta (A100, H100 o similar) para cargar el modelo completo en memoria, pero no hay confirmacion en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible. No se puede confirmar si cabe en RTX 4090, RTX 3090 u otras GPU de consumo sin conocer el numero de parametros y el formato de pesos.
+- Opciones de despliegue: no disponible. No se indica soporte para vLLM, llama.cpp, Ollama, TGI ni frameworks de vision como PyTorch, ONNX o TensorRT.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos publicos comparables en la informacion proporcionada, y los tags del repositorio no permiten identificar alternativas equivalentes con datos verificables.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (regresion label-free sobre celulas sanguineas) con datos verificables de parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Documentacion publica practicamente inexistente: no hay model card visible con arquitectura, datos de entrenamiento ni metricas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Licencia `other`: las condiciones de uso comercial no estan claras y deben revisarse antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion o predicciones no calibradas: en tareas de regresion cientifica, la ausencia de benchmarks publicados impide evaluar la fiabilidad de las salidas.
-- Sesgos desconocidos: no hay informacion sobre la demografia de las muestras, los equipos de microscopia utilizados ni las condiciones de adquisicion, lo que puede limitar la generalizacion.
-- Idiomas: irrelevante si el modelo es puramente visual, pero no confirmado.
-- Sin soporte verificado de tool calling, agentes ni integracion con frameworks de inferencia estandar.
-- Recomendacion: validar exhaustivamente contra ground truth de laboratorio antes de cualquier uso clinico o diagnostico; este modelo no debe emplearse como herramienta medica sin certificacion regulatoria.
+- Ausencia de model card detallada: no hay informacion sobre arquitectura, datos de entrenamiento, metricas ni validacion, lo que impide evaluar su fiabilidad.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso en entornos automatizados o de investigacion compartida.
+- Licencia "other": los terminos concretos no estan detallados, por lo que el uso comercial y la redistribucion deben verificarse antes de adoptar el modelo en produccion.
+- Sin benchmarks publicados: no es posible comparar su rendimiento con alternativas ni establecer expectativas cuantitativas de precision.
+- Riesgo de alucinacion o predicciones fuera de rango: al ser un modelo de regresion, no se descartan salidas erroneas ante imagenes fuera de distribucion (calidad de imagen baja, tipos celulares no representados en el entrenamiento).
+- Sesgos desconocidos: no se informa sobre la composicion demografica, tipos de muestras ni condiciones de adquisicion del dataset de entrenamiento, lo que puede introducir sesgos en la prediccion.
+- Ambito limitado: el modelo esta especializado en microscopia de celulas sanguineas sin marcaje; no es un modelo de proposito general ni linguistico.
+- Sin garantias de soporte ni mantenimiento: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un proyecto poco contrastado por la comunidad.
 
 ## Enlaces
 

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Brian-kr/qwen35-4b-kg-extractor",
+  "slug": "brian-kr-qwen35-4b-kg-extractor",
+  "author": "Brian-kr",
+  "url": "https://huggingface.co/Brian-kr/qwen35-4b-kg-extractor",
+  "created_at": "2026-12-15T09:10:51.000Z",
+  "updated_at": "2026-12-15T09:11:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "text-generation",
+    "ko",
+    "dataset:Brian-kr/kg-extract-data",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:quantized:Qwen/Qwen3.5-4B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 4612327136,
+  "storage_human": "4.6 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

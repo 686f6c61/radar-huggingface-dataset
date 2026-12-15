@@ -5,14 +5,13 @@
   "author": "desert-ant-labs",
   "url": "https://huggingface.co/desert-ant-labs/face",
   "created_at": "2026-11-05T10:50:53.000Z",
-  "updated_at": "2026-12-09T18:11:30.000Z",
+  "updated_at": "2026-12-15T09:41:02.000Z",
   "license": "desert-ant-labs-source-available",
   "license_family": "unknown",
   "pipeline_tag": "image-feature-extraction",
   "library": null,
   "languages": [],
   "tags": [
-    "tflite",
     "image",
     "face-recognition",
     "face-matching",
@@ -24,12 +23,12 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 2293,
+  "downloads_30d": 2602,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 78256879,
-  "storage_human": "78 MB",
+  "storage_bytes": 95480012,
+  "storage_human": "95 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -46,12 +45,12 @@
     {
       "title": "Desert - Wikipedia",
       "url": "https://en.wikipedia.org/wiki/Desert",
-      "snippet": "Other deserts are flat, stony plains where all the fine material has been blown away and the surface consists of a mosaic of smooth …Read more"
+      "snippet": "Other deserts are flat, stony plains where all the fine material has been blown away and the surface consists of a mosaic of smooth …"
     },
     {
       "title": "Qu’est-ce qu’un désert ? | MNHN",
       "url": "https://www.mnhn.fr/fr/qu-est-ce-qu-un-desert",
-      "snippet": "Feb 26, 2025 · Un désert est un espace durablement très sec, car l’eau sous forme liquide y est très rare en surface, en raison de …Read more"
+      "snippet": "Feb 26, 2025 · Un désert est un espace durablement très sec, car l’eau sous forme liquide y est très rare en surface, en raison de …"
     }
   ]
 }

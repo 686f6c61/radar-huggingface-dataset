@@ -1,0 +1,230 @@
+{
+  "schema": 2,
+  "id": "SyncRoboticai/SyncQP-B16-v1",
+  "slug": "syncroboticai-syncqp-b16-v1",
+  "author": "SyncRoboticai",
+  "url": "https://huggingface.co/SyncRoboticai/SyncQP-B16-v1",
+  "created_at": "2026-12-15T08:25:13.000Z",
+  "updated_at": "2026-12-15T08:26:26.000Z",
+  "license": "mit-with-dinov3-component",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "robotics",
+    "quadruped",
+    "legged-robot",
+    "robot-perception",
+    "computer-vision",
+    "multi-task",
+    "multi-task-learning",
+    "object-detection",
+    "instance-segmentation",
+    "semantic-segmentation",
+    "depth-estimation",
+    "monocular-depth-estimation",
+    "metric-depth",
+    "person-reid",
+    "person-reidentification",
+    "dinov3",
+    "vit",
+    "vision-transformer",
+    "safetensors",
+    "image-segmentation",
+    "en",
+    "base_model:facebook/dinov3-vitb16-pretrain-lvd1689m",
+    "base_model:finetune:facebook/dinov3-vitb16-pretrain-lvd1689m",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 455098476,
+  "storage_human": "455 MB",
+  "context_length": null,
+  "base_model": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Object detection",
+      "dataset": "COCO 2017",
+      "metric": "box AP",
+      "value": 47.5
+    },
+    {
+      "task": "Object detection",
+      "dataset": "COCO 2017",
+      "metric": "box AP50",
+      "value": 64.1
+    },
+    {
+      "task": "Object detection",
+      "dataset": "COCO 2017",
+      "metric": "box AP75",
+      "value": 51.5
+    },
+    {
+      "task": "Instance segmentation",
+      "dataset": "COCO 2017",
+      "metric": "mask AP",
+      "value": 40.6
+    },
+    {
+      "task": "Instance segmentation",
+      "dataset": "COCO 2017",
+      "metric": "mask AP50",
+      "value": 61.6
+    },
+    {
+      "task": "Instance segmentation",
+      "dataset": "COCO 2017",
+      "metric": "mask AP75",
+      "value": 43.9
+    },
+    {
+      "task": "Object detection",
+      "dataset": "LVIS v1 minival (136 mapped classes)",
+      "metric": "box AP (mapped classes)",
+      "value": 45
+    },
+    {
+      "task": "Instance segmentation",
+      "dataset": "LVIS v1 minival (136 mapped classes)",
+      "metric": "mask AP (mapped classes)",
+      "value": 37.8
+    },
+    {
+      "task": "Object detection",
+      "dataset": "EntitySeg",
+      "metric": "box AP",
+      "value": 22.6
+    },
+    {
+      "task": "Instance segmentation",
+      "dataset": "EntitySeg",
+      "metric": "mask AP",
+      "value": 20
+    },
+    {
+      "task": "Object detection",
+      "dataset": "SUN RGB-D (without B3DO)",
+      "metric": "box AP",
+      "value": 57.8
+    },
+    {
+      "task": "Semantic segmentation",
+      "dataset": "COCO-Stuff (171 classes)",
+      "metric": "mIoU",
+      "value": 46.9
+    },
+    {
+      "task": "Semantic segmentation",
+      "dataset": "ADE20K (150 classes)",
+      "metric": "mIoU",
+      "value": 43
+    },
+    {
+      "task": "Semantic segmentation",
+      "dataset": "EntitySeg (150 classes)",
+      "metric": "mIoU",
+      "value": 41.3
+    },
+    {
+      "task": "Semantic segmentation",
+      "dataset": "SUN RGB-D (without B3DO)",
+      "metric": "mIoU",
+      "value": 56.4
+    },
+    {
+      "task": "Semantic segmentation",
+      "dataset": "MaSS13K (6 classes)",
+      "metric": "mIoU",
+      "value": 89.2
+    },
+    {
+      "task": "Person re-identification",
+      "dataset": "Market-1501",
+      "metric": "Rank-1",
+      "value": 91.7
+    },
+    {
+      "task": "Person re-identification",
+      "dataset": "Market-1501",
+      "metric": "mAP",
+      "value": 79.2
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "OccScanNet (40 held-out images",
+      "metric": "AbsRel",
+      "value": 0.123
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "OccScanNet (40 held-out images",
+      "metric": "delta1",
+      "value": 0.842
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "OccScanNet (40 held-out images",
+      "metric": "MAE (m)",
+      "value": 0.222
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "Virtual KITTI 2 (20 held-out images",
+      "metric": "AbsRel",
+      "value": 0.188
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "Virtual KITTI 2 (20 held-out images",
+      "metric": "delta1",
+      "value": 0.82
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "Virtual KITTI 2 (20 held-out images",
+      "metric": "MAE (m)",
+      "value": 1.318
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "DIODE outdoor (12 held-out images",
+      "metric": "AbsRel",
+      "value": 1.053
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "DIODE outdoor (12 held-out images",
+      "metric": "delta1",
+      "value": 0.1
+    },
+    {
+      "task": "Metric depth estimation",
+      "dataset": "DIODE outdoor (12 held-out images",
+      "metric": "MAE (m)",
+      "value": 4.621
+    }
+  ],
+  "sources": []
+}

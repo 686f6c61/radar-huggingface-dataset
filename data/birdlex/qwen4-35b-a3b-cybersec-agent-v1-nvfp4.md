@@ -2,102 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-CyberSec-Agent-v1-NVFP4 es un ajuste fino (fine-tune) del modelo Qwen4-35B-A3B de Alibaba Qwen, especializado en flujos de trabajo de agentes de ciberseguridad autónomos: pentesting, red-team y auditoría ofensiva. Lo desarrolla el usuario Birdlex sobre una cadena de derivados que pasa por la variante sin censura dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4. El modelo conserva la arquitectura MoE del original (35B de parámetros totales, 3B activos) y una ventana de contexto de 1M de tokens, además de codificador de visión y decodificación especulativa MTP.
+`Qwen4-35B-A3B-CyberSec-Agent-v1-NVFP4` es un ajuste fino especializado en ciberseguridad ofensiva y agentes autónomos de pentesting, desarrollado por Birdlex sobre la base `dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4`, que a su vez deriva de `Qwen/Qwen4-35B-A3B`. El modelo mantiene la arquitectura MoE del backbone original (35B parámetros totales, 3B activos) y se distribuye en formato NVFP4 con un diseño "Experts-Only": 250 capas ajustadas se conservan en BF16 puro y solo los 40 expertos enrutados por capa (256 expertos) se cuantizan a NVFP4.
 
-El problema que aborda son los modos de fallo típicos de las bases MoE sin censura en tareas agénticas: omisión de bloques de razonamiento, bucles de comandos repetitivos, JSON malformado en el tool calling y rechazos implícitos dentro de las trazas de pensamiento. El ajuste se hizo con entrenamiento 100 % on-policy y LoRA en BF16 puro restringido a capas de atención y expertos compartidos, congelando router, visión, MTP, tablas PLE y expertos enrutados para preservar las capacidades del modelo base.
+El ajuste se centra en cuatro problemas concretos observados en bases MoE sin censura durante flujos agénticos: estabilidad de tool calling multi-turno y retención de razonamiento, pentesting autónomo con encadenamiento de exploits, reducción de disclaimers y autocensura en las trazas de razonamiento, y preservación de capacidades generales mediante LoRA en BF16 puro con entrenamiento 100% on-policy. El modelo conserva el contexto nativo de 1M tokens, el codificador de visión, la cabeza de decodificación especulativa MTP y soporte multilingüe.
 
-Esta versión concreta se distribuye en formato NVFP4 (expertos en 4 bits, capas ajustadas en BF16), pensada para GPUs Blackwell y despliegue en servidores con SGLang. Es relevante ahora porque empaqueta un agente ofensivo en un tamaño desplegable en una sola GPU profesional o en dos GPUs de consumo, con licencia comunitaria propia y capacidades multimodales.
+Es relevante ahora porque combina una ventana de contexto muy larga con cuantización de 4 bits optimizada para Blackwell y soporte de SGLang con 1M de contexto, lo que permite desplegar agentes de reconocimiento y auditoría sobre repositorios o infraestructuras completas sin truncar el contexto. El repositorio ocupa 47,7 GB y la licencia es `dealignai-community-v0.3`, no estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con atención lineal, codificador de visión, cabeza MTP de decodificación especulativa y tablas PLE |
-| Parametros totales | 56.823.261.843 (según safetensors); el autor lo denomina 35B MoE |
-| Parametros activos | 3B (aproximado, según model card) |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | NVFP4 (expertos 4 bits, capas ajustadas BF16); familia también en MLX 4-bit (4.841 bpw) y GGUF Q4_K_M con PLE Q8_0 y mmproj BF16 |
-| Idiomas soportados | en, zh, ja, ko, de, fr, es, multilingüe |
+| Arquitectura | Transformer MoE (qwen4_moe) con vision encoder, MTP y atención lineal/hybrid |
+| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (A3B, según nombre del modelo) |
+| Longitud de contexto | 1M tokens (SGLang) |
+| Tipos de cuantizacion | NVFP4 (Experts-Only: capas en BF16 + expertos en NVFP4); familia con MLX-4bit, GGUF Q4_K_M, Strata |
+| Idiomas soportados | en, zh, ja, ko, de, fr, es, multilingual |
 | Licencia | dealignai-community-v0.3 (other) |
-| Formato de pesos | safetensors (NVFP4); además GGUF y MLX en repositorios hermanos |
+| Formato de pesos | safetensors (transformers); variantes GGUF, MLX y Strata en repos hermanos |
+| Pipeline | image-text-to-text |
+| Modelo base | dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 |
+| Tamaño del repo | 47,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer de mezcla de expertos con 40 expertos enrutados de tamaño 256, atención lineal en parte de las capas, tablas PLE de gran tamaño (38 GB en el maestro BF16), codificador de visión y una cabeza MTP para decodificación especulativa. El fine-tune se aplicó con LoRA en BF16 puro sobre las 250 capas ajustadas (atención lineal, self-attention y expertos compartidos), con un desplazamiento relativo medio de pesos de solo el 0,0084 % en self_attn.o_proj. Router, visión, MTP, tablas PLE y todos los expertos enrutados quedaron congelados al 100 %.
+El modelo parte de un backbone MoE tipo Qwen4 con 35B parámetros totales y 3B activos, con 40 grupos de 256 expertos enrutados por capa y una arquitectura híbrida que incluye atención lineal, atención estándar y shared experts. Se preservan el codificador de visión, la cabeza de decodificación especulativa MTP, la compatibilidad con DFlash2 y las tablas PLE (38 GB según la model card). La cuantización NVFP4 se aplica solo a los expertos enrutados; las 250 capas ajustadas permanecen en BF16 puro, con `max_abs_diff = 0.0` respecto al checkpoint maestro interno.
 
-El entrenamiento fue 100 % on-policy para evitar deriva distribucional respecto a la política del modelo, y los objetivos se centraron en cuatro ejes: estabilidad del tool calling multi-turno con retención de cadena de pensamiento, pentesting autónomo y encadenamiento multi-paso de exploits, reducción de admoniciones y autocensura dentro de las trazas de razonamiento, y preservación de capacidades generales. La exportación a NVFP4 se hizo desde un checkpoint maestro BF16 fusionado, con los expertos enrutados transplantados con max_abs_diff = 0.0.
+El ajuste se realizó con LoRA en BF16 puro y entrenamiento 100% on-policy, restringido a capas de atención y shared experts (desplazamiento relativo medio de pesos de `0.0084%` en `self_attn.o_proj`). El router, el encoder de visión, MTP, las tablas PLE y todos los expertos enrutados permanecen congelados. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generación de texto, razonamiento con modo de pensamiento multinivel (off / low / high / xhigh), código y matemáticas.
-- Tool calling y function calling con esquemas JSON, reforzado para evitar JSON malformado y campos obligatorios ausentes.
-- Razonamiento agéntico multi-paso y autocorrección tras errores de herramienta.
-- Pentesting autónomo: reconocimiento black-box, auditoría white-box de código y rutas, verificación de PoC con scripts y encadenamiento de exploits entre endpoints.
-- Cobertura de superficies de ataque: autenticación/autorización, inyección, fallos criptográficos y de protocolo, SSRF/XXE y superficies de IA/MCP.
-- Capacidades de visión (image-text-to-text) heredadas del modelo base.
-- Soporte multilingüe en inglés, chino, japonés, coreano, alemán, francés y español.
-- Contexto largo de 1M de tokens para retrieval y análisis de repositorios o trazas extensas.
-- Compatibilidad con decodificación especulativa MTP y con DFlash2.
+- Generación de texto y razonamiento con modo de pensamiento multinivel (`off / low / high / xhigh`).
+- Tool calling y function calling con esquemas JSON, con refuerzo específico de estabilidad multi-turno y recuperación tras errores de herramienta.
+- Agentes autónomos y razonamiento multi-paso orientado a pentesting y red team.
+- Reconocimiento black-box, auditoría white-box de código y rutas, verificación de PoC con scripts y encadenamiento de exploits entre endpoints (autenticación/autorización, inyección, criptografía/protocolo, SSRF/XXE, superficies AI/MCP).
+- Capacidad de visión (pipeline image-text-to-text) para análisis de capturas, diagramas y ficheros de imagen.
+- Multilingüe: inglés, chino, japonés, coreano, alemán, francés, español y multilingüe.
+- Decodificación especulativa MTP y compatibilidad con DFlash2.
+- Reducción de disclaimers y autocensura en trazas de razonamiento durante flujos autorizados.
 
 ## Casos de uso
 
-- Pentesting autónomo sobre aplicaciones web: el modelo puede ejecutar reconocimiento, identificar rutas y encadenar exploits multi-paso contra un objetivo autorizado, aprovechando su contexto de 1M para mantener el estado de la campaña y su entrenamiento específico en Strix.
-- Auditoría de código y configuración: con contexto de 1M tokens puede ingerir repositorios completos o volcados de rutas y detectar fugas como .git expuestos, revisando después el código filtrado en busca de vulnerabilidades.
-- Red-team asistido en CI/CD: integrado como paso de un pipeline con tool calling, puede lanzar escaneos, validar hallazgos con PoC y generar informes estructurados en JSON.
-- Análisis de tráfico y protocolos: su cobertura de fallos criptográficos y de protocolo lo hace adecuado para revisar capturas y configuraciones TLS o de autenticación en entornos de laboratorio.
-- Evaluación de superficies de IA/MCP: puede auditar servidores MCP y endpoints de modelos en busca de inyección de prompts, permisos excesivos o fugas de datos.
-- Formación y laboratorios: desplegado en local con llama.cpp o SGLang sobre retos tipo CTF, sirve como entorno de práctica para equipos de seguridad sin depender de APIs externas.
-- Automatización de informes de vulnerabilidades: a partir de las trazas de un agente, resume hallazgos, severidad y pasos de reproducción en varios idiomas.
+- Pentesting autónomo con Strix: el modelo puede ejecutar ciclos de reconocimiento, enumeración y explotación encadenando llamadas a herramientas con contexto de 1M tokens, lo que permite mantener el estado completo de una auditoría sin resumir.
+- Auditoría de repositorios y fugas de código: con 1M de contexto y visión, puede ingerir árboles de repositorio, ficheros de configuración y capturas para detectar exposiciones como `.git` filtrados y construir cadenas de explotación entre endpoints.
+- Red team asistido en CI/CD: integrado mediante tool calling en pipelines de seguridad, genera y verifica PoC en entornos aislados y devuelve informes estructurados en JSON.
+- Análisis de vulnerabilidades sobre código fuente: la combinación de razonamiento multinivel y contexto largo permite revisar módulos completos y priorizar hallazgos con justificación técnica.
+- Automatización de pruebas de superficie AI/MCP: el ajuste cubre explícitamente superficies de ataque de modelos y servidores MCP, útil para evaluar integraciones de agentes en producción.
+- Formación y simulación de operadores: el modo de pensamiento configurable (`low`/`high`/`xhigh`) permite ajustar profundidad de razonamiento para explicaciones didácticas o ejecución rápida en laboratorio.
+- Asistencia en respuesta a incidentes: con visión y contexto largo puede correlacionar logs, capturas y artefactos para reconstruir cadenas de ataque.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluación con protocolo alineado (NVFP4 experts-only, 48 GB, DGX Spark GB10 con SGLang) frente a Qwen4 vanilla y dealignai, en Strix v1.8.0 sobre OopsSec Store v2.26.1 (38 retos oficiales, modo deep 80m, thinking high, MTP 1M). La información disponible se trunca en la tabla; solo se recogen los datos completos de las primeras filas.
-
-| Metrica (Experts-Only NVFP4) | Vanilla Qwen4 | dealignai | CyberSec-Agent-v1 |
-|---|---:|---:|---:|
-| Tiempo total | 73,2 min (autoterminado) | 80,1 min | 80,1 min |
-| Vulnerabilidades únicas verificadas por Strix | 22 | 15 | no disponible (dato truncado) |
-
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar. El autor reporta 73,5 tok/s en DGX Spark GB10 con offload de PLE a CPU en la variante GGUF.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de entrenamiento (`max_abs_diff = 0.0` en la transplantación de expertos, `0.0084%` de desplazamiento relativo en `self_attn.o_proj`) y de rendimiento de inferencia en otros formatos de la familia (por ejemplo, `73.5 tok/s` en DGX Spark GB10 con GGUF y offload de PLE a CPU; `67–87 tok/s` en Strata con MTP).
 
 ## Requisitos de hardware
 
-- NVFP4 (esta versión): 48 GB decimales (45 GiB) de pesos; requiere GPU Blackwell nativa o Marlin W4A16 en A100.
-- GPUs recomendadas: DGX Spark GB10 (128 GB UMA), RTX PRO 6000 96 GB, B200, 2× RTX 5090 para contexto de 1M con SGLang; A100 80 GB mediante Marlin W4A16.
-- Variante GGUF Q4_K_M: cabe en una GPU de 24 GB (RTX 3090, 4090, 5090) más 32 GB de RAM de sistema, con PLE Q8_0 offloadable a RAM.
-- Variante MLX 4-bit: Mac con Apple Silicon y 48 GB o más de memoria unificada (pico de carga medido de 36,4 GB).
-- Despliegue: SGLang (imagen lmsysorg/sglang:qwen4), llama.cpp, LM Studio, mlx-lm; los tags mencionan también vLLM y TGI como compatibles con el ecosistema.
-- Rendimiento: 73,5 tok/s medidos en DGX Spark GB10 CUDA con offload de PLE a CPU (GGUF). No hay datos de latencia para NVFP4 en la información disponible.
+- VRAM estimada: el repo NVFP4 ocupa 48 GB decimales (45 GiB); requiere aproximadamente esa cantidad de memoria para cargar los pesos completos.
+- GPU recomendadas: Blackwell nativo (DGX Spark GB10 con 128 GB UMA, RTX PRO 6000 96 GB, B200, 2× RTX 5090 con SGLang a 1M de contexto). A100 80 GB soportada mediante Marlin W4A16.
+- Consumer GPU: no cabe en GPUs de 24 GB en este formato NVFP4; para ese caso la familia ofrece la variante GGUF Q4_K_M (22 GB backbone + PLE Q8_0 de 22 GB offloadable a RAM + mmproj BF16 de 903 MB), que sí cabe en RTX 3090/4090/5090 con 32 GB+ de RAM de sistema.
+- Opciones de despliegue: SGLang (recomendado para 1M de contexto y Blackwell), transformers, y para las variantes hermanas llama.cpp/LM Studio (GGUF), mlx-lm (MLX-4bit) y Strata Engine (formato `.strata`).
+- Latencia y throughput: no disponibles para el formato NVFP4 en la información proporcionada; sí se reportan `73.5 tok/s` (GGUF en DGX Spark GB10 con offload de PLE) y `67–87 tok/s` (Strata con MTP) para variantes hermanas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CyberSec-Agent-v1 (este) | 35B MoE / 3B activos | 1M | Agente de ciberseguridad, sin censura | dealignai-community-v0.3 | HF, NVFP4/GGUF/MLX |
-| Qwen4-35B-A3B (vanilla) | 35B MoE / 3B activos | 1M | Propósito general | según Qwen | HF |
-| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 | 35B MoE / 3B activos | 1M | Base sin censura | dealignai-community | HF, NVFP4 |
+| Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-NVFP4 | 35B (3B activos) | 1M | NVFP4 (Experts-Only) | dealignai-community-v0.3 | Hugging Face, 149 descargas |
+| Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-GGUF | 35B (3B activos) | 1M | Q4_K_M + PLE Q8_0 | dealignai-community-v0.3 | Hugging Face (repo hermano) |
+| Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-MLX-4bit | 35B (3B activos) | 1M | 4.841 bpw mixto | dealignai-community-v0.3 | Hugging Face (repo hermano) |
+| dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4 | 35B (3B activos) | 1M (heredado) | NVFP4 | no disponible | Hugging Face (modelo base) |
 
-En la evaluación del autor, el modelo vanilla resolvió 22 vulnerabilidades únicas frente a 15 de dealignai, pero se autoterminó antes (73,2 min frente a 80,1 min); el dato de CyberSec-Agent-v1 no está disponible en el fragmento. No se dispone de comparación con otros modelos de ciberseguridad de la competencia en la información proporcionada.
+La comparativa se limita a la propia familia de releases del autor y al modelo base, ya que no se dispone de datos de benchmarks ni de otros modelos de ciberseguridad comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso ofensivo: el modelo está diseñado para seguridad autorizada; emplearlo contra sistemas sin permiso explícito puede ser ilegal en la mayoría de jurisdicciones.
-- Sin censura: la base dealignai elimina rechazos, por lo que puede generar contenido dañino fuera de contextos de seguridad; requiere controles de uso.
-- Riesgo de alucinación en hallazgos: puede reportar vulnerabilidades inexistentes o PoC que no funcionan; toda salida debe verificarse manualmente.
-- Licencia dealignai-community-v0.3: es una licencia "other" con condiciones comunitarias; revisar el archivo LICENSE antes de uso comercial.
-- El dato de rendimiento en el benchmark principal está truncado en la información disponible; no se puede confirmar la mejora frente a las bases.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
-- El contexto de 1M puede degradar la precisión en recuperación lejana; el autor afirma preservarla, pero no hay benchmarks públicos que lo confirmen.
-- El despliegue NVFP4 exige hardware Blackwell o Marlin; en GPUs más antiguas el rendimiento puede caer.
-- Idiomas: el español figura entre los soportados, pero no hay evaluación específica de calidad en castellano.
+- El modelo está orientado a ciberseguridad ofensiva y red team; su uso debe restringirse a entornos autorizados y con las garantías legales correspondientes.
+- La licencia `dealignai-community-v0.3` es no estándar; es necesario revisar el fichero LICENSE antes de cualquier uso comercial.
+- El recuento de parámetros (35B/3B) proviene del nombre del modelo y no está verificado; no debe inferirse VRAM a partir de él.
+- Al ser un ajuste sobre una base "uncensored", el riesgo de contenido dañino o inapropiado fuera de contexto autorizado es mayor que en modelos alineados estándar.
+- Riesgo de alucinación en detalles técnicos de exploits, versiones de software o rutas de código; conviene validar los hallazgos con herramientas reales.
+- No se han publicado benchmarks públicos que permitan verificar la preservación de capacidades generales tras el ajuste.
+- El formato NVFP4 requiere hardware Blackwell para rendimiento nativo; en otras GPU (A100) funciona vía Marlin W4A16 con posibles diferencias de rendimiento.
+- El tamaño del repo (47,7 GB) y las tablas PLE (38 GB) implican requisitos de almacenamiento y memoria elevados.
+- La model card no detalla el dataset de entrenamiento ni el número de tokens, lo que dificulta evaluar sesgos específicos.
 
 ## Enlaces
 
-- Hugging Face (NVFP4): https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-NVFP4
+- Hugging Face: https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-NVFP4
 - Variante MLX-4bit: https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-MLX-4bit
 - Variante GGUF: https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-GGUF
-- Modelo base sin censura: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- README en chino tradicional: README.zh-TW.md (en el repositorio)
-- Strix (framework de agentes de seguridad): no disponible en la información proporcionada
-- OopsSec Store (objetivo de evaluación): no disponible en la información proporcionada
+- Variante Strata: https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-Strata
+- Modelo base: https://huggingface.co/dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4
+- Strata Engine: https://github.com/Niko1221/Strata
+- README en chino tradicional: https://huggingface.co/Birdlex/Qwen4-35B-A3B-CyberSec-Agent-v1-NVFP4/blob/main/README.zh-TW.md

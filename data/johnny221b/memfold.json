@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - Johnny221B/memfold: MemFold: learned soft memory for long ...",
-      "url": "https://github.com/Johnny221B/memfold",
-      "snippet": "MemFold learns a fixed-budget soft memory and trains a reader to answer from it. This repository includes memory extraction, compressor pretraining, reader training, inference, and baseline implementations. Model weights on Hugging Face · Code"
-    },
-    {
-      "title": "memfold/docs at main · Johnny221B/memfold · GitHub",
-      "url": "https://github.com/Johnny221B/memfold/tree/main/docs",
-      "snippet": "MemFold: learned soft memory for long-context reasoning. Training, inference and evaluation. - memfold/docs at main · Johnny221B/memfold"
-    },
-    {
-      "title": "Johnny221B (haichuan wu) - Hugging Face",
-      "url": "https://huggingface.co/Johnny221B",
-      "snippet": "AI & ML interests ... Recent Activity updated a model about 9 hours ago ... published a model about 9 hours ago ... upvoted a paper about 1 month ago"
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models",
-      "snippet": "Explore machine learning models."
-    },
-    {
-      "title": "OpenModelDB",
-      "url": "https://openmodeldb.info/",
-      "snippet": "OpenModelDB is a community driven database of AI Upscaling models. We aim to provide a better way to find and compare models than existing sources."
-    }
-  ]
+  "sources": []
 }

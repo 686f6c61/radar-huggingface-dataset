@@ -2,92 +2,92 @@
 
 ## Resumen
 
-mxbai-rerank-large-v2-ONNX es una distribucion en formato ONNX del modelo de reranking mixedbread-ai/mxbai-rerank-large-v2, publicada por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de una conversion del checkpoint original de Mixedbread AI a grafos ONNX en varias precisiones de cuantizacion, empaquetados en un unico repositorio. El objetivo es permitir el despliegue del reranker en cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js) sin depender del stack de PyTorch.
+`Younicorn/mxbai-rerank-large-v2-ONNX` es un repositorio de grafos ONNX del modelo de reordenamiento (reranker) `mixedbread-ai/mxbai-rerank-large-v2`, publicado por el usuario Younicorn. No es un modelo nuevo: es una conversión a formato ONNX en varias precisiones (fp16, q4 y q4f16) del reranker original de Mixedbread AI, pensada para ejecutarse con ONNX Runtime en Python, C++, C#, transformers.js o WebGPU sin depender de PyTorch.
 
-El modelo base es un reranker de tipo cross-encoder construido sobre la arquitectura Qwen2, segun la etiqueta `qwen2` del repositorio. Su funcion es reordenar un conjunto de documentos candidatos en funcion de su relevancia respecto a una consulta, una pieza habitual en pipelines de recuperacion aumentada por generacion (RAG) y busqueda semantica de dos etapas. La relevancia practica de esta publicacion radica en la disponibilidad de variantes cuantizadas (fp16, q4, q4f16, q8f16) con metricas de calidad, velocidad y VRAM medidas sobre una GPU de consumo.
+El modelo base es un transformer de la familia Qwen2 (según las etiquetas del repositorio) especializado en reranking de pasajes para búsqueda y RAG: dada una consulta y un conjunto de documentos candidatos, asigna una puntuación de relevancia a cada par. El repositorio incluye todas las precisiones en un único lugar, con pesos externos (`*.onnx_data`), lo que facilita el despliegue en entornos con restricciones de memoria o sin GPU dedicada.
 
-El repositorio ocupa 7,8 GB e incluye los pesos externos de cada grafo (`*.onnx_data`). La licencia es Apache 2.0, heredada del modelo original. No se especifican idiomas soportados ni pipeline en los metadatos de Hugging Face.
+Es relevante ahora porque los rerankers son una pieza clave en pipelines de recuperación aumentada (RAG) y búsqueda semántica, y disponer de variantes ONNX cuantizadas permite integrarlos en aplicaciones de producción con hardware modesto (incluso CPU o navegador) manteniendo una fidelidad alta respecto al grafo float32 de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen2 (cross-encoder de reranking, segun tag `qwen2`) |
+| Arquitectura | Transformer (familia Qwen2, según etiquetas del repo) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, q4 (pesos 4 bits, computo fp32), q4f16 (pesos 4 bits, computo fp16), q8f16 (pesos 8 bits, computo fp16) |
+| Tipos de cuantizacion | fp16, q4 (4 bits, cómputo fp32), q4f16 (4 bits, cómputo fp16) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Tamano del repo | 7.8 GB |
+| Libreria | onnx |
+| Modelo base | mixedbread-ai/mxbai-rerank-large-v2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un reranker cross-encoder basado en Qwen2, segun la etiqueta de arquitectura del repositorio. En un cross-encoder, la consulta y el documento se procesan conjuntamente y el modelo produce una puntuacion de relevancia, a diferencia de los bi-encoders que generan embeddings independientes. Esto lo hace adecuado para la fase de reordenacion de un pipeline de recuperacion, no para la recuperacion inicial sobre grandes corpus.
+El repositorio no documenta el entrenamiento del modelo base; se limita a la conversión a ONNX. Según las etiquetas, el modelo subyacente pertenece a la arquitectura Qwen2, un transformer decoder-only adaptado aquí como reranker (cabeza de puntuación de relevancia sobre pares consulta-documento). No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
 
-Esta publicacion concreta no aporta informacion sobre el entrenamiento del modelo base: no se detallan el numero de tokens, la composicion del dataset ni si hubo ajuste con RLHF o DPO. La contribucion tecnica del repositorio es la conversion a ONNX y la cuantizacion en cuatro precisiones, con grafos float32 de referencia que no se publican. Las variantes que perdian calidad fueron descartadas y no se listan. Se mencionan ademas variantes mxfp4, fp8 e int16 sin metricas de velocidad ni VRAM medidas.
+La innovación técnica del repositorio es la conversión multi-precisión a ONNX Runtime: se publican grafos `fp16` (pesos y cómputo float16), `q4` (pesos de 4 bits con cómputo float32, orientado a CPU y WASM) y `q4f16` (pesos de 4 bits con cómputo float16, orientado a GPU y WebGPU). Los grafos float32 de referencia no se publican. Según la model card, las variantes que perdían calidad o no aportaban ganancia fueron eliminadas.
 
 ## Capacidades
 
-- Reranking de documentos: asigna una puntuacion de relevancia a pares consulta-documento, pensado para reordenar resultados de un retriever previo.
-- Evaluacion medida en tareas de reranking: bitext-fr-en y squad-en, con ndcg10 reportado por el autor.
-- Ejecucion multiplataforma via ONNX Runtime: Python, C++, C#, transformers.js, WebGPU, wasm.
-- Despliegue en CPU (variante q4) y en GPU (fp16, q4f16, q8f16).
-- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio; es un modelo discriminativo de scoring.
+- Reranking de pares consulta-documento: asigna una puntuación de relevancia a cada candidato.
+- Ejecución en ONNX Runtime desde Python, C++, C#, transformers.js y WebGPU.
+- Variantes para CPU/WASM (`q4`) y para GPU/WebGPU (`fp16`, `q4f16`).
+- Uso como segunda etapa en pipelines de búsqueda y RAG (recuperación + reordenamiento).
+- Capacidades multilingües: no disponibles en la información proporcionada (la model card menciona evaluación en `bitext-fr-en` y `squad-en`, pero no declara lista de idiomas).
+- Tool calling, agentes, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- RAG de dos etapas: usar un bi-encoder para recuperar, por ejemplo, 50-100 candidatos y aplicar este reranker para reordenarlos antes de pasarlos al modelo generador; mejora la precision del contexto inyectado.
-- Busqueda semantica en documentacion tecnica: reordenar resultados de un indice vectorial para que los fragmentos mas relevantes aparezcan primero.
-- Atencion al cliente con base de conocimiento: puntuar articulos candidatos frente a la consulta del usuario y seleccionar los mas pertinentes antes de responder.
-- Despliegue en CPU sin GPU: la variante q4 (1.632 MB) permite integrar el reranker en servicios con recursos limitados usando ONNX Runtime.
-- Inferencia en navegador: las variantes compatibles con WebGPU y wasm permiten ejecutar el reranking en el cliente con transformers.js.
-- Evaluacion de calidad de recuperacion: usar el modelo como juez de relevancia para medir y comparar pipelines de busqueda (ndcg, precision).
-- Filtrado de resultados en motores de busqueda internos: reordenar coincidencias de un buscador lexico para mejorar la relevancia percibida.
+- RAG en producción: reordenar los top-k documentos recuperados por un retriever vectorial antes de pasarlos al LLM generador, usando la variante `q4f16` en GPU para reducir latencia y memoria.
+- Búsqueda empresarial en CPU: desplegar la variante `q4` (1,6 GB, ejecutable en CPU/WASM) en servidores sin GPU para reordenar resultados de búsqueda interna.
+- Aplicaciones en navegador: integrar `q4f16` vía transformers.js/WebGPU para reranking local sin enviar datos al servidor.
+- Evaluación de calidad de recuperación: usar el modelo como referencia para medir nDCG@10 en conjuntos propios (la model card reporta nDCG@10 del 100 % en `bitext-fr-en` y ~97 % en `squad-en`).
+- Filtrado de candidatos en pipelines de QA: puntuar pasajes de un corpus antes de extraer respuestas, aprovechando que el reranker es más barato que un LLM generador.
+- Servicios multi-lenguaje: al publicarse como ONNX, puede consumirse desde servicios C# o C++ sin stack de Python, útil en backends empresariales.
+- Prototipado rápido con ONNX Runtime: cargar directamente los grafos con pesos externos para experimentar con distintas precisiones sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas por el autor, medidas sobre una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA salvo en las precisiones solo-CPU. La calidad se expresa como ndcg10 (mayor es mejor).
+Datos de la model card, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecuta en | Calidad (bitext-fr-en) | Calidad (squad-en) | Velocidad | VRAM |
-|---|---|---|---|---|---|---|
-| fp16 | 3.090 MB | GPU, WebGPU | ndcg10 100,00 % | ndcg10 96,90 % | 3,2 items/s | 5.373 MB |
-| q4 | 1.632 MB | CPU | ndcg10 100,00 % | ndcg10 96,88 % | no disponible | no disponible |
-| q4f16 | 1.206 MB | GPU, WebGPU | ndcg10 100,00 % | ndcg10 97,32 % | 3,1 items/s | 3.455 MB |
-| q8f16 | 1.861 MB | GPU, wasm | ndcg10 100,00 % | ndcg10 96,90 % | 3,1 items/s | 4.131 MB |
+| Precision | Tamano | Ejecucion | Calidad (nDCG@10) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 3.090 MB | GPU | bitext-fr-en 100,00 % · squad-en 96,90 % | 3,3 queries/s | 3.467 MB |
+| q4 | 1.632 MB | CPU, WASM | bitext-fr-en 100,00 % · squad-en 96,88 % | 0,014 queries/s | 1.597 MB |
+| q4f16 | 1.206 MB | GPU, WebGPU | bitext-fr-en 100,00 % · squad-en 97,32 % | 3,0 queries/s | 1.569 MB |
 
-No se han publicado resultados de benchmarks comparativos con otros rerankers en la informacion disponible.
+La fidelidad se mide como similitud coseno de las salidas frente al grafo float32 (1 = idéntico). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible, ya que el modelo es un reranker y no un LLM generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5.373 MB en fp16, 3.455 MB en q4f16 y 4.131 MB en q8f16, medidas sobre RTX 4070 Ti.
-- La variante q4 esta pensada para CPU y no requiere GPU.
-- Cabe en GPU de consumo: una RTX 4070 Ti de 12 GB ejecuta todas las variantes GPU con margen amplio; por VRAM, tarjetas de 6-8 GB deberian cubrir q4f16 y q8f16.
-- Despliegue mediante ONNX Runtime en Python, C++, C#, transformers.js, WebGPU y wasm.
-- Throughput medido: aproximadamente 3,1-3,2 items/s en las variantes GPU probadas.
-- No se proporcionan latencias por item ni datos de rendimiento para mxfp4, fp8 o int16.
+- VRAM/RAM estimada: `fp16` ~3,5 GB en GPU; `q4f16` ~1,6 GB en GPU; `q4` ~1,6 GB en CPU/RAM.
+- GPU recomendadas: RTX 4070 Ti (medida de referencia), cualquier GPU con CUDA y ≥4 GB para `fp16`; `q4f16` cabe en GPUs consumer de 4 GB o más.
+- Cabe en consumer GPU: sí, en RTX 3060/4060/4070 y similares con las variantes cuantizadas.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), WebGPU en navegador.
+- Latencia y throughput: ~3,3 queries/s en GPU con `fp16`; ~3,0 queries/s con `q4f16`; ~0,014 queries/s en CPU con `q4` (mediciones de la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mxbai-rerank-large-v2-ONNX (esta ficha) | Cross-encoder Qwen2 | no disponible | no disponible | Apache 2.0 | ONNX |
-| mixedbread-ai/mxbai-rerank-large-v2 | Cross-encoder Qwen2 | no disponible | no disponible | Apache 2.0 | safetensors |
-| BGE-reranker-v2-m3 | Cross-encoder | no disponible | no disponible | no disponible | safetensors, ONNX |
-| Cohere Rerank | Reranker comercial (API) | no disponible | no disponible | propietaria | API |
+| Younicorn/mxbai-rerank-large-v2-ONNX | no disponible | no disponible | apache-2.0 | ONNX (fp16, q4, q4f16) | Conversión ONNX del reranker de Mixedbread |
+| mixedbread-ai/mxbai-rerank-large-v2 | no disponible | no disponible | apache-2.0 | safetensors (modelo base) | Modelo original en PyTorch |
+| Otros rerankers (p. ej. bge-reranker, Cohere Rerank) | no disponible | no disponible | no disponible | no disponible | No hay datos en la información proporcionada |
 
-Los datos de los modelos alternativos no estan disponibles en la informacion proporcionada; la comparacion se limita a categoria, licencia y formato de distribucion.
+No se dispone de datos suficientes para una comparativa detallada con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de reranking, no de generacion: no produce texto ni responde preguntas por si mismo.
-- No se documentan sesgos conocidos, pero al derivar de un modelo base sin informacion de entrenamiento publicada en esta ficha, no pueden descartarse sesgos en los datos originales.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si de puntuaciones poco fiables fuera de la distribucion de entrenamiento.
-- No se especifican idiomas soportados; las unicas evaluaciones publicadas son en frances-ingles (bitext-fr-en) e ingles (squad-en).
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion reciente sin validacion comunitaria.
-- Los grafos float32 de referencia no se publican, lo que dificulta reproducir las metricas de fidelidad.
-- No se ofrecen metricas para las variantes mxfp4, fp8 e int16, por lo que su calidad no esta verificada.
+- Modelo especializado en reranking: no es un LLM generativo, no produce texto libre.
+- No se documentan sesgos conocidos ni riesgos de alucinación específicos en la información disponible.
+- La lista de idiomas soportados no está declarada; la evaluación se limita a `bitext-fr-en` y `squad-en`.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base `mixedbread-ai/mxbai-rerank-large-v2`.
+- Los grafos float32 de referencia no se publican; la fidelidad se mide frente a ellos pero no son accesibles.
+- El rendimiento en CPU con `q4` es muy bajo (0,014 queries/s), poco adecuado para cargas interactivas.
+- El repositorio tiene 31 descargas y 0 likes: es una conversión de terceros, no oficial de Mixedbread AI.
 
 ## Enlaces
 

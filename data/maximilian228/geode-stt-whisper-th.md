@@ -2,103 +2,99 @@
 
 ## Resumen
 
-Geode-STT-whisper-th es un paquete de reconocimiento automatico del habla (ASR) derivado de Whisper large-v3, afinado para tailandes por el grupo biodatlab y convertido al formato de sherpa-onnx por el proyecto Geode. Su proposito es proporcionar transcripcion offline en dispositivo dentro de la aplicacion Android Geode, con soporte para tailandes (th) e ingles (en). No se trata de un modelo entrenado desde cero, sino de una exportacion ONNX cuantizada en int8 del checkpoint `biodatlab/whisper-th-large-v3-combined` (revision `ba7197f618`), pensada para ejecutarse con la libreria sherpa-onnx.
+Geode-STT-whisper-th es un paquete de reconocimiento automatico del habla (ASR) en formato sherpa-onnx derivado de Whisper large-v3, afinado para tailandes por biodatlab y convertido por el proyecto Geode para su uso en la aplicacion Android Geode (inferencia local, sin conexion). El modelo base es `biodatlab/whisper-th-large-v3-combined`, una adaptacion de Whisper large-v3 de OpenAI con decodificador de 32 capas, y el paquete incluye los ficheros ONNX cuantizados en int8 para encoder y decoder junto al vocabulario de tokens.
 
-La arquitectura subyacente es la de Whisper large-v3: un transformer encoder-decoder con 32 capas en el decoder, entrenado originalmente por OpenAI sobre audio y texto multilingue. El paquete incluye unicamente los artefactos de inferencia (`large-v3-encoder.int8.onnx`, `large-v3-decoder.int8.onnx` y `large-v3-tokens.txt`), no los pesos originales en safetensors. El repositorio ocupa 1,8 GB.
-
-Su relevancia actual radica en que, segun la model card, es el unico modelo medido por el autor que alcanza el objetivo del 10 % de error sobre tailandes (CER 6,14 % en FLEURS), a costa de un coste computacional elevado: en un Redmi Note 9 Pro tarda aproximadamente 99 segundos en procesar un audio de 10 segundos, con un pico de memoria de 3,7 GB, por lo que solo es utilizable en dispositivos de gama alta.
+Su relevancia practica radica en que es el unico modelo medido por el autor que alcanza el objetivo del 10 % de error en tailandes (CER del 6,14 % en FLEURS), a costa de un coste computacional muy alto: un clip de 10 segundos tarda unos 99 segundos y consume 3,7 GB de memoria en un Redmi Note 9 Pro, por lo que solo es viable en telefonos de gama alta. La licencia es Apache-2.0 y soporta tailandes e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3), decoder de 32 capas |
-| Parametros totales | no disponible |
+| Arquitectura | Whisper large-v3 (transformer encoder-decoder, 32 capas en decoder) |
+| Parametros totales | no disponible (repo de 1,8 GB en ONNX int8) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio tipica de Whisper large-v3: 30 s) |
-| Tipos de cuantizacion | int8 (MatMul, QInt8) |
+| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
+| Tipos de cuantizacion | int8 (MatMul, QInt8) en encoder y decoder |
 | Idiomas soportados | tailandes (th), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (encoder y decoder int8) |
+| Formato de pesos | ONNX (sherpa-onnx): `large-v3-encoder.int8.onnx`, `large-v3-decoder.int8.onnx`, `large-v3-tokens.txt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Whisper de OpenAI en su variante large-v3, un transformer encoder-decoder con decoder de 32 capas. Los pesos proceden del fine-tune tailandes `biodatlab/whisper-th-large-v3-combined`, que parte de Whisper large-v3 y se adapta al tailandes. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion corresponde al modelo base y no se reproduce en la ficha del paquete.
+El modelo es un Whisper large-v3 estandar: encoder-decoder transformer con decoder de 32 capas, adaptado al tailandes mediante el fine-tune de biodatlab sobre `whisper-th-large-v3-combined` (revision `ba7197f618`). La conversion a sherpa-onnx se realizo mapeando los pesos de Hugging Face al layout de openai-whisper y exportando con `scripts/whisper/export-onnx.py --model large-v3`, generando los ficheros ONNX cuantizados en int8 (MatMul, QInt8) que componen el paquete.
 
-La innovacion tecnica de este artefacto es el proceso de exportacion: los pesos de Hugging Face se remapean al layout de openai-whisper y se exportan con `scripts/whisper/export-onnx.py` (opcion `--model large-v3`) mediante sherpa-onnx, con cuantizacion int8 (MatMul, QInt8). El resultado son dos ficheros ONNX (encoder y decoder) mas el vocabulario de tokens, optimizados para inferencia en CPU con sherpa-onnx. No se mencionan tecnicas adicionales como decodificacion especulativa o attention linear.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. La innovacion relevante no es arquitectonica sino de empaquetado: la exportacion a ONNX int8 permite ejecutar un large-v3 completo en CPU de movil mediante sherpa-onnx, con el compromiso de latencia descrito en la seccion de hardware.
 
 ## Capacidades
 
-- Transcripcion de voz a texto offline (on-device), sin conexion a red.
-- Reconocimiento de tailandes e ingles, con metricas medidas en FLEURS (CER para th, WER para en).
-- Ejecucion mediante sherpa-onnx con el tipo de modelo `whisper`.
-- Inferencia en CPU con hilos configurables (medido con 4 hilos).
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio mas alla de la propia transcripcion.
-- No se documenta modo thinking ni capacidades multimodales adicionales.
-- Capacidades multilingues limitadas a los dos idiomas indicados (th, en).
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en tailandes e ingles.
+- Ejecucion local y sin conexion en dispositivos Android a traves de sherpa-onnx.
+- Soporte de audio de hasta 30 segundos por inferencia, caracteristico de Whisper.
+- Inferencia en CPU con cuantizacion int8 (MatMul, QInt8).
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
+- No se documenta traduccion explicita, aunque Whisper large-v3 soporta tareas de traduccion en su formulacion original; el paquete esta orientado a transcripcion.
 
 ## Casos de uso
 
-- Transcripcion de notas de voz en tailandes dentro de la app Geode: el modelo procesa audio localmente sin enviar datos a servidores, lo que encaja con requisitos de privacidad; su CER de 6,14 % en FLEURS lo hace adecuado para dictado en gama alta.
-- Subtitulado offline de audio en ingles: con un WER de 5,4 % en FLEURS, puede generar transcripciones para contenido hablado en ingles en dispositivos compatibles.
-- Dictado bilingue th/en en entornos sin conectividad: util para trabajo de campo, viajes o zonas con red limitada, al ejecutarse con sherpa-onnx en CPU.
-- Archivado y busqueda de audio: transcribir grabaciones para indexarlas y permitir busqueda por texto en tailandes e ingles, siempre que el dispositivo tenga recursos suficientes.
-- Investigacion sobre ASR tailandes: sirve como referencia reproducible en formato ONNX para comparar con otros fine-tunes tailandeses, dado que el autor lo presenta como el unico que alcanza el objetivo del 10 % de error.
-- Integracion en pipelines sherpa-onnx existentes: al usar el tipo de modelo `whisper` y ficheros encoder/decoder int8, puede sustituir otros paquetes whisper en flujos ya basados en sherpa-onnx sin cambiar la API.
-- Prototipado de asistentes de voz en Android: permite validar la calidad de transcripcion tailandesa antes de migrar a un motor propio, aunque con latencias altas en hardware de gama media.
+- Dictado por voz en la aplicacion Geode: el paquete se usa como uno de los reconocedores de voz de Geode 0.10.11 o superior para entrada de voz en el chat, conversacion manos libres y lectura de respuestas, todo offline; es adecuado por su precision en tailandes (CER 6,14 % en FLEURS) aunque limitado a telefonos de gama alta.
+- Transcripcion de notas de voz en tailandes en movil: clips cortos (hasta 30 s) procesados en CPU con sherpa-onnx; el modelo alcanza el objetivo del 10 % de error que ningun otro modelo medido por el autor logra en tailandes.
+- Subtitulado offline de grabaciones cortas en tailandes o ingles: util en escenarios sin conectividad donde se requiere precision y no latencia, dado el RTF de 9,95 en el dispositivo de referencia.
+- Procesamiento por lotes en servidor con sherpa-onnx: el formato ONNX int8 permite desplegar en CPU sin GPU para transcripcion de archivos en tailandes/ingles, aprovechando que el modelo es autocontenido (encoder, decoder y tokens).
+- Integracion en aplicaciones Android mediante sherpa-onnx CLI o librerias: el paquete sigue el formato estandar de sherpa-onnx (`whisper` model type), lo que simplifica la carga desde codigo.
+- Evaluacion comparativa de ASR en tailandes: el modelo sirve como referencia de precision (CER 6,14 % en FLEURS con 30 enunciados) frente a alternativas mas ligeras.
+- Transcripcion en ingles en movil: WER del 5,4 % en FLEURS, adecuado para dictado en ingles aunque con el mismo coste de latencia del large-v3.
 
 ## Benchmarks y rendimiento
 
-| Idioma | Metrica | Error % | Enunciados | Metodo |
+Datos medidos por el autor con sherpa-onnx, ficheros del paquete, CPU de portatil, FLEURS test normalizado (sin mayusculas ni puntuacion):
+
+| Idioma | Metrica | Error % | Enunciados | Medido como |
 |---|---|---|---|---|
 | th | CER | 6,14 | 30 | sherpa-onnx, ficheros del paquete, CPU de portatil |
-| en | WER | 5,40 | 30 | sherpa-onnx, ficheros del paquete, CPU de portatil |
+| en | WER | 5,4 | 30 | sherpa-onnx, ficheros del paquete, CPU de portatil |
 
-Rendimiento en dispositivo (Redmi Note 9 Pro, Snapdragon 720G, sherpa-onnx v2.0.1 CLI, 4 hilos):
+Rendimiento en movil (Redmi Note 9 Pro, Snapdragon 720G, sherpa-onnx v2.0.1 CLI, 4 hilos):
 
-| Metrica | Valor |
-|---|---|
-| Tiempo de carga | 18,7 s |
-| RTF (audio de 10 s) | 9,95 |
-| Pico de RSS (VmHWM) | 3701 MB |
+| Carga (s) | RTF (clip de 10 s) | RSS pico (VmHWM) MB |
+|---|---|---|
+| 18,7 | 9,95 | 3701 |
 
-No se han publicado resultados de benchmarks comparativos con MMLU, HumanEval o GSM8K en la informacion disponible, al tratarse de un modelo ASR.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: pico de RSS medido de 3701 MB en CPU; en GPU se desconoce el consumo, no disponible.
-- GPU recomendadas: no disponible; la model card solo documenta ejecucion en CPU.
-- ¿Cabe en GPU consumer? No hay datos; por tamano (large-v3 int8, repo de 1,8 GB) seria plausible en GPUs con 4-8 GB, pero no se ha medido.
-- Despliegue: sherpa-onnx (version medida v2.0.1 CLI); no se documentan vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia: RTF 9,95 en Snapdragon 720G con 4 hilos (audio de 10 s tarda ~99 s); carga de 18,7 s.
-- Throughput: no disponible.
+- VRAM/RAM: en movil, pico de RSS de 3701 MB (3,7 GB) para un clip de 10 s; en CPU de portatil el modelo funciona con los ficheros ONNX int8.
+- GPU recomendadas: no disponible; el paquete esta orientado a CPU via sherpa-onnx. En servidor, cualquier CPU moderna con al menos 4 GB de RAM libre para el proceso.
+- Cabe en GPU consumer: no se documenta; el despliegue previsto es CPU (movil o portatil).
+- Opciones de despliegue: sherpa-onnx (CLI v2.0.1 o librerias), formato `whisper` de sherpa-onnx. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF de 9,95 en Snapdragon 720G con 4 hilos (un clip de 10 s tarda ~99 s); carga inicial de 18,7 s. En CPU de portatil no se reporta latencia, solo los resultados de error.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/audio | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Geode-STT-whisper-th (este) | large-v3 (no disponible en cifra) | ventana Whisper (30 s tipico) | th CER 6,14 %, en WER 5,4 % (FLEURS, 30 enunciados) | Apache-2.0 | Hugging Face, formato ONNX sherpa-onnx |
-| biodatlab/whisper-th-large-v3-combined | large-v3 | ventana Whisper | no disponible en esta ficha | Apache-2.0 | Hugging Face (pesos originales) |
-| openai/whisper-large-v3 | large-v3 | ventana Whisper (30 s) | no disponible en esta ficha | Apache-2.0 | Hugging Face, OpenAI |
+| Geode-STT-whisper-th (este) | no disponible (large-v3, 32 capas decoder) | clips de hasta 30 s | CER th 6,14 %; WER en 5,4 % (FLEURS) | Apache-2.0 | Hugging Face, formato sherpa-onnx ONNX int8 |
+| biodatlab/whisper-th-large-v3-combined | large-v3 | 30 s | no disponible en la informacion | Apache-2.0 | Hugging Face (modelo base) |
+| Whisper large-v3 (OpenAI) | large-v3 | 30 s | no disponible en la informacion | Apache-2.0 | Hugging Face / openai-whisper |
 
-No se dispone de datos de rendimiento medidos para los modelos comparables dentro de la informacion proporcionada; las cifras de la tabla para alternativas se indican como no disponibles.
+El autor indica que este es el unico modelo medido que alcanza el objetivo del 10 % de error en tailandes; no se aportan cifras de los modelos comparados.
 
 ## Limitaciones y advertencias
 
-- Alto coste computacional: RTF de 9,95 y pico de 3,7 GB en un Snapdragon 720G implican que solo es utilizable en dispositivos de gama alta; en gama media resulta impractical para uso interactivo.
-- Idiomas limitados a tailandes e ingles; no cubre otras lenguas.
-- Metricas medidas sobre solo 30 enunciados por idioma en FLEURS, muestra pequena que puede no reflejar el rendimiento en dominios reales (acentos, ruido, habla espontanea).
-- Riesgo de alucinacion inherente a Whisper en segmentos con silencio o ruido; no se documenta mitigacion especifica.
-- Sesgos no documentados en la model card; no hay informacion sobre sesgos demograficos o dialectales.
-- Licencia Apache-2.0 permite uso comercial, pero requiere mantener la atribucion a OpenAI (Whisper large-v3) y a biodatlab (fine-tune tailandes), tal como indica la seccion Attribution.
-- El paquete no incluye pesos en safetensors ni scripts de entrenamiento; solo artefactos de inferencia ONNX.
-- Dependencia de sherpa-onnx y del layout exportado; cambios en la libreria pueden afectar la compatibilidad.
-- No se documenta soporte para GPU ni optimizaciones de latencia adicionales.
+- Coste computacional muy alto en movil: RTF de 9,95 y 3,7 GB de pico en un Snapdragon 720G; el autor lo califica de usable solo en telefonos de gama alta hasta que Whisper corra en el motor propio de Geode.
+- Latencia incompatible con interaccion en tiempo real en dispositivos de gama media: un clip de 10 s tarda ~99 s.
+- Evaluacion limitada: solo 30 enunciados por idioma en FLEURS, sin normalizacion de puntuacion ni mayusculas; no hay datos de dominios ruidosos, acentos o audio largo.
+- Cobertura linguistica restringida a tailandes e ingles; no se documenta soporte de otros idiomas.
+- Riesgo de alucinacion propio de Whisper en audio silencioso o ruidoso; no se documentan mecanismos de mitigacion en el paquete.
+- Sesgos no documentados en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero se debe mantener la atribucion a OpenAI (Whisper large-v3), biodatlab (fine-tune tailandes) y al proyecto Geode (conversion).
+- El paquete depende del formato y version de sherpa-onnx (probado con v2.0.1); cambios de version pueden afectar la compatibilidad.
+- No se documentan opciones de cuantizacion distintas de int8 ni versiones en otros formatos (GGUF, safetensors).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-whisper-th
 - Modelo base: https://huggingface.co/biodatlab/whisper-th-large-v3-combined
-- Repositorio sherpa-onnx (scripts de exportacion `scripts/whisper/export-onnx.py`): no disponible como URL en la informacion proporcionada
-- OpenAI Whisper large-v3: no disponible como URL en la informacion proporcionada
-- Documentacion interna del proyecto Geode (`docs/stt-plan.md`): no disponible como URL publica en la informacion proporcionada
+- Aplicacion Geode: https://geode.tifu.xyz
+- Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode
+- Repositorio sherpa-onnx (scripts de exportacion): https://github.com/k2-fsa/sherpa-onnx

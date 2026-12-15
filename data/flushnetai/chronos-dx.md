@@ -2,113 +2,95 @@
 
 ## Resumen
 
-Chronos DX es una familia de modelos de lenguaje de gran tamano desarrollada por Flushnet AI, publicada en Hugging Face bajo el identificador FlushnetAI/Chronos-DX. Segun la model card del autor, no se trata de un unico modelo sino de una familia con clases de 8B, 12B, 20B, 32B, 40B, 70B y 80B parametros, donde solo la variante de 8B se presenta como referencia actual de la familia con una demo local en navegador; el resto se ofrece mediante entrenamiento o construccion a medida. El objetivo declarado es cubrir dos modos de despliegue complementarios: inferencia local, privada y segura en entornos controlados por el cliente, y despliegue en nube con alta concurrencia y autoescalado.
+Chronos DX es una familia de modelos de lenguaje de gran tamano desarrollada por Flushnet AI, orientada a despliegues de IA generativa privados, personalizables y de produccion. La model card describe dos modos de despliegue complementarios: inferencia local/privada en entornos controlados por el cliente (navegador, estaciones de trabajo, servidores locales, edge) y despliegue en nube con alta escalabilidad para APIs gestionadas y servicios con alta concurrencia.
 
-El modelo se posiciona como una propuesta de IA generativa orientada a produccion, personalizacion y especializacion por dominio, con servicios asociados de fine-tuning (LoRA/QLoRA, supervisado), generacion de datasets sinteticos, evaluacion, cuantizacion a GGUF y validacion en produccion. Los idiomas declarados en los metadatos son ingles (en) e italiano (it), lo que contrasta con el enfasis de la model card en cargas de trabajo multilingues sin detallar que idiomas adicionales estarian cubiertos.
+La familia cubre clases de tamano de 8B, 12B, 20B, 32B, 40B, 70B y 80B, aunque solo la variante densa de 32B (32.085B parametros totales, ~32B activos) dispone de pesos descargables publicados en un repositorio GGUF independiente. El resto de clases se ofrecen como entrenamiento o construccion a medida bajo peticion. La model card no especifica arquitectura interna, longitud de contexto, datos de entrenamiento ni licencia.
 
-La relevancia del lanzamiento es limitada por la ausencia de informacion tecnica verificable: la model card no especifica arquitectura, longitud de contexto, composicion del dataset de entrenamiento, numero de tokens, ni resultados de benchmarks. La licencia tampoco esta declarada, y el repositorio registra 0 descargas y 0 likes en la fecha de creacion indicada (2026-09-21). En el momento de redactar esta ficha, la busqueda web no ha devuelto ningun resultado relevante sobre el modelo: los unicos resultados obtenidos tratan sobre variedades de morera y no guardan relacion con Chronos DX.
+El modelo esta etiquetado para generacion de texto e instruction-following, con soporte declarado de ingles e italiano. Su relevancia actual radica en la propuesta de un mismo linaje de modelos utilizable tanto en inferencia local privada como en despliegues cloud escalables, con servicios de personalizacion y fine-tuning (LoRA/QLoRA, SFT) orientados a empresa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica transformer, MoE, SSM ni hibrida) |
-| Parametros totales | Familia con clases de 8B, 12B, 20B, 32B, 40B, 70B y 80B; no se indica el numero exacto de parametros de ningun artefacto publicado |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible |
+| Parametros totales | 32.085B en la variante Dense 32B GGUF; el resto de clases (8B, 12B, 20B, 40B, 70B, 80B) solo como entrenamiento a medida |
+| Parametros activos | ~32B en la variante Dense 32B (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF y "artefactos cuantizados soportados" mencionados de forma generica; no se detallan niveles (Q4_K_M, Q8_0, etc.) |
-| Idiomas soportados | en, it (segun metadatos de Hugging Face); la model card menciona cargas multilingues sin detallar idiomas |
+| Tipos de cuantizacion | GGUF y artefactos cuantizados soportados (tipos concretos no disponibles) |
+| Idiomas soportados | ingles (en), italiano (it) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (se mencionan GGUF y artefactos cuantizados como salidas del servicio de cuantizacion) |
+| Formato de pesos | GGUF (variante Dense 32B); otros formatos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no incluye ningun detalle sobre la arquitectura interna del modelo. La model card no menciona si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un diseno hibrido, ni describe mecanicas de atencion, estrategias de decodificacion especulativa o tecnicas de optimizacion de inferencia. Tampoco se documenta la longitud de contexto soportada, un dato critico para evaluar su idoneidad en tareas de contexto largo.
+La model card no detalla la arquitectura interna del modelo (tipo de transformer, atencion, normalizacion, etc.). La unica referencia estructural es que la variante de 32B es un modelo denso con 32.085B parametros totales y aproximadamente 32B activos, lo que descarta una arquitectura MoE en esa variante. No se indica nada sobre las clases 8B, 12B, 20B, 40B, 70B u 80B mas alla de su disponibilidad como construccion a medida.
 
-En cuanto al entrenamiento, la model card describe capacidades de servicio (fine-tuning supervisado, LoRA/QLoRA, preparacion de datasets, generacion de datasets sinteticos, evaluacion y benchmarks, model merge, cuantizacion GGUF y validacion en produccion) pero no aporta informacion sobre el entrenamiento base del modelo: no se indica el numero de tokens, la composicion del corpus, si hubo fases de RLHF, DPO u otra forma de alineamiento, ni si existen tokenizador o vocabulario documentados. La unica referencia concreta a versionado indica que las ediciones especificas usan identificadores de version o build explicitos para poder rastrear variantes y artefactos de despliegue por separado.
+Tampoco se publican datos sobre el corpus de entrenamiento (numero de tokens, composicion, filtrado), ni sobre el proceso de alineacion (RLHF, DPO, SFT). La model card menciona servicios de entrenamiento y personalizacion bajo peticion: fine-tuning supervisado, LoRA/QLoRA, especializacion de dominio, generacion de datasets sinteticos, evaluacion, merge de modelos y cuantizacion a GGUF. No se describen innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-Segun la model card, y condicionadas al modelo, la personalizacion y el objetivo de despliegue seleccionados, las capacidades pueden incluir:
-
-- Seguimiento de instrucciones (instruction following).
-- Generacion de texto general.
-- Asistencia en programacion e ingenieria de software.
-- Tareas de infraestructura y orientadas a nube.
-- Especializacion empresarial y por dominio.
-- Salidas estructuradas.
-- Cargas de trabajo multilingues (idiomas concretos no detallados; metadatos: en, it).
-- Inferencia privada y local.
-- Inferencia en nube escalable.
-- Adaptacion del modelo al cliente.
-- Reentrenamiento y actualizaciones del modelo.
-- Fine-tuning con LoRA / QLoRA.
-- Fine-tuning supervisado.
-- Evaluacion del modelo y pruebas de regresion.
-- Artefactos GGUF y cuantizados soportados.
-- Soporte de despliegue local, en nube y empresarial privado.
-
-No se menciona en la informacion disponible soporte explicito de tool calling, function calling, razonamiento multi-paso, modo "thinking", vision, audio ni otras capacidades multimodales.
+- Generacion de texto general e instruction-following.
+- Asistencia en codigo y tareas de ingenieria de software.
+- Tareas de infraestructura y automatizacion cloud.
+- Especializacion empresarial y de dominio (mediante personalizacion).
+- Salidas estructuradas (structured outputs).
+- Cargas de trabajo multilingues, limitadas a ingles e italiano segun las etiquetas.
+- Inferencia local/privada y despliegue cloud escalable.
+- Adaptacion especifica por cliente, reentrenamiento y actualizaciones.
+- Fine-tuning con LoRA/QLoRA y SFT.
+- Evaluacion de modelos y pruebas de regresion.
+- Artefactos GGUF y cuantizados para despliegue local.
+- No se menciona soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistencia a la programacion en entorno privado: la variante de 8B puede ejecutarse en estaciones de trabajo controladas por el cliente para autocompletado, revision de codigo y explicacion de fragmentos sin enviar codigo propietario a servicios externos, lo que encaja con el enfoque de IA local y segura declarado. No se dispone de datos de contexto ni de rendimiento en HumanEval para cuantificar su calidad real en esta tarea.
-- Extraccion estructurada de informacion: la model card cita explicitamente las salidas estructuradas y la extraccion de informacion como capacidad y caso de uso, lo que permite emplearlo en pipelines que conviertan documentos no estructurados en JSON u otros formatos validables, siempre que se verifique el esquema en cada iteracion.
-- Automatizacion de infraestructura y nube: el modelo se orienta a tareas de infraestructura y automatizacion cloud, por lo que puede emplearse para generar manifiestos, plantillas o scripts de aprovisionamiento en flujos de DevOps, con revision humana antes de aplicar cambios en produccion.
-- Asistente de conocimiento empresarial: como asistente de dominio, puede integrarse en un sistema RAG sobre documentacion interna. Requiere verificar la longitud de contexto, actualmente no disponible, antes de dimensionar el pipeline de recuperacion.
-- Atencion al cliente y flujos de soporte tecnico: la model card incluye customer-service workflows y technical support entre los usos previstos, con despliegue en nube autoescalada para gestionar concurrencia alta. La ausencia de datos de benchmarks impide estimar la calidad conversacional.
-- Despliegue hibrido local/nube: permite mantener cargas sensibles en local y derivar picos de trafico o tareas de alta concurrencia a infraestructura cloud, segun la arquitectura hibrida descrita por el autor.
-- Adaptacion por dominio mediante fine-tuning: los servicios de LoRA/QLoRA y fine-tuning supervisado permiten especializar la familia en verticales concretos (legal, sanitario, industrial) partiendo de los pesos base disponibles.
-- Asistente multilingue en ingles e italiano: con los idiomas declarados en los metadatos, puede emplearse en flujos de atencion o documentacion para esos dos mercados, sin garantia respecto a otros idiomas.
+- Asistentes de codigo en entorno privado: la variante local puede ejecutarse en estaciones de trabajo o servidores del cliente para autocompletado y explicacion de codigo sin enviar codigo propietario a la nube.
+- Automatizacion de infraestructura y cloud: el modelo puede integrarse en flujos de aprovisionamiento y diagnostico de infraestructura, con despliegue cloud autoscalado para picos de demanda.
+- Soporte tecnico empresarial: la personalizacion por dominio permite ajustar el modelo a documentacion y procedimientos internos, con despliegue local para datos sensibles.
+- Extraccion de informacion estructurada: el soporte declarado de structured outputs permite generar JSON u otros formatos para pipelines de ingesta y procesamiento documental.
+- Asistentes de conocimiento con RAG: la model card menciona integracion con bases de conocimiento (RAG) como servicio de personalizacion, aplicable a busqueda interna sobre documentacion corporativa.
+- Atencion al cliente multilingue en ingles e italiano: adecuado para mercados que requieran esos dos idiomas, con despliegue hibrido local/cloud segun sensibilidad de la conversacion.
+- Despliegue en navegador: la demo web local comprimida permite ejecutar el modelo en el navegador para casos de privacidad estricta y baja dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona servicios de evaluacion, benchmark testing y pruebas de regresion como parte de la oferta de personalizacion, pero no incluye ninguna cifra de MMLU, HumanEval, GSM8K, MT-Bench ni de ninguna otra evaluacion. La busqueda web realizada no ha devuelto resultados relevantes sobre el modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-Las cifras siguientes son estimaciones genericas derivadas del numero de parametros de cada clase de la familia; no proceden de documentacion oficial del modelo y deben tratarse como orientativas, dado que se desconoce la arquitectura real, el uso de MoE y el soporte de cuantizacion efectivo.
-
-- VRAM estimada para inferencia en precision completa (FP16/BF16): aproximadamente 2 GB por cada 1000 millones de parametros, es decir, unos 16 GB para la clase 8B, 24 GB para 12B, 40 GB para 20B, 64 GB para 32B, 80 GB para 40B, 140 GB para 70B y 160 GB para 80B, sin contar memoria para cache KV.
-- VRAM estimada con cuantizacion de 4 bits: aproximadamente la mitad o menos que en FP16, en torno a 5-6 GB para 8B, 7-8 GB para 12B, 11-13 GB para 20B, 18-20 GB para 32B y 22-25 GB para 40B.
-- GPU recomendadas por clase: una RTX 4090 (24 GB) o RTX 4080 puede alojar las clases 8B y 12B en 4 bits y la 8B en FP16 con margen limitado; una A100 40 GB o L40S cubre las clases 20B y 32B en 4 bits; una A100 80 GB o H100 80 GB es necesaria para las clases 40B, 70B y 80B, y estas dos ultimas requieren multiples GPU para precision completa.
-- Cabe en GPU de consumo: las clases 8B y 12B, y previsiblemente la 20B con cuantizacion de 4 bits, en tarjetas con 12-24 GB de VRAM. No se ha confirmado que existan artefactos publicados de estas clases.
-- Opciones de despliegue: la model card menciona soporte local, en nube e hibrido, y artefactos GGUF, lo que sugiere compatibilidad con llama.cpp y previsiblemente Ollama para el formato GGUF. No se nombran explicitamente vLLM, TGI, TensorRT-LLM ni otros servidores de inferencia.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo ni de tiempo hasta el primer token.
-- Para la demo en navegador (browser-local AI) no se especifica el modelo concreto, el backend de ejecucion (WebGPU, WebAssembly) ni los requisitos minimos del cliente.
+- VRAM estimada: no disponible de forma oficial. Para la variante densa de 32B, una cuantizacion de 4 bits requiere aproximadamente 18-20 GB de VRAM, y en FP16 alrededor de 64 GB, como estimacion orientativa basada en el tamano de parametros; no procede de la model card.
+- GPU recomendadas: no disponibles oficialmente. Por tamano, la variante 32B en cuantizacion baja encajaria en GPUs consumer de gama alta (RTX 4090 de 24 GB) y en GPUs de datacenter (A100, H100) para precision completa.
+- GPU consumer: la variante 32B cuantizada a 4 bits podria caber en una RTX 4090; la demo de navegador esta disenada para entornos de cliente con recursos limitados.
+- Opciones de despliegue: GGUF para inferencia local (llama.cpp, Ollama segun el listado de Ollama enlazado); despliegue cloud mediante APIs gestionadas y servicios autoscalados; la model card no menciona vLLM ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-Dado que Chronos DX no publica arquitectura, contexto, licencia ni resultados de evaluacion, la comparacion solo puede establecerse a nivel de posicionamiento y disponibilidad. Se toman como referencia modelos abiertos de proposito general ampliamente documentados.
+No se dispone de datos de rendimiento ni de especificaciones detalladas (contexto, licencia, benchmarks) que permitan una comparativa rigurosa con alternativas de la misma categoria. La model card no incluye comparaciones con otros modelos.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento publicado |
-|---|---|---|---|---|---|
-| Chronos DX | Familia 8B-80B; 8B como referencia | no disponible | no disponible | Repositorio en Hugging Face con 0 descargas; formacion personalizada bajo peticion | no disponible |
-| Llama 3.1 8B | 8B | 128 000 tokens | Licencia comunitaria de Meta | Pesos abiertos en Hugging Face | Amplia bateria de benchmarks publicada |
-| Mistral 7B | 7B | 32 000 tokens | Apache 2.0 | Pesos abiertos | Benchmarks publicados por el autor |
-| Qwen2.5 7B | 7B | 128 000 tokens | Licencia propia de Qwen | Pesos abiertos | Benchmarks publicados por el autor |
-
-Los datos de los modelos de referencia corresponden a informacion publica ampliamente difundida; la columna de Chronos DX refleja unicamente lo declarado en su model card. No es posible establecer una comparacion de rendimiento entre Chronos DX y estas alternativas con la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| Chronos DX (Dense 32B) | 32.085B | no disponible | no disponible | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de datos de benchmarks: no hay evidencia publicada de calidad en razonamiento, codigo, matematicas ni comprension lectora.
-- Longitud de contexto desconocida: sin este dato no es posible dimensionar aplicaciones RAG, conversaciones multi-turno largas ni procesamiento de documentos extensos.
-- Arquitectura no documentada: se desconoce si es un transformer denso, MoE o hibrido, lo que impide estimar con precision costes de inferencia y requisitos de memoria.
-- Licencia no disponible: no puede confirmarse que el uso comercial este permitido. Cualquier despliegue en produccion deberia aclarar este punto con el proveedor antes de integrarlo.
-- Idiomas limitados en metadatos: solo ingles e italiano aparecen declarados, pese al enfasis de la model card en cargas multilingues. El soporte de castellano no esta declarado.
-- Riesgo de alucinacion: no se ha publicado informacion sobre fases de alineamiento (RLHF, DPO) ni sobre tasas de factualidad, por lo que el riesgo debe asumirse como el de cualquier LLM sin evaluacion publica.
-- Sesgos: no se documenta ninguna evaluacion de sesgo, procedencia del corpus ni medidas de mitigacion.
-- Modelo sin traccion verificable: 0 descargas y 0 likes en el momento de la ficha, sin repositorios derivados ni comunidad que permita validacion independiente.
-- Naturaleza comercial de la oferta: buena parte de las variantes de la familia (12B a 80B) no se distribuyen como pesos abiertos, sino como entrenamiento o construccion a medida bajo peticion, lo que dificulta la reproducibilidad.
-- Artefactos publicados inciertos: la model card describe el pipeline de cuantizacion y publicacion de GGUF, pero no confirma que existan pesos descargables para ninguna clase.
-- Fechas de creacion y actualizacion inusuales: el repositorio figura creado y actualizado el 2026-09-21, dato que conviene verificar en la plataforma.
-- La busqueda web no aporto informacion independiente: los resultados obtenidos no guardan relacion con el modelo, por lo que toda la ficha se basa en la model card del autor.
+- No se publica licencia, lo que impide determinar si el uso comercial esta permitido; es un bloqueo critico para produccion.
+- No se especifica la longitud de contexto, dato imprescindible para planificar cargas de trabajo con documentos largos.
+- Los idiomas soportados declarados son solo ingles e italiano; el rendimiento en castellano no esta garantizado.
+- No hay benchmarks publicados, por lo que no existe evidencia objetiva de calidad frente a alternativas.
+- No se detallan datos de entrenamiento, lo que impide evaluar sesgos, contaminacion de benchmarks o riesgos de alucinacion.
+- La mayoria de clases de tamano (8B, 12B, 20B, 40B, 70B, 80B) no tienen pesos publicados y solo se ofrecen bajo peticion comercial.
+- El repositorio principal no contiene pesos descargables; estos se distribuyen en un repositorio GGUF separado.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso verificable.
+- Riesgo de alucinacion: no cuantificado; aplican las advertencias habituales de modelos de lenguaje sin evaluacion publicada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/FlushnetAI/Chronos-DX
-- Pagina de la familia Chronos DX y solicitudes de proyecto: https://www.flushnet.net/ai/chronos-dx/
+- Hugging Face (repositorio principal): https://huggingface.co/FlushnetAI/Chronos-DX
+- Hugging Face (Dense 32B GGUF): https://huggingface.co/FlushnetAI/Chronos-DX-Dense-32B-GGUF
+- Demo web local segura: https://www.flushnet.net/chronos-secure/secure-webchat/
+- Pagina del proyecto Chronos DX: https://www.flushnet.net/ai/chronos-dx/
 - Contacto para proyectos: https://www.flushnet.net/ai/chronos-dx/#contact
-- Demo local segura en navegador: https://www.flushnet.net/chronos-secure/secure-webchat/
-- Papers, blogs tecnicos, repositorios de codigo y demos adicionales: no disponibles en la informacion proporcionada.
+- Solicitud de entrenamiento o personalizacion: https://www.flushnet.net/chronos-dx-model-request/
+- Listado en Ollama: https://ollama.com/marcheseluciano/Chronos-DX

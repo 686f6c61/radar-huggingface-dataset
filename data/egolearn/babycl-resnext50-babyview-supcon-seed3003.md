@@ -2,48 +2,53 @@
 
 ## Resumen
 
-El modelo `egolearn/babycl-resnext50-babyview-supcon-seed3003` es un extractor de características visuales desarrollado por el equipo `egolearn`, entrenado en el marco del proyecto BabyCL (un entorno de aprendizaje auto-supervisado inspirado en la adquisición temprana del lenguaje y la visión en bebés). Se trata de un modelo de visión por computador basado en la arquitectura ResNeXt-50, adaptado para extracción de representaciones a partir del dataset BabyView y entrenado con la técnica SupCon (Supervised Contrastive Learning), con la semilla 3003 como identificador de la ejecución concreta.
+egolearn/babycl-resnext50-babyview-supcon-seed3003 es un modelo de extraccion de caracteristicas visuales desarrollado por el proyecto egolearn, entrenado sobre el conjunto de datos BabyView mediante aprendizaje autosupervisado contrastivo supervisado (SupCon). Se basa en la arquitectura ResNeXt-50, una red convolucional de ~34,2 millones de parametros, y se distribuye en formato safetensors con acceso restringido (gated) en Hugging Face.
 
-El modelo no es un modelo generativo de lenguaje ni un LLM: es un backbone convolucional de visión que produce embeddings de imagen. Su pipeline declarado en Hugging Face es `feature-extraction`, y sus pesos están en formato `safetensors` con 34.217.664 parámetros totales (aproximadamente 34,2 millones), lo que lo sitúa en la categoría de modelos ligeros de visión, comparable a un ResNet-50 clásico.
+El modelo pertenece a la linea "babycl", orientada a estudios de aprendizaje visual temprano y representaciones de imagenes, y su seed 3003 indica que forma parte de una familia de ejecuciones experimentales con distintas semillas. Su relevancia radica en que proporciona un backbone preentrenado con objetivos contrastivos sobre datos de tipo BabyView, util como extractor de caracteristicas para tareas de vision por computador aguas abajo.
 
-Su relevancia actual radica en el contexto de investigación sobre aprendizaje auto-supervisado y modelos de "bebé" (baby models), una línea que estudia cómo los sesgos inductivos y los datos de desarrollo temprano influyen en las representaciones aprendidas. El acceso al repositorio está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
+Al tratarse de un modelo de investigacion con metadatos limitados (sin licencia explicita, sin idiomas declarados y sin benchmarks publicados en la informacion disponible), su uso en produccion requiere verificar las condiciones de acceso y la idoneidad del backbone para la tarea concreta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNeXt-50 (CNN, backbone de visión) |
+| Arquitectura | ResNeXt-50 (red convolucional) |
 | Parametros totales | 34.217.664 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | safetensors |
+| Pipeline | feature-extraction |
+| Libreria | egolearn |
+| Tamano del repositorio | 0,1 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una ResNeXt-50, una red neuronal convolucional con bloques residuales y convoluciones agrupadas (grouped convolutions), ampliamente utilizada como backbone en tareas de visión por computador. El modelo ha sido entrenado sobre el dataset BabyView, un conjunto de datos de imágenes de escenas egocéntricas infantiles, y utiliza SupCon (Supervised Contrastive Learning) como objetivo de entrenamiento, una variante de aprendizaje contrastivo que aprovecha etiquetas de clase para agrupar representaciones de la misma categoría y separar las de categorías distintas.
+El modelo emplea una arquitectura ResNeXt-50, una red neuronal convolucional con bloques residuales y convoluciones agrupadas que incrementan la cardinalidad de los filtros sin disparar el coste computacional. Con 34.217.664 parametros, es un backbone clasico de vision disenado para extraer representaciones de imagenes.
 
-El identificador `seed3003` indica que se trata de una ejecución concreta con una semilla de inicialización/entrenamiento específica, lo que sugiere que forma parte de un barrido experimental más amplio (posiblemente para estudiar la variabilidad entre semillas). No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas adicionales de aumento de datos o regularización más allá de lo que implica SupCon.
+El entrenamiento combina el marco de aprendizaje autosupervisado (self-supervised-learning) con una funcion de perdida contrastiva supervisada (SupCon) y datos del conjunto BabyView. Los metadatos indican tambien el tag "streaming", lo que sugiere un flujo de entrenamiento sobre datos en streaming. No se dispone de informacion sobre el numero de tokens/imagenes vistas, la composicion exacta del dataset, el regimen de aumento de datos ni si hubo fases adicionales de ajuste fino. La semilla 3003 identifica esta ejecucion dentro de la serie babycl.
 
 ## Capacidades
 
-- Extracción de características visuales: genera embeddings de imagen a partir de un backbone ResNeXt-50 entrenado con SupCon.
-- Aprendizaje contrastivo supervisado: las representaciones están optimizadas para discriminar entre clases visuales, lo que las hace útiles para tareas de clasificación y recuperación.
-- Transferencia a tareas downstream: al ser un backbone preentrenado, puede servir como inicialización para fine-tuning en clasificación de imágenes, detección u otras tareas de visión.
-- No soporta tool calling, function calling ni agentes: no es un modelo de lenguaje.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo "thinking", visión multimodal ni audio: es un modelo puramente visual y unimodal.
+- Extraccion de caracteristicas visuales a partir de imagenes (pipeline feature-extraction).
+- Generacion de embeddings de imagen mediante representaciones contrastivas entrenadas con SupCon.
+- Uso como backbone congelado o ajustable para tareas aguas abajo de clasificacion, recuperacion o deteccion.
+- Aprendizaje de representaciones autosupervisado sobre datos tipo BabyView.
+- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, vision-lenguaje ni audio segun la informacion disponible.
+- Capacidades multilingues: no aplicable / no disponible (modelo de vision sin componente textual).
 
 ## Casos de uso
 
-- Clasificación de imágenes con pocos datos: usar los embeddings del modelo como entrada a un clasificador lineal (linear probing) sobre un dataset pequeño, aprovechando que SupCon agrupa representaciones de la misma clase. Es adecuado por su tamaño reducido y su entrenamiento contrastivo.
-- Recuperación de imágenes por similitud: calcular embeddings de un catálogo de imágenes y buscar las más parecidas mediante distancia coseno, útil en motores de búsqueda visual o sistemas de recomendación de contenido.
-- Preentrenamiento para fine-tuning en dominios específicos: inicializar un detector o clasificador con este backbone y ajustarlo con datos propios, reduciendo el coste de entrenamiento desde cero.
-- Investigación en aprendizaje auto-supervisado: comparar representaciones de este modelo con otras variantes de BabyCL para estudiar el efecto de la semilla, el objetivo de entrenamiento o el dataset en la calidad de las features.
-- Análisis de escenas egocéntricas infantiles: al estar entrenado sobre BabyView, puede emplearse para estudiar qué representaciones visuales se aprenden a partir de datos de desarrollo temprano, en línea con la investigación sobre "baby models".
-- Extracción de features para pipelines de visión en producción de bajo coste: con 34,2 M de parámetros, el modelo cabe en GPUs de consumo y puede ejecutarse en tiempo real para tareas de embedding a gran escala.
+- Recuperacion de imagenes por similitud: usar los embeddings generados por el modelo como indice vectorial para busqueda de imagenes visualmente similares en catalogos o bases de datos.
+- Clasificacion de imagenes con etiquetas escasas: aprovechar las representaciones contrastivas preentrenadas y ajustar una cabeza lineal con pocas muestras etiquetadas.
+- Analisis de datos de comportamiento visual infantil: emplear el backbone entrenado sobre BabyView para estudiar representaciones en experimentos de percepcion y desarrollo.
+- Deteccion y segmentacion aguas abajo: congelar el backbone y entrenar cabezas especificas para tareas de vision por computador en pipelines de investigacion.
+- Filtrado y agrupamiento de imagenes: generar embeddings y aplicar clustering para organizar grandes colecciones de imagenes sin etiquetar.
+- Baseline en experimentos de aprendizaje autosupervisado: usar esta ejecucion (seed 3003) como referencia reproducible frente a otras semillas y objetivos de entrenamiento de la familia babycl.
+- Extraccion de caracteristicas para sistemas de recomendacion visual: calcular similitud entre imagenes de producto o contenido para ranking y sugerencias.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +56,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP32, aproximadamente 137 MB solo para los pesos (34,2 M de parámetros × 4 bytes); en FP16, unos 68 MB. El consumo real depende del tamaño de lote y de la resolución de entrada.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; se puede ejecutar en RTX 3060, RTX 4090, A100 o H100 sin problemas.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (GTX 1650 en adelante) e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: al ser un modelo de visión en safetensors, puede cargarse con PyTorch, `transformers` (si se adapta la arquitectura) o `timm`; no hay variantes GGUF ni soporte nativo en llama.cpp u Ollama, que están orientados a modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán de la GPU, la resolución de imagen y el tamaño de lote.
+- VRAM estimada para inferencia: el repositorio ocupa 0,1 GB en safetensors, por lo que la inferencia en precision completa cabe holgadamente en GPUs consumer (estimacion orientativa inferior a 1 GB para el backbone en float32, sin contar activaciones ni lotes).
+- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM es suficiente para inferencia; para entrenamiento o ajuste fino se recomiendan GPUs con 8 GB o mas (RTX 3060/4070, A10, A100, H100 segun escala de lote).
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual.
+- Opciones de despliegue: al ser un modelo de vision en safetensors con libreria propia "egolearn", el despliegue dependera de dicha libreria; no se indica soporte para vLLM, llama.cpp, Ollama o TGI (orientados a modelos de lenguaje).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| egolearn/babycl-resnext50-babyview-supcon-seed3003 | ResNeXt-50 (CNN) | 34,2 M | no aplica | no disponible | gated en HF |
-| ResNet-50 (ImageNet) | ResNet-50 (CNN) | ~25,6 M | no aplica | permisiva (varía) | amplia |
-| CLIP ViT-B/32 | ViT-B/32 (transformer) | ~88 M | 77 tokens de texto | MIT (versión OpenAI) | amplia |
-| DINOv2 ViT-S/14 | ViT-S/14 (transformer) | ~22 M | no aplica | Apache 2.0 | amplia |
+| egolearn/babycl-resnext50-babyview-supcon-seed3003 | 34,2 M | no aplicable (vision) | no disponible | no disponible | gated en Hugging Face |
+| ResNeXt-50 clasico (ImageNet) | ~25 M | no aplicable (vision) | no disponible en esta ficha | variable segun implementacion | publico |
+| Otros backbones contrastivos de vision (p. ej. SimCLR/MoCo sobre ResNet-50) | ~23-25 M | no aplicable (vision) | no disponible en esta ficha | variable | publico |
 
-La comparación es aproximada: este modelo es un backbone CNN pequeño entrenado con un objetivo contrastivo supervisado sobre un dataset específico (BabyView), mientras que los alternativos son backbones genéricos de visión con amplia validación en benchmarks públicos. No se dispone de datos de rendimiento comparativo para este modelo concreto.
+Nota: no se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar las condiciones del repositorio antes de usarlo en producción.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la automatización de descargas y la reproducibilidad.
-- Sesgos potenciales: al entrenarse sobre BabyView (escenas egocéntricas infantiles), las representaciones pueden estar sesgadas hacia ese dominio y no generalizar bien a otros tipos de imágenes.
-- Riesgo de sobreajuste al dataset de entrenamiento: con 34,2 M de parámetros y un dataset específico, la transferencia a dominios muy distintos puede ser limitada.
-- Sin información sobre el proceso de entrenamiento: no se conocen el número de imágenes, la composición del dataset ni los hiperparámetros, lo que dificulta evaluar su robustez.
-- No es un modelo de lenguaje: no debe usarse para tareas de texto, generación, razonamiento lingüístico ni agentes.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su rendimiento frente a alternativas, por lo que su adopción en producción requiere validación propia.
+- Sesgos conocidos: no disponibles; al entrenarse sobre BabyView, las representaciones pueden estar sesgadas hacia el dominio y la distribucion de ese conjunto de datos.
+- Riesgo de alucinacion: no aplicable en sentido generativo, pero los embeddings pueden producir similitudes poco fiables fuera del dominio de entrenamiento.
+- Limitaciones de contexto o idioma: no aplica contexto textual ni idiomas; es un modelo exclusivamente visual.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible y el acceso es restringido (gated), por lo que debe aceptarse la condiciones en Hugging Face y verificarse los terminos antes de cualquier uso comercial.
+- Caveats para produccion: metadatos incompletos (sin benchmarks, sin licencia, sin documentacion de cuantizacion), dependencia de la libreria "egolearn" y ausencia de garantias de soporte; se recomienda validar el modelo en la tarea concreta antes de desplegarlo.
+- El tag "streaming" y la semilla 3003 sugieren un contexto experimental de investigacion, no un modelo optimizado para produccion.
 
 ## Enlaces
 

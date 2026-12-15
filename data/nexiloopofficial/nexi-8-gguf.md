@@ -2,98 +2,91 @@
 
 ## Resumen
 
-NEXI-8 es un empaquetado en formato GGUF del modelo Qwen3.5-9B (licencia Apache-2.0), publicado por el usuario nexiloopofficial. No se trata de un fine-tune propio, sino de una distribucion curada del modelo base con cuantizacion Q4_K_M y un modelo draft de 0,8B (Qwen3.5-0.8B) para decodificacion especulativa. El objetivo declarado es ofrecer un modelo de chat de clase 9B con rendimiento medido en CPU y una ruta rapida de inferencia mediante speculative decoding.
+NEXI-8 (GGUF) es una cuantizacion en formato GGUF de un modelo de chat denso de la familia Qwen3.5-9B, publicada por el usuario nexiloopofficial en Hugging Face bajo licencia Apache 2.0. El modelo esta disenado especificamente para el tramo de 8-10 GB de memoria, con enfasis en inferencia en CPU y en maquinas con 8 GB de RAM o VRAM. Los metadatos del Hub indican 8.953.803.264 parametros totales y un tamano de repositorio de 6,2 GB.
 
-El modelo cuenta con 8.953.803.264 parametros totales (segun safetensors del repo original) y se distribuye en un archivo GGUF de 5,7 GB. El repo incluye tambien el draft model de 0,5 GB. La model card incluye mediciones reales sobre 8 vCPU Intel Xeon en modo CPU-only con llama.cpp: prefill de 68,1 tok/s y decode baseline de 7,25 tok/s, sin ganancia con speculative decoding en ese hardware concreto.
+El autor justifica explicitamente que se trate de un modelo de generacion 3.5: las generaciones mas recientes de la familia (Qwen3.8 y Qwen4) no ofrecen variantes densas lo suficientemente pequenas para 8 GB, ya que Qwen4 parte de 35B-A3B y Qwen3.8 de 27B. Dentro de esa clase de memoria, el autor afirma que Qwen3.5-9B sigue siendo la mejor opcion abierta de chat segun revisiones independientes.
 
-Es relevante ahora porque documenta de forma honesta las limitaciones de la decodificacion especulativa en CPU y porque ofrece una alternativa practica para desplegar un modelo de clase 9B en maquinas sin GPU. La licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
+El repositorio incluye dos archivos: el modelo principal cuantizado en Q4_K_M (5,7 GB) y un borrador especulativo tambien en Q4_K_M (0,5 GB). El autor advierte que el borrador no aporta ganancia medible en CPUs saturadas de ancho de banda y solo ayuda en maquinas con mayor ancho de banda de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3.5-9B; detalles no disponibles) |
+| Arquitectura | Transformer denso (derivado de Qwen3.5-9B; detalles internos no disponibles) |
 | Parametros totales | 8.953.803.264 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 8192 tokens en el ejemplo de uso; maximo nativo no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica publicada en el repo) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base original) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el autor mide consumo de RAM a contexto 4096) |
+| Tipos de cuantizacion | Q4_K_M (archivo principal y borrador especulativo) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.5-9B, un transformer denso de clase 9B. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esos datos corresponden al modelo base Qwen3.5-9B y no se reproducen en esta ficha. NEXI-8 no aplica fine-tune: el autor indica explicitamente que es un empaquetado curado del base, sin datos de entrenamiento propios que mejorasen la calidad de chat.
+Se trata de un modelo transformer denso de aproximadamente 8,95 mil millones de parametros, base Qwen3.5-9B, distribuido unicamente como pesos cuantizados en GGUF. La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La innovacion tecnica destacable es la inclusion de un modelo draft de 0,8B (Qwen3.5-0.8B) para decodificacion especulativa sin perdida. El autor reporta que en hardware de alta memoria de banda (Ryzen consumer, Apple Silicon) se observan ganancias de decode de 1,8x a 2,4x segun mediciones independientes, mientras que en el Xeon de 8 nucleos probado la ganancia es nula (7,25 vs 7,5 tok/s) porque el decode ya esta saturado por ancho de banda de memoria. El modelo base Qwen3.5 puede producir salida en modo razonamiento por defecto; la model card recomienda desactivar thinking en el chat template para conversacion casual.
+La innovacion practica del repositorio es la cuantizacion optimizada con imatrix (segun las etiquetas del Hub) y la inclusion de un modelo borrador para decodificacion especulativa. El autor reporta que este borrador no produce mejora medible en CPUs con ancho de banda saturado, lo que sugiere que la decodificacion especulativa solo es rentable en maquinas con mayor ancho de banda de memoria. La model card menciona tambien la posibilidad de desactivar el modo de razonamiento mediante el parametro `enable_thinking` en la plantilla de chat.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instruct (chat tier).
-- Razonamiento estilo thinking (etiquetas think) segun el modelo base Qwen3.5; desactivable via chat template.
-- Decodificacion especulativa sin perdida mediante draft model de 0,8B.
-- Inferencia en CPU con llama.cpp, llama-server y LM Studio.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de texto conversacional multi-turno orientada a chat.
+- Modo de razonamiento opcional, controlable mediante la plantilla de chat (etiquetas think).
+- Inferencia en CPU como caso de uso principal, con cuantizacion Q4_K_M.
+- Decodificacion especulativa mediante un modelo borrador separado de 0,5 GB.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Chat en maquinas sin GPU: el modelo corre en ~8,6 GB de RAM con contexto 4096 en un Xeon de 8 nucleos, lo que permite desplegar un asistente conversacional en servidores cloud de bajo coste o portatiles sin acelerador.
-- Procesamiento de prompts largos en CPU: con prefill de ~68 tok/s, tareas de resumen o extraccion sobre documentos de varios miles de tokens son viables sin GPU.
-- Prototipado y evaluacion local: al ser GGUF con licencia Apache-2.0, se puede integrar en LM Studio o llama.cpp para pruebas de concepto rapidas antes de migrar a un despliegue mayor.
-- Despliegue en edge o entornos aislados: el archivo de 5,7 GB y la carga en segundos facilitan su uso en equipos con recursos limitados y sin conectividad.
-- Aceleracion en hardware de alta memoria de banda: en Ryzen consumer o Apple Silicon, el draft model permite 1,8-2,4x de decode, adecuado para asistentes interactivos en estaciones de trabajo.
-- Base para experimentacion con decodificacion especulativa: el repo incluye ambos archivos (modelo y draft), lo que permite medir la ganancia real en el hardware objetivo antes de comprometerse con un despliegue.
+- Asistente de chat local en equipos sin GPU: con un pico medido de 8,6 GB de RAM a contexto 4096, el modelo cabe en portatiles y estaciones de trabajo con 8-10 GB de memoria y permite conversaciones privadas sin enviar datos a la nube.
+- Despliegue en servidores CPU-only: el autor reporta 7,25 tok/s de decodificacion y 68,1 tok/s de prefill en un Xeon de 8 vCPU, suficiente para aplicaciones de chat interactivo con pocos usuarios concurrentes.
+- Prototipado y evaluacion de modelos en entornos restringidos: util para desarrolladores que quieren probar un modelo de ~9B en contenedores o VM sin GPU antes de escalar a infraestructura mayor.
+- Integracion en pipelines con endpoints compatibles: la etiqueta `endpoints_compatible` permite servirlo detras de una API compatible con OpenAI y conectarlo a clientes y frameworks existentes.
+- Aplicaciones de chat con modo de razonamiento desactivable: el parametro `enable_thinking` permite alternar entre respuestas directas (menor latencia) y respuestas con razonamiento (mayor calidad) segun el caso de uso.
+- Inferencia en el borde o en entornos air-gapped: al ser un archivo GGUF unico con licencia Apache 2.0, se puede distribuir y ejecutar en maquinas aisladas con llama.cpp sin dependencias de red.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor en 8 vCPU Intel Xeon, CPU-only, llama.cpp, diciembre 2026:
+El autor publica mediciones de rendimiento en un Xeon de 8 vCPU en modo CPU-only:
 
-| Test | Valor |
+| Metrica | Valor |
 |---|---|
-| Tamano de archivo | 5,7 GB |
-| RAM pico (ctx 4096) | 8,6 GB medidos |
-| Prefill (pp512) | 68,1 tok/s |
-| Decode baseline | 7,25 tok/s |
-| Decode + draft 0,8B especulativo | 7,5 tok/s (sin ganancia en 8 nucleos) |
-| Tiempo de carga | segundos |
+| RAM pico (ctx 4096) | 8,6 GB |
+| Decodificacion | 7,25 tok/s |
+| Prefill | 68,1 tok/s |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: ~8,6 GB de RAM pico con contexto 4096 en cuantizacion Q4_K_M; comodo con 10+ GB.
-- GPU recomendadas: no especificadas; el autor indica que en cualquier GPU el modelo es drasticamente mas rapido que en CPU.
-- Consumer GPU: cabe en GPUs con 8 GB o mas de VRAM en Q4_K_M (estimacion por tamano de archivo); no confirmado por el autor.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), LM Studio con speculative decoding activado.
-- Latencia y throughput: 7,25 tok/s decode en Xeon de 8 nucleos; 1,8-2,4x en Ryzen consumer o Apple Silicon segun mediciones independientes citadas por el autor.
+- VRAM/RAM estimada: 8,6 GB de pico a contexto 4096 con Q4_K_M (5,7 GB en disco); el borrador especulativo anade 0,5 GB.
+- GPU recomendadas: no disponible; el modelo esta orientado a CPU, aunque puede ejecutarse en GPU con llama.cpp.
+- Cabe en GPU de consumo: si, en tarjetas con 10-12 GB de VRAM o mas (por ejemplo, RTX 3060 12 GB o superiores), aunque no hay mediciones publicadas en GPU.
+- Opciones de despliegue: llama.cpp (llama-cli documentado por el autor), y por formato GGUF es compatible con Ollama y otros runners de GGUF; vLLM y TGI no estan confirmados para este archivo.
+- Latencia y throughput: 7,25 tok/s de decodificacion y 68,1 tok/s de prefill en 8 vCPU Xeon; la decodificacion especulativa no aporta ganancia en CPUs con ancho de banda saturado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| NEXI-8 (GGUF) | 8,95B | 8192 (ejemplo) | Apache-2.0 | GGUF | Empaquetado de Qwen3.5-9B con draft model |
-| Qwen3.5-9B | 9B (clase) | no disponible | Apache-2.0 | safetensors | Modelo base original |
-| Qwen3.5-0.8B | 0,8B (clase) | no disponible | Apache-2.0 | safetensors | Draft model incluido |
-
-No se dispone de datos de benchmarks para comparar rendimiento con alternativas de la misma categoria.
+| NEXI-8 (Qwen3.5-9B GGUF) | 8,95B | no disponible | Apache 2.0 | GGUF en Hugging Face | Optimizado para 8 GB, CPU-only |
+| Qwen3.5-9B (base) | ~9B | no disponible | no disponible en esta ficha | no disponible | Modelo original del que deriva esta cuantizacion |
+| NEXI-16 (Qwen4-35B-A3B) | 35B-A3B | no disponible | no disponible en esta ficha | mencionado por el autor | Requiere 16 GB; el autor lo recomienda si hay memoria suficiente |
+| Qwen3.8 | 27B | no disponible | no disponible en esta ficha | mencionado por el autor | Fuera del tramo de 8 GB |
 
 ## Limitaciones y advertencias
 
-- No es un fine-tune: hereda sesgos y limitaciones del modelo base Qwen3.5-9B, no documentados en esta ficha.
-- Riesgo de alucinacion propio de modelos de 9B; no se han publicado evaluaciones especificas.
-- Idiomas soportados no documentados; el rendimiento multilingue depende del base y no esta verificado.
-- Decodificacion especulativa sin ganancia en CPUs de 8 nucleos: el autor lo reconoce y recomienda medir en el hardware objetivo.
-- El modo thinking puede activarse por defecto en Qwen3.5; es necesario desactivarlo en el chat template para chat casual.
-- Contexto maximo nativo no documentado; el ejemplo de uso emplea 8192 tokens.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- Repo con 0 descargas y 0 likes en el momento de la consulta; madurez y mantenimiento no verificables.
+- Modelo de generacion 3.5: el propio autor reconoce que no es la generacion mas reciente de la familia Qwen, sino la mejor opcion densa que cabe en 8 GB.
+- El borrador especulativo no aporta mejora medible en CPUs con ancho de banda saturado; solo es util en maquinas de alto ancho de banda.
+- No hay datos publicados sobre sesgos, idiomas soportados ni evaluaciones de calidad; el riesgo de alucinacion no esta cuantificado.
+- La longitud de contexto real no se especifica; las mediciones de RAM solo cubren contexto 4096.
+- La licencia Apache 2.0 permite uso comercial, pero la procedencia exacta de los pesos base (Qwen3.5-9B) y sus terminos asociados no se detallan en la model card.
+- Repositorio con pocas descargas (592) y cero likes: no hay validacion comunitaria amplia del rendimiento declarado.
+- Las cifras de rendimiento provienen de un unico entorno (Xeon de 8 vCPU) y no deben generalizarse a otras CPUs o GPUs.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nexiloopofficial/nexi-8-GGUF
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen (referencia generica en la model card)
-- llama.cpp: no enlazado en la model card
-- LM Studio: no enlazado en la model card

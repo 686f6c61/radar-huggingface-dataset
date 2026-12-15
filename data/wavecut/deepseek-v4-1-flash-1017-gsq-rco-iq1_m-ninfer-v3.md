@@ -2,105 +2,97 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017 es un modelo de mezcla de expertos (MoE) de 763B parámetros desarrollado por DeepSeek. La variante aquí descrita es un artefacto de cuantización extrema publicado por WaveCut bajo el identificador `WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-v3`, construido sobre el GGUF de ISTA-DASLab y empaquetado en formato NInfer v3. El objetivo es hacer viable la inferencia de un modelo de esta escala en una única GPU de 24 GB, manteniendo los expertos enrutados en memoria de host fijada o transmitiéndolos desde disco.
+DeepSeek-V4.1-Flash-1017 es un modelo de mezcla de expertos (MoE) de 763.000 millones de parámetros desarrollado por DeepSeek, con 551.900 millones de parámetros en el backbone y una tabla Engram de n-gramas de 196.600 millones de parámetros adicional. Esta ficha corresponde a un artefacto cuantizado de terceros: WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-v3, una conversión a formato GGUF con cuantización mixta (media de 1,75 bits por peso sobre el backbone) publicada por el usuario WaveCut sobre el GGUF de ISTA-DASLab.
 
-La arquitectura combina 40 bloques de 384 expertos enrutados (6 activos por token) con un experto compartido, hiperconexiones de cuatro flujos, atención latente sobre una ventana de 128 posiciones más latentes comprimidas seleccionadas por indexador, dos bloques Engram que añaden filas de una tabla de n-gramas de 196,6B parámetros, y una torre de visión que convierte cada imagen en un tramo de posiciones del prompt. El artefacto emplea cuantización mixta: los expertos enrutados usan IQ1_S, IQ1_M, IQ2_XXS e IQ2_S (1,75 bits por peso sobre los 551,9B parámetros del backbone), mientras que routers, compresores, indexadores y matrices de hiperconexión se mantienen en FP32.
+El artefacto está diseñado exclusivamente para NInfer-all, un fork de NInfer mantenido por iamwavecut; la versión estándar de NInfer rechaza el archivo porque la familia del modelo y los formatos `gguf_*` solo existen en esa línea de desarrollo. El objetivo del paquete es ejecutar un modelo de 763B en una única GPU de 24 GB manteniendo los expertos enrutados en memoria del host o transmitiéndolos desde disco, con hasta ocho peticiones concurrentes, reutilización de prefijos, razonamiento, llamadas a herramientas, salida estructurada, visión y decodificación especulativa DSpark.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización agresiva que permite ejecutar un modelo de 763B parámetros en hardware de consumo; por otro, incluye decodificación especulativa mediante el drafter DSpark en formato STQ, vision, tool calling compatible con OpenAI y salida estructurada. Es un artefacto experimental orientado a usuarios avanzados de NInfer, no un modelo de propósito general listo para producción.
+La relevancia actual del artefacto radica en que demuestra una vía práctica para servir modelos MoE de escala frontera en hardware de consumo (RTX 3090, 4090, 5090, RTX Pro 6000) mediante cuantización extrema IQ1 y offloading selectivo de expertos, a costa de depender de un motor de inferencia específico y no estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con hiperconexiones de cuatro flujos, atención latente (ventana de 128 posiciones + latentes comprimidas seleccionadas por indexador), dos bloques Engram con tabla de n-gramas, y torre de visión |
-| Parametros totales | 763B (551,9B en el backbone, 196,6B en la tabla Engram) |
-| Parametros activos | 6 de 384 expertos enrutados por token, más experto compartido |
-| Longitud de contexto | no disponible (la atención latente opera sobre ventana de 128 posiciones más latentes comprimidas) |
-| Tipos de cuantizacion | Expertos enrutados: IQ1_S (55 de 80 bancos), IQ1_M (12), IQ2_XXS (11), IQ2_S (2); expertos compartidos: Q5_K; atención latente: Q8_0 y Q5_K; router/compresores/indexadores/hiperconexión: FP32; proyecciones Engram: Q5_K; tabla de tokens y cabeza de salida: Q5_K; drafter DSpark: STQ (2-4 bits por peso) con vectores Hadamard FP16; torre de visión: BF16 con componentes FP32 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE transformer con attention latente, hyper-connections de cuatro flujos, bloques Engram y torre de visión |
+| Parametros totales | 763B (551,9B en el backbone + 196,6B en la tabla Engram de n-gramas) |
+| Parametros activos | No disponible (40 bloques de 384 expertos enrutados, 6 activos por token, más un experto compartido) |
+| Longitud de contexto | No disponible (ventana de attention latente de 128 posiciones más latentes comprimidas seleccionadas por indexador) |
+| Tipos de cuantizacion | Mixta: IQ1_S (55 de 80 bancos), IQ1_M (12), IQ2_XXS (11), IQ2_S (2) en expertos enrutados; Q5_K en expertos compartidos, proyecciones de attention y Engram; Q8_0 en query y down-projection latente; FP32 en router, compresores, indexadores, hyper-connections, normas y sinks; STQ para el drafter DSpark. Media de 1,75 bits por peso en el backbone |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (artefacto NInfer v3, librería `ninfer`) |
-| Tamano del repo | 505,8 GB |
-| Bits por peso | 1,75 bits sobre los 551,9B parámetros del backbone |
-| Modelo base | ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF |
-| Tabla Engram | Descarga separada: WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-v3 (formato de fila IQ4_NL) |
-| Pipeline | image-text-to-text |
+| Formato de pesos | GGUF (motor NInfer-all v3); tabla Engram separada en IQ4_NL |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con 40 bloques, cada uno con 384 expertos enrutados de los que se activan 6 por token, más un experto compartido. Incorpora hiperconexiones de cuatro flujos, atención latente que combina una ventana local de 128 posiciones con latentes comprimidas seleccionadas por un indexador, y dos bloques Engram que añaden filas de una tabla de n-gramas de 196,6B parámetros. La torre de visión transforma cada imagen en un tramo de posiciones del prompt, con embeddings de parche, normas, sesgos y filas aprendidas de inicio, salto de línea y fin del tramo de imagen.
+El modelo base DeepSeek-V4.1-Flash-1017 es un MoE de 763B parámetros con 40 bloques de 384 expertos enrutados (6 activos por token) más un experto compartido. Incorpora attention latente sobre una ventana de 128 posiciones combinada con latentes comprimidas seleccionadas por un indexador, hyper-connections de cuatro flujos y dos bloques Engram que añaden filas de una tabla de n-gramas de 196,6B parámetros. Dispone además de una torre de visión que convierte cada imagen en un tramo de posiciones del prompt.
 
-El artefacto de cuantización preserva los bloques ggml de cada tensor byte a byte; el motor NInfer multiplica los bloques in situ. Los expertos enrutados se almacenan como rangos contiguos de bytes por experto (filas gate seguidas de filas up), lo que facilita el streaming desde disco. El drafter DSpark se incluye en formato STQ con palabras trellis `uint16` (2 bits por peso en los 128 expertos enrutados de cada bloque, 4 bits en las demás matrices) y vectores de signo Hadamard FP16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
+El artefacto de WaveCut conserva byte a byte los bloques ggml de cada tensor del GGUF de ISTA-DASLab y el motor multiplica los bloques in situ. Los expertos enrutados mantienen la asignación de tipos por bloque y proyección (IQ1_S, IQ1_M, IQ2_XXS, IQ2_S), con las filas gate de cada experto seguidas de sus filas up para que cada experto ocupe un rango contiguo de bytes. El router, compresores, indexadores y matrices de hyper-connection se ensanchan de BF16/F16 a FP32. Desde el 27 de octubre el archivo incluye el drafter DSpark en STQ del paquete Sushi de beamster, que requiere la build `master` de NInfer-all desde el commit `673e3e618`. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de razonamiento (reasoning) activable.
-- Capacidades de visión: procesamiento de imágenes mediante `--vision`, con cada imagen convertida en un tramo de posiciones del prompt.
-- Tool calling en formato DSML devuelto como tool calls compatibles con OpenAI.
-- Salida estructurada (structured output).
-- Decodificación especulativa mediante el drafter DSpark (`--spec dspark`) y context-lookup drafting.
-- Reutilización de prefijo de prompt (prompt-prefix reuse).
-- Hasta ocho peticiones concurrentes.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidad de agentes y razonamiento multi-paso: no documentada explícitamente, aunque el tool calling y la salida estructurada lo habilitan.
+- Generación de texto y razonamiento, con modo de razonamiento activable.
+- Procesamiento de imágenes mediante la torre de visión (pipeline image-text-to-text, flag `--vision`).
+- Llamadas a herramientas: las llamadas DSML se devuelven como tool calls en formato OpenAI.
+- Salida estructurada.
+- Decodificación especulativa con borradores DSpark (`--spec dspark`) y drafting por búsqueda en contexto.
+- Servicio concurrente de hasta ocho peticiones con reutilización de prefijos de prompt.
+- Ejecución híbrida GPU/CPU: con expertos en memoria del host, hilos de CPU calculan parte de los expertos ausentes de cada paso de decodificación mientras la GPU copia el resto.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia de un modelo de 763B parámetros en una única GPU de 24 GB: manteniendo los expertos enrutados en memoria de host fijada o transmitiéndolos desde el archivo, NInfer permite ejecutar el modelo en tarjetas como RTX 3090, RTX 4090, RTX 5090 o RTX Pro 6000, con los hilos de CPU calculando una parte de los expertos faltantes de cada llamada de decodificación mientras la GPU copia el resto.
-- Asistentes con visión en hardware de consumo: la torre de visión integrada permite tareas de image-text-to-text (descripción de imágenes, respuesta a preguntas sobre capturas, extracción de información de documentos escaneados) sin necesidad de un segundo modelo multimodal.
-- Automatización de flujos con herramientas: el tool calling compatible con OpenAI y la salida estructurada permiten integrar el modelo en pipelines que requieren llamadas a funciones externas, validación de esquemas JSON y encadenamiento de pasos.
-- Servicio multiusuario de bajo coste: con hasta ocho peticiones concurrentes y reutilización de prefijo de prompt, es adecuado para prototipos de atención al cliente o asistentes internos donde el coste de GPU es el factor limitante.
-- Investigación en cuantización extrema: el artefacto sirve como referencia reproducible para estudiar el impacto de IQ1_S/IQ1_M/IQ2_XXS/IQ2_S en un MoE de gran escala, comparando la calidad frente a cuantizaciones mayores del mismo modelo base.
-- Decodificación especulativa en producción: el drafter DSpark en STQ permite acelerar la generación en entornos con latencia crítica, combinable con context-lookup drafting para cargas de trabajo con prompts repetitivos.
-- Razonamiento con contexto largo sobre documentos: la atención latente con indexador y la reutilización de prefijo facilitan el análisis de documentos extensos en sesiones multi-turno.
+- Inferencia local de un modelo frontera en una sola GPU de consumo: con los expertos enrutados en memoria del host o transmitidos desde disco, el modelo puede servirse en una RTX 3090, 4090 o 5090 de 24 GB, lo que permite experimentar con un MoE de 763B sin infraestructura de centro de datos.
+- Asistente de código con tool calling: las llamadas DSML se exponen como tool calls de OpenAI, de modo que el modelo puede integrarse en flujos de edición de código, ejecución de comandos y consulta de APIs dentro de pipelines de desarrollo.
+- Atención al cliente multi-turno: el servidor admite hasta ocho peticiones concurrentes y reutilización de prefijos de prompt, lo que reduce el coste de prompts de sistema largos en conversaciones repetidas.
+- Análisis de documentos con imágenes: la torre de visión convierte cada imagen en posiciones del prompt, permitiendo preguntas sobre capturas, diagramas o documentos escaneados junto con texto.
+- Extracción de datos estructurados: la salida estructurada facilita generar JSON validado para pipelines de ingestión, clasificación o rellenado de formularios.
+- Aceleración de decodificación en producción: el drafter DSpark en STQ y el drafting por búsqueda en contexto reducen la latencia por token en cargas de generación larga, según la comparativa de velocidad incluida en la model card frente a Strata en un mismo host con RTX 4090.
+- Investigación sobre cuantización extrema: el artefacto sirve como banco de pruebas para estudiar el impacto de IQ1/IQ2 en un MoE de gran escala y para comparar estrategias de offloading de expertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye una imagen comparativa de velocidad de decodificación y prefill entre NInfer y Strata sobre el mismo host con RTX 4090, pero no se proporcionan cifras numéricas en el texto.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye una imagen comparativa de velocidad de decodificación y prefill entre NInfer y Strata en un mismo host con RTX 4090, pero sin cifras textuales en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo cabe en una GPU de 24 GB manteniendo los expertos enrutados en memoria de host fijada o transmitiéndolos desde el archivo. La tabla Engram ocupa espacio en disco, no en VRAM.
-- GPU recomendadas según los tags del autor: RTX 3090, RTX 4090, RTX 5090, RTX Pro 6000.
-- Cabe en GPU de consumo: sí, en las tarjetas anteriores con 24 GB o más.
-- Almacenamiento: el repo ocupa 505,8 GB; la tabla Engram es una descarga separada adicional.
-- Opciones de despliegue: NInfer-all (rama `master`, build desde el commit `673e3e618` o posterior). Las builds estándar de NInfer rechazan este archivo porque la familia de modelos y los formatos `gguf_*` solo existen en esa línea.
-- Latencia y throughput: no disponibles en cifras numéricas; la model card menciona una comparativa gráfica frente a Strata sin valores explícitos.
-- Requisito de CPU: con expertos en host, los hilos de CPU calculan una parte de los expertos faltantes de cada llamada de decodificación.
+- VRAM: el artefacto está diseñado para ejecutarse en una única GPU de 24 GB con los expertos enrutados en memoria del host o transmitidos desde el archivo; la tabla Engram se lee desde disco y ocupa espacio de almacenamiento, no de VRAM.
+- GPU objetivo declaradas en las etiquetas: RTX 3090, RTX 4090, RTX 5090 y RTX Pro 6000.
+- Almacenamiento: el repositorio ocupa 505,8 GB; la tabla Engram IQ4_NL es una descarga separada.
+- Memoria del host: necesaria para mantener los expertos enrutados en memoria fijada (pinned) si no se transmiten desde disco.
+- Despliegue: exclusivamente NInfer-all (rama `master` de iamwavecut/ninfer-all, build desde el commit `673e3e618` o posterior), disponible en releases de GitHub o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. La versión estándar de NInfer rechaza el archivo.
+- Latencia y throughput: no disponibles en cifras; la model card remite a una comparativa gráfica frente a Strata en RTX 4090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización del artefacto | Licencia | Motor |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017 (este artefacto) | 763B (551,9B backbone + 196,6B Engram) | no disponible | IQ1_S/IQ1_M/IQ2_XXS/IQ2_S + Q5_K/Q8_0/FP32 mixta | MIT | Hugging Face (WaveCut) |
-| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | 763B | no disponible | GSQ-RCO (GGUF) | no disponible | Hugging Face (ISTA-DASLab) |
-| beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw | 763B | no disponible | STQ 1,75 bpw | no disponible | Hugging Face (beamster) |
+| DeepSeek-V4.1-Flash-1017 (base) | 763B (551,9B backbone + 196,6B Engram) | No disponible | BF16/F16 original | No disponible | No disponible |
+| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | 763B | No disponible | GGUF GSQ-RCO | No disponible | NInfer-all |
+| WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-v3 (este) | 763B | No disponible | GGUF IQ1_M mixto, 1,75 bits/peso en backbone | MIT | NInfer-all v3 |
+| WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all | Tabla Engram de 196,6B | No aplica | IQ4_NL | No disponible | NInfer-all |
 
-No se dispone de datos de benchmarks para comparar el rendimiento relativo entre estas variantes.
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: las builds estándar de NInfer rechazan este archivo; requiere compilar la rama `master` desde el commit `673e3e618` o posterior.
-- Cuantización extrema: 1,75 bits por peso en los expertos enrutados implica una pérdida de calidad significativa frente a cuantizaciones mayores; no se han publicado evaluaciones de degradación.
-- Dependencia de memoria de host y disco: el rendimiento depende del ancho de banda de la memoria del sistema y del almacenamiento; la decodificación puede ser lenta comparada con despliegues en VRAM completa.
-- Tabla Engram separada: debe descargarse aparte y solo se lee el formato IQ4_NL; no hay tabla mayor disponible para NInfer-all.
-- Idiomas soportados no documentados: no se puede garantizar calidad multilingüe sin evaluación.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
-- Sesgos: no documentados en la información proporcionada.
-- Plantilla de chat: NInfer transcribe la plantilla desde `encoding/encoding.py` del release original, que no incluye plantilla Jinja; posibles incompatibilidades con herramientas que esperan una plantilla estándar.
-- Licencia MIT: permite uso comercial, pero el modelo base y las dependencias (NInfer, drafter de terceros) pueden tener condiciones adicionales no detalladas.
-- Contexto máximo no especificado: la atención latente opera sobre ventana de 128 posiciones más latentes comprimidas, pero no se indica la longitud total soportada.
+- Dependencia de motor: el archivo solo funciona con NInfer-all; NInfer estándar lo rechaza. Esto limita la portabilidad y ata el despliegue a un fork mantenido por un único desarrollador.
+- Cuantización extrema: 1,75 bits por peso en el backbone (IQ1_S/IQ1_M/IQ2_XXS/IQ2_S) implica una pérdida de calidad no cuantificada en la información disponible; no hay benchmarks que permitan estimar la degradación.
+- Descarga adicional obligatoria: la tabla Engram IQ4_NL es un archivo separado y es el único formato de fila que NInfer-all lee para este modelo.
+- Requisito de versión: el drafter DSpark en STQ exige una build concreta (commit `673e3e618` o posterior); versiones anteriores no lo soportan.
+- Alucinación y sesgos: no hay información publicada sobre sesgos, tasas de alucinación ni evaluación de seguridad en la información disponible.
+- Idiomas: no se especifican los idiomas soportados.
+- Licencia: el artefacto declara MIT, pero la licencia del modelo base DeepSeek-V4.1-Flash-1017 no se detalla en la información proporcionada; conviene verificar las condiciones del modelo original antes de uso comercial.
+- Rendimiento dependiente del host: con expertos en memoria del host o transmitidos desde disco, la latencia depende del ancho de banda PCIe, de la RAM disponible y del número de hilos de CPU.
+- Contexto: no se especifica la longitud máxima de contexto efectiva del modelo ni del motor.
 
 ## Enlaces
 
-- Hugging Face (este artefacto): https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-v3
+- Artefacto en Hugging Face: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-v3
 - Modelo base GGUF: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
-- Modelo original DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Tabla Engram: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-v3
-- Drafter Sushi STQ: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw
-- Repositorio NInfer: https://github.com/Neroued/ninfer
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Commit del build requerido: https://github.com/iamwavecut/ninfer-all/commit/673e3e6186e16d145d76ecbfd17d1097c5868a1c
+- Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Tabla Engram separada: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all
+- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Commit del drafter STQ: https://github.com/iamwavecut/ninfer-all/commit/673e3e6186e16d145d76ecbfd17d1097c5868a1c
+- NInfer upstream: https://github.com/Neroued/ninfer
 - Contacto del autor: https://selit.ski/#contact
-- Paper referenciado (arXiv 2604.18556): https://arxiv.org/abs/2604.18556
-- Paper referenciado (arXiv 2605.00649): https://arxiv.org/abs/2605.00649
+- Artículos referenciados en las etiquetas: arxiv:2604.18556, arxiv:2605.00649

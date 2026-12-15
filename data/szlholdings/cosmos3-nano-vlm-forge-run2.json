@@ -5,7 +5,7 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/cosmos3-nano-vlm-forge-run2",
   "created_at": "2026-12-09T04:24:46.000Z",
-  "updated_at": "2026-12-12T16:19:36.000Z",
+  "updated_at": "2026-12-14T09:25:30.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 39,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": 8767123696,
   "parameters_human": "8.77B",

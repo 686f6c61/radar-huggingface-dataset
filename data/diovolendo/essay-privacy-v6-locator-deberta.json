@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "DIOVOLENDO/essay-privacy-v6-locator-deberta",
+  "slug": "diovolendo-essay-privacy-v6-locator-deberta",
+  "author": "DIOVOLENDO",
+  "url": "https://huggingface.co/DIOVOLENDO/essay-privacy-v6-locator-deberta",
+  "created_at": "2026-12-15T04:41:42.000Z",
+  "updated_at": "2026-12-15T04:43:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "deberta-v2",
+    "pii",
+    "privacy",
+    "ner",
+    "coursework",
+    "isom5160",
+    "token-classification",
+    "en",
+    "base_model:pvv5385/pii-detector",
+    "base_model:finetune:pvv5385/pii-detector",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 183843087,
+  "parameters_human": "183.8M",
+  "storage_bytes": 735396724,
+  "storage_human": "735 MB",
+  "context_length": null,
+  "base_model": "pvv5385/pii-detector",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

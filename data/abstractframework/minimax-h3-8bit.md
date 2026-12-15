@@ -2,91 +2,83 @@
 
 ## Resumen
 
-MiniMax-H3 8-bit es una cuantizacion de 8 bits del modelo generativo MiniMax-H3 de MiniMaxAI, publicada por el usuario AbstractFramework. Se trata de un modelo de generacion de video a partir de texto e imagen, con la particularidad de que produce audio y video sincronizados de forma conjunta. Esta version concreta esta empaquetada en formato MLX (mixed q8/bf16) para ejecucion en Apple Silicon, lo que la orienta a equipos Mac con chip de la serie M en lugar de a GPUs NVIDIA.
+`AbstractFramework/minimax-h3-8bit` es una cuantización de 8 bits del modelo generativo de vídeo MiniMax-H3, publicada por el usuario AbstractFramework sobre el repositorio original de MiniMaxAI. El modelo base es un sistema de generación de vídeo a partir de texto (text-to-video) e imagen (image-to-video) con generación de audio sincronizado, orientado a la creación de clips con sonido coherente con la escena.
 
-El modelo base MiniMax-H3 es un sistema multimodal de generacion de video que aborda la sintesis conjunta de pistas visuales y sonoras, un problema que los modelos de video tradicionales resuelven por separado y con frecuencia desincronizado. La cuantizacion a 8 bits reduce el peso del repositorio hasta los 69 GB, un tamano considerable pero manejable en configuraciones de memoria unificada alta de Apple Silicon.
+Esta versión concreta está empaquetada en formato MLX (`mlx-gen`) y cuantizada en 8 bits con una mezcla de precisión `mixed-q8-bf16`, pensada para ejecutarse en hardware Apple Silicon (Mac con chip M-series) mediante la librería mflux. El repositorio pesa 138 GB, lo que refleja la escala del modelo original y el coste de almacenamiento incluso tras la cuantización.
 
-La relevancia de esta ficha radica en que se trata de una adaptacion comunitaria (no oficial) con acceso restringido en Hugging Face y una licencia propia del modelo base. No hay informacion publica sobre benchmarks, idiomas soportados ni detalles de entrenamiento en la informacion disponible, por lo que muchos campos de la ficha quedan marcados como no disponibles.
+Su relevancia radica en que permite ejecutar localmente un modelo de generación de vídeo con audio en equipos Apple, algo poco habitual dado el tamaño de los modelos de vídeo de última generación. El acceso está restringido (gated): es necesario aceptar la licencia comunitaria de MiniMax-H3 en Hugging Face antes de descargar los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion/generativo multimodal para video y audio) |
+| Arquitectura | no disponible (modelo de difusión para vídeo, según el pipeline text-to-video) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit mixed q8/bf16 (formato MLX) |
+| Tipos de cuantizacion | 8 bits, mezcla q8/bf16 (mixed-q8-bf16) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (acceso restringido, gated) |
-| Formato de pesos | safetensors (MLX, libreria mlx-gen) |
+| Licencia | minimax-h3-community-license-agreement (acceso restringido) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base MiniMax-H3 en la documentacion proporcionada. Por los tags del repositorio (video-generation, text-to-video, image-to-video, audio-video-generation, synchronized-audio-video) se deduce que se trata de un modelo generativo multimodal capaz de producir video y audio de forma conjunta y sincronizada, probablemente basado en difusion, aunque no se confirma el tipo exacto de backbone (transformer, DiT u otro).
+La información disponible no detalla la arquitectura interna del modelo base MiniMax-H3: no se especifica si emplea un transformer de difusión, un modelo híbrido o algún esquema de atención lineal, ni se documentan el número de parámetros, los tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La unica informacion tecnica concreta es la relativa a la cuantizacion: esta version emplea una mezcla de precisiones (q8 para la mayoria de pesos y bf16 para capas sensibles), empaquetada para el framework MLX de Apple. El repositorio ocupa 69 GB, lo que da una idea del orden de magnitud del modelo original sin cuantizar.
+Lo que sí se conoce es la naturaleza de esta variante: es una cuantización post-entrenamiento a 8 bits con precisión mixta (`mixed-q8-bf16`), es decir, una parte de los pesos se almacena en 8 bits y otra en bfloat16 para preservar calidad en capas sensibles. El modelo está adaptado al ecosistema MLX de Apple, lo que implica kernels optimizados para la memoria unificada de los chips Apple Silicon y la librería `mflux` como motor de inferencia.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video).
-- Generacion de video a partir de una imagen de referencia (image-to-video).
-- Generacion conjunta de audio y video sincronizados.
-- Ejecucion nativa en Apple Silicon mediante MLX y la libreria mlx-gen.
-- Cuantizacion de 8 bits con capas en bf16 para preservar calidad en zonas sensibles.
-- No hay informacion disponible sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- Generación de vídeo a partir de texto (text-to-video).
+- Generación de vídeo a partir de una imagen (image-to-video).
+- Generación de audio sincronizado con el vídeo (audio-video-generation, synchronized-audio-video).
+- Ejecución local en Apple Silicon mediante MLX y mflux.
+- Capacidades multilingües: no disponibles según los metadatos.
+- Soporte de tool calling, agentes o modo de razonamiento: no disponible (no aplica a un modelo de generación de vídeo).
 
 ## Casos de uso
 
-- Prototipado de clips publicitarios: generar videos cortos con audio sincronizado a partir de un guion de texto, util para agencias que necesitan iterar rapidamente sobre conceptos creativos sin equipo de produccion.
-- Animacion de storyboards: tomar una imagen fija (boceto o frame clave) y generar una secuencia animada con sonido, agilizando la previsualizacion en produccion audiovisual.
-- Creacion de contenido para redes sociales: producir videos breves con audio integrado en un Mac de sobremesa, sin depender de servicios en la nube.
-- Generacion de material didactico: sintetizar explicaciones animadas con narracion sincronizada para cursos o tutoriales tecnicos.
-- Pruebas de concepto en desarrollo de videojuegos: generar cinemáticas preliminares o secuencias de introduccion con audio para validar direccion artistica antes de la produccion final.
-- Investigacion en generacion multimodal: servir como base cuantizada para experimentos academicos sobre sincronizacion audio-video en hardware Apple Silicon, donde el acceso a GPUs NVIDIA es limitado.
-- Demostraciones locales en ferias o presentaciones: ejecutar el modelo en un portatil o Mac Studio para mostrar generacion de video sin conexion a internet.
+- Creación de clips publicitarios cortos: a partir de una descripción textual se generan vídeos con audio sincronizado, útil para prototipado rápido de anuncios en equipos Mac sin depender de servicios en la nube.
+- Animación de imágenes fijas para redes sociales: la modalidad image-to-video permite dar movimiento a fotografías de producto o ilustraciones manteniendo la composición original.
+- Generación de contenido para previsualización de guiones: equipos de producción pueden visualizar escenas con sonido antes de rodar, gracias a la generación conjunta de audio y vídeo.
+- Prototipado de videojuegos y experiencias interactivas: creación de cinemáticas o fondos animados con audio integrado en fases tempranas de diseño.
+- Flujos de trabajo locales con privacidad: al ejecutarse en Apple Silicon con MLX, el material sensible (productos no lanzados, material interno) no sale del equipo del usuario.
+- Educación y demostraciones técnicas: generación de material audiovisual explicativo en local para presentaciones o cursos, sin coste por API.
+- Investigación en generación multimodal: base cuantizada para experimentar con modelos de vídeo-audio en hardware de consumo Apple, comparando calidad frente a la versión completa en BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio pesa 69 GB, por lo que se requiere un Mac con al menos 96 GB de memoria unificada para cargar los pesos con margen para el estado de activacion y el proceso de generacion. Configuraciones de 64 GB probablemente no sean suficientes.
-- GPU recomendadas: exclusivamente Apple Silicon (serie M1/M2/M3/M4, en variantes Max o Ultra). No es compatible con GPUs NVIDIA ni AMD por el formato MLX.
-- Cabe en consumer GPU: no aplica en el sentido tradicional; cabe en Mac Studio y MacBook Pro de gama alta con memoria unificada amplia.
-- Opciones de despliegue: MLX con la libreria mlx-gen. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (son frameworks orientados a LLM, no a generacion de video).
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 138 GB en disco, por lo que se necesita al menos ese espacio libre más margen para la caché de inferencia.
+- Diseñado para Apple Silicon (MLX): chips M-series con memoria unificada. No se especifica la cantidad mínima de RAM unificada, pero el tamaño del checkpoint sugiere configuraciones de gama alta (Mac Studio o MacBook Pro con 128 GB o más) para cargar el modelo completo.
+- No está pensado para GPU NVIDIA; el formato MLX no es compatible con CUDA sin conversión.
+- Opciones de despliegue: librería `mlx-gen` y motor `mflux` sobre macOS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni especificaciones del modelo base que permitan una comparacion cuantitativa fiable con alternativas como Sora, Veo, Kling o Runway Gen-3. Se indica a continuacion una comparacion cualitativa basada unicamente en la informacion disponible.
+| Modelo | Tipo | Cuantización | Plataforma | Licencia | Acceso |
+|---|---|---|---|---|---|
+| AbstractFramework/minimax-h3-8bit | Vídeo + audio (text/image-to-video) | 8 bits mixta q8/bf16 | Apple Silicon (MLX) | Comunitaria MiniMax-H3 | Restringido (gated) |
+| MiniMaxAI/MiniMax-H3 | Vídeo + audio (modelo base) | BF16 original | GPU (no especificado) | Comunitaria MiniMax-H3 | Según repositorio base |
+| Otras alternativas de vídeo open source | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Tipo | Audio sincronizado | Ejecucion local | Licencia |
-|---|---|---|---|---|
-| MiniMax-H3 8-bit (esta ficha) | Text/image-to-video | Si (segun tags) | Si, Apple Silicon (MLX) | Comunidad MiniMax, acceso restringido |
-| Sora (OpenAI) | Text-to-video | No confirmado | No | Propietaria, API |
-| Veo (Google) | Text-to-video | Si | No | Propietaria, API |
-| Kling | Text-to-video | Parcial | No | Propietaria, API |
-
-La comparacion con modelos de pesos abiertos de video no esta disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar la licencia en Hugging Face antes de descargar los pesos.
-- Licencia propia (minimax-h3-community-license-agreement): es imprescindible revisar los terminos antes de cualquier uso comercial, ya que puede imponer restricciones de atribucion, limites de uso o prohibiciones especificas.
-- Compatibilidad limitada: al estar en formato MLX, no funciona fuera de Apple Silicon; no se puede desplegar en servidores NVIDIA estandar.
-- Requisito de memoria elevado: 69 GB de pesos implican configuraciones de memoria unificada de gama alta, lo que excluye a la mayoria de equipos de consumo.
-- Cuantizacion de 8 bits: aunque la mezcla q8/bf16 busca preservar calidad, es esperable cierta perdida respecto al modelo original en bf16, especialmente en detalle fino de video o fidelidad de audio.
-- Ausencia de datos de benchmarks: no se puede verificar el rendimiento real ni compararlo con alternativas de forma objetiva.
-- Riesgo de alucinacion visual y artefactos: como todo modelo generativo de video, puede producir incoherencias temporales, deformaciones o desincronizacion audio-video en casos complejos.
-- Idiomas soportados no documentados: no se puede garantizar la calidad de generacion a partir de prompts en castellano u otros idiomas.
-- Repositorio comunitario: no es una publicacion oficial de MiniMaxAI, por lo que no hay garantia de soporte, actualizaciones ni mantenimiento.
+- Acceso restringido: es obligatorio aceptar la licencia comunitaria de MiniMax-H3 en Hugging Face antes de poder descargar el modelo.
+- Licencia `minimax-h3-community-license-agreement`: no es una licencia open source estándar; deben revisarse las restricciones de uso comercial y de redistribución antes de emplearlo en producción.
+- La cuantización a 8 bits puede degradar la calidad de generación respecto al modelo base en BF16; no se han publicado métricas que cuantifiquen esa pérdida.
+- Exclusivo para Apple Silicon: no se puede ejecutar en GPU NVIDIA o AMD sin conversión y herramientas adicionales.
+- El tamaño de 138 GB implica requisitos de almacenamiento y memoria muy elevados incluso tras cuantizar.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación visual o de audio; en generación de vídeo, los artefactos y las incoherencias temporales son un riesgo conocido de la categoría.
+- Repositorio con 0 descargas y 6 likes en el momento de la consulta: es una publicación reciente y poco validada por la comunidad, por lo que conviene verificar la integridad de los pesos antes de usarla en entornos críticos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AbstractFramework/minimax-h3-8bit
+- Hugging Face: https://huggingface.co/AbstractFramework/minimax-h3-8bit
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia: minimax-h3-community-license-agreement (referenciada en el repositorio)
-- Libreria MLX: https://github.com/ml-explore/mlx
-- Libreria mlx-gen: no disponible en la informacion proporcionada

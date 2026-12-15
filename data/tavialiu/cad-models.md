@@ -2,102 +2,80 @@
 
 ## Resumen
 
-CAD-models es un repositorio de checkpoints de clasificacion para la deteccion de instrucciones maliciosas en texto (prompt injection directa e indirecta) publicado por Buzhao Liu (usuario `tavialiu`) junto al articulo *Robust Context-Aware Detection of Malicious Instructions in Text* (Liu, Ma y Vorobeychik, 2026). No es un modelo generativo: cada checkpoint es una cabeza MLP a nivel de frase con arquitectura 2048 → 256 → 128 → 2, entrenada sobre embeddings congelados dependientes de consulta y contexto procedentes de `jinaai/jina-embeddings-v3`. El encoder no se distribuye en este repositorio y queda sujeto a su propia licencia.
+CAD-models es un conjunto de checkpoints de clasificacion de texto publicados por el autor tavialiu (Liu, Ma y Vorobeychik) como parte del trabajo "Robust Context-Aware Detection of Malicious Instructions in Text" (arXiv:2608.05430). El modelo aborda la deteccion de inyeccion de prompts, tanto directa como indirecta, en el contexto de seguridad de agentes LLM, y se evalua sobre el benchmark AgentDojo. No es un modelo generativo: es una cabeza clasificadora que opera sobre embeddings congelados del encoder jina-embeddings-v3.
 
-El problema que aborda es la deteccion de instrucciones inyectadas en contenido que un agente consume (paginas web, correos, mensajes de Slack, resultados de busqueda) y que pueden redirigir su comportamiento. La innovacion principal es la triple variante de entrenamiento: una cabeza base (`classifier_fullcad.pt`, entrenada con 24.665 filas originales) y dos familias de cabezas con entrenamiento adversarial, una con perturbaciones en el espacio de features y otra con parafraseo generado por LLM, parametrizadas por un ratio alpha.
+Tecnicamente, cada checkpoint es un perceptron multicapa a nivel de frase con arquitectura 2048 -> 256 -> 128 -> 2, entrenado sobre el dataset tavialiu/CAD-data (24.665 filas originales de entrenamiento). El repositorio incluye un clasificador base (`classifier_fullcad.pt`) y variantes con entrenamiento adversarial en espacio de caracteristicas y mediante parafraseo generado por LLM, parametrizadas por un factor alpha que controla la proporcion de filas adversariales anadidas. El tamano total del repositorio es de 0,1 GB y la licencia es MIT.
 
-Es relevante ahora porque la seguridad de agentes es una linea de trabajo activa y este repositorio se integra directamente con el benchmark AgentDojo (suites `banking`, `slack` y `travel`). El repositorio es de publicacion reciente (18 de septiembre de 2026), con 0 descargas y 0 me gusta, 0,1 GB de tamano y licencia MIT. La model card no publica metricas de rendimiento.
+Su relevancia actual radica en que la inyeccion indirecta de prompts es una de las principales superficies de ataque en sistemas de agentes que consumen contenido externo (correo, paginas web, documentos). CAD propone una defensa ligera y desacoplada del LLM objetivo, que puede desplegarse como filtro previo sin necesidad de reentrenar el modelo generativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza MLP a nivel de frase (2048 → 256 → 128 → 2) sobre embeddings congelados de `jinaai/jina-embeddings-v3`; no es un transformer generativo |
-| Parametros totales | Aproximadamente 0,56 M por checkpoint (557.312 pesos + 386 sesgos = 557.698 parametros, calculo derivado de las dimensiones declaradas; el autor no publica la cifra). El repositorio contiene 23 checkpoints |
-| Parametros activos | No aplica: no es una arquitectura MoE |
-| Longitud de contexto | No disponible. La clasificacion opera a nivel de frase; el limite practico depende del encoder, cuyas especificaciones no se detallan en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible. Solo se distribuyen pesos en punto flotante (`.pt`); no hay variantes GGUF, AWQ, GPTQ ni INT8/INT4 |
-| Idiomas soportados | Ingles (`en`), segun la model card |
-| Licencia | MIT para los checkpoints. El encoder `jinaai/jina-embeddings-v3` no se incluye y se rige por su propia licencia |
-| Formato de pesos | PyTorch (`.pt`), con `model_state_dict`, `input_dim`, `d_hid`, `dropout` y `best_threshold`; las cabezas adversariales anaden `nested_alpha_training` |
-
-Ficheros incluidos en el repositorio:
-
-| Ruta | Descripcion |
-|---|---|
-| `classifier_fullcad.pt` | Clasificador CAD entrenado sobre `training_data_original` |
-| `feature_space/head_ft_perturbed_only_a{alpha}_s0.pt` | Entrenamiento adversarial en espacio de features; alpha en {0,001; 0,0025; 0,005; 0,01; 0,05; 0,1; 0,2; 0,3; 0,4; 0,5; 0,6; 0,7; 0,8} (13 variantes) |
-| `llm_paraphrase/head_ft_paraphrase_injection_a{alpha}_s0.pt` | Entrenamiento adversarial con parafraseo por LLM; alpha en {0,001; 0,0025; 0,005; 0,01; 0,05; 0,1; 0,2; 0,3; 0,4} (9 variantes) |
+| Arquitectura | MLP de clasificacion a nivel de frase (2048 -> 256 -> 128 -> 2) sobre embeddings congelados de jina-embeddings-v3 |
+| Parametros totales | No disponible (cabeza MLP de ~0,6 M de parametros estimados a partir de las dimensiones; el encoder no se incluye) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del encoder jina-embeddings-v3, no especificada en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT (la del encoder jina-embeddings-v3 es independiente y aplica la suya) |
+| Formato de pesos | PyTorch `.pt` (checkpoints con `model_state_dict`, `input_dim`, `d_hid`, `dropout`, `best_threshold`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es deliberadamente ligera: una cabeza MLP con capas de 2048, 256 y 128 unidades y salida de 2 clases, aplicada sobre representaciones ya calculadas. Los embeddings de entrada son "query-aware" y "context-aware", es decir, codifican conjuntamente la consulta del agente y el texto donde podria aparecer la instruccion, y se mantienen congelados durante el entrenamiento de la cabeza. Esto desacopla el coste de computo (dominado por el encoder) del clasificador, que se entrena y ejecuta de forma muy barata. La dimension de entrada declarada es 2048.
+CAD no es un transformer completo, sino una cabeza clasificadora MLP de tres capas (2048 -> 256 -> 128 -> 2) que toma como entrada embeddings de frase producidos por el encoder congelado `jinaai/jina-embeddings-v3`. El encoder no se distribuye en este repositorio; el usuario debe obtenerlo por separado y respetar su licencia. La cabeza produce una clasificacion binaria a nivel de frase, con un umbral (`best_threshold`) almacenado en cada checkpoint.
 
-El entrenamiento parte de `classifier_fullcad.pt`, ajustado sobre 24.665 filas originales de `training_data_original`. Sobre esa base se construyen dos familias de cabezas adversarias. En `feature_space/` se anaden filas adversariales generadas mediante perturbaciones en el espacio de embeddings; en `llm_paraphrase/` se anaden filas generadas por parafraseo con un LLM. En ambos casos el parametro alpha se define como el numero de filas adversariales anadidas dividido entre el numero de filas originales (24.665), y cada checkpoint registra su configuracion de entrenamiento anidada. Cada checkpoint almacena ademas un umbral de decision calibrado (`best_threshold`), lo que permite ajustar el punto de operacion sin reentrenar. No se documentan en la informacion disponible ni la composicion detallada del dataset, ni el numero de tokens, ni si se empleo RLHF o DPO (tecnicas propias de modelos generativos, no aplicables directamente a esta cabeza).
+El entrenamiento parte de `classifier_fullcad.pt`, ajustado sobre `training_data_original` (24.665 filas). A partir de ese checkpoint se generan variantes con entrenamiento adversarial: (1) perturbaciones en el espacio de caracteristicas, con alpha en {0.001, 0.0025, 0.005, 0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8}; y (2) parafraseo adversarial generado por LLM, con alpha en {0.001, 0.0025, 0.005, 0.01, 0.05, 0.1, 0.2, 0.3, 0.4}. En ambos casos, alpha representa el numero de filas adversariales anadidas dividido entre el numero de filas originales de entrenamiento (24.665). Las cabezas adversariales almacenan su configuracion bajo `nested_alpha_training`. No se menciona en la informacion disponible el uso de RLHF, DPO ni datos de entrenamiento adicionales mas alla de los descritos.
 
 ## Capacidades
 
-- Clasificacion binaria a nivel de frase de instrucciones maliciosas, incluyendo prompt injection directa e indirecta.
-- Deteccion sensible al contexto: el mismo texto se evalua en funcion de la consulta del agente, lo que permite discriminar contenido legitimo de instrucciones inyectadas.
-- Umbral de decision ajustable por checkpoint mediante el valor `best_threshold` almacenado.
-- Robustez adversarial configurable: 13 variantes en espacio de features y 9 variantes con parafraseo por LLM, cada una con su ratio alpha, lo que permite explorar el compromiso entre robustez y falsos positivos.
-- Integracion con el benchmark AgentDojo mediante `scripts/run_agentdojo_benchmark.sh` para las suites `banking`, `slack` y `travel`.
-- No genera texto, no soporta tool calling ni function calling, no implementa agentes ni razonamiento multi-paso y no tiene capacidades de vision, audio ni modo de pensamiento.
+- Clasificacion binaria a nivel de frase para deteccion de inyeccion de prompts directa e indirecta.
+- Deteccion context-aware: la representacion combina la consulta (query) y el contexto, segun se describe en el paper.
+- Integracion en pipelines de seguridad de agentes LLM como filtro previo o posterior a la lectura de contenido externo.
+- Evaluacion sobre el benchmark AgentDojo en los escenarios banking, slack y travel (segun el script `run_agentdojo_benchmark.sh`).
+- Robustez frente a perturbaciones en espacio de caracteristicas y parafraseo adversarial, mediante los checkpoints con alpha variable.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso ni capacidades multimodales: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Filtrado de contenido recuperado en pipelines RAG: antes de insertar un documento recuperado en el prompt del agente, se pasa cada frase por el clasificador junto con la consulta del usuario para descartar instrucciones inyectadas en la fuente.
-- Guardrail en agentes con herramientas: en un agente que lee correo, Slack o paginas web, el clasificador actua como capa de deteccion entre la herramienta y el modelo generativo, marcando frases sospechosas antes de que lleguen a la ventana de contexto.
-- Evaluacion de robustez y red teaming: las 22 cabezas adversariales permiten medir como varia la tasa de deteccion al aumentar la fraccion de ejemplos adversarios en entrenamiento (alpha de 0,001 a 0,8), lo que sirve para caracterizar el coste en precision de cada estrategia de defensa.
-- Auditoria y trazabilidad de seguridad: registrar que frases han superado el umbral `best_threshold` en un despliegue permite construir un historial de intentos de manipulacion sobre el que hacer analisis forense.
-- Cribado de corpus para investigacion: filtrar conjuntos de datos de texto o trayectorias de agentes para cuantificar la presencia de instrucciones maliciosas antes de usarlos en experimentos.
-- Defensa en cascada: dado su bajo coste (cabeza de 0,56 M de parametros sobre embeddings reutilizables si el encoder ya esta en el pipeline), puede ejecutarse sobre cada frase sin penalizacion apreciable frente al coste del encoder.
-- Validacion de proveedores de contenido: ejecutar el clasificador sobre el contenido servido por una fuente externa para decidir si se mantiene la integracion en un agente de produccion.
+- Filtrado de correo entrante en agentes de asistencia: CAD puede clasificar cada frase de un correo antes de que el agente LLM la procese, marcando instrucciones sospechosas y evitando que el agente ejecute acciones no autorizadas (por ejemplo, transferencias en el escenario banking de AgentDojo).
+- Proteccion de asistentes de mensajeria empresarial: en integraciones con Slack o herramientas similares, el clasificador actua como capa de deteccion sobre mensajes de canales no confiables antes de pasarlos al modelo generativo.
+- Seguridad en agentes de reservas y viajes: el escenario travel de AgentDojo sugiere su uso para detectar instrucciones inyectadas en descripciones de hoteles, resenas o correos de confirmacion.
+- Filtro de contenido web en pipelines RAG: al recuperar paginas o documentos para aumentar el contexto de un LLM, CAD clasifica frases del contenido recuperado y descarta o marca aquellas con instrucciones maliciosas.
+- Monitorizacion en produccion de trazas de agentes: el clasificador puede ejecutarse sobre los logs de interacciones para auditar intentos de inyeccion y generar alertas, dado su bajo coste computacional al operar sobre embeddings congelados.
+- Evaluacion comparativa de robustez: los multiples checkpoints con distintos valores de alpha permiten a investigadores medir el compromiso entre tasa de deteccion y robustez adversarial en un mismo pipeline, reutilizando el codigo del repositorio CAD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el script `scripts/run_agentdojo_benchmark.sh` para las suites `banking`, `slack` y `travel` de AgentDojo, pero no incluye cifras de precision, recall, F1, tasa de ataque exitoso ni comparaciones numericas con otras defensas. Tampoco se documentan latencia ni throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card referencia el paper arXiv:2608.05430 y el script `scripts/run_agentdojo_benchmark.sh` para reproducir la evaluacion sobre AgentDojo (escenarios banking, slack y travel), pero no incluye cifras numericas en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM para la cabeza del clasificador: inferior a 10 MB en FP32 (557.698 parametros, aproximadamente 2,2 MB de pesos). Se ejecuta sin problema en CPU.
-- VRAM para el encoder: no disponible en la informacion proporcionada. El encoder `jinaai/jina-embeddings-v3` no se incluye en el repositorio y su coste de inferencia no se documenta; es el componente dominante en memoria y computo de todo el pipeline.
-- GPU recomendadas: no disponible. La cabeza no exige GPU; la eleccion depende exclusivamente del encoder que se decida usar para generar los embeddings.
-- Encaje en GPU de consumo: no disponible para el conjunto completo, al depender del encoder. La cabeza por si sola no requiere GPU.
-- Opciones de despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo. El despliegue previsto es inferencia PyTorch mediante el repositorio CAD: descarga con `hf download tavialiu/CAD-models --local-dir outputs/models`, definicion de la variable `CLASSIFIER_WEIGHT_PATH` y ejecucion de los scripts del repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser una cabeza MLP de ~0,6 M de parametros sobre embeddings congelados, el coste dominante es el del encoder jina-embeddings-v3, no la cabeza.
+- GPU recomendadas: no disponible. Cualquier GPU capaz de ejecutar jina-embeddings-v3 es suficiente; no se especifican modelos concretos.
+- Cabe en GPU consumer: si, siempre que el encoder jina-embeddings-v3 quepa en la GPU; la cabeza MLP es despreciable en memoria.
+- Opciones de despliegue: el repositorio proporciona un flujo basado en `hf download` y scripts de shell (`scripts/run_agentdojo_benchmark.sh`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de este tipo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos verificables de modelos alternativos en la informacion disponible, por lo que las celdas de los comparables quedan como no disponibles. La comparativa se limita a la categoria funcional de cada alternativa.
-
-| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CAD (`tavialiu/CAD-models`) | Cabeza MLP de deteccion de instrucciones maliciosas sobre embeddings congelados | Aproximadamente 0,56 M por checkpoint (derivado) | No disponible (nivel de frase) | MIT (encoder aparte) | Hugging Face, 23 checkpoints |
-| ProtectAI deberta-v3-base-prompt-injection (familia) | Clasificador de prompt injection | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible |
-| Meta Prompt Guard / Prompt Guard 2 | Clasificador de prompt injection y jailbreak | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible |
-| Soluciones comerciales de guardrails (Lakera, Rebuff, LlamaFirewall) | Guardrails de aplicacion | No disponible | No disponible | Propietaria o no disponible | No disponible |
-
-Nota: la busqueda web realizada no devolvio resultados tecnicos utilizables (unicamente enlaces a Facebook), de modo que no ha sido posible contrastar especificaciones de los modelos comparables.
+No disponible. La informacion proporcionada no incluye comparaciones con otros clasificadores de deteccion de inyeccion de prompts ni con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no hay evidencia de soporte multilingue para este clasificador, aunque el encoder subyacente pueda ser multilingue.
-- No es un modelo generativo: no produce texto, no ejecuta herramientas y no puede utilizarse como sustituto de un LLM en ninguna tarea de generacion.
-- Dependencia de un encoder externo no incluido: la reproducibilidad exacta exige descargar `jinaai/jina-embeddings-v3` y respetar su licencia, que es independiente de la MIT de los checkpoints.
-- Ausencia total de metricas publicadas en la model card: no hay forma de evaluar la precision, el recall ni la tasa de falsos positivos a partir de la informacion proporcionada.
-- Riesgo de falsos positivos y falsos negativos: el punto de operacion depende del valor `best_threshold` de cada checkpoint y de la variante alpha elegida; no se documenta una recomendacion por defecto.
-- Seleccion de checkpoint no resuelta: con 23 cabezas disponibles (1 base, 13 en espacio de features y 9 con parafraseo), el usuario debe decidir el compromiso robustez/precision sin guia cuantitativa publicada.
-- Sesgos de dominio: el entrenamiento usa un unico dataset (`tavialiu/CAD-data`) del que no se detalla composicion, procedencia ni cobertura, por lo que el comportamiento fuera de ese dominio es incierto.
-- Madurez temprana: 0 descargas y 0 me gusta, publicacion y ultima actualizacion el mismo dia (18 de septiembre de 2026), sin validacion independiente por parte de la comunidad.
-- Referencia bibliografica no localizable: el articulo se cita como preprint de arXiv con ano 2026, pero no se proporciona identificador arXiv ni DOI, por lo que no puede verificarse la version publicada.
-- Licencia: MIT permite uso comercial de los checkpoints, pero no cubre el encoder ni el dataset, cuyas condiciones deben comprobarse por separado.
+- El encoder jina-embeddings-v3 no se incluye en el repositorio y tiene su propia licencia; el uso comercial debe verificar ambas licencias (MIT para la cabeza, la del encoder para el resto).
+- El modelo solo soporta ingles; el rendimiento en otros idiomas no esta caracterizado.
+- Es un clasificador binario a nivel de frase: no genera explicaciones ni localiza la instruccion maliciosa dentro de un documento mas amplio.
+- La robustez adversarial depende del checkpoint elegido (alpha); no se proporcionan cifras que indiquen cual es el mejor compromiso.
+- El umbral de decision (`best_threshold`) esta fijado por checkpoint; en produccion puede requerir recalibracion segun la distribucion de datos.
+- Riesgo de falsos positivos y negativos no cuantificado en la informacion disponible; en entornos con contenido legitimo que contenga instrucciones (por ejemplo, documentacion tecnica), el filtro puede degradar la experiencia.
+- No se especifica la longitud maxima de contexto efectiva del encoder, lo que limita el tamano de las frases o fragmentos clasificables.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de uso en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tavialiu/CAD-models
+- Hugging Face: https://huggingface.co/tavialiu/CAD-models
+- Paper: https://huggingface.co/papers/2608.05430
+- Codigo: https://github.com/tavia-liu/CAD
 - Dataset: https://huggingface.co/datasets/tavialiu/CAD-data
-- Codigo del proyecto CAD: https://github.com/tavia-liu/CAD
-- Encoder requerido (licencia independiente): https://huggingface.co/jinaai/jina-embeddings-v3
-- Articulo: Liu, Buzhao; Ma, Xinhang; Vorobeychik, Yevgeniy. *Robust Context-Aware Detection of Malicious Instructions in Text*, arXiv preprint, 2026. No disponible identificador arXiv ni DOI en la informacion proporcionada.
-- Resultados de busqueda web: no se encontraron enlaces tecnicos relevantes; los resultados devueltos correspondian a paginas de inicio de sesion de Facebook y no aportan informacion sobre el modelo.
+- Encoder base: https://huggingface.co/jinaai/jina-embeddings-v3

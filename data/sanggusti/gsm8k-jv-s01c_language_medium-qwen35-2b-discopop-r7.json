@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-discopop-r7",
+  "slug": "sanggusti-gsm8k-jv-s01c_language_medium-qwen35-2b-discopop-r7",
+  "author": "sanggusti",
+  "url": "https://huggingface.co/sanggusti/gsm8k-jv-s01c_language_medium-qwen35-2b-discopop-r7",
+  "created_at": "2026-12-15T06:54:47.000Z",
+  "updated_at": "2026-12-15T06:55:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "trl",
+    "dpo",
+    "conversational",
+    "arxiv:1910.09700",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 3851008477,
+  "storage_human": "3.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "The Go Programming Language",
+      "url": "https://go.dev/",
+      "snippet": "Go is an open source programming language that makes it simple to build secure, scalable systems."
+    },
+    {
+      "title": "Download and install - The Go Programming Language",
+      "url": "https://go.dev/doc/install",
+      "snippet": "Confirm that the command prints the installed version of Go. Open the MSI file you downloaded and follow the prompts to install Go. …"
+    },
+    {
+      "title": "Go (programming language) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Go_(programming_language)",
+      "snippet": "In November 2016, the Go and Go Mono fonts were released by type designers Charles Bigelow and Kris Holmes specifically for use …"
+    }
+  ]
+}

@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 24,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -52,6 +52,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Scheme eligibility (STATUS accuracy)",
+      "dataset": "Raitha gold test set (200 held-out questions, en + kn)",
+      "metric": "STATUS accuracy (v1 + rule cards)",
+      "value": 90
+    }
+  ],
   "sources": []
 }

@@ -2,116 +2,114 @@
 
 ## Resumen
 
-FinBERT-FOMC-aspects es un modelo de clasificación de sentimiento basado en BERT, desarrollado por el usuario Wonseong, que afina el modelo ZiweiChen/FinBERT-FOMC (publicado originalmente por Gössi et al. en ICAIF '23) para una tarea de sentimiento condicionado por aspecto sobre comunicados de la Reserva Federal (FOMC). A diferencia de los modelos de sentimiento financiero de salida única, este clasifica una misma frase como Negativa, Neutral o Positiva con respecto a un aspecto explícito elegido por el usuario: crecimiento (growth), empleo (employment) o inflación (inflation). La innovación conceptual es relevante porque una misma frase del FOMC puede ser buena noticia para el crecimiento y mala para la inflación simultáneamente, y los modelos de salida única colapsan esa tensión en un solo número sesgado hacia la actividad real.
+FinBERT-FOMC-aspects es un modelo de clasificación de sentimiento condicionado por aspecto, desarrollado por el usuario Wonseong sobre el modelo base ZiweiChen/FinBERT-FOMC. Resuelve un problema específico del análisis de comunicados de la Reserva Federal (FOMC): una misma frase puede ser positiva para el crecimiento y negativa para la inflación al mismo tiempo, y los modelos de sentimiento de salida única colapsan esa tensión en una sola puntuación que, además, tiende a reflejar el crecimiento porque el lenguaje sobre actividad real domina el corpus.
 
-Técnicamente es un BERT base con 109.754.115 parámetros (aproximadamente 110 millones), empaquetado en safetensors y con un repositorio de 0,4 GB. El contexto efectivo es el de BERT base (512 tokens), suficiente para frases individuales del FOMC. Solo soporta inglés y se distribuye con licencia Apache 2.0. El modelo se entrenó sobre 10.500 filas de frases (9.581 frases únicas del FOMC) multiplicadas por tres aspectos, con etiquetado mixto: 1.405 filas anotadas por humanos y 9.095 generadas por etiquetado zero-shot con un LLM `oss-20b`, todo ello declarado de forma transparente en la model card.
-
-El modelo es relevante ahora porque ofrece una alternativa ligera y desplegable en CPU para el análisis de política monetaria a nivel de frase, con métricas de holdout publicadas (accuracy 0,879 y macro F1 0,798) y un benchmark verificado por humanos (accuracy 0,909, macro F1 0,870) sobre el subconjunto de 377 frases de holdout cubiertas por el consenso humano. Su contrato de inferencia exige pasar el aspecto como primer segmento y la frase como segundo, algo que conviene respetar para no obtener etiquetas engañosas.
+El modelo recibe un par de textos: el primero es el aspecto (`growth`, `employment` o `inflation`) y el segundo es la frase del FOMC. Devuelve una etiqueta Negative, Neutral o Positive condicionada a ese aspecto. Es un BERT base con 109,7 millones de parámetros y ventana de contexto típica de BERT (512 tokens), afinado sobre 10.500 filas de frases del FOMC expandidas a tres aspectos. Su relevancia actual radica en que ofrece una forma estructurada de medir el dilema crecimiento-empleo-inflación que la Fed gestiona explícitamente en su mandato dual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder) para clasificación de secuencias con entrada de par de textos |
+| Arquitectura | BERT (transformer encoder, clasificación de secuencias con entrada de par de textos) |
 | Parametros totales | 109.754.115 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (BERT base; no confirmado explícitamente en la información disponible) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32; cuantizaciones GGUF/ONNX no publicadas en el repo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible explícitamente; arquitectura BERT, típicamente 512 tokens |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
+| Modelo base | ZiweiChen/FinBERT-FOMC |
+| Tarea | text-classification (aspect-conditioned sentiment) |
+| Etiquetas | Negative (0), Neutral (1), Positive (2) |
+| Tamaño del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un BERT para clasificación de secuencias (`BertForSequenceClassification`) con tres etiquetas de salida (Negative = 0, Neutral = 1, Positive = 2). La entrada es un par de textos: el primer segmento es el nombre del aspecto (`growth`, `employment` o `inflation`) y el segundo es la frase del FOMC. Esta formulación de par de textos permite que el mismo codificador condicione la representación de la frase al aspecto consultado, sin necesidad de cabezas de clasificación separadas por aspecto. El modelo parte de ZiweiChen/FinBERT-FOMC, ya ajustado al dominio financiero, y se afina sobre la tarea de sentimiento condicionado por aspecto.
+El modelo es un BERT base (encoder transformer) adaptado a clasificación de secuencias con entrada de par de textos: el primer segmento codifica el nombre del aspecto y el segundo la frase del FOMC. El backbone proviene de ZiweiChen/FinBERT-FOMC (Gössi et al., ICAIF '23), un modelo financiero preentrenado sobre comunicados del FOMC, que a su vez se afina aquí para la tarea de sentimiento condicionado por aspecto.
 
-El conjunto de entrenamiento consta de 10.500 filas de frases (9.581 frases únicas del FOMC) multiplicadas por tres aspectos. El etiquetado es mixto y completamente declarado: 1.405 filas anotadas por humanos y 9.095 filas generadas mediante etiquetado zero-shot con un LLM `oss-20b`. La evaluación se realizó sobre un holdout de 959 frases fuente con separación agrupada por frase (sentence-grouped, leakage-guarded), lo que da 1.041 filas de workbook × 3 aspectos = 3.123 filas de evaluación. No se especifican en la información disponible detalles sobre hiperparámetros, número de épocas, composición exacta del dataset más allá del recuento de filas, ni si hubo RLHF o DPO (no aplicable en un modelo de clasificación de este tamaño). El workbook de entrenamiento y el archivo `eval_detailed_metrics.json` con métricas por etiqueta y matrices de confusión están incluidos en el repositorio.
+Los datos de entrenamiento consisten en 10.500 filas de frases del FOMC (9.581 frases únicas) expandidas a los tres aspectos. La procedencia de las etiquetas está totalmente divulgada: 1.405 filas etiquetadas por humanos y 9.095 filas etiquetadas mediante zero-shot con un modelo de 20B parámetros (`oss-20b`). El conjunto de evaluación (holdout) está separado por frases (sentence-grouped, leakage-guarded): 959 frases fuente, 1.041 filas del libro de trabajo multiplicadas por tres aspectos, es decir, 3.123 filas de evaluación. No se informa de uso de RLHF ni DPO, lo cual es coherente con una tarea de clasificación supervisada.
+
+Un detalle técnico relevante es la convención de polaridad: las etiquetas siguen la convención de "resultado deseado" del prompt de etiquetado. Para crecimiento y empleo, Positive significa fortalecimiento; para inflación, Positive significa alivio de la presión de precios o expectativas ancladas, y Negative significa presión de precios al alza. Para construir un índice que suba con la presión inflacionaria debe usarse Negative menos Positive en el aspecto de inflación.
 
 ## Capacidades
 
-- Clasificación de sentimiento condicionado por aspecto: dada una frase del FOMC y un aspecto (`growth`, `employment`, `inflation`), devuelve una etiqueta Negativa, Neutral o Positiva con su puntuación.
-- Entrada de par de textos: el modelo distingue explícitamente el aspecto consultado de la frase analizada, lo que permite obtener tres respuestas distintas para la misma frase.
-- Análisis de lenguaje de política monetaria: entrenado específicamente sobre frases del FOMC (comunicados, actas y material relacionado), no sobre texto financiero genérico.
-- Tres etiquetas de salida con probabilidades: útil para umbralizar o agregar señales a nivel de documento.
-- Capacidad multilingüe: no, únicamente inglés.
-- Tool calling / function calling: no disponible (no es un modelo generativo).
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades especiales: no dispone de modo thinking, visión ni audio; es un clasificador discriminativo.
+- Clasificación de sentimiento de frases del FOMC condicionada por aspecto (crecimiento, empleo, inflación).
+- Entrada de par de textos: aspecto como `text` y frase como `text_pair`.
+- Salida de tres clases: Negative, Neutral, Positive.
+- Evaluación por aspecto independiente sobre la misma frase (tres respuestas distintas para una misma oración).
+- Inferencia mediante la librería `transformers` (BertForSequenceClassification, BertTokenizer, pipeline).
+- Helper incluido `predict_aspect.py` con la clase `FinBERTFOMCModeClassifier` que fuerza el contrato de par de textos.
+- Compatible con text-embeddings-inference y endpoints compatibles según los tags del Hub.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Análisis de sentimiento de comunicados del FOMC a nivel de frase: se pasa cada frase del comunicado junto con cada uno de los tres aspectos para obtener una señal desagregada de cómo se percibe el crecimiento, el empleo y la inflación, en lugar de una única puntuación global sesgada hacia la actividad real.
-- Seguimiento de la evolución del tono de la Fed en el tiempo: al aplicar el modelo a los comunicados históricos del FOMC, se puede construir una serie temporal de sentimiento por aspecto y comparar reuniones consecutivas para detectar giros de política monetaria.
-- Investigación académica en finanzas y macroeconomía: el modelo sirve como instrumento reproducible para medir el tono del banco central por dimensión (crecimiento, empleo, inflación), con métricas de holdout y benchmark humano publicados que permiten citar su fiabilidad.
-- Señalización para estrategias de trading macro o de tipos de interés: la desagregación por aspecto permite construir factores de sentimiento específicos de inflación o empleo que alimenten modelos de predicción de movimientos en la curva de tipos.
-- Análisis de actas y discursos de miembros del FOMC: aunque el modelo se entrenó sobre frases del FOMC, su formulación de par de textos permite aplicarlo a otros textos de política monetaria en inglés, siempre que se respete el contrato de inferencia.
-- Monitorización de noticias y comunicados en tiempo real: al ser un modelo de 110 millones de parámetros, se puede desplegar en CPU o en una GPU consumer con latencias bajas, lo que facilita su integración en pipelines de procesamiento de noticias financieras.
-- Control de calidad y auditoría de modelos de sentimiento de salida única: permite comparar la etiqueta global de un modelo tradicional con las tres etiquetas por aspecto para detectar frases ambiguas o mal clasificadas.
+- Análisis de actas y comunicados del FOMC: el modelo permite puntuar cada frase del comunicado para los tres aspectos y construir series temporales de tono por aspecto, lo que captura el dilema crecimiento-empleo-inflación que un modelo de sentimiento único no puede separar.
+- Investigación macroeconómica y nowcasting: los scores por aspecto pueden usarse como variables explicativas en modelos de predicción de tipos de interés, inflación o decisiones de política monetaria, aprovechando que el modelo distingue el tono sobre inflación del tono sobre crecimiento.
+- Seguimiento de expectativas de mercado: al procesar discursos de miembros del FOMC y comparar el tono por aspecto con días anteriores, se pueden detectar giros de lenguaje (por ejemplo, endurecimiento en inflación sin cambio en empleo) antes de que se reflejen en los precios.
+- Sistemas de alerta para mesas de renta fija: integración del clasificador en un pipeline que procese en tiempo real los comunicados publicados y genere alertas cuando el score de inflación cruce un umbral negativo, usando la convención de polaridad documentada.
+- Auditoría y clasificación de corpus históricos: el modelo puede etiquetar automáticamente miles de frases del FOMC para construir datasets anotados por aspecto, aprovechando la ventana de contexto de BERT y su bajo coste de inferencia en CPU o GPU consumer.
+- Análisis de riesgo de carteras: generar un índice de presión inflacionaria a partir de la diferencia Negative menos Positive en el aspecto de inflación, y usar ese índice como señal en modelos de asignación de activos.
+- Docencia y divulgación económica: el helper `FinBERTFOMCModeClassifier` permite demostrar de forma interactiva cómo una misma frase recibe tres etiquetas distintas según el aspecto, ilustrando el mandato dual de la Fed.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente, `verified: false` en el model-index) sobre el holdout de 3.123 filas (959 frases fuente × 3 aspectos):
+Resultados declarados por el autor (no verificados, `verified: false`) sobre el holdout de 3.123 filas (1.041 filas × 3 aspectos):
 
 | Metrica | Valor |
 |---|---|
-| Holdout accuracy | 0,879 |
-| Holdout macro F1 | 0,798 |
-| Holdout macro precision | 0,771 |
-| Holdout macro recall | 0,832 |
+| Accuracy | 0,879 |
+| Macro F1 | 0,798 |
+| Macro Precision | 0,771 |
+| Macro Recall | 0,832 |
 
 Desglose por aspecto (holdout):
 
-| Aspecto | Accuracy | Macro F1 | Macro precision | Macro recall |
+| Aspecto | Accuracy | Macro F1 | Macro Precision | Macro Recall |
 |---|---|---|---|---|
 | growth | 0,808 | 0,790 | 0,769 | 0,821 |
 | employment | 0,906 | 0,739 | 0,711 | 0,775 |
 | inflation | 0,923 | 0,810 | 0,798 | 0,835 |
 
-Metricas por etiqueta (holdout global):
-
-| Etiqueta | Precision | Recall | F1 | Support |
-|---|---|---|---|---|
-| Negative | 0,666 | 0,778 | 0,718 | 325 |
-| Neutral | 0,958 | 0,905 | 0,931 | 2.369 |
-| Positive | 0,688 | 0,814 | 0,746 | 429 |
-
-El autor reporta además un benchmark verificado por humanos (consenso) sobre las 377 frases de holdout cubiertas: accuracy 0,909 y macro F1 0,870. También se incluye el ajuste sobre el conjunto completo de entrenamiento (accuracy 0,935, macro F1 0,898) como indicador de sobreajuste, no como afirmación de rendimiento. No se han publicado comparaciones con otros modelos en la información disponible.
+El autor indica además un benchmark verificado por humanos con Accuracy 0,909 y Macro F1 0,870 sobre las 377 frases del holdout cubiertas por el benchmark de consenso. El aspecto de empleo es el más débil: su split de evaluación contiene solo 56 filas Negative y el F1 de la clase Negative es 0,512 en ese aspecto. Los desgloses completos por etiqueta y las matrices de confusión están en `eval_detailed_metrics.json` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un BERT base de 110 millones de parámetros, los pesos en fp32 ocupan aproximadamente 0,44 GB. En fp16, unos 0,22 GB; en int8, unos 0,11 GB. Con activaciones y overhead de framework, una estimación práctica es de 1 a 2 GB de VRAM en fp32 para lotes pequeños.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente. Funciona en RTX 3060, RTX 4060, RTX 4090, A100, H100 y GPUs integradas modestas. También es viable en CPU para inferencia por lotes.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna e incluso en muchas integradas.
-- Opciones de despliegue: transformers (pipeline de text-classification), Text Embeddings Inference (el tag `text-embeddings-inference` está presente), endpoints compatibles, y exportación a ONNX o cuantización a int8 mediante herramientas estándar de transformers. No se publican pesos GGUF ni soporte nativo de llama.cpp u Ollama en el repositorio.
-- Latencia y throughput estimados: no disponibles de forma oficial. Por el tamaño del modelo, en una GPU moderna se espera un throughput de cientos a miles de frases por segundo en lotes, y en CPU del orden de decenas a cientos por segundo, pero estas cifras no están confirmadas por el autor.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en fp32 para los 109,7 M de parámetros, más overhead de activaciones; en fp16 alrededor de 0,25 GB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM (RTX 3060, RTX 4090, A100, H100); también funciona en CPU con latencias de decenas de milisegundos por frase.
+- Cabe en GPU consumer: sí, en todas las GPU consumer modernas e incluso en portátiles integradas.
+- Opciones de despliegue: `transformers` (pipeline o BertForSequenceClassification), text-embeddings-inference (según tags del Hub), endpoints compatibles; no se documenta soporte GGUF ni llama.cpp.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wonseong/FinBERT-FOMC-aspects | 109,7 M | 512 tokens (BERT base) | Sentimiento condicionado por aspecto (growth/employment/inflation) | Apache 2.0 | Hugging Face |
-| ZiweiChen/FinBERT-FOMC (modelo base) | no disponible en la información | no disponible | Sentimiento financiero sobre texto del FOMC | no disponible en la información | Hugging Face |
-| FinBERT (ProsusAI) | ~110 M | 512 tokens | Sentimiento financiero genérico de salida única | no disponible en la información | Hugging Face |
+| Wonseong/FinBERT-FOMC-aspects | 109,7 M | BERT (típ. 512) | Sentimiento condicionado por aspecto (3 aspectos) | Apache 2.0 | Hugging Face |
+| ZiweiChen/FinBERT-FOMC (base) | no disponible | BERT (típ. 512) | Sentimiento financiero FOMC de salida única | no disponible | Hugging Face |
+| FinBERT (ProsusAI) | ~110 M | BERT (típ. 512) | Sentimiento financiero general | no disponible | Hugging Face |
 
-La comparación con FinBERT genérico es pertinente por tamaño y arquitectura, pero este modelo se diferencia por la condición de aspecto y por el dominio específico del FOMC. No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+La diferencia clave frente al modelo base y frente a FinBERT genérico es la condicionalidad por aspecto: el mismo input produce tres etiquetas distintas según el aspecto consultado, mientras que los modelos de salida única colapsan la tensión crecimiento-inflación en una sola puntuación. No se dispone de comparativas numéricas publicadas frente a estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El contrato de inferencia es estricto: el primer segmento debe ser el nombre del aspecto y el segundo la frase. Pasar solo la frase a un pipeline de texto único devuelve etiquetas plausibles pero que no responden a la pregunta condicionada por aspecto.
-- El aspecto "employment" es el más débil: su macro F1 en holdout es 0,739 y el F1 de la clase Negative en ese aspecto es 0,512, debido a que la partición de evaluación solo contiene 56 filas Negativas para empleo.
-- El etiquetado es mayoritariamente sintético: 9.095 de las 10.500 filas provienen de etiquetado zero-shot con un LLM `oss-20b`, lo que puede introducir sesgos y errores sistemáticos que el modelo hereda.
-- El rendimiento en la clase Neutral es muy alto (F1 0,931) pero en Negative y Positive baja a 0,718 y 0,746 respectivamente, lo que indica dificultad para distinguir matices de polaridad en frases ambiguas.
-- Solo soporta inglés y está entrenado sobre frases del FOMC; su generalización a otros dominios financieros o a otros bancos centrales no está validada.
-- Riesgo de alucinación: al ser un clasificador discriminativo no genera texto, pero puede producir etiquetas erróneas con alta confianza en frases fuera de distribución.
-- Sesgos conocidos: no se documentan análisis de sesgo demográfico ni de equidad; el sesgo principal es el derivado del etiquetado sintético y de la sobrerrepresentación de la clase Neutral en los datos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base ZiweiChen/FinBERT-FOMC, que no se detalla en la información disponible.
-- Los resultados de benchmarks están declarados por el autor y no verificados de forma independiente (`verified: false`); el benchmark humano cubre solo 377 frases de holdout.
-- El paper asociado está anunciado como preprint en arXiv pero el enlace no está disponible todavía.
+- Contrato de inferencia estricto: debe pasarse un par de textos con el aspecto como `text` y la frase como `text_pair`. Llamadas con un solo texto devuelven etiquetas plausibles pero que no responden a la pregunta condicionada por aspecto.
+- Polaridad contraintuitiva en inflación: Positive significa alivio de la presión de precios, no subida de precios. Un uso incorrecto de la convención invierte la señal.
+- El aspecto de empleo tiene rendimiento más débil (Macro F1 0,739) y solo 56 filas Negative en evaluación, con F1 de clase Negative de 0,512; los resultados en esa clase deben tratarse con cautela.
+- El 86,6 % de las etiquetas de entrenamiento (9.095 de 10.500 filas) provienen de etiquetado zero-shot con un modelo de 20B, no de anotación humana; el sesgo del etiquetador puede propagarse al clasificador.
+- Los resultados de benchmarks están marcados como no verificados (`verified: false`).
+- Idioma único: inglés. No hay soporte multilingüe documentado.
+- Contexto limitado a la arquitectura BERT (típicamente 512 tokens); frases o documentos más largos deben segmentarse.
+- Licencia Apache 2.0: permite uso comercial con atribución, pero el modelo base ZiweiChen/FinBERT-FOMC tiene licencia no disponible en la información proporcionada, por lo que conviene verificar la compatibilidad antes de un despliegue comercial.
+- Riesgo de alucinación bajo en una tarea de clasificación, pero riesgo de sobreconfianza en etiquetas fuera de la distribución del corpus FOMC (por ejemplo, textos financieros no procedentes de la Fed).
+- El paper asociado está anunciado como preprint de arXiv pero el enlace no está disponible todavía.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Wonseong/FinBERT-FOMC-aspects
+- Hugging Face: https://huggingface.co/Wonseong/FinBERT-FOMC-aspects
 - Modelo base: https://huggingface.co/ZiweiChen/FinBERT-FOMC
-- Métricas detalladas de evaluación: https://huggingface.co/Wonseong/FinBERT-FOMC-aspects/blob/main/eval_detailed_metrics.json
-- Paper anunciado (arXiv, enlace pendiente de publicación): no disponible
-- Referencia del modelo base (Gössi et al., ICAIF '23): no disponible en la información proporcionada
+- Paper del modelo base (Gössi et al., ICAIF '23): no disponible en la información proporcionada
+- Paper del modelo (arXiv preprint, enlace pendiente de anuncio): no disponible
+- Repositorio de evaluación detallada: `eval_detailed_metrics.json` incluido en el repositorio de Hugging Face
+- Helper de inferencia: `predict_aspect.py` incluido en el repositorio de Hugging Face
+- Prompt de etiquetado: `zeroshot_fomc_sentiment_prompt.txt` incluido en el repositorio de Hugging Face

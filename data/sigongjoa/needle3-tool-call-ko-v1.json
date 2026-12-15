@@ -50,16 +50,5 @@
   "renamed_to": "SigongJoa/electra-tool-call-ko-v1",
   "renamed_at": "2026-11-25T06:13:32.709Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cactus-Compute/needle3 · Hugging Face",
-      "url": "https://huggingface.co/Cactus-Compute/needle3",
-      "snippet": "A foundation model for mobiles, wearables, robots, smart home, automotive and microcontrollers. The whole model is a single 8-29 MB file, and we trade general chat capacity to beat models 10x its size on mobile tool calls and match 2-3x bigger models on extraction."
-    },
-    {
-      "title": "Needle 3 - 8-29 MB foundation model for tiny devices | Cactus",
-      "url": "https://cactuscompute.com/needle",
-      "snippet": "A foundation model for mobile, wearables, robots, smart home, automotive and microcontrollers. One 8-29 MB binary that beats models 10x its size on mobile tool calls and matches 2-3x bigger models on extraction."
-    }
-  ]
+  "sources": []
 }

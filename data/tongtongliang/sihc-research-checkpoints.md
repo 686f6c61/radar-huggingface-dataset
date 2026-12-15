@@ -2,91 +2,87 @@
 
 ## Resumen
 
-`TongtongLiang/sihc-research-checkpoints` es un repositorio de pesos de investigación publicado en Hugging Face por el usuario TongtongLiang. Contiene una selección de pesos correspondientes a la epoca 200 del denominado "Group 1", etiquetados con las categorias `image-generation` y `research-checkpoints`. El repositorio ocupa 25,2 GB y, en el momento de redactar esta ficha, no registra descargas ni "likes".
+`sihc-research-checkpoints` es un repositorio de Hugging Face publicado por el usuario TongtongLiang que agrupa pesos y checkpoints de reanudacion de entrenamiento para una linea de investigacion sobre generacion de imagenes denominada SiHC (experimentos de "residual-stream burden"). No es un modelo unico, sino un catalogo de decenas de variantes arquitectonicas y objetivos de entrenamiento distintos: controles en espacio de pixeles, variantes SiHC, modelos DeCo, DiP y PixelDiT, ejecuciones historicas de tipo blockwise y ejecuciones adicionales de investigacion.
 
-No se trata de un modelo final documentado ni de un artefacto listo para produccion. La propia model card lo describe como pesos de inferencia derivados de un archivo local del autor: incluye los pesos "raw" y las medias exponenciales (EMA) junto con la configuracion de arquitectura permitida, pero excluye deliberadamente estados del optimizador, generadores de numeros aleatorios, credenciales, identidad de W&B y rutas locales. Es decir, no sirve como copia de seguridad para reanudar un entrenamiento.
+El repositorio ocupa 287,5 GB y esta orientado a reproducibilidad de investigacion, no a uso en produccion: los archivos son checkpoints en formato `.pt` de PyTorch, con variantes "weights_only" (solo pesos, sin estado del optimizador) y variantes "resume" (con estado completo de entrenamiento). La model card distingue explicitamente entre usar los pesos crudos `model` para mediciones de representacion y el estado EMA documentado para generacion.
 
-La informacion publica es muy escasa: no se especifican numero de parametros, arquitectura concreta, licencia, idiomas soportados ni resultados de benchmarks. El autor indica ademas que las arquitecturas difieren entre ejecuciones y que los metadatos exactos (pasos, epoca y lista de ficheros) deben consultarse en el fichero `manifest.json` incluido en el repositorio, en lugar de inferirse a partir de los nombres de los ficheros.
+Su relevancia es acotada: se trata de material de investigacion sin pipeline declarado, sin licencia especificada y sin idiomas declarados, pensado para que otros investigadores reproduzcan o comparen experimentos sobre arquitecturas de difusion y flujos de velocidad (velocity/clean) en generacion de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor advierte de que difiere entre ejecuciones; consultar `manifest.json`) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica / no disponible (modelo etiquetado como `image-generation`) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | checkpoints cargables con PyTorch mediante `weights_only=True`; incluye pesos raw y EMA. No se confirma safetensors ni GGUF |
-| Tamano del repositorio | 25,2 GB |
-| Modalidad | generacion de imagenes (segun etiqueta de Hugging Face) |
-| Estado del artefacto | pesos de inferencia, no copia reanudable de entrenamiento |
-| Epoca / iteracion | epoch 200, "Group 1" |
-| Ficheros de metadatos | `manifest.json` (pasos, metadatos de epoca y ficheros) |
+| Arquitectura | Multiple: `local_thc_v2_fused_5x8_adaln_d1024_b4`, `shc_8x12x8_d1152_b4`, `sihc_1x12_d768_b4`, `sihc_sublayer_1x12_d768_b4`, `mhc_jit_b16_n4`, `static_hc_jit_b16_n4_p8`, `hyperdit_b`, `jit_b16`, entre otras |
+| Parametros totales | No disponible (varia por checkpoint; los nombres sugieren dimensiones como d768, d1024, d1152) |
+| Parametros activos | No disponible (no se indica que sean modelos MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (solo se distribuyen pesos `.pt` en precision de entrenamiento) |
+| Idiomas soportados | No disponible (modelos de generacion de imagen, no de texto) |
+| Licencia | No disponible |
+| Formato de pesos | `.pt` de PyTorch; variantes `weights_only` y `resume` (con estado del optimizador) |
 
 ## Arquitectura y entrenamiento
 
-La model card no desvela la arquitectura. Se limita a indicar que se publican "pesos de modelo seleccionados de la epoca 200 del Group 1", que se conservan los pesos raw y las EMA, y que la configuracion de arquitectura publicada esta restringida a una lista blanca. La advertencia explicita de que "las arquitecturas difieren entre ejecuciones" y la recomendacion de inspeccionar los metadatos en lugar de deducir la arquitectura a partir de los nombres implican que el repositorio puede contener variantes heterogeneas bajo una nomenclatura comun. No hay informacion sobre numero de tokens o imagenes de entrenamiento, composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o similares.
+El repositorio agrupa varias familias de arquitecturas de generacion de imagenes basadas en difusion y en formulaciones de "velocity" y "clean" (prediccion de campo de velocidad frente a prediccion directa de la imagen limpia). Los nombres de los checkpoints codifican la configuracion: por ejemplo, `sihc_5x8_d1024_velocity_repa_dinov3l` sugiere una variante SiHC con 5x8 bloques, dimension 1024, objetivo velocity y una perdida de representacion tipo REPA alineada con DINOv3-L; `shc_8x12x8_d1152_b4` indica 8x12x8 bloques con dimension 1152 y batch 4.
 
-El unico contexto adicional relevante es de caracter operativo y de seguridad, no arquitectonico: el autor afirma que no se incluyen imagenes ni caches de ImageNet, pesos de teacher, registros privados ni evidencia de seguridad, y que se han comprobado la carga restringida en CPU y los tamanos de los ficheros remotos. Se indica tambien que esta publicacion no reclama una validacion nueva en GPU ni una evaluacion de calidad, y que debe cargarse con `weights_only=True` como medida de seguridad al deserializar.
+El catalogo separa explicitamente controles y variantes: `group1/` contiene controles en espacio de pixeles y variantes SiHC; `resume/group6/` contiene modelos clean/velocity entrenados en coordenadas de parche blanqueadas; `resume/external_group1/` contiene checkpoints controlados de tamano B de DeCo, DiP y PixelDiT; `flagship/` y `scaling_law/` corresponden a ejecuciones historicas blockwise. Se menciona un control "write-only" retirado del indice de resultados del paper, cuyos archivos originales permanecen por trazabilidad.
+
+No se documentan en la informacion disponible el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF/DPO (poco habituales en generacion de imagen). Tampoco se detallan innovaciones como decodificacion especulativa o atencion lineal. El objetivo declarado es el estudio del "residual-stream burden", es decir, la carga de representacion en el flujo residual de la red.
 
 ## Capacidades
 
-- Generacion de imagenes: es la unica capacidad declarada, y proviene de la etiqueta `image-generation` del repositorio; no se documentan ejemplos, resoluciones soportadas ni pipeline asociado.
-- Inferencia a partir de pesos publicados: el repositorio esta pensado para cargar pesos y ejecutar inferencia, no para reanudar entrenamiento.
-- Disponibilidad de pesos EMA y raw: permite comparar el comportamiento de ambas variantes, algo habitual en el analisis de modelos generativos.
-- Soporte de tool calling / function calling: no disponible (no es una capacidad propia de un modelo de generacion de imagenes).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declara ningun idioma.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de imagenes en espacio de pixeles y en espacio latente (variantes `latent_sihc` en `raev2/`).
+- Modelado generativo mediante objetivos de difusion en formulacion "clean" y "velocity".
+- Entrenamiento con perdidas de representacion tipo REPA alineadas con DINOv3-L (segun los nombres de checkpoint).
+- Variantes con atencion/contexto configurable (`ctx32s4`) y con factorizacion (`factorized`, `sublayer`).
+- Variantes con normalizacion AdaLN (`adaln_d1024`), HyperDiT y JiT (`jit_b16`).
+- Capacidad de reanudar entrenamiento desde checkpoints `resume` con estado del optimizador.
+- No se documentan capacidades de texto, codigo, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de generacion de imagenes: el repositorio permite a un equipo de investigacion cargar los pesos de la epoca 200 del "Group 1" y reproducir las muestras asociadas a ese punto del entrenamiento, siempre que se reconstruya la arquitectura a partir de la configuracion incluida y del `manifest.json`.
-- Analisis comparativo de checkpoints: dado que se publican pesos raw y EMA de un mismo punto de entrenamiento, resulta util para estudiar el efecto de las medias exponenciales sobre la calidad y estabilidad de las muestras generadas.
-- Auditoria de practicas de publicacion de pesos: el repositorio es un caso de estudio sobre empaquetado seguro de checkpoints (exclusion de optimizador, RNG, credenciales y rutas locales, carga con `weights_only=True`, verificacion de tamanos remotos), aplicable a guias internas de publicacion de modelos.
-- Docencia y formacion: sirve como ejemplo practico de como un release de investigacion puede separarse de un backup completo de entrenamiento, y de por que los metadatos deben preceder a cualquier suposicion sobre la arquitectura.
-- Punto de partida para ajuste fino: tecnicamente es posible partir de pesos de inferencia para un ajuste fino posterior, pero al no incluir estado del optimizador el proceso seria un reentrenamiento de ajuste y no una continuacion del entrenamiento original; ademas, la ausencia de licencia publicada impide confirmar que ese uso este permitido.
-- Evaluacion interna de pipelines de carga: util para validar en un entorno controlado que la deserializacion segura, la carga restringida en CPU y la gestion de 25,2 GB de pesos funcionan segun lo previsto antes de integrar checkpoints mayores.
-- Generacion de imagenes de referencia en prototipos de investigacion: uso no comercial y de caracter exploratorio, condicionado a que se aclare la licencia; no se recomienda su uso en productos comerciales sin esa confirmacion.
+- Reproduccion de experimentos academicos: investigadores que quieran replicar los resultados del paper sobre residual-stream burden pueden cargar los checkpoints `weights_only` y evaluar metricas de representacion con los pesos crudos `model`.
+- Comparacion de arquitecturas de difusion: el catalogo incluye controles DeCo, DiP y PixelDiT junto a variantes SiHC bajo configuraciones de tamano B, lo que permite comparaciones controladas de arquitectura en igualdad de condiciones.
+- Estudio de objetivos de entrenamiento: las variantes `clean` frente a `velocity` permiten analizar el efecto del objetivo de prediccion en la calidad de generacion y en la carga del flujo residual.
+- Analisis de escalado: los directorios `scaling_law/` y `flagship/` (d1024 y d1152) sirven para estudiar el comportamiento al aumentar dimensiones y profundidad.
+- Reanudacion de entrenamientos largos: los checkpoints `resume` con estado del optimizador permiten continuar entrenamientos desde la epoca 80, 200 o 440 sin reiniciar.
+- Investigacion sobre representaciones internas: el uso documentado de pesos `model` para mediciones de representacion y del estado EMA para generacion facilita estudios de interpretabilidad y de alineacion con modelos de vision como DINOv3-L.
+- Generacion de imagenes en laboratorio: las variantes entrenadas en coordenadas de parche blanqueadas (`resume/group6/`) permiten experimentar con generacion en espacio de parches.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye FID, IS, CLIP score ni ninguna otra metrica, y tampoco se declara una evaluacion de calidad sobre el propio checkpoint. No se dispone de numeros que permitan comparar este artefacto con alternativas, por lo que no se presentan tablas de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Como referencia de orden de magnitud, el repositorio ocupa 25,2 GB e incluye al menos dos variantes de pesos (raw y EMA), de modo que la carga de una sola variante en precision de 16 bits podria situarse en el entorno de 12-13 GB solo en pesos, y en torno a 25 GB si se cargan en 32 bits; a esa cifra hay que sumar activaciones y memoria del pipeline, actualmente desconocidos.
-- GPU recomendadas: para una carga holgada, A100 (40 o 80 GB) o H100; una RTX 3090 o RTX 4090 con 24 GB es plausible si la variante cargada en 16 bits es la unica en memoria, pero no esta confirmado por el autor.
-- Cabe en GPU de consumo: probablemente si en RTX 3090, RTX 4090 y graficas con 24 GB o mas, asumiendo carga en 16 bits de una sola variante de pesos; no verificado.
-- Opciones de despliegue: la via documentada es PyTorch con `weights_only=True`. El uso de vLLM, llama.cpp, Ollama o TGI no esta confirmado y depende de que la arquitectura real sea compatible con esos motores; no se ha publicado ninguna integracion con `diffusers` ni con otros frameworks.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio completo ocupa 287,5 GB, pero el tamano por checkpoint individual no se detalla; los nombres sugieren modelos de dimension 768 a 1152, compatibles con GPUs de gama alta, aunque no se confirma.
+- GPU recomendadas: no disponible. Por las dimensiones implicadas (d768-d1152) y el formato `.pt` de PyTorch, es razonable esperar GPUs con al menos 24-80 GB de VRAM, pero no hay datos confirmados.
+- Cabe en consumer GPU: no disponible.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; al ser checkpoints de investigacion en `.pt`, el despliegue requiere cargar los pesos con el codigo de entrenamiento del autor.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible establecer una comparativa rigurosa porque se desconocen los parametros, la arquitectura, la resolucion de salida, la licencia y cualquier metrica de calidad del modelo. Sin esos datos, cualquier tabla frente a otros modelos de generacion de imagenes seria especulativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `sihc-research-checkpoints` | No disponible | No disponible | No disponible | Hugging Face (repo de investigacion) |
+| DeCo (variante control en `resume/external_group1/`) | No disponible | No disponible | No disponible | Incluido en este mismo repo |
+| DiP (variante control en `resume/external_group1/`) | No disponible | No disponible | No disponible | Incluido en este mismo repo |
+| PixelDiT (variante control en `resume/external_group1/`) | No disponible | No disponible | No disponible | Incluido en este mismo repo |
+
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no publicada: no puede confirmarse que el uso comercial este permitido. Tratar el modelo como no apto para produccion hasta que el autor aclare la licencia.
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad, coherencia ni fidelidad de las imagenes generadas.
-- Sin validacion en GPU declarada: el autor indica explicitamente que esta publicacion no reclama una validacion nueva en GPU ni una evaluacion, solo comprobaciones de carga restringida en CPU y de tamanos de ficheros remotos.
-- Arquitecturas potencialmente distintas entre ejecuciones: no debe inferirse la arquitectura a partir de los nombres de los ficheros; es obligatorio revisar `manifest.json` y la configuracion publicada.
-- No es un backup reanudable: al no incluir estado del optimizador ni RNG, no permite continuar el entrenamiento original de forma fiel.
-- Sesgos: no disponibles. Al no documentarse el dataset de entrenamiento, no puede evaluarse el sesgo demografico, estilistico o cultural del modelo, ni el riesgo de reproduccion de contenido problematico.
-- Riesgo de alucinacion: no aplica en el sentido textual, pero si existe el riesgo habitual de artefactos, incoherencias estructurales o contenido no deseado en modelos generativos, sin que haya una evaluacion publicada que lo cuantifique.
-- Limitaciones de contexto e idioma: no aplicables o no disponibles; es un modelo de imagen y no declara idiomas.
-- Coste de descarga y almacenamiento: 25,2 GB de repositorio, con el consiguiente consumo de disco y ancho de banda para quien quiera inspeccionarlo.
-- Trazabilidad limitada: sin paper, sin blog y sin resultados de busqueda relevantes, la unica fuente de informacion es la model card y el contenido del propio repositorio.
+- No es un modelo listo para produccion: es un catalogo de checkpoints de investigacion sin pipeline declarado, sin licencia y sin documentacion de inferencia.
+- Licencia no especificada: no se puede asumir uso comercial permitido; hay que contactar con el autor antes de cualquier uso fuera de investigacion.
+- Riesgo de confusion entre checkpoints: el repositorio mezcla arquitecturas, objetivos y formatos (`weights_only` frente a `resume`), y la model card advierte de usar pesos `model` para mediciones y estado EMA para generacion; un uso incorrecto invalida resultados.
+- Checkpoints retirados: el control "write-only" fue retirado del indice de resultados del paper aunque sus archivos siguen presentes, lo que puede llevar a usar pesos no validados.
+- Sin datos de sesgo, alucinacion o calidad de generacion: no hay evaluaciones publicadas en la informacion disponible.
+- Formato `.pt` de PyTorch: requiere el codigo de entrenamiento original para cargar y ejecutar los modelos; no hay conversion a GGUF ni safetensors.
+- Tamano del repositorio: 287,5 GB dificultan la descarga y el almacenamiento en entornos de investigacion modestos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TongtongLiang/sihc-research-checkpoints
-- `manifest.json` (metadatos de pasos, epoca y ficheros): disponible dentro del repositorio de Hugging Face, en la ruta indicada por el autor; puede consultarse como `https://huggingface.co/TongtongLiang/sihc-research-checkpoints/blob/main/manifest.json` (ruta sujeta a la estructura real del repositorio).
-- Paper: no disponible.
-- Blog o nota tecnica del autor: no disponible.
-- Repositorio de codigo: no disponible.
-- Demo: no disponible.
-- Nota sobre la busqueda web: las consultas realizadas no devolvieron resultados relacionados con este modelo; los enlaces recuperados correspondian a tramites administrativos de pasaportes en Polonia y no guardan ninguna relacion con el artefacto descrito, por lo que se omiten.
+- Repositorio en Hugging Face: https://huggingface.co/TongtongLiang/sihc-research-checkpoints
+- No se han encontrado otros enlaces (paper, blog, repositorio de codigo o demos) en la informacion proporcionada.

@@ -2,104 +2,97 @@
 
 ## Resumen
 
-DizgeTTS-Antalia es un modelo experimental de sintesis de voz (text-to-speech) en turco desarrollado por el usuario iatagun, publicado bajo licencia CC-BY-4.0. Se trata de un modelo acustico basado en la arquitectura Matcha-TTS, que emplea flow matching de tipo no autorregresivo para generar mel-espectrogramas a partir de una secuencia de sesbirim (fonemas) enriquecida con informacion de acentuacion y pausas. La sintesis final del audio la realiza un vocoder HiFi-GAN a 22,05 kHz, con un unico hablante (el locutor del corpus Antalia).
+DizgeTTS-Antalia es un modelo experimental de síntesis de voz (text-to-speech) para turco, desarrollado por el usuario iatagun y publicado en Hugging Face bajo licencia CC-BY-4.0. Se trata de un modelo acústico basado en Matcha-TTS con flow matching, de un solo hablante y con una frecuencia de muestreo de 22,05 kHz, entrenado sobre un corpus de lectura de 4,2 horas (con un preentrenamiento previo de 20 horas de habla sintética en turco) en una GPU de portátil de 4 GB.
 
-El modelo no funciona de forma autonoma: requiere un front-end llamado DizgeBERT-G2PTTS, que se encarga de la normalizacion del texto (numeros, fechas, horas, moneda, abreviaturas), la conversion a sesbirim, la prediccion de la vocal acentuada y del nivel de pausa tras cada palabra. A diferencia de otras aproximaciones, no usa espeak. Tanto el entrenamiento como la inferencia esperan exactamente la misma representacion de entrada, y el paquete rechaza ejecutarse si detecta divergencias sistematicas entre la version del front-end y la usada en entrenamiento.
+El modelo no funciona de forma autónoma: requiere un front-end específico, DizgeBERT-G2PTTS, que realiza la normalización de texto, la conversión a fonemas, la asignación de acento prosódico y la predicción de pausas. El pipeline completo es texto → DizgeBERT-G2PTTS → DizgeTTS-Antalia (Matcha-TTS) → HiFi-GAN → audio. No utiliza espeak.
 
-Su relevancia es acotada y de caracter investigador: se entreno sobre solo 4,2 horas de un unico corpus de lectura en una GPU de portatil de 4 GB, y el propio autor lo califica explicitamente como version de investigacion y no como voz de calidad comercial. La ficha resulta util para desarrolladores que necesiten un TTS turco ligero, de bajo coste computacional y con control explicito de prosodia, siempre asumiendo sus limitaciones de naturalidad y su condicion experimental.
+Es relevante como ejemplo de enfoque prosódico para turco, un idioma con escasa oferta de TTS open source de calidad, aunque el propio autor lo etiqueta como experimental y no apto para calidad comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS (flow matching no autorregresivo) para el modelo acustico + vocoder HiFi-GAN; front-end DizgeBERT-G2PTTS |
-| Parametros totales | no disponible (el repositorio del modelo ocupa 0,1 GB; el front-end suma aproximadamente 440 MB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica; el texto se procesa frase a frase |
+| Arquitectura | Matcha-TTS (flow matching) con vocoder HiFi-GAN |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (procesa el texto frase a frase) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | turco (tr) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (libreria declarada: PyTorch) |
+| Formato de pesos | pesos PyTorch (librería pytorch); tamano del repo 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El componente acustico es Matcha-TTS, un modelo de flow matching condicionado por texto que genera mel-espectrogramas de forma no autorregresiva; el vocoder asociado es HiFi-GAN, que convierte el mel-espectrograma en audio a 22,05 kHz. La entrada al modelo acustico no es texto plano, sino la salida del front-end DizgeBERT-G2PTTS: una secuencia de sesbirim con la marca de acento (`ˈ`) insertada antes de la vocal acentuada, mas un atributo de nivel de pausa por palabra que se pasa unicamente al estimador de duracion del modelo. El autor documenta dos decisiones de diseno: anadir un marcador de frontera explicito (`|`) rompia la alineacion, y eliminar el separador de palabras volvia el habla ininteligible.
+El modelo acústico sigue la arquitectura Matcha-TTS, un modelo de flow matching no autorregresivo que genera representaciones acústicas intermedias a partir de la secuencia de fonemas con marcas de acento y características de pausa. La salida se convierte en audio mediante un vocoder HiFi-GAN a 22,05 kHz. El front-end DizgeBERT-G2PTTS realiza cuatro tareas: normalización de números, fechas, horas y abreviaturas; conversión grafema-fonema con reglas y diccionario de pronunciación; predicción de acento léxico mediante una cabeza ELECTRA combinada con reglas y diccionario; y predicción del nivel de pausa tras cada palabra, que se pasa como atributo adicional al estimador de duración.
 
-El entrenamiento se realizo con 4,2 horas de audio de un unico locutor procedente del corpus «antalia-voice-corpus», sobre una GPU de portatil de 4 GB. En el front-end, la conversion a sesbirim es en parte basada en reglas (paquete `dizge==0.1.6`, mas diccionario de pronunciacion y reglas de vocal larga para «ğ» e «y»), mientras que la prediccion de acento y de pausa combina un diccionario prioritario con cabezas basadas en ELECTRA. En pruebas ciegas, el front-end alcanzo un 96,7 % de acierto en sesbirim (120 palabras), un 92,8 % en acento (97 palabras) y un F1 de 0,50 en la prediccion de pausa respecto a la duracion medida. No se menciona uso de RLHF ni DPO, algo esperable en un sistema TTS de este tipo.
+El entrenamiento se realizó sobre el corpus de voz Antalia (4,2 horas de lectura de un único hablante), precedido de un preentrenamiento con 20 horas de habla sintética en turco (dataset alania-synthetic-speech-tr). El modelo se entrenó en una GPU de portátil de 4 GB. El autor advierte que la versión v2 cambió simultáneamente los datos de preentrenamiento y una ampliación de 60 ejemplos (texto truncado en la model card), por lo que no se puede aislar la contribución de cada cambio.
 
 ## Capacidades
 
-- Sintesis de voz en turco de un unico hablante, con salida de audio a 22,05 kHz.
-- Normalizacion de texto previa a la sintesis: expansion de numeros, fechas, horas, cantidades monetarias, abreviaturas y codigos (por ejemplo, `15:30` se lee como «on beş otuz» y `3,5 TL` como «üç lira elli kuruş»).
-- Prediccion automatica de prosodia: el front-end infiere la vocal acentuada de cada palabra y el nivel de pausa posterior (sin pausa, pausa intermedia o frontera entonativa).
-- Conversion texto-a-sesbir mediante reglas mas diccionario de pronunciacion, sin depender de espeak.
-- Procesamiento por frases: el texto se divide en oraciones y se sintetiza secuencialmente.
-- Control de inferencia mediante parametros: `steps` (pasos de flow matching, 10 suficientes), `temperature` (por defecto 0,667) y `length_scale` (valores mayores de 1 ralentizan el habla).
-- No dispone de tool calling, function calling, razonamiento multi-paso, vision, audio de entrada ni capacidades multimodales: es exclusivamente un sistema de sintesis de voz.
+- Síntesis de voz en turco a partir de texto, con un único hablante.
+- Normalización automática de números, fechas, horas, moneda, abreviaturas y códigos antes de la síntesis.
+- Conversión grafema-fonema con reglas y diccionario (precisión del 96,7 % en prueba ciega de 120 palabras).
+- Predicción de acento prosódico (precisión del 92,8 % en prueba ciega de 97 palabras).
+- Predicción de pausas a nivel de frontera entre palabras (F1 de 0,50 frente a duración medida).
+- Control de velocidad mediante el parámetro `length_scale`.
+- Control del número de pasos de flow matching (`steps`, 10 por defecto) y de la temperatura.
+- Procesamiento frase a frase; no gestiona párrafos largos de forma automática.
+- No soporta tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de textos largos en turco: dividiendo un parrafo en frases y sintetizandolas en orden, el modelo puede generar audiolibros o articulos narrados con una sola voz consistente, aprovechando la normalizacion automatica de numeros y fechas.
-- Accesibilidad para personas con discapacidad visual: conversion de documentos turcos a voz en entornos de bajos recursos, dado que la inferencia es viable en CPU y no requiere GPU dedicada.
-- Avisos y anuncios por voz en aplicaciones: generacion de mensajes hablados para interfaces, sistemas de transporte o domotica, donde el control de pausas ayuda a que las frases suenen segmentadas de forma natural.
-- Aprendizaje de turco como lengua extranjera: produccion de audio de apoyo con pronunciacion y acentuacion inferidas, util para practicar la lectura de palabras con acento irregular.
-- Prototipado de investigacion en prosodia: al exponer la prediccion explicita de acento y pausa como atributos, sirve como banco de pruebas para estudiar como estas variables afectan a la naturalidad percibida.
-- Generacion de voces sinteticas para doblaje experimental o maquetas de bajo presupuesto, asumiendo que la calidad no es apta para produccion comercial.
-- Integracion en pipelines de generacion de contenido turco (por ejemplo, narracion de resumenes o noticias) mediante el paquete `matcha-tts` en Python.
+- Investigación en TTS para turco: el modelo sirve como base experimental para estudiar el efecto de la prosodia (acento y pausas) en la inteligibilidad, gracias a su front-end explícito y a sus métricas publicadas con intervalos de confianza.
+- Generación de audiolibros o narración de prototipos en turco: al ser de un solo hablante y 22,05 kHz, puede emplearse para maquetas de lectura en voz alta de textos normalizados, siempre que se procesen frase a frase.
+- Accesibilidad en aplicaciones turcófonas: lectura de notificaciones o mensajes cortos en entornos donde no hay un TTS turco disponible con licencia abierta, aceptando la calidad experimental.
+- Evaluación comparativa de vocoders: al usar HiFi-GAN estándar y Matcha-TTS, permite medir el impacto del front-end frente a otros sistemas turcos con espeak.
+- Integración en pipelines de investigación con Whisper: el propio autor evalúa la inteligibilidad transcribiendo la síntesis con Whisper-small y calculando CER/WER, un flujo reproducible para validar modelos TTS.
+- Demostración interactiva: el Space iatagun/dizge-demo permite probar la síntesis en navegador, útil para docencia o validación rápida antes de integrar el modelo.
+- Prototipado de asistentes de voz en turco: aunque no es calidad comercial, permite construir demos de conversación con texto normalizado y control de velocidad.
 
 ## Benchmarks y rendimiento
 
-Las metricas se midieron sobre 484 frases: 84 clips de test del corpus Antalia (no usados en entrenamiento ni en seleccion de modelo) mas 400 frases del Turkish UD. La inteligibilidad es automatica (sintesis transcrita con Whisper-small y calculo de CER/WER) y la naturalidad usa UTMOS, cuya escala absoluta no es fiable en turco por estar entrenado mayoritariamente en ingles; solo las diferencias relativas entre sistemas son interpretables. Los corchetes indican intervalo de confianza bootstrap del 95 %.
+Evaluación sobre 84 clips de test de Antalia y 400 frases del corpus UD Turkish (484 frases en total), no usadas en entrenamiento ni en selección de modelo. La inteligibilidad se mide transcribiendo con Whisper-small (CER/WER) y la naturalidad con UTMOS (el autor advierte que UTMOS está entrenado principalmente en inglés y su valor absoluto no es fiable en turco, solo las diferencias entre sistemas).
 
 | Sistema | CER % | WER % | UTMOS |
 |---|---|---|---|
-| Grabacion real (solo 84 clips; base Whisper) | 3,1 | 9,9 | — |
-| Candidato anterior (v8) | 3,2 [2,9–3,5] | 14,0 [12,8–15,1] | 3,14 |
-| Este modelo (v9a) | 3,1 [2,8–3,4] | 14,1 [12,9–15,3] | 3,16 |
+| Grabación real (solo 84 clips de test; base Whisper) | 3,1 | 9,9 | — |
+| Versión anterior (v1) | 3,1 [2,8–3,4] | 14,1 [12,9–15,3] | 3,16 [3,14–3,19] |
+| Este modelo (v2) | 2,6 [2,4–2,9] | 12,3 [11,3–13,4] | 3,09 [3,07–3,12] |
 
-El autor indica que esta version es equivalente a la anterior (las diferencias emparejadas no son significativas: CER −0,03 [−0,29, +0,22]; WER +0,09 [−0,84, +0,98]; UTMOS +0,02 [−0,00, +0,04]) y que el motivo de publicacion es la compatibilidad con el front-end actual, no una mejora de calidad. En pruebas de escucha ciega (30 pares, un unico oyente), el reentrenamiento del estimador de duracion fue preferido 19-0 (11 empates), senalado como la mayor ganancia audible del proyecto; el cambio a los sesbirim de G2PTTS v1 resulto indeterminado (12 / 8 / 10).
+Diferencias emparejadas significativas: CER −0,50 [−0,74, −0,24], WER −1,77 [−2,79, −0,81], UTMOS −0,07 [−0,09, −0,05]. La correlación log-duración del estimador de duración se mantuvo en 0,62 en ambas versiones. El autor indica que v2 no pasó una prueba de escucha humana.
 
 ## Requisitos de hardware
 
-- El repositorio del modelo acustico ocupa 0,1 GB; el front-end DizgeBERT-G2PTTS anade aproximadamente 440 MB de descarga.
-- La inferencia es viable en CPU (el autor indica unos pocos segundos por frase).
-- El modelo se entreno en una GPU de portatil de 4 GB, por lo que cabe con holgura en cualquier GPU de consumo (por ejemplo, gamas RTX con 4 GB o mas) y en "cuda" o "cpu" indistintamente.
-- No se proporcionan datos de latencia ni de throughput mas alla de la referencia de CPU por frase.
-- Opciones de despliegue: paquete Python `matcha-tts==0.0.7.2` (instalado sin dependencias, requiere compilador de C) junto con el paquete de reglas `git+https://github.com/iatagun/lemma-rule-based`; tambien existe una demo en Hugging Face Spaces.
-- No es desplegable en motores de inferencia para LLM como vLLM, TGI, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,2 GB y el pipeline completo con DizgeBERT-G2PTTS descarga aproximadamente 440 MB, por lo que cabe en GPU de consumo.
+- GPU recomendadas: el autor entrenó en una GPU de portátil de 4 GB; para inferencia basta una GPU de gama media o incluso CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 4 GB de VRAM; también funciona en CPU (una frase tarda unos segundos).
+- Opciones de despliegue: paquete `matcha-tts==0.0.7.2` instalado con `--no-deps`, más el paquete `dizgetts` desde el repositorio `iatagun/lemma-rule-based`; se usa la clase `Synth.from_hub` con `device="cpu"` o `"cuda"`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
+- Latencia y throughput: no disponibles; el autor solo indica que en CPU una frase tarda unos segundos y que 10 pasos de flow matching son suficientes.
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados de benchmarks de terceros en la informacion proporcionada, por lo que solo se comparan caracteristicas estructurales conocidas. Los datos de rendimiento de las alternativas figuran como "no disponible".
-
-| Modelo | Tipo | Idioma | Voces | Licencia | Rendimiento |
-|---|---|---|---|---|---|
-| DizgeTTS-Antalia | Matcha-TTS + HiFi-GAN, con front-end propio | Turco | Una | CC-BY-4.0 | CER 3,1 % / WER 14,1 % / UTMOS 3,16 |
-| Matcha-TTS (implementacion de referencia) | Matcha-TTS | Multilingue (segun configuracion) | Segun dataset | Codigo abierto (ver repositorio) | no disponible |
-| Piper | VITS | Multilingue | Multiples | MIT (ver repositorio) | no disponible |
-| Coqui TTS | VITS / otros | Multilingue | Multiples | MPL-2.0 (ver repositorio) | no disponible |
+No se han publicado comparativas con otros modelos TTS turcos en la información disponible. La única comparación interna es con la versión anterior del mismo modelo (v1), recogida en la tabla de benchmarks. Como referencia estructural, el modelo se apoya en Matcha-TTS (arquitectura acústica) y HiFi-GAN (vocoder), ambos de código abierto, pero no se aportan métricas frente a otros sistemas turcos como Piper o Coqui TTS.
 
 ## Limitaciones y advertencias
 
-- Version de investigacion experimental: el propio autor advierte de que no es una voz de calidad comercial y que se entreno con solo 4,2 horas de un unico locutor.
-- El audio generado es sintetico y no debe presentarse como una grabacion real de persona (recomendacion de uso responsable incluida en la model card).
-- WER de 14,1 % en la evaluacion automatica, muy por encima del 9,9 % que obtiene una grabacion real sobre el mismo conjunto, lo que refleja errores de inteligibilidad no despreciables.
-- La escala absoluta de UTMOS no es fiable en turco; solo permite comparaciones relativas entre sistemas.
-- Dependencia estricta del front-end DizgeBERT-G2PTTS: el modelo solo reconoce las secuencias que produce la version con la que se entreno, y el paquete puede negarse a ejecutarse si detecta diferencias sistematicas.
-- Cobertura limitada a un unico hablante y a turco; no hay soporte multilingue ni cambio de voz.
-- Procesamiento frase a frase: los parrafos largos deben dividirse y sintetizarse secuencialmente.
-- Instalacion fragil: `matcha-tts` fija versiones antiguas de dependencias y se recomienda instalar sin dependencias, con compilador de C disponible.
-- Licencia CC-BY-4.0: permite uso comercial siempre que se atribuya la autoria, pero no exime de cumplir la normativa aplicable sobre voces sinteticas y consentimiento.
-- Riesgo de sesgos derivados de un corpus de un solo locutor y registro de lectura, que puede no representar acentos, dialectos o estilos del turco hablado real.
-- Posibles alucinaciones acusticas o pronunciaciones incorrectas en palabras fuera de dominio (prestamos, nombres propios, terminologia tecnica) por depender de reglas y diccionario.
-- No se dispone de informacion sobre sesgos demograficos ni sobre auditorias de seguridad del modelo.
+- Modelo experimental: el autor indica explícitamente que no es de calidad comercial y que v2 no pasó una prueba de escucha humana; la mejora en CER/WER va acompañada de un descenso en UTMOS.
+- Dependencia estricta del front-end: el modelo solo reconoce las secuencias producidas por la versión concreta de DizgeBERT-G2PTTS con la que se entrenó; el paquete compara 30 frases de ejemplo y rechaza ejecutarse si detecta diferencias sistemáticas.
+- Un solo hablante y 22,05 kHz: no permite cambio de voz ni síntesis de alta fidelidad.
+- Procesamiento frase a frase: los párrafos largos deben dividirse manualmente en frases.
+- Calidad prosódica limitada: la predicción de pausas tiene un F1 de 0,50 y la de acento un 92,8 % en prueba ciega, lo que deja margen de error audible.
+- Riesgo de alucinación acústica: como todo TTS, puede producir pronunciaciones incorrectas en palabras fuera del vocabulario o en extranjerismos; el autor no documenta tasas específicas.
+- Sesgos: al entrenarse con un único lector y un corpus de lectura, el estilo es uniforme y puede no representar variedades dialectales del turco.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el autor advierte que el audio generado es sintético y no debe presentarse como grabación real.
+- Reproducibilidad: la v2 cambió simultáneamente datos de preentrenamiento y un conjunto adicional de ejemplos, por lo que las mejoras no son atribuibles a un único factor.
+- Instalación frágil: `matcha-tts` tiene dependencias fijadas a versiones antiguas y requiere instalación sin dependencias y con compilador de C; el autor solo probó en Windows con Python 3.12 y transformers 4.57 y 5.x.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iatagun/DizgeTTS-Antalia
 - Front-end DizgeBERT-G2PTTS: https://huggingface.co/iatagun/DizgeBERT-G2PTTS
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/iatagun/dizge-demo
-- Repositorio de reglas y paquete de instalacion: https://github.com/iatagun/lemma-rule-based
-- Implementacion de referencia de Matcha-TTS: https://github.com/shivammehta25/Matcha-TTS
-- Corpus de voz utilizado: https://huggingface.co/datasets/cloud0day3/antalia-voice-corpus
-- Muestras de audio del modelo: https://huggingface.co/iatagun/DizgeTTS-Antalia/resolve/main/samples/00.wav (y 01.wav, 02.wav, 03.wav en la misma ruta)
+- Repositorio Matcha-TTS: https://github.com/shivammehta25/Matcha-TTS
+- Repositorio del paquete dizgetts: https://github.com/iatagun/lemma-rule-based
+- Dataset Antalia Voice Corpus: https://huggingface.co/datasets/cloud0day3/antalia-voice-corpus
+- Dataset Alania Synthetic Speech TR: https://huggingface.co/datasets/cloud0day3/alania-synthetic-speech-tr
+- Muestras de audio: https://huggingface.co/iatagun/DizgeTTS-Antalia/resolve/main/samples/00.wav

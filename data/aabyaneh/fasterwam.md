@@ -1,84 +1,93 @@
 # aabyaneh/fasterwam
 
 ## Resumen
+FasterWAM es una colección de checkpoints para robótica basada en vision-language-action (VLA), publicada por el usuario aabyaneh en Hugging Face bajo licencia Apache 2.0. El repositorio no contiene un modelo único, sino un conjunto de ejecuciones de entrenamiento que abarca cuatro tareas reales (`fruit_pick`, `dish_utensil`, `place_cube`, `push_t`) y cuatro familias de modelos: `fastwam`, `fasterwam` (anteriormente FlashWAM), `lingbot-va` y `pi0.5`. Incluye además una carpeta `joint` con modelos entrenados sobre las cuatro tareas simultáneamente.
 
-`aabyaneh/fasterwam` es un repositorio de modelo alojado en Hugging Face por el usuario `aabyaneh`, publicado bajo licencia Apache 2.0. En el momento de la consulta, la model card asociada contiene unicamente el bloque de metadatos con la licencia y ninguna descripcion tecnica, y el repositorio no registra descargas ni "likes", por lo que se trata de una publicacion sin traccion ni documentacion publica asociada.
+El repositorio está etiquetado con `diffusers`, `safetensors`, `robotics` y `vision-language-action`, y su tamaño asciende a 809,5 GB, lo que refleja la acumulación de múltiples checkpoints de inferencia en distintos pasos de entrenamiento. La model card documenta el contrato de subida de checkpoints, el esquema de rutas, las revisiones de origen con hashes y las limitaciones de evaluación de cada ejecución importada.
 
-No hay informacion verificable sobre la arquitectura, el numero de parametros, la longitud de contexto, los datos de entrenamiento ni las capacidades del modelo. La busqueda web realizada no devolvio ningun resultado relacionado con este modelo: los unicos enlaces recuperados corresponden a listados de lamparas y linternas frontales en tiendas alemanas, completamente ajenos al ambito de la inteligencia artificial. Tampoco se ha localizado paper, blog tecnico, repositorio de codigo ni demo que documente el proyecto.
-
-Por todo ello, esta ficha se limita a reflejar los pocos datos objetivos disponibles (identificador, licencia, fechas y ausencia de metricas de uso) y marca explicitamente como "no disponible" cualquier aspecto que no pueda contrastarse. Cualquier evaluacion tecnica del modelo requerira que el autor publique una model card con la informacion basica o que se inspeccionen directamente los pesos del repositorio.
+Su relevancia radica en que proporciona artefactos reproducibles de entrenamiento para políticas robóticas VLA, con trazabilidad de datasets (incluida una revisión corregida del dataset `place_cube`), metadatos de entrenamiento e inferencia, y checkpoints finales de ejecuciones completadas en septiembre de 2026. No se trata de un modelo de propósito general para texto, sino de un paquete de pesos y metadatos para investigación y evaluación en manipulación robótica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Vision-language-action (VLA) para robótica; familia de modelos `fastwam`, `fasterwam`, `lingbot-va` y `pi0.5`; detalles internos no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no hay indicios de que sea un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
-
-Datos adicionales del repositorio: identificador `aabyaneh/fasterwam`, autor `aabyaneh`, 0 descargas, 0 "likes", etiquetas declaradas `license:apache-2.0` y `region:us`, sin pipeline declarado, creado y actualizado el 15 de septiembre de 2026.
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería `diffusers`); checkpoints nativos por ejecución |
 
 ## Arquitectura y entrenamiento
+La información disponible no detalla la arquitectura interna de cada familia de modelos. El repositorio se describe como una colección de checkpoints para cuatro tareas reales de robótica (`fruit_pick`, `dish_utensil`, `place_cube`, `push_t`) y cuatro familias (`fastwam`, `fasterwam`, `lingbot-va`, `pi0.5`), con una carpeta `joint` para modelos entrenados sobre las cuatro tareas. Cada ejecución incluye su formato de checkpoint original y metadatos de inferencia y entrenamiento.
 
-No disponible. La model card publicada no incluye ninguna seccion descriptiva: solo contiene la declaracion de licencia Apache 2.0. No hay informacion sobre si el modelo es un transformer denso, una arquitectura de mezcla de expertos (MoE), un modelo de espacio de estados (SSM) o una arquitectura hibrida, ni sobre el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF, DPO o RLVR.
-
-El identificador del repositorio, "fasterwam", sugiere algun tipo de propuesta orientada a acelerar un componente llamado "WAM", pero no existe ninguna fuente publica que confirme esa interpretacion ni que describa que significa ese acronimo en este contexto. Se trata, por tanto, de una hipotesis no verificada que no debe tomarse como dato.
+Los checkpoints conjuntos corregidos de septiembre de 2026 usan las cuatro tareas y la revisión verificada del dataset `place_cube` (`4ad42310b4408ff08370124e680e3a20ad267b1e`), con 360 episodios de entrenamiento y 40 reservados, y batch global de 32 sobre 8 GPU. Los pasos nativos WAM para las épocas 10/20/30 son 29.310 / 58.620 / 87.930. Las ejecuciones publicadas de `pi0.5` en épocas 30/40/50 usan etiquetas basadas en cero 87.929 / 117.239 / 146.549 (87.930 / 117.240 / 146.550 actualizaciones completadas). Los bundles publicados son de inferencia y excluyen el estado del optimizador y de reanudación. No se especifican detalles de RLHF, DPO ni innovaciones técnicas concretas en la información proporcionada.
 
 ## Capacidades
-
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
-- Modo de razonamiento explicito ("thinking mode") u otras capacidades especiales: no disponible.
-
-No se puede confirmar ninguna capacidad concreta del modelo a partir de la informacion disponible. Cualquier afirmacion al respecto seria especulativa.
+- Políticas de visión-lenguaje-acción para tareas robóticas de manipulación: `fruit_pick`, `dish_utensil`, `place_cube` y `push_t`.
+- Modelos entrenados conjuntamente sobre las cuatro tareas mediante la carpeta `joint`.
+- Checkpoints de inferencia con metadatos de normalización y parámetros.
+- Evaluación mediante métricas de validación específicas de cada modelo (no equivalen a medidas de éxito en bucle cerrado del robot).
+- Compatibilidad declarada con la librería `diffusers` y pesos en `safetensors`.
+- No se documentan capacidades de generación de texto, código, matemáticas, tool calling, agentes, multilingüismo, visión general, audio ni modo de razonamiento.
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas, porque se desconocen el tamano, la modalidad, el contexto y las capacidades del modelo. Enumerar escenarios (atencion al cliente, generacion de codigo, RAG sobre documentacion, analisis de datos, agentes automatizados, etc.) sin conocer estos parametros produciria recomendaciones sin fundamento tecnico.
-
-Para poder evaluar su encaje en un caso de uso real seria necesario, como minimo, conocer el numero de parametros, la longitud de contexto soportada, los formatos de pesos disponibles y los idiomas cubiertos.
+- Investigación en manipulación robótica: usar los checkpoints de `fruit_pick` o `dish_utensil` como punto de partida para evaluar políticas VLA en entornos simulados o reales, aprovechando que cada ejecución incluye metadatos de normalización y parámetros de inferencia.
+- Entrenamiento conjunto multitarea: emplear los checkpoints de la carpeta `joint` para estudiar el rendimiento de una única política sobre las cuatro tareas (`fruit_pick`, `dish_utensil`, `place_cube`, `push_t`) con 360 episodios de entrenamiento y 40 reservados.
+- Reproducibilidad de experimentos: utilizar `hf_checkpoint_imports.json` y `checkpoint_layout.json` para reconstruir rutas, revisiones de origen y hashes de los checkpoints importados en pipelines de evaluación.
+- Comparación entre familias de modelos: contrastar `fastwam`, `fasterwam`, `lingbot-va` y `pi0.5` sobre las mismas tareas y splits para analizar diferencias de convergencia (por ejemplo, 10/20/30 épocas frente a 30/40/50 épocas o 1.200/1.500/3.000 actualizaciones).
+- Auditoría de datasets: aprovechar la revisión corregida del dataset `place_cube` (`4ad42310b4408ff08370124e680e3a20ad267b1e`) y los archivos de ejecuciones antiguas en `old/` para estudiar el impacto de datos incorrectos en el entrenamiento.
+- Integración en pipelines de robótica con `diffusers`: cargar los pesos `safetensors` en un entorno que use la librería `diffusers` para inferencia de políticas robóticas, siempre que se disponga de la configuración y normalización incluidas en cada ejecución.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, MATH, MT-Bench ni de ninguna otra evaluacion, y la busqueda web no ha recuperado ningun articulo o informe con mediciones de este modelo.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las métricas de validación son específicas de cada modelo y no constituyen medidas de éxito en bucle cerrado del robot, y remite a `LATEST_RESULTS.md` para métricas registradas y límites de evaluación, sin incluir cifras en el contenido proporcionado.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; depende del numero de parametros y del tipo de cuantizacion, datos ambos desconocidos.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible; se desconoce el formato de pesos publicado, lo que impide determinar que runtimes pueden cargarlo.
-- Latencia y throughput estimados: no disponible.
-
-Como referencia generica, no aplicable a este modelo en concreto, un transformer denso de 7.000-8.000 millones de parametros suele requerir del orden de 14-16 GB de VRAM en FP16 y unos 5-6 GB en cuantizacion de 4 bits, mientras que uno de 70.000 millones de parametros necesita del orden de 140 GB en FP16 y 35-40 GB en 4 bits. Estas cifras son orientativas para modelos densos convencionales y no deben interpretarse como una estimacion de `aabyaneh/fasterwam`.
+- VRAM estimada para inferencia: no disponible (no se especifican parámetros ni cuantizaciones).
+- GPU recomendadas: no disponible; el entrenamiento conjunto documentado usó 8 GPU con batch global 32, sin especificar modelo de GPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería declarada es `diffusers` con pesos `safetensors`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota de almacenamiento: el repositorio ocupa 809,5 GB, por lo que se requiere espacio en disco significativo para descargar la colección completa; conviene descargar solo las carpetas de ejecución necesarias.
 
 ## Comparativa con modelos similares
+No se dispone de datos de parámetros, contexto ni rendimiento de las familias incluidas (`fastwam`, `fasterwam`, `lingbot-va`, `pi0.5`) ni de alternativas externas en la información proporcionada. La única comparación documentada es interna al repositorio:
 
-No disponible. Al desconocerse la categoria del modelo (tamano, modalidad, tarea objetivo), no es posible seleccionar alternativas comparables ni establecer una comparacion con parametros, contexto, rendimiento o licencia.
+| Modelo | Ejecución conjunta | Épocas / pasos publicados | Resultado del entrenamiento |
+|---|---|---|---|
+| FasterWAM | 4414 | 10, 20, 30 | Límite de tiempo tras guardar época 30 |
+| FastWAM | 4415 | 10, 20 | Límite de tiempo durante época 26; sin checkpoint de época 30 |
+| pi0.5 | 4441 | 30, 40, 50 | Completadas 50 épocas; checkpoint final publicado |
+| LingBot-VA | 4469 | Pasos 1.200 / 1.500 / 3.000 | Completadas 3.000 actualizaciones; checkpoint final publicado |
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion: la model card no describe arquitectura, entrenamiento, datos ni evaluaciones, lo que impide auditar el modelo o reproducir sus resultados.
-- Trazabilidad nula: no se ha localizado paper, repositorio de codigo ni publicacion tecnica asociada al identificador `fasterwam`.
-- Riesgo de alucinacion: no evaluable, al no existir benchmarks ni pruebas publicadas.
-- Sesgos conocidos: no evaluables ni documentados.
-- Limitaciones de contexto o de idioma: no disponibles.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con obligacion de conservar avisos de copyright y licencia, pero el autor no ofrece ninguna garantia sobre el contenido, la legalidad de los datos de entrenamiento ni el rendimiento del modelo.
-- Advertencia de produccion: no se recomienda integrar este modelo en sistemas en produccion sin una evaluacion previa propia, dado que no existe informacion verificable sobre su comportamiento, su procedencia de datos ni sus condiciones de seguridad.
-- Senal de madurez: 0 descargas y 0 "likes" indican que el repositorio no ha sido validado por la comunidad.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica de forma directa al tratarse de políticas robóticas, pero no se documenta evaluación de robustez.
+- Limitaciones de contexto o idioma: no disponibles; el repositorio no declara idiomas soportados.
+- Restricciones de licencia: el repositorio se publica bajo Apache 2.0, pero la model card advierte de que las licencias y términos de las fuentes originales siguen aplicando a los checkpoints importados.
+- Las ejecuciones históricas importadas no se garantiza que usen el split de benchmark actual.
+- Las métricas de validación son específicas de cada modelo y no miden éxito en bucle cerrado del robot.
+- Los bundles publicados son de inferencia y excluyen estado de optimizador y reanudación.
+- El tamaño del repositorio (809,5 GB) puede dificultar la descarga y el almacenamiento en entornos de producción.
+- No se proporcionan detalles de arquitectura, parámetros, contexto ni cuantizaciones, lo que limita la planificación de despliegue.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/aabyaneh/fasterwam
-
-No se han encontrado otros enlaces relevantes (paper, blog tecnico, repositorio de codigo, demo o dataset) en la busqueda web realizada. Los resultados obtenidos correspondian a listados de productos de iluminacion en comercios alemanes y no guardan relacion con el modelo.
+- Repositorio en Hugging Face: https://huggingface.co/aabyaneh/fasterwam
+- Dataset asociado: https://huggingface.co/datasets/aabyaneh/fasterwam
+- Contrato de subida de checkpoints: https://huggingface.co/aabyaneh/fasterwam/blob/main/CHECKPOINT_UPLOADS.md
+- Esquema de rutas: https://huggingface.co/aabyaneh/fasterwam/blob/main/checkpoint_layout.json
+- Importaciones y hashes: https://huggingface.co/aabyaneh/fasterwam/blob/main/hf_checkpoint_imports.json
+- Resultados más recientes: https://huggingface.co/aabyaneh/fasterwam/blob/main/LATEST_RESULTS.md
+- Ejecución conjunta FasterWAM 4414: https://huggingface.co/aabyaneh/fasterwam/tree/main/joint/fasterwam/train90_joint_job4414
+- Ejecución conjunta FastWAM 4415: https://huggingface.co/aabyaneh/fasterwam/tree/main/joint/fastwam/train90_joint_job4415
+- Ejecución conjunta pi0.5 4441: https://huggingface.co/aabyaneh/fasterwam/tree/main/joint/pi0.5/train90_joint_job4441
+- Ejecución conjunta LingBot-VA 4469: https://huggingface.co/aabyaneh/fasterwam/tree/main/joint/lingbot-va/train90_joint_job4469
+- Archivo de ejecuciones antiguas FasterWAM: https://huggingface.co/aabyaneh/fasterwam/tree/main/joint/fasterwam/old
+- Archivo de ejecuciones antiguas FastWAM: https://huggingface.co/aabyaneh/fasterwam/tree/main/joint/fastwam/old
+- Origen importado SleepMastger/pusht-fastwam: https://huggingface.co/SleepMastger/pusht-fastwam/tree/222aa512b71f63ebbb8667859bc6e56ce4b8d876
+- Origen importado SleepMastger/dish-utensil-lingbot: https://huggingface.co/SleepMastger/dish-utensil-lingbot/tree/ca6e4fe086997e9440ae67d6a50e24cc3e05f65f
+- Origen importado SleepMastger/fruit-picking-lingbot: https://huggingface.co/SleepMastger/fruit-picking-lingbot/tree/0613ebe66cbd46246acffa1fd0c807dde3482307
+- Origen importado SleepMastger/fruit-picking-fastwam: https://huggingface.co/SleepMastger/fruit-picking-fastwam/tree/ebb79ac03b76994f822bc6e623a4a8d11c39101c
+- Origen importado SleepMastger/dish-utensil-fastwam-v2: https://huggingface.co/SleepMastger/dish-utensil-fastwam-v2/tree/601d741aaa793f590dc8f824757fbafba8971629

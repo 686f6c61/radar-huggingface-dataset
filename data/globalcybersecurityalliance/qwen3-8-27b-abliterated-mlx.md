@@ -2,42 +2,50 @@
 
 ## Resumen
 
-Qwen3.8-27B es un modelo de lenguaje multimodal denso de 27 mil millones de parámetros desarrollado por el equipo Qwen de Alibaba. Esta versión concreta, publicada por GlobalCybersecurityAlliance, es una adaptación "abliterated" (se le han eliminado los rechazos de contenido) y está empaquetada en formato MLX, diseñado para ejecutarse de forma eficiente en Apple Silicon. El modelo original destaca por su rendimiento en tareas de codificación, flujos de trabajo agénticos y automatización de oficina, además de su capacidad multimodal (visión y texto). La relevancia de esta variante radica en que ofrece un modelo de gran tamaño con licencia Apache 2.0, ejecutable en hardware local de gama alta, sin las restricciones habituales de moderación de contenido, lo que puede interesar a desarrolladores que necesitan respuestas sin filtros para entornos controlados.
+Qwen3.8-27B-Abliterated-MLX es un derivado comunitario no oficial de Qwen/Qwen3.8-27B, publicado por GlobalCybersecurityAlliance (GCSA-AiLab). Se trata de un modelo denso multimodal (visión-lenguaje) convertido al formato MLX de Apple para ejecución en hardware Apple Silicon, con cuantizaciones de 4, 6 y 8 bits y soporte opcional de MTP (multi-token prediction) para decodificación especulativa. El pipeline declarado es image-text-to-text, por lo que acepta imágenes y texto como entrada y genera texto.
+
+La característica diferencial frente al modelo base es la aplicación de una técnica de "abliteration" (etiqueta `abliterix` en los tags), un procedimiento experimental que modifica los pesos para alterar el comportamiento de rechazo del modelo. El autor advierte explícitamente de que estos cambios pueden degradar o eliminar las salvaguardas de seguridad originales, por lo que no es un modelo recomendado para despliegues en producción sin validación adicional.
+
+El modelo se distribuye bajo licencia Apache-2.0, heredada del modelo base, y el repositorio ocupa 69,4 GB, lo que refleja la inclusión de múltiples cuantizaciones en el mismo espacio. No hay datos públicos de descargas ni de likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (vision + texto) |
-| Parametros totales | 27 mil millones |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso multimodal (vision-language), con soporte opcional de MTP para decodificacion especulativa |
+| Parametros totales | 27B (segun el nombre del modelo; no se detalla en la model card) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se mencionan versiones MLX, GGUF y FP8 en fuentes externas, pero no se detallan en la ficha) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX (para Apple Silicon) |
+| Tipos de cuantizacion | 4 bits, 6 bits y 8 bits (formato MLX) |
+| Idiomas soportados | Multilingue (etiqueta generica; no se enumeran idiomas concretos) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | MLX safetensors (repositorio de 69,4 GB con carpetas 4bit, 6bit y 8bit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso multimodal, lo que implica que procesa tanto texto como imágenes mediante un mecanismo de atención compartido. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas de alineación como RLHF o DPO en la información proporcionada. La variante "abliterated" aplica una técnica de eliminación de rechazos (abliteration) que modifica los pesos del modelo para reducir la probabilidad de que genere respuestas de negativa o evasión ante solicitudes controvertidas. Este proceso se realiza sobre el modelo ya entrenado, sin reentrenamiento adicional, y conserva las capacidades generales del modelo original.
+El modelo es un derivado denso de Qwen3.8-27B con capacidades multimodales (entrada de imagen y texto), convertido a MLX para su ejecución en Apple Silicon mediante la librería `mlx-vlm`. Incluye soporte opcional de MTP (multi-token prediction), una técnica de decodificación especulativa que permite predecir varios tokens por paso para acelerar la inferencia. La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
+
+La modificación principal respecto al modelo original es la "abliteration", un procedimiento que ajusta los pesos para reducir o eliminar los mecanismos de rechazo del modelo. El autor lo describe como un cambio experimental en el comportamiento de rechazo y advierte de que puede alterar las salvaguardas. No se documentan los detalles técnicos del procedimiento de abliteration en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general.
-- Comprension y generacion multimodal (vision + texto), capaz de procesar imagenes y responder preguntas sobre ellas.
-- Codificacion de software: el modelo base esta optimizado para tareas de programacion, incluyendo generacion, revision y depuracion de codigo.
-- Flujos de trabajo agénticos: soporta interacciones multi-paso y puede integrarse en sistemas que requieren planificacion y ejecucion de acciones.
-- Automatizacion de oficina: procesamiento de documentos, resumen de textos, generacion de informes y otras tareas administrativas.
-- Al ser una version abliterated, tiende a responder sin rechazos ante solicitudes que el modelo original podria considerar inapropiadas o sensibles.
+- Generación de texto y razonamiento en modo conversacional.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text).
+- Soporte multilingüe genérico (sin lista de idiomas confirmada).
+- Decodificación especulativa opcional mediante MTP para reducir latencia.
+- Ejecución optimizada en Apple Silicon mediante MLX y mlx-vlm.
+- Comportamiento de rechazo alterado experimentalmente (abliteration), lo que modifica la respuesta ante solicitudes que el modelo base rechazaría.
+- No se documenta soporte explícito de tool calling, function calling ni modo agente en la información disponible.
 
 ## Casos de uso
 
-- Asistente de codigo local: un desarrollador puede integrar el modelo en su IDE mediante herramientas como Ollama o llama.cpp (si se convierte a GGUF) para obtener sugerencias de codigo, explicaciones y refactorizaciones sin depender de servicios en la nube.
-- Automatizacion de documentos de oficina: el modelo puede generar resumenes de actas, redactar correos, extraer datos de imagenes escaneadas y preparar presentaciones, gracias a su capacidad multimodal y su entrenamiento en tareas de oficina.
-- Chatbot de atencion al cliente sin filtros: en entornos controlados donde se requiere una respuesta directa y sin evasivas, este modelo puede gestionar conversaciones multi-turno sobre temas variados, aunque debe supervisarse por el riesgo de contenido inapropiado.
-- Analisis de imagenes en entornos locales: por su naturaleza multimodal, puede describir imagenes, detectar objetos o extraer texto de fotografias, util para aplicaciones de vision por computador en dispositivos Apple con suficiente memoria.
-- Desarrollo de agentes autonomos: al soportar flujos agénticos, puede actuar como nucleo de un sistema que planifica y ejecuta tareas complejas, como gestion de proyectos o automatizacion de pruebas.
-- Investigacion y experimentacion con modelos abliterated: util para estudiar el impacto de la eliminacion de rechazos en el comportamiento del modelo, comparando respuestas con la version original.
+- Inferencia local en Mac con Apple Silicon: el formato MLX y las cuantizaciones de 4, 6 y 8 bits permiten ejecutar un modelo de 27B en equipos Apple con memoria unificada, sin necesidad de GPU dedicada.
+- Análisis de imágenes en local: el pipeline image-text-to-text permite describir, resumir o extraer información de imágenes sin enviar datos a servicios externos.
+- Prototipado de asistentes multimodales: útil para desarrolladores que quieran experimentar con un VLM de 27B en un entorno local antes de decidir un despliegue en servidor.
+- Investigación sobre seguridad y alineación: el modelo sirve como caso de estudio para evaluar el impacto de la abliteration en las salvaguardas y en la calidad de las respuestas.
+- Evaluación de decodificación especulativa: el soporte MTP permite medir ganancias de throughput en hardware Apple frente a decodificación estándar.
+- Procesamiento de documentos con imágenes en entornos con requisitos de privacidad: al ejecutarse localmente, evita la exposición de datos sensibles a APIs de terceros.
+- No se recomienda su uso en atención al cliente ni en aplicaciones orientadas al público sin revisión previa de seguridad, dado que las salvaguardas han sido modificadas.
 
 ## Benchmarks y rendimiento
 
@@ -45,28 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser una version MLX, esta optimizada para Apple Silicon (chips M1, M2, M3 y posteriores). Se requiere una Mac con al menos 16 GB de memoria unificada para una cuantizacion de 4 bits, aunque el dato exacto no esta confirmado.
-- Para otras plataformas, se han publicado versiones en GGUF y FP8 (segun fuentes externas), que permiten ejecucion en GPU de NVIDIA mediante llama.cpp o vLLM, pero no se especifican requisitos concretos.
-- No se dispone de datos oficiales de VRAM ni de latencia/throughput. Como referencia general, un modelo de 27B en 4 bits requiere aproximadamente 16 GB de memoria, y en 8 bits unos 32 GB.
-- Opciones de despliegue: MLX para Apple Silicon, GGUF para llama.cpp/Ollama, FP8 para servidores con GPU de alta capacidad.
+- VRAM/memoria unificada estimada: alrededor de 16-18 GB para la cuantización de 4 bits, 22-24 GB para 6 bits y 28-30 GB para 8 bits (estimación basada en 27B parámetros; no confirmada por el autor).
+- Hardware objetivo: Apple Silicon (series M1/M2/M3/M4 con memoria unificada suficiente); el formato MLX no está pensado para GPU NVIDIA.
+- Cabe en Mac con 32 GB de memoria unificada en cuantización 4 bits; 64 GB o más para 6 y 8 bits con margen para el contexto.
+- Opciones de despliegue: MLX y mlx-vlm en macOS; no aplica vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles; el soporte MTP está orientado a mejorar el throughput mediante decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa con modelos alternativos. El modelo base Qwen3.8-27B podria compararse con otros modelos densos de 27B como Qwen2.5-27B o Llama 3.1 27B, pero no se han proporcionado datos de rendimiento ni caracteristicas tecnicas de estos para realizar una comparacion objetiva.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Abliterated-MLX | 27B (denso) | No disponible | Si (imagen-texto) | Apache-2.0 | MLX (Apple Silicon) |
+| Qwen/Qwen3.8-27B (base) | 27B (denso) | No disponible | Si (imagen-texto) | Apache-2.0 | Formatos originales del autor |
+| Qwen3.8-27B-Abliterated-MTP-MLX (4/6/8 bits) | 27B (denso) | No disponible | Si (imagen-texto) | Apache-2.0 | Repositorios separados por cuantizacion |
+
+El modelo base conserva las salvaguardas originales y es la referencia adecuada para producción. Las variantes cuantizadas separadas (4bit, 6bit, 8bit) facilitan descargas individuales frente al repositorio único de 69,4 GB.
 
 ## Limitaciones y advertencias
 
-- La version abliterated elimina los mecanismos de rechazo del modelo original, lo que implica un mayor riesgo de generar contenido ofensivo, ilegal o peligroso. Su uso en produccion debe limitarse a entornos controlados y con supervisión humana.
-- No se dispone de informacion sobre sesgos especificos del modelo, pero al ser un modelo de gran tamano entrenado con datos web, es probable que presente sesgos sociales, culturales y de genero.
-- Riesgo de alucinacion: como cualquier LLM, puede inventar hechos, citas o codigo incorrecto, especialmente en tareas especializadas.
-- La longitud de contexto no esta documentada, lo que dificulta prever su comportamiento en conversaciones largas o documentos extensos.
-- La licencia Apache 2.0 permite uso comercial sin restricciones, pero el abliteration puede violar los terminos de uso del modelo original si se redistribuye sin permiso (aunque la licencia Apache 2.0 del modelo base lo permite).
-- No hay garantias de soporte oficial ni mantenimiento por parte del autor original.
+- La abliteration modifica el comportamiento de rechazo de forma experimental; las salvaguardas pueden estar degradadas o ausentes. No usar en producción sin validación de seguridad.
+- Riesgo de alucinación no cuantificado; no hay benchmarks publicados que permitan estimar la degradación respecto al modelo base.
+- La cuantización a 4 bits puede reducir la calidad de las respuestas y de la comprensión de imágenes; se recomienda 6 u 8 bits para tareas sensibles.
+- No se enumeran los idiomas soportados; el soporte multilingüe es una etiqueta genérica sin garantías por idioma.
+- Longitud de contexto no documentada; no se puede planificar el uso en tareas de contexto largo sin verificarla en el modelo base.
+- Restricción de plataforma: el formato MLX solo se ejecuta en Apple Silicon; no es portable a CUDA.
+- Es un derivado comunitario no oficial; el autor no garantiza mantenimiento, actualizaciones ni soporte.
+- El uso comercial está permitido por Apache-2.0, pero la responsabilidad sobre el comportamiento alterado del modelo recae en el usuario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/GlobalCybersecurityAlliance/Qwen3.8-27B-Abliterated-MLX
-- Repositorio del modelo base en GitHub: https://github.com/AlibabaCloud-Official/Qwen3.8-27B
-- Blog de explainx.ai sobre la version abliterated MLX: https://www.explainx.ai/blog/orcarouter-qwen3-8-27b-uncensored-mlx-august-2026
-- Articulo de Todd Wolven sobre cuantizacion AWQ: https://toddwolven.com/projects/qwen38-awq-quantization
-- Documentacion de Cloudflare sobre Qwen3.8-27B: https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/
+- Repositorio Hugging Face: https://huggingface.co/GlobalCybersecurityAlliance/Qwen3.8-27B-Abliterated-MLX
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Variante 4 bits: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-MLX-4bit
+- Variante 6 bits: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-MLX-6bit
+- Variante 8 bits: https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-MLX-8bit
+- Documentación técnica (ingles): https://huggingface.co/GCSA-AiLab/Qwen3.8-27B-Abliterated-MTP-MLX/blob/main/docs/technical-en.md
+- Licencia Apache-2.0 del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE

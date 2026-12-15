@@ -2,57 +2,54 @@
 
 ## Resumen
 
-Geode TTS Indic es una colección de siete modelos de síntesis de voz (text-to-speech) para lenguas indias, publicada por el desarrollador Maximilian228 bajo el paraguas de la aplicación Geode. No se trata de un modelo entrenado desde cero, sino de una conversión de los modelos `indic-tiny-tts-*` de Sulabh Katiyar al formato y al grafo de ejecución de sherpa-onnx (runtime Matcha), de modo que puedan ejecutarse en dispositivos sin código nativo adicional. Cada lengua dispone de dos voces (femenina y masculina), seleccionables mediante el identificador de hablante `sid` 0 o 1.
+Geode-TTS-Indic es un paquete de siete modelos de síntesis de voz (text-to-speech) para idiomas índicos —bengalí, guyaratí, canarés, maratí, panyabí, tamil y telugu— publicado por el usuario Maximilian228 y utilizado por la aplicación Geode. No es un modelo entrenado desde cero, sino una conversión de los modelos "indic-tiny-tts" de Sulabh Katiyar a los formatos ONNX que consume el runtime Matcha de sherpa-onnx (versión 2.0.1 o superior), de modo que puedan ejecutarse en dispositivo sin código nativo adicional.
 
-La arquitectura es la de Matcha-TTS: un codificador de texto, un predictor de duraciones y un decodificador de flow-matching con 4 pasos de integración Euler, todo empaquetado en un único grafo ONNX de 36 MB en fp32. La síntesis se completa con un vocoder compartido Vocos a 24 kHz (54 MB en fp32, con una copia int8 opcional de 15 MB). El front-end textual no usa G2P ni eSpeak: el texto se pasa como caracteres tras aplicar el normalizador del paquete original (NFC de Unicode y deletreo de números en la lengua correspondiente).
+Cada idioma incluye un modelo acústico de 36 MB en fp32 con dos voces (femenina y masculina, seleccionables mediante el parámetro `sid`), más un vocoder Vocos compartido de 24 kHz (54 MB en fp32, con una copia opcional int8 de 15 MB). El tamaño total del repositorio es de aproximadamente 0,3 GB. El modelo acústico integra en un único grafo el codificador de texto, el predictor de duraciones y un decodificador de flow-matching de 4 pasos, lo que lo hace adecuado para despliegue en móvil y dispositivos con recursos limitados.
 
-El interés del proyecto es práctico: ofrece TTS neuronal ligero y offline para bengalí, guyaratí, canarés, maratí, panyabí, tamil y telugu, con licencia CC-BY-4.0 y un tamaño total de repositorio de 0,3 GB. Es relevante para desarrolladores que necesiten voces indias en aplicaciones móviles o embebidas sin depender de servicios en la nube, aunque el modelo no aporta mejoras de calidad sobre los pesos originales.
+La relevancia actual radica en que cubre siete idiomas de la India con un pipeline ligero, offline y sin dependencia de G2P ni eSpeak, bajo licencia CC-BY-4.0, y con métricas de error de caracteres (CER) en pruebas de ida y vuelta comparables a las grabaciones reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS (encoder de texto, predictor de duraciones, decoder flow-matching con 4 pasos Euler) + vocoder Vocos 24 kHz |
-| Parametros totales | no disponible (modelo acústico de 36 MB en fp32; vocoder de 54 MB en fp32) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS por caracteres; sin ventana de contexto definida) |
-| Tipos de cuantizacion | fp32 (por defecto); int8 opcional para el vocoder (`vocos.int8.onnx`, 15 MB) |
+| Arquitectura | Matcha-TTS (codificador de texto + predictor de duraciones + decodificador flow-matching de 4 pasos) con vocoder Vocos de 24 kHz |
+| Parametros totales | No disponible (modelo acustico de 36 MB en fp32; vocoder de 54 MB en fp32) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo TTS; la entrada es texto a nivel de caracter) |
+| Tipos de cuantizacion | fp32 (por defecto) e int8 opcional para el vocoder (`vocos.int8.onnx`, 15 MB) |
 | Idiomas soportados | bn (bengalí), gu (guyaratí), kn (canarés), mr (maratí), pa (panyabí), ta (tamil), te (telugu) |
-| Licencia | CC-BY-4.0 (modelos acústicos); vocoder Vocos bajo MIT |
-| Formato de pesos | ONNX (`model.onnx` por lengua, `vocos.onnx` compartido, `vocos.int8.onnx` opcional) |
+| Licencia | CC-BY-4.0 (modelos acusticos); vocoder MIT |
+| Formato de pesos | ONNX (compatible con sherpa-onnx) |
 
 ## Arquitectura y entrenamiento
 
-Cada carpeta de lengua contiene un `model.onnx` en fp32 de 36 MB que integra en un solo grafo el encoder de texto, el predictor de duraciones y el decodificador de flow-matching con el bucle Euler desenrollado. La interfaz de entrada sigue el contrato de Matcha en sherpa-onnx (`x, x_length, noise_scale, length_scale, sid`), con la fila de hablante, el idioma y los identificadores de estilo plegados en el grafo. El vocoder es único y compartido por las siete lenguas: Vocos a 24 kHz en fp32 (54 MB), con salidas renombradas al formato que espera sherpa (`mag, x, y`). Existe además una copia int8 de 15 MB que, según el autor, mantiene el CER de ida y vuelta pero reduce la naturalidad (UTMOS aproximadamente -0,15).
+El modelo acústico sigue la arquitectura Matcha-TTS: un codificador de texto, un predictor de duraciones y un decodificador de flow-matching con 4 pasos de Euler. En la conversión, el bucle de Euler se desenrolla y se pliegan en el grafo el vector de hablante, el identificador de idioma y el de estilo, de modo que el archivo `model.onnx` expone las entradas de sherpa-onnx `x, x_length, noise_scale, length_scale, sid`. El vocoder es Vocos de 24 kHz (`charactr/vocos-mel-24khz`, MIT), con las salidas renombradas a `mag, x, y` para sherpa-onnx.
 
-No hubo reentrenamiento ni modificación de pesos: la conversión consistió únicamente en trazar los pesos PyTorch originales al layout Matcha de sherpa-onnx. Los modelos fuente son los `indic-tiny-tts-*` de Sulabh Katiyar, entrenados sobre el dataset Rasa de AI4Bharat (CC-BY-4.0), descrito en el artículo *Rasa: Building Expressive Speech Synthesis Systems for Indian Languages in Low-resource Settings* (INTERSPEECH 2024). El front-end textual requiere pasar el texto como caracteres (`GenerationConfig.tokens`) tras aplicar el normalizador `indic_tiny_tts/textnorm` (MIT) del paquete original; no se emplea G2P ni eSpeak.
+Los pesos no se reentrenaron ni modificaron: la conversión consistió únicamente en trazar los pesos PyTorch originales al formato Matcha de sherpa-onnx y renombrar las salidas del grafo Vocos. Los modelos fuente fueron entrenados por Sulabh Katiyar sobre el conjunto de datos Rasa de AI4Bharat (CC-BY-4.0), descrito en el artículo *Rasa: Building Expressive Speech Synthesis Systems for Indian Languages in Low-resource Settings* (INTERSPEECH 2024). No se dispone de información sobre el número de tokens, la composición exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz neuronal en siete lenguas indias: bengalí, guyaratí, canarés, maratí, panyabí, tamil y telugu.
-- Dos voces por lengua (femenina con `sid` 0, masculina con `sid` 1).
-- Ejecución completamente offline y on-device mediante sherpa-onnx 2.0.1, sin código nativo adicional.
-- Control de la velocidad del habla mediante `length_scale` y de la variabilidad del muestreo mediante `noise_scale`.
-- Normalización textual integrada para números deletreados en la lengua correspondiente y Unicode NFC.
-- Salida de audio a 24 kHz mediante el vocoder Vocos compartido.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de los modelos de lenguaje; es exclusivamente un modelo de texto a voz.
-- No dispone de modo thinking, visión ni audio de entrada.
+- Síntesis de voz (text-to-speech) en siete idiomas índicos: bengalí, guyaratí, canarés, maratí, panyabí, tamil y telugu.
+- Dos voces por idioma: femenina (`sid` 0) y masculina (`sid` 1).
+- Funcionamiento completamente offline y en dispositivo mediante el runtime Matcha de sherpa-onnx.
+- Entrada de texto a nivel de carácter (`GenerationConfig.tokens`), con normalización previa (Unicode NFC y expansión de números en el idioma) mediante `indic_tiny_tts/textnorm` (MIT); no requiere G2P ni eSpeak.
+- Vocoder compartido entre los siete idiomas, con opción int8 para reducir el tamaño a 15 MB.
+- No dispone de tool calling, razonamiento multi-paso, visión ni otras capacidades fuera de la síntesis de voz.
 
 ## Casos de uso
 
-- Lectura por voz de contenidos en lenguas indias: el modelo convierte artículos, noticias o documentación a audio en bengalí, tamil o telugu, adecuado por su tamaño reducido y su licencia permisiva para publicar el audio resultante.
-- Accesibilidad en aplicaciones móviles: integrado mediante sherpa-onnx, permite leer pantallas y notificaciones en el propio dispositivo sin conexión, lo que resulta crítico en regiones con conectividad intermitente.
-- Asistentes de voz embebidos: el par acústico más vocoder ocupa alrededor de 90 MB en fp32 (o unos 51 MB con el vocoder int8), por lo que cabe en dispositivos de gama baja y en sistemas empotrados.
-- Audiolibros y podcasts automatizados: la selección de voz femenina o masculina por `sid` y el ajuste de `length_scale` permiten adaptar el ritmo de narración al contenido.
-- Avisos y anuncios públicos multilingües: un mismo pipeline puede generar mensajes en las siete lenguas soportadas reutilizando el vocoder compartido, lo que simplifica el despliegue en administraciones y servicios públicos.
-- Investigación en TTS de bajos recursos: sirve como línea base reproducible y ligera para experimentos con las lenguas indias del dataset Rasa, con pesos ONNX listos para evaluar.
-- Preprocesado de datos de voz: puede generar muestras sintéticas para aumento de datos en tareas de ASR en estas lenguas, dado el CER de ida y vuelta reportado por el autor.
+- Lectura en voz alta de respuestas en asistentes conversacionales: la aplicación Geode integra este paquete como una de sus voces para leer respuestas en voz alta de forma offline; el modelo es adecuado por su tamaño reducido (36 MB por idioma) y su ejecución en el propio dispositivo.
+- Accesibilidad en dispositivos móviles de gama baja: al ejecutarse con sherpa-onnx sin código nativo adicional y con un vocoder int8 de 15 MB, permite añadir lectura de texto a aplicaciones Android con poca memoria disponible.
+- Audiolibros y noticias en idiomas índicos: la entrada por caracteres con normalización de números en el idioma permite convertir texto de noticias o artículos en audio sin infraestructura de G2P.
+- Avisos y notificaciones por voz en aplicaciones regionales: siete idiomas cubiertos con voces masculina y femenina permiten localizar mensajes de voz para usuarios de distintas regiones de la India.
+- Sistemas de información pública offline: al no requerir conexión ni servicios en la nube, es adecuado para terminales o aplicaciones que deben funcionar sin red en zonas con conectividad limitada.
+- Pruebas y prototipos de TTS en investigación: los archivos ONNX y los tokens por carácter facilitan la integración en pipelines de evaluación con sherpa-onnx 2.0.1 y la comparación con grabaciones reales mediante ASR (por ejemplo, IndicConformer-600M).
 
 ## Benchmarks y rendimiento
 
-El autor reporta una evaluación de ida y vuelta sobre 30 frases de FLEURS, transcribiendo el audio sintetizado con IndicConformer-600M ASR y comparando el CER del modelo convertido con el de las grabaciones reales:
+La model card proporciona una prueba de ida y vuelta sobre 30 frases de FLEURS con el ASR IndicConformer-600M, comparando el CER del modelo convertido con el de las grabaciones reales:
 
-| Lengua | CER modelo convertido | CER grabaciones reales |
+| Idioma | CER modelo convertido | CER grabaciones reales |
 |---|---|---|
 | bn (bengalí) | 3,1 | 3,5 |
 | gu (guyaratí) | 6,3 | 6,3 |
@@ -62,42 +59,41 @@ El autor reporta una evaluación de ida y vuelta sobre 30 frases de FLEURS, tran
 | ta (tamil) | 8,5 | 11,9 |
 | te (telugu) | 5,9 | 6,4 |
 
-No se han publicado resultados de benchmarks de calidad perceptual (MOS, UTMOS) más allá de la indicación cualitativa de que la variante int8 del vocoder pierde aproximadamente 0,15 puntos de UTMOS. No hay datos de MMLU, HumanEval ni GSM8K, ya que no es un modelo de lenguaje.
+La copia int8 del vocoder presenta un CER equivalente en la prueba de ida y vuelta, pero una naturalidad ligeramente inferior (UTMOS aproximado de -0,15 respecto a fp32). No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; por tamaño, el modelo acústico (36 MB) y el vocoder fp32 (54 MB) caben holgadamente en cualquier GPU consumer, e incluso en CPU.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte ONNX Runtime es suficiente. Para despliegues en servidor, una T4 o superior permite atender múltiples peticiones concurrentes.
-- Cabe en GPU consumer: sí, en cualquier modelo (GTX 1050, RTX 3060, RTX 4090, etc.), y también en CPU y en dispositivos móviles.
-- Opciones de despliegue: sherpa-onnx 2.0.1 (runtime objetivo), ONNX Runtime directamente; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
-- Latencia y throughput: no disponibles en la información proporcionada. El decodificador usa 4 pasos de flow-matching, lo que reduce el coste frente a modelos de difusión con más pasos.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los archivos (36 MB el modelo acústico y 54 MB el vocoder fp32, o 15 MB en int8), la huella de memoria es muy reducida y apta para ejecución en CPU.
+- GPU recomendadas: no se especifican; el diseño está orientado a ejecución en dispositivo (móvil) con sherpa-onnx, por lo que no requiere GPU dedicada.
+- Cabe en GPU de consumo: sí, con cualquier GPU de consumo, e incluso en CPU; el tamaño total del repositorio es de 0,3 GB.
+- Opciones de despliegue: sherpa-onnx 2.0.1 o superior con el runtime Matcha; los archivos son ONNX (`model.onnx`, `tokens.txt`, `vocos.onnx` o `vocos.int8.onnx`).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Lenguas indias | Arquitectura | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Geode TTS Indic | bn, gu, kn, mr, pa, ta, te | Matcha + Vocos | no aplica | CC-BY-4.0 (vocoder MIT) | ONNX |
-| indic-tiny-tts (Sulabh Katiyar) | mismas siete lenguas | Matcha + Vocos (origen) | no aplica | CC-BY-4.0 | PyTorch |
-| Rasa (AI4Bharat) | lenguas indias (dataset y sistemas) | no disponible en detalle | no aplica | CC-BY-4.0 | no disponible |
+| Modelo | Idiomas | Tamano | Formato | Licencia |
+|---|---|---|---|---|
+| Geode-TTS-Indic | 7 idiomas índicos | 36 MB acústico + 54 MB vocoder (15 MB int8) | ONNX (sherpa-onnx Matcha) | CC-BY-4.0 / MIT |
+| indic-tiny-tts (fuente, Sulabh Katiyar) | mismos 7 idiomas | no disponible | PyTorch | CC-BY-4.0 |
+| Vocos mel 24 kHz (vocoder) | agnóstico de idioma | 54 MB fp32 | ONNX / PyTorch | MIT |
 
-La comparación más directa es con los modelos fuente `indic-tiny-tts-*`, de los que Geode TTS Indic es una conversión sin cambios de pesos: la diferencia es el formato (ONNX frente a PyTorch) y la integración con sherpa-onnx, no la calidad. Frente a sistemas TTS multilingües más grandes no se dispone de datos comparativos en la información proporcionada.
+No se dispone de datos comparativos de rendimiento frente a otros sistemas TTS en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han reentrenado los pesos: la calidad es la de los modelos `indic-tiny-tts-*` originales, sin mejoras atribuibles a esta conversión.
-- El front-end no incluye G2P ni eSpeak; es obligatorio aplicar el normalizador `indic_tiny_tts/textnorm` y pasar el texto como caracteres, o la síntesis puede degradarse.
-- La variante int8 del vocoder reduce la naturalidad (UTMOS aproximadamente -0,15) y no es la opción por defecto.
-- El CER de ida y vuelta es notablemente peor en tamil (8,5) y guyaratí (6,3) que en bengalí, canarés o maratí (3,1), lo que sugiere una calidad desigual entre lenguas.
-- Solo cubre siete lenguas indias; no soporta hindi, urdu ni otras lenguas no listadas.
-- No se documentan sesgos demográficos ni de otro tipo; al ser un modelo TTS, el riesgo principal es la reproducción de voces sintéticas con fines de suplantación, para lo que conviene aplicar marcas de agua o avisos en producción.
-- La licencia CC-BY-4.0 exige atribución a Sulabh Katiyar y al dataset Rasa (AI4Bharat); el vocoder Vocos es MIT y requiere su propia atribución.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente de los resultados reportados.
-- No hay información sobre latencia, throughput ni comportamiento en producción bajo carga concurrente.
+- No se han publicado análisis de sesgos; al tratarse de modelos entrenados sobre el dataset Rasa, pueden reflejar los sesgos de hablantes y estilos presentes en ese corpus.
+- Riesgo de alucinación en el sentido de errores de pronunciación o prosodia: el CER de ida y vuelta en tamil (8,5) y guyaratí (6,3) es notablemente superior al de bengalí o canarés (3,1), lo que indica mayor tasa de error en esos idiomas.
+- La entrada debe pasar por el normalizador del paquete fuente (`indic_tiny_tts/textnorm`) para expandir números y aplicar Unicode NFC; sin él, la calidad puede degradarse.
+- La copia int8 del vocoder reduce la naturalidad (UTMOS aproximado de -0,15) aunque mantenga el CER; no es la opción por defecto.
+- Restricciones de licencia: los modelos acústicos son CC-BY-4.0, por lo que el uso comercial requiere atribución a Sulabh Katiyar y al dataset Rasa de AI4Bharat; el vocoder es MIT. Cada carpeta incluye el `LICENSE.md` del modelo fuente.
+- No hay pesos reentrenados: la calidad depende íntegramente de los modelos fuente de indic-tiny-tts.
+- Solo cubre siete idiomas índicos; no soporta otros idiomas ni capacidades fuera de TTS.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Maximilian228/Geode-TTS-Indic
+- Hugging Face: https://huggingface.co/Maximilian228/Geode-TTS-Indic
 - Aplicación Geode: https://geode.tifu.xyz
+- Google Play (Geode): https://play.google.com/store/apps/details?id=xyz.tifu.geode
 - sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
 - Modelo fuente bengalí: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-bengali
 - Modelo fuente guyaratí: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-gujarati
@@ -107,4 +103,3 @@ La comparación más directa es con los modelos fuente `indic-tiny-tts-*`, de lo
 - Modelo fuente tamil: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-tamil
 - Modelo fuente telugu: https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu
 - Vocoder Vocos: https://huggingface.co/charactr/vocos-mel-24khz
-- Artículo Rasa (INTERSPEECH 2024): no disponible como enlace directo en la información proporcionada

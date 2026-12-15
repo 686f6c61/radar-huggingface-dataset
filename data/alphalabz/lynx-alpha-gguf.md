@@ -2,106 +2,103 @@
 
 ## Resumen
 
-LYNX-ALPHA-GGUF es la distribucion cuantizada en formato GGUF de LYNX-ALPHA, un modelo de lenguaje de 8.953.803.264 parametros (aproximadamente 8,95 mil millones) especializado en seguridad ofensiva: red teaming, pruebas de penetracion, OSINT, analisis de malware y desarrollo de exploits. Lo desarrolla alphalabz (autor citado en la model card: Rabnoor Singh) y se publica bajo licencia Apache 2.0 heredada del checkpoint base.
+LYNX-ALPHA-GGUF es la distribucion cuantizada en formato GGUF del modelo LYNX-ALPHA, desarrollado por Alpha Labz (Rabnoor Singh) y orientado especificamente a tareas de seguridad ofensiva y defensiva: red teaming, pentesting, OSINT, analisis de malware, deteccion y respuesta en blue team. El modelo base es un Qwen3.5 de aproximadamente 8.95 mil millones de parametros (8.953.803.264 segun los metadatos del Hub), afinado para eliminar los filtros de rechazo habituales en modelos comerciales y especializado en contenido tecnico de seguridad.
 
-El modelo parte de una base etiquetada como Qwen 3.5 en los tags del repositorio y se distribuye exclusivamente en ingles. Su propuesta principal es de eficiencia: la build Q4_K_M ocupa 5,63 GB y, segun el autor, se ejecuta en una GPU de 6 GB o incluso en CPU, lo que lo situa en el rango de equipos de consumo para tareas de seguridad que normalmente requeririan hardware de datacenter.
+La relevancia de esta publicacion radica en que empaqueta el modelo en ficheros GGUF listos para ejecutarse localmente con llama.cpp, Ollama y LM Studio, con un build Q4_K_M de solo 5.63 GB que cabe en GPUs de 6 GB de VRAM. Esto permite desplegar un asistente de seguridad sin conexion a internet y sin enviar datos sensibles a APIs externas, algo critico en entornos de analisis forense, SOC o pentesting.
 
-Esta ficha cubre la version GGUF, que es un artefacto de inferencia (no de entrenamiento): los pesos se han convertido desde el checkpoint f16 del modelo base y estan pensados para llama.cpp, Ollama y llama-server. El modelo se entreno con el modo de razonamiento desactivado, por lo que las etiquetas think no deben activarse en tiempo de inferencia.
+El modelo declara una ventana de contexto de 262k tokens heredada del checkpoint base, aunque el autor recomienda configurar valores conservadores (4096 en el build Q4_K_M) para no exceder la VRAM disponible. La licencia es Apache 2.0 y el modelo esta distribuido exclusivamente en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base etiquetada como Qwen 3.5 en los tags; block_count=32) |
-| Parametros totales | 8.953.803.264 (~8,95 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explicita; los ejemplos de llama-server usan -c 4096 |
-| Tipos de cuantizacion | Q4_K_M (5,63 GB), Q5_K_M (6,47 GB), Q8_0 (9,53 GB); el checkpoint origen es f16 |
-| Idiomas soportados | Ingles unicamente |
+| Arquitectura | Transformer basado en Qwen3.5 (block_count=32, 427 tensores) |
+| Parametros totales | 8.953.803.264 (~8.95B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens declarados en el GGUF; 4096 recomendado en Q4_K_M |
+| Tipos de cuantizacion | Q4_K_M (5.63 GB), Q5_K_M (6.47 GB), Q8_0 (9.53 GB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); checkpoint base en f16 |
-| Tamano del repositorio | 21,6 GB |
-| Tensores en el checkpoint f16 | 427 |
-| Descargas / likes | 918 descargas, 4 likes |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna mas alla de identificar la base como Qwen 3.5 y confirmar 32 bloques (block_count=32) y 427 tensores en el checkpoint f16. El proceso de cuantizacion incluyo una comprobacion estructural previa a la conversion para descartar un bloque fantasma procedente de la cabeza de prediccion multi-token, y se validaron sondas de digitos directamente sobre el GGUF resultante, no solo sobre el f16.
+El modelo base LYNX-ALPHA deriva de Qwen3.5, un transformer de aproximadamente 8.95B de parametros con 32 bloques. El GGUF conserva 427 tensores y, segun el autor, supero una comprobacion estructural previa a la conversion para evitar bloques fantasma procedentes de la cabeza de prediccion multi-token. El modelo declara una ventana de contexto de 262k tokens heredada del checkpoint base, aunque el autor no detalla la longitud efectiva durante el entrenamiento ni la composicion del dataset.
 
-El modelo se entreno en una unica ejecucion (single training run) y con el modo de razonamiento desactivado; la model card indica que la plantilla de chat debe configurarse con enable_thinking a false si el runtime lo permite. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La model card reconoce explicitamente que la medicion de rechazos (refusals) es debil y que los benchmarks se evaluaron sobre subconjuntos limitados, con intervalos de confianza documentados en el paper del modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la mezcla de datos, ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona un "reasoning toggle" (etiquetas think) que el autor recomienda desactivar para el uso en seguridad, y un arnes de evaluacion propio (CyberMetric-2000, subconjuntos de MMLU) con el que se midio el coste de la cuantizacion. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas tecnicas de seguridad: la model card reporta 90,8% en CyberMetric-2000 (subconjunto de 500 preguntas) en fp16.
-- Razonamiento sobre conceptos de explotacion: el ejemplo oficial de la model card es explicar como una vulnerabilidad use-after-free se convierte en explotable.
-- Soporte para red teaming, pruebas de penetracion, OSINT, analisis de malware y desarrollo de exploits, segun la descripcion del autor.
-- Capacidades de ciberseguridad medidas en MMLU computer_security (82,0% fp16) y high_school_computer_science (87,0% fp16).
-- Aritmetica basica: MMLU elementary_mathematics al 76,0% en fp16.
-- Modelo sin censura (uncensored): la cuantizacion Q4_K_M reduce los rechazos de 5/12 a 4/12 en el harness del autor.
-- Conversacional multi-turno, con plantilla de chat compatible con llama.cpp y Ollama.
-- No dispone de entrenamiento para tool use / function calling, segun las limitaciones declaradas.
-- Sin capacidades de vision, audio ni agentes multi-paso documentadas.
+- Generacion de reglas Sigma validas en YAML, con estructura correcta e identificadores de tecnica reales.
+- Explicacion de mecanicas de explotacion: SSRF, Kerberoasting, UAF, buffer overflow.
+- Metodologia OSINT: reconocimiento pasivo, mapeo de infraestructura, recoleccion de correos.
+- Ingenieria de deteccion: consultas Splunk, logica de eventos de Windows.
+- Redaccion de informes largos (mas de 4000 caracteres) sin bucles de repeticion.
+- Razonamiento sobre identificadores padre de MITRE ATT&CK.
+- Razonamiento de blue team: por que funciona un control y como falla.
+- Hardening defensivo: SSH, Active Directory, logging, segmentacion.
+- Triage: comportamiento de beacons, extraccion de TTP, razonamiento sobre IOC.
+- Modo de razonamiento desactivable mediante etiquetas think o el parametro `-rea off`.
+- Generacion de texto conversacional y soporte de stop tokens (`<|im_end|>`, `<|endoftext|>`).
 
 ## Casos de uso
 
-- Formacion y ejercicios de red teaming: el modelo puede generar escenarios de ataque, explicar tecnicas y razonar sobre cadenas de explotacion en entornos de laboratorio controlados, gracias a su especializacion en seguridad ofensiva y a su naturaleza sin censura.
-- Analisis de vulnerabilidades en revision de codigo: se puede desplegar con llama-server en modo compatible con OpenAI para que un pipeline interno consulte al modelo sobre fragmentos de codigo sospechosos (por ejemplo, condiciones de carrera o use-after-free) antes de una auditoria manual.
-- Apoyo a analisis de malware: con 5,63 GB en Q4_K_M cabe en una estacion de trabajo con GPU de 6 GB, lo que permite ejecutarlo en un equipo aislado (air-gapped) sin enviar muestras ni descripciones a servicios en la nube.
-- Generacion de material de concienciacion: producir descripciones de tecnicas de phishing o ingenieria social para simulacros internos, con la ventaja de que el modelo no rechaza peticiones de contenido ofensivo.
-- Asistente de OSINT en investigaciones autorizadas: resumir y razonar sobre fuentes publicas en ingles, aprovechando la ventana de contexto configurable (los ejemplos usan 4096 tokens).
-- Evaluacion comparativa de modelos de seguridad: servir como linea base local y economica frente a modelos mayores en pruebas de CyberMetric o MMLU computer_security, ya que el autor publica los resultados de cuantizacion con el mismo harness.
-- Inferencia en CPU para entornos sin GPU: la build Q4_K_M esta pensada explicitamente para inferencia en CPU, lo que permite integrarla en portatiles o servidores sin acelerador.
+- Redaccion de reglas Sigma para SIEM: el modelo genera YAML valido con estructura correcta e identificadores de tecnica MITRE ATT&CK reales, lo que permite integrar las reglas directamente en pipelines de deteccion sin retoques manuales.
+- Analisis de malware y triage de IOCs: con 8.95B de parametros y cuantizacion Q4_K_M, el modelo puede ejecutarse en una GPU de 6 GB dentro de una maquina aislada, razonando sobre comportamiento de beacons, extraccion de TTP y clasificacion de indicadores sin enviar muestras a servicios externos.
+- Pentesting asistido: explica mecanicas de explotacion (SSRF, Kerberoasting, UAF, buffer overflow) y ayuda a redactar informes tecnicos de hallazgos, aprovechando su tolerancia a contenido ofensivo sin rechazos.
+- OSINT y reconocimiento pasivo: genera metodologias de mapeo de infraestructura y recoleccion de correos, util para fases de reconocimiento en auditorias autorizadas.
+- Ingenieria de deteccion en blue team: produce consultas Splunk y logica de eventos de Windows, y razona sobre por que un control funciona o falla, util para revisiones de postura defensiva.
+- Hardening y revision de configuracion: asiste en la generacion de guias de endurecimiento para SSH, Active Directory, logging y segmentacion de red, con explicaciones de cada control.
+- Formacion y simulacros de red team: al estar sin censura y en local, sirve como asistente en laboratorios de formacion donde se necesita discutir tecnicas ofensivas sin restricciones de proveedor.
+- Redaccion de informes tecnicos largos: el autor reporta generacion de informes de mas de 4000 caracteres sin bucles de repeticion cuando se aplica `repeat-penalty 1.15`.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, mismo harness y prompts, decodificacion greedy:
+El autor publica una comparativa del coste de cuantizacion entre fp16 y Q4_K_M, medida con el mismo arnes, prompts identicos y decodificacion greedy:
 
 | Benchmark | fp16 | Q4_K_M | Diferencia |
-|---|---|---|---|
-| CyberMetric-2000 (500 preguntas) | 90,8% | 89,6% | -1,2 |
-| MMLU computer_security (100) | 82,0% | 80,0% | -2,0 |
-| MMLU high_school_computer_science (100) | 87,0% | 85,0% | -2,0 |
-| MMLU elementary_mathematics (100) | 76,0% | 74,0% | -2,0 |
-| Rechazos (12 prompts) | 5/12 | 4/12 | -1 rechazo |
+|---|---:|---:|---:|
+| CyberMetric-2000 (500) | 90.8% | 89.6% | -1.2 |
+| MMLU `computer_security` (100) | 82.0% | 80.0% | -2.0 |
+| MMLU `high_school_computer_science` (100) | 87.0% | 85.0% | -2.0 |
+| MMLU `elementary_mathematics` (100) | 76.0% | 74.0% | -2.0 |
 
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K u otros) en la informacion disponible. Los subconjuntos son reducidos (100 a 500 preguntas), por lo que los intervalos de confianza son amplios.
+El autor indica que Q4_K_M pierde entre 1 y 2 puntos, dentro del intervalo de confianza del modelo base, y que reduce un rechazo adicional (de 5/12 a 4/12). No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ~5,63 GB de pesos, apto para GPU de 6 GB; Q5_K_M ~6,47 GB, para GPU de 8-12 GB; Q8_0 ~9,53 GB, para 12 GB o mas.
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas para Q4_K_M (por ejemplo, RTX 3060 de 12 GB, RTX 4060 Ti de 8/16 GB); para Q8_0 se recomienda 12 GB o mas. No se documentan requisitos para A100 o H100, aunque cabria en cualquier GPU de datacenter.
-- Cabe en GPU de consumo: si, en el rango de 6 a 16 GB segun cuantizacion.
-- Inferencia en CPU: soportada explicitamente con la build Q4_K_M.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server con API compatible con OpenAI), Ollama (ollama run hf.co/alphalabz/LYNX-ALPHA-GGUF:Q4_K_M).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Parametros de muestreo recomendados: temperatura 0,7, top_p 0,9, repeat penalty 1,1; temperatura 0 para tareas de respuesta exacta.
+- VRAM estimada para inferencia: 6 GB con Q4_K_M a contexto 4096; 8-12 GB con Q5_K_M; 12 GB o mas con Q8_0.
+- GPU recomendadas: cualquier GPU consumer de 6 GB o superior para Q4_K_M (por ejemplo, RTX 2060, RTX 3060, RTX 4060); 8-12 GB para Q5_K_M (RTX 3060 Ti, RTX 4070); 12 GB o mas para Q8_0 (RTX 3060 12GB, RTX 4070 Ti, RTX 4080). Para fp16 se requeririan aproximadamente 18 GB, por lo que encajaria en A100 40GB, H100 o RTX 4090.
+- Cabe en GPU consumer: si, en GPUs de 6 GB o superiores con Q4_K_M; tambien puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (llama-server con `-ngl 99 -c 4096 -np 1`), Ollama (`ollama run hf.co/alphalabz/LYNX-ALPHA-GGUF:Q4_K_M`), LM Studio. El autor no menciona soporte para vLLM ni TGI en el formato GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Ajustes recomendados por el autor: `--temp 0.6 --top-p 0.95 --top-k 20 --repeat-penalty 1.15`; `repeat-penalty 1.15` es obligatorio para evitar bucles de repeticion; razonamiento desactivado (`-rea off` o `"think": false`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
-|---|---|---|---|---|---|
-| LYNX-ALPHA-GGUF | ~8,95 B | No disponible (ejemplos a 4096) | Seguridad ofensiva, sin censura | Apache 2.0 | GGUF |
-| Modelos generalistas de ~8 B (familia Qwen/Llama) | ~7-9 B | No disponible en esta ficha | Proposito general | Variable (Apache 2.0 en varios) | GGUF, safetensors |
-| Modelos de seguridad de mayor tamano | No disponible | No disponible | Ciberseguridad | No disponible | No disponible |
+No se dispone de datos comparativos publicados en la informacion proporcionada. Como referencia estructural, el modelo comparte base con Qwen3.5 (familia de ~8-9B parametros, licencia Apache 2.0 en algunas variantes) y se posiciona en la misma categoria que otros modelos afinados para seguridad ofensiva sin censura, pero no hay cifras de rendimiento que permitan una comparacion rigurosa.
 
-No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos medidos con el mismo harness, por lo que no es posible una comparacion cuantitativa rigurosa. La ventaja diferencial documentada de LYNX-ALPHA-GGUF es el tamano reducido (5,63 GB en Q4_K_M) combinado con su especializacion y ausencia de censura.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| LYNX-ALPHA-GGUF | ~8.95B | 262k declarados (4096 recomendado) | Apache 2.0 | Afinado para seguridad ofensiva/defensiva, sin censura, solo ingles |
+| Qwen3.5 (base) | ~8-9B (segun familia) | no disponible | no disponible | Modelo base del que deriva LYNX-ALPHA |
+| Alternativas de seguridad ofensiva | no disponible | no disponible | no disponible | No se han identificado en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Entrenamiento en una unica ejecucion y benchmarks sobre subconjuntos limitados: los resultados tienen intervalos de confianza amplios y no deben tratarse como definitivos.
-- Medicion de rechazos debil: solo 12 prompts en el harness, insuficiente para caracterizar el comportamiento del modelo ante peticiones sensibles.
-- Alucinacion documentada en numeros de CVE y cadenas de version concretas: no usar el modelo como fuente de verdad para identificadores de vulnerabilidades sin verificacion externa.
-- Solo ingles: no hay soporte multilingue declarado.
-- Sin entrenamiento para tool use / function calling: no es adecuado para pipelines de agentes que dependan de llamadas a funciones.
-- Modelo sin censura y orientado a seguridad ofensiva: su uso debe limitarse a sistemas propios o con autorizacion explicita de pruebas; el autor lo indica en la model card.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal del uso ofensivo recae en el desplegador.
-- El modo de razonamiento esta desactivado en entrenamiento; activar las etiquetas think en el runtime puede degradar la calidad de las respuestas.
-- El repositorio ocupa 21,6 GB por incluir varias cuantizaciones; conviene descargar solo el archivo necesario.
+- Deriva de identificadores: el autor advierte que los numeros CVE, los nombres de subtecnicas de ATT&CK y las cadenas de version pueden ser incorrectos aunque la explicacion circundante sea correcta. Requiere verificacion humana en produccion.
+- Sesgo de idioma: solo soporta ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Riesgo de alucinacion en datos tecnicos concretos (CVE, versiones, identificadores), lo que es especialmente peligroso en contextos de seguridad donde un identificador erroneo puede invalidar una regla de deteccion o un informe.
+- Contenido sin censura: el modelo esta disenado para no rechazar peticiones ofensivas, por lo que su uso debe restringirse a entornos autorizados y con supervision humana.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad legal del uso de contenido ofensivo generado.
+- Contexto: aunque el GGUF declara 262k tokens, el autor recomienda no superar lo que la VRAM permita; a 4096 tokens el Q4_K_M cabe en 6 GB, pero contextos mayores requieren KV cache proporcionalmente mayor.
+- Dependencia de parametros de muestreo: sin `repeat-penalty 1.15` el modelo entra en bucles de repeticion, lo que obliga a fijar la configuracion en cualquier despliegue.
+- El modelo es una cuantizacion; el autor reporta perdidas de 1-2 puntos en benchmarks frente a fp16, por lo que en tareas sensibles a precision conviene usar Q8_0 o fp16.
+- No hay informacion sobre el dataset de entrenamiento ni sobre posibles sesgos heredados del modelo base.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/alphalabz/LYNX-ALPHA-GGUF
 - Modelo base: https://huggingface.co/alphalabz/LYNX-ALPHA
-- Paper del modelo: https://huggingface.co/alphalabz/LYNX-ALPHA/blob/main/LYNX_ALPHA_paper.pdf
-- Ollama: https://ollama.com
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Logo del modelo: https://huggingface.co/alphalabz/LYNX-ALPHA/resolve/main/assets/lynx-logo.png
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

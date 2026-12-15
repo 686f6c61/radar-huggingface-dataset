@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Yaob N10K 0.1.0 es una red de conocimiento estructurada publicada por fylume bajo el ecosistema FG-MPN (Modular Persistent Network), no un modelo de lenguaje. Contiene 10.000 nodos en uso (9.808 nodos de conocimiento, uno por articulo de Wikipedia en ingles con los hechos de su item de Wikidata, y 192 nodos de procedimiento), mas 160 nodos canario ficticios de diagnostico y 105.857 relaciones tipadas. Se distribuye en dos formatos: un store FG-MPN de solo lectura y un store SQLite para MPN Studio.
+Yaob N10K 0.1.0 es una red de conocimiento estructurada para el ecosistema MPN (Modular Persistent Network) desarrollada por fylume, publicada como release archivada el 12 de noviembre de 2026 y convertida a formato FG-MPN el 22 de noviembre de 2026. No es un modelo de lenguaje: se trata de una base de datos de grafos con 10.000 nodos en uso (9.808 nodos de conocimiento, uno por articulo de Wikipedia en ingles con los hechos de su elemento de Wikidata, mas 192 nodos de procedimiento) y 105.857 relaciones tipadas, junto con 160 nodos canario ficticios para diagnostico.
 
-El paquete incluye un router entrenado (checkpoint `ck-261111-200127-6f01ff`) que, emparejado con un core y un encoder externos, permite que un modelo responda a partir de la red. Es importante subrayar que el repositorio no contiene ningun modelo de lenguaje, encoder ni core: los ficheros por si solos no responden preguntas. Su relevancia actual radica en que ejemplifica un patron de conocimiento desacoplado del modelo, auditable y con canarios de diagnostico para verificar que un sistema toma sus hechos de la red.
+El repositorio incluye la misma red en dos formatos (FG-MPN store de solo lectura y MPN Studio network store en SQLite) y el checkpoint del router entrenado que un emparejamiento de Studio usa para seleccionar nodos. Segun la propia model card, no hay modelo de lenguaje, ni encoder, ni core en el repositorio, por lo que los ficheros no pueden responder preguntas por si solos: se necesita un core y un encoder para formar un emparejamiento de respuesta.
 
-La release corresponde al contenido del 12 de noviembre de 2026, convertido a FG-MPN el 22 de noviembre de 2026. Existe una revision posterior, Yaob Next N10K, que conserva todos los nodos y relaciones de esta version (salvo tres nodos editados) y anade 7 nodos y 31 relaciones; el autor recomienda usar Yaob Next N10K salvo que se necesite exactamente el contenido 0.1.0.
+Esta release esta archivada y sin mantenimiento, sustituida por Yaob N10K-C4B y Yaob N119M-C4B. La relevancia actual es como artefacto reproducible para investigacion sobre redes de conocimiento persistentes, enrutado de nodos y evaluacion de sistemas que deben extraer hechos de una red en lugar de generarlos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de conocimiento modular persistente (FG-MPN); router entrenado sobre embeddings de nodo |
-| Parametros totales | No aplica (no es un modelo neuronal de lenguaje). Router: `router.safetensors` de 12.564.052 bytes y `node_emb.f16.npy` de 20.807.808 bytes; numero de parametros no disponible |
+| Arquitectura | Red de conocimiento modular persistente (MPN / FG-MPN); no es un transformer ni un modelo neuronal de lenguaje |
+| Parametros totales | No disponible (no es un modelo de parametros; incluye un router entrenado de 43.418.451 bytes y un fichero de embeddings `node_emb.f16.npy` de 20.807.808 bytes) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo generativo); no disponible |
-| Tipos de cuantizacion | No disponibles (embeddings de nodo en float16; router en safetensors) |
-| Idiomas soportados | No disponibles como campo declarado; el contenido son hechos de Wikidata y articulos de Wikipedia en ingles |
-| Licencia | Mixta: datos CC BY-SA 4.0 (hechos de Wikidata CC0); router bajo Fylume Source-Available Terms 1.0 (fichero `LICENSE-ROUTER`) |
-| Formato de pesos | FG-MPN (`fgmpn` 0.2.2, `fgmpn-manifest/1`, generacion 1), MPN Studio network store (SQLite, schema_version 1), router checkpoint en safetensors y `.npy` |
+| Longitud de contexto | No disponible (no es un modelo de contexto textual) |
+| Tipos de cuantizacion | No disponible; embeddings en `float16` (`node_emb.f16.npy`) |
+| Idiomas soportados | No disponibles en la ficha de Hugging Face; la model card indica nodos basados en articulos de Wikipedia en ingles y hechos de Wikidata |
+| Licencia | Mixta por fichero: datos de red bajo CC BY-SA 4.0 (hechos de Wikidata CC0); router entrenado bajo Fylume Source-Available Terms 1.0 (`LICENSE-ROUTER`); etiqueta de licencia `cc-by-sa-4.0-data-and-fylume-router-terms` |
+| Formato de pesos | FG-MPN (`fgmpn` 0.2.2, `fgmpn-manifest/1`, generacion 1), MPN Studio network store (SQLite, schema_version 1), checkpoint de router de MPN Studio (`ck-261111-200127-6f01ff`), `.npy` para embeddings |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer ni un modelo generativo: es una red de conocimiento persistente y modular. Los datos se organizan en 19 modulos MPN (18 modulos de dominio mas el modulo `diagnostic-canary` deshabilitado), con 12.254 pertenencias a modulo (10.160 primarias y 2.094 compartidas). Cada nodo de conocimiento corresponde a un articulo de Wikipedia en ingles y almacena los hechos de su item de Wikidata; los nodos de procedimiento describen una funcion con su formula, parametros y un ejemplo resuelto, pero no contienen el codigo que la ejecuta. Las relaciones tipadas suman 105.857, almacenadas en el store FG-MPN en ambas direcciones (211.714 filas).
+Yaob N10K 0.1.0 no sigue una arquitectura de red neuronal convencional. Es una red de conocimiento persistente modular: 10.160 nodos almacenados, de los cuales 10.000 estan en uso (validados y buscables), repartidos en 19 modulos MPN (18 modulos de dominio mas el modulo `diagnostic-canary` deshabilitado). Los nodos se organizan con 12.254 membresias de modulo (10.160 primarias y 2.094 compartidas) y 105.857 relaciones tipadas, almacenadas en el FG-MPN store en ambas direcciones (211.714 filas de relacion).
 
-El router es un componente entrenado que un emparejamiento en MPN Studio usa para seleccionar nodos; se publica como checkpoint con embeddings de nodo en float16 y pesos en safetensors. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de entrenamiento del router ni si se emplearon RLHF o DPO. Los modulos de mayor tamano primario son history (980 nodos), geography-geopolitics (900), biology (760) y engineering-technology (680); geography-geopolitics es tambien el que mas miembros compartidos aporta (782).
+Los nodos de conocimiento corresponden a articulos de Wikipedia en ingles con los hechos de su elemento de Wikidata; los nodos de procedimiento describen una funcion con su formula, parametros y un ejemplo resuelto, pero no contienen el codigo que la ejecuta. Los 160 nodos canario contienen hechos inventados sobre entidades inexistentes, tienen el modulo deshabilitado y estado `quarantined` en el FG-MPN store, y nunca se devuelven en busquedas; sirven para verificar que un sistema toma sus hechos de la red. El router entrenado incluido (`studio/network/checkpoint/`) es el componente aprendido que un emparejamiento de MPN Studio usa para elegir nodos. No se detallan en la informacion disponible datos sobre el proceso de entrenamiento del router, el numero de tokens, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Almacenamiento y recuperacion de hechos estructurados procedentes de Wikidata y Wikipedia en ingles, con 9.808 nodos de conocimiento.
-- Navegacion y busqueda por relaciones tipadas (105.857 relaciones) y por titulos mediante indice (`store/index/titles/seg-000001.fgs.fti`).
-- Organizacion modular por dominio con pertenencia primaria y compartida, lo que permite acotar la busqueda a areas como medicina, fisica o derecho.
-- Nodos de procedimiento (192) con formula, parametros y ejemplo resuelto, utiles para describir calculos sin ejecutar codigo.
-- Seleccion de nodos mediante router entrenado para emparejamientos en MPN Studio.
-- Diagnostico de fidelidad: 160 nodos canario con hechos inventados, en modulo deshabilitado y estado `quarantined`, que nunca se devuelven en busquedas, para comprobar que un sistema no inventa y toma sus hechos de la red.
-- No incluye generacion de texto, razonamiento autonomo, codigo, vision, audio, tool calling ni capacidades de agente por si mismo; estas dependen del core y el encoder externos con los que se empareje.
+- Almacenamiento y recuperacion de hechos estructurados: 9.808 nodos de conocimiento con hechos de Wikidata y 105.857 relaciones tipadas.
+- Navegacion y recorrido del grafo: relaciones bidireccionales almacenadas (211.714 filas) para exploracion y traversal.
+- Busqueda indexada por titulos: indice `seg-000001.fgs.fti` en el FG-MPN store.
+- Organizacion modular por dominio: 18 modulos de dominio (history, geography-geopolitics, biology, engineering-technology, arts-literature-music, physics, mathematics-statistics, medicine-health, philosophy-religion, computing-ai, chemistry, civics-law, earth-environment, economics-business, astronomy, language-linguistics, psychology-society, everyday-life).
+- Nodos de procedimiento: 192 nodos con formula, parametros y ejemplo resuelto de una funcion.
+- Enrutado de nodos mediante router entrenado: selecciona nodos para un emparejamiento de MPN Studio.
+- Diagnostico de fidelidad a la red: 160 nodos canario con hechos inventados para comprobar que un sistema no los usa como conocimiento.
+- Edicion de la red: el formato MPN Studio (SQLite) permite abrir, editar y emparejar la red con un core.
+- No incluye generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues propias: segun la model card, no hay modelo de lenguaje, encoder ni core en el repositorio.
 
 ## Casos de uso
 
-- Verificacion de fidelidad factual en pipelines RAG: los 160 nodos canario permiten inyectar hechos inexistentes y comprobar que el sistema emparejado no los devuelve como conocimiento, validando que la respuesta procede de la red y no del modelo.
-- Base de conocimiento de dominio acotado: usando los modulos por area (por ejemplo, medicine-health con 560 nodos primarios o civics-law con 440), se puede restringir la recuperacion a un dominio concreto y reducir el ruido en las respuestas.
-- Exploracion y analisis de grafos de conocimiento: las 105.857 relaciones tipadas permiten recorridos multi-salto para construir explicaciones trazables de una entidad a partir de sus conexiones.
-- Prototipado de asistentes con respuesta basada en fuentes: el store SQLite de MPN Studio se abre, edita y empareja con un core para que un modelo responda citando nodos concretos de la red.
-- Descripcion de procedimientos y calculos: los 192 nodos de procedimiento sirven para documentar formulas con parametros y ejemplos resueltos en herramientas de soporte o documentacion tecnica.
-- Evaluacion de routers y estrategias de seleccion de nodos: el checkpoint publicado permite reproducir y comparar el enrutado por modulos frente a busquedas por titulo o por relaciones.
-- Integracion en runtimes alternativos: el store FG-MPN de solo lectura (11.283.574 bytes) puede leerse desde otros runtimes distintos de MPN Studio para experimentar con el formato.
+- Evaluacion de fidelidad factual en sistemas RAG: los 160 nodos canario con hechos inventados permiten comprobar si un sistema de respuesta extrae sus hechos de la red o los inventa; si el sistema devuelve un hecho canario como valido, falla la prueba.
+- Investigacion sobre enrutado de nodos: el checkpoint del router (`ck-261111-200127-6f01ff`) permite estudiar y reproducir como un emparejamiento de MPN Studio selecciona nodos para responder, con resultados publicados reproducibles gracias a que la release esta archivada sin cambios.
+- Exploracion y traversal de grafos de conocimiento: el FG-MPN store de solo lectura (11,28 MB) con 105.857 relaciones bidireccionales sirve para analisis de redes, busqueda por titulo y recorrido de relaciones en otros runtimes.
+- Edicion y curacion de conocimiento en MPN Studio: el formato SQLite (108,86 MB) permite abrir la red, editar nodos y relaciones, y emparejarla con un core para que un modelo responda a partir de ella.
+- Benchmark de sistemas de respuesta basados en red: al estar archivada con todos los ficheros y revisiones, permite comparar resultados de distintos cores y encoders sobre exactamente el mismo contenido de red.
+- Reproduccion de resultados publicados: la release 0.1.0 conserva cada fichero y revision para que los pins existentes y los resultados publicados sigan siendo reproducibles.
+- Base para dominios especificos: los modulos por dominio (por ejemplo, history con 980 nodos primarios y 243 compartidos, o geography-geopolitics con 900 primarios y 782 compartidos) permiten acotar subconjuntos tematicos para experimentos.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +55,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No requiere GPU para almacenar o leer la red: el store FG-MPN ocupa 11.283.574 bytes y el store SQLite 108.859.392 bytes; el router suma 43.418.451 bytes. El repositorio completo son 164.721.087 bytes en 35 ficheros.
-- El checkpoint del router (12.564.052 bytes en safetensors y 20.807.808 bytes de embeddings en float16) cabe holgadamente en cualquier GPU de consumo, e incluso en CPU para inferencia del enrutado.
-- GPU recomendadas: no disponibles; al no ser un modelo generativo, no hay requisitos de VRAM propios mas alla de los del core y el encoder externos que se emparejen.
-- Opciones de despliegue: lectura directa del store FG-MPN con la libreria `fgmpn` 0.2.2; apertura, edicion y emparejamiento con MPN Studio mediante el store SQLite; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- No es un modelo de inferencia neuronal, por lo que no requiere VRAM de GPU para ejecutarse como red de conocimiento.
+- Tamano en disco: 164.721.087 bytes en 35 ficheros (mas `fylume-release.json` y `SHA256SUMS`); el repositorio de Hugging Face ocupa 0,2 GB.
+- Desglose por componente: FG-MPN store 11.283.574 bytes; MPN Studio network store (SQLite) 108.859.392 bytes; checkpoint del router 43.418.451 bytes; documentos 1.159.670 bytes.
+- GPU recomendadas: no aplica para el almacenamiento y la busqueda en la red; para el core y el encoder que se emparejen con la red, los requisitos dependen de esos componentes, no de esta release.
+- Cabe en cualquier equipo consumer: el store FG-MPN completo ocupa unos 11 MB y el SQLite unos 109 MB.
+- Opciones de despliegue: runtime `fgmpn` 0.2.2 para el store de solo lectura; MPN Studio para el formato SQLite con edicion y emparejamiento con un core. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Yaob N10K 0.1.0 | Red de conocimiento FG-MPN con router | 10.000 nodos en uso, 105.857 relaciones, 164,7 MB | No aplica | Datos CC BY-SA 4.0; router bajo Fylume Source-Available Terms 1.0 | Hugging Face (fylume/yaob-n10k) |
-| Yaob Next N10K | Misma red, revision posterior | Nodos y relaciones de 0.1.0 mas 7 nodos y 31 relaciones | No aplica | No disponible en la informacion | Hugging Face (referenciado por el autor) |
-| Modelos de lenguaje de 7-8B | Transformer generativo | 7-8 mil millones de parametros | Decenas de miles de tokens | Variables (Apache 2.0, Llama, etc.) | Amplia |
+| Aspecto | Yaob N10K 0.1.0 | Yaob N10K-C4B | Yaob N119M-C4B |
+|---|---|---|---|
+| Tipo | Red de conocimiento MPN archivada | Red de conocimiento MPN (sucesora) | Red de conocimiento MPN (sucesora) |
+| Estado | Archivada, sin mantenimiento | Activa segun la model card | Activa segun la model card |
+| Nodos en uso | 10.000 (9.808 conocimiento + 192 procedimiento) | No disponible | No disponible |
+| Relaciones | 105.857 | No disponible | No disponible |
+| Licencia | CC BY-SA 4.0 (datos) + Fylume Source-Available Terms 1.0 (router) | No disponible | No disponible |
 
-La comparacion con modelos de lenguaje no es directa: Yaob N10K no genera texto y necesita un core y un encoder para responder. Frente a bases de conocimiento genericas como Wikidata completa, esta release es un subconjunto curado de 9.808 entidades con modulo, relaciones y router entrenado, lo que facilita el control y la auditoria. No se dispone de datos de rendimiento para comparar con alternativas.
+La model card indica que Yaob Next N10K es la misma red en una revision posterior: conserva todos los nodos y relaciones de esta release sin cambios (salvo tres nodos editados) y anade 7 nodos y 31 relaciones (Canberra, los estados y territorio de Australia y hechos relacionados). Recomienda usar Yaob Next N10K salvo que se necesite exactamente el contenido de la 0.1.0. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: sin core y encoder externos no puede responder preguntas; el repositorio no incluye ninguno de los dos.
-- Cobertura limitada: 9.808 nodos de conocimiento, un subconjunto de Wikipedia en ingles y Wikidata; no cubre el conocimiento fuera de esas entidades.
-- Contenido en ingles: los hechos provienen de articulos de Wikipedia en ingles; el soporte multilingue no esta declarado.
-- Licencia mixta y restrictiva en parte: los datos son CC BY-SA 4.0 (con hechos de Wikidata CC0), pero el router se rige por Fylume Source-Available Terms 1.0, que conviene revisar antes de cualquier uso comercial.
-- Presencia de datos ficticios: los 160 nodos canario son inventados y estan en cuarentena; cualquier herramienta que los muestre debe tratarse como fallo de aislamiento.
-- Los nodos de procedimiento describen formulas pero no incluyen el codigo que las ejecuta; no deben usarse como implementacion directa.
-- Version desactualizada respecto a Yaob Next N10K, que contiene esta red con tres nodos editados y 7 nodos y 31 relaciones adicionales.
-- Riesgo de alucinacion del sistema emparejado: la red no controla lo que el core externo genere fuera de los nodos recuperados; los canarios ayudan a detectarlo pero no lo eliminan.
-- No se dispone de informacion sobre sesgos del contenido, composicion exacta del dataset de entrenamiento del router ni evaluaciones de calidad.
+- No es un modelo de lenguaje: sin un core y un encoder emparejados, los ficheros no pueden responder preguntas por si solos.
+- Release archivada y sin mantenimiento: sustituida por Yaob N10K-C4B y Yaob N119M-C4B; usar solo si se necesita el contenido exacto de la 0.1.0.
+- Cobertura limitada: 9.808 nodos de conocimiento, uno por articulo de Wikipedia en ingles; el conocimiento fuera de esa seleccion no esta presente.
+- Idioma: los nodos se basan en Wikipedia en ingles y hechos de Wikidata; no se declaran idiomas soportados en la ficha de Hugging Face.
+- Contiene 160 nodos canario con hechos inventados sobre entidades inexistentes; estan en cuarentena y deshabilitados, pero un sistema mal integrado podria exponerlos si no respeta el estado `quarantined`.
+- Los nodos de procedimiento no contienen el codigo que ejecuta la funcion, solo formula, parametros y ejemplo.
+- Licencia mixta por fichero: los datos de red son CC BY-SA 4.0 (con hechos de Wikidata CC0) y el router esta bajo Fylume Source-Available Terms 1.0; hay que revisar `LICENSE-ROUTER`, `README` y `ATTRIBUTION.md` antes de cualquier uso comercial.
+- El router es un componente aprendido: su comportamiento de seleccion de nodos no se detalla en la informacion disponible.
+- Riesgo de alucinacion: no aplica al artefacto en si, pero si al sistema que lo empareje con un core; los canarios existen precisamente para detectarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fylume/yaob-n10k
-- Licencia de los datos (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
-- Terminos del router: fichero `studio/network/checkpoint/LICENSE-ROUTER` dentro del repositorio
-- Documentacion incluida en el repositorio: `README.md`, `ATTRIBUTION.md`, `VERIFICATION.md`, `fylume-release.json`, `SHA256SUMS`
-- No se han encontrado en la informacion disponible papers, blogs, repositorios de codigo ni demos adicionales.
+- Hugging Face: https://huggingface.co/fylume/yaob-n10k
+- Sucesora Yaob N10K-C4B: https://huggingface.co/fylume/yaob-n10k-c4b
+- Sucesora Yaob N119M-C4B: https://huggingface.co/fylume/yaob-n119m-c4b
+- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

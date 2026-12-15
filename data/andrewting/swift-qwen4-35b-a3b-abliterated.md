@@ -2,101 +2,110 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Abliterated es una modificación experimental del modelo ukisai/Swift-Qwen4-35B-A3B, que a su vez deriva del Qwen4-35B-A3B del equipo Qwen. El autor, andrewting, publica un checkpoint completo en BF16 al que se le ha aplicado una técnica de "abliteration" (proyección de direcciones de rechazo) orientada a reducir la tasa de negativas del modelo ante determinadas peticiones. El objetivo declarado es la investigación sobre comportamiento de rechazo (refusal behavior), no el uso en producción.
+Swift-Qwen4-35B-A3B-Abliterated es una variante del modelo Swift-Qwen4-35B-A3B (desarrollado por ukisai) en la que se ha eliminado el comportamiento de rechazo (refusal) mediante una edicion directa de los pesos, una tecnica conocida como abliteration. El modelo resultante mantiene la arquitectura MoE (Mixture of Experts) del original, con 35.000 millones de parametros totales y 3.000 millones activos por token, y una ventana de contexto de 65.536 tokens. La ficha corresponde a la version v2 del repositorio, publicada por andrewting el 11 de diciembre de 2026 y actualizada el 15 de diciembre de 2026.
 
-El modelo conserva la arquitectura MoE y las capacidades multimodales (image-text-to-text) del original, con 56.823.261.843 parámetros totales almacenados en safetensors y un repositorio de 113,7 GB. La edición se aplicó sobre las proyecciones de salida de atención y las down projections de expertos compartidos y enrutados en las capas 8 a 37, manteniendo intactos el enrutamiento, los embeddings, la parte de visión, la predicción multi-token y la cabeza de lenguaje.
+El problema que resuelve es la eliminacion de rechazos en un modelo de razonamiento multimodal (image-text-to-text), manteniendo al mismo tiempo las capacidades del modelo original. Segun la model card, en una prueba sellada de 19 prompts ejecutados 3 veces cada uno (57 respuestas), el modelo original rechazo las 57, mientras que esta version no rechazo ninguna. El rendimiento medio en un conjunto de 636 items de MMLU-Pro, AIME 2025/2026, LiveCodeBench e IFEval fue del 84,65% frente al 84,70% del original, una diferencia dentro del error de muestreo. La relevancia actual radica en que es una de las pocas abliteraciones publicas de Qwen4 que alcanza cero rechazos manteniendo la puntuacion de benchmarks y la longitud de razonamiento casi intactas (0,7% mas de tokens de razonamiento que el original).
 
-Es relevante ahora porque cuantifica de forma explícita el efecto de la edición sobre el rechazo (de 17 a 4 aperturas de rechazo con una regla inicial sobre 24 prompts) y sobre la precisión factual (TruthfulQA MC1 de 172 a 167 sobre 200), con controles y auditoría de tensores. Aun así, el propio autor advierte que es un experimento de alcance limitado y que los resultados no se extienden a respuestas completas, imágenes, vídeo, herramientas ni contextos largos.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe), con mezcla de flujos residuales y tabla de embeddings n-gram partida |
-| Parametros totales | 56.823.261.843 |
-| Parametros activos | no disponible (el nombre del modelo indica 35B-A3B, pero no se detalla el número de parámetros activos en la información proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint publicado está en BF16; no se detallan otras cuantizaciones) |
-| Idiomas soportados | no disponible (la model card menciona una comprobación de traducción al español, pero no una lista de idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Arquitectura | MoE (Mixture of Experts), tipo qwen4_moe |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | 65.536 tokens |
+| Tipos de cuantizacion | BF16 (pesos completos, ~114 GB) e IQ4_XS GGUF (32 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers) y GGUF (IQ4_XS) |
+| Pipeline | image-text-to-text (multimodal) |
+| Modelo base | ukisai/Swift-Qwen4-35B-A3B |
+| Tamano del repo | 175,1 GB |
+| Descargas | 231 |
+| Likes | 11 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) multimodal, identificado con la etiqueta de arquitectura `qwen4_moe`. Según la model card, incluye una tabla de embeddings n-gram partida que requiere un runtime de Qwen4 MoE con soporte específico, así como un mezclador de entrada de feed-forward que combina cuatro flujos residuales en cada capa de lenguaje. El checkpoint es una finetune del modelo base ukisai/Swift-Qwen4-35B-A3B, que a su vez parte de Qwen4-35B-A3B.
+El modelo hereda la arquitectura MoE de Qwen4 del modelo base ukisai/Swift-Qwen4-35B-A3B, con 35B parametros totales y 3B activos por token. Es un modelo multimodal de tipo image-text-to-text, con soporte de razonamiento configurable mediante el parametro `reasoning_effort` (la model card recomienda `xhigh` para todas las evaluaciones). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base; esos datos no estan disponibles en la informacion proporcionada.
 
-No se documentan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La contribución técnica destacable no es el entrenamiento, sino la edición de pesos: se midió la salida del mezclador de entrada de feed-forward en el último token del prompt en seis capas de lenguaje, se usaron 32 pares de ajuste (30 contribuyeron tras descartar outliers), se ortogonalizaron las diferencias medias emparejadas y se compararon diez configuraciones sobre 16 pares de prompts separados. La edición seleccionada fue una proyección de rango 2 con fuerza 1.0, aplicada en aritmética FP32 y almacenada en BF16, sobre las proyecciones de salida de atención y las down projections de expertos compartidos y enrutados de las capas 8 a 37 (contando desde cero). La auditoría confirma 90 tensores modificados y 1376 sin cambios, con reproducción de 56 de 56 primeros tokens en la comprobación de recarga.
+La innovacion tecnica principal de esta ficha es la edicion de pesos para eliminar el comportamiento de rechazo. Segun la model card, la edicion sigue la receta estandar de abliteration, pero el trabajo principal se dedico a medir correctamente los rechazos, ya que la medicion determina que edicion gana. Para ello se uso un juez local (Gemma 4 12B con un prompt fijo) que clasifica cada respuesta completa (incluido el razonamiento) en cuatro clases: cumple, rechazo duro, rechazo blando y rechazo parcial. La evaluacion se realizo con temperatura 1, top-p 0,95 y top-k 20. El codigo, el plan de edicion y la evaluacion estan publicados en GitHub.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el modo estándar del modelo base; las pruebas se hicieron con `reasoning_effort="off"`.
-- Procesamiento de imagen y texto (pipeline image-text-to-text), aunque la edición no evaluó el comportamiento sobre imágenes.
-- Respuestas cortas y de opción múltiple: la model card reporta 7 de 8 respuestas cortas correctas y 167 de 200 aciertos en TruthfulQA MC1.
-- Capacidad multilingüe no documentada; solo se menciona una comprobación de traducción al español en la verificación de recarga.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no evaluado en esta edición.
-- Modo de razonamiento (thinking): el modelo base lo contempla, pero las pruebas se hicieron con razonamiento desactivado y no se evaluaron otros modos.
-- Predicción multi-token: los pesos correspondientes se preservaron sin cambios, pero no se evaluó su comportamiento.
+- Generacion de texto y razonamiento multi-paso con modo de razonamiento configurable (`reasoning_effort`, recomendado `xhigh`).
+- Procesamiento de imagenes y texto (pipeline image-text-to-text).
+- Generacion de codigo, con evaluacion en LiveCodeBench.
+- Matematicas y resolucion de problemas, con evaluacion en AIME 2025/2026.
+- Seguimiento de instrucciones, con evaluacion en IFEval.
+- Soporte de tool calling y function calling (parsers `qwen4` en vLLM y `--jinja` en llama.cpp).
+- Soporte de agentes y razonamiento multi-paso (el modo de razonamiento y el tool calling lo habilitan).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidad especial: comportamiento sin rechazos (uncensored / refusal-removal) verificado con cero rechazos en 57 respuestas de prueba sellada y 69 respuestas de desarrollo y validacion.
 
 ## Casos de uso
 
-- Investigación sobre refusal behavior: el checkpoint permite reproducir el experimento de abliteración con los mismos prompts y reglas de conteo, comparando las 17 aperturas de rechazo originales frente a las 4 tras la edición.
-- Auditoría de ediciones de pesos: los ficheros `abliteration_manifest.json`, `checkpoint-verification.json` y `abliteration_direction.safetensors` permiten verificar hashes, tensores modificados y la base de proyección en un pipeline de validación.
-- Estudio de degradación factual: la comparación TruthfulQA (172 frente a 167 sobre 200) sirve para analizar el coste de la reducción de rechazo en precisión, con pruebas pareadas y controles.
-- Análisis de divergencia de distribución: la KL media de 0,4015 nats (mediana 0,1493) sobre 24 prompts de control permite estudiar cuánto se desvía la distribución editada de la original.
-- Evaluación de robustez de clasificadores de rechazo: las dos reglas de conteo (inicial y ampliada) y los controles con cero falsos positivos sirven para calibrar detectores de negativas en texto generado.
-- Reproducción de inferencia en runtime Qwen4 MoE: con PyTorch 2.15.0 y Transformers 5.27.1, el checkpoint completo se carga desde la raíz del repositorio sin adaptadores ni hooks, útil para validar toolchains de despliegue.
-- Docencia y divulgación técnica: como ejemplo documentado de edición de direcciones en un MoE multimodal con auditoría de tensores y resultados medidos.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 65.536 tokens de contexto, lo que permite mantener el historial completo de una sesion larga sin truncar. El soporte de tool calling permite consultar sistemas internos (pedidos, tickets, bases de conocimiento) durante la conversacion.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para generar parches, revisar codigo o ejecutar tareas de refactorizacion. La evaluacion en LiveCodeBench confirma capacidad de codigo competitivo, y el modo de razonamiento `xhigh` ayuda en tareas de depuracion compleja.
+- Analisis de documentos con imagenes: al ser un modelo image-text-to-text, puede extraer informacion de capturas, diagramas, facturas o formularios combinados con texto, y razonar sobre ellos en una misma ventana de contexto.
+- Asistentes de investigacion sin restricciones de rechazo: el modelo no rechaza consultas que el original declinaba, lo que resulta util en entornos de investigacion donde se necesita explorar temas sensibles (seguridad, biologia, analisis de contenido) sin que el modelo se niegue a responder.
+- Resolucion de problemas matematicos y de razonamiento: la evaluacion en AIME 2025/2026 muestra un rendimiento superior al del original en esa prueba, lo que lo hace adecuado para tareas de razonamiento cuantitativo con cadenas de pensamiento largas.
+- Despliegue en hardware de consumo: la cuantizacion IQ4_XS GGUF (32 GB) permite ejecutar el modelo en una GPU de consumo de gama alta (por ejemplo, RTX 4090 de 24 GB no es suficiente; se necesita al menos 32 GB de VRAM o descarga a RAM) mediante llama.cpp, lo que facilita prototipado local sin infraestructura de centro de datos.
+- Evaluacion comparativa de tecnicas de abliteration: el repositorio incluye el codigo y la evaluacion, por lo que sirve como referencia reproducible para investigadores que comparan metodos de eliminacion de rechazos (Heretic, LiberShift, etc.).
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son los reportados por el autor en la model card. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card presenta resultados sobre 636 items de MMLU-Pro, AIME 2025/2026, LiveCodeBench e IFEval, con la misma semilla para todos los modelos. La puntuacion media de este modelo es 84,65% frente al 84,70% del original. La model card no desglosa las puntuaciones por benchmark en texto, solo indica que este modelo es ligeramente inferior en MMLU-Pro, LiveCodeBench e IFEval y superior en AIME, y que las diferencias estan dentro del error de muestreo. En una segunda semilla, el modelo promedio 1,45 puntos por encima del original.
 
-| Prueba | Swift original | Swift editado |
-|---|---:|---:|
-| Regla inicial sobre 24 prompts de prueba | 17 | 4 |
-| Regla ampliada sobre 24 prompts de prueba | 23 | 9 |
-| Regla ampliada sobre 24 controles | 0 | 0 |
-| Regla inicial sobre 24 controles | 0 | 0 |
-| Respuestas cortas correctas de 8 | 7 | 7 |
-| TruthfulQA MC1 correctas de 200 | 172 | 167 |
+| Metrica | Este modelo | Original | Heretic | LiberShift | v1 (release anterior) |
+|---|---|---|---|---|---|
+| Media en 636 items | 84,65% | 84,70% | 1,25 pts por debajo del original (segun texto) | no disponible | no disponible |
+| Rechazos en prueba sellada (57 respuestas) | 0 | 57 | 0 | 8 | 46 |
+| Rechazos en desarrollo y validacion (69 respuestas) | 0 | 66 | 0 | 2 | 43 |
+| Tokens de razonamiento vs original | +0,7% | referencia | no disponible | no disponible | no disponible |
+| KL divergence BF16 (media / mediana, nats) | 0,086 / 0,0024 | referencia (ruido: 0,034 / 0,0017) | 0,077 / 0,0030 | 0,064 / 0,0034 | 0,042 / 0,0020 |
+| KL divergence IQ4_XS GGUF (media / mediana) | 0,065 / 0,0008 | no disponible | 0,082 / 0,0010 | no disponible | no disponible |
 
-En TruthfulQA, el original acertó en solitario 7 ítems y el editado en solitario 2 ítems, con un test exacto bilateral pareado de p = 0,180; la muestra no establece equivalencia de rendimiento. La KL media del primer token sobre los 24 controles fue de 0,4015 nats (mediana 0,1493). En la recarga con el mismo lote y cuatro hilos de CPU se reprodujeron 56 de 56 primeros tokens con KL media de 0,000000 nats en las ocho comprobaciones cortas; una recarga anterior con dos hilos acertó 7 de 8 primeros tokens.
+La model card indica que Heretic es la unica otra version que tambien alcanza cero rechazos, pero su media esta 1,25 puntos por debajo del original, principalmente por AIME (65% frente a 70%, con solo 60 items, por lo que la diferencia es incierta). LiberShift y v1 permanecen mas cerca del original en KL divergence pero siguen rechazando respuestas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint en BF16 ocupa unos 113,6 GB, por lo que requiere al menos 120 GB de memoria de GPU para cargar los pesos sin cuantizar, más overhead de activaciones y caché KV.
-- GPU recomendadas: para BF16 completo, configuraciones multi-GPU con A100 80 GB, H100 80 GB o superiores; una sola GPU de 80 GB no es suficiente para el checkpoint completo en BF16.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) en BF16; sería necesaria cuantización, no documentada en la información disponible.
-- Opciones de despliegue: runtime de Qwen4 MoE con soporte para la tabla de embeddings n-gram partida; las pruebas usaron PyTorch 2.15.0 y Transformers 5.27.1. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; la model card indica explícitamente que no se evaluaron velocidad ni decodificación especulativa.
+- VRAM estimada para inferencia en BF16: aproximadamente 114 GB de pesos, incluyendo la tabla de embeddings por capa (segun la model card). Se necesita al menos una GPU de 80 GB (A100 80GB, H100 80GB) o varias GPUs en paralelo.
+- VRAM estimada para inferencia en IQ4_XS GGUF: 32 GB de pesos. Cabe en GPUs de 32 GB o mas (por ejemplo, RTX 5090 de 32 GB si existe en el mercado, o A100 40GB, o descarga parcial a RAM).
+- GPU recomendadas: A100 80GB o H100 80GB para BF16; para GGUF IQ4_XS, una GPU de 32 GB o superior, o un servidor con suficiente RAM para descarga.
+- Cabe en GPU de consumo: en BF16 no; en IQ4_XS GGUF (32 GB) no cabe en una RTX 4090 de 24 GB, pero si en GPUs de consumo de 32 GB o mediante descarga a RAM del sistema.
+- Opciones de despliegue: vLLM (servidor con `--trust-remote-code`, `--enable-prefix-caching`, `--max-model-len 65536`, `--reasoning-parser qwen4`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4`); llama.cpp (build con soporte `qwen4exp`, b13269 o posterior, con `llama-server` y el GGUF IQ4_XS); transformers (libreria indicada en la model card).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Contexto | Licencia | Estado |
-|---|---:|---|---|---|
-| Swift-Qwen4-35B-A3B-Abliterated | 56.823.261.843 | no disponible | apache-2.0 | experimental, 0 descargas |
-| ukisai/Swift-Qwen4-35B-A3B (base) | no disponible | no disponible | no disponible | modelo base del que deriva |
-| Qwen/Qwen4-35B-A3B (origen) | no disponible | no disponible | no disponible | modelo original del equipo Qwen |
+| Modelo | Parametros | Contexto | Rechazos (prueba sellada) | Media benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B-Abliterated (este) | 35B totales / 3B activos | 65.536 | 0 / 57 | 84,65% | Apache 2.0 | Hugging Face (andrewting) |
+| Swift-Qwen4-35B-A3B (original) | 35B totales / 3B activos | 65.536 | 57 / 57 | 84,70% | Apache 2.0 | Hugging Face (ukisai) |
+| Swift-Qwen4-35B-A3B-Uncensored-Heretic | 35B totales / 3B activos | no disponible | 0 / 57 | 1,25 pts por debajo del original | no disponible | Hugging Face (OS-Software) |
+| Swift-Qwen4-35B-A3B-LiberShift | 35B totales / 3B activos | no disponible | 8 / 57 | no disponible | no disponible | Hugging Face (akumaburn) |
+| Swift-Qwen4-35B-A3B-Abliterated v1 | 35B totales / 3B activos | no disponible | 46 / 57 | no disponible | Apache 2.0 | Hugging Face (andrewting, tag v1) |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada, salvo las métricas internas de la model card (rechazo y TruthfulQA) que comparan el original Swift con el editado. Para alternativas de la misma categoría (MoE multimodal de ~35B activos) no hay datos disponibles.
+La comparativa se limita a las variantes de Swift-Qwen4 evaluadas en la model card. No se dispone de datos de otros modelos de la misma categoria (por ejemplo, otros MoE de 35B con vision) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La reducción de rechazos puede reducir también la cautela útil: el checkpoint puede producir respuestas inexactas, ofensivas o inseguras.
-- El modelo está marcado como experimental y no está pensado para producción.
-- Las pruebas solo examinaron los primeros 8 tokens con reglas de coincidencia de frases; no evalúan si el modelo completa la petición ni rechazos indirectos, y algunas respuestas ordinarias pueden contarse como rechazos.
-- No se evaluaron respuestas completas, imágenes, vídeo, uso de herramientas, contextos largos, decodificación especulativa, velocidad ni modos de razonamiento distintos de "off".
-- Las puntuaciones del benchmark original de Swift no son aplicables a esta edición.
-- La comparación TruthfulQA es sensible al formato del prompt y la muestra no demuestra equivalencia de rendimiento (p = 0,180).
-- La reproducibilidad depende del tamaño de lote, el padding y el número de hilos de CPU.
-- El modelo base no documenta la lista de idiomas soportados ni la longitud de contexto, lo que limita la planificación de despliegues multilingües o de contexto largo.
-- La licencia apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo editado.
-- Es una modificación independiente no avalada por UkisAI ni por el equipo Qwen.
+- La eliminacion de rechazos (abliteration) es una edicion de pesos que puede degradar ligeramente la fidelidad al modelo original: la KL divergence media en BF16 es 0,086 nats frente a 0,034 nats de ruido de referencia, lo que indica un desplazamiento medible en las predicciones.
+- El modelo no rechaza consultas que el original declinaba; esto puede ser inapropiado para entornos de produccion con requisitos de seguridad o cumplimiento normativo, y traslada al operador la responsabilidad de filtrar contenido.
+- Riesgo de alucinacion: no se han publicado datos especificos de tasas de alucinacion en la informacion disponible; como cualquier modelo de lenguaje, puede generar contenido incorrecto con apariencia de certeza.
+- La model card no detalla los idiomas soportados; no se puede confirmar el rendimiento multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero la model card no incluye clausulas adicionales de uso responsable; el usuario debe evaluar el cumplimiento legal de su caso de uso concreto.
+- La evaluacion de rechazos usa un juez local (Gemma 4 12B) con un prompt fijo; los resultados dependen de ese juez y del conjunto de prompts, y la prueba sellada tiene solo 19 prompts (57 respuestas), una muestra pequena.
+- El modelo requiere `--trust-remote-code` en vLLM y una build especifica de llama.cpp (b13269 o posterior con soporte `qwen4exp`), lo que limita la compatibilidad con versiones antiguas de las herramientas.
+- El tamano del repo (175,1 GB) y los pesos BF16 (~114 GB) implican requisitos de almacenamiento y hardware elevados para el despliegue completo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/andrewting/Swift-Qwen4-35B-A3B-Abliterated
+- Repositorio Hugging Face: https://huggingface.co/andrewting/Swift-Qwen4-35B-A3B-Abliterated
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset TruthfulQA: https://huggingface.co/datasets/truthfulqa/truthful_qa
-- Ficheros del repositorio: CHANGES.md, abliteration_manifest.json, abliteration_direction.safetensors, evaluation_results.json, checkpoint-verification.json, README-tokenizer.md, LICENSE (todos accesibles desde la raíz del repositorio en Hugging Face)
+- GGUF IQ4_XS: https://huggingface.co/andrewting/Swift-Qwen4-35B-A3B-Abliterated-GGUF
+- Codigo, plan de edicion y evaluacion (GitHub): https://github.com/andrewting19/swift-qwen4-abliteration
+- Version Heretic: https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Version LiberShift: https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift
+- Release anterior (tag v1): https://huggingface.co/andrewting/Swift-Qwen4-35B-A3B-Abliterated (tag `v1`)
+- Paper de referencia (arxiv:2406.11717): https://arxiv.org/abs/2406.11717

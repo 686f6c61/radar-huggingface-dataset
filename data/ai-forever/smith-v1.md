@@ -2,104 +2,107 @@
 
 ## Resumen
 
-SMITH-v1 es un agente de recuperación multi-salto (multi-hop retrieval) desarrollado por ai-forever, el equipo del consorcio ruso de IA (Sber/Artificial Intelligence Research Institute). A diferencia de un modelo generativo de propósito general, SMITH está especializado en seleccionar documentos relevantes dentro de un corpus para responder consultas que requieren encadenar varias búsquedas. Su función principal es actuar como recuperador dentro de pipelines RAG: recibe una pregunta y devuelve un conjunto de documentos, y rinde mejor cuando la consulta nombra explícitamente la entidad a buscar.
+SMITH-v1 es un agente de búsqueda especializado en tareas de MultiHopQA y DeepResearchQA, desarrollado por ai-forever y publicado en Hugging Face. Resuelve consultas complejas que requieren recuperación iterativa de información y razonamiento multi-paso, como las de los benchmarks BrowseComp+, TRuST y MuSiQue, y destaca especialmente en preguntas en ruso gracias al preentrenamiento a gran escala de su modelo base.
 
-El modelo se publica en Hugging Face con licencia MIT, soporte para ruso e inglés y un total de 10.672.535.616 parámetros según los pesos en safetensors (un tamaño aproximado de 10,7 mil millones). La model card lo describe como un agente de recuperación que se integra con FRIDA-Decisions, un clasificador de enrutamiento que decide cuándo derivar una consulta a SMITH y cuándo a DeepSeek V4.1 Flash. Es relevante porque demuestra un enfoque de especialización por tarea: en lugar de un LLM generalista, un modelo compacto dedicado a la recuperación que compite con sistemas mucho mayores en benchmarks de búsqueda.
+El modelo se construye sobre GigaChat 3.1 Lightning, una arquitectura de mezcla de expertos (MoE) con 10B parámetros totales y 1,8B parámetros activos. Se distribuye en BF16 con licencia Apache 2.0 y soporta un contexto máximo de 262.144 tokens, con una asignación de 31,2 GiB de memoria GPU en la configuración de servicio recomendada (incluyendo la caché KV).
 
-La arquitectura declarada en los tags es `deepseek_v3`, lo que sugiere una base derivada de la familia DeepSeek V3 (transformer con mezcla de expertos), aunque la model card no detalla la configuración interna. El contexto, los datos de entrenamiento y los detalles de cuantización no se especifican en la información disponible.
+Su relevancia actual radica en que puede usarse como agente autónomo o como subagente especializado al que un agente principal delega consultas difíciles, liberando capacidad para otras peticiones. El autor recomienda usar el harness nativo SMITH para garantizar el rendimiento reportado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | deepseek_v3 (según tag de Hugging Face; detalles no disponibles) |
-| Parámetros totales | 10.672.535.616 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | ruso (ru), inglés (en) |
-| Licencia | MIT |
-| Formato de pesos | safetensors |
-| Librería | transformers |
-| Pipeline | text-generation |
-| Tamaño del repositorio | 21,4 GB |
+| Arquitectura | Mezcla de expertos (MoE), familia deepseek_v3 |
+| Parametros totales | 10B |
+| Parametros activos | 1,8B |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | BF16 (pesos publicados en bf16); no se detallan otras cuantizaciones |
+| Idiomas soportados | Ruso (ru), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que SMITH-v1 se etiqueta con la arquitectura `deepseek_v3`, lo que apunta a una base derivada de la familia DeepSeek V3, caracterizada por un transformer con mezcla de expertos (MoE) y atención multi-cabeza latente (MLA). No obstante, la model card no confirma si se conserva la estructura MoE completa, el número de expertos ni los parámetros activos por token, por lo que estos datos deben considerarse no disponibles.
+SMITH-v1 es un ajuste fino (finetune) del modelo base ai-sage/GigaChat3.1-10B-A1.8B-bf16, un transformer de mezcla de expertos con 10B parámetros totales y 1,8B activos por token. La arquitectura corresponde a la familia deepseek_v3 y se sirve en BF16. El modelo hereda del base un preentrenamiento a gran escala en ruso, lo que explica su rendimiento en benchmarks de MultiHopQA específicos de ruso como TRuST y RUMBA.
 
-Respecto al entrenamiento, la model card no publica el número de tokens, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste supervisado específico para la tarea de recuperación. Lo que sí se documenta es el comportamiento esperado: el modelo está optimizado para consultas que nombran la entidad a buscar, y se recomienda combinarlo con FRIDA-Decisions para enrutar preguntas en las que la entidad debe inferirse a partir de pistas. El benchmark RUMBA se evalúa con el embedder FRIDA, lo que sugiere que el pipeline de recuperación combina SMITH con componentes de embedding del mismo equipo.
+El ajuste está orientado a un bucle de recuperación con tool calling: el modelo llama repetidamente a `search_index` y finalmente a `answer` con `supporting_corpus_ids`. En las evaluaciones reportadas, el modelo ve su presupuesto de búsqueda restante en cada turno. El autor indica que cambios en prompts, herramientas, parsing o lógica de parada pueden afectar al rendimiento. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Recuperación multi-salto: selecciona documentos relevantes encadenando varias búsquedas dentro de un corpus.
-- Generación de texto: pipeline declarado como `text-generation`.
-- Uso de herramientas (tool-use): etiquetado explícitamente en la model card.
-- Recuperación (retrieval): capacidad central del modelo.
-- Conversación: soporte de interacción conversacional según los tags.
-- Multilingüe limitado: ruso e inglés.
-- Integración con enrutamiento: puede combinarse con FRIDA-Decisions para decidir cuándo delegar en un LLM mayor.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
+- Generación de texto y razonamiento multi-paso para preguntas complejas.
+- Recuperación iterativa mediante tool calling: llamadas repetidas a `search_index` y cierre con `answer` y `supporting_corpus_ids`.
+- Soporte de agentes: funciona como agente autónomo o como subagente al que se delegan consultas difíciles.
+- Razonamiento multi-hop y DeepResearchQA sobre topologías complejas de pregunta.
+- Capacidades multilingües en ruso e inglés, con especial rendimiento en ruso.
+- Contexto largo de hasta 262.144 tokens para manejar corpus recuperados extensos.
+- Integración con enrutadores externos (FRIDA-Decisions) para decidir cuándo delegar la consulta a SMITH-v1.
 
 ## Casos de uso
 
-- Pipelines RAG sobre documentación técnica en ruso o inglés: SMITH selecciona los fragmentos relevantes de un corpus antes de pasarlos a un LLM generador, reduciendo el ruido en el contexto y el coste de tokens.
-- Búsqueda empresarial multi-salto: para preguntas que requieren encadenar información de varios documentos (por ejemplo, localizar un contrato y luego sus anexos), el modelo devuelve el conjunto de documentos relevantes con ranking.
-- Asistentes de atención al cliente con base de conocimiento: el agente recupera artículos y políticas internas antes de que un modelo generativo redacte la respuesta, manteniendo la trazabilidad de las fuentes.
-- Investigación académica y bibliográfica: recuperación de artículos relevantes en ruso e inglés a partir de consultas que nombran autores, entidades o conceptos concretos.
-- Enrutamiento híbrido con LLM mayor: combinado con FRIDA-Decisions, se usa SMITH para consultas de recuperación directa y se deriva a DeepSeek V4.1 Flash cuando la entidad debe inferirse, optimizando coste y latencia.
-- Sistemas de soporte legal o regulatorio: localización de normativa y precedentes en corpus extensos donde la consulta identifica explícitamente la entidad o el artículo.
-- Evaluación de calidad de recuperación: sirve como recuperador de referencia en benchmarks DRAGON, GigaSearch, RUMBA y TRuST para comparar pipelines.
+- Búsqueda multi-hop en corpus documentales: el modelo encadena llamadas a `search_index` hasta reunir evidencia suficiente y responde con los identificadores del corpus de soporte, adecuado para preguntas que requieren combinar varias fuentes.
+- Investigación profunda automatizada (DeepResearchQA): gestiona consultas complejas con contexto de hasta 262.144 tokens, lo que permite mantener en ventana los documentos recuperados durante toda la sesión.
+- Subagente de recuperación delegada: un agente principal enruta a SMITH-v1 las preguntas de recuperación difíciles mediante FRIDA-Decisions, liberando capacidad del agente principal para otras tareas.
+- Atención al cliente sobre base de conocimiento en ruso: aprovecha el preentrenamiento en ruso y el bucle de recuperación para responder consultas que exigen localizar información en documentación interna.
+- Verificación de hechos con evidencia trazable: al devolver `supporting_corpus_ids`, permite auditar qué documentos sustentan cada respuesta en pipelines de control de calidad.
+- Evaluación de sistemas RAG: sirve como agente de referencia para medir Recall@10 en benchmarks como BrowseComp-Plus, TRuST o MuSiQue dentro de pipelines de evaluación internos.
+- Búsqueda conversacional con memoria: su rendimiento en RUMBA (benchmark de memoria conversacional en ruso) lo hace adecuado para asistentes que deben recordar y recuperar información de turnos anteriores.
 
 ## Benchmarks y rendimiento
 
-La model card publica Recall@10 (%) sobre cuatro benchmarks. Cada benchmark contribuye por igual a la media. Si un agente selecciona menos de diez documentos, las posiciones restantes se rellenan con el ranking del embedder.
+Recall@10 (%) reportado por el autor en seis benchmarks:
 
-| Modelo | Media | DRAGON (hard 100) | GigaSearch | RUMBA (hard 157) | TRuST |
-|---|---:|---:|---:|---:|---:|
-| Qwen3-Embedding-4B* | 44,9 | 32,0 | 58,1 | 76,4 | 13,1 |
-| DeepSeek V4.1 Flash | 66,5 | 61,5 | 67,3 | 90,8 | 46,3 |
-| DeepSeek V4.1 Flash + FRIDA-Decisions + SMITH† | 64,6 | 57,3 | 67,9 | 89,9 | 43,2 |
-| SMITH | 62,3 | 60,8 | 72,1 | 88,9 | 27,4 |
+| Modelo | Media | BrowseComp-Plus (830) | TRuST (324) | MuSiQue (300) | DRAGON (100) | Interno | RUMBA (157) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| DeepSeek V4.1 Flash | 68,1 | 65,4 | 46,3 | 77,1 | 61,5 | 67,3 | 90,8 |
+| DeepSeek V4.1 Flash + FRIDA-Decisions + SMITH-v1 | 68,6 (44,2 %) | 61,2 (18,1 %) | 44,3 (17,6 %) | 78,8 (21,3 %) | 65,7 (82,0 %) | 71,4 (81,0 %) | 90,5 (100 %) |
+| SMITH-v1 | 62,5 | 41,3 | 27,7 | 79,5 | 63,2 | 72,7 | 90,5 |
+| SMITH-Exp | 58,1 | 27,6 | 19,9 | 79,7 | 64,5 | 67,8 | 89,2 |
+| Embedder single-shot | 42,5 | 20,7 | 13,1 | 54,6 | 32,0 | 58,1 | 76,4 |
 
-\* La línea base de embedder usa Qwen3-Embedding-4B, con ai-forever/FRIDA para RUMBA.
-† FRIDA-Decisions enruta a SMITH cuando su probabilidad de "sí" es 0,75 o inferior, y a DeepSeek en caso contrario. El resultado enrutado se midió con la versión anterior de SMITH; la fila de SMITH independiente corresponde a SMITH-v1.
-
-SMITH-v1 supera a DeepSeek V4.1 Flash en GigaSearch (72,1 frente a 67,3) y queda cerca en RUMBA (88,9 frente a 90,8), pero cae de forma notable en TRuST (27,4 frente a 46,3) y en DRAGON (60,8 frente a 61,5). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+Notas del autor: los porcentajes entre paréntesis indican la proporción de preguntas enrutadas a SMITH-v1; en la columna Media, el Recall@10 pondera los seis datasets por igual. La actualización del checkpoint de recuperación de 2026-11-28 elevó el Recall@10 en modo agente autónomo en 14,13 puntos porcentuales en BrowseComp-Plus y 7,75 puntos en TRuST sobre las cohortes de evaluación compartidas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 10,67 mil millones de parámetros, en FP16 se requieren aproximadamente 21,4 GB solo para los pesos, más memoria para el contexto y el estado de atención; en cuantización de 8 bits, unos 11 GB; en 4 bits, alrededor de 6 GB. Estas cifras son estimaciones por tamaño y no proceden de la model card.
-- GPU recomendadas: A100 (40/80 GB) o H100 para FP16 sin cuantizar; L40S o RTX 6000 Ada para despliegues con cuantización.
-- GPU de consumo: una RTX 4090 (24 GB) puede alojar los pesos en FP16 al límite, pero el contexto adicional puede provocar OOM; con cuantización de 8 o 4 bits cabe con holgura en RTX 4090, RTX 4080 y GPUs con 12-16 GB.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`); vLLM, llama.cpp u Ollama no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 31,2 GiB de memoria GPU en configuración BF16 para el contexto máximo de 262.144 tokens, incluyendo la caché KV.
+- GPU recomendadas: el ejemplo de servicio del autor usa una H100 de 80 GB compartida entre el embedder (Qwen3-Embedding-4B), SMITH-v1 y el enrutador; el agente principal corre en ocho H100.
+- GPU de consumo: no disponible en la información proporcionada; el modelo se publica en BF16 y no se documentan cuantizaciones para GPU de consumo.
+- Opciones de despliegue: transformers, text-generation-inference y endpoints compatibles; el autor recomienda el harness nativo SMITH (https://github.com/ai-forever/SMITH/tree/main) y advierte de que el rendimiento no está garantizado con otros harnesses.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Recall@10 medio | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Media Recall@10 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SMITH-v1 | 10,67 B | no disponible | 62,3 | MIT | Hugging Face (ai-forever) |
-| DeepSeek V4.1 Flash | no disponible | no disponible | 66,5 | no disponible | no disponible en la información |
-| Qwen3-Embedding-4B | 4 B (embedder) | no disponible | 44,9 | no disponible | Hugging Face (Qwen) |
-| FRIDA-Decisions | no disponible | no disponible | no aplica (enrutador) | no disponible | Hugging Face (ai-forever) |
-
-SMITH-v1 ofrece un equilibrio distinto al de DeepSeek V4.1 Flash: gana en GigaSearch y pierde en TRuST y en la media global. Frente a un embedder puro como Qwen3-Embedding-4B, la mejora en Recall@10 es sustancial (62,3 frente a 44,9), lo que justifica su uso como recuperador dedicado en pipelines RAG.
+| SMITH-v1 | 10B totales / 1,8B activos (MoE) | 262.144 tokens | 62,5 | Apache 2.0 | Hugging Face (ai-forever/SMITH-v1) |
+| DeepSeek V4.1 Flash | no disponible | no disponible | 68,1 | no disponible | no disponible en la información |
+| SMITH-Exp | 10B totales / 1,8B activos (MoE, mismo base) | no disponible | 58,1 | no disponible | Hugging Face (ai-forever/SMITH-Exp) |
+| Embedder single-shot (Qwen3-Embedding-8B/4B, FRIDA) | no disponible | no disponible | 42,5 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Rinde peor cuando la consulta no nombra la entidad a buscar; para esos casos el autor recomienda enrutar con FRIDA-Decisions.
-- El rendimiento en TRuST es bajo (27,4), muy por debajo de DeepSeek V4.1 Flash (46,3), lo que sugiere debilidad en ese tipo de consultas.
-- Solo soporta ruso e inglés; no se documentan otros idiomas.
-- No se publican detalles de sesgos, datos de entrenamiento ni evaluación de alucinación; el riesgo de recuperar documentos irrelevantes existe y debe mitigarse con verificación posterior.
-- La licencia MIT permite uso comercial, pero el modelo se distribuye sin garantías y el autor no documenta restricciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni comunidad que valide el comportamiento.
-- No se especifican la longitud de contexto ni los tipos de cuantización soportados, lo que complica el dimensionamiento de despliegues.
-- El resultado enrutado de la tabla se midió con la versión anterior de SMITH, no con SMITH-v1.
+- El rendimiento reportado se obtuvo con el harness nativo SMITH y con el modelo viendo su presupuesto de búsqueda restante en cada turno; cambios en prompts, herramientas, parsing o lógica de parada pueden degradar los resultados.
+- SMITH-v1 rinde mejor cuando la pregunta nombra explícitamente la entidad a buscar; si la entidad debe inferirse a partir de pistas, el autor recomienda enrutar con FRIDA-Decisions.
+- Idiomas soportados limitados a ruso e inglés; no se documenta soporte para otros idiomas.
+- Riesgo de alucinación: no se documentan tasas de alucinación en la información disponible; el modelo depende de la calidad del corpus recuperado.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0, permisiva para uso comercial, pero sin garantías del autor sobre el rendimiento fuera del harness recomendado.
+- El tamaño del repositorio (42,7 GB) y los 31,2 GiB de VRAM en BF16 implican requisitos de hardware de datacenter; no hay cuantizaciones documentadas para entornos con menos memoria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ai-forever/SMITH-v1
+- Pesos v1: https://huggingface.co/ai-forever/SMITH-v1/tree/v1
+- Harness SMITH (v1): https://github.com/ai-forever/SMITH/tree/v1
+- Harness SMITH (exp): https://github.com/ai-forever/SMITH/tree/exp
+- README del harness con métricas: https://github.com/ai-forever/SMITH/blob/v1/README.md#metrics
+- Modelo base GigaChat 3.1 Lightning: https://huggingface.co/ai-sage/GigaChat3.1-10B-A1.8B-bf16
+- SMITH-Exp: https://huggingface.co/ai-forever/SMITH-Exp/tree/exp
 - FRIDA-Decisions: https://huggingface.co/ai-forever/FRIDA-Decisions
-- FRIDA (embedder): https://huggingface.co/ai-forever/FRIDA
+- FRIDA: https://huggingface.co/ai-forever/FRIDA
+- Dataset BrowseComp-Plus: https://huggingface.co/datasets/Tevatron/browsecomp-plus
+- Dataset TRuST: https://huggingface.co/datasets/t-tech/TRuST
+- Dataset MuSiQue: https://github.com/StonyBrookNLP/musique
+- Dataset DRAGON: https://huggingface.co/datasets/ai-forever/hist-rag-bench-private-qa/tree/1.15.0
+- Dataset RUMBA: https://huggingface.co/datasets/ai-forever/RUMBA
+- Qwen3-Embedding-8B: https://huggingface.co/Qwen/Qwen3-Embedding-8B
 - Qwen3-Embedding-4B: https://huggingface.co/Qwen/Qwen3-Embedding-4B

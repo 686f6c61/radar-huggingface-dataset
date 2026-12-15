@@ -2,61 +2,61 @@
 
 ## Resumen
 
-Inkling-2-Mini-DFlash2-DGX-Spark es una receta de servicio (serving recipe) publicada por Diffbot para ejecutar el modelo base thinkingmachines/Inkling-2-Mini en un unico NVIDIA DGX Spark (GB10, 128 GB de memoria unificada). No se trata de un modelo nuevo entrenado desde cero, sino de un paquete que combina el checkpoint original sin modificar, parches de kernel para SGLang montados en el arranque y un modelo borrador de decodificacion especulativa propio llamado t5a, afinado especificamente para coding agentico y prompts de codigo largos.
+Inkling-2-Mini-DFlash2-DGX-Spark es una receta de despliegue y un modelo borrador (*draft model*) publicado por diffbot para servir el modelo base thinkingmachines/Inkling-2-Mini en una única NVIDIA DGX Spark (GB10, 128 GB de memoria unificada). El repositorio no contiene el modelo principal: incluye el borrador DFlash2 denominado t5a, afinado especificamente para codigo agentico y prompts largos de codigo, junto con parches de kernel y una configuracion de SGLang fijada por digest.
 
-El objetivo es acelerar la inferencia del modelo base en hardware de escritorio con memoria unificada, un escenario relevante para desarrolladores que quieren servir agentes de codigo en local sin depender de GPUs de centro de datos. Segun la model card, la receta logra 1,83x de velocidad frente a SGLang estandar y 2,23x frente a vLLM estandar en una replay de 96 peticiones de coding agentico con un usuario, manteniendo una divergencia KL de 0,00639 nats respecto a la implementacion de referencia en transformers.
+El objetivo es acelerar la decodificacion especulativa sobre el modelo base sin modificar sus pesos, manteniendo la fidelidad numerica respecto a la implementacion de referencia en transformers. En una reproduccion de 96 peticiones de codigo agentico multiturno, la receta reporta 1,83x menos tiempo total que SGLang estandar y 2,23x que vLLM estandar con un usuario, y 1,79x / 2,15x con cuatro usuarios concurrentes.
 
-El modelo base Inkling-2-Mini pertenece a Thinking Machines y se distribuye con expertos cuantizados en NVFP4/MXFP8 (no existe release en BF16). El repositorio de esta receta ocupa 1,5 GB y se publica bajo licencia Apache 2.0. La informacion disponible no detalla la arquitectura interna del modelo base ni su numero de parametros, por lo que esos datos se marcan como no disponibles.
+Es relevante porque demuestra una via practica de servir un modelo de expertos cuantizado en NVFP4/MXFP8 sobre hardware de escritorio de gama alta, con ganancias de throughput en contexto largo (5827 tokens/s de prefill a 35K tokens) y una divergencia KL de 0,00639 nats frente a la referencia, practicamente identica a la de los motores estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible para el modelo base (checkpoint con expertos NVFP4/MXFP8; receta de servicio sobre SGLang con decodificacion especulativa DFlash2) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | Probada hasta 35K tokens en prefill y 32K en decodificacion de un solo flujo (limite maximo no disponible) |
-| Tipos de cuantizacion | Checkpoint base en NVFP4 / MXFP8 (expertos); no existe release en BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (repo de 1,5 GB; incluye el modelo borrador t5a) |
+| Arquitectura | no disponible (modelo borrador DFlash2 para decodificacion especulativa sobre Inkling-2-Mini) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; las pruebas cubren prompts de hasta 35K tokens |
+| Tipos de cuantizacion | no disponible para el borrador; el modelo base se sirve con expertos en NVFP4 / MXFP8 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La ficha corresponde a una receta de despliegue, no a un entrenamiento completo. El componente entrenado es t5a, un modelo borrador (draft model) de decodificacion especulativa basado en DFlash2, afinado por Diffbot sobre el modelo base para el dominio de coding agentico y codigo largo. El modelo objetivo (Inkling-2-Mini) se sirve sin modificar sus pesos; los parches afectan a los kernels de SGLang y a los lotes de verificacion. La decodificacion especulativa funciona proponiendo tokens con t5a y verificandolos contra el modelo objetivo, de modo que la salida final la determina el modelo grande.
+El repositorio contiene un modelo borrador de decodificacion especulativa basado en DFlash2, denominado t5a, afinado sobre thinkingmachines/Inkling-2-Mini para el dominio de codigo agentico y prompts largos de codigo. El modelo base no se modifica: la receta monta parches de kernel en el arranque de una imagen de SGLang fijada por digest y utiliza el borrador para proponer tokens que el modelo objetivo verifica. No se detalla en la informacion disponible el numero de parametros del borrador, la composicion del dataset de afinado ni si hubo etapas de RLHF o DPO.
 
-El checkpoint base se distribuye con expertos cuantizados en NVFP4/MXFP8 y la referencia de calidad se obtiene ejecutandolo en transformers, que descomprime los expertos y calcula con activaciones BF16. La receta se midio sobre 18 arranques de servidor en un unico DGX Spark (GB10) el 2 de diciembre de 2026, con prompts de codigo de un corpus abierto y temperatura 0. No se detalla el volumen de datos de entrenamiento de t5a ni si hubo RLHF o DPO en el modelo base.
+La innovacion tecnica principal es la combinacion de decodificacion especulativa con kernels optimizados para GB10 y lotes de verificacion ajustados. El modelo base se sirve con activaciones cuantizadas en los expertos (NVFP4/MXFP8) y no existe una version en BF16 del checkpoint, por lo que la comparativa de calidad se realiza contra la implementacion de referencia en transformers, que desquantiza los expertos y calcula en BF16. La verificacion garantiza que cada token propuesto por el borrador sea validado, aunque la salida no es bit a bit identica a la de SGLang estandar por diferencias de punto flotante en los kernels.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento orientado a codigo, con esfuerzo de razonamiento por defecto del modelo base.
-- Coding agentico multi-turno: la replay eval1 reutiliza la cache de prefijo turno a turno, como en un bucle de agente real.
-- Soporte de tool calling: la replay incluye definiciones de herramientas y deltas de llamada a herramientas.
-- Contexto largo: prefill y decodificacion probados con prompts de 32K a 35K tokens.
-- Decodificacion especulativa con el borrador t5a, verificada token a token por el modelo objetivo.
-- Servicio sobre SGLang con imagen fijada por digest y parches de kernel propios.
-- Capacidades multilingues, de vision o de audio: no disponibles en la informacion proporcionada.
+- Generacion de texto y codigo con el modelo base Inkling-2-Mini, orientada a tareas de codigo agentico.
+- Decodificacion especulativa mediante el borrador t5a, con verificacion por parte del modelo objetivo.
+- Soporte de prompts largos: la receta se ha medido con prompts de hasta 35K tokens y decodificacion a 32K de contexto.
+- Reutilizacion de cache de prefijo en sesiones multiturno con definiciones de herramientas, tal como ocurre en un bucle de agente.
+- Compatibilidad con el formato de respuesta de SGLang, incluyendo contenido, razonamiento y llamadas a herramientas (*tool calls*).
+- Ejecucion en un unico nodo DGX Spark con memoria unificada de 128 GB.
+- No se documentan capacidades de vision, audio ni multilingues especificas en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes de codigo en local sobre un unico DGX Spark: la receta esta optimizada para sesiones multi-turno con tool definitions, reutilizando la cache de prefijo entre turnos como en un bucle de agente real.
-- Revision y explicacion de codigo largo: con 5.827 tokens/s de prefill a 35K tokens, se pueden procesar ficheros o repositorios extensos y pedir explicaciones paso a paso con baja latencia de primer token.
-- Asistentes de programacion interactivos para un solo desarrollador: 82,3 tokens/s de decodificacion mediana por flujo a un usuario permiten respuestas fluidas en un entorno de escritorio.
-- Servicio compartido para un equipo pequeno: con cuatro usuarios concurrentes la receta mantiene 31,1 tokens/s por flujo y reduce el tiempo total de la replay a 449,0 s frente a 804,7 s de SGLang estandar.
-- Pipelines de CI/CD con generacion de parches o tests: la velocidad de prefill en prompts largos y el soporte de tool calling facilitan integrar el modelo en automatizaciones que analizan diffs y ejecutan acciones.
-- Evaluacion comparativa de motores de inferencia: la model card documenta metodologia de medicion (KL, top-1, replay, prefill) reutilizable para comparar SGLang, vLLM y variantes con decodificacion especulativa.
-- Prototipado de agentes con contexto largo en hardware de sobremesa: 128 GB de memoria unificada permiten mantener el modelo y el borrador residentes sin GPUs de centro de datos.
+- Asistentes de codigo agentico en produccion: el borrador t5a esta afinado para bucles de agente con llamadas a herramientas; la receta reduce el tiempo total de una reproduccion de 96 peticiones de 952,5 s a 521,5 s con un usuario frente a SGLang estandar.
+- Analisis de repositorios grandes: con prefill de 5827 tokens/s a 35K tokens, es adecuado para tareas de "explica este codigo paso a paso" sobre ficheros o contextos extensos sin esperas prolongadas.
+- Despliegue en hardware de un solo nodo: permite servir un modelo de expertos cuantizado en NVFP4/MXFP8 en una DGX Spark de 128 GB de memoria unificada, sin cluster multi-GPU.
+- Sesiones concurrentes de agentes: con cuatro usuarios simultaneos la receta mantiene 31,1 tokens/s por flujo (frente a 21,3 de SGLang estandar) y 449,0 s de tiempo total, adecuado para equipos pequenos que comparten un servidor.
+- Evaluacion y benchmarking de motores de inferencia: la metodologia de la model card (KL frente a la referencia, acuerdo top-1, tiempo hasta el primer token) sirve como plantilla para comparar SGLang, vLLM y recetas personalizadas.
+- Integracion en pipelines de CI/CD con SGLang: la imagen fijada por digest y los parches montados en el arranque facilitan despliegues reproducibles para revisiones de codigo automatizadas.
+- Prototipado de decodificacion especulativa: el repositorio sirve como ejemplo de como entrenar y servir un borrador DFlash2 para un modelo objetivo concreto.
 
 ## Benchmarks y rendimiento
 
-Calidad frente a la referencia en transformers (menor KL es mejor):
+Calidad frente a la implementacion de referencia (checkpoint thinkingmachines/Inkling-2-Mini @1fb4134b en transformers, BF16):
 
 | Metrica | vLLM estandar | SGLang estandar | Esta receta |
 |---|---:|---:|---:|
-| Divergencia KL a la referencia, nats | 0,00600 | 0,00626 | 0,00639 |
+| Divergencia KL a la referencia, nats (menor es mejor) | 0,00600 | 0,00626 | 0,00639 |
 | Acuerdo top-1 con la referencia | 97,37% | 97,54% | 97,43% |
 
-Velocidad en coding agentico (eval1, 96 peticiones, temperatura 0):
+Codigo agentico (eval1, 96 peticiones multiturno):
 
 | Metrica | vLLM estandar | SGLang estandar | Esta receta | vs vLLM | vs SGLang |
 |---|---:|---:|---:|---:|---:|
@@ -64,61 +64,58 @@ Velocidad en coding agentico (eval1, 96 peticiones, temperatura 0):
 | Tiempo total, 4 usuarios (s) | 963,3 | 804,7 | 449,0 | 2,15x | 1,79x |
 | Decodificacion por flujo, mediana, 1 usuario (tokens/s) | 54,7 | 59,1 | 82,3 | 1,50x | 1,39x |
 | Decodificacion por flujo, mediana, 4 usuarios (tokens/s) | 14,3 | 21,3 | 31,1 | 2,17x | 1,46x |
-| Tiempo al primer token, mediana, 1 usuario (s) | 2,36 | 1,95 | 1,31 | 1,80x | 1,49x |
-| Tiempo al primer token, mediana, 4 usuarios (s) | 4,13 | 2,91 | 2,55 | 1,62x | 1,14x |
+| Tiempo hasta el primer token, mediana, 1 usuario (s) | 2,36 | 1,95 | 1,31 | 1,80x | 1,49x |
+| Tiempo hasta el primer token, mediana, 4 usuarios (s) | 4,13 | 2,91 | 2,55 | 1,62x | 1,14x |
+| Tokens de salida de la reproduccion, 1 / 4 usuarios | 17.536 / 17.144 | 16.537 / 16.656 | 16.873 / 18.125 | | |
 
-Contexto largo:
+Contexto largo (tokens/s):
 
 | Metrica | vLLM estandar | SGLang estandar | Esta receta | vs vLLM | vs SGLang |
 |---|---:|---:|---:|---:|---:|
-| Prefill nuevo, prompt de 2K (tokens/s) | 862 | 2128 | 3391 | 3,93x | 1,59x |
-| Prefill nuevo, prompt de 35K (tokens/s) | 2381 | 3205 | 5827 | 2,45x | 1,82x |
-| Decodificacion, 1 flujo, contexto 2K (tokens/s) | 57,3 | 54,4 | 101,0 | 1,76x | 1,86x |
-| Decodificacion, 1 flujo, contexto 32K, mediana (tokens/s) | 53,8 | 53,4 | 70,9 | 1,32x | 1,33x |
-| Decodificacion, 4 flujos a 16K, agregado (tokens/s) | 113,7 | 109,4 | 164,3 | 1,45x | 1,50x |
+| Prefill nuevo, prompt de 2K tokens | 862 | 2128 | 3391 | 3,93x | 1,59x |
+| Prefill nuevo, prompt de 35K tokens | 2381 | 3205 | 5827 | 2,45x | 1,82x |
+| Decodificacion, 1 flujo, contexto de 2K | 57,3 | 54,4 | 101,0 | 1,76x | 1,86x |
+| Decodificacion, 1 flujo, contexto de 32K (mediana) | 53,8 | 53,4 | 70,9 | 1,32x | 1,33x |
+| Decodificacion, 4 flujos de 16K, agregado | 113,7 | 109,4 | 164,3 | 1,45x | 1,50x |
 
-Nota: los motores no emiten el mismo numero de tokens (17.536/17.144 en vLLM, 16.537/16.656 en SGLang, 16.873/18.125 en la receta), por lo que los ratios no estan normalizados por longitud de salida. La tabla de contexto largo se midio en la release 1.0 y no se repitio para la 1.1.
+Nota de la model card: los tiempos de pared de la columna de la receta corresponden a la version 1.0 escalados mediante una comparacion en la misma sesion contra 1.1; la tabla de contexto largo se midio en la version 1.0 y no se repitio para 1.1. Las ratios no estan normalizadas por longitud de salida, ya que los motores emiten distinto numero de tokens.
 
 ## Requisitos de hardware
 
-- Hardware de referencia: un unico NVIDIA DGX Spark (GB10) con 128 GB de memoria unificada; el modelo y el borrador residen en esa memoria.
-- VRAM estimada: no disponible de forma desagregada; el checkpoint base usa expertos NVFP4/MXFP8 y el repo de la receta ocupa 1,5 GB.
-- GPUs recomendadas: DGX Spark (GB10) es el objetivo validado. No se documenta compatibilidad con A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no confirmado; el perfil de memoria unificada de 128 GB es especifico del GB10.
-- Despliegue: SGLang con imagen fijada por digest y parches de kernel montados al arrancar; se compara contra SGLang y vLLM estandar. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: 1,31 s de tiempo al primer token (mediana, 1 usuario), 82,3 tokens/s de decodificacion por flujo a 1 usuario, 3.391 tokens/s de prefill a 2K y 5.827 tokens/s a 35K.
+- VRAM/memoria unificada: la receta esta disenada para una unica NVIDIA DGX Spark con GB10 y 128 GB de memoria unificada. El tamano del repo es de 1,5 GB (solo el borrador y la receta; los pesos del modelo base se descargan aparte).
+- GPU recomendadas: NVIDIA DGX Spark (GB10). No se documentan pruebas en A100, H100 ni RTX 4090.
+- GPU de consumo: no disponible; la receta depende de kernels especificos para GB10 y de la imagen de SGLang fijada por digest.
+- Despliegue: SGLang con la imagen fijada por digest y los parches de kernel montados en el arranque. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 82,3 tokens/s por flujo con un usuario y 31,1 tokens/s por flujo con cuatro usuarios en eval1; tiempo hasta el primer token de 1,31 s (1 usuario) y 2,55 s (4 usuarios); prefill de 5827 tokens/s a 35K tokens; decodificacion de 70,9 tokens/s a 32K de contexto.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada. La comparacion disponible es entre motores de servicio del mismo modelo base:
+No se dispone de modelos borradores DFlash2 comparables en la informacion proporcionada. La comparativa disponible es entre motores de inferencia sirviendo el mismo modelo base:
 
 | Aspecto | vLLM estandar | SGLang estandar | Esta receta |
 |---|---|---|---|
-| Modelo servido | Inkling-2-Mini | Inkling-2-Mini | Inkling-2-Mini + borrador t5a |
-| Decodificacion especulativa | No | No | Si (DFlash2) |
+| Modelo servido | Inkling-2-Mini | Inkling-2-Mini | Inkling-2-Mini con borrador t5a |
 | Tiempo total eval1, 1 usuario (s) | 1161,8 | 952,5 | 521,5 |
 | Prefill a 35K (tokens/s) | 2381 | 3205 | 5827 |
-| KL a la referencia (nats) | 0,00600 | 0,00626 | 0,00639 |
-| Licencia | No disponible | No disponible | Apache 2.0 |
+| Divergencia KL (nats) | 0,00600 | 0,00626 | 0,00639 |
+| Licencia de la receta | no aplica | no aplica | apache-2.0 |
+| Disponibilidad | motor generico | motor generico | repositorio diffbot en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Las salidas no son identicas bit a bit a las de SGLang estandar: los kernels y los lotes de verificacion difieren en detalle de coma flotante, por lo que el texto greedy puede divergir entre motores.
-- La KL de la receta (0,00639 nats) es ligeramente superior a la de ambos motores estandar; el acuerdo top-1 (97,43%) queda por debajo de SGLang (97,54%).
-- Los ratios de velocidad no estan normalizados por numero de tokens de salida, ya que cada motor emite una cantidad distinta.
-- La tabla de contexto largo corresponde a la release 1.0 y no se repitio para la 1.1; ademas, una de las cuatro ejecuciones con 4 usuarios de la 1.1 se excluyo por desviacion (543,6 s frente a 453,0-460,2 s).
-- Las filas de mediana de tiempo al primer token mezclan generacion y primer token cuando la llamada a herramienta llega en un solo bloque; deben leerse como indicativas.
-- El checkpoint base no tiene release en BF16, de modo que la calidad de referencia implica descompresion de expertos y calculo en BF16 en transformers.
-- No se detallan sesgos, idiomas soportados ni limite maximo de contexto del modelo base.
-- La validacion se limita a un DGX Spark; el rendimiento en otras GPUs no esta documentado.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones de la imagen SGLang y de los parches de kernel deben verificarse por separado.
+- El repositorio contiene un borrador y una receta de despliegue, no el modelo completo: sin thinkingmachines/Inkling-2-Mini no es funcional.
+- Las salidas no son bit a bit identicas a las de SGLang estandar; con decodificacion greedy el texto puede divergir entre motores por diferencias de punto flotante en kernels y lotes de verificacion.
+- La divergencia KL de la receta (0,00639 nats) es ligeramente superior a la de SGLang estandar (0,00626) y vLLM (0,00600), aunque el acuerdo top-1 se mantiene por encima del 97,4%.
+- Las ratios de velocidad no estan normalizadas por longitud de salida: los motores emiten distinto numero de tokens en la reproduccion.
+- Las metricas de tiempo hasta el primer token mezclan generacion y primer token cuando una llamada a herramienta llega de una sola pieza; deben leerse como indicativas.
+- La comparacion de la version 1.1 frente a 1.0 no resuelve diferencias (1,5% a 1 usuario y 0,5% a 4 usuarios, con errores estandar de aproximadamente 2% y 1%); ademas, uno de los cuatro arranques de 4 usuarios se excluyo de las filas correspondientes.
+- La tabla de contexto largo se midio en la version 1.0 y no se repitio para 1.1.
+- No hay release en BF16 del modelo base, por lo que la fidelidad numerica solo puede evaluarse frente a la implementacion de referencia que desquantiza los expertos.
+- La receta esta ligada a GB10 y a una imagen concreta de SGLang; su portabilidad a otras GPU o versiones del motor no esta documentada.
+- La licencia apache-2.0 cubre este repositorio; las condiciones del modelo base deben consultarse en su propia model card.
+- El numero de descargas (11) y de likes (2) indica un uso muy incipiente, sin validacion comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la receta: https://huggingface.co/diffbot/Inkling-2-Mini-DFlash2-DGX-Spark
+- Repositorio en Hugging Face: https://huggingface.co/diffbot/Inkling-2-Mini-DFlash2-DGX-Spark
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Referencia del checkpoint: thinkingmachines/Inkling-2-Mini @1fb4134b (mencionada en la model card)
-- SGLang: no se proporciona enlace en la informacion disponible
-- vLLM: no se proporciona enlace en la informacion disponible
-- Paper o blog de DFlash2: no disponible
-- Demo: no disponible

@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Newton Ln, 12839, New York Property Records | realtor.com®",
-      "url": "https://www.realtor.com/local/property-records/new-york/washington-county/12839/newton-ln?msockid=1c1f585089b669f02ad74f81884d68ae",
-      "snippet": "Find property status and other property details on property records from Newton Ln in ZIP code 12839, NY"
-    },
-    {
-      "title": "25 Newton Ln, Hudson Falls, NY 12839 - realtor.com",
-      "url": "https://www.realtor.com/realestateandhomes-detail/25-Newton-Ln_Hudson-Falls_NY_12839_M97311-10241?msockid=1c1f585089b669f02ad74f81884d68ae",
-      "snippet": "See 25 Newton Ln, Hudson Falls, NY 12839, a single family home. View property details, similar homes, and the nearby school and …"
-    },
-    {
-      "title": "10 Newton Ln, Hudson Falls, NY 12839 - Trulia",
-      "url": "https://www.trulia.com/home/10-newton-ln-hudson-falls-ny-12839-2053216218",
-      "snippet": "10 Newton Ln, Hudson Falls, NY 12839 Home Value Learn more about this home's value by checking out the value of nearby homes …"
-    },
-    {
-      "title": "25 Newton Ln, Hudson Falls, NY 12839 | Redfin",
-      "url": "https://www.redfin.com/NY/Hudson-Falls/25-Newton-Ln-12839/home/141267409?msockid=1c1f585089b669f02ad74f81884d68ae",
-      "snippet": "25 Newton Ln is a 2,454 square foot house on a 17 acre lot with 3 bedrooms and 1 bathroom. Based on Redfin's Hudson Falls data, …"
-    },
-    {
-      "title": "10 Newton Ln, Hudson Falls, NY 12839 | Zillow",
-      "url": "https://www.zillow.com/homedetails/10-Newton-Ln-Hudson-Falls-NY-12839/2053216218_zpid/?msockid=1c1f585089b669f02ad74f81884d68ae",
-      "snippet": "10 Newton Ln, Hudson Falls, NY 12839 is currently not for sale. The -- sqft home type unknown home is a -- beds, -- baths property. …"
-    }
-  ]
+  "sources": []
 }

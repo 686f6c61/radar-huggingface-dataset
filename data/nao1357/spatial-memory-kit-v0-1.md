@@ -2,80 +2,86 @@
 
 ## Resumen
 
-`nao1357/spatial-memory-kit-v0.1` es un repositorio publicado en Hugging Face por el usuario nao1357 bajo licencia MIT. Por el identificador y la ausencia de cualquier especificación técnica en la model card, no se trata de un modelo de lenguaje con pesos publicados y documentados, sino de un artefacto o kit de memoria espacial en fase muy temprana (versión 0.1), presumiblemente orientado a tareas de representación o memoria asociada a espacio en entornos de agentes o robótica.
+Spatial Memory Kit v0.1 es un kit de investigación publicado por el usuario nao1357 que agrupa 12 modelos recurrentes pequeños (276.501 parámetros cada uno) entrenados para estudiar la memoria espacial en world models recurrentes. El objetivo del proyecto es distinguir entre dos fenómenos que a menudo se confunden: que un modelo use su historial de observaciones y que tenga una representación de lugar que se transfiera entre rutas distintas. La release incluye además 12 estados iniciales emparejados, 24 trayectorias registradas y controles de memoria reproducibles.
 
-La información disponible es mínima: la model card únicamente declara la licencia MIT y no incluye descripción, arquitectura, datos de entrenamiento, pesos ni ejemplos de uso. El repositorio no registra descargas ni interacciones en el momento de la consulta, lo que indica que no ha sido validado por la comunidad ni cuenta con resultados reproducibles publicados.
+No se trata de un modelo de lenguaje ni de un checkpoint compatible con Transformers, sino de un modelo PyTorch personalizado con estado recurrente GRU de 128 dimensiones, entrada visual egocéntrica de 16×16 píxeles en escala de grises y señales corporales y de acción discretas. El autor declara explícitamente que los resultados son en gran parte negativos: se mejoró la predicción sensorial y se observó un uso limitado de la memoria, pero no se estableció una comprensión espacial estable frente a cambios de ruta, dirección y distancia.
 
-Por tanto, esta ficha documenta lo que se puede afirmar con rigor a partir de los metadatos y marca explícitamente como "no disponible" todo aquello que el autor no ha especificado. No debe interpretarse como un modelo listo para producción sin una evaluación previa por parte del equipo que lo adopte.
+La relevancia actual reside en su valor como material de reproducibilidad: código fuente, tests, ejemplos, trazas numéricas y documentación en inglés y japonés, todo bajo licencia MIT. Es un recurso útil para investigadores interesados en world models, memoria recurrente y publicación de resultados negativos con controles experimentales rigurosos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Red recurrente personalizada con encoder visual, GRU de observación y GRUCell de transición de acción |
+| Parámetros totales | 276.501 por modelo (18 tensores FP32) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (estado recurrente de 128 dimensiones; trayectorias de 49 pasos observados) |
+| Tipos de cuantización | No disponible (pesos en FP32) |
+| Idiomas soportados | Inglés y japonés (documentación); el modelo no procesa lenguaje |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (FP32) y JSON de arquitectura |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del artefacto: la model card no describe si se trata de un transformer, un modelo MoE, un sistema basado en estado (SSM) o un componente no neuronal (por ejemplo, una librería de indexación o memoria). Tampoco se indica el número de parámetros, la longitud de contexto ni el formato de los pesos.
+Cada modelo recibe una imagen egocéntrica de 16×16 en escala de grises que un encoder visual proyecta a 64 características. Estas se concatenan con cinco valores corporales (dos señales de contacto, dos valores de movimiento y un valor de energía) y cuatro valores de codificación de la acción previa, dando 73 entradas al GRU de observación. Un GRUCell de transición basado solo en la acción avanza estados imaginados, y un decoder de anchura 280 produce 256 valores de imagen, dos logits de contacto, dos valores de movimiento y un valor de energía. La predicción se evalúa en horizontes 1 y 5.
 
-No hay datos sobre el corpus de entrenamiento, el volumen de tokens, la composición del dataset ni sobre posibles fases de ajuste (SFT, RLHF, DPO). Cualquier afirmación sobre estas cuestiones sería especulativa y no se recoge en esta ficha.
+Existen cuatro condiciones experimentales (`separate_b2`, `coupled_b2`, `separate_b7`, `coupled_b7`) cruzadas con tres semillas emparejadas (33101, 33113, 33127), lo que da 12 modelos finales y 12 estados iniciales emparejados. En la condición `coupled`, la transición de acción aporta un prior antes de la corrección por observación; en `separate`, la asimilación de observación usa una actualización independiente. Los sufijos `b2` y `b7` describen la inicialización del sesgo de la puerta de actualización de la transición de acción, mientras que el sesgo de memoria de observación se fija en 4. El entrenamiento original fue de 1.125 épocas y 18.000 actualizaciones por modelo final.
+
+Las coordenadas, mapas, identificadores de ruta e identidades de objetos se excluyen tanto de las entradas como de los profesores de entrenamiento. El autor advierte que las cuatro condiciones comparten tres grupos de semillas emparejadas y no constituyen doce réplicas experimentales independientes; entre grupos de semillas varían tanto la inicialización como la energía de entrenamiento muestreada, y aunque se igualaron parámetros y actualizaciones, no se garantizó un coste computacional idéntico.
 
 ## Capacidades
 
-- No se documentan capacidades de generación de texto, razonamiento, código o matemáticas.
-- No se indica soporte de tool calling ni de function calling.
-- No se especifica soporte para agentes o razonamiento multi-paso.
-- No se declaran capacidades multilingües.
-- No se mencionan modos especiales (thinking mode, visión, audio) ni componentes de memoria espacial más allá del nombre del repositorio.
-- La única información funcional disponible es el nombre del artefacto ("spatial-memory-kit"), que sugiere un componente de memoria asociado a espacio, pero sin documentación que lo confirme.
+- Predicción sensorial a partir de historial de observaciones y acciones conocidas, con horizontes de 1 y 5 pasos.
+- Asimilación de observaciones en un estado recurrente GRU de 128 dimensiones.
+- Transición de estado condicionada por acción, con un modo `coupled` que combina prior de acción y corrección por observación.
+- Evaluación controlada de memoria mediante ventanas de reinicio (`reset8`, `reset-now`) y comparación con estados iniciales.
+- Reproducción completa mediante los comandos `verify`, `replay`, `compare_memory_controls` y `smoke-train`.
+- Inspección directa de checkpoints en safetensors y de trazas numéricas registradas.
+- No soporta generación de texto, código, matemáticas, visión general, tool calling, agentes ni capacidades multilingües de lenguaje.
 
 ## Casos de uso
 
-Dado que no hay documentación funcional, los siguientes escenarios son hipótesis de aplicación razonables a partir del nombre del repositorio y deben validarse antes de cualquier uso real:
-
-- Prototipado de memoria espacial en agentes: integración del kit como capa de almacenamiento de posiciones o relaciones espaciales en un pipeline de agentes, siempre que el equipo verifique su API y comportamiento.
-- Experimentación académica: uso como base para comparar mecanismos de memoria espacial frente a alternativas propias, dado que la licencia MIT permite modificar y redistribuir el código.
-- Integración en entornos de simulación: evaluación del kit como módulo auxiliar en simuladores 2D/3D, previa inspección del código fuente disponible en el repositorio.
-- Evaluación interna de licencia y cumplimiento: al ser MIT, puede auditarse y adaptarse sin restricciones de uso comercial, lo que facilita su incorporación en pruebas internas.
-- Docencia y formación: uso como ejemplo de estructura de repositorio y de publicación de artefactos en Hugging Face, no como modelo de referencia.
-- Reutilización de componentes: extracción de piezas concretas del kit (utilidades, estructuras de datos) para proyectos propios, sujeto a la licencia MIT y a la revisión del código.
-
-En ningún caso se recomienda su uso en producción sin una auditoría previa del contenido del repositorio y sin pruebas de comportamiento.
+- Investigación en world models recurrentes: el kit permite reproducir el experimento completo con `python -m spatial_memory_kit verify --root .` y comparar las cuatro condiciones para estudiar cómo la transición de acción acoplada afecta al uso de memoria.
+- Estudio de controles de memoria: los comandos `replay` con `--history reset8` y `--history reset-now` permiten aislar cuánto depende la predicción del historial reciente frente al estado acumulado.
+- Publicación de resultados negativos: el repositorio sirve como plantilla metodológica para documentar qué no funcionó, con manifiestos, checksums SHA-256 y trazas verificables.
+- Docencia en aprendizaje por refuerzo y modelos recurrentes: los modelos de 276.501 parámetros se entrenan y ejecutan en CPU, lo que facilita su uso en aulas y talleres sin GPU.
+- Auditoría de reproducibilidad: `manifest.json` registra el checksum del ZIP, el checksum de configuración, el checksum del checkpoint fuente y el número de tensores de cada modelo, lo que permite verificar la integridad de la release.
+- Desarrollo de experimentos derivados: el comando `smoke-train` y el código fuente permiten extender el kit con nuevas condiciones, semillas o tareas de memoria espacial.
+- Análisis de trayectorias: las 24 trayectorias registradas (12 modelos entrenados × dos rutas, 49 pasos observados cada una) permiten estudiar entradas, objetivos de predicción futura y estados ocultos sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor describe cualitativamente que el estudio original encontró mejora en la predicción sensorial y un uso limitado de la memoria, pero no estableció comprensión espacial estable entre cambios de ruta, dirección y distancia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se confirma que el artefacto requiera GPU).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB; cada modelo tiene 276.501 parámetros en FP32 (aproximadamente 1,1 MB por checkpoint).
+- CPU suficiente para todos los comandos documentados; el autor lo indica explícitamente.
+- GPU recomendadas: no disponibles; no se requiere GPU.
+- Cabe en cualquier GPU consumer y también en CPU.
+- Opciones de despliegue: paquete Python `spatial_memory_kit` instalado con `pip install --no-deps -e .` desde el directorio extraído del ZIP; no es instalable desde la raíz del repositorio de Hugging Face.
+- Latencia y throughput estimados: no disponibles.
+- Entorno probado: Python 3.12 con `requirements-tested.txt`.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (kits de memoria espacial) ni se dispone de especificaciones del artefacto que permitan una comparación técnica rigurosa.
+No disponible. El kit es un modelo de investigación personalizado, no un modelo de lenguaje, y no se han proporcionado comparaciones con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay arquitectura, parámetros, contexto ni datos de entrenamiento publicados.
-- Sin validación comunitaria: cero descargas y cero interacciones en el momento de la consulta, lo que impide contrastar su funcionamiento.
-- Riesgo de que el repositorio contenga únicamente código auxiliar o artefactos parciales, no un modelo entrenado.
-- Posible riesgo de alucinación o comportamiento impredecible si se usa como modelo generativo sin evaluación previa; no hay evidencia de que sea un modelo de lenguaje.
-- Licencia MIT: permite uso comercial, modificación y redistribución, pero no exime de auditar el contenido y de cumplir las obligaciones de atribución.
-- No se especifican sesgos, idiomas soportados ni limitaciones de contexto porque no hay información al respecto.
-- Para producción: no adoptar sin revisión del código, pruebas de integración y análisis de seguridad del repositorio.
+- Los resultados del estudio son en gran parte negativos: no se estableció comprensión espacial estable frente a cambios de ruta, dirección y distancia, ni un organismo artificial integrado.
+- Las cuatro condiciones comparten tres grupos de semillas emparejadas; no son doce réplicas experimentales independientes.
+- Entre grupos de semillas varían la inicialización y la energía de entrenamiento muestreada; el coste computacional no se garantizó idéntico.
+- Las comprobaciones asistidas por agentes de IA no constituyen revisión por pares externa ni replicación independiente de laboratorio.
+- El repositorio de Hugging Face tiene una disposición plana deliberada y no es instalable con `pip`; hay que descargar y extraer el ZIP `spatial-memory-kit-v0.1.0.zip` antes de instalar.
+- El modelo no procesa lenguaje natural ni admite generación de texto, tool calling o agentes.
+- Licencia MIT: permite uso comercial y modificación, pero el autor no ofrece garantías sobre el rendimiento del modelo en producción.
+- El modelo está pensado para investigación exploratoria, no para despliegue en producción.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/nao1357/spatial-memory-kit-v0.1
-- No se han encontrado en la información proporcionada papers, blogs, repositorios adicionales ni demos asociados.
+- Código fuente y documentación en GitHub: https://github.com/qwel64/spatial-memory-kit
+- Release v0.1.0: https://github.com/qwel64/spatial-memory-kit/releases/tag/v0.1.0
+- Explorador de trazas registradas (Space): https://huggingface.co/spaces/nao1357/spatial-memory-kit
+- Documentación detallada en japonés: https://github.com/qwel64/spatial-memory-kit/blob/v0.1.0/README.ja.md

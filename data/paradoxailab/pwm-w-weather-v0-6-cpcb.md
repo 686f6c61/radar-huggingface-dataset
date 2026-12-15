@@ -2,99 +2,99 @@
 
 ## Resumen
 
-PWM-W Weather v0.6 es un modelo de prediccion meteorologica espacio-temporal desarrollado por ParadoxAI Lab (Aditya Kumar, Anupam Singh) como parte de su serie Paradox World Model. Concretamente, es el modelo numero 26 de los 56 publicados dentro de la familia PWM-W, y resuelve la tarea de predecir las proximas 24 horas de temperatura, humedad y viento a partir de datos de estaciones meteorologicas. Se entrenó sobre meteorologia de 25 estaciones CPCB/DPCC de Delhi, complementada con estaciones sinopticas WMO de India (NOAA ISD).
+PWM-W Weather v0.6 es un modelo de predicción meteorológica de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su serie Paradox World Model, concretamente el modelo número 26 de los 56 publicados hasta la fecha. Su tarea es predecir las próximas 24 horas de temperatura, humedad y viento a partir de datos de estaciones meteorológicas.
 
-A diferencia de los modelos de lenguaje, se trata de un modelo neuronal muy compacto de 932.348 parametros, empaquetado como un checkpoint de PyTorch (`state_dict`) de aproximadamente 4,1 MB. Su relevancia radica en que demuestra que modelos de pronostico de tamano reducido, entrenables en hardware modesto (el autor indica un run de Kaggle), pueden acercarse al rendimiento de modelos fundacionales de series temporales como Chronos-2 o TimesFM 3.0, aunque segun la propia model card aun queda un 4-7% por debajo en el conjunto de test.
+El modelo se entrenó con datos de meteorología de estaciones de CPCB/DPCC en Delhi (25 estaciones) y, como novedad en esta versión, incorpora también estaciones sinópticas WMO de la India procedentes del NOAA ISD. Con 932.348 parámetros, es un modelo muy compacto orientado a forecasting espacio-temporal, no a generación de texto ni a tareas de lenguaje.
 
-La version v0.6 se distingue de la v0.5 por incorporar la red WMO mas amplia al entrenamiento. La model card reporta una validacion de 0,4735 frente a 0,4922 de la version anterior (descripcion del autor: "about 5 sigma better"), si bien no se especifica la metrica exacta empleada. El modelo se distribuye bajo licencia Apache-2.0.
+Su relevancia radica en su tamaño reducido y su licencia Apache-2.0, que permiten desplegarlo en infraestructura muy modesta. No obstante, el propio autor reconoce que en el conjunto de test todavía queda un 4-7% por detrás de modelos de referencia como Chronos-2 y TimesFM 3.0, por lo que debe considerarse un modelo experimental en evolución más que una solución de producción consolidada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (red neuronal espacio-temporal; codigo en repositorio GitHub del autor) |
+| Arquitectura | no disponible (modelo de forecasting espacio-temporal; el código de arquitectura está en el repositorio de GitHub del autor) |
 | Parametros totales | 932.348 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (horizonte de prediccion: 24 horas) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch en coma flotante; no se documentan variantes GGUF/AWQ) |
-| Idiomas soportados | no disponible (modelo numerico de series temporales; no procesa texto) |
+| Longitud de contexto | no disponible (horizonte de predicción de 24 horas) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `state dict`, formato `.pt`) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`state_dict` dentro de un `.pt` con claves `meta`, `weights`, `results`, `cfg`) |
+| Formato de pesos | PyTorch (`.pt`, 4.127.029 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna mas alla de describirla como un modelo espacio-temporal de pronostico; el codigo de la arquitectura concreta de esta version esta en la rama `delhi-v0.6` del repositorio GitHub del proyecto. El checkpoint almacena la configuracion de entrenamiento en la clave `ck['cfg']`, de modo que los hiperparametros exactos pueden recuperarse cargando el fichero con PyTorch.
+La model card no detalla la arquitectura interna del modelo; únicamente indica que es un modelo de forecasting espacio-temporal de la familia PWM-W y que el código de arquitectura correspondiente a esta versión se encuentra en el repositorio de GitHub del proyecto, con la configuración de entrenamiento almacenada en el propio fichero de pesos (clave `cfg`). El modelo tiene 932.348 parámetros, lo que lo sitúa en la categoría de modelos muy pequeños.
 
-En cuanto a datos, el modelo se entrenó con meteorologia de estaciones CPCB/DPCC de Delhi (25 estaciones) y, como novedad de la v0.6, con la red mas amplia de estaciones sinopticas WMO de India (NOAA ISD). El run de entrenamiento se realizó el 2026-11-08 en Kaggle (`pwm-weather-v06-cpcb`) y el modelo se publicó el 2026-11-17. No se documentan en la informacion disponible el numero de tokens o pasos de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF/DPO (poco probables en un modelo de pronostico numerico). Los datos de entrenamiento no se distribuyen; sus fuentes y terminos se detallan en `DATA_SOURCES.md` del repositorio.
+El entrenamiento se realizó el 8 de noviembre de 2026 en Kaggle (ejecución `pwm-weather-v06-cpcb`) y se publicó el 17 de noviembre de 2026. Los datos de entrenamiento combinan meteorología de estaciones CPCB/DPCC de Delhi (25 estaciones) con estaciones sinópticas WMO de la India procedentes del NOAA ISD, que es precisamente el cambio principal respecto a la versión v0.5. Los datos de entrenamiento no se distribuyen con el modelo; sus fuentes y términos están documentados en `DATA_SOURCES.md` del repositorio. No se menciona el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de forecasting.
 
 ## Capacidades
 
-- Pronostico de las proximas 24 horas de temperatura, humedad y viento a partir de observaciones de estaciones meteorologicas.
-- Modelado espacio-temporal: aprovecha la red de estaciones (25 estaciones CPCB/DPCC de Delhi y estaciones WMO de India) para la prediccion.
-- Prediccion de series temporales multivariante (pipeline `time-series-forecasting`).
-- Integracion con PyTorch: el checkpoint expone el `state_dict` y la configuracion (`cfg`) para reutilizacion e inferencia.
-- Trazabilidad de resultados: el fichero incluye en `results` todos los resultados registrados, el texto del record y los logs del run.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues: es un modelo numerico especializado, no un modelo de lenguaje.
+- Predicción de las próximas 24 horas de temperatura, humedad y viento a partir de observaciones de estaciones meteorológicas.
+- Forecasting espacio-temporal sobre una red de estaciones (25 estaciones CPCB/DPCC de Delhi en los datos principales, más estaciones sinópticas WMO de la India).
+- Modelo de series temporales puro: no es un modelo de lenguaje, por lo que no genera texto ni código.
+- No se documenta soporte de tool calling, function calling ni capacidades de agentes.
+- No se documentan capacidades multilingües ni de visión, audio o modo de razonamiento.
 
 ## Casos de uso
 
-- Pronostico operativo local de Delhi: el modelo predice temperatura, humedad y viento a 24 horas usando las 25 estaciones CPCB/DPCC, adecuado para boletines meteorologicos de corto plazo en el area metropolitana.
-- Relleno de huecos en series de estaciones: al modelar la red espacio-temporal, puede emplearse para estimar observaciones faltantes en estaciones vecinas a partir de las disponibles.
-- Investigacion en modelos fundacionales de series temporales: sirve como baseline compacto (menos de 1 M de parametros) para comparar con Chronos-2 o TimesFM 3.0 en tareas de pronostico meteorologico.
-- Despliegue en entornos con recursos muy limitados: con un checkpoint de ~4,1 MB, puede ejecutarse en CPU o en GPUs de gama baja, lo que facilita prototipos en dispositivos edge o notebooks.
-- Analisis de calidad del aire y meteorologia urbana: la combinacion de datos CPCB (red de vigilancia de contaminacion) con variables meteorologicas permite estudiar la relacion entre condiciones atmosfericas y episodios de contaminacion en Delhi.
-- Extension a la red nacional india: al entrenar tambien con estaciones WMO (NOAA ISD), puede aplicarse a pronosticos en otras regiones de India cubiertas por dicha red.
-- Reproducibilidad y auditoria: al incluir configuracion, resultados y logs en el propio fichero, es util para validar experimentos y reproducir el run de entrenamiento.
+- Predicción meteorológica local a corto plazo en Delhi: el modelo está entrenado específicamente con las 25 estaciones CPCB/DPCC de Delhi y produce el horizonte de 24 horas de temperatura, humedad y viento, lo que lo hace adecuado para prototipos de nowcasting urbano.
+- Investigación en modelos del mundo (world models): forma parte de la serie Paradox World Model, pensada como banco de pruebas para estudiar cómo modelos compactos de forecasting espacio-temporal escalan con datos y versiones.
+- Experimentación académica con modelos ligeros: con menos de un millón de parámetros y pesos de ~4 MB, es un candidato cómodo para reproducir experimentos de forecasting en entornos de cómputo limitado (por ejemplo, portátiles o CPU).
+- Comparación de enfoques de forecasting: el autor publica resultados frente a Chronos-2 y TimesFM 3.0, por lo que el modelo sirve como línea base pequeña en estudios comparativos de series temporales.
+- Integración en pipelines de datos meteorológicos: al cargarse como `state dict` de PyTorch, puede insertarse en un pipeline que ingiera observaciones de estaciones y emita predicciones a 24 horas para sistemas de alerta temprana o planificación de operaciones sensibles al clima.
+- Evaluación de transferencia entre redes de estaciones: la incorporación de estaciones WMO de la India en esta versión permite estudiar si el modelo generaliza de la red CPCB/DPCC a una red sinóptica más amplia.
 
 ## Benchmarks y rendimiento
 
-| Metrica | PWM-W Weather v0.6 | PWM-W Weather v0.5 | Chronos-2 / TimesFM 3.0 |
-|---|---|---|---|
-| Validacion | 0,4735 | 0,4922 | no disponible |
-| Test | 4-7% por debajo de Chronos-2 / TimesFM 3.0 (segun el autor) | no disponible | referencia |
+La model card recoge un único resultado de validación, sin tabla completa de benchmarks:
 
-No se especifica en la informacion disponible la metrica exacta empleada (podria ser MAE, RMSE u otra) ni los valores numericos de test frente a los modelos fundacionales. No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros, no aplicables a este tipo de modelo) en la informacion disponible.
+| Metrica | PWM-W Weather v0.6 | Referencia |
+|---|---|---|
+| Validación | 0,4735 | 0,4922 (versión anterior o línea base registrada; el autor indica "about 5 sigma better") |
+| Test frente a Chronos-2 / TimesFM 3.0 | 4-7% por detrás | Chronos-2 / TimesFM 3.0 |
+
+No se han publicado resultados detallados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, algo esperable dado que no es un modelo de lenguaje. Los resultados completos, reglas y predicciones de esta versión están en la rama `delhi-v0.6` del repositorio de GitHub del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa ~4,1 MB y el modelo tiene 932.348 parametros, por lo que cabe holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: cualquier GPU con al menos ~1 GB de memoria; no requiere A100, H100 ni RTX 4090. Una GTX 1050, RTX 3050 o incluso inferencia en CPU son suficientes.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas y en la mayoria de integradas.
-- Opciones de despliegue: al ser un checkpoint PyTorch puro, se carga con `torch.load` y se sirve con un script propio de Python; no se documenta soporte nativo para vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera latencia de milisegundos en CPU y GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: muy baja; con 932.348 parámetros y un fichero de pesos de 4,13 MB, el modelo cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU (incluidas integradas) es suficiente. No requiere A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: sí, en cualquier modelo actual y en la mayoría de equipos sin GPU dedicada.
+- Opciones de despliegue: carga directa con PyTorch mediante `torch.load` y `huggingface_hub.hf_hub_download`, tal como muestra la model card. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / horizonte | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PWM-W Weather v0.6 | 932.348 | 24 h de pronostico | Validacion 0,4735; 4-7% por debajo de Chronos-2/TimesFM 3.0 en test | Apache-2.0 | Hugging Face (checkpoint PyTorch) |
-| Chronos-2 | no disponible | no disponible | Referencia superior en test segun el autor | no disponible en la informacion | no disponible en la informacion |
-| TimesFM 3.0 | no disponible | no disponible | Referencia superior en test segun el autor | no disponible en la informacion | no disponible en la informacion |
-| PWM-W Weather v0.5 | no disponible | 24 h de pronostico | Validacion 0,4922 | Apache-2.0 | Hugging Face (version anterior de la serie) |
+| PWM-W Weather v0.6 | 932.348 | 24 horas | Validación 0,4735; 4-7% por detrás en test | Apache-2.0 | Hugging Face (paradoxailab/pwm-w-weather-v0.6-cpcb) |
+| Chronos-2 | no disponible | no disponible | Referencia superior en test (4-7% mejor) | no disponible | no disponible en la información proporcionada |
+| TimesFM 3.0 | no disponible | no disponible | Referencia superior en test (4-7% mejor) | no disponible | no disponible en la información proporcionada |
+| PWM-W Weather v0.5 (METAR) | no disponible | 24 horas | Versión anterior de la misma serie | Apache-2.0 | Hugging Face (PARADOXAIlabs/pwm-w-weather-v0.5-metar) |
 
-No se dispone de datos detallados de parametros, contexto ni licencia de Chronos-2 y TimesFM 3.0 en la informacion proporcionada; solo se citan como referencias de rendimiento en la model card.
+Los datos de Chronos-2 y TimesFM 3.0 no se detallan en la información disponible; solo se conocen por la comparación cualitativa que hace el autor en la model card.
 
 ## Limitaciones y advertencias
 
-- Cobertura geografica limitada: entrenado principalmente con estaciones de Delhi y la red WMO de India; su uso fuera de esa region no esta validado.
-- Rendimiento inferior a los modelos fundacionales: segun el propio autor, queda un 4-7% por debajo de Chronos-2 y TimesFM 3.0 en test.
-- Metrica no especificada: la model card reporta valores de validacion (0,4735) sin indicar que metrica es, lo que dificulta la comparacion rigurosa.
-- Horizonte fijo de 24 horas: no esta documentado soporte para horizontes mayores.
-- Modelo muy pequeno: con 932.348 parametros, su capacidad de generalizacion ante regimenes meteorologicos no vistos es limitada.
-- Sin datos de entrenamiento publicados: no se pueden auditar sesgos de muestreo ni la representatividad de las estaciones; los terminos de las fuentes estan en `DATA_SOURCES.md`.
-- Sin informacion sobre sesgos, alucinacion (no aplica en sentido estricto al ser un modelo numerico, pero si el riesgo de predicciones erroneas no calibradas) ni evaluaciones independientes.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar los terminos de las fuentes de datos (NOAA ISD, CPCB/DPCC) para usos derivados.
-- Version v0.7 comparte pesos con esta v0.6 (no se almacena dos veces), por lo que no debe tratarse como un modelo distinto.
+- El propio autor indica que el modelo sigue un 4-7% por detrás de Chronos-2 y TimesFM 3.0 en el conjunto de test, por lo que no es la mejor opción para producción si se dispone de esos modelos.
+- El entrenamiento está centrado en Delhi (25 estaciones CPCB/DPCC) y estaciones sinópticas WMO de la India; la generalización a otras regiones no está documentada.
+- Los datos de entrenamiento no se incluyen con el modelo, lo que dificulta la reproducibilidad completa.
+- La arquitectura no está descrita en la model card; hay que consultar el repositorio de GitHub para conocerla.
+- El modelo se publica con estado "reported" y sin resultados de benchmarks completos ni evaluación independiente.
+- No hay información sobre sesgos, calibración de incertidumbre ni comportamiento en condiciones meteorológicas extremas.
+- La licencia Apache-2.0 permite uso comercial, pero al ser un modelo experimental de forecasting conviene validarlo en el dominio concreto antes de usarlo en producción.
+- El repositorio ocupa 0,0 GB según Hugging Face, coherente con el tamaño del fichero de pesos (4,13 MB); no hay versiones cuantizadas publicadas.
+- La model card menciona que el modelo #27 (v0.7) comparte los mismos pesos que este fichero, por lo que no debe interpretarse como una mejora adicional.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/paradoxailab/pwm-w-weather-v0.6-cpcb
-- Repositorio GitHub del proyecto: https://github.com/paradoxailab/paradox-world-model
-- Rama del registro de esta version: https://github.com/paradoxailab/paradox-world-model/blob/delhi-v0.6/README.md
-- Indice de la serie completa: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
-- Fuentes y terminos de los datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
-- Citacion: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Version anterior (v0.5): https://huggingface.co/paradoxailab/pwm-w-weather-v0.5-metar
-- Version siguiente (v0.8): https://huggingface.co/paradoxailab/pwm-w-weather-v0.8-cpcb
-- Todos los modelos de la serie: https://huggingface.co/paradoxailab/paradox-world-model-series
-- Sitio del autor: https://paradoxailab.com
+- Hugging Face: https://huggingface.co/paradoxailab/pwm-w-weather-v0.6-cpcb
+- Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
+- Rama del registro de esta versión: https://github.com/paradoxailab/paradox-world-model/blob/delhi-v0.6/README.md
+- Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
+- Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
+- Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
+- Versión anterior (#25, v0.5): https://huggingface.co/PARADOXAIlabs/pwm-w-weather-v0.5-metar
+- Versión siguiente (#28, v0.8): https://huggingface.co/PARADOXAIlabs/pwm-w-weather-v0.8-cpcb
+- Todos los modelos de la serie: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Web del autor: https://paradoxailab.com

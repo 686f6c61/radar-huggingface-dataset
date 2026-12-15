@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Dialog-DCN-1-E4B-GGUF",
+  "slug": "mradermacher-dialog-dcn-1-e4b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Dialog-DCN-1-E4B-GGUF",
+  "created_at": "2026-12-15T10:22:22.000Z",
+  "updated_at": "2026-12-15T10:28:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8189157930,
+  "parameters_human": "8.19B",
+  "storage_bytes": 16316117440,
+  "storage_human": "16.3 GB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

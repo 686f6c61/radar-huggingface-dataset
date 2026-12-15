@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "uniale/NekoOnly-150M",
+  "slug": "uniale-nekoonly-150m",
+  "author": "uniale",
+  "url": "https://huggingface.co/uniale/NekoOnly-150M",
+  "created_at": "2026-12-15T10:22:33.000Z",
+  "updated_at": "2026-12-15T10:25:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "japanese",
+    "humor",
+    "cats",
+    "text-generation",
+    "ja",
+    "base_model:llm-jp/llm-jp-3-150m-instruct3",
+    "base_model:adapter:llm-jp/llm-jp-3-150m-instruct3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9065776,
+  "storage_human": "9 MB",
+  "context_length": null,
+  "base_model": "llm-jp/llm-jp-3-150m-instruct3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

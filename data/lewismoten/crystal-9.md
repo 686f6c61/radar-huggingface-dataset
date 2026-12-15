@@ -2,103 +2,93 @@
 
 ## Resumen
 
-Crystal-9 es un modelo de política de movimiento (move-policy) para el juego del tres en raya 3×3, desarrollado por lewismoten como experimento de tipo clean-room y de ejecución estrictamente local. Se trata de una mezcla de expertos (MoE) dispersa y minúscula: embeddings compartidos de token y posición, atención causal multi-cabeza, LayerNorm, un enrutador y nueve expertos de dos capas con enrutamiento top-2. La entrada es una historia de letras de casilla `a`–`i` en orden de juego, con un máximo de ocho movimientos, y la salida es una única letra de casilla legal o el símbolo `!` cuando la historia es inválida o terminal.
+Crystal-9 es un experimento de política de movimiento para el juego del tres en raya (3×3) desarrollado por Lewis Moten, diseñado como una prueba de concepto de un modelo de lenguaje de mezcla de expertos (MoE) disperso ejecutable en hardware extremadamente limitado. El modelo implementa embeddings compartidos de token y posición, atención causal multi-cabeza, LayerNorm, un router y nueve expertos de dos capas con enrutamiento top-2, todo ello orientado a su despliegue en un Commodore 64 mediante un runtime 6502 de punto fijo paginado desde disco.
 
-El paquete distribuye tres artefactos aceptados: una referencia inmutable en F32 (116.365 bytes), un despliegue empaquetado en INT4 con escalas de desquantización en FP32 (46.547 bytes) y el mismo diseño INT4 con las 787 escalas almacenadas en FP16 (46.299 bytes). No es un checkpoint de Transformers, ni un modelo GGUF, llama.cpp u Ollama; requiere el runtime Python personalizado incluido en el repositorio.
+El paquete no es un checkpoint de Transformers, GGUF, llama.cpp ni Ollama: requiere un runtime Python personalizado incluido en el repositorio. Se distribuyen cuatro artefactos aceptados (referencia F32 de 116.365 bytes, dos despliegues INT4 empaquetados de 46.547 y 46.299 bytes, y un despliegue INT3 mixto de 55.489 bytes), todos validados sin errores de política en 294.778 historiales legales no terminales. Es relevante ahora como caso extremo de cuantización de baja precisión (INT4/INT3/INT2) y de inferencia local en hardware retro, no como modelo de propósito general.
 
-Su relevancia es deliberadamente acotada: demuestra que una política determinista para un dominio cerrado puede comprimirse a decenas de kilobytes manteniendo cero fallos de política sobre 294.778 historias legales. No es un modelo de propósito general y no compite en ninguna tarea de lenguaje natural.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal disperso con mezcla de expertos (MoE): embeddings compartidos de token y posición, atención multi-cabeza causal, LayerNorm, enrutador y 9 expertos de dos capas con enrutamiento top-2 |
-| Parámetros totales | No disponible (el autor no publica el recuento; el checkpoint F32 ocupa 116.365 bytes) |
-| Parámetros activos | No disponible (MoE con 9 expertos y enrutamiento top-2, sin desglose publicado) |
-| Longitud de contexto | 8 movimientos (8 tokens) |
-| Tipos de cuantización | FP32 (referencia), INT4 empaquetado con grupos de tamaño 2 y escalas FP32, INT4 empaquetado con escalas FP16; INT3 solo como investigación no incluida |
-| Idiomas soportados | No disponible; el vocabulario es cerrado y no cubre lenguaje natural |
+| Arquitectura | Transformer MoE disperso (atención causal multi-cabeza, LayerNorm, router, 9 expertos de 2 capas, top-2 routing) |
+| Parametros totales | no disponible (tamaño del artefacto F32: 116.365 bytes) |
+| Parametros activos | no disponible (top-2 de 9 expertos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F32, INT4 empaquetado con escalas FP32, INT4 empaquetado con escalas FP16, INT3 empaquetado con escalas FP32 mixtas, INT2 empaquetado con escalas float8_e4m3fn |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | State dict de PyTorch (`.pt`) y contenedores INT4 empaquetados personalizados; no safetensors, no GGUF |
-| Dimensión oculta | 32 |
-| Tamaño de vocabulario | 13 tokens (`<pad>`, `<bos>`, `<eos>`, `!`, `a`–`i`); solo `a`–`i` son símbolos públicos de entrada |
-| Expertos | 9 expertos de dos capas, enrutamiento top-2 |
-| Escalas de desquantización | 787 |
-| Tamaño del repositorio | 0,0 GB reportados por Hugging Face |
+| Formato de pesos | .pt propio (runtime Python personalizado); no compatible con Transformers, GGUF, llama.cpp ni Ollama |
 
 ## Arquitectura y entrenamiento
 
-Crystal-9 se construye desde cero en torno a la tarea concreta del tres en raya. La arquitectura combina embeddings compartidos de token y posición con una dimensión oculta de 32, atención causal multi-cabeza, normalización LayerNorm, un enrutador y nueve expertos de dos capas activados mediante enrutamiento top-2. El contexto máximo es de ocho movimientos y el vocabulario interno consta de 13 símbolos. El autor indica que el modelo se entrena con los mismos datos deterministas de tres en raya que su predecesor Palace-9, pero no publica el número de tokens, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se detalla el optimizador ni el régimen de aprendizaje.
+Crystal-9 es un modelo de política de movimiento para tres en raya 3×3 construido desde cero ("clean-room"). Su arquitectura combina embeddings compartidos de token y posición, atención causal multi-cabeza, capas LayerNorm, un router y nueve expertos de dos capas cada uno con enrutamiento top-2, lo que constituye una mezcla de expertos dispersa. El objetivo declarado es conservar todos esos componentes (embeddings, atención, proyecciones, LayerNorm, router y ejecución MoE top-2) en lugar de sustituirlos por una tabla de movimientos.
 
-La innovación destacable es el flujo de cuantización consciente del entrenamiento (QAT) sobre parámetros completos en INT4, del que se incluye un diagrama de tensores en el repositorio. La validación es exhaustiva: los tres artefactos aceptados superan la puerta de validación con 0 fallos de política sobre 294.778 historias legales. Frente a Palace-9, que se diseñó para compatibilidad con Transformers, llama.cpp y Ollama (vocabulario byte-BPE de propósito general y contexto de 16 tokens), Crystal-9 prescinde de esa compatibilidad para optimizar el tamaño: su checkpoint F32 es 22,33 veces más pequeño y su despliegue compacto entre 22,88 y 23,01 veces más pequeño. Los formatos de ambos modelos no son intercambiables.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La validación se realizó mediante una puerta exhaustiva: cada uno de los 294.778 historiales legales no terminales debe coincidir con el movimiento minimax bajo el orden de desempate fijo del validador, con 0 fallos de política. El despliegue en Commodore 64 utiliza un runtime 6502 de punto fijo con paginación desde disco y el modelo INT4 original con escalas FP16.
 
 ## Capacidades
 
-- Predicción de un movimiento legal en tres en raya 3×3 a partir de una historia de casillas.
-- Procesamiento de historias de hasta ocho movimientos.
-- Detección de entradas inválidas o terminales, devolviendo el símbolo `!`.
-- Cobertura exhaustiva de las 294.778 historias legales sin fallos de política.
-- Inferencia exacta sobre el artefacto INT4 empaquetado, con escalas de desquantización en FP32 o FP16.
-- Ejecución local en CPU mediante el runtime Python incluido (`PackedInt4Policy` y `GameTokenizer`).
-- Demostración de terminal incluida (`play_crystal9.py`) para jugar como X contra Crystal-9 como O.
-
-No dispone de soporte de tool calling ni de function calling. No soporta flujos de agente ni razonamiento multi-paso más allá de la elección de un único movimiento. No tiene capacidades multilingües ni de generación de texto libre. No incorpora visión, audio ni modo de razonamiento explícito.
+- Clasificación de texto orientada a la selección de movimiento en tres en raya 3×3 (pipeline declarado: text-classification).
+- Ejecución de política de movimiento mediante mezcla de expertos top-2 con atención causal.
+- Inferencia local en hardware retro (Commodore 64, emulador VICE) mediante runtime 6502 de punto fijo.
+- Modos de juego humano contra IA y IA contra IA en el despliegue C64.
+- Representación exacta de la política con cuantización INT2 (investigación, no despliegue compacto).
+- No se documentan capacidades de generación de texto general, código, matemáticas, visión, tool calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Validación de motores de tres en raya: el modelo actúa como política de referencia determinista con cero fallos sobre 294.778 historias legales, lo que permite contrastar implementaciones alternativas de reglas y generación de movimientos.
-- Estudio de compresión extrema de modelos: los tres artefactos (F32, INT4 con escalas FP32 e INT4 con escalas FP16) permiten medir el impacto real de la cuantización en un modelo que cabe en decenas de kilobytes.
-- Docencia de mezclas de expertos: con 9 expertos y enrutamiento top-2 sobre una dimensión oculta de 32, sirve como ejemplo mínimo y ejecutable de arquitectura MoE sin la complejidad de un modelo de lenguaje.
-- Investigación en QAT: el flujo de cuantización consciente del entrenamiento documentado en el repositorio ofrece un caso reproducible para comparar esquemas de cuantización sobre parámetros completos.
-- Integración en aplicaciones embebidas o de tamaño crítico: el artefacto INT4 más pequeño ocupa 46.299 bytes y se ejecuta en CPU, por lo que puede incorporarse a utilidades de escritorio o scripts sin dependencias de GPU.
-- Pruebas de contrato de entrada/salida: el modelo devuelve `!` ante historias inválidas o terminales, lo que lo convierte en un banco de pruebas para validadores de secuencias y comprobadores de legalidad de movimientos.
-- Comparación de runtimes: al no ser compatible con llama.cpp, Ollama ni Transformers, sirve para evaluar el coste de mantener un runtime propio frente a formatos estándar como GGUF, usando Palace-9 como término de comparación.
+- Investigación en cuantización extrema: el modelo sirve como banco de pruebas reproducible para comparar INT4, INT3 e INT2 con distintas estrategias de escalas (FP32, FP16, float8_e4m3fn) y medir el impacto en la exactitud de la política.
+- Validación de runtimes personalizados: los artefactos permiten verificar la corrección de implementaciones de inferencia MoE de baja precisión frente a la referencia F32 inmutable.
+- Desarrollo de software retro: el despliegue C64 (Crystal Palace 64) demuestra la viabilidad de ejecutar un modelo neuronal con atención y MoE en un 6502 con paginación desde disco.
+- Educación y divulgación: caso práctico para explicar mezcla de expertos, enrutamiento top-2 y cuantización de pesos en un dominio acotado y verificable.
+- Pruebas de regresión de política: los 294.778 historiales legales no terminales constituyen un conjunto de validación exhaustivo para detectar regresiones en cambios de runtime o de cuantización.
+- Estudio de compromisos tamaño-exactitud: el artefacto INT2 (64.525 bytes) frente al INT4 con escalas FP16 (46.299 bytes) ilustra cómo el almacenamiento de escalas puede dominar el tamaño total.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares) porque Crystal-9 no es un modelo de lenguaje. La única métrica publicada es la puerta de validación exhaustiva sobre historias legales.
+| Metrica | Resultado |
+|---|---|
+| Fallos de política en 294.778 historiales legales no terminales | 0 (todos los artefactos aceptados) |
+| Entradas inválidas/terminales | devuelve `!` |
+| Tiempo de partida IA contra IA en navegador (partida 017) | aproximadamente 19:22 (medición manual) |
+| Tiempo de partida 018 en navegador | no medido |
+| Compatibilidad con hardware físico C64/1541 | no verificada (solo probado en emulador) |
 
-| Artefacto | Formato | Bytes | Fallos de política | SHA-256 |
-|---|---|---:|---:|---|
-| `artifacts-fp32.pt` | F32, referencia inmutable | 116.365 | 0 sobre 294.778 | `e5e3aa5eee628c3d3911acabfc9b31eac093f5ec4c8435773537c34312b9399c` |
-| `crystal-9-int4-group2-packed-v1.pt` | INT4 empaquetado, escalas FP32 | 46.547 | 0 sobre 294.778 | `10fb96a66aafb55b1841a0b90c3a2c2a8cfa0b24a67ac02da12434a2c722b9f9` |
-| `crystal-9-int4-group2-packed-fp16-scales-v1.pt` | INT4 empaquetado, escalas FP16 | 46.299 | 0 sobre 294.778 | `63eee663a143ee478308144da406873c72c05b6d5226dbb2f5e329dacb1392eb` |
-
-El artefacto con escalas FP16 no es un modelo FP16 completo: sus códigos siguen siendo INT4 y solo las escalas explícitas de desquantización usan FP16. Es 248 bytes (0,53 %) más pequeño que el artefacto con escalas FP32.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: prácticamente nula; el artefacto desplegable más pequeño ocupa 46.299 bytes y el mayor 116.365 bytes.
-- GPU recomendadas: ninguna. El modelo está pensado para ejecutarse en CPU con PyTorch.
-- Compatibilidad con GPU de consumo: cabe en cualquier GPU de consumo e incluso en sistemas sin GPU, pero no se reporta uso de CUDA ni ventajas de aceleración.
-- Opciones de despliegue: exclusivamente el runtime personalizado del repositorio (`from crystal9 import GameTokenizer` y `from packed_int4 import PackedInt4Policy`). No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor no publica métricas de latencia ni de rendimiento por segundo.
-- Requisitos de software: una instalación actual de PyTorch y las dependencias de `requirements.txt`.
+- VRAM estimada: no disponible; el artefacto más pequeño ocupa 46.299 bytes, por lo que la huella de memoria es mínima.
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU y para Commodore 64 (runtime 6502).
+- Cabe en cualquier GPU consumer y en hardware muy limitado; el despliegue de referencia es un Commodore 64 emulado en VICE.
+- Opciones de despliegue: runtime Python personalizado incluido en el repositorio; imagen de disco C64 (`.d64`) para VICE. No compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: partida IA contra IA de aproximadamente 19 minutos y 22 segundos en navegador (medición manual de la partida 017); no hay datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Checkpoint F32 | Despliegue compacto | Contexto | Vocabulario | Compatibilidad de runtime | Licencia |
-|---|---|---:|---|---|---|---|---|
-| Crystal-9 | MoE dispersa propia, 9 expertos, top-2, dimensión oculta 32 | 116.365 bytes | INT4 + escalas FP32: 46.547 bytes; INT4 + escalas FP16: 46.299 bytes | 8 movimientos | 13 tokens | Runtime Python personalizado, no compatible con llama.cpp/Ollama | Apache-2.0 |
-| Palace-9 | `Qwen2MoeForCausalLM` | 2.598.856 bytes (`model.safetensors`) | Q4_K_M GGUF: 1.065.216 bytes | 16 tokens | byte-BPE de propósito general | Transformers, llama.cpp, Ollama | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Crystal-9 | no disponible (116.365 bytes en F32) | no disponible | 0 fallos en 294.778 historiales | Apache-2.0 | Hugging Face, runtime propio |
+| Palace-9 (predecesor) | no disponible | no disponible | no disponible | no disponible | Hugging Face, con artefactos GGUF para llama.cpp/Ollama |
 
-No se han encontrado en la búsqueda web otros modelos comparables de política de tres en raya con arquitectura MoE publicados. Crystal-9 y Palace-9 comparten los mismos datos deterministas de entrenamiento y evaluación, pero sus formatos de artefacto no son intercambiables: los de Palace-9 son Qwen2-MoE/Transformers o GGUF, mientras que los de Crystal-9 son un state dict F32 de PyTorch y contenedores INT4 empaquetados propios.
+No se dispone de otros modelos comparables en la misma categoría (política de tres en raya con MoE y cuantización extrema) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio cerrado: el modelo solo resuelve la política de movimiento del tres en raya 3×3. No genera texto, no razona sobre otros dominios y no admite instrucciones en lenguaje natural.
-- Contexto limitado a ocho movimientos y vocabulario de 13 símbolos; cualquier entrada fuera de `a`–`i` queda fuera del contrato público.
-- Riesgo ante entradas fuera de distribución: el contrato indica que se devuelve `!` para historias inválidas o terminales, pero no se documenta el comportamiento ante secuencias malformadas de otro tipo.
-- Sesgos conocidos: no documentados por el autor.
-- Compatibilidad restringida: no es un checkpoint de Transformers ni un modelo GGUF, llama.cpp u Ollama, y requiere el runtime personalizado incluido. No funciona con vLLM, TGI ni herramientas equivalentes.
-- Estado de los artefactos: el modelo FP16 completo no existe ni ha sido aceptado, e INT3 permanece como investigación en curso y no se distribuye como artefacto de despliegue.
-- Adopción nula: el repositorio registra 0 descargas y 0 likes, por lo que no hay validación independiente por parte de terceros más allá de la puerta automática del propio autor.
-- Licencia: los pesos se publican bajo Apache-2.0, lo que permite uso comercial, pero la información disponible no aclara la licencia del código de runtime incluido en el repositorio.
-- Metadatos: Hugging Face reporta un tamaño de repositorio de 0,0 GB y una fecha de creación de 2026-09-24, datos que conviene verificar antes de citar el modelo.
+- Dominio extremadamente acotado: solo tres en raya 3×3; no es un modelo de lenguaje de propósito general.
+- No es compatible con Transformers, GGUF, llama.cpp ni Ollama; requiere el runtime Python personalizado incluido.
+- El despliegue C64 solo se ha probado en emulador (VICE); la compatibilidad y el rendimiento en Commodore 64 físico o unidad 1541 no están verificados.
+- El artefacto INT2, aunque exacto en política, es más grande (64.525 bytes) que el INT4 aceptado (46.299 bytes) por conservar una escala por escalar; no se recomienda como despliegue compacto.
+- El artefacto INT3 retiene escalas FP32 mixtas (incluidos tensores de grupo escalar) y no es óptimo en almacenamiento de escalas.
+- No existe un modelo completo en FP16; el artefacto con escalas FP16 mantiene los códigos en INT4.
+- Idiomas soportados no disponibles; no se documentan sesgos ni riesgo de alucinación en el sentido habitual de modelos generativos.
+- Restricciones de licencia: Apache-2.0 para el material del autor; los términos de terceros permanecen intactos (véanse LICENSE y NOTICE).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lewismoten/crystal-9
-- Predecesor Palace-9 en Hugging Face: https://huggingface.co/lewismoten/palace-9
-- Publicación del autor sobre Palace-9: https://www.facebook.com/lewis.moten/posts/ive-developed-perhaps-one-of-the-smallest-models-available-palace-9-after-a-plac/10162877361392483/
-- No se han encontrado en la búsqueda web otros enlaces relevantes (papers, blogs, repositorios o demos) relacionados con Crystal-9. El resto de resultados devueltos por la búsqueda no guarda relación con el modelo y se ha descartado.
+- Hugging Face: https://huggingface.co/lewismoten/crystal-9
+- Predecesor con GGUF: https://huggingface.co/lewismoten/palace-9
+- Guía de despliegue C64: c64/README.md (en el repositorio)
+- Imagen de disco C64: c64/crystal-palace-c64-crystal-9-int4-fp16-scales.d64
+- Código fuente C64: c64/source/
+- Manifiesto de release: release-manifest.json
+- Verificación de integridad: SHA256SUMS

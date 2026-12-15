@@ -2,50 +2,53 @@
 
 ## Resumen
 
-StaDy es un modelo de transferencia de movimiento (motion transfer) desarrollado por CompVis @ LMU Munich y MCML, presentado en NeurIPS 2026. Su objetivo es descomponer una escena en dos factores independientes: la apariencia estática (qué aspecto tiene la escena) y la dinámica (cómo cambia en el tiempo). Para ello, un codificador de movimiento observa un par de fotogramas y produce una representación latente de movimiento que, combinada con una imagen fuente, permite a un decodificador de flow matching generar el siguiente fotograma preservando la apariencia del receptor.
+StaDy (Static-Dynamic) es un modelo de transferencia de movimiento desarrollado por CompVis en la Universidad Ludwig Maximilian de Múnich (LMU) y el Munich Center for Machine Learning (MCML), presentado en NeurIPS 2026. El modelo factoriza una escena en dos componentes independientes: una representación estática (la apariencia de la imagen fuente) y una representación dinámica (el movimiento extraído de un par de fotogramas de referencia), mediante un esquema de coincidencia de verosimilitudes (likelihood matching).
 
-El modelo se publica con dos checkpoints preentrenados: `openworld` (movimiento en escenas abiertas) y `celebv` (rostros, entrenado sobre CelebV). La representación de movimiento tiene 96 dimensiones por defecto y los checkpoints ocupan 3,37 GB (openworld) y 637 MB (celebv). El repositorio incluye además el código de entrenamiento completo, un dataset procedural de formas en movimiento (círculos, cuadrados, triángulos y elipses de 256 × 256) y utilidades de extracción y transferencia de movimiento vía Torch Hub.
+El sistema se compone de un codificador de movimiento basado en DINOv2 ViT-L/14 con registros, un decodificador de flow matching que combina la representación de movimiento con la imagen fuente para generar el siguiente fotograma, y un juego de regularización que evita que el embedding de movimiento capture la apariencia del objetivo. El repositorio pesa 4,0 GB e incluye dos checkpoints preentrenados: `openworld` (3,37 GB) para movimiento en escenas abiertas y `celebv` (637 MB) para rostros, además de un conjunto de datos procedural de formas en movimiento para entrenamiento.
 
-La relevancia del modelo reside en su formulación: un juego de regularización que penaliza que el embedding de movimiento transporte la apariencia del objetivo de forma independiente de la fuente, lo que habilita la transferencia de movimiento entre escenas distintas. Es un modelo de investigación (pesos publicados, sin model card de benchmarks ni licencia declarada en los metadatos de Hugging Face) orientado a image-to-image y animación por transferencia de movimiento.
+La relevancia de StaDy radica en que permite transferir movimiento entre escenas sin necesidad de que el sujeto o el fondo coincidan, lo que lo hace útil para animación, edición de vídeo y generación de contenido controlado. El modelo se distribuye bajo licencia no especificada en la información disponible y requiere Python 3.11 o superior con PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador de movimiento (DINOv2 ViT-L/14 con registers) + decodificador de flow matching; autoencoder TAESD |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto); pares de fotogramas cuadrados, dimensiones espaciales divisibles por 16 |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch; se menciona autocast bfloat16 opcional en entrenamiento) |
-| Idiomas soportados | no disponible (modelo de imagen/vídeo, sin capacidades de texto) |
-| Licencia | no disponible en los metadatos; la model card remite a LICENSE en el repositorio |
-| Formato de pesos | PyTorch (checkpoints .pt: openworld 3,37 GB, celebv 637 MB) |
+| Arquitectura | Codificador de movimiento DINOv2 ViT-L/14 con registros + decodificador de flow matching + autoencoder TAESD |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen/vídeo, no de texto) |
+| Tipos de cuantizacion | No disponible (se menciona bfloat16 autocast opcional para entrenamiento) |
+| Idiomas soportados | No aplica (modelo de imagen) |
+| Licencia | No disponible (se remite a LICENSE en el repositorio) |
+| Formato de pesos | Checkpoints PyTorch (.pt) |
+| Resolucion de entrada | 256 × 256 (dimensiones espaciales divisibles por 16) |
+| Dimension del embedding de movimiento | 96 (por defecto en entrenamiento); CelebV: [B, 1, 64, 8]; openworld: [B, 1, 2, 768] |
+| Tamano del repositorio | 4,0 GB |
 
 ## Arquitectura y entrenamiento
 
-StaDy es un modelo de dos etapas. Un codificador de movimiento basado en DINOv2 ViT-L/14 con registers procesa un par de fotogramas y produce un embedding de movimiento de 96 dimensiones (por defecto). Un decodificador de flow matching combina ese embedding con una imagen fuente para generar el siguiente fotograma; el autoencoder TAESD se usa para la codificación/decodificación latente de las imágenes. La innovación central es un juego de regularización que desincentiva que el embedding de movimiento codifique la apariencia del objetivo con independencia de la fuente, lo que permite transferir movimiento entre escenas con apariencias distintas.
+StaDy se basa en una arquitectura de factorización estático-dinámica. Un codificador de movimiento, construido sobre DINOv2 ViT-L/14 con registros, observa un par de fotogramas y produce una representación de movimiento. Un decodificador de flow matching combina esa representación con la imagen fuente para generar el siguiente fotograma. El componente clave es un juego de regularización (likelihood matching) que penaliza que el embedding de movimiento transporte información de apariencia del objetivo de forma independiente a la fuente, lo que permite transferir movimiento entre escenas con apariencias distintas.
 
-El entrenamiento se puede reproducir con el script `train.py`, que por defecto usa un dataset procedural de formas en movimiento: pares de fotogramas RGB de 256 × 256 con círculos, cuadrados, triángulos y elipses que rebotan y rotan sobre fondos muestreados de forma independiente. El batch size por defecto es 1 por GPU (el modelo completo es grande), con soporte de `torchrun` para múltiples GPUs, autocast bfloat16 opcional (`--precision bf16`), reanudación desde checkpoint (`--resume`) y control de `--steps`, `--lr`, `--workers`, `--motion-dim` y `--save-every`. No se detalla en la información disponible el número de tokens, la composición exacta del dataset de los checkpoints preentrenados ni si hubo RLHF/DPO (no aplica en un modelo generativo de imagen de este tipo).
+El entrenamiento se puede realizar sobre el conjunto de datos procedural de formas en movimiento incluido en el repositorio (pares de fotogramas RGB de 256 × 256 con círculos, cuadrados, triángulos y elipses que rebotan y rotan sobre fondos muestreados independientemente). El entrenamiento usa el modelo completo con un embedding de movimiento de 96 dimensiones y batch size de uno por GPU por defecto, con soporte para `torchrun` multi-GPU y autocast en bfloat16. El repositorio incluye dos checkpoints preentrenados: `openworld` (3,37 GB) y `celebv` (637 MB), descargables automáticamente vía Torch Hub sin necesidad de token de Hugging Face.
 
 ## Capacidades
 
-- Extracción de movimiento: dado un par de fotogramas (`[B, 2, H, W, 3]`, RGB en [-1, 1]), produce un embedding de movimiento (`celebv`: `[B, 1, 64, 8]`; `openworld`: `[B, 1, 2, 768]`).
-- Transferencia de movimiento: aplica el movimiento extraído de un par de referencia a una imagen fuente distinta, generando el siguiente fotograma (`transfer(source, motion, steps=50)`).
-- Generación de imagen condicionada por movimiento mediante decodificación de flow matching (número de pasos configurable).
-- Separación explícita apariencia/dinámica: preserva la apariencia del receptor mientras transfiere la dinámica del donante.
-- Entrenamiento reproducible sobre un dataset procedural de formas en movimiento.
-- Soporte de inferencia en GPU CUDA vía Torch Hub (`torch.hub.load("CompVis/StaDy", "celebv"|"openworld", ...)`).
-- No dispone de capacidades de texto, tool calling, agentes, razonamiento multilingüe ni visión general; es un modelo específico de transferencia de movimiento en imagen.
+- Extracción de movimiento a partir de un par de fotogramas de vídeo (representación latente de movimiento).
+- Transferencia de movimiento: aplicar el movimiento extraído de un vídeo de referencia a una imagen fuente distinta, preservando la apariencia del receptor.
+- Generación del siguiente fotograma mediante decodificación por flow matching con número de pasos configurable (por defecto 50).
+- Modelo especializado en rostros (`celebv`) y modelo de propósito general para escenas abiertas (`openworld`).
+- Entrenamiento desde cero o reanudación sobre el conjunto procedural de formas en movimiento.
+- Soporte de inferencia en GPU con PyTorch y carga vía Torch Hub.
+- No es un modelo de texto: no soporta generación de lenguaje, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Animación de retratos: usando el checkpoint `celebv`, transferir la mímica y el movimiento de un vídeo de referencia a una imagen fija de un rostro, útil para avatares y doblaje visual.
-- Recreación de movimiento en escenas abiertas: con el checkpoint `openworld`, aplicar la dinámica de un vídeo (por ejemplo, el movimiento de objetos o cámara) a una imagen distinta con otra apariencia.
-- Prototipado de efectos visuales: generar el siguiente fotograma de una secuencia a partir de una imagen fuente y un par de referencia, como paso previo a pipelines de VFX.
-- Investigación en representaciones desenredadas: usar el modelo y el juego de regularización para estudiar la separación entre apariencia y dinámica en modelos generativos.
-- Reproducción de experimentos: entrenar desde cero sobre el dataset procedural de formas en movimiento para validar la formulación con recursos modestos (256 × 256, batch 1 por GPU).
-- Docencia y divulgación: el código autocontenido en `model.py` y el ejemplo `example_transfer.py` sirven para ilustrar flow matching y transferencia de movimiento de forma práctica.
-- Generación de datos sintéticos de movimiento: el dataset procedural permite generar pares de fotogramas con dinámicas controladas para entrenar o evaluar otros modelos.
+- **Animación de retratos**: usar el checkpoint `celebv` para transferir expresiones y movimientos faciales de un vídeo de referencia a una fotografía estática, generando un fotograma animado con la apariencia del sujeto receptor. Adecuado porque el modelo separa explícitamente el movimiento de la identidad.
+- **Edición de vídeo con control de movimiento**: extraer el movimiento de una secuencia de referencia y aplicarlo a un plano distinto para reutilizar coreografías o trayectorias de cámara sin regrabar. La factorización estático-dinámica permite cambiar el fondo y el sujeto.
+- **Generación de datos sintéticos para entrenamiento**: entrenar el modelo sobre el conjunto procedural de formas en movimiento para generar pares de fotogramas etiquetados que sirvan como datos de aumento para modelos de seguimiento o predicción de movimiento.
+- **Prototipado de efectos visuales**: generar el siguiente fotograma de una escena a partir de una imagen fuente y un par de fotogramas de referencia, útil para previsualizar transiciones en pipelines de postproducción.
+- **Investigación en representaciones de movimiento**: utilizar los embeddings de movimiento (96 dimensiones, o [B, 1, 64, 8] en CelebV) como características para tareas downstream como clasificación de acciones o recuperación de vídeo.
+- **Transferencia de movimiento entre dominios**: aplicar el movimiento de un vídeo de escena abierta (`openworld`) a una imagen de un dominio distinto, aprovechando que el regularizador evita que el embedding dependa de la apariencia del objetivo.
+- **Benchmarking de modelos de flow matching**: el repositorio incluye el objetivo de entrenamiento completo en `model.py`, lo que permite usarlo como base para experimentos comparativos con otros decodificadores generativos.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +56,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El modelo completo es grande (el propio autor advierte que hay que ajustar el batch size a la memoria de la GPU); el checkpoint `openworld` ocupa 3,37 GB y `celebv` 637 MB en disco, sin contar el codificador DINOv2 ViT-L/14 ni el autoencoder TAESD que se descargan aparte.
-- GPU recomendadas: no disponible. El entrenamiento soporta `torchrun` multi-GPU y autocast bfloat16; se asume compatibilidad con GPUs CUDA de gama alta, pero no se especifican modelos concretos.
-- ¿Cabe en consumer GPU?: no confirmado. Con 256 × 256 y batch 1 por GPU el autor sugiere que es viable ajustando el batch size, pero no se indica una VRAM mínima.
-- Opciones de despliegue: PyTorch nativo vía Torch Hub (`torch.hub.load`) o API directa (`StaDy.from_pretrained`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- **VRAM estimada para inferencia**: no disponible de forma explícita. El checkpoint `openworld` pesa 3,37 GB y `celebv` 637 MB, por lo que la inferencia en precisión completa requiere al menos ~4 GB de VRAM para `openworld` y ~1 GB para `celebv`, más el overhead de DINOv2 ViT-L/14 y TAESD.
+- **GPU recomendadas**: no se especifican modelos concretos. El código usa `device="cuda"` y soporta `torchrun` multi-GPU para entrenamiento.
+- **Consumer GPU**: el checkpoint `celebv` (637 MB) es viable en GPUs de consumo con 4-8 GB de VRAM; `openworld` (3,37 GB) requiere al menos 8 GB. No se confirma compatibilidad con GPUs concretas.
+- **Opciones de despliegue**: PyTorch nativo vía Torch Hub (`torch.hub.load("CompVis/StaDy", ...)`), API directa (`StaDy.from_pretrained`) y entrenamiento con `train.py` (soporte multi-GPU con `torchrun`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
+- **Latencia y throughput**: no disponibles. La generación usa 50 pasos de flow matching por defecto, configurable mediante el parámetro `steps`.
+- **Requisitos de software**: Python 3.11 o superior, PyTorch y torchvision para la versión de CUDA correspondiente, dependencias en `requirements.txt`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| StaDy (CompVis) | Transferencia de movimiento imagen-a-imagen | no disponible | 256 × 256 (ejemplo), divisible por 16 | no disponible | Pesos en HF + código |
-| WhatMoves (CompVis) | Inspiración del layout de release; movimiento | no disponible | no disponible | no disponible | Repositorio GitHub |
-| Modelos de image-to-image genéricos (p. ej. difusión) | Generación/edición de imagen | variable | variable | variable | Amplia |
+| StaDy (CompVis) | Transferencia de movimiento imagen-a-imagen | No disponible | No aplica | No disponible | Pesos en Hugging Face (4,0 GB) |
+| WhatMoves (CompVis) | Transferencia de movimiento | No disponible | No aplica | No disponible | Repositorio GitHub citado como inspiración del layout |
+| Modelos de image-to-image genéricos | Edición de imagen | Variable | No aplica | Variable | No disponible |
 
-La información disponible no permite una comparación cuantitativa con alternativas de la misma categoría; los datos de parámetros, contexto y rendimiento de los modelos comparables no están publicados en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre StaDy y alternativas en la información proporcionada. El único modelo comparable mencionado explícitamente es WhatMoves, del mismo grupo CompVis, cuya estructura de release inspiró la de StaDy, pero no se ofrecen métricas conjuntas.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks ni métricas cuantitativas en la información disponible, por lo que el rendimiento real no está validado de forma pública.
-- Licencia no declarada en los metadatos de Hugging Face; la model card remite a `LICENSE` en el repositorio. Antes de uso comercial es imprescindible revisar dicho fichero.
-- Modelo de investigación: los checkpoints preentrenados cubren `openworld` y `celebv`; el resto de escenarios requiere entrenamiento propio.
-- Restricciones de resolución: los fotogramas deben ser cuadrados y con dimensiones espaciales divisibles por 16 (el ejemplo usa 256 × 256).
-- El modelo completo es grande y el entrenamiento por defecto usa batch size 1 por GPU, lo que limita el throughput.
-- Riesgo de artefactos y alucinación visual en la generación del siguiente fotograma, especialmente fuera de la distribución de entrenamiento (formas sintéticas, rostros CelebV, escenas abiertas).
-- Sesgos potenciales derivados de los datos de entrenamiento (CelebV y datasets de escenas abiertas), no documentados en la información disponible.
-- Sin capacidades de texto, tool calling ni agentes; no es un modelo de lenguaje.
-- No se especifican requisitos mínimos de VRAM ni latencias, lo que dificulta la planificación de despliegues en producción.
+- **Licencia no especificada**: la información disponible no indica la licencia; el repositorio remite a un archivo LICENSE. Antes de uso comercial es imprescindible revisar dicho archivo.
+- **Resolución limitada**: las dimensiones espaciales deben ser divisibles por 16 y el ejemplo usa 256 × 256; no se documenta soporte para resoluciones mayores.
+- **Dependencia de checkpoints externos**: requiere descargar DINOv2 ViT-L/14 con registros y el autoencoder TAESD en el primer uso, lo que añade dependencias de red y almacenamiento.
+- **Riesgo de artefactos generativos**: al ser un modelo de flow matching, la generación puede producir artefactos o inconsistencias temporales; no se documentan métricas de fidelidad.
+- **Sesgos**: no se documentan sesgos conocidos, pero el checkpoint `celebv` está entrenado en un dominio facial concreto y puede no generalizar a otras demografías o condiciones de iluminación.
+- **Sin soporte de texto ni multilingüe**: no es aplicable a tareas de lenguaje; no debe evaluarse como modelo de lenguaje.
+- **Documentación incompleta**: no hay arXiv publicado (marcado como "coming soon"), no hay resultados de benchmarks y no se especifican requisitos de VRAM ni latencias.
+- **Madurez**: el modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, lo que indica un release reciente sin validación comunitaria extensa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CompVis/StaDy
-- Página del proyecto (próximamente): https://compvis.github.io/StaDy/
-- arXiv (próximamente): no disponible
-- Repositorio de WhatMoves (inspiración del layout): https://github.com/CompVis/WhatMoves
+- Página del proyecto: https://compvis.github.io/StaDy/
+- Paper (PDF): https://compvis.github.io/StaDy/assets/paper.pdf
+- arXiv: no disponible (marcado como "coming soon")
 - DINOv2: https://github.com/facebookresearch/dinov2
 - minDinoV2: https://github.com/cloneofsimo/minDinoV2
 - TAESD: https://github.com/madebyollin/taesd
 - Hugging Face Diffusers: https://github.com/huggingface/diffusers
+- WhatMoves: https://github.com/CompVis/WhatMoves

@@ -2,95 +2,89 @@
 
 ## Resumen
 
-Gemma-4-26B-A4B-StyleTune-V2 es un ajuste fino de estilo (style tune) sobre el modelo google/gemma-4-26B-A4B-it, publicado por el usuario TeamUNLa (los créditos de la model card apuntan a Gryphe, autor también de las variantes de 31B y 12B). El objetivo no es mejorar capacidades cognitivas, sino sustituir la voz estilística del modelo base para escritura creativa y roleplay, reduciendo la densidad de clichés en el texto generado. La intervención es quirúrgica: se entrena exclusivamente el tensor `lm_head`, la proyección de salida que decide el siguiente token, dejando intactas las 30 capas del transformer, las cabezas de atención y los MLP.
+Gemma-4-26B-A4B-StyleTune-V2-exl3-5.08bpw-hb8 es una conversión al formato ExLlamaV3 (EXL3) del modelo Gryphe/Gemma-4-26B-A4B-StyleTune-V2, un fine-tune orientado a roleplay y escritura creativa del modelo Gemma 4 en su variante MoE de 26B parámetros totales con aproximadamente 4B activos por token. La conversión la ha realizado TeamUNLa (Comunidad de Sistemas de la Universidad Nacional de Lanús) con el objetivo de que el modelo pueda ejecutarse en equipos domésticos mediante offloading entre VRAM y RAM del sistema.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una técnica de bajo coste (un solo tensor, un overnight en hardware de consumo) que preserva íntegramente el conocimiento y el razonamiento del modelo base. Por otro, el artefacto publicado es una cuantización EXL3 de 5,08 bits por peso (sufijo `exl3-5.08bpw-hb8`), empaquetada en safetensors, lo que la hace desplegable en GPUs de gama alta de consumo. El repositorio ocupa 19,7 GB y declara 9.837.029.838 parámetros reales en safetensors, un dato que no cuadra con la nomenclatura "26B-A4B" del modelo base: conviene tratar ese desajuste con cautela.
+El modelo resultante ocupa 18,3 GB en disco (19,7 GB de repositorio) gracias a una cuantización no uniforme de 5,08 bits por peso (bpw) con cabecera de 8 bits, aplicada con ExLlamaV3. La receta asigna 8 bpw a tensores críticos (`mlp`, `self_attn`, `lm_head`), entre 5 y 6 bpw a las capas de borde y entre 4 y 5 bpw a los expertos enrutados intermedios, buscando preservar la calidad de razonamiento y escritura con una huella de memoria reducida.
 
-La model card es explícita sobre las limitaciones del proceso: V1 usó múltiples épocas y produjo inestabilidad en modelos MoE; V2 corrige esto con una sola época y una técnica por lo demás idéntica. Los idiomas declarados se limitan al inglés.
+Es relevante ahora porque permite ejecutar un modelo MoE de 26B parámetros en GPUs de consumo con tan solo 8 GB de VRAM si se combina con RAM del sistema (40 GB totales recomendados), manteniendo el pipeline de texto conversacional e instructivo del modelo base. El modelo se distribuye bajo licencia Apache 2.0 y está etiquetado para inglés y español, aunque los metadatos del Hub solo listan inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Gemma 4 con mezcla de expertos (MoE), segun la nomenclatura A4B del modelo base; no se detalla la configuracion exacta de expertos |
-| Parametros totales | 9.837.029.838 (safetensors del repo); el nombre del modelo base indica 26B, discrepancia no aclarada en la informacion disponible |
-| Parametros activos | No disponible (la nomenclatura A4B sugiere ~4B activos, sin confirmacion en la model card) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | EXL3 a 5,08 bits por peso (hb8); no se enumeran otras variantes en el repo |
-| Idiomas soportados | Ingles (unico idioma declarado) |
+| Arquitectura | Transformer MoE (Gemma 4), cuantizado en formato ExLlamaV3 (EXL3) |
+| Parametros totales | 26B (según model card); 9.837.029.838 parámetros en los pesos publicados |
+| Parametros activos | ~4B por token (MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 5.08 bpw (hb8), asignación no uniforme por tensor (4-8 bpw) |
+| Idiomas soportados | Inglés y español (según model card); metadatos del Hub solo listan inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (cuantizacion EXL3) |
+| Formato de pesos | Safetensors en formato ExLlamaV3 (EXL3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Gemma 4 con arquitectura de mezcla de expertos, identificado como 26B-A4B-it en la nomenclatura de Google. El ajuste realizado por TeamUNLa no modifica esa arquitectura: congela los 30 bloques del transformer, todas las cabezas de atención y todos los MLP, y entrena únicamente el tensor `lm_head`. La model card cifra el cambio en "un tensor de 659", lo que da una medida concreta de la magnitud de la intervención.
+El modelo base es un transformer de tipo Mixture of Experts (MoE) de la familia Gemma 4, con 26B parámetros totales y aproximadamente 4B activos por token. La model card de esta conversión no detalla la composición del dataset de entrenamiento del fine-tune StyleTune V2 ni si se emplearon técnicas de RLHF o DPO; esa información correspondería al modelo base Gryphe/Gemma-4-26B-A4B-StyleTune-V2, no disponible en la información proporcionada.
 
-El entrenamiento usa datos exclusivamente narrativos, los mismos del release Pantheon Reasoning previo, con la excepción de eliminar el conjunto "instruct 24k". La diferencia clave respecto a V1 es el número de épocas: V1 usó varias y, según el autor, eso "hace todo tipo de cosas desagradables a los modelos MoE"; V2 usa una sola época con la técnica por lo demás sin cambios. No se documentan RLHF, DPO ni número de tokens de entrenamiento. Tampoco se describe la composición exacta del dataset más allá de su carácter narrativo y "certificado libre de clichés".
+La innovación técnica principal de esta variante es la receta de cuantización no uniforme aplicada con ExLlamaV3: se asignan 8 bpw a `mlp`, `self_attn` y `lm_head`; 6 bpw a los expertos de las capas 0-1 y 28-29; 5-6 bpw a las capas 2-6 y 23-27; y 4-5 bpw a los expertos enrutados intermedios (`gate_proj`/`up_proj` a 4 bpw y `down_proj` a 5 bpw). Esta estrategia busca concentrar la precisión en los tensores más sensibles a la calidad mientras reduce el peso de los expertos intermedios, que son los que dominan el tamaño total del modelo.
 
 ## Capacidades
 
-- Generacion de texto narrativo y de ficcion, con un estilo de escritura distinto al del modelo base.
-- Roleplay multi-turno, ambito en el que se midio la reduccion de cliches.
-- Escritura creativa en general (relatos, dialogos, descripciones).
-- Conserva el razonamiento, el conocimiento del mundo, el seguimiento de instrucciones y la comprension del lenguaje del modelo base, segun el autor, porque esas capacidades no residen en `lm_head`.
-- Plantilla de chat nativa de Gemma 4 aplicada automaticamente.
-- No se documentan tool calling, function calling, capacidades de agente, vision ni audio en la informacion disponible.
-- Capacidad multilingue limitada al ingles declarado.
+- Generación de texto conversacional e instructiva, con fine-tune orientado a roleplay y escritura creativa.
+- Razonamiento y generación de código heredados del modelo base Gemma 4 (no verificados en la información disponible).
+- Capacidades multilingües: inglés y español según la model card.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Compatibilidad con la API de OpenAI a través de TabbyAPI, lo que permite integrarlo en IDEs, WebUIs, editores de texto y flujos agénticos.
 
 ## Casos de uso
 
-- Roleplay conversacional de larga duracion: el ajuste esta disenado especificamente para este escenario y se evaluo contra 200 prompts diversos de roleplay; la reduccion de cliches (52% menos por cada 100 palabras) se traduce en dialogos menos repetitivos en sesiones largas.
-- Generacion de ficcion interactiva: la baja superposicion de trigramas (19,9% respecto al base) hace que las respuestas eviten formulas manidas, algo util en motores de historia ramificada donde la variedad lexical importa.
-- Prototipado de personajes con voz propia: al cambiar solo `lm_head`, se puede comparar el mismo modelo base con y sin style tune manteniendo constantes el resto de variables, lo que sirve para aislar el efecto del estilo en pruebas A/B.
-- Escritura asistida de narrativa breve: el modelo mantiene el seguimiento de instrucciones del base y adopta un registro menos generico, adecuado para borradores de relato que luego se editan.
-- Despliegue en hardware de consumo: la cuantizacion EXL3 a 5,08 bpw y el hecho de que el ajuste requiera poca VRAM de entrenamiento lo hacen accesible para entusiastas con una sola GPU, sin necesidad de infraestructura de servidor.
-- Investigacion sobre tecnicas de ajuste eficiente: el caso documenta empiricamente el efecto de entrenar un unico tensor y el impacto de multiples epocas en modelos MoE, material util para quien estudie fine-tuning de bajo coste.
+- Escritura creativa y roleplay local: el fine-tune StyleTune V2 está específicamente orientado a este dominio, y la cuantización EXL3 de 5,08 bpw permite ejecutarlo en un PC doméstico con 8 GB de VRAM más RAM del sistema, sin depender de servicios en la nube.
+- Asistente conversacional personal en IDE o editor: mediante TabbyAPI se expone un endpoint compatible con la API de OpenAI, de modo que herramientas como extensiones de VS Code o editores de texto pueden consumir el modelo localmente.
+- Generación de texto en español: aunque los metadatos del Hub solo listan inglés, la model card declara soporte para español, lo que lo hace adecuado para tareas de redacción y conversación en castellano en entornos privados.
+- Prototipado de flujos agénticos: al servir el modelo con TabbyAPI se puede integrar en cadenas de agentes que requieran un LLM local con baja latencia y sin coste por token.
+- Evaluación de calidad de cuantizaciones: la receta no uniforme de bits por tensor permite comparar el impacto de distintas asignaciones de precisión sobre la calidad de razonamiento y escritura, útil para investigadores que estudian cuantización de MoE.
+- Despliegue en hardware modesto: con 8 GB de VRAM mínimos y 40 GB totales recomendados, es una opción para laboratorios o usuarios con GPUs de consumo (GTX 10 en adelante para CUDA, RX 7000 para ROCm) que quieran probar un MoE de 26B sin infraestructura de datacenter.
 
 ## Benchmarks y rendimiento
 
-La model card solo aporta metricas de estilo comparadas contra el modelo base instruct, no benchmarks estandar de capacidad.
-
-| Metrica | Modelo base | StyleTune V2 |
-|---|---|---|
-| Cliches por 100 palabras | 1,141 | 0,551 (reduccion del 52%) |
-| Vocabulario de trigramas compartido | referencia | 19,9% |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 19,7 GB en EXL3 a 5,08 bpw; se necesita al menos esa cantidad de VRAM para cargar los pesos en GPU, mas overhead de contexto y cache KV.
-- GPU recomendadas: no especificadas en la informacion disponible. Por tamano, encaja en GPUs de 24 GB o mas (RTX 3090, RTX 4090) y en soluciones profesionales tipo A100 o H100.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB o superiores, segun el tamano del repo; no confirmado por el autor.
-- Opciones de despliegue: el formato EXL3 requiere el runtime ExLlamaV3; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. El autor recomienda temperatura 1.0, MinP 0.10 y el sampler DRY para inferencia.
+- VRAM mínima recomendada: 8 GB, repartiendo capas y expertos entre VRAM y RAM del sistema.
+- Memoria total recomendada (VRAM + RAM): aproximadamente 40 GB.
+- Tamaño de descarga: 18,3 GB (repositorio de 19,7 GB).
+- GPUs compatibles con TabbyAPI: cualquier GeForce GTX 10 o posterior para CUDA (con VRAM suficiente); para ROCm, serie RX 7000 o posterior (RX 6800 y superiores de la serie RX 6000 deberían funcionar, aunque no fueron probados). GPUs Intel no están soportadas.
+- Opciones de despliegue: TabbyAPI (servidor local compatible con la API de OpenAI) sobre ExLlamaV3. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput estimados: no disponible.
+- Parámetros de muestreo recomendados: temperature=0.75, top_p=0.95, top_k=64, min_p=0.5, presence_penalty=0.6.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-26B-A4B-StyleTune-V2 (este) | 9,84B en safetensors (nombre base 26B) | No disponible | Style tune sobre `lm_head`, cuantizado EXL3 | Apache 2.0 | Hugging Face, 0 descargas |
-| Gemma-4-31B-StyleTune | No disponible | No disponible | Mismo style tune sobre la variante 31B | No disponible | Hugging Face (Gryphe) |
-| Gemma-4-12B-StyleTune | No disponible | No disponible | Mismo style tune sobre la variante 12B | No disponible | Hugging Face (Gryphe) |
-| google/gemma-4-26B-A4B-it | 26B (segun nombre) | No disponible | Modelo base instruct, sin ajuste de estilo | No disponible en esta ficha | Hugging Face |
+| TeamUNLa/Gemma-4-26B-A4B-StyleTune-V2-exl3-5.08bpw-hb8 | 26B totales / ~4B activos (MoE) | no disponible | EXL3 5.08 bpw | Apache 2.0 | Hugging Face, 32 descargas |
+| Gryphe/Gemma-4-26B-A4B-StyleTune-V2 | 26B totales / ~4B activos (MoE) | no disponible | Safetensors (modelo base sin cuantizar) | no disponible | Hugging Face |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La única alternativa directamente comparable en la información disponible es el modelo base sin cuantizar de Gryphe, del que esta variante es una conversión EXL3. No se dispone de datos de benchmarks ni de otros modelos de la misma categoría para establecer una comparativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El ajuste solo altera el estilo; no mejora razonamiento, conocimiento ni seguimiento de instrucciones, y cualquier expectativa en ese sentido es infundada.
-- La model card advierte que multiples epocas sobre modelos MoE producen inestabilidad; V2 corrige esto, pero el proceso sigue siendo experimental y el autor lo describe como "un poco menos wonky", no como definitivo.
-- Existe una discrepancia no resuelta entre el nombre del modelo (26B) y los parametros reales en safetensors (9,84B); conviene verificar el artefacto antes de usarlo en produccion.
-- Idioma limitado al ingles declarado; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; se hereda el del modelo base.
-- Sesgos: no documentados en la model card.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base es de Google y sus terminos propios podrian aplicar en cascada; no se detalla esta interaccion.
-- El formato EXL3 limita las opciones de despliegue a ExLlamaV3; no hay GGUF ni otras cuantizaciones en el repo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
+- Sesgos conocidos: no disponible; no se documentan sesgos específicos en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; al tratarse de un fine-tune orientado a roleplay y escritura creativa, la fidelidad factual puede verse comprometida en tareas de recuperación de información.
+- Limitaciones de contexto: la longitud de contexto no está documentada en la información disponible.
+- Idioma: los metadatos del Hub solo listan inglés, aunque la model card declara inglés y español; conviene validar el rendimiento en español antes de usarlo en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Gryphe/Gemma-4-26B-A4B-StyleTune-V2 no tiene licencia documentada en la información proporcionada, por lo que conviene verificar los términos del modelo original antes de un despliegue comercial.
+- Compatibilidad de hardware: TabbyAPI solo soporta CUDA y ROCm; las GPUs Intel no están soportadas. El formato EXL3 no es portable a otros motores de inferencia como llama.cpp o vLLM.
+- Caveat de cuantización: la cuantización a 5,08 bpw con asignación no uniforme puede degradar la calidad de razonamiento frente al modelo base sin cuantizar; no hay benchmarks publicados que cuantifiquen esa pérdida.
+- Repositorio con muy poca tracción (32 descargas, 0 likes), lo que reduce la validación comunitaria del artefacto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TeamUNLa/Gemma-4-26B-A4B-StyleTune-V2-exl3-5.08bpw-hb8
-- Variante 31B: https://huggingface.co/Gryphe/Gemma-4-31B-StyleTune
-- Variante 12B: https://huggingface.co/Gryphe/Gemma-4-12B-StyleTune
-- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Organizacion Anthracite: https://huggingface.co/anthracite-org
-- Organizacion Latitude: https://huggingface.co/LatitudeGames
+- Repositorio Hugging Face: https://huggingface.co/TeamUNLa/Gemma-4-26B-A4B-StyleTune-V2-exl3-5.08bpw-hb8
+- Modelo base: https://huggingface.co/Gryphe/Gemma-4-26B-A4B-StyleTune-V2
+- Índice de modelos LLMs-UNLa: https://huggingface.co/TeamUNLa/LLMs-UNLa
+- ExLlamaV3 (repositorio): https://github.com/turboderp-org/exllamav3
+- TabbyAPI (servidor compatible con la API de OpenAI): https://github.com/theroyallab/tabbyAPI

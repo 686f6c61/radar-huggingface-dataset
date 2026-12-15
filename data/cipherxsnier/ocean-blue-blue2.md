@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Ocean Blue: Blue-2 es un ajuste fino (fine-tuning) por LoRA fusionado sobre Qwen2.5-3B-Instruct, publicado por el usuario cipherxsnier bajo el paraguas del proyecto "Ocean Blue". El modelo se presenta como un especialista en familias concretas de razonamiento estructurado (verificación de libros contables, afirmaciones basadas en logs, comparación de notas obsoletas frente a recientes, ordenación de líneas y lectura de código), no como un modelo de chat generalista. Su entrenamiento se realizó mediante un bucle de destilación con rejection sampling: un profesor abierto (Qwen2.5-14B-Instruct) genera respuestas a puzles evaluados por código y solo se conservan las soluciones que el evaluador verifica (1.464 soluciones, 3 épocas).
+Ocean Blue: Blue-2 es un ajuste fino (LoRA fusionado) de Qwen2.5-3B-Instruct desarrollado por el usuario cipherxsnier dentro del denominado "Ocean Blue loop". El modelo se entrena mediante muestreo por rechazo (rejection sampling) contra puzles evaluados por codigo: un profesor abierto, Qwen2.5-14B-Instruct, genera respuestas y solo se conservan las que un grader automatico verifica como correctas (1.464 soluciones verificadas, 3 epocas). No se emplean salidas de modelos cerrados como Claude.
 
-Arquitectura transformer decoder-only heredada de Qwen2.5, con 3.085.938.688 parámetros totales y pesos en safetensors. El repositorio ocupa 6,2 GB y la librería declarada es transformers. El modelo base aporta una ventana de contexto de 32.768 tokens (característica estándar de Qwen2.5-3B-Instruct), aunque la model card no la documenta explícitamente.
+El objetivo declarado no es ser un chatbot generalista, sino un especialista en familias de razonamiento estructurado: comprobacion de libros contables (ledger checking), afirmaciones basadas en logs, deteccion de notas obsoletas frente a frescas, ordenacion de lineas y lectura de codigo. El autor reporta una mejora global del 28% al 62,3% en un conjunto de 300 tareas reservadas y evaluadas por codigo, superando al profesor de 14B (57%) en ese test concreto.
 
-Su relevancia es acotada: con solo 60 descargas y 0 likes en el momento de la consulta, es un experimento de nicho. Resulta interesante como ejemplo de pipeline de destilación con verificación por código sobre un modelo pequeño, pero su licencia qwen-research restringe el uso a fines no comerciales, lo que limita seriamente su adopción en producción.
+La relevancia actual reside en su enfoque metodologico: destilacion verificable con un profesor abierto y evaluacion automatizada por codigo, ademas de un sistema de firma criptografica (AgentProof) para anclar la integridad de la model card. Su uso es exclusivamente no comercial por la licencia heredada de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste fino LoRA fusionado |
-| Parametros totales | 3.085.938.688 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base Qwen2.5-3B-Instruct soporta 32.768 tokens) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-research (Qwen Research License Agreement); uso no comercial |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Qwen2) con adaptador LoRA fusionado sobre Qwen2.5-3B-Instruct |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no debe inferirse del tamano del repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-3B-Instruct, no confirmada en la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | qwen-research (Qwen Research License Agreement); solo uso no comercial (investigacion o evaluacion) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B-Instruct, un transformer decoder-only con atención de causalidad estándar y rope, y aplica un ajuste fino LoRA que se fusiona posteriormente en los pesos base. El proceso de entrenamiento descrito es un bucle de destilación: se parte de un profesor abierto (Qwen2.5-14B-Instruct), se generan respuestas a puzles con evaluación automática por código, se filtran mediante rejection sampling y solo las respuestas que pasan el evaluador se usan como datos de entrenamiento. El conjunto final consta de 1.464 soluciones verificadas, entrenadas durante 3 épocas. El autor afirma explícitamente que no se utilizaron salidas de Claude ni de otros modelos cerrados.
+El modelo parte de Qwen2.5-3B-Instruct, un transformer decoder-only de la familia Qwen2, y se le aplica un ajuste fino con LoRA que posteriormente se fusiona en los pesos base. El proceso de entrenamiento se describe como un bucle de destilacion: el profesor Qwen2.5-14B-Instruct genera candidatos sobre puzles evaluados por codigo, un grader automatico filtra y solo se retienen las respuestas verificadas. El dataset final consta de 1.464 soluciones verificadas, entrenadas durante 3 epocas.
 
-No se documentan detalles sobre la composición del dataset más allá de las cinco familias de tareas evaluadas, ni sobre el uso de RLHF o DPO. La innovación principal es metodológica (verificación por código antes de aceptar datos de destilación), no arquitectónica.
+La innovacion tecnica destacada es doble. Por un lado, el uso de verificacion programatica (code-graded) como criterio de calidad en lugar de preferencias humanas o RLHF, lo que reduce el ruido en las etiquetas de entrenamiento. Por otro, la model card incorpora una seccion AgentProof con un hash SHA-256 firmado en un registro publico append-only, de modo que cualquiera puede recomprobar la integridad del documento sin confiar en el autor. No se mencionan tecnicas como decodificacion especulativa, atencion lineal ni modos de razonamiento con etiquetas think.
 
 ## Capacidades
 
-- Razonamiento estructurado especializado en cinco familias: verificación de libros contables, afirmaciones basadas en logs, comparación de notas obsoletas frente a recientes, ordenación de líneas y lectura de código.
-- Generación de texto y respuestas conversacionales básicas, heredadas del modelo base.
-- Capacidad de seguir instrucciones y mantener conversaciones multi-turno (heredada de Qwen2.5-3B-Instruct).
-- Soporte de tool calling y function calling: no documentado en la model card; el modelo base lo soporta, pero no hay evidencia de que el ajuste fino lo preserve.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
-- El autor indica explícitamente que es un especialista, no un modelo de chat general.
+- Generacion de texto y razonamiento estructurado orientado a tareas verificables.
+- Comprobacion de libros contables y consistencia de registros (ledger checking).
+- Validacion de afirmaciones basadas en logs.
+- Deteccion de notas obsoletas frente a notas actualizadas.
+- Ordenacion de lineas y reconstruccion de secuencias.
+- Lectura e interpretacion de codigo.
+- Conversacion multi-turno mediante plantilla de chat (apply_chat_template).
+- Capacidad generalista limitada: el autor indica explicitamente que es un especialista, no un modelo de chat general.
+- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Verificación de libros contables y registros financieros: el modelo alcanza un 95% en tareas de "ledger checking" según la model card, por lo que puede integrarse en pipelines de auditoría automática para detectar inconsistencias en asientos.
-- Validación de afirmaciones basadas en logs: con un 100% en "log-based claims", es adecuado para sistemas que comprueban si una afirmación sobre el estado de un sistema se corresponde con los registros de log disponibles.
-- Detección de notas obsoletas frente a recientes: con un 70% en "stale vs fresh notes", puede usarse en gestores de documentación o bases de conocimiento para marcar entradas desactualizadas.
-- Ordenación de líneas en artefactos estructurados: con un 25% en "line ordering", su uso debe limitarse a escenarios donde el coste del error sea bajo o se combine con verificación humana.
-- Lectura y extracción de información de código: con un 22% en "code reading", es útil como apoyo en herramientas de análisis estático o revisión de parches, siempre con validación posterior.
-- Investigación sobre destilación con verificación por código: el modelo sirve como caso de estudio reproducible para investigadores que quieran replicar el bucle de rejection sampling con un profesor de 14B sobre un alumno de 3B.
-- Evaluación comparativa de modelos pequeños especializados: útil en entornos de investigación para medir la brecha entre un alumno de 3B y un profesor de 14B en tareas de razonamiento estructurado.
+- Auditoria de registros contables automatizada: el modelo puede revisar asientos y detectar inconsistencias en libros, tarea en la que el autor reporta un 95% de acierto tras el ajuste frente al 37% inicial.
+- Analisis de logs en pipelines de observabilidad: validar afirmaciones extraidas de logs (100% reportado en la familia log-based claims) para generar alertas o resumenes verificables.
+- Gestion de documentacion tecnica con control de versiones: detectar notas obsoletas frente a notas frescas (70% reportado) en wikis o repositorios, marcando contenido desactualizado.
+- Revision de codigo asistida: lectura de fragmentos de codigo (22% reportado) como apoyo en tareas de analisis estatico o generacion de explicaciones, con expectativas moderadas dado el bajo porcentaje.
+- Ordenacion y reconstruccion de secuencias en tareas de procesamiento de datos: reordenar lineas o eventos (25% reportado), util en normalizacion de ficheros o logs desordenados.
+- Evaluacion comparativa de tecnicas de destilacion: como caso de estudio reproducible para investigadores que quieran replicar el bucle de rejection sampling con profesor abierto y grader por codigo.
+- Integracion en el agente de terminal Ocean Code: el autor indica que el modelo impulsa esa herramienta, por lo que puede usarse como backend en flujos de asistencia de codigo en terminal (con las limitaciones de licencia no comercial).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en un test held-out de 300 tareas evaluadas por código:
+Resultados reportados por el autor en un conjunto de test reservado de 300 tareas evaluadas por codigo:
 
-| Familia | Blue-2 antes | Blue-2 después | Profesor (14B) |
+| Familia | Blue-2 antes | Blue-2 despues | Profesor (14B) |
 |---|---|---|---|
-| Verificación de libros contables | 37% | 95% | 82% |
-| Afirmaciones basadas en logs | 60% | 100% | 92% |
-| Notas obsoletas frente a recientes | 28% | 70% | 62% |
-| Ordenación de líneas | 13% | 25% | 33% |
-| Lectura de código | 3% | 22% | 17% |
-| **Global** | **28%** | **62,3%** | **57%** |
+| Ledger checking | 37% | 95% | 82% |
+| Log-based claims | 60% | 100% | 92% |
+| Stale vs fresh notes | 28% | 70% | 62% |
+| Line ordering | 13% | 25% | 33% |
+| Code reading | 3% | 22% | 17% |
+| Overall | 28% | 62,3% | 57% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores proceden exclusivamente de la model card del autor y no han sido verificados de forma independiente.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en fp16 (aproximadamente 6,2 GB), se necesitan al menos 8 GB de VRAM; en cuantización de 8 bits, unos 4 GB; en 4 bits, unos 2,5 GB (estimaciones a partir del número de parámetros, no confirmadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para despliegue en fp16 con throughput alto; RTX 4090 o RTX 3090 para inferencia en fp16 con lote pequeño.
-- Cabe en GPU de consumo: sí, en RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070 en adelante y GPUs con 8 GB o más en cuantización de 8 bits.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag endpoints_compatible), vLLM y llama.cpp/Ollama tras convertir los pesos a GGUF (no se proporcionan GGUF en el repo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma verificada; el recuento de parametros del repo no esta confirmado y no debe inferirse del tamano del repositorio (6,2 GB). Al derivar de Qwen2.5-3B-Instruct, el orden de magnitud esperado es el de un modelo de ~3B, pero no se confirma en la fuente.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Encaje en GPU de consumo: no confirmado; por herencia del modelo base de 3B seria plausible en GPUs de consumo con cuantizacion, pero no hay datos en la model card.
+- Opciones de despliegue: transformers (ejemplo oficial con AutoModelForCausalLM y device_map="auto"); el tag text-generation-inference sugiere compatibilidad con TGI; no se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ocean Blue: Blue-2 | 3,09B | no disponible (base: 32.768) | 62,3% global en test propio de 300 tareas | qwen-research (no comercial) | Hugging Face |
-| Qwen2.5-3B-Instruct | 3,09B | 32.768 | no evaluado en el test del autor | Apache 2.0 (según el modelo base) | Hugging Face |
-| Qwen2.5-14B-Instruct (profesor) | 14B | 32.768 | 57% global en el test del autor | Apache 2.0 | Hugging Face |
-| Llama 3.2 3B Instruct | 3,21B | 128.000 | no disponible en esta comparativa | Llama 3.2 Community License | Hugging Face |
+| Ocean Blue: Blue-2 | No confirmado (base Qwen2.5-3B) | No disponible | 62,3% overall en test propio de 300 tareas | qwen-research (no comercial) | Hugging Face, 102 descargas |
+| Qwen2.5-3B-Instruct (base) | ~3B | No disponible en la fuente | Punto de partida del ajuste (28% overall en el test del autor antes del entrenamiento) | qwen-research | Hugging Face |
+| Qwen2.5-14B-Instruct (profesor) | ~14B | No disponible en la fuente | 57% overall en el mismo test | qwen-research | Hugging Face |
 
-La comparación con Qwen2.5-3B-Instruct es la más directa, ya que Blue-2 es un ajuste fino del mismo. No hay datos independientes que confirmen que el ajuste fino no degrade capacidades generales del modelo base.
+No se dispone de comparativas con otros modelos de la misma categoria fuera de los citados en la model card.
 
 ## Limitaciones y advertencias
 
-- Licencia qwen-research: uso exclusivamente no comercial (investigación o evaluación). No apto para producción comercial sin autorización.
-- Especialista, no generalista: el propio autor advierte que no es un modelo de chat general; su rendimiento fuera de las cinco familias evaluadas no está documentado.
-- Rendimiento bajo en ordenación de líneas (25%) y lectura de código (22%): no debe usarse en estas tareas sin verificación humana o de código.
-- Riesgo de alucinación: no se documentan evaluaciones de factualidad ni de calibración; al ser un modelo de 3B, el riesgo es alto en dominios fuera de su especialización.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no documentados; se desconoce si el ajuste fino degradó capacidades multilingües del modelo base.
-- Contexto: la model card no especifica la ventana de contexto efectiva tras el ajuste fino.
-- Datos de benchmarks no verificados de forma independiente: proceden únicamente de la model card del autor.
-- El repositorio incluye enlaces a servicios de pago y de "prueba de modelo" (aioceanblue.com) que no forman parte del modelo; deben tratarse con cautela.
-- Trazabilidad limitada: 60 descargas y 0 likes; sin revisión comunitaria ni evaluaciones externas.
+- Licencia qwen-research: uso exclusivamente no comercial (investigacion o evaluacion); no apto para produccion comercial sin autorizacion.
+- Modelo especialista: el propio autor advierte que no es un chatbot generalista; su rendimiento fuera de las familias de tareas entrenadas no esta documentado.
+- Rendimiento bajo en varias familias: line ordering (25%) y code reading (22%) siguen siendo debiles incluso tras el ajuste.
+- Riesgo de alucinacion: no evaluado de forma independiente; los benchmarks son autoinformados por el autor en un test propio de 300 tareas.
+- Idiomas soportados no documentados; no hay garantia de comportamiento multilingue.
+- Longitud de contexto no confirmada en la model card; no debe asumirse la del modelo base sin verificacion.
+- Recuento de parametros no verificado en el repositorio; no inferir tamano ni VRAM a partir del tamano del repo.
+- La model card incluye enlaces promocionales y de pago (piloto de AgentProof, suscripcion Pro de Ocean Code); deben tratarse como contenido comercial del autor, no como especificaciones tecnicas.
+- La verificacion AgentProof acredita integridad del documento, no calidad ni seguridad del modelo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
-- Profesor utilizado en la destilación: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- Servicio de prueba citado por el autor: https://aioceanblue.com/agentproof/prove/
-- Página de pago del piloto citada por el autor: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j
+- Ocean Code (agente de terminal que usa el modelo): https://huggingface.co/cipherxsnier/ocean-code
+- AgentProof (verificacion de la model card): https://aioceanblue.com/agentproof/
+- Entrada firmada de este modelo: https://aioceanblue.com/agentproof/log/nca6zmse6khr6
+- Pagina de prueba gratuita de AgentProof: https://aioceanblue.com/agentproof/prove/

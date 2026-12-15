@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "NexaNLP/qwen2.5-3b-crossre-news-politics-without-instructions-autoregressive-seed42",
+  "slug": "nexanlp-qwen2-5-3b-crossre-news-politics-without-instructions-autoregressive-seed42",
+  "author": "NexaNLP",
+  "url": "https://huggingface.co/NexaNLP/qwen2.5-3b-crossre-news-politics-without-instructions-autoregressive-seed42",
+  "created_at": "2026-12-08T09:07:00.000Z",
+  "updated_at": "2026-12-15T08:21:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 25,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 6183349004,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "MetaMask Launches Bridge Aggregator - Blockchain Council",
+      "url": "https://www.blockchain-council.org/news/metamask-launches-bridge-aggregator-to-easily-move-tokens-across-multiple-blockchains/",
+      "snippet": "Mar 4, 2026 · MetaMask has launched a Bridge Aggregator feature that makes it much easier for users to move crypto assets …Read more"
+    }
+  ]
+}

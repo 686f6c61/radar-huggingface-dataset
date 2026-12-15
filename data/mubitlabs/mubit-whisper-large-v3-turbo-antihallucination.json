@@ -5,7 +5,7 @@
   "author": "MubitLabs",
   "url": "https://huggingface.co/MubitLabs/Mubit-Whisper-Large-v3-Turbo-AntiHallucination",
   "created_at": "2026-11-30T15:23:34.000Z",
-  "updated_at": "2026-12-06T04:44:10.000Z",
+  "updated_at": "2026-12-12T03:30:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 808878080,
   "parameters_human": "808.9M",

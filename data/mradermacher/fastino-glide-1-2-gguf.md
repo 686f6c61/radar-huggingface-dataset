@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Fastino-GLiDE-1.2 es un modelo de decisión (decision-model) de tipo conversacional publicado originalmente por XinyiYu en Hugging Face. La versión aquí descrita es una cuantización estática en formato GGUF realizada por mradermacher, un mantenedor habitual de cuantizaciones GGUF en Hugging Face. El modelo cuenta con 26.895.998.464 parámetros totales según los pesos en safetensors del repositorio original, lo que lo sitúa en la categoría de modelos de aproximadamente 27.000 millones de parámetros.
+Fastino-GLiDE-1.2-GGUF es la version cuantizada en formato GGUF del modelo Fastino-GLiDE-1.2, publicado por el usuario mradermacher a partir del modelo original de XinyiYu. Se trata de un modelo de decision y clasificacion multimodal etiquetado como "decision-model", con aproximadamente 26.900 millones de parametros totales segun los metadatos del Hub. El repositorio ocupa 189,8 GB e incluye tanto cuantizaciones del modelo de lenguaje como ficheros mmproj para el componente multimodal.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamano en hardware de consumo mediante cuantizaciones GGUF de distintos niveles (desde Q2_K hasta Q8_0), lo que facilita su despliegue local con llama.cpp u Ollama. El repositorio ocupa 17,2 GB e incluye múltiples variantes de cuantización.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo de 26,9B parametros en hardware de consumo mediante cuantizaciones que van desde Q2_K (11,2 GB) hasta Q8_0 (28,7 GB), con variantes intermitentes como IQ4_XS, Q4_K_M y Q6_K. Al ser un modelo de decision y clasificacion, su uso previsto no es la generacion libre de texto, sino tareas de clasificacion y toma de decisiones, potencialmente con entrada multimodal.
 
-No obstante, la información pública disponible es muy limitada: no se especifican arquitectura, contexto, licencia, idiomas ni datos de entrenamiento en la información proporcionada, por lo que numerosos campos deben marcarse como no disponibles.
+La licencia es "fastino-community", una licencia personalizada enlazada desde el repositorio del modelo original, por lo que las condiciones de uso comercial deben consultarse directamente en el enlace de licencia proporcionado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 26.895.998.464 |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | no disponible (etiquetado como decision-model y multimodal) |
+| Parametros totales | 26.895.998.464 (~26,9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repo de cuantizaciones); safetensors en el modelo original |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | fastino-community (other) |
+| Formato de pesos | GGUF (transformers como libreria declarada) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo (transformer, MoE, híbrida u otra), ni sobre el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de alineación como RLHF o DPO. La model card del repositorio de cuantización únicamente indica que se trata de cuantizaciones estáticas del modelo original XinyiYu/Fastino-GLiDE-1.2, generadas con convert_type hf y output_tensor_quantised activado.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Los metadatos lo etiquetan como "decision-model", "classification" y "multimodal", lo que sugiere un modelo disenado para tareas de clasificacion y decision con soporte de entrada multimodal. El modelo base es XinyiYu/Fastino-GLiDE-1.2 y esta publicacion es una cuantizacion estatica realizada con la herramienta de mradermacher (convert_type: hf, quantize_version: 2, output_tensor_quantised: 1).
 
-La única innovación técnica documentada en la información disponible es el propio proceso de cuantización estática, que permite reducir el peso del modelo desde los aproximadamente 53,8 GB que ocuparían los pesos en FP16 (27.000 millones de parámetros × 2 bytes) hasta los 17,2 GB del repositorio completo con todas las variantes. No hay información sobre decodificación especulativa, atención lineal ni otras optimizaciones.
+No se han proporcionado datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La presencia de ficheros mmproj (proyeccion multimodal) confirma que el modelo integra un componente de vision o multimodal, aunque no se detalla su naturaleza.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" indica que el modelo está orientado a diálogo multi-turno.
-- Modelo de decisión: el tag "decision-model" sugiere que el modelo está especializado en tareas de toma de decisiones o clasificación de opciones, aunque no se detalla el mecanismo exacto.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede servirse a través de infraestructura de inferencia compatible con la API de Hugging Face.
-- Capacidades de razonamiento, código, matemáticas, visión o audio: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
+- Clasificacion y toma de decisiones: el modelo esta etiquetado como "decision-model" y "classification", por lo que su funcion principal es clasificar entradas y apoyar decisiones.
+- Procesamiento multimodal: la inclusion de ficheros mmproj-Q8_0 y mmproj-f16 indica soporte para entradas multimodales (previsiblemente imagen y texto).
+- Conversacional: los tags incluyen "conversational", lo que sugiere capacidad de mantener dialogos.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede servirse mediante endpoints compatibles.
+- Idioma: soporte declarado unicamente para ingles.
+- No se documenta soporte explicito de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de 27.000 millones de parámetros: gracias a las cuantizaciones Q4_K_M o IQ4_XS, el modelo puede ejecutarse en estaciones de trabajo con GPU de 24 GB de VRAM, algo inviable con los pesos en FP16.
-- Asistentes conversacionales autoalojados: el tag "conversational" permite integrar el modelo en aplicaciones de chat donde la privacidad exige que los datos no salgan de la infraestructura propia.
-- Toma de decisiones automatizada: el tag "decision-model" sugiere su uso en pipelines donde el modelo debe elegir entre opciones o clasificar escenarios, por ejemplo en enrutamiento de consultas o priorización de tareas.
-- Experimentación e investigación: el rango de cuantizaciones disponibles (desde Q2_K hasta Q8_0) permite estudiar el impacto de la compresión en la calidad de las respuestas sin necesidad de reentrenar el modelo.
-- Servicio mediante endpoints compatibles: al ser endpoints_compatible, puede desplegarse en plataformas de inferencia gestionada que acepten el formato GGUF o el modelo original.
-- Evaluación comparativa de cuantizaciones: investigadores pueden medir la degradación de calidad entre Q2_K y Q8_0 sobre el mismo modelo base, usando el repositorio como banco de pruebas.
+- Clasificacion automatizada de documentos: el modelo puede recibir texto y devolver categorias o etiquetas, aprovechando su naturaleza de decision-model para tareas de enrutamiento de tickets, moderacion o triaje documental.
+- Analisis multimodal de imagenes con texto asociado: gracias a los ficheros mmproj, puede procesar pares imagen-texto para clasificar contenido visual (por ejemplo, verificacion de productos o cribado de imagenes en flujos de trabajo).
+- Sistemas de decision en produccion con restricciones de hardware: las cuantizaciones Q4_K_M (16,9 GB) o Q5_K_M (19,5 GB) permiten desplegar el modelo en GPUs de consumo o servidores modestos, facilitando la integracion en pipelines internos.
+- Enrutamiento conversacional: con el tag "conversational", puede gestionar turnos de dialogo para decidir la siguiente accion en un asistente, clasificando la intencion del usuario.
+- Evaluacion y cribado de contenido en ingles: al estar orientado a clasificacion y soportar ingles, es adecuado para filtrar o priorizar contenido en flujos de revision humana.
+- Prototipado local con llama.cpp u Ollama: las cuantizaciones ligeras (Q2_K de 11,2 GB, Q3_K_S de 12,2 GB) permiten experimentar en equipos con 12-16 GB de VRAM antes de escalar a versiones de mayor calidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +51,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 54 GB en FP16; unos 27 GB en Q8_0; unos 16-18 GB en Q4_K_M; unos 11-12 GB en Q2_K (estimaciones basadas en el tamano de parámetros, no confirmadas por el autor).
-- GPU recomendadas: A100 80 GB o H100 para FP16; RTX 4090 (24 GB) o A6000 (48 GB) para cuantizaciones Q4/Q5; GPU con 16 GB para Q2_K.
-- Cabe en GPU de consumo: sí, en RTX 4090 con cuantizaciones Q4_K_M o inferiores; en RTX 4080/4070 Ti (16 GB) con Q2_K o IQ4_XS ajustado.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; también servicios de inferencia que acepten endpoints compatibles.
+- VRAM estimada para inferencia: entre 11,2 GB (Q2_K) y 28,7 GB (Q8_0) solo para los pesos; hay que anadir el fichero mmproj (0,7 GB en Q8_0 o 1,0 GB en f16) y el overhead de contexto y KV cache.
+- GPU recomendadas: para Q8_0 se requiere una GPU con al menos 32 GB (A100 40GB, H100, RTX A6000); para Q4_K_M (16,9 GB) basta una RTX 4090 (24 GB) o una RTX 4080 con margen ajustado; para Q2_K/Q3_K_S caben en GPUs de 12-16 GB como RTX 4070 Ti o RTX 4060 Ti de 16 GB.
+- Cabe en GPU de consumo: si, en cuantizaciones Q2_K a Q5_K_M segun el modelo de GPU; Q6_K (22,2 GB) y Q8_0 (28,7 GB) quedan fuera de la mayoria de GPUs de consumo.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia. No se menciona vLLM ni TGI para esta cuantizacion.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Fastino-GLiDE-1.2 (esta ficha) | 26,9 B | no disponible | no disponible | GGUF / safetensors | Modelo de decisión conversacional |
-| Qwen3-30B-A3B (referencia de mradermacher) | 30 B (MoE) | no disponible | no disponible | GGUF | Otra cuantización del mismo mantenedor; categoría similar de tamano |
-| Modelos de ~27 B de la familia Qwen/Llama | ~27 B | variable | variable | GGUF / safetensors | Alternativas habituales en el mismo rango de parámetros |
-
-La comparación detallada con alternativas concretas no está disponible porque no se han publicado datos de rendimiento del modelo en la información proporcionada.
+No se dispone de informacion sobre modelos comparables de la misma categoria (decision-model multimodal de ~27B) en la informacion proporcionada. Los datos disponibles no permiten establecer una comparativa fiable con alternativas concretas, por lo que se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documenta el dataset de entrenamiento ni procesos de alineación.
-- Riesgo de alucinación: no evaluado; al no haber benchmarks publicados, no puede cuantificarse la fiabilidad factual del modelo.
-- Limitaciones de contexto o idioma: se desconoce la ventana de contexto y los idiomas soportados, lo que impide garantizar su uso en producción multilingüe.
-- Restricciones de licencia: la licencia no está especificada, por lo que no puede confirmarse el uso comercial; es imprescindible consultar el repositorio original XinyiYu/Fastino-GLiDE-1.2 antes de cualquier despliegue comercial.
-- Caveat de producción: el repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación por parte de la comunidad; conviene tratar las cuantizaciones como no verificadas.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad en un modelo de este tamano; se recomienda Q4_K_M o superior para uso real.
-- El tag "decision-model" no viene acompanado de documentación sobre el formato de entrada/salida esperado, lo que dificulta su integración sin pruebas previas.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al ser un modelo entrenado principalmente en ingles y orientado a clasificacion, puede presentar sesgos propios de los datos de entrenamiento no declarados.
+- Riesgo de alucinacion: aunque es un modelo de clasificacion, no se descarta que en tareas generativas o conversacionales produzca salidas incorrectas; no hay evaluaciones publicadas que lo cuantifiquen.
+- Limitaciones de contexto e idioma: el unico idioma declarado es ingles; no se especifica la longitud de contexto, lo que impide garantizar el rendimiento en entradas largas.
+- Restricciones de licencia: la licencia "fastino-community" es personalizada; es imprescindible revisar el enlace de licencia antes de cualquier uso comercial, ya que las condiciones no estan resumidas en la informacion disponible.
+- Caveats para produccion: las cuantizaciones de baja precision (Q2_K, Q3_K_S, Q3_K_M) pueden degradar la calidad de clasificacion; se recomienda validar con datos propios antes de desplegar. La ausencia de benchmarks publicados impide comparar su rendimiento con alternativas. El modelo base es de terceros (XinyiYu) y esta publicacion es una cuantizacion no oficial, por lo que conviene contrastar con el repositorio original.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/Fastino-GLiDE-1.2-GGUF
-- Modelo original: https://huggingface.co/XinyiYu/Fastino-GLiDE-1.2
-- Perfil del mantenedor en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio de peticiones de modelos del mantenedor: https://huggingface.co/mradermacher/model_requests
-- Perfil de GitHub del mantenedor: https://github.com/mradermacher
+- Repositorio GGUF: https://huggingface.co/mradermacher/Fastino-GLiDE-1.2-GGUF
+- Modelo base: https://huggingface.co/XinyiYu/Fastino-GLiDE-1.2
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Fastino-GLiDE-1.2-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Fastino-GLiDE-1.2-GGUF
+- Licencia: https://huggingface.co/fastino/GLiDE/blob/main/LICENSE
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

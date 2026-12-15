@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mondattn/DongGuard-Ledger-V1-Qwen3.5-2B-LoRA",
+  "slug": "mondattn-dongguard-ledger-v1-qwen3-5-2b-lora",
+  "author": "mondattn",
+  "url": "https://huggingface.co/mondattn/DongGuard-Ledger-V1-Qwen3.5-2B-LoRA",
+  "created_at": "2026-12-15T09:18:00.000Z",
+  "updated_at": "2026-12-15T10:06:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qwen3_5",
+    "structured-output",
+    "vietnamese",
+    "text-generation",
+    "vi",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 43675104,
+  "storage_human": "44 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

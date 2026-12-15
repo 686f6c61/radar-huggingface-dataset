@@ -2,86 +2,84 @@
 
 ## Resumen
 
-`neelvarma/dinov2-saes` no es un modelo generativo, sino una colección de artefactos de interpretabilidad mecanicista: 15 autoencoders dispersos (sparse autoencoders, SAE) de tipo TopK entrenados por el autor para descomponer las activaciones internas de DINOv2, el transformer de visión autosupervisado de Meta AI. Los checkpoints se entrenaron sobre la salida del flujo residual de la capa 8 de los modelos `facebook/dinov2-with-registers-small` y `facebook/dinov2-with-registers-base`, y se distribuyen junto con sus configuraciones de entrenamiento, metadatos de evaluación y estadísticas de frecuencia de latentes.
+`neelvarma/dinov2-saes` es una coleccion de 15 autoencoders dispersos (SAE) de tipo TopK entrenados sobre activaciones del modelo de vision DINOv2 de Meta, concretamente sobre la variante `facebook/dinov2-with-registers-base` y variantes relacionadas. No es un modelo generativo: es un artefacto de investigacion para interpretabilidad mecanicista que permite descomponer las activaciones del transformer de vision en caracteristicas dispersas y analizables. Lo publica el autor `neelvarma` como material complementario del articulo *Decoding the Functional Roles of Register and High Norm Patch Tokens in Vision Transformers*.
 
-La relevancia del repositorio es de investigación: acompaña al trabajo *The Null Problem in SAE Ablations at Vision Transformer Register Tokens*, centrado en cómo las ablaciones sobre tokens register pueden producir resultados nulos o engañosos si el selector de posiciones no apunta a los tokens correctos. El propio autor documenta una auditoría de procedencia en la que los checkpoints etiquetados como `registers_only` fueron entrenados con un selector histórico que capturaba las cuatro posiciones finales de la secuencia `[257:261)`, en lugar de los verdaderos tokens register de DINOv2-with-registers, situados en `[1:5)`.
-
-El tamaño del repositorio es de 0,4 GB, la licencia de los pesos SAE y del material de investigación es CC BY 4.0, y el código del loader incluido usa MIT. No es un modelo con parámetros en el sentido de un LLM: cada SAE es un par codificador/decodificador lineal con codificación top-k sobre las activaciones del ViT base.
+El repositorio incluye los pesos de los SAE, sus configuraciones de entrenamiento, metadatos de frecuencias de latentes, un manifiesto (`checkpoint_manifest.json`) y un cargador de inferencia propio basado en `dictionary_learning`. El tamano total del repositorio es de aproximadamente 0,4 GB. Su relevancia actual radica en que los SAE sobre modelos de vision son una linea de trabajo emergente para entender que representan los tokens de registro y los tokens de parche de norma alta en ViT, un fenomeno poco estudiado en comparacion con los SAE sobre modelos de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sparse autoencoder TopK (codificador/decodificador lineal con codificación top-k) sobre activaciones residuales de un Vision Transformer; el modelo base es DINOv2 (ViT) |
-| Parametros totales | no disponible; el nombre de cada checkpoint indica el tamano de diccionario (por ejemplo `top_k_128`, `top_k_2048`) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (no es un modelo generativo; opera sobre activaciones de un ViT) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; procesa representaciones visuales) |
-| Licencia | CC BY 4.0 para los pesos SAE y el material de investigacion; MIT para el codigo del loader incluido |
-| Formato de pesos | PyTorch (`ae.pt`, state dict cargado mediante `dictionary_learning.trainers.top_k.AutoEncoderTopK`) |
+| Arquitectura | Autoencoder disperso TopK (SAE) sobre activaciones residuales de DINOv2 (ViT) |
+| Parametros totales | No disponible (depende del checkpoint; dimensiones y esparsidad en `checkpoint_manifest.json`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje; opera sobre activaciones de parches de imagen) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo de vision) |
+| Licencia | CC BY 4.0 para pesos y material de investigacion; MIT para el codigo del cargador incluido |
+| Formato de pesos | State dictionaries de PyTorch (`ae.pt`) con cargador propio `AutoEncoderTopK` |
 
 ## Arquitectura y entrenamiento
 
-Cada archivo es un autoencoder disperso TopK: un codificador que proyecta activaciones del flujo residual hacia un espacio latente de mayor dimensionalidad, una funcion de activacion que conserva exclusivamente los k elementos de mayor magnitud, y un decodificador que reconstruye la activacion original a partir de esa representacion dispersa. Los checkpoints se entrenaron sobre la salida residual de la capa 8 (`enc_res_out_layer_8`) de dos variantes de DINOv2 con tokens register: la small y la base. El nombre de cada directorio codifica el tamano de diccionario y el nivel de dispersión (por ejemplo `top_k_2048_6_1_...` o `top_k_128_6_0.05_...`).
+Cada checkpoint es un autoencoder disperso TopK que se entrena para reconstruir activaciones de la corriente residual de una capa concreta de DINOv2 (por ejemplo, `enc_res_out_layer_8`) manteniendo activas solo las k caracteristicas mas relevantes. Los nombres de checkpoint codifican la variante de DINOv2, la capa, la dimension del diccionario, el valor de k y la esparsidad (por ejemplo, `top_k_2048_6_1` o `top_k_128_6_0.05`). El entrenamiento se realiza con el framework `dictionary_learning`, que expone `AutoEncoderTopK`.
 
-La colección se publica como material asociado a una investigación sobre el problema nulo en ablaciones de SAE en tokens register de Vision Transformers. El autor preserva los nombres y el comportamiento históricos de los checkpoints `registers_only`, pese a que, según la auditoría incluida en `results/registers_only_provenance_audit/`, estos corresponden a posiciones de parche terminales y no a los verdaderos tokens register. Los SAE empleados en los análisis correctivos cuentan con configuraciones de entrenamiento sobre todos los tokens. No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO, que no aplican a este tipo de artefacto.
+Un punto tecnico importante documentado por el autor: los checkpoints etiquetados como `registers_only` se entrenaron con un selector historico que tomaba las cuatro posiciones finales de la secuencia `[257:261)`, mientras que DINOv2-with-registers coloca los tokens de registro reales en `[1:5)`. Por tanto, esos checkpoints no son SAE de solo-registros en sentido estricto, sino de posiciones terminales de parche; el autor conserva los nombres y el comportamiento historicos por trazabilidad. Los SAE usados en los analisis correctivos tienen configuraciones de entrenamiento sobre todos los tokens.
 
 ## Capacidades
 
-- Extraccion de caracteristicas dispersas: descompone activaciones de DINOv2 en un conjunto de latentes interpretables mediante codificacion top-k exacta.
-- Analisis de frecuencia de latentes: el repositorio incluye metadatos de frecuencia de latentes para estudiar que caracteristicas se activan y con que asiduidad.
-- Soporte de experimentos de ablacion: los checkpoints estan disenados para habilitar estudios de ablacion sobre latentes concretos y sobre tokens register.
-- Validacion de checkpoints: `checkpoint_manifest.json` documenta modelo base, capa, dimensiones, dispersión y pertenencia al release de 15 checkpoints del paper.
-- Carga mediante loader propio: los state dicts se cargan con `AutoEncoderTopK.from_pretrained`, no con la interfaz `AutoModel` de Transformers.
-- No ofrece generacion de texto, razonamiento, codigo, matematicas, vision directa, tool calling ni capacidades de agente; no es un modelo de proposito general.
+- Descomposicion de activaciones de DINOv2 en caracteristicas dispersas interpretables (diccionarios TopK).
+- Analisis de la funcion de tokens de registro y de tokens de parche de norma alta en ViT.
+- Extraccion de frecuencias de latentes y metadatos de evaluacion asociados a cada checkpoint.
+- Carga mediante el cargador incluido `AutoEncoderTopK.from_pretrained` (no usa la interfaz `AutoModel` de Transformers).
+- Codificacion exacta top-k por defecto; la codificacion basada en umbral no esta soportada en los checkpoints con buffer de umbral no finito.
+- Verificacion de integridad mediante `SHA256SUMS` y archivos de release con checksums fijados.
+- No dispone de generacion de texto, tool calling, capacidades de agente ni multilingues por su naturaleza de artefacto de interpretabilidad.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: analizar que caracteristicas visuales codifica internamente DINOv2 en la capa 8, activando latentes concretos y estudiando su respuesta a estimulos controlados.
-- Auditoria de metodologia de ablacion: reproducir y revisar la procedencia de los checkpoints `registers_only` para entender como un selector de posiciones erroneo puede producir resultados nulos espurios.
-- Estudio de tokens register: emplear las configuraciones sobre todos los tokens para aislar el papel funcional de los tokens register en el ViT.
-- Analisis de frecuencia y muerte de latentes: usar los metadatos incluidos para identificar latentes infrautilizados o redundantes en el diccionario aprendido.
-- Comparacion de tamanos de diccionario: contrastar SAE con diccionarios de 128 y 2048 unidades para evaluar el equilibrio entre dispersión y fidelidad de reconstruccion.
-- Verificacion de integridad de artefactos de investigacion: validar la reprod u cibilidad del release mediante `sha256sum -c SHA256SUMS` sobre los archivos y sobre los tres archivos comprimidos de `release-assets/`.
-- Base para pipelines de analisis visual interpretable: integrar los SAE como etapa de inspeccion en estudios que requieran explicar las representaciones de un backbone de vision.
+- Interpretabilidad de ViT en investigacion: cargar un SAE de una capa concreta de DINOv2 y analizar que caracteristicas se activan ante imagenes de ImageNet, para estudiar la funcion de los tokens de registro. Es adecuado porque los SAE estan entrenados especificamente sobre esas activaciones residuales.
+- Auditoria de tokens de registro y de parche de norma alta: usar los checkpoints con configuracion all-token para comparar la contribucion de cada tipo de token y validar hipotesis del articulo asociado.
+- Reproduccion de resultados del paper: descargar `release-assets/` con los archivos de checksum fijado y ejecutar `sha256sum -c SHA256SUMS` para verificar los 15 checkpoints y el archivo de resultados crudos.
+- Analisis de frecuencias de latentes: explotar los metadatos de frecuencia para identificar caracteristicas raras o dominantes y filtrar diccionarios antes de estudios posteriores.
+- Deteccion de artefactos de entrenamiento: el smoke test con entrada cero y codificacion top-k exacta permite descartar checkpoints con parametros no finitos (se documenta un caso concreto no apto para inferencia).
+- Base para nuevos SAE sobre vision: reutilizar las configuraciones de entrenamiento y el cargador como plantilla para entrenar SAE sobre otras capas o variantes de DINOv2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye una prueba de humo (smoke test) de entrada cero con codificacion top-k exacta: 14 de los 15 checkpoints producen salidas finitas y 1 falla por contener valores no finitos. El autor advierte explicitamente de que esta prueba no establece la reproduccion de las metricas reportadas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el smoke test de validacion no establece la reproduccion de las metricas reportadas en el articulo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repositorio completo ocupa 0,4 GB, por lo que los SAE individuales son de tamano reducido.
-- GPU recomendadas: al ser autoencoders lineales de pequeña escala, no requieren GPU especifica; pueden ejecutarse en CPU, como muestra el ejemplo del autor (`device="cpu"`).
-- Compatibilidad con GPU de consumo: previsiblemente cabe en cualquier GPU de consumo, dado el tamano del artefacto, aunque no se aportan cifras de memoria concretas.
-- Opciones de despliegue: carga mediante PyTorch y el loader `dictionary_learning.trainers.top_k.AutoEncoderTopK`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
-- Nota operativa: un checkpoint (`saes/facebook_dinov2-with-registers-small/enc_res_out_layer_8_top_k_128_6_0.05_33958568_registers_only/trainer_0/ae.pt`) contiene valores no finitos y no es apto para inferencia; ademas, ningun checkpoint admite codificacion basada en umbral, solo codificacion top-k exacta.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 0,4 GB, por lo que los checkpoints individuales son pequenos y caben en CPU o en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el ejemplo de carga del autor usa `device="cpu"`.
+- Cabe en GPU consumer: si, con alta probabilidad, dado el tamano reducido de los state dictionaries; no se da una cifra de VRAM concreta.
+- Opciones de despliegue: cargador propio `AutoEncoderTopK` del paquete `dictionary_learning` incluido en el repositorio; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de artefacto).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros releases de SAE comparables con los que contrastar parametros, contexto, rendimiento, licencia y disponibilidad. Como referencia de categoria, existen colecciones de SAE para modelos de lenguaje, pero sus modelos base, dimensiones y objetivos difieren de los de este repositorio de SAE para un backbone de vision, por lo que una comparacion directa carece de datos verificables en esta ficha.
+| Modelo | Tipo | Base | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `neelvarma/dinov2-saes` | Coleccion de 15 SAE TopK sobre DINOv2 | DINOv2-with-registers (ViT) | CC BY 4.0 (pesos) / MIT (codigo) | Hugging Face, 0 descargas, 1 like |
+| SAE de interpretabilidad sobre LLM (por ejemplo, familias tipo Gemma Scope o SAE de Anthropic) | SAE sobre modelos de lenguaje | LLM transformer | Variable | Publicos, pero sobre texto, no vision |
+| SAE sobre CLIP / ViT sin registros | SAE sobre vision | CLIP o DINOv2 sin registers | Variable | No disponible en la informacion proporcionada |
+
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa numerica de rendimiento con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo ni de proposito general: no genera texto, no razona y no procesa lenguaje; su funcion es descomponer activaciones de un ViT concreto.
-- Dependencia del modelo base y de la capa: cada SAE esta atado a `facebook/dinov2-with-registers-small` o `-base` y a la capa 8; los pesos del modelo base y las muestras de ImageNet se obtienen por separado para la reproduccion.
-- Checkpoint no valido: uno de los 15 contiene valores no finitos y no es adecuado para inferencia, aunque se conserva por trazabilidad.
-- Codificacion por umbral no soportada: ningun checkpoint dispone de buffer de umbral valido; solo funciona la codificacion top-k exacta del loader por defecto.
-- Ambiguedad de nomenclatura: los checkpoints `registers_only` no corresponden a los verdaderos tokens register de DINOv2-with-registers, sino a posiciones de parche terminales; interpretarlos como SAE de register unicamente seria un error.
-- Alcance de la validacion: la prueba de humo no demuestra la reproduccion de las metricas del paper; se requiere trabajo adicional para verificar los resultados reportados.
-- Disponibilidad del codigo fuente de investigacion: el repositorio `github.com/NVarma77/null-problem-sae-ablation` puede estar restringido, lo que limita la reproducibilidad completa.
-- Licencia: los pesos SAE y el material de investigacion usan CC BY 4.0, con atribucion obligatoria; el loader usa MIT. Conviene revisar `LICENSE`, `LICENSE-PAPER-DATA.md`, `NOTICE.md` y `LICENSES/` para los terminos de terceros antes de cualquier uso, incluido el comercial.
-- Riesgo de sobreinterpretacion: los latentes de un SAE no constituyen por si mismos una explicacion causal del comportamiento del modelo base; las afirmaciones causales requieren experimentos de ablacion validados.
+- Un checkpoint (`saes/facebook_dinov2-with-registers-small/enc_res_out_layer_8_top_k_128_6_0.05_33958568_registers_only/trainer_0/ae.pt`) contiene parametros no finitos y no es apto para inferencia; se conserva solo por trazabilidad.
+- Los checkpoints `registers_only` no corresponden a tokens de registro reales: el selector historico tomaba `[257:261)` en lugar de `[1:5)`. Interpretarlos como SAE de solo-registros induce a error.
+- La codificacion basada en umbral no esta soportada en checkpoints con buffer de umbral no finito; debe usarse la codificacion top-k exacta por defecto.
+- El smoke test de validacion no garantiza la reproduccion de las metricas del articulo.
+- Los pesos base de DINOv2 y las muestras de ImageNet se obtienen por separado para la reproduccion.
+- El cargador no usa la interfaz `AutoModel` de Transformers; requiere el codigo incluido en el repositorio.
+- Riesgo de alucinacion y sesgos: no aplica en el sentido habitual de un modelo generativo, pero los SAE heredan los sesgos de las representaciones de DINOv2 subyacentes.
+- Restricciones de licencia: los pesos y material de investigacion son CC BY 4.0 (requieren atribucion); el codigo del cargador es MIT. Revisar `LICENSE`, `LICENSE-PAPER-DATA.md`, `NOTICE.md` y `LICENSES/` para terminos de terceros.
+- Repositorio con 0 descargas y 1 like: ecosistema minimo, sin garantia de mantenimiento ni soporte.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/neelvarma/dinov2-saes
-- Repositorio del paper (acceso posiblemente restringido): https://github.com/NVarma77/null-problem-sae-ablation
-- DINOv2 en Hugging Face Transformers: https://huggingface.co/docs/transformers/main//model_doc/dinov2
-- Repositorio oficial de DINOv2 (Meta AI, FAIR): https://github.com/facebookresearch/dinov2
-- Sitio de DINOv2: https://dinov2.metademolab.com/
-- Articulo de referencia sobre DINO, DINOv2 y DINOv3: https://www.mlguerrilla.com/models/dino
-- Vision Transformers Need Registers (paper citado por el repositorio oficial): https://github.com/facebookresearch/dinov2
-- DINOv2: Learning Robust Visual Features without Supervision (paper citado por el repositorio oficial): https://github.com/facebookresearch/dinov2
+- Hugging Face: https://huggingface.co/neelvarma/dinov2-saes
+- Repositorio fuente del articulo: https://github.com/NVarma77/decoding-register-patch-transformers
+- Modelo base DINOv2-with-registers: https://huggingface.co/facebook/dinov2-with-registers-base

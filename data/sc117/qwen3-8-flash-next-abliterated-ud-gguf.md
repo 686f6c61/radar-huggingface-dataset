@@ -2,85 +2,89 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-abliterated-UD-GGUF es una cuantizacion GGUF de la familia Qwen3.8-Flash-Next, publicada por el usuario SC117, en la que se ha eliminado la direccion de rechazo (abliteration) sobre los cuantizados dinamicos oficiales de Unsloth. El modelo base es `unsloth/Qwen3.8-Flash-Next-GGUF` (Dynamic v3.1), y la fuente de los pesos abliterados es la release de orcarouter `Qwen3.8-Flash-Next-Uncensored-GGUF`. El resultado es un modelo de 176.943.899.520 parametros (unos 177.000 millones) con arquitectura Mixture-of-Experts, orientado a generacion de texto, razonamiento y tareas multimodales imagen-texto.
+Qwen3.8-Flash-Next-abliterated-UD-GGUF es una cuantización GGUF de tipo "abliterated" del modelo Qwen3.8-Flash-Next, publicada por el usuario SC117. Se construye a partir de los cuantizados dinámicos oficiales de Unsloth (Unsloth Dynamic v3.1: UD-IQ1_S, UD-IQ2_XS, UD-IQ3_XXS y UD-IQ4_XS) y sustituye únicamente 144 tensores de proyección de escritura al flujo residual, distribuidos en 48 capas, por los pesos equivalentes de la versión abliterated de orcarouter. El resto de los 1080 tensores —incluidos embeddings, cabeza de salida y la tabla de n-gramas de 51.000 millones— permanecen idénticos byte a byte a los oficiales.
 
-La innovacion del repositorio no es el modelo en si, sino el metodo de transplant: se sustituyen unicamente 144 tensores de proyeccion de escritura al flujo residual a lo largo de 48 capas, manteniendo intactos los otros 1080 tensores (incluidos token_embd, la cabeza de salida y una tabla de n-gramas de 51.000 millones de parametros). Los tensores objetivo en Q8_0 se copian byte a byte; los de baja precision se recuantizan con la imatrix oficial de Unsloth conservando el tipo por capa original. El resultado son cuatro niveles (UD-IQ1_S, UD-IQ2_XS, UD-IQ3_XXS y UD-IQ4_XS) con exactamente el mismo tamano que los oficiales.
+El propósito del modelo es eliminar la "dirección de rechazo" del modelo base para obtener un modelo sin censura, orientado a red-teaming, investigación de seguridad y evaluación de robustez. Al mantener intacta la asignación de tipos por capa y el tamaño exacto de cada nivel de cuantización, se preserva el rendimiento y la velocidad del cuantizado original sin penalización de espacio. El modelo base tiene 176.943.899.520 parámetros totales según los metadatos del Hub, arquitectura de mezcla de expertos (MoE), soporte multimodal image-text-to-text y una ventana de contexto larga.
 
-Es relevante para quienes necesitan un modelo de gran contexto y razonamiento sin las restricciones de rechazo del modelo original, especialmente en escenarios de red-teaming y evaluacion de robustez. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino. El repo tiene un tamano de 267 GB y un numero muy bajo de descargas (39) y likes (2) en el momento de la consulta.
+La relevancia actual radica en que ofrece una alternativa sin rechazos sobre un modelo MoE de gran tamaño y contexto largo, manteniendo la licencia Apache 2.0 y compatibilidad con llama.cpp, lo que facilita su despliegue local en configuraciones de hardware muy diversas gracias a los cuatro niveles de cuantización de baja precisión disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) sobre transformer; detalles de capas y atencion no disponibles |
-| Parametros totales | 176.943.899.520 (aprox. 177.000 millones) |
+| Arquitectura | Mezcla de expertos (MoE), transformer; cuantización GGUF dinámica v3.1 con asignación de tipos por tensor |
+| Parametros totales | 176.943.899.520 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (etiquetado como long-context en la model card) |
-| Tipos de cuantizacion | GGUF: UD-IQ1_S, UD-IQ2_XS, UD-IQ3_XXS, UD-IQ4_XS (tipos por capa dinamicos de Unsloth Dynamic v3.1) |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
+| Longitud de contexto | no disponible (etiquetado como long-context) |
+| Tipos de cuantizacion | UD-IQ1_S, UD-IQ2_XS, UD-IQ3_XXS, UD-IQ4_XS |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo base como un MoE de la familia Qwen3.8-Flash-Next, con 48 capas identificadas en el proceso de transplant y una tabla de n-gramas de 51.000 millones de parametros integrada entre los tensores no modificados. No se especifican en la informacion disponible el numero de expertos, la dimension oculta, el mecanismo de atencion ni el numero de tokens de entrenamiento del modelo original.
+El modelo es una variante abliterated de Qwen3.8-Flash-Next, un modelo de mezcla de expertos con 176.943.899.520 parámetros totales. La cuantización se realiza sobre los cuantizados dinámicos oficiales de Unsloth (Dynamic v3.1), que emplean calibración con imatrix y asignación dinámica de tipos por tensor. La intervención abliterated sustituye 144 tensores de proyección de escritura al flujo residual en 48 capas por los pesos correspondientes de la versión Q8_0 de orcarouter.
 
-El proceso de abliteracion aplicado en este repositorio consiste en sustituir 144 tensores de proyeccion de escritura al flujo residual por los correspondientes pesos abliterados de la release de orcarouter. La metodologia preserva la asignacion de tipos por capa de Unsloth Dynamic v3.1: los tensores Q8_0 se copian byte a byte, los Q2_0 se recodifican con la convencion de doble candidato de escala de Unsloth y los Q5_K, Q6_K, Q5_0 e IQ4_NL se recuantizan con la imatrix oficial de Unsloth al tipo original. No se realiza ningun ciclo completo de desquantizacion-cuantizacion del modelo, ni se cambia el tipo de ningun tensor, ni se modifican los tensores no objetivo. El autor indica verificacion por tensor con blake2b para confirmar la identidad byte a byte de los tensores no sustituidos.
+El método de cuantización es quirúrgico: los objetivos Q8_0 se copian byte a byte; los objetivos Q2_0 se recodifican con la convención de escala de dos candidatos de Unsloth; y los objetivos Q5_K, Q6_K, Q5_0 e IQ4_NL se recuantizan con la imatrix oficial de Unsloth manteniendo el tipo original. No se realiza ningún bucle de desquantización-cuantización de modelo completo, ni se cambia la asignación de tipos por capa, ni se modifican los tensores no objetivo. El resultado son cuatro niveles de cuantización con exactamente el mismo tamaño que los oficiales.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La model card menciona una tabla de n-gramas de 51.000 millones de parámetros como parte de los tensores no modificados, lo que sugiere un componente de decodificación especulativa o de predicción de n-gramas en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento multi-paso (etiqueta `reasoning` en la model card).
-- Procesamiento de imagen y texto (`image-text-to-text` como pipeline declarado).
-- Contexto largo (etiqueta `long-context`), aunque la longitud exacta no esta disponible.
-- Comportamiento sin rechazo (uncensored/abliterated), orientado a red-teaming.
-- Inferencia via llama.cpp y compatibilidad con endpoints (`endpoints_compatible`).
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Generación de texto y razonamiento, con etiquetas think para modo de razonamiento explícito.
+- Procesamiento multimodal image-text-to-text (pipeline declarado en el Hub).
+- Capacidades de mezcla de expertos (MoE) con activación selectiva de parámetros.
+- Soporte de contexto largo (etiquetado como long-context).
+- Capacidades multilingües limitadas a inglés (en) y chino (zh).
+- Orientado a red-teaming y evaluación de robustez al haber eliminado la dirección de rechazo.
+- Compatible con llama.cpp y endpoints compatibles (endpoints_compatible).
+- No se dispone de información sobre tool calling, function calling ni soporte de agentes multi-paso.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de robustez: el modelo permite generar respuestas que el modelo original rechazaria, lo que facilita la construccion de conjuntos de pruebas adversarios y la evaluacion de filtros de seguridad en pipelines propios.
-- Investigacion sobre alineacion y abliteration: sirve para comparar el comportamiento del modelo base frente a la version con la direccion de rechazo eliminada, aislando el efecto de los 144 tensores sustituidos sobre las respuestas.
-- Despliegue en hardware de consumo: los niveles UD-IQ1_S y UD-IQ2_XS permiten ejecutar un MoE de 177.000 millones de parametros en equipos con VRAM limitada mediante llama.cpp, manteniendo el mismo tamano que los cuantizados oficiales.
-- Procesamiento de documentos con imagenes: el pipeline image-text-to-text permite extraer y resumir informacion de capturas, formularios o diagramas combinados con texto largo.
-- Asistentes conversacionales en ingles y chino: el soporte nativo de ambos idiomas y el contexto largo lo hacen adecuado para atencion al cliente o analisis de conversaciones multi-turno en esos mercados.
-- Generacion de contenido y analisis en entornos controlados: al no aplicar rechazo, es util en flujos internos de analisis de contenido sensible donde se requiere cobertura completa de temas.
-- Evaluacion comparativa de cuantizaciones: al conservar exactamente la asignacion de tipos y el tamano de los cuantizados oficiales de Unsloth, permite medir el impacto del transplant de abliteration sin confundirlo con diferencias de cuantizacion.
+- Red-teaming y auditoría de seguridad: el modelo permite generar respuestas sin rechazo para probar la robustez de sistemas de moderación, clasificadores de contenido y filtros de seguridad en pipelines de evaluación adversarial.
+- Investigación sobre alineación y seguridad de IA: al eliminar la dirección de rechazo, sirve para estudiar cómo se comporta el modelo base sin las capas de refusal y comparar distribuciones de respuestas frente a la versión oficial.
+- Evaluación de cuantizaciones de baja precisión: los cuatro niveles UD-IQ1_S a UD-IQ4_XS permiten medir el impacto de la cuantización extrema en un MoE de 176.000 millones de parámetros sin alterar la asignación de tipos del original.
+- Análisis multimodal en contexto largo: el pipeline image-text-to-text y la ventana de contexto larga permiten procesar documentos extensos con imágenes asociadas, como informes técnicos o capturas de pantalla en inglés o chino.
+- Despliegue local en hardware limitado: los niveles IQ1_S e IQ2_XS reducen el peso del modelo lo suficiente para ejecutarlo en GPU de consumo o en configuraciones con memoria unificada, manteniendo el mismo tamaño que los cuantizados oficiales.
+- Generación de contenido en inglés y chino: para aplicaciones que requieran respuestas sin restricciones editoriales en esos dos idiomas, como generación creativa o análisis de contenido sensible en investigación.
+- Benchmarking de cuantización dinámica: comparar el rendimiento de los cuatro niveles frente a los cuantizados oficiales de Unsloth para validar que la sustitución de 144 tensores no degrada la calidad más allá de lo esperado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: dependera del nivel elegido. El repo completo ocupa 267 GB; los niveles individuales no se detallan en la informacion disponible, pero al conservar el tamano de los cuantizados oficiales de Unsloth se situan en el rango habitual de sus equivalentes IQ1_S a IQ4_XS para un modelo de este tamano.
-- GPU recomendadas: no disponible de forma especifica. Para los niveles superiores se requiere hardware de clase A100/H100 o multiples GPU; los niveles inferiores pueden ejecutarse con offload a CPU y RAM.
-- Cabe en GPU de consumo: los niveles UD-IQ1_S y UD-IQ2_XS estan pensados para escenarios con VRAM limitada, aunque el tamano exacto por nivel no se especifica; se recomienda consultar los archivos del repositorio.
-- Opciones de despliegue: llama.cpp (formato nativo), y por extension los runners compatibles con GGUF como Ollama o LM Studio; la model card menciona `endpoints_compatible`.
+- VRAM estimada: no disponible de forma explícita. El tamaño del repositorio es de 267,0 GB, que corresponde a la suma de los cuatro niveles de cuantización. El nivel UD-IQ1_S es el más ligero y el UD-IQ4_XS el más pesado; el tamaño exacto por nivel no se detalla en la información proporcionada.
+- GPU recomendadas: no disponible. Con 176.943.899.520 parámetros totales y cuantización de 1 a 4 bits, los niveles bajos podrían caber en GPU de consumo de gama alta con memoria suficiente, pero no se especifican modelos concretos.
+- Cabe en consumer GPU: no disponible de forma explícita; depende del nivel de cuantización y de la memoria de la GPU.
+- Opciones de despliegue: llama.cpp (formato GGUF), endpoints compatibles. No se mencionan vLLM, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF | 176.900 M | no disponible | Apache 2.0 | GGUF | Abliterated, 4 niveles UD, mismo tamano que oficial |
-| unsloth/Qwen3.8-Flash-Next-GGUF | 176.900 M | no disponible | Apache 2.0 | GGUF | Base oficial Dynamic v3.1, con rechazo |
-| orcarouter/Qwen3.8-Flash-Next-Uncensored-GGUF | 176.900 M | no disponible | no disponible | GGUF | Fuente de los pesos abliterados (nivel Q8_0) |
+| SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF | 176.943.899.520 | no disponible | apache-2.0 | GGUF | Abliterated, 4 niveles UD, mismo tamaño que oficial |
+| unsloth/Qwen3.8-Flash-Next-GGUF | no disponible | no disponible | no disponible | GGUF | Cuantizados dinámicos oficiales v3.1, base del modelo |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored-GGUF | no disponible | no disponible | no disponible | GGUF | Fuente de los pesos abliterated (nivel Q8_0) |
+
+No se dispone de datos de benchmarks ni de parámetros de los modelos comparables más allá de lo indicado.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la direccion de rechazo, lo que incrementa el riesgo de generar contenido danino, ilegal o sensible; no es adecuado para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para esta version.
-- Solo se declaran ingles y chino; el rendimiento en castellano no esta documentado.
-- La longitud de contexto exacta no se especifica en la informacion disponible, aunque se etiqueta como long-context.
-- El proceso de transplant solo sustituye 144 tensores; el resto del comportamiento, incluidos sesgos del modelo base, se conserva intacto.
-- El numero de descargas y likes es muy bajo, por lo que no hay validacion comunitaria extensa del resultado.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base y de la release de orcarouter antes de un uso comercial.
-- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad en produccion.
+- El modelo ha eliminado la dirección de rechazo, por lo que puede generar contenido que el modelo base rechazaría; no es adecuado para aplicaciones de producción orientadas al público general sin moderación adicional.
+- Riesgo de alucinación no cuantificado en la información disponible; al ser una cuantización de baja precisión (hasta IQ1_S), la degradación de calidad puede ser significativa en los niveles más bajos.
+- Idiomas soportados limitados a inglés y chino; no hay soporte declarado para castellano.
+- La licencia Apache 2.0 permite uso comercial, pero el comportamiento sin censura puede incumplir políticas de uso aceptable en determinados contextos.
+- La sustitución de 144 tensores puede introducir diferencias de comportamiento respecto al modelo base no evaluadas con benchmarks en la información disponible.
+- No se dispone de información sobre la longitud de contexto real, los parámetros activos del MoE ni el rendimiento en tareas estándar.
+- El tamaño del repositorio (267,0 GB) implica requisitos de almacenamiento considerables para descargar todos los niveles.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF
+- Hugging Face: https://huggingface.co/SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF
 - Modelo base (Unsloth Dynamic v3.1): https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF
-- Fuente de los pesos abliterados: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-GGUF
+- Fuente de pesos abliterated (orcarouter): https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-GGUF
 - README en chino: https://huggingface.co/SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF/blob/main/README.zh-CN.md

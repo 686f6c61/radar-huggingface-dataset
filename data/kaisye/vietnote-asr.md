@@ -2,115 +2,118 @@
 
 ## Resumen
 
-VietNote ASR es un modelo de reconocimiento automatico del habla (ASR) en streaming disenado especificamente para vietnamita con salpicaduras de ingles (code-switching), desarrollado por Kaisye. A diferencia de los modelos ASR multilingues de gran tamano, VietNote ASR es un modelo compacto de 77,7 millones de parametros que puede ejecutarse en CPU en tiempo real, lo que lo hace adecuado para despliegues en dispositivos de gama baja, moviles y sistemas embebidos.
+VietNote-Zipformer-78M-Streaming es un modelo de reconocimiento automático del habla (ASR) en streaming para vietnamita con cambio de código a inglés (code-switching), desarrollado por Kaisye como parte del proyecto VietNote ASR. Se trata de un transductor Zipformer2 causal de 77,7 millones de parámetros entrenado con icefall y k2, pensado para ejecutarse en tiempo real incluso en CPU, sin necesidad de GPU.
 
-El modelo aborda un problema concreto: la mayoria de los sistemas ASR abiertos para vietnamita fallan cuando el hablante intercala palabras o frases en ingles, algo muy comun en contextos profesionales y tecnicos en Vietnam. VietNote ASR reconoce aproximadamente el 75% de las palabras en ingles dentro de discurso vietnamita, frente al 14-36% de otros modelos abiertos, y se situa a la par de APIs comerciales como Soniox (76%).
+El modelo aborda un problema concreto y poco cubierto por los modelos abiertos de vietnamita: reconocer palabras en inglés intercaladas en discurso vietnamita. Según el autor, identifica alrededor del 75,5 % de las palabras en inglés dentro de habla vietnamita, frente al 14-36 % de los modelos abiertos comparados y cerca del 78 % de una API comercial (Soniox). Emite fragmentos de 640 ms (32 frames) con 128 frames de contexto izquierdo, lo que permite subtitulado en directo.
 
-La arquitectura es un Zipformer2 causal de tamano M con transductor sin estado (stateless transducer), entrenado con icefall y exportado a ONNX para su uso con sherpa-onnx. El modelo se distribuye bajo licencia Apache-2.0 y esta disponible en variantes fp32 e int8, tanto en modo streaming como offline, con un modelo complementario de puntuacion y capitalizacion basado en XLM-RoBERTa.
+Su relevancia actual radica en que combina streaming real, tamaño reducido (83 MB en int8) y buen rendimiento zero-shot en dominios no vistos, con despliegue sencillo vía sherpa-onnx en Linux, macOS, Windows, Android, iOS y Raspberry Pi. La licencia CC BY-NC-SA 4.0 limita el uso comercial sin contacto previo con el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Zipformer2 causal (tamano M), transductor sin estado (stateless transducer), perdida RNN-T podada |
-| Parametros totales | 77,7 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 640 ms de chunks (32 frames) con 128 frames de contexto izquierdo en streaming |
-| Tipos de cuantizacion | fp32 e int8 (cuantizacion por canal) |
-| Idiomas soportados | vietnamita (vi), ingles (en) con code-switching vi-en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (encoder, decoder, joiner); PyTorch (.pt) para fine-tuning |
+| Arquitectura | Zipformer2 causal (tamaño M), transductor stateless con pérdida RNN-T podada |
+| Parametros totales | 77,7 M (78 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 128 frames de contexto izquierdo; chunks de streaming de 640 ms (32 frames) |
+| Tipos de cuantizacion | fp32 e int8 (cuantización por canal); int8 por tensor rompe la emisión de texto |
+| Idiomas soportados | vietnamita (vi) e inglés (en), con cambio de código |
+| Licencia | CC BY-NC-SA 4.0 (pesos); código en GitHub bajo Apache-2.0 |
+| Formato de pesos | ONNX (sherpa-onnx) y PyTorch (`pytorch/pretrained.pt` para fine-tuning con icefall) |
+| Vocabulario | BPE de 6.144 tokens compartido entre vietnamita e inglés |
+| Entrenamiento | icefall, ~1.500 h de audio, 45 épocas, media de 2 checkpoints |
+| Tamaño del repo | 2,8 GB |
 
 ## Arquitectura y entrenamiento
 
-VietNote ASR emplea una arquitectura Zipformer2 causal de tamano M con un transductor sin estado y perdida RNN-T podada. El vocabulario es un modelo BPE de 6.144 tokens compartido entre vietnamita e ingles, lo que permite manejar el code-switching sin tokens especiales de cambio de idioma. La naturaleza causal del encoder y el diseno de transductor sin estado permiten la inferencia en streaming con chunks de 640 ms (32 frames) y 128 frames de contexto izquierdo, manteniendo una latencia baja y un consumo de memoria contenido.
+El modelo es un transductor Zipformer2 causal en configuración tamaño M, con decodificador stateless y pérdida RNN-T podada (pruned RNN-T loss), implementado sobre el ecosistema icefall y k2. El vocabulario es un BPE de 6.144 tokens compartido entre vietnamita e inglés, lo que facilita el reconocimiento de code-switching sin cambiar de modelo ni de tokenizador. La variante streaming procesa chunks de 640 ms (32 frames) con 128 frames de contexto izquierdo, lo que introduce una latencia mínima pero mantiene coherencia en transcripción continua.
 
-El entrenamiento se realizo con el framework icefall sobre aproximadamente 1.500 horas de audio, durante 45 epocas, promediando 2 checkpoints. Los datos incluyen conjuntos publicos de habla vietnamita, datos de code-switching vietnamita-ingles recopilados especificamente, habla sintetica (TTS) y una porcion de datos no compartibles; parte de las etiquetas se generaron automaticamente. Los splits de entrenamiento de FLEURS y VIVOS estan incluidos, mientras que no se uso ninguna parte de VietMed ni GigaSpeech2 para el entrenamiento. Las etiquetas estan en minusculas y los numeros se escriben como palabras (normalizador 1.3 del repositorio de GitHub).
+El entrenamiento se realizó con icefall sobre aproximadamente 1.500 horas de audio durante 45 épocas, promediando dos checkpoints. El autor indica que el modelo se entrenó con los splits de entrenamiento de FLEURS y VIVOS; no se detalla la composición completa del dataset ni si hubo etapas de RLHF o DPO (en ASR no son habituales). Como innovaciones destacables, el paquete incluye un restaurador de puntuación y mayúsculas basado en XLM-RoBERTa base con vocabulario podado a 24k tokens en ONNX (206 MB en int8), y un módulo de ITN (inverse text normalization) en el repositorio de GitHub que convierte números escritos en palabras a dígitos, gestiona autocorrecciones del hablante y normaliza formatos como fechas o marcadores deportivos.
 
 ## Capacidades
 
-- Reconocimiento de voz en streaming con chunks de 640 ms y contexto izquierdo de 128 frames, apto para subtitulado en vivo.
-- Code-switching vietnamita-ingles: reconoce aproximadamente el 75% de las palabras en ingles dentro de discurso vietnamita.
-- Reconocimiento offline de archivos completos (variantes `offline/fp32` y `offline/int8`), con aproximadamente 1 punto de mejora respecto a streaming.
-- Generacion de texto en minusculas con numeros como palabras; el repositorio de GitHub incluye un modulo de ITN (inverse text normalization) que convierte los numeros a digitos y formatos como `1,5 ty`, `250.000`, `15/12` o `ty so 2-1`.
-- Modelo complementario de puntuacion y capitalizacion basado en XLM-RoBERTa base exportado a ONNX, que restaura mayusculas y signos de puntuacion.
-- Manejo de autocorrecciones del hablante ("ba… a khong, bon trieu" se convierte en 4 trieu).
-- Soporte de hotwords a traves de sherpa-onnx para sesgar el reconocimiento hacia terminos concretos.
-- Ejecucion en Linux, macOS, Windows, Android, iOS y Raspberry Pi mediante sherpa-onnx.
-- No soporta tool calling, function calling ni razonamiento multi-paso; es un modelo puramente ASR.
+- Reconocimiento de voz en streaming en tiempo real con chunks de 640 ms y contexto izquierdo de 128 frames.
+- Reconocimiento de code-switching vietnamita-inglés: ~75,5 % de palabras en inglés identificadas dentro de habla vietnamita.
+- Transcripción en modo offline para ficheros completos, con ~1 punto de mejora respecto al modo streaming.
+- Puntuación y mayúsculas mediante el modelo complementario `punct/` (XLM-RoBERTa base en ONNX).
+- Normalización de texto inversa (ITN) con el código del repositorio: dígitos, fechas, formatos monetarios y marcadores.
+- Gestión de autocorrecciones del hablante ("ba… à không, bốn triệu" → 4 triệu).
+- Soporte de hotwords para sesgar el reconocimiento hacia términos concretos.
+- Ejecución en CPU sin GPU, con variantes int8 para dispositivos móviles y Raspberry Pi.
+- Decodificación con `modified_beam_search` y `max_active_paths` configurable.
+- No incluye capacidades de visión, audio generativo, tool calling ni razonamiento multi-paso: es exclusivamente un modelo ASR.
 
 ## Casos de uso
 
-- Subtitulado en vivo de reuniones y clases: el modelo procesa audio en chunks de 640 ms con contexto izquierdo de 128 frames, lo que permite generar subtitulos con latencia baja en tiempo real sobre CPU, sin necesidad de GPU.
-- Transcripcion de reuniones tecnicas con terminologia en ingles: gracias a su capacidad de code-switching, reconoce terminos como "deploy", "pipeline" o "deadline" intercalados en discurso vietnamita, algo que los modelos abiertos genericos no capturan.
-- Asistentes de voz en dispositivos moviles: la variante int8 (83 MB) se ejecuta en telefonos y CPUs pequenas mediante sherpa-onnx, habilitando dictado por voz y comandos en aplicaciones Android e iOS sin conexion a la nube.
-- Transcripcion de entrevistas y podcasts: la variante offline (fp32 o int8) procesa archivos completos con una precision aproximadamente 1 punto superior a la streaming, adecuada para pipelines de post-produccion.
-- Documentacion clinica en vietnamita: el modelo obtiene un 13,87% de SyER en el test zero-shot de VietMed, lo que lo hace viable para transcripcion de notas medicas donde se mezclan terminos vietnamitas e ingleses.
-- Sistemas de atencion al cliente: integrado en un pipeline con el restaurador de puntuacion y capitalizacion, puede transcribir llamadas con formato legible y numeros normalizados (importes, fechas, telefonos) para su procesamiento posterior.
-- Fine-tuning para dominios especificos: el checkpoint PyTorch (`pytorch/pretrained.pt`, 311 MB) y la receta de icefall permiten adaptar el modelo a vocabulario especializado o acentos concretos con datos propios.
-- Despliegue en Raspberry Pi y sistemas embebidos: la combinacion de sherpa-onnx y la variante int8 permite reconocimiento de voz local en hardware de bajo consumo para kioscos, domotica o dispositivos industriales.
+- Subtitulado en directo de reuniones y clases en vietnamita con términos técnicos en inglés: el modelo procesa chunks de 640 ms y reconoce ~75,5 % de palabras en inglés, lo que lo hace adecuado para ponentes que mezclan ambos idiomas.
+- Transcripción de atención al cliente en call centers vietnamitas: el modo offline con int8 (88 MB) permite procesar grabaciones completas en servidores CPU sin GPU, con puntuación y mayúsculas añadidas por el modelo complementario.
+- Aplicaciones móviles de dictado y notas de voz: la variante `streaming/int8` (83 MB) se ejecuta vía sherpa-onnx en Android e iOS, con latencia compatible con dictado en tiempo real.
+- Asistentes de voz en dispositivos embebidos (Raspberry Pi): el runtime sherpa-onnx soporta Raspberry Pi y el modelo int8 cabe en memoria reducida, lo que permite integrar ASR local sin conexión.
+- Generación de actas y resúmenes de reuniones técnicas: combinando la transcripción con ITN y el restaurador de puntuación se obtiene texto listo para procesar por un LLM posterior.
+- Investigación en ASR code-switching vietnamita-inglés: el modelo sirve como referencia zero-shot en VietMed, GigaSpeech2 y FLEURS, y el checkpoint PyTorch (`pytorch/pretrained.pt`, 311 MB) permite fine-tuning con icefall.
+- Sistemas de accesibilidad para personas con discapacidad auditiva en entornos vietnamitas: el streaming en CPU facilita desplegar subtitulado en equipos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (SyER, %, todos los sistemas re-ejecutados en la misma maquina y con el mismo normalizador de texto; la marca de estrella indica zero-shot para VietNote ASR):
+Datos declarados por el autor (SyER en %, todos los sistemas re-ejecutados en la misma máquina y con el mismo normalizador de texto; ⭐ indica zero-shot para VietNote):
 
-| Sistema | Tipo | VietMed | GigaSpeech2 | FLEURS+VIVOS | Code-switching dev | Palabras en ingles |
+| Sistema | Tipo | VietMed ⭐ | GigaSpeech2 ⭐ | FLEURS+VIVOS | Code-switching dev | Palabras en inglés |
 |---|---|---|---|---|---|---|
-| VietNote ASR | streaming | 13,87 | 10,65 | 6,88 | 9,62 | 75,5% |
-| hynt Zipformer 30M streaming | streaming | 14,30 | 8,87 | 7,73 | 12,58 | 24,7% |
-| Moonshine streaming tiny vi | streaming | 19,74 | 14,38 | 10,50 | 22,10 | 20,8% |
-| hynt Zipformer 150M | offline | 11,90 | 7,20 | 5,14 | 10,81 | 35,5% |
-| hynt Zipformer 30M | offline | 12,93 | 7,40 | 6,06 | 11,01 | 28,9% |
-| VietASR Zipformer 70k h | offline | 14,19 | 6,75 | 7,50 | 13,22 | 14,3% |
-| PhoWhisper large | offline | 16,74 | no disponible | 6,03 | 16,31 | 30,8% |
-| Whisper large-v3 | offline | 36,64 | no disponible | 8,08 | 15,21 | 67,8% |
+| VietNote-Zipformer-78M-Streaming | streaming | 13,87 | 10,65 | 6,88 | 9,62 | 75,5 % |
+| hynt Zipformer 30M streaming | streaming | 14,30 | 8,87 | 7,73 | 12,58 | 24,7 % |
+| Moonshine streaming tiny vi | streaming | 19,74 | 14,38 | 10,50 | 22,10 | 20,8 % |
+| hynt Zipformer 150M | offline | 11,90 | 7,20 | 5,14 | 10,81 | 35,5 % |
+| hynt Zipformer 30M | offline | 12,93 | 7,40 | 6,06 | 11,01 | 28,9 % |
+| viet-asr (dangvansam) int8 | offline | 17,33 | 14,71 | 15,21 | 16,52 | 5,0 % |
+| VietASR Zipformer 70k h | offline | 14,19 | 6,75 | 7,50 | 13,22 | 14,3 % |
+| PhoWhisper large | offline | 16,74 | – | 6,03 | 16,31 | 30,8 % |
+| Whisper large-v3 | offline | 36,64 | – | 8,08 | 15,21 | 67,8 % |
 
-Nota del autor: los modelos hynt fueron entrenados con VietMed_Labeled, Sub-GigaSpeech2-Vi y FLEURS segun sus model cards; VietNote ASR se entreno con los splits de entrenamiento de FLEURS y VIVOS, y el conjunto de desarrollo de code-switching proviene de las mismas fuentes que parte de los datos de entrenamiento, por lo que favorece a VietNote ASR.
+Notas del autor: los modelos hynt se entrenaron con VietMed_Labeled, Sub-GigaSpeech2-Vi y FLEURS según sus model cards; VietNote se entrenó con los splits de entrenamiento de FLEURS y VIVOS. El modelo obtiene el mejor resultado streaming en VietMed zero-shot entre los medidos (13,87 % frente a 14,30 % de hynt 30M streaming, que sí se entrenó con VietMed). El conjunto de desarrollo de code-switching no se especifica en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo esta disenado para ejecutarse en CPU.
-- Variante streaming fp32: 274 MB en disco, recomendada para maxima precision en tiempo real (la que ejecuta la demo web).
-- Variante streaming int8: 83 MB en disco, para telefonos y CPUs pequenas.
-- Variante offline fp32: 279 MB; variante offline int8: 88 MB.
-- Modelo de puntuacion y capitalizacion: 1,1 GB (XLM-RoBERTa base, ONNX).
-- GPU recomendadas: no aplica; el modelo no esta pensado para GPU. Cualquier CPU moderna es suficiente.
-- Cabe en GPU consumer: si, pero no es su proposito; el despliegue objetivo es CPU.
-- Opciones de despliegue: sherpa-onnx (Linux, macOS, Windows, Android, iOS, Raspberry Pi); el checkpoint PyTorch se puede usar con icefall para fine-tuning.
-- Latencia y throughput: no se han publicado cifras concretas de latencia o throughput en la informacion disponible; el modelo procesa chunks de 640 ms en streaming con `num_threads=2` y `modified_beam_search` con `max_active_paths=4` como configuracion de referencia.
+- VRAM estimada: no requiere GPU; el modelo está pensado para CPU. En memoria, la variante int8 ocupa 83 MB de pesos y la fp32 274 MB.
+- GPU recomendadas: no aplica; el runtime sherpa-onnx ejecuta en CPU. Cualquier GPU no es necesaria para el despliegue previsto.
+- Cabe en consumer GPU: sí, con enorme margen (83-274 MB de pesos), pero el caso de uso principal es CPU.
+- Cabe en dispositivos embebidos: sí; sherpa-onnx soporta Raspberry Pi y la variante int8 está orientada a móviles y CPUs pequeñas.
+- Opciones de despliegue: sherpa-onnx (Linux, macOS, Windows, Android, iOS, Raspberry Pi), con API Python (`OnlineRecognizer.from_transducer`) y ejemplos de micrófono, ITN, puntuación y hotwords en el repositorio. El checkpoint PyTorch permite fine-tuning con icefall.
+- Latencia y throughput: no se publican cifras concretas de latencia o throughput en la información disponible; el autor indica que la variante fp32 streaming "runs the web demo" y la int8 está pensada para tiempo real en teléfonos y CPUs pequeñas. El chunk de streaming es de 640 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto / streaming | Code-switching (palabras en ingles) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| VietNote ASR | 77,7 M | Zipformer2 transducer | Streaming, chunks de 640 ms | 75,5% | Apache-2.0 | Hugging Face + GitHub |
-| hynt Zipformer 30M streaming | 30 M | Zipformer transducer | Streaming | 24,7% | no disponible | Hugging Face |
-| Moonshine streaming tiny vi | no disponible | no disponible | Streaming | 20,8% | no disponible | Hugging Face |
-| PhoWhisper large | no disponible | Whisper | Offline | 30,8% | no disponible | Hugging Face |
-| Whisper large-v3 | 1.550 M | Whisper | Offline | 67,8% | MIT | Hugging Face / OpenAI |
+| Modelo | Parámetros | Tipo | Contexto / streaming | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VietNote-Zipformer-78M-Streaming | 77,7 M | streaming | chunks de 640 ms, 128 frames de contexto | CC BY-NC-SA 4.0 | Hugging Face + GitHub |
+| hynt Zipformer 30M streaming | 30 M | streaming | streaming | no disponible en la información | Hugging Face |
+| hynt Zipformer 150M | 150 M | offline | offline | no disponible en la información | Hugging Face |
+| Moonshine streaming tiny vi | no disponible | streaming | streaming | no disponible en la información | Hugging Face |
+| VietASR Zipformer 70k h | no disponible | offline | offline | no disponible en la información | Hugging Face |
+| PhoWhisper large | no disponible | offline | offline | no disponible en la información | Hugging Face |
+| Whisper large-v3 | no disponible | offline | offline | no disponible en la información | Hugging Face |
 
-VietNote ASR destaca frente a los modelos abiertos de vietnamita por su capacidad de code-switching (75,5% frente a 14-36% de los modelos abiertos medidos) y por su rendimiento en streaming zero-shot en VietMed (13,87% SyER frente a 14,30% de hynt 30M streaming, que fue entrenado con VietMed). Frente a Whisper large-v3, VietNote ASR es mucho mas pequeno (77,7 M frente a 1.550 M), funciona en CPU y en streaming, y obtiene mejor SyER en VietMed (13,87 frente a 36,64), aunque Whisper large-v3 reconoce un porcentaje ligeramente inferior de palabras en ingles (67,8% frente a 75,5%) y es un modelo offline.
+En rendimiento zero-shot sobre VietMed, VietNote (13,87 %) supera a hynt 30M streaming (14,30 %) y a Moonshine tiny vi (19,74 %). En code-switching, VietNote (9,62 % SyER, 75,5 % de palabras en inglés) queda por delante de todos los modelos abiertos comparados, incluidos los offline de mayor tamaño como hynt 150M (10,81 % SyER, 35,5 % de palabras en inglés) y Whisper large-v3 (15,21 % SyER, 67,8 % de palabras en inglés). En GigaSpeech2 y FLEURS+VIVOS, los modelos hynt offline obtienen mejores cifras que VietNote, lo que refleja que el punto fuerte del modelo es el streaming con code-switching, no la precisión absoluta offline.
 
 ## Limitaciones y advertencias
 
-- La model card esta truncada en la seccion de limitaciones; no se dispone del texto completo de las advertencias del autor.
-- El conjunto de desarrollo de code-switching proviene de las mismas fuentes que parte de los datos de entrenamiento, por lo que los resultados en esa columna favorecen a VietNote ASR y no deben interpretarse como una evaluacion completamente independiente.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index).
-- El modelo esta especializado en vietnamita con code-switching a ingles; no es un modelo multilingue general y su rendimiento en otros idiomas no esta documentado.
-- La cuantizacion int8 por tensor con configuracion por defecto hace que el modelo deje de emitir texto tras unos segundos; es necesario usar la cuantizacion por canal con el script `scripts/quantize_int8.py` del repositorio de GitHub.
-- El modelo genera texto en minusculas con numeros como palabras; para obtener digitos, puntuacion y mayusculas es necesario aplicar el modulo de ITN y el modelo de puntuacion complementario.
-- Riesgo de alucinacion y sesgos: no se han publicado analisis especificos en la informacion disponible.
-- Licencia Apache-2.0: permite uso comercial, modificacion y redistribucion con atribucion, sin restricciones adicionales conocidas.
-- El rendimiento puede degradarse en acentos no representados en los datos de entrenamiento (FLEURS, VIVOS y datos propios); no se han publicado resultados por acento en la informacion disponible (el autor remite a `BENCHMARK.md` para resultados por acento).
+- Licencia CC BY-NC-SA 4.0 en los pesos: uso no comercial únicamente; parte de los datos de entrenamiento también es CC BY-NC-SA. El uso comercial requiere contactar con el autor vía GitHub Issues. Los pesos descargados antes del 25 de noviembre de 2026 estaban bajo Apache-2.0 según la model card.
+- La cuantización int8 debe ser por canal; un export int8 por tensor de este modelo deja de emitir texto a los pocos segundos. No recuantizar con ajustes por defecto; usar `scripts/quantize_int8.py` del repositorio.
+- El modelo emite texto en minúsculas y números como palabras por defecto; para obtener dígitos, puntuación y mayúsculas hay que añadir el módulo ITN y el restaurador `punct/` del repositorio.
+- El reconocimiento de code-switching es aproximado (~75,5 % de palabras en inglés); no es un modelo bilingüe equilibrado y el inglés fuera de contexto vietnamita puede degradarse.
+- Riesgo de alucinación y errores en dominios especializados: el modelo es zero-shot en VietMed (13,87 % SyER), con tasas de error superiores a las de modelos offline especializados.
+- Sesgos por acento y dominio: el autor publica resultados por acento en BENCHMARK.md, pero la información disponible no detalla la composición de acentos del entrenamiento ni el comportamiento en acentos no cubiertos.
+- Sin datos publicados de latencia, throughput ni consumo de memoria en producción más allá del tamaño de los ficheros.
+- El conjunto de desarrollo de code-switching usado en la comparativa no está descrito en la información disponible, lo que limita la reproducibilidad externa de esa cifra.
+- La librería sherpa-onnx no incluye por sí sola la normalización de texto ni la puntuación; hay que integrar los componentes complementarios del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kaisye/vietnote-asr
-- Repositorio GitHub (codigo, ITN, demo, receta de fine-tuning): https://github.com/kaisye/vietnote-asr
+- Hugging Face: https://huggingface.co/Kaisye/vietnote-asr
+- Repositorio GitHub (código, ITN, demo, receta de fine-tuning): https://github.com/kaisye/vietnote-asr
 - Demo en vivo: https://asr.vietnote.vn
-- Guia de fine-tuning: https://github.com/kaisye/vietnote-asr/blob/main/docs/FINETUNE.md
-- Benchmarks completos: https://github.com/kaisye/vietnote-asr/blob/main/docs/BENCHMARK.md
-- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Guía de fine-tuning: https://github.com/kaisye/vietnote-asr/blob/main/docs/FINETUNE.en.md
+- Benchmarks completos: https://github.com/kaisye/vietnote-asr/blob/main/docs/BENCHMARK.en.md
+- Runtime sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
 - icefall: https://github.com/k2-fsa/icefall
 - Dataset VietMed: https://huggingface.co/datasets/leduckhai/VietMed
 - Dataset GigaSpeech2: https://huggingface.co/datasets/speechcolab/gigaspeech2

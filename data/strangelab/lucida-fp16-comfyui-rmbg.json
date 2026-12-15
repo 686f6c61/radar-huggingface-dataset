@@ -50,6 +50,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Strange Lab test — ComfyUI-RMBG BiRefNet on Apple silicon Metal.",
+      "metric": "Weight download (MB)",
+      "value": 444.5
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — ComfyUI-RMBG BiRefNet on Apple silicon Metal.",
+      "metric": "Images with RGBA output identical to stock at every pixel (count out of 18)",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — ComfyUI-RMBG BiRefNet on Apple silicon Metal.",
+      "metric": "Denominator for images with rgba output identical to stock at every pixel",
+      "value": 18
+    },
+    {
+      "task": null,
+      "dataset": "Strange Lab test — ComfyUI-RMBG BiRefNet on Apple silicon Metal.",
+      "metric": "Reference Weight download (MB)",
+      "value": 884.9
+    }
+  ],
   "sources": []
 }

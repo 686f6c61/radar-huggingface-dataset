@@ -2,87 +2,92 @@
 
 ## Resumen
 
-bge-m3-CT2 es una conversión a formato CTranslate2 del modelo de embeddings multilingüe BAAI/bge-m3, publicada por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue: el mismo modelo base BGE-M3 empaquetado en dos carpetas con distintos tipos de almacenamiento (float16 e int8_float16), de modo que el tipo de cómputo concreto se elige en el momento de la carga. Está pensado para equipos que quieren servir BGE-M3 con la librería CTranslate2 en lugar de con PyTorch o Transformers.
+bge-m3-CT2 es una conversión a CTranslate2 del modelo de embeddings BAAI/bge-m3, publicada por el usuario Younicorn bajo licencia MIT. No es un modelo generativo nuevo, sino un paquete de pesos optimizados para inferencia de alto rendimiento con la librería CTranslate2, orientado a tareas de recuperación de información (retrieval), búsqueda semántica y generación aumentada por recuperación (RAG). El repositorio incluye dos carpetas con precisiones distintas (`float16/` e `int8_float16/`), de modo que el tipo de cómputo se elige en tiempo de carga.
 
-El modelo base BGE-M3 (BAAI) es un modelo de representaciones densas para recuperación de información, con una longitud de contexto de hasta 8192 tokens y capacidad de producir embeddings densos, dispersos y multi-vector en una sola pasada. Esta conversión hereda esas capacidades del modelo original, pero no añade ni modifica pesos: su valor está en el formato y en la reducción de tamaño de descarga.
+El modelo base, BAAI/bge-m3, es un encoder multilingüe de la familia BGE desarrollado por el Beijing Academy of Artificial Intelligence, conocido por soportar recuperación densa, dispersa y multi-vector en un único modelo y por cubrir más de 100 idiomas con una ventana de contexto de 8192 tokens. Esta conversión mantiene esas capacidades semánticas pero las empaqueta para despliegue en producción con CTranslate2, reduciendo el tamaño en disco (606 MB en int8_float16 frente a 1,7 GB del repo completo) y aumentando el throughput en GPU.
 
-La relevancia práctica es la eficiencia de despliegue: la carpeta float16 ocupa 1.163 MB y la int8_float16 606 MB, aproximadamente la mitad, lo que facilita servir el modelo en CPU o en GPUs modestas con CTranslate2. La licencia es MIT y el repositorio tiene un tamaño total de 1,7 GB.
+Es relevante ahora porque permite servir embeddings de calidad multilingüe en GPUs de consumo (probado en una RTX 4070 Ti de 12 GB) con más de 2800 consultas por segundo en la variante cuantizada, lo que lo hace adecuado para sistemas RAG y motores de búsqueda semántica con requisitos de latencia estrictos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de BAAI/bge-m3; no se detalla en la información proporcionada) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible en esta ficha (el modelo base BGE-M3 soporta hasta 8192 tokens) |
-| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (int16 solo en CPUs Intel); la carpeta int8_float16 carga los tipos int8 |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Encoder transformer (modelo de embeddings derivado de BAAI/bge-m3) |
+| Parámetros totales | no disponible (el repo ocupa 1,7 GB en total; `float16/` pesa 1.163 MB) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el modelo base BAAI/bge-m3 soporta 8192 tokens) |
+| Tipos de cuantización | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 e int16 (este último para CPU Intel) |
+| Idiomas soportados | no disponible en la información proporcionada |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (carpetas float16 e int8_float16) |
+| Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
 
 ## Arquitectura y entrenamiento
 
-Esta publicación no entrena ni afina el modelo: es una conversión del checkpoint BAAI/bge-m3 al formato de CTranslate2, una librería de inferencia optimizada para CPU y GPU que serializa los pesos en un formato propio y aplica optimizaciones de bajo nivel (fusión de operadores, cuantización de pesos y activaciones). La model card indica que se almacenan dos variantes: float16 (1.163 MB) e int8_float16 (606 MB), y que el tipo de cómputo efectivo se selecciona al cargar el modelo, no al descargarlo.
+bge-m3-CT2 es una conversión de formato, no un reentrenamiento: los pesos provienen de BAAI/bge-m3 y se han transformado al formato de CTranslate2 para optimizar la inferencia. La model card no documenta detalles del entrenamiento original (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos deben consultarse en la ficha del modelo base.
 
-No se proporciona información sobre la arquitectura interna, el número de parámetros, los datos de entrenamiento ni el proceso de alineación del modelo base. Para esos detalles hay que consultar la model card y el paper de BAAI/bge-m3. La innovación de esta publicación es exclusivamente de despliegue: permitir elegir entre precisión completa en float16 y una variante int8 con la mitad de tamaño, ambas ejecutables en CPU y CUDA.
+La innovación técnica de esta publicación es la doble precisión almacenada: la carpeta `float16/` puede cargarse con ocho tipos de cómputo distintos (float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 e int16 para CPUs Intel), mientras que `int8_float16/` ocupa la mitad del espacio y se carga con los tipos int8. Según las mediciones del autor en una RTX 4070 Ti, la variante int8_float16 alcanza 2868,2 queries/s con 857 MB de memoria, frente a 2336,6 queries/s y 1401 MB de la variante float16.
 
 ## Capacidades
 
-- Generación de embeddings para recuperación de información, heredada del modelo base BGE-M3.
-- Representaciones densas, dispersas y multi-vector en una sola pasada (capacidad del modelo base; no verificada en esta conversión).
-- Procesamiento multilingüe y de contexto largo, según las capacidades del modelo base.
-- Inferencia en CPU y en CUDA mediante CTranslate2.
-- Selección del tipo de cómputo en tiempo de carga entre float16, bfloat16, int8 y float32.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de embeddings de texto para recuperación densa, dispersa y multi-vector (capacidades heredadas de BAAI/bge-m3).
+- Búsqueda semántica y recuperación de pasajes (retrieval) en escenarios bitext y SQuAD, según las métricas reportadas.
+- Soporte multilingüe heredado del modelo base (más de 100 idiomas según la documentación de BAAI/bge-m3, aunque la model card de esta conversión no lo detalla).
+- Inferencia en GPU CUDA y en CPU.
+- Selección flexible del tipo de cómputo en tiempo de carga sin necesidad de descargar pesos distintos.
+- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en producción: cargar la carpeta int8_float16 en CTranslate2 para indexar y consultar un corpus con embeddings densos, reduciendo el tamaño en disco y memoria a la mitad respecto a float16.
-- Servicio de embeddings en CPU: desplegar la variante int8 en servidores sin GPU, aprovechando las optimizaciones de CTranslate2 para CPU y el tipo int16 en procesadores Intel.
-- Recuperación aumentada (RAG): usar el modelo como codificador de documentos y consultas en un pipeline RAG, eligiendo float16 cuando la precisión sea prioritaria e int8 cuando lo sea el coste.
-- Deduplicación y clustering de documentos: generar embeddings de grandes volúmenes de texto y agrupar por similitud, con la ventaja de que la variante int8 reduce el espacio de almacenamiento del índice vectorial.
-- Búsqueda multilingüe: aprovechar las capacidades multilingües del modelo base para consultar un corpus en varios idiomas con un único codificador.
-- Evaluación comparativa de cuantizaciones: cargar la misma conversión con distintos tipos de cómputo (float16, int8_float16, int8) para medir la pérdida de calidad frente a la ganancia de velocidad en un entorno controlado.
+- Sistemas RAG en producción: el modelo genera embeddings de documentos y consultas con latencia muy baja (más de 2800 queries/s en GPU), lo que permite indexar y recuperar pasajes en pipelines de generación aumentada por recuperación con miles de peticiones concurrentes.
+- Búsqueda semántica multilingüe: al heredar el soporte multilingüe de bge-m3, puede indexar un corpus en varios idiomas y recuperar resultados relevantes entre idiomas distintos, útil en bases de conocimiento corporativas internacionales.
+- Re-ranking y recuperación híbrida: las capacidades densa, dispersa y multi-vector del modelo base permiten combinar puntuaciones léxicas y semánticas en un mismo motor de búsqueda, mejorando la precisión en dominios con jerga técnica.
+- Despliegue en hardware de consumo: la variante int8_float16 (606 MB) cabe en GPUs de gama media y en CPU, lo que facilita servir un motor de búsqueda semántica en entornos con presupuesto limitado o en el borde.
+- Clasificación y agrupamiento de documentos por similitud: los embeddings generados permiten detectar duplicados, agrupar tickets de soporte o etiquetar contenido automáticamente sin necesidad de un modelo generativo.
+- Deduplicación y filtrado de datasets: en pipelines de curación de datos, el modelo puede calcular similitud entre registros a gran velocidad para eliminar contenido redundante antes del entrenamiento.
+- Motores de recomendación basados en contenido: representar ítems y perfiles de usuario como vectores y recuperar los más cercanos con la latencia que ofrece CTranslate2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Datos reportados por el autor en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA:
+
+| Carpeta | Tamaño | Retrieval bitext-fr-en (ndcg10) | Retrieval squad-en (ndcg10) | Velocidad (GPU) | Memoria |
+|---|---|---|---|---|---|
+| `float16/` | 1.163 MB | 100,00 % | 86,83 % | 2336,6 queries/s | 1.401 MB |
+| `int8_float16/` | 606 MB | 99,88 % | 87,10 % | 2868,2 queries/s | 857 MB |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la carpeta float16 ocupa 1.163 MB y la int8_float16 606 MB en disco; el consumo en memoria en inferencia no se detalla en la información proporcionada.
-- GPU recomendadas: no disponibles en la información proporcionada; la model card solo indica compatibilidad con CUDA y CPU.
-- GPU de consumo: no se especifica compatibilidad con modelos concretos (RTX 4090, etc.); dado el tamaño de las variantes, es plausible que quepan en GPUs de consumo, pero no hay dato confirmado.
-- Opciones de despliegue: CTranslate2 (formato nativo de esta publicación); otras herramientas no se mencionan.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 1401 MB para `float16/` y 857 MB para `int8_float16/` en carga ligera; lotes mayores incrementan el consumo.
+- GPU recomendadas: el autor ha validado el modelo en una NVIDIA RTX 4070 Ti (12 GB); cualquier GPU CUDA con al menos 2 GB de VRAM libre debería poder ejecutar la variante cuantizada.
+- Cabe en GPU de consumo: sí, en tarjetas de gama media y alta (RTX 4070 Ti y superiores con holgura; también en GPUs con 4-8 GB para la variante int8_float16).
+- Opciones de despliegue: CTranslate2 (librería nativa del repo), con soporte de CUDA y CPU; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 2336,6 queries/s en `float16/` y 2868,2 queries/s en `int8_float16/` sobre RTX 4070 Ti, según el autor.
+- CPU: la carpeta `float16/` admite el tipo int16 para CPUs Intel, lo que permite ejecución sin GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| bge-m3-CT2 (esta publicación) | no disponible | no disponible (base: 8192) | CTranslate2 | MIT | Hugging Face |
-| BAAI/bge-m3 (original) | no disponible | 8192 tokens (modelo base) | safetensors / PyTorch | MIT | Hugging Face |
-| Otras conversiones CTranslate2 de BGE-M3 | no disponible | no disponible | CTranslate2 | según autor | no disponible |
+| Modelo | Tipo | Tamaño | Contexto | Licencia | Formato | Rendimiento |
+|---|---|---|---|---|---|---|
+| bge-m3-CT2 (este) | Embeddings | 1,7 GB repo (606 MB int8) | no disponible (base: 8192) | MIT | CTranslate2 | 2868,2 queries/s (RTX 4070 Ti) |
+| BAAI/bge-m3 | Embeddings | ~2,3 GB (aprox.) | 8192 tokens | MIT | safetensors / PyTorch | no disponible en la información proporcionada |
+| Alternativas de embeddings multilingües | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación relevante es con el modelo base original: esta publicación no cambia los pesos, solo el formato y el tamaño de descarga. No se dispone de datos de benchmarks que permitan comparar calidad o velocidad con alternativas.
+La comparativa directa más relevante es con el modelo base BAAI/bge-m3: esta conversión no cambia la calidad semántica (ndcg10 de 100,00 % y 86,83-87,10 % en los conjuntos evaluados) pero reduce el tamaño y acelera la inferencia gracias a CTranslate2. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una conversión de formato, no un modelo nuevo: cualquier sesgo, limitación o riesgo de alucinación del modelo base BGE-M3 se hereda sin cambios.
-- No se documentan los idiomas soportados en esta ficha; hay que remitirse al modelo base.
-- No hay información sobre la calidad de la cuantización int8 frente a float16 en tareas de recuperación; conviene evaluarla antes de usarla en producción.
-- El repositorio tiene 0 descargas y 0 likes, y el autor no es el equipo de BAAI: no hay validación comunitaria de la conversión.
-- La fecha de creación indicada (2026-12-12) es futura respecto a la información habitual de Hugging Face; conviene verificar la integridad del repositorio antes de usarlo.
-- Licencia MIT: permite uso comercial, pero debe conservarse el aviso de copyright correspondiente.
-- No se especifican requisitos de memoria ni latencia, por lo que el dimensionamiento del despliegue debe hacerse empíricamente.
+- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- La model card no documenta sesgos, composición del dataset ni evaluación de idiomas; los sesgos heredados de BAAI/bge-m3 no están cuantificados en esta publicación.
+- Riesgo de alucinación no aplica en el sentido generativo, pero la calidad de la recuperación depende del corpus y de la métrica; los ndcg10 reportados corresponden a conjuntos concretos (bitext-fr-en y squad-en) y no garantizan el rendimiento en otros dominios.
+- La longitud de contexto no se especifica en la ficha de esta conversión; debe verificarse en la documentación de BAAI/bge-m3 antes de usarla con documentos largos.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del modelo base BAAI/bge-m3 por si impone requisitos adicionales de atribución.
+- El repositorio tiene muy poca tracción (30 descargas, 0 likes) y no hay pipeline declarado en Hugging Face; la integración requiere cargar manualmente con CTranslate2.
+- Las mediciones de rendimiento provienen de un único entorno (RTX 4070 Ti, carga ligera); el throughput real variará con el lote, la longitud de las secuencias y el hardware.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Younicorn/bge-m3-CT2
-- Modelo base: https://huggingface.co/BAAI/bge-m3
-- Paper de BGE-M3: no disponible en la información proporcionada
-- Documentación de CTranslate2: no disponible en la información proporcionada
-- Demos o blogs del autor: no disponibles en la información proporcionada
+- Hugging Face: https://huggingface.co/Younicorn/bge-m3-CT2
+- Modelo base BAAI/bge-m3: https://huggingface.co/BAAI/bge-m3
+- Librería CTranslate2: no disponible en la información proporcionada (referencia habitual: https://github.com/OpenNMT/CTranslate2)

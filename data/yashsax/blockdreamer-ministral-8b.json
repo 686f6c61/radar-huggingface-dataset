@@ -5,7 +5,7 @@
   "author": "YashSax",
   "url": "https://huggingface.co/YashSax/blockdreamer-ministral-8b",
   "created_at": "2026-12-13T06:04:55.000Z",
-  "updated_at": "2026-12-14T07:24:56.000Z",
+  "updated_at": "2026-12-14T07:34:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": 8918026240,
   "parameters_human": "8.92B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "YashSax/imaginari-ministral-8b",
+  "renamed_at": "2026-12-15T09:41:20.451Z",
   "benchmarks": [],
   "sources": []
 }

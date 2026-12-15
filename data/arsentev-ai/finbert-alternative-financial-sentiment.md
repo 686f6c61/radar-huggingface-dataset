@@ -2,112 +2,117 @@
 
 ## Resumen
 
-Financial Sentiment es un clasificador de sentimiento financiero en ingles desarrollado por Evgenii Arsentev (arsentev-ai) que etiqueta texto como positivo, negativo o neutro. Se presenta explicitamente como una alternativa abierta a ProsusAI/finbert: mantiene el mismo pipeline de `text-classification` y los mismos nombres y orden de etiquetas, por lo que puede sustituir a FinBERT cambiando una linea de codigo. Con 70.831.107 parametros (frente a los 109M de FinBERT) y 283 MB de pesos en safetensors, es aproximadamente 1,5 veces mas pequeno y, segun el autor, 2,1 veces mas rapido en CPU.
+`finbert-alternative-financial-sentiment` es un modelo de clasificación de sentimiento financiero en inglés desarrollado por arsentev-ai, pensado como sustituto directo de ProsusAI/finbert con licencia MIT tanto para código como para pesos. Se construye sobre `microsoft/deberta-v3-xsmall` (71 millones de parámetros) y clasifica texto financiero en tres etiquetas: `positive`, `negative` y `neutral`, manteniendo la misma interfaz de pipeline y el mismo orden de etiquetas que FinBERT.
 
-El modelo se construye mediante destilacion de conocimiento sobre `microsoft/deberta-v3-xsmall`, un backbone DeBERTa-v3 de tipo transformer encoder con atencion desacoplada y embeddings de posicion relativos. Su relevancia practica esta en la licencia: FinBERT se distribuye bajo CC BY-NC-SA 4.0, lo que prohibe el uso comercial, mientras que este modelo usa licencia MIT, lo que lo hace apto para integrarse en productos y pipelines de produccion sin restricciones de explotacion comercial.
+Su relevancia radica en dos factores. Primero, la licencia: los pesos de FinBERT son CC BY-NC-SA 4.0, lo que impide el uso comercial, mientras que este modelo libera pesos bajo MIT. Segundo, la eficiencia: con 71M de parámetros frente a los 109M de FinBERT, reporta 47,0 textos por segundo en CPU de 8 hilos frente a 22,4, y 1.275 frente a 566 textos por segundo en una GPU.
 
-El modelo esta pensado para clasificacion de titulares de noticias financieras, tuits de mercado, transcripciones de llamadas de resultados e informes regulatorios, no como modelo generativo. Es un encoder pequeno y especializado, disenado para inferencia de alto rendimiento en CPU o GPU, con un contexto heredado del backbone DeBERTa-v3 (no declarado de forma explicita en la model card).
+El autor declara una macro-F1 media de 0,753 sobre cuatro conjuntos de test etiquetados por humanos y no usados en entrenamiento, frente a 0,683 de FinBERT; excluyendo Financial PhraseBank (donde FinBERT fue entrenado), la diferencia es 0,726 frente a 0,626. El modelo se distribuye en formato safetensors, con 99 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DeBERTa-v3-xsmall, atencion desacoplada) |
-| Parametros totales | 70.831.107 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del backbone DeBERTa-v3-xsmall) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en fp32/fp16; compatible con cuantizacion via ONNX/PyTorch) |
-| Idiomas soportados | en (ingles) |
-| Licencia | MIT |
+| Arquitectura | DeBERTa-v3 (transformer encoder, backbone `microsoft/deberta-v3-xsmall`) |
+| Parámetros totales | 70.831.107 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos safetensors en fp32/fp16 según el repo; el autor no documenta cuantizaciones) |
+| Idiomas soportados | en (inglés) |
+| Licencia | MIT (código y pesos) |
 | Formato de pesos | safetensors |
-| Tarea | Clasificacion de texto (3 clases: positive / negative / neutral) |
+| Tarea | text-classification (3 clases: positive, negative, neutral) |
+| Tamaño del repositorio | 0,3 GB |
 | Modelo base | microsoft/deberta-v3-xsmall |
-| Tamano del repositorio | 0,3 GB |
-| Descargas en Hugging Face | 60 |
-| Compatibilidad | text-embeddings-inference, endpoints compatibles |
+| Librería | transformers |
+| Etiquetas | 0 = positive, 1 = negative, 2 = neutral |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder DeBERTa-v3-xsmall afinado mediante destilacion de conocimiento. DeBERTa-v3 introduce atencion desacoplada (contenido y posicion calculados por separado) y embeddings de posicion relativos, lo que mejora la representacion de dependencias locales en textos cortos y medianos. El clasificador de tres clases se entrena sobre la salida del encoder para producir etiquetas de sentimiento financiero.
+El modelo emplea un encoder DeBERTa-v3 de tamaño xsmall como backbone, con 70,8 millones de parámetros, seguido de una cabeza de clasificación de tres clases. DeBERTa-v3 introduce atención desacoplada y un preentrenador de embeddings mejorado respecto a DeBERTa-v2; el autor etiqueta el modelo con `deberta-v2` y `deberta-v3` en los tags, pero el `base_model` declarado es `microsoft/deberta-v3-xsmall`.
 
-El entrenamiento combina varios conjuntos de datos financieros: `zeroshot/twitter-financial-news-sentiment`, `Jean-Baptiste/financial_news_sentiment`, `NOSIBLE/financial-sentiment`, `AlphaDojo/dojo_stock_news`, `StephanAkkerman/financial-tweets-stocks`, `zcyeee/sp500-earnings-call-turns` y `milosand1/sec-filings-tone`. La model card menciona destilacion de conocimiento como tecnica principal, pero no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO (no aplicable en un clasificador). El autor publica los scripts de entrenamiento y evaluacion en el repositorio de GitHub, lo que permite reproducir los resultados.
+El entrenamiento se realizó mediante destilación de conocimiento y ajuste fino sobre una mezcla de siete conjuntos de datos financieros: `zeroshot/twitter-financial-news-sentiment`, `Jean-Baptiste/financial_news_sentiment`, `NOSIBLE/financial-sentiment`, `AlphaDojo/dojo_stock_news`, `StephanAkkerman/financial-tweets-stocks`, `zcyeee/sp500-earnings-call-turns` y `milosand1/sec-filings-tone`. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición exacta por dataset ni si se aplicó RLHF o DPO (en un modelo de clasificación no es habitual). El autor referencia el paper arXiv:1908.10063 (DeBERTa) en los tags.
 
 ## Capacidades
 
-- Clasificacion de sentimiento financiero en tres clases: positive, negative, neutral.
-- Procesamiento de titulares de noticias, tuits, transcripciones de llamadas de resultados y fragmentos de informes SEC.
-- Sustitucion directa de ProsusAI/finbert con el mismo pipeline y los mismos nombres de etiqueta.
-- Inferencia en CPU y GPU, local, sin dependencia de servicios externos.
-- Compatible con text-embeddings-inference y endpoints de Hugging Face.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio: es un clasificador puro.
-- Capacidad multilingue limitada al ingles.
+- Clasificación de sentimiento financiero en inglés en tres clases: positivo, negativo y neutro.
+- Compatible con el pipeline `text-classification` de transformers, con la misma firma que ProsusAI/finbert.
+- Etiquetas y orden idénticos a FinBERT (0 positive, 1 negative, 2 neutral), lo que permite sustitución directa.
+- Funciona sobre titulares de noticias financieras, tuits bursátiles, transcripciones de earnings calls y filings SEC, según los datasets de entrenamiento.
+- Compatible con Text Embeddings Inference (tag `text-embeddings-inference`) y con endpoints compatibles.
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio: es un clasificador discriminativo.
+- Capacidad multilingüe limitada al inglés (idioma declarado: `en`).
 
 ## Casos de uso
 
-- Analisis de sentimiento de noticias en tiempo real: ingesta de titulares de agencias y clasificacion por polaridad para alimentar senales de trading o alertas de riesgo; el modelo esta entrenado con datos de noticias financieras y tuits de mercado.
-- Monitorizacion de redes sociales financieras: clasificacion de tuits de cuentas de mercado (dataset StephanAkkerman/financial-tweets-stocks) para medir el tono del sentimiento minorista.
-- Analisis de transcripciones de llamadas de resultados: procesamiento por turnos de las earnings calls (dataset zcyeee/sp500-earnings-call-turns) para detectar cambios de tono de la direccion.
-- Revision de informes regulatorios: clasificacion del tono de fragmentos de filings SEC (dataset milosand1/sec-filings-tone) como senal complementaria en analisis de riesgo.
-- Filtrado y enriquecimiento de corpus financieros: etiquetado masivo de documentos para construir datasets de entrenamiento o indices de busqueda con metadatos de sentimiento.
-- Sustitucion de FinBERT en produccion comercial: cualquier pipeline que use ProsusAI/finbert puede migrar cambiando una linea de codigo y ganar licencia MIT, menor tamano y mayor velocidad en CPU.
-- Clasificacion en lote de alto rendimiento: con 47 textos/s en 8 hilos de CPU y 1.275 textos/s en una GPU, es adecuado para procesar volumenes grandes de documentos sin infraestructura dedicada.
+- Análisis de titulares en tiempo real: clasificar flujos de noticias financieras en positivo, negativo o neutro para alimentar paneles de sentimiento de mercado; el modelo procesa 1.275 textos por segundo en GPU, suficiente para ingesta de alta frecuencia.
+- Monitorización de redes sociales bursátiles: etiquetar tuits y posts sobre acciones para detectar cambios de opinión; el entrenamiento incluye `StephanAkkerman/financial-tweets-stocks` y `zeroshot/twitter-financial-news-sentiment`.
+- Análisis de transcripciones de earnings calls: puntuar turnos de conversación de resultados trimestrales (dataset `zcyeee/sp500-earnings-call-turns`) para medir el tono de la dirección.
+- Procesamiento de filings SEC: extraer el tono de comunicados regulatorios (dataset `milosand1/sec-filings-tone`) en pipelines de cumplimiento o análisis de riesgo.
+- Señales cuantitativas: agregar el sentimiento diario por ticker como feature en modelos de predicción de precios o de volatilidad.
+- Sustitución de FinBERT en productos comerciales: al tener licencia MIT en pesos y código, permite integrar el clasificador en SaaS financieros sin las restricciones no comerciales de FinBERT; el cambio es una línea de código en el pipeline.
+- Clasificación en entornos sin GPU: con 47 textos por segundo en CPU de 8 hilos, es viable en servidores modestos o en procesos batch nocturnos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados de forma independiente). La comparacion con ProsusAI/finbert procede de la model card; el resto de cifras son del propio modelo.
+Resultados declarados por el autor en el model-index (no verificados, `verified: false`):
 
-| Dataset | Metrica | Este modelo | ProsusAI/finbert |
-|---|---|---|---|
-| Financial PhraseBank (test) | Macro F1 | 0,8347 | 0,856 |
-| Financial PhraseBank (test) | Accuracy | 0,8371 | no disponible |
-| FiQA Sentiment (test) | Macro F1 | 0,6445 | 0,530 |
-| FiQA Sentiment (test) | Accuracy | 0,7064 | no disponible |
-| SEntFiN (test) | Macro F1 | 0,8192 | 0,718 |
-| SEntFiN (test) | Accuracy | 0,8156 | no disponible |
-| FinEntity (held-out half) | Macro F1 | 0,7131 | 0,629 |
-| FinEntity (held-out half) | Accuracy | 0,7019 | no disponible |
+| Dataset | Macro F1 | Accuracy |
+|---|---|---|
+| Financial PhraseBank (test) | 0,8347 | 0,8371 |
+| FiQA Sentiment (test) | 0,6445 | 0,7064 |
+| SEntFiN (test) | 0,8192 | 0,8156 |
+| FinEntity (held-out half) | 0,7131 | 0,7019 |
 
-Media de Macro F1 en los cuatro conjuntos: 0,753 frente a 0,683 de FinBERT, segun el autor. FinBERT fue entrenado con Financial PhraseBank, por lo que su ventaja en ese conjunto concreto (0,856 frente a 0,835) no es representativa de generalizacion.
+Comparativa declarada por el autor frente a ProsusAI/finbert:
+
+| Métrica | ProsusAI/finbert | Este modelo |
+|---|---|---|
+| Macro-F1 medio en 4 test sets | 0,683 | 0,753 |
+| Macro-F1 sin PhraseBank | 0,626 | 0,726 |
+| Parámetros | 109M | 71M |
+| Textos/s en CPU (8 hilos) | 22,4 | 47,0 |
+| Textos/s en GPU | 566 | 1.275 |
+| Licencia de pesos | CC BY-NC-SA 4.0 | MIT |
+
+Por dataset, el autor reporta: Financial PhraseBank 0,835 frente a 0,856 de FinBERT (FinBERT fue entrenado con ese conjunto); FiQA 0,644 frente a 0,530; SEntFiN 0,819 frente a 0,718; FinEntity 0,713 frente a 0,629. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible, al no ser tareas aplicables a un clasificador.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en fp32 para los 283 MB de pesos; en fp16 aproximadamente 150 MB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100, H100 sin problema.
-- Cabe en cualquier GPU de consumo e incluso en CPU: 47 textos/s con 8 hilos de CPU.
-- Throughput en GPU: 1.275 textos/s en una GPU (modelo de GPU no especificado en la model card).
-- Opciones de despliegue: transformers (Python 3.9+), text-embeddings-inference, endpoints de Hugging Face; compatible con exportacion a ONNX para cuantizacion.
-- Latencia: no se publican cifras de latencia por peticion; el throughput en CPU y GPU es el dato disponible.
+- VRAM estimada para inferencia: al tratarse de un modelo de 71M de parámetros, los pesos en fp32 ocupan aproximadamente 0,28 GB; en fp16, unos 0,14 GB. Con overhead de activaciones, cabe holgadamente en cualquier GPU con 1 GB o más de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o profesional (A100, H100) ejecuta el modelo con holgura; el cuello de botella será el throughput de batch, no la memoria.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 1 GB de VRAM, y también en CPU.
+- Opciones de despliegue: pipeline de transformers, Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles de Hugging Face, y servidores de inferencia estándar de transformers. No se documenta soporte GGUF ni llama.cpp en la información disponible.
+- Latencia y throughput estimados: 47,0 textos/s en CPU de 8 hilos y 1.275 textos/s en una GPU (setup no detallado en la información disponible).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Clases | Macro F1 medio (4 sets) | Licencia | Uso comercial |
+| Modelo | Parámetros | Contexto | Macro-F1 (4 test sets) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| arsentev-ai/finbert-alternative-financial-sentiment | 71M | 3 | 0,753 | MIT | Si |
-| ProsusAI/finbert | 109M | 3 | 0,683 | CC BY-NC-SA 4.0 | No |
-| microsoft/deberta-v3-xsmall (base) | 22M | no aplica | no disponible | MIT | Si |
+| arsentev-ai/finbert-alternative-financial-sentiment | 71M | no disponible | 0,753 (declarado) | MIT | Hugging Face |
+| ProsusAI/finbert | 109M | 512 tokens (BERT base) | 0,683 (según el autor) | CC BY-NC-SA 4.0 | Hugging Face |
+| microsoft/deberta-v3-xsmall | 70M | no disponible | no disponible | MIT | Hugging Face (modelo base, sin ajuste financiero) |
 
-La comparativa directa con FinBERT es la mas relevante: el modelo de Arsentev es mas pequeno, mas rapido en CPU y con mejor media de F1 en los cuatro conjuntos de prueba, ademas de contar con licencia permisiva. El backbone DeBERTa-v3-xsmall se incluye como referencia de arquitectura, no como clasificador de sentimiento.
+El modelo base `microsoft/deberta-v3-xsmall` no está ajustado para sentimiento financiero, por lo que no es un sustituto directo; se incluye como referencia de arquitectura y licencia. No se dispone de datos de otros clasificadores financieros comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; textos en otros idiomas no estan cubiertos.
-- Es un clasificador de tres clases: no distingue intensidad, ironia ni sentimiento mixto dentro de un mismo texto.
-- Riesgo de alucinacion no aplicable (no genera texto), pero si de clasificacion erronea en textos ambiguos, sarcasticos o con jerga de mercado no vista en entrenamiento.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; la model card indica `verified: false` en el model-index.
-- FinBERT fue entrenado con Financial PhraseBank, por lo que la comparacion en ese conjunto favorece artificialmente al modelo original.
-- La longitud de contexto no esta declarada explicitamente; textos muy largos deben truncarse o dividirse en fragmentos.
-- Aunque la licencia es MIT, conviene revisar las licencias de los datasets de entrenamiento si se redistribuye el modelo en un producto comercial.
-- Modelo con muy pocas descargas (60) y sin likes: ecosistema y validacion comunitaria limitados.
-- Sesgos potenciales derivados de los datasets de noticias y tuits financieros, con posible sobrerrepresentacion de empresas cotizadas en EE. UU.
+- Solo soporta inglés; textos en otros idiomas no están cubiertos.
+- Es un clasificador de tres clases; no genera explicaciones ni razonamiento, solo etiquetas y probabilidades.
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí de clasificación errónea en textos ambiguos, sarcásticos o con jerga financiera no vista en entrenamiento.
+- Los benchmarks del model-index están marcados como `verified: false`; conviene reproducirlos con `evaluate.py` antes de tomar decisiones de producción.
+- En Financial PhraseBank el modelo queda por debajo de FinBERT (0,835 frente a 0,856), porque FinBERT fue entrenado con ese conjunto; la ventaja se concentra en conjuntos no vistos.
+- La longitud máxima de contexto no está documentada en la información disponible; textos largos (por ejemplo, filings completos) requerirán troceado previo.
+- Aunque la licencia MIT permite uso comercial, el modelo hereda los sesgos de los datasets financieros de Twitter, noticias y filings, que sobrerrepresentan el mercado estadounidense y el inglés.
+- No se documentan cuantizaciones oficiales ni soporte GGUF; el despliegue en llama.cpp no está garantizado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arsentev-ai/finbert-alternative-financial-sentiment
-- Pagina del autor: https://arsentev.ai/research/finbert-alternative-financial-sentiment
-- Repositorio GitHub (codigo, scripts de entrenamiento y evaluacion): https://github.com/arsentev-ai/finbert-alternative-financial-sentiment
+- Repositorio GitHub: https://github.com/arsentev-ai/finbert-alternative-financial-sentiment
+- Licencia en GitHub: https://github.com/arsentev-ai/finbert-alternative-financial-sentiment/blob/main/LICENSE
+- Releases: https://github.com/arsentev-ai/finbert-alternative-financial-sentiment/releases
 - DOI Zenodo: https://doi.org/10.5281/zenodo.25011978
-- Wikidata del modelo: https://www.wikidata.org/wiki/Q142435813
-- ORCID del autor: https://orcid.org/0000-0002-9120-7298
+- Wikidata: https://www.wikidata.org/wiki/Q142435813
 - Modelo base: https://huggingface.co/microsoft/deberta-v3-xsmall
 - Paper DeBERTa (arXiv:1908.10063): https://arxiv.org/abs/1908.10063
 - Modelo de referencia FinBERT: https://huggingface.co/ProsusAI/finbert

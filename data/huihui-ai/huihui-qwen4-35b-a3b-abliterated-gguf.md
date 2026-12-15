@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Huihui-Qwen4-35B-A3B-abliterated es una version "abliterated" (sin negativas o *uncensored*) del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el colectivo huihui-ai. La abliteracion es una tecnica de edicion de pesos que elimina la direccion de activacion asociada a las negativas del modelo, de modo que este deja de rechazar peticiones que el modelo original bloquearia. En esta variante concreta solo se han ablacionado las capas 3 a 31 (indexadas desde 0), segun indica la model card.
+Huihui-Qwen4-35B-A3B-abliterated-GGUF es una variante sin censura (mediante abliteration) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario huihui-ai. Se trata de una arquitectura MoE (Mixture of Experts) de tipo transformer con capacidad image-text-to-text, es decir, acepta tanto texto como imágenes como entrada y genera texto. El modelo base declara 35B de parámetros totales con 3B activos por token, aunque los metadatos del Hub reportan 19.105.054.720 parámetros de pesos completos.
 
-El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con capacidad multimodal image-text-to-text, es decir, acepta imagenes y texto como entrada. El repositorio contiene pesos en formato GGUF con distintas cuantizaciones, incluidas variantes de precision mixta GSQ/RCO de ISTA-DASLab y cuantizaciones de Unsloth, lo que permite ejecutarlo en llama.cpp y Ollama. El dato de safetensors del repositorio indica 56.376.690.560 parametros totales, aunque el nombre comercial del modelo es "35B-A3B" (35B totales, 3B activos por token segun la convencion de nombres de Qwen).
-
-Es relevante ahora porque combina tres tendencias: modelos MoE eficientes en inferencia, capacidades multimodales y la demanda de variantes sin censura para investigacion sobre alineamiento, red teaming y estudios de seguridad. La licencia Apache 2.0 del modelo base facilita su uso, aunque la model card advierte explicitamente de que no es apta para produccion ni para aplicaciones publicas sin supervision.
+La abliteration se aplicó únicamente a las capas 3–31 (indexadas desde 0), eliminando la dirección de rechazo del modelo base para reducir las negativas a responder. El repositorio distribuye cuantizaciones GGUF en múltiples variantes (unsloth, ISTA-DASLab con GSQ-RCO, ukisai-Swift) y ofrece un parche para convertir cuantizaciones existentes del modelo base sin re-descargar pesos. Con más de 1,3 millones de descargas y 418 likes, es relevante para quienes necesitan un modelo MoE multimodal eficiente en tokens, orientado a razonamiento, uso agéntico y terminal-bench, ejecutable en llama.cpp u Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal image-text-to-text |
-| Parametros totales | 56.376.690.560 (dato de safetensors del repo); nombre comercial 35B |
-| Parametros activos | 3B (segun la convencion de nombre "A3B"; no confirmado en la informacion disponible) |
-| Longitud de contexto | 262.144 tokens (segun el ejemplo de llama-cli con `-c 262144`) |
-| Tipos de cuantizacion | GGUF: variantes Unsloth (p. ej. UD-IQ1_S) y variantes ISTA-DASLab GSQ/RCO de precision mixta |
+| Arquitectura | Transformer MoE (mixture of experts), multimodal image-text-to-text |
+| Parametros totales | 35B (según nombre del modelo); 19.105.054.720 parámetros de pesos completos según metadatos del Hub |
+| Parametros activos | 3B (según nombre del modelo, A3B) |
+| Longitud de contexto | 262.144 tokens (según ejemplo de llama-cli con `-c 262144`) |
+| Tipos de cuantizacion | GGUF en múltiples variantes: unsloth (UD-IQ1_S a BF16), ISTA-DASLab GSQ-RCO, ukisai-Swift GSQ-RCO, mixed-precision |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio de 700,2 GB con multiples subdirectorios) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repositorio de cuantizaciones); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts: un total de parametros elevado pero solo una fraccion activa por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. La pipeline declarada es image-text-to-text, lo que implica un codificador visual y capacidad de procesar entradas multimodales. Los detalles exactos de composicion del dataset de entrenamiento, numero de tokens y si hubo RLHF/DPO no estan disponibles en la informacion proporcionada.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE dentro de un transformer multimodal con pipeline image-text-to-text. El modelo activa 3B parámetros por token sobre un total de 35B, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. Los tags indican capacidades de razonamiento con "efficient-thinking" y "token-efficient", además de post-training orientado a uso agéntico y terminal-bench.
 
-La modificacion principal de esta variante es la abliteracion: se calcula la direccion media de activacion asociada a las negativas y se proyectan fuera los pesos correspondientes. En este caso solo se ablacionaron las capas 3 a 31 (0-indexed), lo que deja las capas iniciales y finales intactas. La implementacion se describe como "crude, proof-of-concept" y se basa en el repositorio remove-refusals-with-transformers, sin usar TransformerLens. Las cuantizaciones GGUF incluidas provienen de dos fuentes: Unsloth (cuantizaciones estandar) e ISTA-DASLab (precision mixta GSQ/RCO), cuyos pesos ablacionados a su vez derivan de los de Unsloth.
+La variante abliterated se genera mediante la técnica de abliteration, que identifica y proyecta fuera la dirección de rechazo en los pesos. En este caso solo se ablacionaron las capas 3–31 (indexadas desde 0), lo que constituye una implementación de prueba de concepto sin TransformerLens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con ventana de contexto de hasta 262.144 tokens.
-- Procesamiento de imagenes y texto (image-text-to-text), con capacidad de responder preguntas sobre imagenes.
-- Generacion de codigo y matematicas (heredadas del modelo base Qwen4).
-- Soporte de tool calling / function calling (heredado del modelo base; no verificado en esta variante).
-- Razonamiento agentico y multi-step (heredado del modelo base; no verificado en esta variante).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Comportamiento sin negativas: la abliteracion reduce la tasa de rechazos del modelo original.
-- Despliegue via llama.cpp, Ollama y cualquier runtime compatible con GGUF.
+- Generación de texto y razonamiento en modo thinking (etiquetas think) con enfoque en eficiencia de tokens.
+- Capacidad multimodal image-text-to-text: procesa imágenes junto con texto.
+- Razonamiento matemático y generación de código (inferido de los tags de reasoning y terminal-bench; no hay benchmarks publicados que lo confirmen).
+- Soporte de uso agéntico y multi-step reasoning, con orientación a tareas de terminal.
+- Compatible con tool calling y function calling (inferido del tag agentic; no confirmado explícitamente en la model card).
+- Ejecución en llama.cpp y Ollama mediante cuantizaciones GGUF.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo sirve para estudiar como la abliteracion afecta a la tasa de negativas, la calidad de las respuestas y la coherencia, comparandolo con el Qwen4-35B-A3B original en entornos controlados.
-- Red teaming y evaluacion de robustez: generar respuestas a prompts adversarios para medir la eficacia de filtros de seguridad en pipelines de moderacion.
-- Analisis de sesgos y contenido sensible: producir grandes volumenes de texto sobre temas controvertidos para auditar sesgos en corpus de evaluacion, siempre con revision humana.
-- Despliegue local en hardware de consumo: gracias a las cuantizaciones GGUF de baja precision (p. ej. UD-IQ1_S), puede ejecutarse en llama.cpp en equipos con VRAM limitada, util para experimentacion offline.
-- Procesamiento multimodal en local: analisis de imagenes y documentos escaneados con contexto largo (262.144 tokens) sin enviar datos a la nube, en entornos de investigacion con datos sensibles.
-- Generacion de codigo en pipelines internos: integracion via Ollama o llama.cpp en herramientas de desarrollo para autocompletado y generacion de tests, en entornos donde no se requiere moderacion estricta.
-- Estudio de cuantizacion: comparar las variantes GSQ/RCO de precision mixta de ISTA-DASLab frente a las de Unsloth para medir la perdida de calidad por cuantizacion en un modelo MoE multimodal.
+- Asistente de terminal y automatización agéntica: el modelo está orientado a terminal-bench y uso agéntico, por lo que puede integrarse en flujos que ejecutan comandos y razonan paso a paso con 3B parámetros activos, manteniendo latencia baja.
+- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados en pipelines de extracción de información.
+- Generación de código en entornos controlados: con contexto de hasta 262.144 tokens puede analizar repositorios completos y generar parches, aunque su uso en producción requiere revisión manual por la falta de filtrado de seguridad.
+- Investigación sobre seguridad y alineación: la variante abliterated es útil para estudiar cómo la eliminación de la dirección de rechazo afecta al comportamiento, comparando con el modelo base.
+- Evaluación de cuantizaciones GGUF: el repositorio ofrece variantes de múltiples proveedores (unsloth, ISTA-DASLab, ukisai-Swift) y un parche para reutilizar cuantizaciones existentes, lo que permite comparar calidad y tamaño en entornos con recursos limitados.
+- Despliegue local en hardware de consumo: las cuantizaciones de baja precisión (UD-IQ1_S) permiten ejecutar el modelo en equipos con VRAM limitada mediante llama.cpp u Ollama.
+- Chat multi-turno de contexto largo: la ventana de 262.144 tokens permite conversaciones extensas o análisis de corpus largos en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +51,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende de la cuantizacion. La variante UD-IQ1_S (1 bit) reduce drasticamente el peso; las cuantizaciones de mayor precision en el repo de 700,2 GB requieren mucha mas memoria. No se dispone de cifras exactas por archivo en la informacion proporcionada.
-- GPU recomendadas: para cuantizaciones bajas, GPU de consumo con suficiente VRAM (gama RTX 4090/3090 o superior); para cuantizaciones altas o el modelo en precision completa, A100/H100 o multiples GPU.
-- Cabe en GPU de consumo: si, con las cuantizaciones GGUF de baja precision (p. ej. UD-IQ1_S), aunque con perdida de calidad esperada.
-- Opciones de despliegue: llama.cpp (recomendado por el autor), Ollama (imagen `huihui_ai/Qwen4-abliterated`), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita. Con 19,1B parámetros de pesos, una cuantización de 1 bit (UD-IQ1_S) ocuparía aproximadamente 2,4 GB de pesos; una de 4 bits rondaría los 10–11 GB; BF16 requeriría unos 38 GB. Estas cifras son estimaciones basadas en el tamaño de pesos, no datos publicados.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría en GPUs de consumo con cuantizaciones bajas (por ejemplo, series RTX con 12–24 GB) y en GPUs de datacenter (A100, H100) para BF16.
+- Cabe en consumer GPU: sí, con cuantizaciones GGUF de baja precisión; no disponible el detalle exacto por modelo de GPU.
+- Opciones de despliegue: llama.cpp (ejemplo oficial con `-c 262144`), Ollama (`ollama run huihui_ai/Qwen4-abliterated`), y compatibilidad con endpoints (tag endpoints_compatible). vLLM y TGI no se mencionan en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
-|---|---|---|---|---|---|
-| Huihui-Qwen4-35B-A3B-abliterated | 56,4B totales / 3B activos (segun nombre) | 262.144 | Si | Apache 2.0 | Variante sin censura, GGUF |
-| Qwen/Qwen4-35B-A3B (base) | 56,4B totales / 3B activos | no disponible | Si | Apache 2.0 | Modelo original con alineamiento de seguridad |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | mismo que base | no disponible | Si | Apache 2.0 | Cuantizacion GSQ/RCO del base |
-| unsloth/Qwen4-35B-A3B-GGUF | mismo que base | no disponible | Si | Apache 2.0 | Cuantizaciones GGUF del base |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Huihui-Qwen4-35B-A3B-abliterated-GGUF | 35B totales / 3B activos (19,1B pesos en Hub) | 262.144 tokens | apache-2.0 | GGUF en Hugging Face, Ollama |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | apache-2.0 | Hugging Face |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | apache-2.0 (heredada) | GGUF en Hugging Face |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | no disponible | GGUF en Hugging Face |
 
-No se dispone de datos de benchmarks para comparar rendimiento entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina las negativas del modelo, por lo que puede generar contenido sensible, controvertido o inapropiado. El autor lo califica como "proof-of-concept" y recomienda uso exclusivo en investigacion y entornos controlados.
-- Solo se ablacionaron las capas 3 a 31; el resto del modelo conserva su comportamiento original, lo que puede producir respuestas inconsistentes.
-- Riesgo elevado de alucinacion, especialmente en cuantizaciones de muy baja precision (1 bit).
-- No apta para aplicaciones publicas, menores de edad ni sistemas que requieran alta seguridad, segun la propia model card.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de seguridad y advierte de responsabilidad legal y etica del usuario.
-- Idiomas soportados no documentados; el comportamiento multilingue puede degradarse tras la abliteracion.
-- La informacion sobre tool calling y razonamiento agentico no esta verificada en esta variante.
-- El repositorio es muy grande (700,2 GB) por incluir multiples cuantizaciones; conviene descargar solo el archivo GGUF necesario.
+- El filtrado de seguridad está significativamente reducido por la abliteration: puede generar contenido sensible, controvertido o inapropiado.
+- No es adecuado para audiencias generales, menores ni aplicaciones que requieran alta seguridad.
+- La model card recomienda uso en investigación, pruebas o entornos controlados, evitando producción o aplicaciones comerciales de cara al público.
+- Se recomienda monitorización en tiempo real y revisión manual de las salidas.
+- No hay garantías de seguridad por defecto; el autor declara no responsabilizarse de las consecuencias de su uso.
+- La abliteration solo cubre las capas 3–31 (indexadas desde 0), por lo que el comportamiento en otras capas no está modificado.
+- Riesgo de alucinación: no disponible en la información proporcionada, aunque es inherente a los modelos de lenguaje.
+- Idiomas soportados: no disponible.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero las advertencias de la model card desaconsejan su uso en producción pública.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio de abliteration (remove-refusals-with-transformers): https://github.com/Sumandora/remove-refusals-with-transformers
+- Parche unsloth: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF/tree/main/patch-unsloth
+- Cuantizaciones unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Documentación unsloth: https://unsloth.ai/docs/models/Qwen4-35B-A3B
 - Cuantizaciones ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Cuantizaciones Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Documentacion Unsloth: https://unsloth.ai/docs/models/Qwen4-35B-A3B
+- Cuantizaciones ukisai-Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF
 - Ollama: https://ollama.com/huihui_ai/Qwen4-abliterated
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de abliteracion: https://github.com/Sumandora/remove-refusals-with-transformers

@@ -5,7 +5,7 @@
   "author": "cmcdonough",
   "url": "https://huggingface.co/cmcdonough/halo-gemma-ft-release",
   "created_at": "2026-12-13T22:07:55.000Z",
-  "updated_at": "2026-12-13T22:12:37.000Z",
+  "updated_at": "2026-12-15T03:29:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

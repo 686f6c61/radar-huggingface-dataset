@@ -2,97 +2,83 @@
 
 ## Resumen
 
-Qwen3-0.6B-GGUF es una distribucion del modelo Qwen3-0.6B de Alibaba Qwen, empaquetada por Renesas para su plataforma de hardware X5H (familia R-Car, orientada a automocion y sistemas embebidos). El modelo original es un transformer causal autorregresivo de 0,6 mil millones de parametros (751.632.384 parametros reales en safetensors), con atencion de consultas agrupadas (GQA), QK-norm y embeddings de entrada/salida atados. Esta publicacion concreta no es un modelo nuevo: es una adaptacion de despliegue con pesos GGUF y binarios precompilados que ejecutan el modelo en la NPU del chip mediante cuantizacion W4A16.
+Renesas/Qwen3-0.6B-GGUF es una distribucion cuantizada y optimizada del modelo Qwen3-0.6B de Alibaba Qwen, preparada por Renesas para ejecutar inferencia de generacion de texto sobre su plataforma X5H (acelerador NPX6). El modelo subyacente es un transformer autorregresivo causal de 0,6 mil millones de parametros (751.632.384 pesos en el Hub) con atencion de consultas agrupadas (GQA), QK-norm y embeddings de entrada/salida compartidos.
 
-La relevancia de esta ficha es practica: demuestra como un LLM pequeno de proposito general puede ejecutarse en un SoC embebido con aceleracion NPU, con un rendimiento medido de 1668,2 tokens/s en prefill (batch 480) y 56 tokens/s en generacion sobre un dispositivo NPX6. Para desarrolladores de sistemas empotrados, automatizacion industrial o automocion, este repositorio ofrece una via reproducible para llevar inferencia de lenguaje natural al borde sin GPU dedicada.
+La relevancia de este repositorio no esta en el modelo en si, sino en el empaquetado: incluye binarios de ejecucion en formato W4A16 (pesos de 4 bits, activaciones de 16 bits) junto con el GGUF en precision fp16, pensados para desplegar el modelo en hardware embebido de Renesas con SDK v4.32.0 o v4.38.0. El repositorio ocupa 10,5 GB y esta publicado bajo licencia Apache 2.0.
 
-La licencia es Apache 2.0, heredada del modelo base, y el repositorio ocupa 5,2 GB e incluye tanto el GGUF en fp16 como los binarios del runner, firmware y modulos de kernel necesarios para el despliegue en la placa X5H con SDK v4.32.0 o v4.38.0.
+Con 28 capas, dimension oculta de 1024 y una ventana de contexto maxima de 40.960 posiciones, el modelo esta orientado a escenarios de generacion de texto en el borde (edge) donde el consumo de memoria y la latencia importan mas que la capacidad de razonamiento de modelos de mayor tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal autorregresivo con GQA, QK-norm y embeddings atados |
-| Parametros totales | 751.632.384 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 40.960 posiciones (max_position_embeddings) |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits) para NPU; GGUF fp16 incluido |
+| Arquitectura | Transformer autorregresivo causal con GQA, QK-norm y embeddings atados |
+| Parametros totales | 751.632.384 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 40.960 posiciones (MAX_POSITION_EMBEDDINGS) |
+| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits) y GGUF fp16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fp16) y binarios precompilados W4A16 para X5H |
-| Capas | 28 |
-| Dimensión oculta | 1024 |
-| Dimensión FFN | 3072 |
-| Cabezas de atencion | 16 (8 KV, group size 2) |
-| Dimensión de cabeza | 128 |
-| Vocabulario | 151.936 |
-| RMS norm epsilon | 1e-6 |
-| RoPE theta | 1.000.000,0 |
+| Formato de pesos | GGUF (fp16) y binarios propietarios de ejecucion W4A16 para X5H |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3-0.6B es un transformer decoder-only con atencion de consultas agrupadas (16 cabezas de consulta frente a 8 de clave/valor), normalizacion QK, RMSNorm con epsilon 1e-6 y embeddings de entrada y salida compartidos (tie_word_embeddings), lo que reduce el recuento de parametros efectivos. Usa RoPE con theta de 1.000.000,0 y admite hasta 40.960 posiciones de contexto. La model card de esta distribucion no detalla el corpus de entrenamiento, el numero de tokens ni si hubo fases de RLHF o DPO; esa informacion corresponde al modelo original Qwen3-0.6B y no se reproduce aqui.
+El modelo base Qwen3-0.6B emplea una arquitectura transformer autorregresiva causal con las siguientes dimensiones: 28 capas, HIDDEN_SIZE 1024, FFN_DIM 3072, 16 cabezas de atencion y 8 cabezas KV (GQA con GROUP_SIZE 2), HEAD_DIM 128, vocabulario de 151.936 tokens, RMS_NORM_EPS 1e-6 y RoPE con theta 1.000.000. Los embeddings de entrada y salida estan atados (TIE_WORD_EMBEDDINGS true). La QK-norm es una innovacion de la familia Qwen3 que estabiliza el entrenamiento y la inferencia en contextos largos.
 
-La innovacion de esta publicacion no esta en el entrenamiento sino en el despliegue: Renesas proporciona un runner precompilado que ejecuta el modelo con cuantizacion W4A16 sobre la NPU del X5H, con variantes de tamano de secuencia (s256, s512, s1024, s1536) y una version "fin8" adicional. El paquete incluye firmware, modulos de kernel y un script de configuracion de la NPU, de modo que el flujo de instalacion es reproducible en la placa.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card de este repositorio se centra exclusivamente en el despliegue en X5H y remite al modelo fuente Qwen/Qwen3-0.6B para esos detalles. La contribucion especifica de Renesas es la cuantizacion W4A16 y los runners optimizados para el NPU NPX6 de la plataforma X5H, con variantes de runner parametrizadas por tamano de secuencia (s256, s512, s1024, s1536) y una variante con activaciones fin8.
 
 ## Capacidades
 
-- Generacion de texto conversacional en un unico turno o multi-turno, segun el runner.
-- Razonamiento basico y respuesta a instrucciones, heredado del modelo base Qwen3-0.6B.
-- Generacion de codigo y resolucion de problemas matematicos sencillos, limitada por el tamano del modelo.
-- Soporte de contexto largo de hasta 40.960 tokens a nivel de arquitectura, aunque el rendimiento efectivo dependera de la variante de secuencia del runner (256 a 1536 tokens en las builds incluidas).
-- Compatibilidad con endpoints (tag "endpoints_compatible") para integracion en servicios de inferencia.
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Tool calling, function calling, agentes y modo thinking: no disponible en la informacion proporcionada para esta distribucion.
+- Generacion de texto en modo conversacional y completado de prompts.
+- Razonamiento y matematicas basicas, acotado por el tamano de 0,6B parametros.
+- Generacion de codigo sencillo; no se documentan capacidades avanzadas de tool calling en este repositorio.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Ejecucion en hardware embebido Renesas X5H mediante NPU NPX6.
+- Inferencia por lotes (batched runner) con prefill de hasta 480 tokens por lote.
 
 ## Casos de uso
 
-- Asistente de voz o texto en cabina de automocion: el modelo cabe en la NPU del X5H y permite comandos en lenguaje natural y dialogos cortos sin conexion a la nube, con 56 tokens/s de generacion suficientes para respuestas habladas.
-- Clasificacion y extraccion de informacion en el borde: procesar textos de sensores, registros o mensajes de diagnostico en el propio dispositivo, evitando enviar datos a servidores externos.
-- Automatizacion industrial embebida: integrar un asistente de operador en paneles HMI o PLC con capacidad de lenguaje natural, aprovechando el prefill de 1668 tokens/s para prompts largos.
-- Prototipado rapido de aplicaciones LLM en hardware Renesas: usar el runner precompilado y el GGUF fp16 para validar flujos de inferencia antes de optimizar.
-- Generacion de resumenes y respuestas cortas en dispositivos IoT con recursos limitados, donde un modelo de 0,6 B es adecuado frente a alternativas mayores.
-- Educacion y demostraciones: servir como ejemplo reproducible de despliegue de un LLM en NPU para cursos de sistemas empotrados o IA en el borde.
+- Asistentes de voz o chat en dispositivos embebidos: el modelo cabe en la memoria del NPU NPX6 en cuantizacion W4A16 y permite generar respuestas a 56 tokens/s, adecuado para interacciones en tiempo real en automocion o industrial.
+- Clasificacion y enrutado de intenciones en el borde: con 40.960 posiciones de contexto, puede procesar transcripciones largas o historiales de sensores y emitir etiquetas o resumenes sin salir del dispositivo.
+- Generacion de resumenes de registros tecnicos en campo: el runner batched permite procesar lotes de documentos cortos en un unico dispositivo X5H.
+- Autocompletado en herramientas de desarrollo integradas en sistemas embebidos: el modelo produce sugerencias de codigo cortas con baja latencia en el propio hardware.
+- Filtrado y normalizacion de texto en pipelines de telemetria: el modelo puede reformatear o limpiar cadenas antes de enviarlas a un sistema central.
+- Prototipado de agentes conversacionales en entornos con conectividad limitada: al ejecutarse localmente, evita la dependencia de la nube y cumple requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los del runner en la placa X5H:
-
-| Modelo | Precision | Dispositivo | Prefill (tokens/s, batch 480) | Generacion (tokens/s) |
+| Modelo | Precision | Dispositivo | Prefill (tokens/s, batch 480) | Response (tokens/s) |
 |---|---|---|---|---|
-| Qwen3-0.6B | W4A16 | NPX6 (X5H) | 1668,2 | 56 |
+| Qwen3-0.6B | W4A16 | NPX6 | 2236,6 | 56 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) para este repositorio.
 
 ## Requisitos de hardware
 
-- Placa Renesas X5H con SDK v4.32.0 o v4.38.0, imprescindible para ejecutar los binarios incluidos.
-- Memoria: el repositorio ocupa 5,2 GB; el GGUF fp16 y los binarios deben copiarse a la placa. La VRAM/NPU estimada para W4A16 no se detalla en la informacion disponible.
-- GPU dedicada: no necesaria; el modelo esta pensado para la NPU integrada del X5H.
-- Compatibilidad con GPU de consumo (RTX 4090, etc.): no documentada para esta distribucion; el GGUF fp16 podria cargarse en herramientas genericas, pero el rendimiento no esta medido.
-- Opciones de despliegue: runner propietario `qwen3-0p6b-w4a16-batched-runner` sobre la placa; llama.cpp, vLLM, Ollama o TGI no estan documentados para esta publicacion.
-- Latencia y throughput: 1668,2 tokens/s en prefill y 56 tokens/s en generacion segun la model card.
+- VRAM estimada: no disponible de forma explicita; en W4A16 los pesos ocupan aproximadamente 0,4 GB, mas activaciones y cache KV para hasta 40.960 posiciones.
+- GPU recomendadas: no aplica; el despliegue documentado es sobre la placa Renesas X5H con NPU NPX6.
+- Cabe en GPU de consumo: el GGUF fp16 (aproximadamente 1,5 GB) es ejecutable con llama.cpp en GPUs de consumo, aunque no es el objetivo del repositorio.
+- Opciones de despliegue: runner propietario `qwen3-0p6b-w4a16-batched-runner` sobre X5H con SDK v4.32.0 o v4.38.0; el GGUF fp16 puede cargarse con llama.cpp u otros motores compatibles GGUF.
+- Latencia y throughput: prefill 2236,6 tokens/s (batch 480) y generacion 56 tokens/s en NPX6 con W4A16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
-|---|---|---|---|---|---|
-| Renesas/Qwen3-0.6B-GGUF | 751,6 M | 40.960 | Apache 2.0 | NPU X5H (W4A16) | Optimizado para hardware Renesas |
-| Qwen/Qwen3-0.6B | 0,6 B | 40.960 | Apache 2.0 | GPU/CPU generico | Modelo base original |
-| Llama 3.2 1B | 1,2 B | 128.000 | Llama 3.2 Community | GPU/CPU | Mayor contexto, licencia mas restrictiva |
-| Gemma 2 2B | 2,6 B | 8.192 | Gemma Terms | GPU/CPU | Mayor calidad, contexto menor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Renesas/Qwen3-0.6B-GGUF | 751.632.384 | 40.960 | Apache 2.0 | GGUF + binarios X5H |
+| Qwen/Qwen3-0.6B | 751.632.384 | 40.960 | Apache 2.0 | safetensors |
+| Otros modelos de ~0,5-1B | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de rendimiento comparativo de calidad no estan disponibles en la informacion proporcionada; la comparativa se limita a parametros, contexto y licencia.
+La unica alternativa directamente comparable identificada en la informacion es el modelo fuente Qwen/Qwen3-0.6B, del que este repositorio es una cuantizacion y empaquetado para X5H. No se dispone de datos de rendimiento comparativo frente a otros modelos de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Modelo de 0,6 B: capacidad de razonamiento y conocimiento limitada; propenso a errores en tareas complejas y a alucinaciones en dominios especializados.
-- La distribucion esta atada al hardware X5H y al SDK de Renesas; no es portable a otras plataformas sin recompilar o usar el GGUF generico.
-- Las variantes de secuencia del runner (256 a 1536 tokens) limitan el contexto efectivo en la practica, muy por debajo de los 40.960 teoricos.
-- Idiomas soportados no documentados; el rendimiento en castellano no esta verificado.
-- No se documentan sesgos especificos ni evaluaciones de seguridad para esta distribucion.
-- Aunque la licencia es Apache 2.0, el uso comercial del runner y del firmware de Renesas puede estar sujeto a terminos adicionales no detallados.
-- La fecha de creacion del repositorio (2026) y la ausencia de likes y descargas bajas (263) sugieren una publicacion reciente y con poca validacion externa.
+- El despliegue documentado depende de hardware Renesas X5H y de SDK propietario (v4.32.0 o v4.38.0); no es un paquete generico para cualquier plataforma.
+- Al ser un modelo de 0,6B parametros, la capacidad de razonamiento, codigo y conocimiento factual es limitada en comparacion con modelos de mayor tamano; el riesgo de alucinacion es elevado en tareas abiertas.
+- No se documentan idiomas soportados ni sesgos conocidos en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero los binarios de ejecucion y el SDK de Renesas pueden tener condiciones adicionales no detalladas en la model card.
+- El contexto maximo de 40.960 posiciones es teorico; el rendimiento real y la memoria necesaria para cache KV a esa longitud no estan documentados.
+- El repositorio ocupa 10,5 GB por incluir multiples runners y variantes, lo que puede ser excesivo para entornos con almacenamiento limitado.
 
 ## Enlaces
 

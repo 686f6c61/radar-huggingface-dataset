@@ -58,31 +58,5 @@
   "renamed_to": "Kronumos/Kronumos-Aion",
   "renamed_at": "2026-11-17T03:45:11.840Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "NadevA23/Kronumos · Hugging Face",
-      "url": "https://huggingface.co/NadevA23/Kronumos",
-      "snippet": "NadevA23 / Kronumos Like 0 Text Generation Transformers Safetensors English qwen2 code autonomous-agent bug-fix self-healing mcp model-context-protocol sre tokenectomy unsloth conversational Eval Results (legacy) text-generation-inference License:apache-2.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use this model"
-    },
-    {
-      "title": "NadevA23/Kronumos-Kairos-v2-GGUF · Hugging Face",
-      "url": "https://huggingface.co/NadevA23/Kronumos-Kairos-v2-GGUF",
-      "snippet": "Instructions to use NadevA23/Kronumos-Kairos-v2-GGUF with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Notebooks Google Colab Kaggle Local AppsSettings llama.cpp How to use NadevA23/Kronumos-Kairos-v2-GGUF with llama.cpp: Install (macOS, Linux)"
-    },
-    {
-      "title": "Kronumos Kairos V2 - AI Model Insights & Benchmarks",
-      "url": "https://free2aitools.com/model/nadeva23/kronumos-kairos-v2",
-      "snippet": "by NadevA23 nadeva23/kronumos-kairos-v2 Free2AITools Nexus Index 39.0 S: Semantic50 Query-time baseline · scored live at search A: Authority0 P: Popularity0 R: Recency100 Q: Quality65 Tech Context 7.62Params 32.768KCtx Vital Performance— Source → Share: 📤 𝕏 in 📣 🔗"
-    },
-    {
-      "title": "Kronumos Kairos V2 by NadevA23 - LLM Explorer",
-      "url": "https://llm-explorer.com/model/NadevA23%2FKronumos-Kairos-v2,4Vm5FGiWTLomJhiylDECV2",
-      "snippet": "Kronumos Kairos V2 is an open-source 7b LLM by NadevA23. VRAM 15.2GB, 32K context. Compare benchmarks, capabilities, and deployment details on LLM Explorer."
-    },
-    {
-      "title": "Kronomus/kronumos_product.roadmap.md at main - GitHub",
-      "url": "https://github.com/Tokenectomy-Labs/Kronomus/blob/main/kronumos_product.roadmap.md",
-      "snippet": "Objective: Membuktikan secara empiris bahwa model 7B + Rust Sub-Cortex mengungguli brute-force LLMs (Llama-3.3 70B / DeepSeek V3) dalam hal efisiensi biaya, reduksi token, latensi, dan jaminan zero dirty diffs menggunakan standar evaluasi perusahaan AI papan atas (OpenAI, Anthropic, Cognition/Devin)."
-    }
-  ]
+  "sources": []
 }

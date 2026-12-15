@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next es un modelo de lenguaje publicado por el usuario sjettTT en Hugging Face como paquete de despliegue para hardware Tenstorrent. El repositorio `sjettTT/qwen3.8-flash-next_p150x4` no contiene el modelo entrenado desde cero, sino un contenedor listo para servir los pesos oficiales de `Qwen/Qwen3.8-Flash-Next` (commit `f5d08274bafd880402bd16f5e3e6c514136ec06c`) sobre cuatro chips Blackhole p150 mediante vLLM 0.26.0 y el plugin `vllm-tt-plugin`.
+sjettTT/qwen3.8-flash-next_p150x4 es un paquete de despliegue derivado de Qwen/Qwen3.8-Flash-Next, un modelo de mezcla de expertos (MoE) de 125.000 millones de parámetros con unos 6.000 millones activos por token, desarrollado por el equipo Qwen. El repositorio no contiene los pesos originales en formato estándar de Hugging Face: es una conversión y empaquetado para hardware Tenstorrent p150x4, publicado con tt-model-manager 0.1.0 (esquema de manifiesto 5.1), que convierte los expertos enrutados a punto flotante en bloques de 4 bits y mantiene los pesos densos en 8 bits.
 
-La arquitectura descrita en la model card es un transformer híbrido de 48 capas que combina capas gated delta-net, atención dispersa con indexer y una capa PLE de n-gramas, con un MoE de 512 expertos y enrutamiento top-10 cuantizado a BF4. La model card menciona también 49 capas MoE convertidas en una caché de expertos BF4 de 107 GB, cifra que no coincide con las 48 capas híbridas citadas en la misma ficha y que el autor no aclara.
+El modelo combina 48 capas que alternan gated delta-net y atención dispersa, 512 expertos enrutados con top-10 más un experto compartido, una torre de visión y una tabla de embeddings n-gram de 51.000 millones de parámetros. El servidor incluido expone una API compatible con OpenAI y usa decodificación especulativa por predicción multi-token (MTP). Es relevante porque permite ejecutar un MoE de 125B con contexto de hasta 262.080 tokens sobre aceleradores Tenstorrent, un caso poco habitual frente a las pilas CUDA.
 
-Su relevancia es doble: por un lado, es un ejemplo de empaquetado reproducible de un modelo grande para inferencia local en aceleradores Tenstorrent; por otro, documenta de forma explícita las limitaciones de esa ruta de despliegue (una sola secuencia residente, sin decodificación especulativa, primer arranque de unos 30 minutos y requisitos de disco de unos 500 GB). El repo tiene 0 descargas y 0 likes en el momento de la consulta, y no declara licencia, idiomas ni pipeline.
+El repositorio ocupa 12,5 GB, pero el despliegue completo requiere unos 450 GB de disco libre (360 GB de pesos, 70 GB de expertos convertidos, 4 GB de imagen, 8 GB de caché de kernels y unos 8 GB por perfil de contexto). El modelo base es Qwen/Qwen3.8-Flash-Next en el commit f5d08274bafd880402bd16f5e3e6c514136ec06c.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 48 capas con gated delta-net, atencion dispersa con indexer y capa PLE de n-gramas; MoE de 512 expertos con enrutamiento top-10 (BF4) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE top-10 sobre 512 expertos) |
-| Longitud de contexto | 32704 tokens (perfil c32k, por defecto), 65472 (c64k), 131008 (c128k) |
-| Tipos de cuantizacion | BF4 en expertos enrutados, BF16 en capas densas, FP32 en el estado recurrente (cache de expertos BF4 de 107 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible; los pesos no estan en el repositorio (1,9 GB) y se descargan aparte desde `Qwen/Qwen3.8-Flash-Next` con `tt-model pull --with-weights` |
-| Hardware objetivo | 4x Blackhole p150 (perfil P150x4); validado unicamente en esa configuracion |
-| Servidor | OpenAI-compatible en el puerto 20000, via vLLM 0.26.0 + vllm-tt-plugin |
-| Secuencias concurrentes | 1 (`max_num_seqs: 1`) |
-| Empaquetado | tt-model-manager 0.1.0, esquema de manifiesto 5.1; imagen Docker + manifiesto |
+| Arquitectura | Mezcla de expertos (MoE) con 48 capas que alternan gated delta-net y atención dispersa; torre de visión; embeddings n-gram de 51B |
+| Parametros totales | 125.000 millones (125B) |
+| Parametros activos | Aproximadamente 6.000 millones (6B) por token |
+| Longitud de contexto | 131.008 tokens por defecto (perfil c128k); 262.080 con c256k; 65.472 con c64k; 32.704 con c32k |
+| Tipos de cuantizacion | Expertos enrutados en punto flotante en bloques de 4 bits; pesos densos en punto flotante en bloques de 8 bits |
+| Idiomas soportados | No disponible |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en los metadatos) |
+| Formato de pesos | Pesos base de Qwen/Qwen3.8-Flash-Next en caché de Hugging Face; caché de expertos convertida de 70 GB en 4 bits; imagen Docker de 4 GB; caché de kernels de 8 GB |
+| Expertos | 512 expertos enrutados, top-10 más un experto compartido |
+| Hardware objetivo | Tenstorrent p150x4 (4x p150 en un host); TT-QuietBox (4x p150b en anillo Ethernet) con el perfil c32k-quietbox |
+| Pipeline | image-text-to-text (entrada de texto e imagen, salida de texto) |
+| Servidor | Servidor HTTP propio compatible con OpenAI en el puerto 20000 |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una pila híbrida poco convencional: 48 capas que alternan mecanismos de estado recurrente (gated delta-net) con atención dispersa guiada por un indexer, más una capa PLE de n-gramas que mantiene una tabla de 104 GB en memoria. Sobre esa columna se monta un MoE de 512 expertos con enrutamiento top-10, cuantizado a BF4 en los expertos, BF16 en las capas densas y FP32 en el estado recurrente. La model card indica que el arranque convierte "las 49 capas MoE" en una caché de expertos BF4 de 107 GB, lo que contradice el recuento de 48 capas híbridas; no hay información que resuelva la discrepancia.
+El modelo base es un transformer MoE de 125B parámetros con aproximadamente 6B activos por token. Consta de 48 capas que mezclan dos mecanismos de atención: gated delta-net (una forma de atención lineal con estado recurrente) y atención dispersa. El bloque MoE tiene 512 expertos enrutados, selecciona los 10 mejores más un experto compartido por token y añade una tabla de embeddings n-gram de 51.000 millones de parámetros. Dispone además de una torre de visión que habilita la entrada de imágenes y el pipeline image-text-to-text.
 
-No se proporciona ningún dato sobre el entrenamiento del modelo original: ni número de tokens, ni composición del dataset, ni si hubo RLHF, DPO o ajuste por instrucciones. Tampoco se documenta innovación adicional más allá de la propia arquitectura (delta-net, atención con indexer, MoE top-10 y PLE), salvo la ausencia explícita de decodificación especulativa MTP en esta ruta de vLLM. Lo que sí está documentado con precisión es la reproducibilidad del build: vLLM `v0.26.0`, plugin `vllm-tt-plugin` en el commit `bef89e429e202caa38d3e3c8a24da4e8cc02405a`, `tt-metal` desde un checkout local cuyo commit no se publica, y un digest `code/` de `1a98cc140731304e` (sha256, primeros 16 dígitos hexadecimales).
+Esta publicación no aporta detalles de entrenamiento: no se indica el número de tokens, la composición del dataset ni si hubo RLHF o DPO. La model card remite a la model card original de Qwen/Qwen3.8-Flash-Next para los detalles de entrenamiento y evaluación. La innovación técnica de esta revisión concreta es la conversión de expertos a punto flotante en bloques de 4 bits (caché de 70 GB) y la ejecución de los expertos enrutados sobre los kernels expert-rows de tt-metal (PR tenstorrent/tt-metal#59945, no fusionado en el momento de la publicación). Según el autor, el prefill de prompts largos mejora entre un 11 % y un 20 % y el decode un 7 % en comparación directa a c32k, con salidas idénticas token a token respecto a la revisión del 2026-11-02. El servidor usa decodificación especulativa por predicción multi-token (MTP) con --mtp 4 en el perfil c32k.
 
 ## Capacidades
 
-- Generación de texto autoregresiva servida mediante API compatible con OpenAI (`/v1/chat/completions`).
-- Conversación de un solo turno o multiturno dentro de una única secuencia residente, con ventanas de 32k, 64k o 128k tokens según el perfil.
-- Procesamiento de contexto largo de hasta 131008 tokens (perfil c128k), con construcción de unos 10 GB de cachés por cada contexto nuevo.
-- Muestreo configurable: temperatura, top-k, top-p, semilla y las tres penalizaciones (presencia, frecuencia y repetición), aplicadas por el adaptador del modelo en el host con `sample_on_device_mode: decode_only`.
-- Modo "thinking" desactivado por defecto según la model card; no se documenta cómo activarlo ni qué comportamiento tiene al activarse.
-- Soporte de tool calling o function calling: no disponible en la información proporcionada.
-- Soporte de agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Visión, audio u otras modalidades: no disponible en la información proporcionada.
+- Generación de texto y razonamiento paso a paso en modo thinking, activado por defecto con reasoning_effort medium (límite de 16.384 tokens de pensamiento); reasoning_effort high o xhigh amplía el límite.
+- Modo no-thinking mediante chat_template_kwargs con enable_thinking a false.
+- Comprensión de imágenes: partes image_url con URLs data: únicamente (no se recuperan imágenes remotas), con detail low, auto o high.
+- Tool calling y function calling con el formato OpenAI tools / tool_choice; el razonamiento se emite en el campo reasoning_content.
+- API compatible con OpenAI: /v1/chat/completions (con streaming o sin él), /v1/models y /health; el campo model debe ser Qwen/Qwen3.8-Flash-Next.
+- Contexto largo: 131.008 tokens por defecto y hasta 262.080 con el perfil c256k; el autor ha medido respuestas de razonamiento de GPQA Diamond de unos 105.000 tokens a c128k.
+- Concurrencia limitada: el perfil c32k-lanes4 admite hasta cuatro peticiones greedy simultáneas mediante la cadena de carriles MTP; las peticiones con campos de muestreo se rechazan en ese perfil.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación de arquitecturas híbridas en investigación: el modelo permite estudiar en hardware real la interacción entre capas gated delta-net, atención dispersa con indexer y un MoE de 512 expertos, algo difícil de reproducir solo con implementaciones de referencia en CPU.
-- Pruebas de validación numérica de kernels: el build validado reproduce la referencia de CPU en 96 de 96 tokens en modo greedy, lo que sirve como test de aceptación al portar kernels a BF4/BF16 en nuevos chips Tenstorrent.
-- Análisis de documentos largos en local: con el perfil c128k (131008 tokens) se pueden procesar contratos, informes técnicos o expedientes completos sin salir de la máquina, asumiendo que solo hay una secuencia activa a la vez.
-- Generación de datos sintéticos para ajuste posterior: dado que el modelo es de pesos abiertos y ejecutable en local, se puede usar para producir corpus de texto controlados con temperatura y penalizaciones ajustables, sin depender de APIs externas.
-- Demostraciones de inferencia on-premise para clientes con requisitos de soberanía de datos: el servicio OpenAI-compatible en el puerto 20000 permite integrarlo en prototipos internos sin enviar datos a la nube.
-- Benchmarking de aceleradores Tenstorrent: los números publicados (22,8 tokens/s greedy y 19,7 tokens/s con muestreo en 4x p150) permiten comparar el rendimiento de esta ruta vLLM frente a otras configuraciones del mismo hardware.
-- Pruebas de regresión de una pila de despliegue completa: al fijar versión de vLLM, commit del plugin y digest del código, el manifiesto sirve para verificar que una actualización de `tt-metal` no rompe la coherencia de la salida.
+- Asistente de chat interactivo para un único usuario: el perfil c128k por defecto ofrece 131.008 tokens de prompt y salida, suficiente para conversaciones multi-turno con documentos largos adjuntos y razonamiento intermedio.
+- Razonamiento complejo con modo thinking: tareas de matemáticas, lógica y análisis que requieren cadenas de pensamiento largas; con reasoning_effort xhigh se levanta el límite de 16.384 tokens de pensamiento y se han medido respuestas de hasta unos 105.000 tokens en GPQA Diamond.
+- Comprensión de documentos con imágenes: el pipeline image-text-to-text permite enviar capturas, diagramas o páginas escaneadas como data: URLs y obtener descripciones o extracción de información en texto.
+- Agentes con tool calling: la compatibilidad con tools y tool_choice de OpenAI permite integrar el modelo en flujos agénticos que invocan funciones externas, con el razonamiento separado en reasoning_content para auditar las decisiones.
+- Evaluación de hardware Tenstorrent: el paquete sirve como referencia para medir rendimiento de un MoE de 125B sobre p150x4, con perfiles de contexto seleccionables y comparativas de prefill y decode documentadas por el autor.
+- Procesamiento por lotes de baja concurrencia: el perfil c32k-lanes4 admite hasta cuatro peticiones greedy simultáneas a 32.704 tokens, adecuado para cargas de evaluación o generación por lotes donde no se necesita muestreo.
+- Despliegue en TT-QuietBox: el perfil c32k-quietbox permite ejecutar el modelo en un anillo Ethernet de 4x p150b a 32.704 tokens de contexto, útil para entornos de laboratorio con ese hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica de calidad de tarea. Los únicos datos medidos son de sistema: 22,8 tokens/s en modo greedy (43,8 ms por token) y 19,7 tokens/s con muestreo (46 ms por token) sobre 4x p150, medidos el 2026-09-17 con una prueba de decodificación de 200 pasos y una ejecución de `vllm bench serve` con 8 prompts. También se documenta una comprobación de coherencia cualitativa: la respuesta a la petición de coherencia de tt-metal CI fue "The quick brown fox jumps over the lazy dog."
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que se han ejecutado las 1.319 respuestas de GSM8K para verificar que las salidas son idénticas token a token entre revisiones, pero no reporta la tasa de acierto. Tampoco se incluyen cifras de MMLU, HumanEval ni de otros conjuntos. Las únicas métricas de rendimiento publicadas son relativas: prefill de prompts largos entre un 11 % y un 20 % más rápido y decode un 7 % más rápido a c32k frente a la revisión del 2026-11-02.
 
 ## Requisitos de hardware
 
-- Hardware validado: 4x Blackhole p150 en línea 1x4 (QuietBox, LoudBox o cuatro chips de un host mayor). No hay validación publicada de esta ruta vLLM en otra configuración.
-- QuietBox 2 (2x p300) ha ejecutado el modelo de forma autónoma, pero no a través de este camino de vLLM; el perfil `c32k-quietbox` está orientado al QuietBox de 4x p150.
-- Disco: alrededor de 500 GB, repartidos en 360 GB de pesos, 107 GB de caché BF4 de expertos y el resto en cachés de componentes (~23 GB) y compilaciones JIT.
-- RAM: suficiente para mantener la tabla PLE de n-gramas de 104 GB en la caché de páginas del sistema.
-- VRAM de GPU convencional: no aplica; el modelo se sirve sobre aceleradores Tenstorrent, no se documenta ejecución en CUDA.
-- Cabe en GPU de consumo: no disponible; no se describe una ruta de inferencia en GPU de consumo (no hay mención de GGUF ni de llama.cpp).
-- Opciones de despliegue: `tt-model serve` con perfiles (`c32k`, `c64k`, `c128k`, `c32k-quietbox`) sobre vLLM 0.26.0 y `vllm-tt-plugin`. No se documentan vLLM estándar en CUDA, TGI, Ollama ni llama.cpp.
-- Concurrencia: `max_num_seqs: 1`. Las peticiones adicionales se encolan dentro de vLLM detrás de la activa; hay que ajustar los tiempos de espera del cliente.
-- Latencia y throughput: 43,8 ms por token en greedy (22,8 tokens/s) y 46 ms por token con muestreo (19,7 tokens/s), batch 1, en 4x p150.
-- Tiempo de arranque: la primera ejecución convierte las capas MoE en la caché BF4 de 107 GB (unos 30 minutos en 4x p150) y compila kernels, lo que añade varios minutos; un reinicio en caliente alcanza el estado listo en unos cinco minutos.
+- Hardware obligatorio: Tenstorrent p150x4 (4x p150 en un host conectadas por Ethernet) o TT-QuietBox (4x p150b en anillo Ethernet) para el perfil c32k-quietbox. No se documenta soporte para GPU NVIDIA, AMD ni CPU.
+- Disco: unos 450 GB libres, repartidos en 360 GB de pesos, 70 GB de expertos convertidos a 4 bits, 4 GB de imagen Docker, 8 GB de caché de kernels y unos 8 GB por cada perfil de contexto utilizado.
+- RAM de host: suficiente para mantener en la caché de páginas la tabla de embeddings n-gram de 104 GB.
+- Software: CLI de Tenstorrent (tt, instalable con uv tool install tenstorrent), Docker y tt-model-manager 0.1.0; alternativa sin tt-cli mediante tt-model serve.
+- Arranque: la primera ejecución compila kernels para el dispositivo (varios minutos) y convierte los expertos enrutados a una caché de 70 GB; los arranques posteriores están listos en unos 4 minutos. La primera ejecución de cada perfil adicional construye sus cachés (unos 8 GB, 4-5 minutos).
+- Despliegue: servidor HTTP propio del modelo compatible con OpenAI en el puerto 20000 (o el siguiente libre). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
+- Latencia y throughput: no se publican cifras absolutas; solo las mejoras relativas indicadas en la sección de benchmarks.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de parámetros, contexto, rendimiento ni licencia de modelos comparables, y tampoco de los pesos originales `Qwen/Qwen3.8-Flash-Next` más allá de su identificador y commit. La única comparación documentada es interna: la salida greedy del build sobre Blackhole coincide con la referencia de CPU en 96 de 96 tokens.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sjettTT/qwen3.8-flash-next_p150x4 | 125B totales, ~6B activos | 131.008 por defecto; hasta 262.080 | qwen-community-1.0 | Solo hardware Tenstorrent p150x4 / TT-QuietBox |
+| Qwen/Qwen3.8-Flash-Next (modelo base) | 125B totales, ~6B activos | No disponible en la información proporcionada | qwen-community-1.0 | Pesos en Hugging Face; requisitos de hardware no disponibles en esta ficha |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
+
+La información proporcionada no incluye otros modelos comparables de 125B MoE con contexto de 128k o superior, por lo que la comparativa se limita al modelo base del que deriva este paquete. Las diferencias conocidas entre ambos son el formato de pesos (cuantización en bloques de 4 y 8 bits para Tenstorrent), el servidor HTTP incluido y los perfiles de contexto y concurrencia definidos para p150x4.
 
 ## Limitaciones y advertencias
 
-- Una sola secuencia residente: no hay batching multiusuario en esta versión; el resto de peticiones se encolan, lo que hace inviable un servicio con tráfico concurrente real.
-- Sin decodificación especulativa (MTP) bajo vLLM en esta versión.
-- El muestreo se aplica en el host desde un conjunto reducido de candidatos (`sample_on_device_mode: decode_only`); la distribución es la misma que la del sampler de vLLM, pero la secuencia de tokens para una semilla dada no coincide con la de vLLM.
-- `logprobs`, `min_p`, `logit_bias`, `bad_words` y la salida estructurada recaen en el sampler propio de vLLM para esa petición, lo que introduce dos comportamientos de muestreo distintos según la petición.
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido ni bajo qué condiciones.
-- Idiomas soportados no documentados: no hay garantía de calidad fuera del idioma o idiomas con los que se entrenó el modelo original.
-- Sesgos conocidos: no disponible; la model card no aborda sesgos, seguridad ni alineación.
-- Riesgo de alucinación: no disponible; no hay evaluaciones de fidelidad ni de tasas de error publicadas.
-- Reproducibilidad incompleta: `tt-metal` se construyó desde un checkout local cuyo commit no se publica, por lo que el build exacto no es reconstruible a partir de la información dada.
-- Requisitos de infraestructura muy altos: hardware Tenstorrent específico, unos 500 GB de disco y RAM suficiente para una tabla de 104 GB en caché de páginas.
-- Tiempos de arranque elevados (unos 30 minutos en frío más compilación de kernels) y unos 10 GB de caché adicionales por cada contexto nuevo que se use.
-- Discrepancia no resuelta en la propia documentación entre 48 capas híbridas y 49 capas MoE.
-- Las fechas de creación y actualización del repositorio (2026-09-17) y las del build son posteriores a la fecha habitual de consulta; conviene verificar la vigencia del manifiesto antes de desplegarlo.
+- Dependencia total de hardware Tenstorrent p150x4 o TT-QuietBox: el paquete no es utilizable en GPU convencionales ni en CPU según la documentación disponible.
+- Licencia qwen-community-1.0: es una licencia comunitaria con condiciones específicas; no se detallan en la información proporcionada las restricciones para uso comercial, por lo que deben consultarse en el enlace de licencia antes de desplegar en producción.
+- Concurrencia muy limitada: los perfiles c32k, c64k, c128k y c256k están pensados para un único usuario interactivo; solo c32k-lanes4 admite cuatro peticiones concurrentes y exclusivamente en modo greedy, rechazando cualquier petición con campos de muestreo.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad ni de benchmarks de precisión en la información disponible; el modo thinking por defecto puede consumir hasta 16.384 tokens antes de responder, lo que afecta a la latencia percibida.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento en castellano ni en otros idiomas distintos del inglés.
+- Imágenes: solo se aceptan URLs data:, sin recuperación de imágenes remotas, lo que limita la integración directa con fuentes externas.
+- El kernel expert-rows de tt-metal (PR #59945) no estaba fusionado en el momento de la publicación, según la propia model card; la reproducibilidad depende del commit indicado en la sección de procedencia.
+- Coste de almacenamiento elevado: unos 450 GB de disco y 104 GB de RAM de host para la caché de la tabla n-gram.
+- Los datos de entrenamiento, sesgos y composición del dataset no están documentados en esta publicación; se remite a la model card del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sjettTT/qwen3.8-flash-next_p150x4
-- Pesos originales: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Modelo base Qwen/Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Licencia qwen-community-1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- vLLM v0.26.0: https://github.com/vllm-project/vllm/releases/tag/v0.26.0
-- vllm-tt-plugin (commit usado en el build): https://github.com/tenstorrent/vllm-tt-plugin/commit/bef89e429e202caa38d3e3c8a24da4e8cc02405a
-- La busqueda web realizada no devolvio ningun resultado relevante sobre este modelo (los resultados obtenidos corresponden a sistemas de proteccion contra inundaciones y no guardan relacion con el contenido solicitado).
+- Requisitos previos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Pull request de kernels expert-rows en tt-metal: https://github.com/tenstorrent/tt-metal/pull/59945

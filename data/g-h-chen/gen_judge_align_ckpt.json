@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google",
-      "url": "https://www.google.com/",
-      "snippet": "Search the world's information, including webpages, images, videos and more. Google has many special features to help you find …"
-    },
-    {
-      "title": "Google",
-      "url": "https://ipv4.google.com/?hl=fr",
-      "snippet": "Publicité À propos de Google Google.com in English © 2026 - Confidentialité - Conditions"
-    },
-    {
-      "title": "google mail",
-      "url": "https://mail.google.com/mail/u/0/",
-      "snippet": ""
-    },
-    {
-      "title": "Gmail - Google Accounts",
-      "url": "https://accounts.google.com/servicelogin?service=mail",
-      "snippet": "Gmail is email that’s intuitive, efficient, and useful. 15 GB of storage, less spam, and mobile access."
-    },
-    {
-      "title": "g (accélération) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/G_(acc%C3%A9l%C3%A9ration)",
-      "snippet": "Le g (en italique, « g » étant l'initiale de « gravité ») est une unité d' accélération correspondant approximativement à l'accélération …"
-    }
-  ]
+  "sources": []
 }

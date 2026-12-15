@@ -2,98 +2,101 @@
 
 ## Resumen
 
-GPT-OSS-20B-heretic-ara-v4-NPU2 es una conversión no oficial del modelo GPT-OSS-20B de OpenAI, en su variante "heretic" (abliterated/uncensored) creada por p-e-w, al formato Q4NX de FastFlowLM para su ejecución sobre las NPU AMD XDNA 2 (familia Ryzen AI 300 en adelante). No se ha entrenado nada nuevo: el repositorio de istitov únicamente convierte y reempaqueta los pesos del modelo base para que el runtime FastFlowLM pueda cargarlos en la NPU integrada de un portátil Ryzen AI.
+GPT-OSS-20B-heretic-ara-v4-NPU2 es una conversión no oficial del modelo p-e-w/gpt-oss-20b-heretic-ara-v4 (a su vez una variante "abliterated" de openai/gpt-oss-20b) al formato Q4NX de FastFlowLM, empaquetada por el usuario istitov para su ejecución en las NPU AMD XDNA 2 integradas en los procesadores Ryzen AI 300 y posteriores. No es un GGUF ni un modelo entrenado: el autor original (p-e-w) modificó los pesos para suprimir rechazos (uncensoring sin reentrenamiento) y esta conversión únicamente los recuantiza y reempaqueta para el runtime de AMD.
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con 20.000 millones de parámetros totales y aproximadamente 3.600 millones activos por token, derivado de la familia GPT-OSS de OpenAI y con los pesos de los expertos mantenidos en MXFP4. La modificación "heretic" de p-e-w suprime la tendencia al rechazo mediante edición de pesos, sin reentrenamiento, reduciendo las negativas de 98/100 a 9/100 según las mediciones del autor original.
-
-Su relevancia es doble: por un lado permite ejecutar un modelo MoE de 20B en la NPU de un portátil AMD Ryzen AI sin GPU dedicada ni servicio en la nube; por otro, ofrece una variante sin censura orientada a casos legítimos donde los modelos estándar rechazan peticiones válidas. Es importante subrayar que no es un GGUF y no funciona en Transformers, llama.cpp ni Ollama, sino exclusivamente a través de FastFlowLM sobre hardware XDNA 2.
+La relevancia de esta ficha radica en dos ejes: por un lado, permite ejecutar un modelo MoE de 20 000 millones de parámetros en la NPU de un portátil Ryzen AI sin GPU dedicada ni servicios en la nube; por otro, el modelo hereda la modificación "heretic" que reduce las negativas del modelo base, con las implicaciones de seguridad que ello conlleva. El contexto probado es de 8 192 tokens (valor por defecto del registro de FastFlowLM) y el rendimiento medido en un Ryzen AI 9 HX 370 es de aproximadamente 18,4 tokens/s en decodificación, prácticamente idéntico al modelo stock (18,7 tokens/s).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) |
-| Parametros totales | 20.000 millones (aprox.) |
-| Parametros activos | 3.600 millones (aprox., por token) |
-| Longitud de contexto | 8.192 tokens probados (valor por defecto del registro de FastFlowLM) |
-| Tipos de cuantizacion | Q4NX (formato propio de FastFlowLM); expertos en MXFP4 |
+| Arquitectura | Transformer MoE (Mixture of Experts), expertos en MXFP4 |
+| Parametros totales | 20 000 millones (20B, segun nomenclatura del modelo base) |
+| Parametros activos | no disponible (el modelo base gpt-oss-20b es MoE; el numero exacto de parametros activos no aparece en la informacion proporcionada) |
+| Longitud de contexto | 8 192 tokens probados (valor por defecto del registro de FastFlowLM) |
+| Tipos de cuantizacion | Q4NX (formato propietario de FastFlowLM); expertos en MXFP4 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Q4NX (formato de FastFlowLM; no es GGUF ni safetensors estándar) |
+| Formato de pesos | Q4NX (FastFlowLM); no es GGUF ni safetensors cargable en Transformers |
+| Tamano del repositorio | 14,5 GB |
+| Runtime | FastFlowLM 1.0.12 probado (1.0.15 o superior recomendado), Linux, NPU AMD XDNA 2 |
+| Modelo base | p-e-w/gpt-oss-20b-heretic-ara-v4 (variante abliterated de openai/gpt-oss-20b) |
+| Descargas | 191 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al GPT-OSS-20B original de OpenAI: un transformer con capas de mezcla de expertos en las que cada token activa una fracción reducida de los parámetros (unos 3.600 millones de 20.000 millones), lo que permite un coste de cómputo por token mucho menor que un modelo denso del mismo tamaño total. Los pesos de los expertos se mantienen en MXFP4, igual que en la conversión oficial de FastFlowLM para GPT-OSS-20B.
+El modelo subyacente es openai/gpt-oss-20b, un transformer de tipo Mixture of Experts con pesos de expertos en MXFP4. Sobre esa base, p-e-w aplicó la técnica "heretic" de edición de pesos (abliteration) para suprimir la tendencia a rechazar peticiones, sin reentrenamiento. La conversión de istitov no entrena nada: únicamente recuantiza al formato Q4NX de FastFlowLM y reempaqueta los archivos para que el runtime los cargue contra los kernels stock GPT-OSS-20B-NPU2. Los expertos permanecen en MXFP4, igual que en el GPT-OSS-20B oficial de FastFlowLM.
 
-Esta ficha describe una conversión, no un entrenamiento: el autor del repositorio (istitov) no ha entrenado ni ajustado el modelo, solo ha convertido y reempaquetado el build "heretic ARA v4" de p-e-w al formato Q4NX y lo ha vinculado a los kernels stock de FastFlowLM. La componente "heretic" procede de p-e-w, que edita los pesos para suprimir las respuestas de rechazo sin reentrenamiento (técnica de abliteration). No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni las etapas de RLHF/DPO en la información proporcionada.
+No hay información en la model card sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO en el modelo base. Como innovación destacable, el modelo utiliza el formato de chat harmony de GPT-OSS (proporcionado sin cambios por la plantilla de FastFlowLM) y está optimizado para ejecutarse sobre la NPU XDNA 2 mediante el motor OpenFlowLM (cerrado) de FastFlowLM.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en formato harmony, el formato de chat esperado por todos los modelos GPT-OSS (FastFlowLM copia la plantilla sin cambios).
-- Razonamiento y capacidades generales heredadas del GPT-OSS-20B original.
-- Reducción drástica de rechazos: 9/100 negativas frente a 98/100 del GPT-OSS-20B stock, según las mediciones de p-e-w antes de la conversión.
-- Ejecución local en NPU AMD XDNA 2 (Ryzen AI 300 y posteriores) mediante FastFlowLM.
-- Modo servidor disponible vía `flm serve`, que expone el modelo como `gpt-oss-20b-heretic-ara-v4-npu2:local`.
-- Capacidades de tool calling, agentes, multilingüismo, visión o audio: no disponible en la información proporcionada (deben consultarse las fichas de p-e-w y de OpenAI).
+- Generación de texto y conversación multi-turno en formato harmony.
+- Razonamiento y generación de código heredados de GPT-OSS-20B (las capacidades concretas se remiten a las fichas de p-e-w y de OpenAI).
+- Modo de razonamiento con etiquetas think (heredado de GPT-OSS; la model card remite a la documentación del modelo base).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada (se remite a la ficha de OpenAI).
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Comportamiento "uncensored": los rechazos se reducen (9/100 frente a 98/100 del GPT-OSS-20B stock, según cifras de p-e-w medidas antes de la conversión), pero no se eliminan.
+- Ejecución local en NPU AMD XDNA 2 (Ryzen AI 300 y posteriores) a través de FastFlowLM.
 
 ## Casos de uso
 
-- Asistente local en portátil Ryzen AI: ejecutar un MoE de 20B en la NPU integrada sin GPU dedicada ni conexión a la nube, útil para entornos con requisitos de privacidad o sin acceso a servicios externos. La decodificación ronda los 18,4 tokens/s en un Ryzen AI 9 HX 370.
-- Investigación sobre alineación y rechazos: comparar el comportamiento del modelo heretic frente al stock (9/100 frente a 98/100 negativas) para estudiar qué peticiones legítimas son rechazadas de forma innecesaria y cómo afecta la abliteration a la calidad.
-- Redacción de ficción y contenido sensible legítimo: escenas de violencia, temas médicos o tramas adultas que los modelos estándar suelen rechazar o suavizar, con la advertencia de que el modelo no distingue un rechazo innecesario de uno justificado.
-- Documentación de seguridad y análisis de riesgos: generar ejemplos de texto malicioso o engañoso para entrenar clasificadores y filtros de moderación, en un entorno controlado.
-- Evaluación de cuantizaciones en NPU: medir el impacto de la conversión Q4NX frente al modelo original (PIQA 0,7742 frente a 0,7731) y estudiar cómo la cuantización desplaza las tasas de rechazo.
-- Despliegue de un endpoint local compatible con OpenAI: usar `flm serve` para exponer el modelo como servicio en red local y conectarlo a herramientas que consuman una API tipo OpenAI, siempre sobre hardware XDNA 2.
+- Asistente local en portátil Ryzen AI sin GPU: el modelo se ejecuta íntegramente en la NPU XDNA 2 mediante FastFlowLM, con ~18,4 tokens/s en un Ryzen AI 9 HX 370, lo que permite conversaciones interactivas sin conexión a la nube ni tarjeta gráfica dedicada.
+- Procesamiento de documentos con contexto medio: con 8 192 tokens de ventana, es adecuado para resumir artículos, extraer información de informes o mantener hilos de conversación de varias páginas en local.
+- Investigación en seguridad y análisis de contenido: la supresión parcial de rechazos permite estudiar respuestas del modelo ante solicitudes que el stock rechazaría, evaluando sesgos y comportamientos en entornos controlados.
+- Redacción creativa y ficción: al reducir negativas innecesarias, resulta útil para escribir escenas con contenido sensible (violencia, temas oscuros) que otros modelos rechazan, siempre con moderación externa.
+- Trabajo jurídico o médico exploratorio: el modelo atiende consultas que el stock podría declinar por parecerse a solicitudes dañinas, aunque requiere revisión humana por el riesgo de alucinación.
+- Desarrollo de aplicaciones de IA en el borde (edge AI): integración mediante `flm serve` como endpoint local (`gpt-oss-20b-heretic-ara-v4-npu2:local`) para prototipos que necesiten privacidad de datos sin salir del dispositivo.
+- Evaluación de cuantización Q4NX: el repositorio sirve como referencia para medir el impacto de la conversión a Q4NX en calidad (PIQA 0,7742 frente a 0,7731 del stock según p-e-w) y velocidad (18,4 frente a 18,7 tokens/s).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Heretic ARA v4 (NPU2) | GPT-OSS-20B stock |
-|---|---|---|
-| Rechazos (de 100) | 9 | 98 |
-| PIQA | 0,7742 | 0,7731 |
-| Decodificacion (Ryzen AI 9 HX 370) | ~18,4 tokens/s | ~18,7 tokens/s |
-| Contexto probado | 8.192 tokens | 8.192 tokens |
+| Metrica | Este modelo | GPT-OSS-20B stock | Fuente |
+|---|---|---|---|
+| Rechazos (de 100) | 9/100 | 98/100 | p-e-w (medido antes de la conversión) |
+| PIQA | 0,7742 | 0,7731 | p-e-w (medido antes de la conversión) |
+| Decodificacion (tokens/s) | ~18,4 | 18,7 | Ryzen AI 9 HX 370, FastFlowLM |
+| Contexto probado | 8 192 tokens | 8 192 tokens | Registro por defecto de FastFlowLM |
 
-Los datos de rechazos y PIQA son mediciones de p-e-w sobre el modelo base, antes de la conversión; la cuantización puede alterarlos en cualquier dirección. Los datos de velocidad corresponden a la conversión Q4NX sobre NPU. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card advierte de que la cuantización puede alterar las cifras de rechazo en cualquier dirección.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA 2 obligatoria (familia Ryzen AI 300 y posteriores). No se ejecuta en GPU ni en CPU a través de este repositorio.
-- Descarga de 14,5 GB; el modelo debe residir en disco y cargarse en la NPU a través de FastFlowLM.
-- Runtime: FastFlowLM 1.0.15 o posterior (probado con 1.0.12 y 1.0.15 en Linux; Windows no probado).
-- VRAM/GPU dedicada: no aplica; el modelo usa la NPU y la memoria del sistema.
-- Despliegue: `flm run` para uso interactivo y `flm serve` para exponerlo como servicio. La instalación en versiones antiguas o registradas requiere la herramienta `flm-add` (versión 0.2.0).
-- Throughput medido: ~18,4 tokens/s de decodificación en Ryzen AI 9 HX 370 (stock: 18,7).
-- No es compatible con vLLM, llama.cpp, Ollama ni Transformers.
+- NPU AMD XDNA 2 obligatoria: Ryzen AI 300 series y posteriores (probado en Ryzen AI 9 HX 370). No funciona en GPU ni CPU.
+- VRAM: no aplica; el modelo se ejecuta en la NPU. El repositorio ocupa 14,5 GB en disco.
+- No cabe en GPU consumer ni en GPU de datacenter: el formato Q4NX solo lo carga FastFlowLM sobre XDNA 2.
+- Despliegue: FastFlowLM 1.0.15 o superior en Linux (`flm run` o `flm serve` con `--model-dir`, `--family gpt-oss` y `--xclbin-folder GPT-OSS-20B-NPU2`); para versiones anteriores o instalación registrada, la herramienta comunitaria `flm-add` (versión 0.2.0).
+- No compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Latencia y throughput: ~18,4 tokens/s de decodificación en Ryzen AI 9 HX 370 (stock: 18,7 tokens/s). No se proporcionan datos de latencia de prefill.
+- Windows no fue probado según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Hardware | Licencia |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| GPT-OSS-20B-heretic-ara-v4-NPU2 (este) | 20B totales / 3,6B activos | 8.192 tokens probados | Q4NX | NPU AMD XDNA 2 | Apache 2.0 |
-| p-e-w/gpt-oss-20b-heretic-ara-v4 | 20B totales / 3,6B activos | no disponible | safetensors/GGUF según build | GPU/CPU | Apache 2.0 |
-| openai/gpt-oss-20b | 20B totales / 3,6B activos | no disponible | safetensors | GPU/CPU | Apache 2.0 |
-| Conversión stock de FastFlowLM para GPT-OSS-20B | 20B totales / 3,6B activos | 8.192 tokens | Q4NX | NPU AMD XDNA 2 | Apache 2.0 |
-
-La diferencia clave frente al build de p-e-w es el formato y el hardware objetivo: este repositorio solo sirve para NPU XDNA 2, mientras que el original se ejecuta en GPU o CPU. Frente al GPT-OSS-20B stock, la única diferencia funcional es la supresión de rechazos (9/100 frente a 98/100), con un impacto mínimo en PIQA y una penalización de velocidad de ~0,3 tokens/s.
+| GPT-OSS-20B-heretic-ara-v4-NPU2 (este) | 20B MoE | 8 192 tokens probados | Q4NX, FastFlowLM, NPU XDNA 2 | Apache 2.0 | Rechazos 9/100; ~18,4 tok/s en HX 370 |
+| openai/gpt-oss-20b (stock) | 20B MoE | no disponible en esta ficha | safetensors/GGUF/MXFP4 segun distribucion | Apache 2.0 | Rechazos 98/100; ~18,7 tok/s en el mismo runtime NPU |
+| p-e-w/gpt-oss-20b-heretic-ara-v4 | 20B MoE | no disponible | safetensors (modelo base de esta conversion) | Apache 2.0 | Mismo uncensoring; PIQA 0,7742 |
+| GPT-OSS-20B oficial de FastFlowLM | 20B MoE | 8 192 tokens (registro) | Q4NX, FastFlowLM | Apache 2.0 | Version stock para NPU; sin modificacion heretic |
 
 ## Limitaciones y advertencias
 
-- El modelo puede producir contenido dañino, ofensivo o falso que otros modelos rechazan; la responsabilidad de uso y de la capa de moderación recae en el desplegador.
-- Los rechazos se reducen, no se eliminan: quedan 9 de cada 100. La abliteration no distingue un rechazo innecesario de uno justificado.
-- El efecto de la modificación sobre la capacidad general del modelo es desconocido; solo se ha medido PIQA (0,7742 frente a 0,7731).
-- La cuantización Q4NX puede alterar la tasa de rechazos y la calidad respecto al modelo base; las cifras de rechazo son del autor original, medidas antes de la conversión.
-- Compatibilidad restringida: solo funciona en NPU AMD XDNA 2 con FastFlowLM; no carga en Transformers, llama.cpp ni Ollama, y no es un GGUF.
-- La instalación mediante `flm-add` puede romper la carga de otros modelos de FastFlowLM (visto con Qwen3.5-9B en FastFlowLM 1.0.15), porque el runtime busca los kernels de todos los modelos en `~/.config/flm/xclbins/`.
-- Es una conversión no oficial, sin afiliación ni respaldo de OpenAI, p-e-w, AMD ni el proyecto FastFlowLM.
-- Idiomas soportados y sesgos específicos: no disponible en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y no se ofrece garantía alguna.
+- Contenido sensible: el modelo puede generar material dañino, ofensivo o falso que otros modelos rechazan; el despliegue necesita una capa de moderación propia.
+- Los rechazos se reducen, no se eliminan (9/100 según p-e-w); la cuantización a Q4NX puede modificar esa cifra.
+- El efecto de la abliteration sobre capacidades generales es desconocido más allá del dato de PIQA.
+- Solo funciona en NPU AMD XDNA 2 con FastFlowLM en Linux; no es GGUF y no carga en Transformers, llama.cpp ni Ollama.
+- Conversión no oficial, sin afiliación con OpenAI, p-e-w, AMD ni FastFlowLM.
+- La model card advierte de que FastFlowLM no puede verificar que los archivos coincidan con los kernels stock; usar `--tag` en `flm-add` para no sobrescribir la entrada stock `gpt-oss:20b`.
+- Con `flm-add`, FastFlowLM busca los kernels de todos los modelos en `~/.config/flm/xclbins/`, lo que puede impedir que carguen los modelos propios de FastFlowLM (observado con Qwen3.5-9B en FastFlowLM 1.0.15).
+- Contexto limitado a 8 192 tokens en la configuración probada; idiomas soportados no disponibles.
+- Riesgo de alucinación heredado del modelo base; sin datos específicos de benchmarks de razonamiento o código en esta conversión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/istitov/GPT-OSS-20B-heretic-ara-v4-NPU2
+- Hugging Face (esta conversión): https://huggingface.co/istitov/GPT-OSS-20B-heretic-ara-v4-NPU2
 - Modelo base (p-e-w): https://huggingface.co/p-e-w/gpt-oss-20b-heretic-ara-v4
-- Modelo original de OpenAI: https://huggingface.co/openai/gpt-oss-20b
-- Proyecto FastFlowLM: https://github.com/ROCm/FastFlowLM
+- Modelo original (OpenAI): https://huggingface.co/openai/gpt-oss-20b
+- FastFlowLM (repositorio): https://github.com/ROCm/FastFlowLM
 - Herramienta flm-add: https://pypi.org/project/flm-add/
-- Colección de conversiones NPU2 Heretic: https://huggingface.co/collections/istitov/fastflowlm-npu2-heretic-conversions-6af22b7bf264c137a0b92875
+- Coleccion de conversiones NPU2 Heretic: https://huggingface.co/collections/istitov/fastflowlm-npu2-heretic-conversions-6af22b7bf264c137a0b92875

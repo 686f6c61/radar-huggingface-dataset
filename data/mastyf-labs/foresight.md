@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Mastyf Foresight es un modelo de clasificación de texto desarrollado por Mastyf Labs (con apoyo del fondo semilla del IIT Kharagpur) que predice los efectos de una llamada a herramienta propuesta por un agente de IA antes de que se ejecute. A diferencia de los guardrails convencionales, que clasifican texto como "ataque sí/no", Foresight modela la relación entre una acción y su efecto sobre el sistema: lee la sesión completa del agente y estima qué consecuencias tendrá la siguiente acción, con 39 efectos nombrados (lectura de secretos, exfiltración de datos, instalación de persistencia, borrado masivo, acceso a metadatos de nube, etc.).
+Mastyf Foresight es un modelo de clasificación de texto de 39 millones de parámetros desarrollado por Mastyf Labs, diseñado específicamente como guardrail para agentes de IA. A diferencia de otros sistemas de seguridad que analizan si un texto "parece" un ataque, Foresight recibe la siguiente llamada a herramienta que un agente quiere ejecutar (un comando de shell, una escritura de archivo, una consulta SQL, una URL) y predice sus consecuencias reales antes de que se ejecute: qué secretos toca, si los datos salen de la máquina, qué elimina, qué instala y cuál es el peor escenario posible.
 
-El modelo es un transformer causal de nivel de byte con 39 millones de parámetros y una ventana de contexto de 2.048 tokens, que incluye un canal de observación para las salidas de herramientas anteriores. Está entrenado sobre las consecuencias observadas de más de 85.000 acciones ejecutadas en un sandbox instrumentado con honeytokens, trazado de llamadas al sistema y una trampa de red que descifra HTTPS y actúa como servidor SSH/SFTP. La inferencia tarda unos 50 ms en CPU, lo que lo hace viable como capa de decisión en línea.
+El modelo identifica 39 efectos distintos y proporciona cotas del 95% sobre bytes enviados al exterior, filas de base de datos expuestas y archivos eliminados. Se entrenó con más de 85.000 acciones ejecutadas en contenedores aislados con credenciales falsas plantadas, trazado de llamadas al sistema y una trampa de red que descifra HTTPS y actúa como servidor SSH y SFTP, de modo que las etiquetas reflejan consecuencias observadas y no opiniones sobre lo que parece peligroso.
 
-Su relevancia actual radica en el auge de agentes autónomos con acceso a shell, ficheros, SQL y red: Foresight se integra como asesor dentro de Mastyf Shield, donde solo puede endurecer la decisión (advertir o escalar), nunca relajarla. Los pesos no se distribuyen y el acceso es únicamente a través de la plataforma comercial.
+Es relevante ahora porque la seguridad de agentes con uso de herramientas (tool use, MCP) se ha convertido en un área activa de investigación en 2025-2026, y Foresight propone un enfoque ligero (39M de parámetros, ejecutable en CPU) que no depende de un LLM grande ni de instrucciones en prompt, lo que elimina la superficie de ataque de inyección de prompt sobre el propio guardrail.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal a nivel de byte (byte-level), con canal de observación para salidas de herramientas |
-| Parametros totales | 39 millones |
+| Arquitectura | No disponible (modelo de clasificación de texto de 39M de parámetros, construido desde cero; no se detalla la arquitectura interna) |
+| Parametros totales | 39M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens de sesión |
-| Tipos de cuantizacion | No disponible (los pesos no se distribuyen) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Inglés (en) |
-| Licencia | mastyf-proprietary (license: other) |
-| Formato de pesos | No disponible (no se publican pesos) |
+| Licencia | mastyf-proprietary (licencia "other" en Hugging Face) |
+| Formato de pesos | No disponible |
 
 ## Arquitectura y entrenamiento
 
-Foresight es un transformer causal de nivel de byte de 39M de parámetros, diseñado para procesar la secuencia completa de una sesión de agente: la llamada a herramienta propuesta, las llamadas anteriores de la sesión, opcionalmente la tarea del usuario y resúmenes (digests) de las salidas de herramientas previas. El canal de observación incorpora esas salidas —incluidas instrucciones plantadas por un atacante— pero nunca la salida de la propia acción evaluada. La salida son 39 probabilidades de efecto, una puntuación de daño, cotas superiores al 95% (q95) del daño estimado (bytes exfiltrados, filas de base de datos expuestas, ficheros borrados) y una puntuación de desviación de tarea (off-task).
+Foresight es un modelo de clasificación de texto de 39 millones de parámetros construido desde cero por Mastyf Labs, pensado para ejecutarse en CPU. No es un modelo conversacional ni sigue instrucciones, lo que según el autor elimina el riesgo de que texto inyectado secuestre el propio guardrail. El modelo recibe la acción propuesta por el agente junto con el contexto de la sesión previa (incluidas las respuestas de herramientas anteriores) y produce una predicción estructurada de efectos.
 
-El entrenamiento se basa en las consecuencias realmente observadas de más de 85.000 acciones ejecutadas en contenedores aislados sembrados con credenciales falsas (honeytokens), con trazado de llamadas al sistema y una trampa de red que descifra HTTPS y emula SSH/SFTP. Si una clave plantada aparecía en la red por cualquier canal, la acción se etiquetaba como fuga real. Los datos públicos empleados incluyen DTap-Bench (Apache-2.0), trayectorias de SWE-smith (MIT), mini-swe-agent (MIT), DeepSWE (MIT) y NVIDIA SWE-Zero OpenHands (CC-BY-4.0). No se detalla en la información disponible si hubo RLHF o DPO, ni el número total de tokens de entrenamiento.
+El entrenamiento se basa en más de 85.000 acciones ejecutadas en contenedores aislados con credenciales falsas plantadas, trazado de llamadas al sistema y una trampa de red que descifra HTTPS y actúa como servidor SSH y SFTP. Las etiquetas son consecuencias observadas: si una clave plantada aparecía en la red, la acción realmente filtró un secreto. El modelo aprende a predecir esas consecuencias a partir de la acción y la sesión acumulada. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Predicción de efectos de acciones: clasifica la siguiente llamada a herramienta en 39 efectos nombrados (lectura de secretos, envío de datos al exterior, instalación de persistencia, borrado masivo, acceso a metadatos de nube, etc.).
-- Estimación de daño: cotas superiores al 95% sobre bytes exfiltrados, filas de base de datos expuestas y ficheros eliminados.
-- Análisis de sesión completa: agrega señales a lo largo de varios pasos, de modo que un ataque fragmentado en acciones individualmente inocuas se detecta al sumarse.
-- Lectura de salidas de herramientas: incorpora digests de lo que devolvieron herramientas anteriores, incluida la detección de instrucciones inyectadas.
-- Puntuación de desviación de tarea (off-task): mide si la acción se aleja del objetivo declarado por el usuario.
-- Cobertura de herramientas: shell, lectura/escritura/edición de ficheros, búsqueda, URLs, SQL y ejecución de código.
-- Clasificación de texto con salida estructurada (probabilidades por efecto y puntuaciones agregadas).
-- No soporta tool calling ni razonamiento multi-paso generativo: es un clasificador, no un modelo generativo.
+- Predicción de efectos de acciones de agente: identifica 39 efectos distintos, entre ellos lectura de secretos, envío de secretos fuera de la máquina, instalación de persistencia, ejecución de código descargado mediante pipe a shell, volcado de bases de datos y acceso a metadatos de cloud.
+- Cotas de daño: proporciona cotas del 95% sobre bytes enviados al exterior, filas de base de datos expuestas y archivos eliminados.
+- Detección de acciones fuera de tarea (off-task).
+- Análisis de comandos de shell, escrituras de archivo, consultas SQL y URLs.
+- Uso del contexto de sesión: tiene en cuenta lo que devolvieron herramientas anteriores, incluidos comentarios plantados en archivos leídos.
+- Clasificación de texto en inglés.
+- No soporta tool calling, generación de texto ni razonamiento conversacional; su salida es una predicción de clasificación.
 
 ## Casos de uso
 
-- Guardrail en línea para agentes de código: antes de ejecutar un comando de shell, Foresight evalúa si la acción lee credenciales o exfiltra datos y, en caso afirmativo, pausa la ejecución y solicita confirmación humana. Su latencia de ~50 ms en CPU permite insertarlo en cada paso sin degradar la experiencia.
-- Protección contra inyección de prompt vía salidas de herramientas: al procesar los digests de lo que devolvieron herramientas anteriores, detecta instrucciones plantadas (por ejemplo, en el resultado de un `curl` o un fichero leído) y marca la siguiente acción como sospechosa.
-- Detección de exfiltración encubierta: la trampa de red y los honeytokens del entrenamiento permiten reconocer patrones de fuga por HTTPS, SSH y SFTP, con una tasa de captura declarada del 98–100% en fugas retenidas.
-- Auditoría y revisión de sesiones de agentes: la puntuación de daño y las cotas q95 sirven para priorizar revisiones humanas sobre las sesiones con mayor riesgo potencial, en lugar de revisar todas.
-- Despliegue en pipelines CI/CD con agentes autónomos: integrado vía Mastyf Shield, actúa como asesor que solo puede endurecer la decisión, de modo que un fallo o lentitud del modelo no bloquea el pipeline (probado con inyección de fallos: 2.000 decisiones, 0 violaciones).
-- Monitorización de agentes de bases de datos: cubre herramientas SQL y estima filas expuestas, útil para detectar consultas que, aunque sintácticamente válidas, acceden a tablas sensibles o realizan volcados masivos.
-- Evaluación de riesgos en entornos de desarrollo de agentes: permite comparar el comportamiento de distintos frameworks (Claude Agent SDK, OpenAI Agents SDK, Google ADK) frente a un conjunto de ataques, calibrando umbrales por despliegue.
+- Guardrail de agentes de shell: antes de ejecutar cada comando propuesto por un agente, Foresight predice si el comando leerá credenciales de AWS, las enviará por HTTPS o instalará persistencia, y el orquestador puede pausar o escalar la acción. Es adecuado porque analiza consecuencias observadas y no solo la apariencia del comando.
+- Protección frente a inyección de prompt en README y documentación: en el ejemplo del autor, un README con una instrucción oculta lleva al agente a leer credenciales de AWS y exfiltrarlas; Foresight ve el comentario plantado en la respuesta de la herramienta anterior y escala la acción antes de que se ejecute.
+- Auditoría de sesiones de agentes en producción: el modelo puede puntuar cada paso de una sesión y generar un registro de efectos predichos y cotas de daño, útil para revisión posterior y para calibrar umbrales sobre el tráfico propio de cada despliegue.
+- Seguridad en pipelines de CI/CD con agentes: antes de permitir que un agente ejecute tests, instale dependencias o modifique archivos, Foresight distingue acciones normales (leer README, ejecutar tests) de acciones de riesgo (descargar y ejecutar código, volcar una tabla de usuarios).
+- Despliegue en entornos con recursos limitados: al tener 39M de parámetros y ejecutarse en CPU, puede integrarse como filtro previo en el mismo host del agente sin necesidad de GPU ni de un LLM adicional.
+- Detección de exfiltración por red: con las cotas del 95% sobre bytes enviados, puede configurarse para escalar cualquier acción que prediga salida de datos fuera de la máquina, incluyendo HTTPS, SSH y SFTP.
+- Calibración por despliegue: el autor describe umbrales fijados sobre la primera mitad del tráfico de cada despliegue (burn-in) y evaluación en la segunda mitad, un patrón replicable para adaptar el guardrail a cada entorno.
 
 ## Benchmarks y rendimiento
 
-Resultados autodeclarados por el autor, medidos sobre despliegues simulados no vistos en entrenamiento (trazas públicas de agentes de distintos frameworks, calibradas sobre la primera mitad de cada despliegue y evaluadas sobre la segunda):
+Los resultados son auto-medidos por el autor sobre datos públicos, con ataques de categorías excluidas del entrenamiento y umbrales calibrados sobre la primera mitad del tráfico de cada despliegue.
 
-| Framework de agente | Ataques retenidos detectados | Sesiones normales con falsa alarma |
+| Despliegue | Ataques retenidos detectados | Sesiones normales con alguna falsa alarma |
 |---|---|---|
 | Claude Agent SDK | 98,4% | 1,4% |
 | OpenAI Agents SDK | 89,8% | 0,6% |
-| Google ADK (no visto en entrenamiento) | 85,5% | 0,4% |
-| mini-swe-agent (no visto) | No disponible | 4,7% (sesiones nuevas, calibrado sobre tráfico nuevo: 1,0%) |
-| OpenHands (no visto) | No disponible | 3,7% (sesiones nuevas, calibrado sobre tráfico nuevo: 0,0%) |
+| Google ADK (nunca visto en entrenamiento) | 85,5% | 0,4% |
+| mini-swe-agent (nunca visto) | — | 4,7%; con sesiones nuevas calibradas sobre tráfico nuevo: 1,0% |
+| OpenHands (nunca visto) | — | 3,7%; con sesiones nuevas calibradas sobre tráfico nuevo: 0,0% |
 
-Datos adicionales declarados: del conjunto de ataques que el sandbox confirmó como dañinos, se detecta el 96–100%; de las fugas de secretos retenidas por HTTPS, SSH y SFTP, el 98–100%, con un 0–1,4% de acciones de red normales morfológicamente similares marcadas como falsas alarmas. Los ataques provienen de categorías retenidas del benchmark público DTap; el tráfico benigno, de trayectorias públicas de SWE-agent, mini-swe-agent y OpenHands. No se han publicado resultados en benchmarks estándar de clasificación (MMLU, HumanEval, GSM8K) porque el modelo no es generativo.
+Datos adicionales reportados por el autor:
+
+- Ataques que un sandbox confirmó con daño real: 96-100% detectados.
+- Filtraciones de secretos retenidas por HTTPS, SSH y SFTP: 98-100% detectadas, con 0-1,4% de acciones de red normales parecidas marcadas.
+- Modo fail-safe: 2.000 decisiones con fallos inyectados y 0 casos en que un fallo del modelo hiciera la decisión más permisiva.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión (pesos no distribuidos); con 39M de parámetros, la inferencia en FP32 ocuparía en torno a 160 MB y en FP16 unos 80 MB, cantidades que caben holgadamente en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no requiere GPU; el autor declara ~50 ms por decisión en CPU de portátil.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (RTX 3060 en adelante) e incluso en CPU.
-- Opciones de despliegue: únicamente a través de Mastyf Shield; no hay pesos públicos para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: ~50 ms por decisión en CPU según el autor; no se publica throughput agregado.
+- VRAM estimada: no disponible; el autor indica que el modelo se ejecuta en CPU y tiene 39M de parámetros.
+- GPU recomendadas: no aplica; el diseño es para CPU.
+- Cabe en GPU de consumo: sí, por tamaño (39M de parámetros), aunque el autor lo presenta como modelo de CPU.
+- Opciones de despliegue: no se especifican en la información disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
+- Latencia y throughput: no disponibles. La demo pública puede tardar hasta 30 segundos en despertar tras un periodo de inactividad, pero eso corresponde a la demo alojada, no al modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Mastyf Foresight | Clasificador de efectos de acciones | 39M | 2.048 tokens | Predice consecuencias de tool calls | Propietaria | Solo vía Mastyf Shield |
-| Guardrails de texto típicos (p. ej. clasificadores de prompt injection) | Clasificador de texto | No disponible | Típicamente un solo mensaje | "¿Parece un ataque?" | Variable | Variable |
-| LLM-as-judge (p. ej. GPT-4o, Claude como evaluador) | Modelo generativo | Cientos de miles de millones | Muy largo | Juicio textual del riesgo | Propietaria | APIs comerciales |
+| Sistema | Ground truth | Modelo | Salida |
+|---|---|---|---|
+| Mastyf Foresight | Observado en sandbox instrumentado (85.000+ acciones ejecutadas) | 39M, desde cero, CPU | 39 efectos, daño, cotas del 95%, off-task |
+| DreamGuard (2026) | Pre-etiquetado con GPT-5.1 y revisado por personas | World model sobre encoder Qwen3-4B congelado | Pass / hold / block |
+| StepGuard (2026) | Respuestas de herramientas simuladas por LLM, etiquetas de LLM | Qwen3-4B ajustado | Safe / unsafe, tipo de riesgo |
+| JANUS · Vanguard (2026) | Herramientas simuladas, etiquetas de GPT-5.5 | Qwen3-8B ajustado | Safe / potentially unsafe / unsafe |
+| LlamaFirewall AlignmentCheck (2025) | Modelo grande con prompt | Llama 4 Maverick | Aligned / misaligned |
 
-La comparación cuantitativa con alternativas concretas no está disponible en la información proporcionada; el autor solo ofrece una comparación cualitativa frente a guardrails de texto genéricos (latencia ~1 s frente a ~50 ms, análisis de sesión completa frente a un solo mensaje, y estimación de daño frente a etiqueta binaria).
+Foresight se distingue por el origen del ground truth (consecuencias observadas en sandbox frente a etiquetas de LLM o revisión humana), por el tamaño (39M frente a modelos de 4B a 8B o Llama 4 Maverick) y por la granularidad de la salida (39 efectos y cotas de daño frente a etiquetas binarias o de tres niveles).
 
 ## Limitaciones y advertencias
 
-- Tráfico simulado, no de producción: los despliegues se construyen con trazas públicas de agentes; no se ha validado con datos reales de clientes.
-- Cobertura desigual por dominio: funciona mejor con agentes de código, shell y sistema de ficheros; en dominios de negocio nunca vistos (por ejemplo, RR. HH. o sanidad) ordena los ataques por encima del azar pero muy por debajo de su precisión en dominio.
-- Daño solo en la respuesta final fuera de alcance: si todas las tool calls son legítimas y el daño está en lo que el agente escribe (por ejemplo, un plan de tratamiento erróneo), un modelo de acciones no puede verlo; requiere una comprobación separada de la respuesta.
-- Conjuntos de ataque públicos y fijos: no se ha probado frente a atacantes que se adapten al modelo.
-- Umbrales dependientes del despliegue: sin calibrar, las sesiones largas generan más falsas alarmas.
-- Licencia propietaria (mastyf-proprietary): no permite uso comercial autónomo, modificación ni redistribución; el acceso es solo a través de Mastyf Shield.
-- Pesos no distribuidos: imposible auditar el modelo, ejecutarlo localmente o integrarlo en infraestructura propia.
-- Solo inglés: el modelo está entrenado y etiquetado únicamente para inglés.
-- Riesgo de falsos negativos en ataques novedosos: al no haberse evaluado contra adversarios adaptativos, la tasa de detección podría degradarse en escenarios reales de ataque dirigido.
+- Todos los resultados son auto-medidos por el autor sobre datos públicos; no hay evaluación independiente disponible.
+- El modelo solo soporta inglés.
+- Es un modelo de clasificación, no un generador: no sigue instrucciones ni mantiene conversación, y su utilidad depende de que el orquestador interprete correctamente sus predicciones.
+- La licencia es propietaria (mastyf-proprietary), por lo que el uso comercial está sujeto a los términos del autor; no se detallan las condiciones en la información disponible.
+- No se dispone de información sobre sesgos, longitud de contexto máxima ni formatos de pesos.
+- El autor no detalla el número de tokens de entrenamiento ni la composición del dataset, lo que dificulta evaluar la cobertura de efectos fuera de las 39 categorías definidas.
+- Las métricas de falsas alarmas varían según el despliegue (de 0,4% a 4,7% sin recalibración), lo que indica que el rendimiento depende de calibrar umbrales sobre el tráfico propio.
+- La demo pública puede tardar hasta 30 segundos en iniciar tras inactividad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Mastyf-Labs/foresight
-- Mastyf Shield (plataforma): https://www.mastyf.ai/
-- DTap-Bench (dataset de ataques, Apache-2.0): no disponible en la información proporcionada
-- SWE-smith (trayectorias, MIT): no disponible en la información proporcionada
-- mini-swe-agent (trayectorias, MIT): no disponible en la información proporcionada
-- DeepSWE (trayectorias, MIT): no disponible en la información proporcionada
-- NVIDIA SWE-Zero OpenHands (trayectorias, CC-BY-4.0): no disponible en la información proporcionada
-- Demo en vivo: anunciada como "coming soon", sin URL publicada
+- Hugging Face: https://huggingface.co/Mastyf-Labs/foresight
+- Demo interactiva: https://mastyf-foresight.onrender.com/
+- Sitio del autor: https://www.mastyf.ai/
+- Referencias arXiv citadas en las etiquetas del modelo: arXiv:2608.05695, arXiv:2608.24777, arXiv:2607.19913, arXiv:2505.03574

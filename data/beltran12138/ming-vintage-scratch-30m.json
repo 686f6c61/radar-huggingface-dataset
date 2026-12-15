@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Beltran12138/ming-vintage-scratch-30m · Hugging Face",
-      "url": "https://huggingface.co/Beltran12138/ming-vintage-scratch-30m",
-      "snippet": "The experiment: Can a LoRA adapter make a modern LLM \"vintage,\" or do you need to train from scratch to truly lock the world-model? The control arm: ming-vintage-qwen3b-lora — a LoRA fine-tuned on the same pre-1424 corpus, applied to Qwen2.5-3B-Instruct."
-    },
-    {
-      "title": "GitHub - Beltran12138/ming-vintage-scratch-30m: 29.74M param from ...",
-      "url": "https://github.com/Beltran12138/ming-vintage-scratch-30m",
-      "snippet": "The experiment: Can a LoRA adapter make a modern LLM \"vintage,\" or do you need to train from scratch to truly lock the world-model? The control arm: ming-vintage-qwen3b-lora — a LoRA fine-tuned on the same pre-1424 corpus, applied to Qwen2.5-3B-Instruct."
-    },
-    {
-      "title": "ming-vintage-scratch-30m/model.py at main · Beltran12138/ming ... - GitHub",
-      "url": "https://github.com/Beltran12138/ming-vintage-scratch-30m/blob/main/model.py",
-      "snippet": "330 lines (290 loc) · 16 KB main ming-vintage-scratch-30m / model.py Top Code Blame 330 lines (290 loc) · 16 KB Raw 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 ..."
-    },
-    {
-      "title": "Beltran12138 (Bernard ZHAO) - Hugging Face",
-      "url": "https://huggingface.co/Beltran12138/models",
-      "snippet": "Organizations Beltran12138&#x27;s models1 Sort: Recently updated Beltran12138/ming-vintage-qwen3b-lora Text Generation •Updated about 11 hours ago"
-    },
-    {
-      "title": "AI Model Downloads - 498 Model Examples - AI Models",
-      "url": "https://aimodels.org/ai-models/",
-      "snippet": "Directory of free Open Source AI and machine learning model downloads! Our collection features the latest models in speech to text and image generation."
-    }
-  ]
+  "sources": []
 }

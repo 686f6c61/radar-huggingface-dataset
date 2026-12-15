@@ -2,98 +2,99 @@
 
 ## Resumen
 
-whisper-medium-lt-10s-20261122 es un ajuste fino (fine-tuning) del modelo openai/whisper-medium para reconocimiento automatico del habla (ASR) en lituano. Lo publica el usuario mondhs en Hugging Face y esta entrenado sobre el corpus LIEPA-3, un conjunto de datos en lituano con grabaciones de lectura y dialogo a 16 kHz. El modelo parte de la arquitectura Whisper original de OpenAI y conserva sus 763.857.920 parametros, por lo que mantiene la ventana de contexto de audio de 30 segundos propia de la familia Whisper.
+`mondhs/whisper-medium-lt-10s-20261122` es un ajuste fino (fine-tuning) del modelo `openai/whisper-medium` de OpenAI, especializado en reconocimiento automático del habla (ASR) en lituano. Lo publica el usuario `mondhs` en Hugging Face y está entrenado sobre el corpus LIEPA-3, un conjunto de datos en lituano con grabaciones de lectura, espontáneas y dialógicas muestreadas a 16 kHz. El sufijo `10s-20261122` indica que el ajuste se ha realizado con ventanas de audio de 10 segundos y que la versión corresponde al 22 de noviembre de 2026.
 
-La relevancia de este modelo es acotada pero clara: cubre una lengua de bajos recursos como el lituano, para la que los modelos multilingues genericos suelen ofrecer un rendimiento inferior al de un ajuste especifico. El autor declara unos resultados de WER del 16,1 % y CER del 9,1 % sobre el split de test de FLEURS lt_lt, si bien estas cifras no estan verificadas de forma independiente. El sufijo "10s" en el nombre sugiere un entrenamiento o evaluacion orientado a segmentos de audio de hasta 10 segundos, aunque esta interpretacion no se confirma en la informacion disponible.
-
-Se trata de un modelo pequeno dentro de la familia Whisper (la variante medium), distribuido en formato safetensors y con licencia MIT, lo que facilita su uso comercial. El acceso esta restringido en Hugging Face y requiere aceptar las condiciones del repositorio antes de la descarga.
+El modelo conserva la arquitectura encoder-decoder transformer de Whisper medium, con 763.857.920 parámetros y pesos en formato safetensors, y se distribuye bajo licencia MIT con acceso restringido (gated) en el Hub. Su relevancia radica en que ofrece una alternativa afinada específicamente para lituano, un idioma con relativamente pocos recursos ASR de calidad, con métricas declaradas de WER 16,1 y CER 9,1 en FLEURS lt_lt, y WER 8,9 y CER 2,4 en un conjunto de test privado de LIEPA-3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper medium de OpenAI) |
+| Arquitectura | Whisper (encoder-decoder transformer) |
 | Parametros totales | 763.857.920 |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Ventana de audio de 30 s (arquitectura Whisper); contexto de texto de 448 tokens |
-| Tipos de cuantizacion | no disponible (el repo solo distribuye safetensors en fp32/fp16) |
-| Idiomas soportados | Lituano (lt) |
+| Longitud de contexto | Ventana de audio de 10 segundos (por el sufijo `10s`); el máximo nativo de Whisper medium es 30 segundos |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | lituano (lt) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Modelo base | openai/whisper-medium |
+| Pipeline | automatic-speech-recognition |
+| Acceso | Restringido (gated) en Hugging Face |
+| Tamano del repositorio | 3.1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino de openai/whisper-medium, un transformer encoder-decoder con atencion completa disenado para transcripcion de audio. Whisper procesa la senal de entrada como espectrogramas Mel logaritmicos y genera texto de forma autorregresiva. La variante medium cuenta con 24 capas de encoder y 24 de decoder, con una dimension de modelo de 1024 y 16 cabezas de atencion; el total de parametros asciende a 763.857.920, coherente con el peso real de los safetensors publicados.
+El modelo parte de `openai/whisper-medium`, un transformer encoder-decoder diseñado para ASR y traduccion de voz, con 763 millones de parametros. El ajuste fino se ha realizado sobre el dataset `liepa-project/LIEPA-3_read-spon-dial_16kHz`, que combina grabaciones de lectura, habla espontanea y dialogo en lituano a 16 kHz. El sufijo `10s` sugiere que el entrenamiento se ha realizado con segmentos de audio de 10 segundos, lo que condiciona la ventana de inferencia recomendada.
 
-El entrenamiento se ha realizado sobre el dataset liepa-project/LIEPA-3_read-spon-dial_16kHz, que combina grabaciones de lectura y de dialogo espontaneo en lituano muestreadas a 16 kHz. No se dispone de informacion sobre el numero exacto de horas de audio, la composicion detallada del dataset ni sobre el uso de tecnicas de aumento de datos, regularizacion o decodificacion especulativa. Tampoco se documenta si hubo etapas de RLHF o DPO, algo poco habitual en tareas ASR. El sufijo "10s" del identificador apunta a un entrenamiento con segmentos de audio de hasta 10 segundos, pero no se confirma en la model card.
+No se dispone de informacion detallada sobre el numero total de tokens de audio procesados, la composicion exacta del dataset, el uso de tecnicas de regularizacion, ni si se aplicaron etapas de RLHF o DPO (no aplicables habitualmente en ASR). Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio ajuste fino supervisado sobre el modelo base.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en lituano, con salida de texto plano.
-- Reconocimiento de habla leida y de habla espontanea o dialogada, segun la composicion del corpus LIEPA-3.
-- Procesamiento de segmentos de audio de hasta 30 segundos por pasada, gracias a la ventana nativa de Whisper.
-- Generacion de marcas temporales a nivel de segmento (capacidad heredada de Whisper, no confirmada de forma explicita en la informacion disponible).
-- No se documenta soporte de tool calling, function calling ni comportamiento agentico.
-- No se documenta capacidad multilingue mas alla del lituano; el ajuste fino esta orientado a un unico idioma.
-- No se documenta modo thinking, vision ni audio mas alla de la propia entrada de voz.
+- Reconocimiento automatico del habla en lituano (transcripcion de audio a texto).
+- Procesamiento de audio muestreado a 16 kHz, con ventanas recomendadas de hasta 10 segundos.
+- Transcripcion de habla leida, espontanea y dialogica, segun la composicion del dataset LIEPA-3.
+- Integracion con la libreria `transformers` mediante el pipeline `automatic-speech-recognition`.
+- Compatibilidad con endpoints de inferencia de Hugging Face (`endpoints_compatible`).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, vision, audio como entrada multimodal, ni modo de pensamiento (etiquetas think).
+- Capacidad multilingue limitada al lituano segun el campo `language: lt` de la model card.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas en lituano: el modelo puede convertir grabaciones de reuniones en texto para su posterior resumen o busqueda, aprovechando su ventana de 30 segundos por segmento y el ajuste especifico al idioma.
-- Subtitulado automatico de contenido audiovisual lituano: la salida de texto permite generar subtitulos para videos, cursos o materiales formativos, con la ventaja de un WER declarado del 16,1 % en FLEURS frente a modelos multilingues genericos.
-- Atencion al cliente y centros de contacto: transcripcion de llamadas en lituano para analisis de calidad, cumplimiento normativo o generacion de resumenes posteriores a la llamada.
-- Documentacion clinica o administrativa dictada: conversion de notas de voz en lituano a texto estructurado, especialmente util en entornos donde el habla es leida o semileida.
-- Investigacion linguistica y corpus orales: transcripcion masiva de grabaciones de campo en lituano para construir corpus anotados o estudios dialectales, dado el entrenamiento sobre habla leida y dialogada.
-- Accesibilidad: generacion de transcripciones en tiempo casi real para personas con discapacidad auditiva en contenidos en lituano.
-- Integracion en pipelines de datos: uso como componente ASR dentro de flujos ETL que procesen audio lituano y lo conviertan en texto indexable.
+- Transcripcion de reuniones y llamadas en lituano: el modelo puede convertir audio de hasta 10 segundos por segmento en texto, adecuado para pipelines que trocean grabaciones largas en bloques y concatenan las transcripciones.
+- Subtitulado automatico de contenido audiovisual en lituano: integrable en flujos que generan archivos de subtitulos a partir de la salida del pipeline ASR, aprovechando el ajuste especifico al idioma frente al Whisper medium generico.
+- Atencion al cliente en lituano: permite transcribir grabaciones de llamadas o mensajes de voz para su posterior analisis, clasificacion o indexacion en un CRM.
+- Archivado y busqueda de audio historico en lituano: el modelo facilita la conversion de archivos de audio de LIEPA-3 o de dominio similar a texto indexable, mejorando la recuperacion de informacion.
+- Documentacion clinica o legal dictada en lituano: util para transcripcion asistida de dictados, siempre con revision humana dada la tasa de error declarada (WER 8,9 en el test privado de LIEPA-3).
+- Evaluacion comparativa de ASR en lituano: sirve como referencia afinada frente a Whisper medium original para medir mejoras en FLEURS lt_lt y en conjuntos propios.
+- Investigacion en ASR de bajos recursos: el modelo y su configuracion de ajuste sobre LIEPA-3 pueden servir de base para experimentos de fine-tuning en otros idiomas bálticos o similares.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados):
 
-| Benchmark | Dataset | Metrica | Valor |
-|---|---|---|---|
-| ASR | FLEURS (lt_lt, test) | WER | 16,1 % |
-| ASR | FLEURS (lt_lt, test) | CER | 9,1 % |
+| Dataset | Metrica | Valor |
+|---|---|---|
+| FLEURS (lt_lt, test) | WER | 16,1 |
+| FLEURS (lt_lt, test) | CER | 9,1 |
+| LIEPA-3 test (l3_test_v2-50h, privado) | WER | 8,9 |
+| LIEPA-3 test (l3_test_v2-50h, privado) | CER | 2,4 |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+No se han publicado resultados comparativos frente a Whisper medium original ni frente a otros modelos ASR en lituano en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: en torno a 1,5-2 GB para los pesos del modelo, mas el overhead de activaciones y del procesador de audio; en la practica, unos 2-3 GB.
-- En fp32, el peso de los parametros ronda los 3 GB, por lo que se recomienda fp16 o cuantizacion para reducir memoria.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16 (RTX 3050, RTX 3060, RTX 4060, T4). Para mayor throughput, A10G, L4, A100 o H100.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU con latencia mayor.
-- Opciones de despliegue: transformers (pipeline automatic-speech-recognition), vLLM no aplica de forma nativa a Whisper, pero si faster-whisper, whisper.cpp, Ollama (segun soporte de la variante), TGI no documentado para este modelo. El formato publicado es safetensors, por lo que para llama.cpp o whisper.cpp habria que convertir los pesos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 3,1 GB de pesos mas overhead de activaciones y buffers, en torno a 4-6 GB segun el tamano del lote y la longitud del audio.
+- VRAM estimada en fp16/bf16: en torno a 1,6-2,5 GB, apta para GPUs consumer de gama media.
+- GPU recomendadas: NVIDIA A100, H100 o L4 para despliegues de produccion con alto throughput; RTX 4090, RTX 3090 o RTX 4070 para uso en estacion de trabajo.
+- Cabe en GPUs consumer: si, en tarjetas con al menos 4 GB de VRAM en fp16 (por ejemplo, RTX 3050, RTX 4060, RTX 3060).
+- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), endpoints de Hugging Face, y potencialmente `whisper.cpp`, `faster-whisper` o `vLLM` si se convierte a los formatos soportados (no documentado en la model card).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Acceso |
 |---|---|---|---|---|---|
-| whisper-medium-lt-10s-20261122 | 763,9 M | 30 s | Lituano | MIT | Restringido (gated) |
-| openai/whisper-medium | 769 M | 30 s | Multilingue (99 idiomas) | MIT | Abierto |
-| openai/whisper-small | 244 M | 30 s | Multilingue (99 idiomas) | MIT | Abierto |
-| openai/whisper-large-v3 | 1.550 M | 30 s | Multilingue (99 idiomas) | MIT | Abierto |
+| mondhs/whisper-medium-lt-10s-20261122 | 763,8 M | 10 s (sufijo) / 30 s nativo | lituano | MIT | Restringido (gated) |
+| openai/whisper-medium | 763,8 M | 30 s | multilingue (99 idiomas) | MIT | Abierto |
+| openai/whisper-large-v3 | 1,55 B | 30 s | multilingue (99 idiomas) | MIT | Abierto |
 
-El ajuste fino sacrifica cobertura multilingue a cambio de especializacion en lituano. Frente a whisper-medium original, se espera una mejora en lituano derivada del entrenamiento sobre LIEPA-3, aunque no se dispone de cifras comparativas del modelo base en FLEURS lt_lt dentro de la informacion proporcionada. whisper-large-v3, con el doble de parametros, suele ofrecer mejor rendimiento general, pero requiere mas VRAM y no esta especializado en lituano.
+No se dispone de datos de benchmarks de los modelos comparados en la informacion proporcionada para contrastar el rendimiento en lituano. La ventaja principal del modelo afinado es su especializacion en lituano y el uso de LIEPA-3, mientras que Whisper medium original ofrece cobertura multilingue mas amplia pero sin ajuste especifico.
 
 ## Limitaciones y advertencias
 
-- Los resultados de WER y CER estan declarados por el autor y marcados como no verificados; conviene validarlos de forma independiente antes de usarlos en produccion.
-- El modelo esta especializado exclusivamente en lituano; su rendimiento en otros idiomas no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion: como todos los modelos Whisper, puede generar texto plausible que no corresponde al audio, especialmente en segmentos con ruido, silencios o habla solapada.
-- Sesgos: el entrenamiento sobre LIEPA-3 puede introducir sesgos de dominio (habla leida y dialogada de un corpus concreto) y de demografia de los hablantes del corpus; no se documenta analisis de sesgos.
-- Limitacion de contexto: la ventana nativa de 30 segundos obliga a segmentar audios largos, lo que puede degradar la coherencia en transcripciones de documentos extensos.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatizacion de descargas en CI/CD.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del dataset LIEPA-3 y del modelo base para confirmar compatibilidad.
-- No se documenta el proceso de entrenamiento (horas de audio, hiperparametros, validacion), lo que dificulta la reproducibilidad.
+- Sesgos conocidos: no documentados en la model card; al estar entrenado sobre LIEPA-3, puede presentar sesgo hacia el dominio y las condiciones acusticas de ese corpus (lectura, espontaneo, dialogo a 16 kHz).
+- Riesgo de alucinacion: como todo modelo ASR basado en Whisper, puede generar transcripciones plausibles pero incorrectas en audio ruidoso, con solapamiento de hablantes o en silencios.
+- Limitaciones de contexto: la ventana de audio recomendada es de 10 segundos por el sufijo del modelo; audios mas largos deben segmentarse, lo que puede degradar la coherencia en fronteras de segmento.
+- Limitaciones de idioma: solo lituano segun la model card; no se garantiza un rendimiento aceptable en otros idiomas aunque el modelo base sea multilingue.
+- Restricciones de licencia: licencia MIT, permite uso comercial, pero el acceso al repositorio es restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para produccion: las metricas declaradas no estan verificadas (`verified: false`); el conjunto de test LIEPA-3 es privado, lo que dificulta la reproducibilidad; el repositorio tiene 0 descargas y 0 likes, lo que indica un modelo reciente y sin validacion comunitaria.
+- No se documentan cuantizaciones oficiales ni formatos alternativos a safetensors.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mondhs/whisper-medium-lt-10s-20261122
+- Hugging Face: https://huggingface.co/mondhs/whisper-medium-lt-10s-20261122
 - Modelo base: https://huggingface.co/openai/whisper-medium
 - Dataset LIEPA-3: https://huggingface.co/datasets/liepa-project/LIEPA-3_read-spon-dial_16kHz
-- Paper de Whisper (Radford et al., 2022): https://arxiv.org/abs/2212.04356
-- Repositorio oficial de Whisper: https://github.com/openai/whisper
+- Dataset de test privado: https://huggingface.co/datasets/mondhs/l3_test_v2-50h
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs

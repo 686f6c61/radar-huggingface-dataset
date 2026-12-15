@@ -2,109 +2,98 @@
 
 ## Resumen
 
-UNesT · Renal CT es un modelo de segmentación de imágenes médicas en 3D que identifica las subestructuras del riñón (corteza, médula y sistema pielocalicial) en tomografías computarizadas (TC) con contraste. El modelo original fue desarrollado por el consorcio MONAI y se basa en el método UNesT (UNet Transformer) propuesto por Xin Yu y coautores en el artículo arXiv:2203.02430. Este repositorio concreto, publicado por MedMLX, no entrena un modelo nuevo: repaqueta el checkpoint FP32 original de MONAI (`renalStructures_UNEST_segmentation` v0.2.7) convirtiéndolo a safetensors para una implementación nativa en MLX, el framework de Apple para Apple Silicon.
+`MedMLX/unest-renal-ct-mlx` es un checkpoint de segmentacion de estructuras renales en TC (tomografia computarizada) con contraste, empaquetado para ejecucion nativa en MLX sobre Apple Silicon. El modelo original es el bundle `renalStructures_UNEST_segmentation` v0.2.7 del consorcio MONAI, basado en el metodo UNesT (3D Block Aggregate Transformer) de Xin Yu y coautores (arXiv:2203.02430). MedMLX se limita a convertir el checkpoint FP32 original a safetensors y a ofrecer una implementacion MLX nativa con la misma semantica de inferencia.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de segmentación médica 3D directamente en hardware de consumo de Apple (chips M-series con Metal), sin depender de CUDA ni de GPUs de datacenter. El repositorio ocupa unos 0,3 GB y la inferencia se realiza sobre volúmenes NIfTI en unidades Hounsfield. Es un modelo de nicho, orientado a investigación y educación, no validado para uso clínico.
+La tarea resuelve es la segmentacion multiclase de tres subestructuras renales (corteza, medula y sistema pielocalicial) a partir de volumenes 3D NIfTI en unidades Hounsfield, adquiridos en fase arterial o venosa portal. El resultado es una mascara NIfTI con etiquetas 0 (fondo), 1 (corteza), 2 (medula) y 3 (sistema colector), conservando la forma y el affine efectivo del lector.
 
-Arquitectónicamente es un transformer 3D con agregación por bloques (Block Aggregate Transformer), no un LLM: no genera texto ni razona, sino que produce una máscara de segmentación con cuatro etiquetas (fondo, corteza, médula y sistema colector). Su contexto no es una ventana de tokens, sino el volumen 3D completo de entrada.
+Su relevancia radica en que permite ejecutar un modelo medico 3D de forma local en hardware Apple (Metal) sin depender de GPU CUDA ni de servicios en la nube, lo que facilita prototipado e investigacion reproducible en equipos de sobremesa. El repositorio ocupa aproximadamente 0,3 GB y la licencia es Apache-2.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | UNesT (UNet Transformer) con agregación por bloques 3D |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada: volumen 3D completo, NIfTI en HU) |
-| Tipos de cuantización | no disponible (checkpoint convertido de FP32 a safetensors) |
-| Idiomas soportados | en (etiquetas y documentación) |
+| Arquitectura | UNesT (3D Block Aggregate Transformer), red de segmentacion 3D basada en transformer |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision 3D, no de lenguaje) |
+| Tipos de cuantizacion | no disponible; el checkpoint se distribuye en FP32 convertido a safetensors |
+| Idiomas soportados | en (etiqueta de idioma del repositorio; el modelo no procesa texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (nativo MLX) |
-| Tarea | Segmentación de imágenes (image-segmentation) |
-| Modalidad de entrada | TC 3D con contraste (arterial o portal-venoso) |
-| Etiquetas de salida | 0 fondo, 1 corteza renal, 2 médula, 3 sistema pielocalicial |
-| Framework | MLX (Apple Silicon, Metal) |
-| Tamaño del repositorio | 0,3 GB |
-| Modelo base | MONAI/renalStructures_UNEST_segmentation v0.2.7 |
+| Formato de pesos | safetensors (convertido desde el checkpoint FP32 original de MONAI) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en UNesT, una variante de UNet que sustituye las convoluciones por bloques de atención tipo transformer con agregación por bloques (Block Aggregate Transformer). Esta arquitectura está diseñada para capturar dependencias de largo alcance en volúmenes 3D, algo relevante en imagen médica donde las estructuras anatómicas se extienden a lo largo de múltiples cortes. El checkpoint original fue entrenado por el consorcio MONAI para la segmentación de subestructuras renales; los detalles exactos sobre número de tokens de entrenamiento, composición del dataset y uso de RLHF/DPO no están disponibles en la información proporcionada.
+UNesT es una arquitectura de segmentacion 3D que combina un diseno tipo U-Net con bloques de agregacion de tipo transformer (Block Aggregate Transformer) para capturar dependencias de largo alcance en volumenes medicos. El modelo original fue entrenado por el consorcio MONAI para la segmentacion de subestructuras renales (corteza, medula y sistema pielocalicial) sobre TC con contraste.
 
-MedMLX realizó una conversión del checkpoint FP32 original a safetensors para su implementación nativa en MLX, preservando los valores y layouts de los tensores. No se realizó un reentrenamiento ni un ajuste fino: es una reimplementación de inferencia. La validación de la conversión se hizo comparando la máscara MLX con la máscara de referencia de MONAI en CPU FP32 sobre un caso de AMOS22, obteniendo una coincidencia voxel a voxel con la misma forma y affine. Esta comparación mide la fidelidad de la implementación, no la precisión de la segmentación.
+El checkpoint distribuido por MedMLX no ha sido reentrenado: se trata de una conversion del checkpoint FP32 de `MONAI/renalStructures_UNEST_segmentation` v0.2.7 a safetensors, preservando los valores y layouts de los tensores, junto con una implementacion nativa en MLX para Apple Silicon. No se dispone de detalles sobre el numero de tokens, composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a un modelo de segmentacion).
 
 ## Capacidades
 
-- Segmentación 3D de subestructuras renales en TC con contraste: distingue corteza, médula y sistema pielocalicial.
-- Procesamiento de volúmenes NIfTI en unidades Hounsfield, preservando la forma del array de entrada y el affine efectivo del lector.
-- Ejecución nativa en Apple Silicon mediante MLX y Metal, sin dependencia de CUDA.
-- Integración con la CLI de MedMLX y su servidor MCP para flujos automatizados.
-- API Python simple (`unest_mlx.run`) para integrar la segmentación en pipelines propios.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step: es un modelo puramente de visión/segmentación.
-- Capacidades multilingües: no aplica; el modelo no procesa texto, solo imágenes.
+- Segmentacion 3D multiclase de estructuras renales en TC con contraste: corteza (etiqueta 1), medula (etiqueta 2) y sistema pielocalicial (etiqueta 3), con fondo en 0.
+- Procesamiento de volumenes NIfTI en unidades Hounsfield, en fase arterial o venosa portal.
+- Salida en NIfTI (`outputs/mask.nii.gz`) que conserva la forma del array de entrada y el affine efectivo del lector.
+- Ejecucion nativa en Apple Silicon mediante MLX y Metal, con Python 3.13.
+- Integracion con la CLI y el servidor MCP de MedMLX (`medmlx run unest ...`) y con el paquete independiente `unest-mlx`.
+- Descarga de pesos desde Hugging Face en la primera ejecucion, con revision fijada.
+- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: es exclusivamente un modelo de segmentacion de imagenes.
 
 ## Casos de uso
 
-- Investigación en imagen médica renal: cuantificar volúmenes de corteza y médula en cohortes de TC con contraste para estudios de función renal o progresión de enfermedad, usando la salida NIfTI directamente en herramientas de análisis estadístico.
-- Preprocesamiento para pipelines de radiómica: generar máscaras de subestructuras renales que sirvan como región de interés para extracción de características antes de modelos predictivos.
-- Prototipado rápido en portátiles Apple: investigadores que trabajan en un MacBook con chip M-series pueden ejecutar la segmentación sin acceso a GPUs NVIDIA, gracias a la implementación MLX.
-- Docencia y formación en segmentación médica: usar el modelo como ejemplo práctico de transformer 3D aplicado a imagen médica, con la ventaja de que corre en hardware asequible.
-- Validación de herramientas de conversión de modelos: comparar la salida MLX con la referencia MONAI CPU para verificar la fidelidad de la implementación en nuevos casos.
-- Integración en asistentes clínicos experimentales vía MCP: el servidor MCP de MedMLX permite que un agente orquestador invoque la segmentación como una herramienta dentro de un flujo de análisis de imágenes.
-- Análisis de contraste en estudios longitudinales: comparar segmentaciones entre fases arterial y portal-venosa para estudiar variaciones en la captación de contraste por subestructura.
+- Prototipado de pipelines de segmentacion renal en equipos Apple: un investigador puede ejecutar la segmentacion completa en un Mac con Apple Silicon usando MLX, sin necesidad de GPU CUDA ni de subir datos clinicos a la nube, lo que simplifica la iteracion y protege la privacidad.
+- Validacion de preprocesado de TC: el modelo sirve para comprobar que volumenes NIfTI en HU, con el affine correcto y en fase de contraste adecuada, producen mascaras coherentes antes de integrarlos en un pipeline mayor.
+- Comparacion de implementaciones: al haberse verificado coincidencia voxel a voxel con la implementacion CPU FP32 de MONAI en un caso de AMOS22, el checkpoint es util como referencia para validar portes a otros backends (ONNX, TensorRT, Core ML).
+- Investigacion academica reproducible: permite reproducir experimentos de segmentacion renal con un entorno ligero y una licencia permisiva (Apache-2.0), citando el paper original de UNesT.
+- Educacion y formacion en imagen medica: sirve para demostrar conceptos de segmentacion 3D, etiquetado multiclase y manejo de NIfTI en cursos y talleres, con la advertencia de que no esta validado para uso clinico.
+- Integracion en herramientas de anotacion asistida: el modelo puede preanotar mascaras renales que un radiologo revise y corrija, acelerando la creacion de datasets etiquetados en proyectos de investigacion.
+- Analisis cuantitativo exploratorio: la separacion en corteza, medula y sistema colector permite calcular volumenes por subestructura en estudios de investigacion, siempre con revision humana de las mascaras.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Métrica | Valor | Conjunto de datos |
+| Modelo | Metrica | Valor | Conjunto |
 |---|---|---|---|
-| MONAI renalStructures_UNEST_segmentation (upstream) | Dice medio | 0,8523 | ImageVU RenalSeg, split de validación (96 volúmenes 3D) |
-| MedMLX unest-renal-ct-mlx (MLX) | Coincidencia voxel a voxel con referencia MONAI CPU FP32 | 1 caso (AMOS22) | Comparación de implementación, no de precisión |
+| MONAI renalStructures_UNEST_segmentation (upstream) | Mean Dice | 0,8523 | Validation split de ImageVU RenalSeg (96 volumenes 3D) |
+| MedMLX unest-renal-ct-mlx (implementacion MLX) | Coincidencia voxel a voxel con MONAI CPU FP32 | 1 caso (AMOS22), misma forma y affine | No mide precision de segmentacion, sino acuerdo con la implementacion de referencia |
 
-La comparación MLX cubre un único caso y mide acuerdo con la implementación de referencia, no precisión de segmentación clínica. No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,3 GB, por lo que el modelo es ligero y cabe holgadamente en memoria unificada de Apple Silicon.
-- GPU recomendadas: chips Apple M-series (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con soporte Metal. No requiere GPUs NVIDIA.
-- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon; no está pensado para GPUs discretas convencionales.
-- Opciones de despliegue: MLX nativo, CLI de MedMLX, servidor MCP de MedMLX, paquete `unest-mlx` (Python 3.13).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/unified memory estimada: no disponible de forma explicita; el repositorio ocupa aproximadamente 0,3 GB, por lo que el peso de los parametros en FP32 es del orden de cientos de MB, mas el consumo de activaciones durante la inferencia 3D.
+- GPU recomendadas: hardware Apple Silicon con Metal (el modelo esta disenado para MLX); no se documentan requisitos para GPU NVIDIA.
+- Cabe en consumer GPU: si, en equipos Apple Silicon de gama consumer (Mac con chip M-series); no se especifican modelos concretos ni minimos de memoria unificada.
+- Opciones de despliegue: MLX nativo mediante la CLI de MedMLX (`medmlx run unest ...`) o el paquete `unest-mlx`; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentacion).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| MedMLX unest-renal-ct-mlx | UNesT (MLX) | TC 3D con contraste | Apache-2.0 | Hugging Face, MLX | Reempaquetado para Apple Silicon |
-| MONAI renalStructures_UNEST_segmentation | UNesT (PyTorch) | TC 3D con contraste | Apache-2.0 | Hugging Face, MONAI | Modelo original, requiere PyTorch |
-| Otros modelos de segmentación renal 3D (p. ej. nnU-Net) | CNN 3D | TC 3D | variable | variable | No disponible en la información proporcionada |
-
-No se dispone de datos comparativos de rendimiento frente a alternativas en la información proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MedMLX/unest-renal-ct-mlx | Segmentacion renal 3D en TC (MLX) | no disponible | no aplica | Coincidencia voxel a voxel con MONAI CPU FP32 en 1 caso AMOS22 | Apache-2.0 | Hugging Face, ejecucion nativa en Apple Silicon |
+| MONAI/renalStructures_UNEST_segmentation | Segmentacion renal 3D en TC (referencia) | no disponible | no aplica | Mean Dice 0,8523 en validacion de ImageVU RenalSeg (96 volumenes) | Apache-2.0 (segun el repositorio de MedMLX) | Hugging Face, ejecucion en CPU/GPU via MONAI |
+| Otras alternativas de segmentacion renal 3D | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y validado para TC renal con contraste (fase arterial o portal-venosa); su rendimiento en TC sin contraste no está establecido y los autores del paquete reportaron fallos en la detección de riñones en exploraciones sin contraste.
-- No está validado para uso clínico: es una herramienta de investigación y educación. Las máscaras deben revisarse antes de cualquier uso.
-- La comparación MLX frente a la referencia MONAI cubre un solo caso (AMOS22) y no demuestra precisión clínica.
-- Riesgo de alucinación en el sentido de segmentaciones incorrectas o incompletas en anatomías atípicas, artefactos o volúmenes fuera de distribución.
-- Sesgos conocidos: no documentados en la información disponible; el dataset de entrenamiento (ImageVU RenalSeg) puede no representar todas las poblaciones.
-- Limitaciones de idioma: el modelo no procesa texto; la documentación está en inglés.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el aviso de "no validado para uso clínico" debe respetarse; consultar el archivo NOTICE del repositorio.
-- Dependencia de Apple Silicon: la implementación MLX no funciona en hardware no Apple; para otros entornos debe usarse el checkpoint original de MONAI.
-- Requiere Python 3.13 y el ecosistema `uv`/`unest-mlx`; la compatibilidad con versiones anteriores no está garantizada.
+- El modelo esta disenado para TC renal con contraste (fase arterial o venosa portal); su rendimiento en TC sin contraste no esta establecido y, segun los autores del paquete, fallo en detectar rinones en exploraciones sin contraste probadas.
+- No esta validado para uso clinico: la model card indica explicitamente que es para investigacion y educacion.
+- La comparacion MLX frente a la implementacion de referencia cubre un unico caso (AMOS22) y mide acuerdo de implementacion, no precision de segmentacion.
+- Riesgo de errores en la mascara: se recomienda revision humana antes de cualquier uso, incluso en investigacion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al proceder de un dataset concreto (ImageVU RenalSeg), puede generalizar peor a poblaciones o protocolos de adquisicion distintos.
+- Restricciones de licencia: Apache-2.0 permite uso comercial segun la licencia, pero la model card restringe el uso a investigacion y educacion y lo desaconseja para uso clinico; conviene revisar el NOTICE del repositorio.
+- El modelo no procesa texto ni tiene capacidades de lenguaje, razonamiento o tool calling; cualquier expectativa en ese sentido es erronea.
+- Requiere Python 3.13 y hardware Apple Silicon con Metal para la implementacion MLX; no se documenta soporte para otros backends en este repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MedMLX/unest-renal-ct-mlx
-- Modelo base (MONAI): https://huggingface.co/MONAI/renalStructures_UNEST_segmentation
+- Repositorio en Hugging Face: https://huggingface.co/MedMLX/unest-renal-ct-mlx
+- Pagina del modelo en MedMLX: https://medmlx.org/models/unest-mlx/
+- GitHub de MedMLX unest-mlx: https://github.com/MedMLX/unest-mlx
+- GitHub de MedMLX (CLI y servidor MCP): https://github.com/MedMLX/medmlx
+- Paper de MedMLX: https://doi.org/10.64898/2026.10.28.26366762
+- Modelo base MONAI: https://huggingface.co/MONAI/renalStructures_UNEST_segmentation
 - Repositorio original MONAI model-zoo: https://github.com/Project-MONAI/model-zoo
-- Paper UNesT: https://arxiv.org/abs/2203.02430
-- GitHub MedMLX unest-mlx: https://github.com/MedMLX/unest-mlx
-- Documentación de ejecución: https://github.com/MedMLX/unest-mlx/blob/main/README.md#run
-- Paper MedMLX: https://doi.org/10.64898/2026.10.28.26366762
-- Web MedMLX: https://medmlx.org/models/unest-mlx/
-- Archivos del repositorio: https://huggingface.co/MedMLX/unest-renal-ct-mlx/tree/main
-- Registro de comparación: https://huggingface.co/MedMLX/unest-renal-ct-mlx/blob/main/reference-comparison.json
-- Registro de ejecución nativa: https://huggingface.co/MedMLX/unest-renal-ct-mlx/blob/main/native-run.json
+- Paper original de UNesT: https://arxiv.org/abs/2203.02430
+- Registro de comparacion con la referencia: https://huggingface.co/MedMLX/unest-renal-ct-mlx/blob/main/reference-comparison.json
+- Registro de ejecucion nativa: https://huggingface.co/MedMLX/unest-renal-ct-mlx/blob/main/native-run.json
 - Licencia: https://huggingface.co/MedMLX/unest-renal-ct-mlx/blob/main/LICENSE
-- Avisos: https://huggingface.co/MedMLX/unest-renal-ct-mlx/blob/main/NOTICE
-- Documentación upstream: https://huggingface.co/MONAI/renalStructures_UNEST_segmentation/blob/f15df38db78f38865c8d49cbc4631f7a7286ef3b/docs/README.md
+- Avisos legales: https://huggingface.co/MedMLX/unest-renal-ct-mlx/blob/main/NOTICE

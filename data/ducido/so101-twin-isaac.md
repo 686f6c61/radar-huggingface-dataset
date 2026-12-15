@@ -2,85 +2,92 @@
 
 ## Resumen
 
-`ducido/so101-twin-isaac` no es un modelo de lenguaje: es un repositorio de activos de simulación para Isaac Sim que contiene un gemelo digital del robot SO-101 (brazo manipulador de bajo coste de la familia LeRobot). El autor, `ducido`, publica un paquete orientado a reproducir en simulación la tarea "coger el cubo rojo y volver a dejarlo en su sitio" (`lift the red cube and then place it back`), con la articulación del robot, el cubo, la mesa, las cámaras calibradas y la escena estática.
+`ducido/so101-twin-isaac` no es un modelo de lenguaje, sino un gemelo digital (digital twin) en formato USD para Isaac Sim de un brazo robotico SO-101, empaquetado como un unico fichero autocontenido `so101_twin.usdz`. El repositorio contiene la escena fisica (robot, cubo, mesa, luces y dos camaras calibradas) junto con scripts para renderizar exactamente lo que ve un "student" (politica de aprendizaje por refuerzo) en el entorno de evaluacion, con la ruta de imagen completa: ganancia de color, composicion con fondo splat, recorte de huella y downsample a 128 x 128.
 
-El contenido principal son dos piezas: un USD unificado (`so101_twin.usdz`) que, según la model card, estaba en proceso de exportación en el momento de la publicación y aún no había sido verificado en Isaac (carga headless más 60 pasos de física), y una reconstrucción 3DGS (Gaussian Splatting) de la escena estática en formato INRIA con grado de armónicos esféricos 3 y 817 000 gaussianas, ofrecida tanto en `.ply` como en `.usdc` para su uso como `ParticleField3DGaussianSplat`.
+La tarea asociada es "lift the red cube and then place it back". El twin usa fisica nominal sin domain randomisation, con restitution del cubo de 0.2 y fisica a 120 Hz (la politica corre a 30 Hz, 4 pasos de fisica por paso de politica). El repo pesa 9.7 GB, no declara licencia ni idiomas, y no tiene descargas ni likes.
 
-La relevancia es acotada pero clara para quien trabaja en sim-to-real con robots de bajo coste: el paquete fija el frame del mundo al `base_link` del robot, incluye cámaras con intrínsecos y pose calibrados (`cam_agentview` cenital y `cam_robot0_eye_in_hand` en muñeca) y documenta qué elementos no viajan dentro del USD (ganancia de color por cámara, placa de fondo y ajustes de render RTX), lo que evita sorpresas al replicar el pipeline de entrenamiento.
+Es relevante para investigadores en robotica y sim2real que necesitan reproducir fielmente el entorno de evaluacion de una politica entrenada, verificando que la observacion sintetica coincide con la real antes de desplegar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal; es un paquete de activos de simulación: USD/PhysX + 3D Gaussian Splatting) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | `.usdz` (USD empaquetado), `.ply` (3DGS, layout INRIA, SH grado 3), `.usdc` (ParticleField3DGaussianSplat), `SHA256SUMS` |
-| Tamaño del repositorio | 0,4 GB |
-| Versión de Isaac Sim probada | 6.2.0 |
-| Gaussians en el splat | 817 000 |
-| Cámaras incluidas | `cam_agentview` (cenital), `cam_robot0_eye_in_hand` (muñeca), con K y pose calibrados |
+| Arquitectura | No aplica (gemelo digital en USD para Isaac Sim; no es un modelo neuronal) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | USDZ (escena USD empaquetada), USD (`splat/splat_v4.usdc`), PNG, JSON, NPY, MP4, JPG |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ninguna red. El componente USD describe una articulación SO-101 con *joint drives* de PhysX fijados a la pose inicial de la demo, un cubo con masa y material físico, mesa y partes estáticas con texturas horneadas, dos cámaras con intrínsecos y pose calibrados, iluminación de tipo domo más luz distante proveniente de `shade.json`, y una escena física. El objetivo declarado es que, al pulsar Play, el brazo mantenga la pose de arranque y el cubo repose sobre la mesa.
+El artefacto principal es `so101_twin.usdz`, un USD aplanado y autocontenido del twin `build_student3`. La escena incluye una articulacion SO-101 de 6 joints en la pose `DEMO_START` `[-10.3, -102.8, 99.2, 59.7, 13.9, 6.0]` (grados reales / %), con drives PhysX (kp, kd, fuerza maxima, armature, friccion) documentados en `export_info.json`. El cubo tiene masa 0.0295 kg, friccion 0.8/0.8 con combine average, restitution 0.2 con combine max, y arranca en la pose P1 (`x 0.322, y 0.0596 m, yaw 15°` en el frame de la base del robot).
 
-El segundo componente es una reconstrucción 3DGS de la escena estática (`splat_v4.ply`, "oa1 v4"), en layout INRIA con grado de armónicos esféricos 3 y 817 000 gaussianas, cuyo sistema de referencia coincide con el `base_link` del robot y, por tanto, con el frame del mundo del gemelo. Se ofrece también convertida a `ParticleField3DGaussianSplat` mediante `omni.kit.converter.gsplat`, con prim por defecto `/Splat` y transformación identidad. No se documentan datos de entrenamiento, número de tokens ni procesos de RLHF/DPO, porque no aplican.
+La fisica corre a 120 Hz con bounce threshold de 0.2 m/s. Hay dos camaras calibradas con K y pose: `cam_agentview` (vista superior) y `cam_robot0_eye_in_hand` (muneca). La iluminacion es una dome light (166) y una distant light (160, direccion 270°/60°, angulo 50°) tomadas de `shade.json`.
+
+La ruta de imagen de `student_view.py` parte de un render del twin a 256 x 256, aplica la ganancia de color por canal de la camara real truncada a uint8, sustituye el fondo por un fondo splat precomputado solo en la camara superior (segun segmentacion de instancias, salvo que el splat este mas cerca de 1 cm), recorta la huella de la camara real (pixeles fuera de la imagen real a negro) y hace downsample por area a 128 x 128, que es la entrada de la politica. El fondo splat se precalculo una vez con gsplat para la pose fija de la camara superior y sin domain randomisation; no requiere gsplat ni NuRec en tiempo de ejecucion.
+
+Verificacion headless contra el twin de evaluacion (mismas pose inicial y P1, comparando imagenes de 128 px con el tick 0): diferencia media absoluta de 0.29 niveles de gris (p95 = 0) en la camara superior y 4.0 (p95 = 14) en la de muneca, atribuida a ruido de muestreo RTX.
 
 ## Capacidades
 
-- Reproducción en Isaac Sim de la escena de manipulación de la tarea "coger el cubo rojo y devolverlo a su sitio".
-- Articulación SO-101 con *joint drives* PhysX configurados a la pose inicial de la demo.
-- Cámaras calibradas (vista cenital de agente y vista de muñeca) listas para usarse en pipelines de aprendizaje por imitación o visión.
-- Fondo fotorrealista opcional mediante Gaussian Splatting, con requisito de GPU RTX.
-- Verificación de integridad de todos los ficheros mediante `SHA256SUMS`.
-- Exportación de los ajustes de render RTX dentro de `customLayerData` (`so101_twin`) y en `export_info.json`, para replicar la configuración de render.
-- No incluye: modelos de política, checkpoints de aprendizaje, tool calling, capacidades de lenguaje, visión semántica ni agentes.
+- Renderizado fisico de una escena robotica en Isaac Sim con fisica PhysX a 120 Hz.
+- Reproduccion de la ruta de observacion de un "student": ganancia de color, composicion con fondo splat, recorte de huella y downsample a 128 x 128.
+- Renderizado de dos camaras calibradas (superior y de muneca) con K y pose conocidos.
+- Composicion de fondo splat precomputado con segmentacion de instancias (robot y cubo conservan su color del twin salvo que el splat este mas cerca de 1 cm).
+- Verificacion de integridad de la escena: apertura standalone con `Usd.Stage.Open` sin rutas de assets sin resolver, 60 pasos PhysX tras Play, drift del cubo de 1e-9 m y deriva de pose del brazo dentro de 7.2 mm en 0.5 s.
+- Ejecucion en modo headless (`./python.sh student_view.py`) y en la GUI de Isaac Sim (Script Editor).
+- No es un modelo de lenguaje: no hay generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- **Entrenamiento de políticas por imitación en simulación**: cargar `so101_twin.usdz` en Isaac Sim 6.2.0 y usar las cámaras `cam_agentview` y `cam_robot0_eye_in_hand` como observaciones para entrenar una política que recoja y deposite el cubo, aprovechando que la pose inicial y la física ya están fijadas.
-- **Sim-to-real con SO-101**: emplear el gemelo como entorno de referencia para transferir políticas al robot físico, dado que el frame del mundo coincide con el `base_link` y las cámaras llevan intrínsecos y pose calibrados.
-- **Validación de reconstrucciones 3DGS en Isaac**: usar `splat/splat_v4.usdc` como fondo de la escena para evaluar cómo afecta el realismo visual a la robustez de políticas entrenadas con observaciones sintéticas.
-- **Depuración de setups de física**: al pulsar Play, comprobar que el cubo reposa sobre la mesa y el brazo mantiene la pose, lo que sirve como test de humo de la configuración de PhysX y de los drives antes de lanzar entrenamientos largos.
-- **Reproducción de experimentos de terceros**: el paquete fija pose inicial, materiales, iluminación y ajustes de render, lo que permite replicar exactamente la escena de la demo en otra máquina y comparar resultados de políticas.
-- **Generación de datos sintéticos con anotaciones de cámara**: las cámaras calibradas permiten proyectar puntos 3D a imagen y generar pares imagen-anotación para tareas de detección o segmentación del cubo en el contexto de la manipulación.
+- Evaluacion reproducible de politicas sim2real: usar `so101_twin.usdz` como entorno de evaluacion nominal para medir el rendimiento de una politica entrenada sin domain randomisation, comparando directamente con las metricas de la politica real.
+- Verificacion de paridad observacion real vs. sintetica: ejecutar `student_view.py` y comparar las imagenes de 128 x 128 con las entradas registradas de una ejecucion real (como `real_vs_twin_P2_t0.jpg`) para detectar desajustes de calibracion o iluminacion antes de desplegar.
+- Depuracion de politicas de manipulacion: cargar la escena en la GUI de Isaac Sim, posar el brazo o pulsar Play y renderizar lo que veria el student en cada tick, para inspeccionar por que falla un episodio de "lift the red cube and then place it back".
+- Generacion de datos sinteticos de observacion: producir pares de imagen 256 x 256 y 128 x 128 con la ruta de imagen exacta del student para aumentar datasets de entrenamiento o validacion.
+- Pruebas de fisica y control: validar drives PhysX, friccion y restitution del cubo frente a mediciones reales, usando los parametros documentados en `export_info.json`.
+- Integracion en pipelines de CI de robotica: ejecutar la comprobacion headless (`Usd.Stage.Open`, 60 pasos PhysX, drift del cubo y deriva del brazo) como test de regresion de la escena tras cambios en el export.
+- Referencia para reconstruccion de escenas: reutilizar `cameras.json`, `footprint_*.png` y `top_splat_{rgb.png, depth.npy, valid.png}` como plantilla para construir twins de otros robots o tareas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que el USD no había sido verificado en Isaac (carga headless más 60 pasos de física) en el momento de la publicación y que el resultado se añadiría más adelante.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son las comprobaciones de fidelidad del twin frente al entorno de evaluacion:
+
+| Comprobacion | Resultado |
+|---|---|
+| Apertura standalone (`Usd.Stage.Open`) | 0 rutas de assets sin resolver |
+| Pasos PhysX tras Play | 60 |
+| Drift del cubo en reposo | 1e-9 m |
+| Deriva maxima de link del brazo (0.5 s) | 7.2 mm |
+| Diferencia media absoluta camara superior (128 px) | 0.29 niveles de gris (p95 = 0) |
+| Diferencia media absoluta camara de muneca (128 px) | 4.0 niveles de gris (p95 = 14) |
 
 ## Requisitos de hardware
 
-- **GPU**: se requiere una GPU RTX para renderizar el fondo de Gaussian Splatting; para el USD con PhysX no se especifica requisito adicional en la información disponible.
-- **VRAM estimada**: no disponible.
-- **GPU recomendadas**: no disponible (la model card solo menciona "RTX GPU" para el splat).
-- **Compatibilidad con GPU de consumo**: no disponible; la única referencia es la necesidad de una RTX para el splat.
-- **Software**: Isaac Sim 6.2.0 (versión probada). Para el splat, extensión `omni.kit.converter.gsplat`; si no renderiza, ejecutar `isaacsim.replicator.nurec_utils.rendering_setup.setup_for_rendering(stage)`.
-- **Opciones de despliegue**: apertura directa en Isaac Sim (File → Open → `so101_twin.usdz`); el splat se añade como referencia en `/World/Splat` con transformación identidad.
-- **Latencia y throughput**: no disponibles.
+- Isaac Sim 6.2.0 (verificado en modo headless el 2026-11-23). No se especifican requisitos minimos de GPU en la informacion disponible.
+- El renderizado con RTX no se comprobo en los hosts del autor porque no tenian RT cores; solo se verifico la fisica.
+- El fondo splat opcional (`splat/splat_v4.usdc`) requiere GPU RTX para renderizarse.
+- El fondo splat precomputado de la camara superior no requiere gsplat ni NuRec en tiempo de ejecucion.
+- Opciones de despliegue: Isaac Sim standalone (`./python.sh student_view.py --usd so101_twin.usdz --out out_dir`) y GUI de Isaac Sim mediante Script Editor.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros gemelos digitales de SO-101 ni paquetes comparables de escenas 3DGS para Isaac Sim con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
+No disponible. La informacion proporcionada no incluye otros gemelos digitales ni escenas USD comparables.
 
 ## Limitaciones y advertencias
 
-- El USD `so101_twin.usdz` no estaba verificado en Isaac en el momento de la publicación (carga headless más 60 pasos de física pendientes); su correcto funcionamiento no está confirmado.
-- No se transportan dentro del USD la ganancia de color por cámara ni la placa de fondo, que forman parte del posprocesado del pipeline de entrenamiento; replicar el aspecto exacto exige reconstruir ese posprocesado.
-- Los ajustes de render RTX no viajan en el USD y deben recuperarse de `customLayerData` (`so101_twin`) y de `export_info.json`.
-- El splat requiere GPU RTX y puede necesitar la llamada de inicialización `setup_for_rendering` si no se renderiza a la primera.
-- La licencia no está declarada, por lo que no puede asumirse uso comercial ni redistribución sin consultar al autor.
-- El repositorio tiene 0 descargas y 0 likes, sin pipeline ni idiomas declarados: no hay evidencia de uso por terceros ni de validación externa.
-- No es un modelo de lenguaje: no admite inferencia de texto, tool calling, agentes ni razonamiento; cualquier expectativa en ese sentido es un error de categoría.
+- No es un modelo de lenguaje ni una politica entrenada: es una escena de simulacion y utilidades de renderizado. No tiene licencia declarada, por lo que el uso comercial queda sin definir.
+- El fondo splat precomputado solo es valido para la camara superior fija y sin domain randomisation. Con una camara superior movida o con el splat v4.1 limpio habria que re-renderizarlo (`student_view_assets.py` en el repo de codigo).
+- El renderizado NuRec de `splat/splat_v4.usdc` en Isaac Sim es un renderer distinto (sin affine de color ni refinamiento de pose) y solo es un sustituto aproximado; no se usa en esta ruta.
+- El domain randomisation de entrenamiento no se aplica: jitter de ganancia de color, pose de camara, ganancia/blur del splat, distractores y luces.
+- La ruta GUI puede diferir del entrenamiento: `student_view.py` aplica los ajustes `rtx.*` de Isaac Lab 3.0 (luz ambiente 1.0 e indirecta difusa); sin ellos la imagen de muneca es aproximadamente 1.6 veces mas oscura. Los ajustes que una sesion GUI sobrescriba despues del script no se reaplican.
+- El renderizado no se verifico en los hosts del autor (sin RT cores); la verificacion cubre solo fisica y apertura de escena.
+- La diferencia en la camara de muneca (4.0 niveles de gris de media, p95 = 14) se atribuye a ruido de muestreo RTX.
+- El twin usa fisica nominal sin domain randomisation, por lo que no representa variabilidad de condiciones reales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ducido/so101-twin-isaac
-- Artículo de referencia sobre entrenamiento sim-to-real de SO-101 con NVIDIA Isaac (resultado de búsqueda, URL ofuscada): http://go/v1/AX8ifOQusj2rawQdKAGQ_m93m6OxByu50nE1g2ckg9SFYtpuP7boOuPyo4Wi0_Em14uIHti0x3YqgyS3GvNvHI-mx04R1d2aak3aHxHidfzCNaeqyUs-O2dAk_B1WCUiXmbNEjKZlIIOwJ1mJciyOxGHR816f4KtL2s_yhOc9f84QMAh0lY99TgjgRHBt8tBcmDEV7gB9a2_341pfPGi46vZXFc3M2moGXP-_MzIRw6kwUflVdtQ_FLkN-gqx743RbrDw
-- Documentación de Isaac Sim: no disponible en la información proporcionada.
-- Paper de 3D Gaussian Splatting (INRIA): no disponible en la información proporcionada.
+- Hugging Face: https://huggingface.co/ducido/so101-twin-isaac

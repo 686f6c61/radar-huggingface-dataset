@@ -2,87 +2,84 @@
 
 ## Resumen
 
-NeoHorse-1-4B-MTPLX-Optimized-Balance es un empaquetado (pack) del modelo TokenRhythm/NeoHorse-1-4B, un transformer de 4.205.751.296 parametros, cuantizado en 6 bits afines y adaptado para ejecutarse sobre Apple Silicon mediante el runtime MTPLX. Lo publica el usuario 0xPatronum y su proposito principal es habilitar decodificacion especulativa nativa en hardware de Apple aprovechando una cabeza de prediccion multi-token (MTP) que el modelo base habia eliminado en su publicacion original.
+NeoHorse-1-4B-MTPLX-Optimized-Balance es un paquete de pesos cuantizados en 6 bits del modelo TokenRhythm/NeoHorse-1-4B, preparado por el usuario 0xPatronum para su uso con MTPLX sobre Apple Silicon. No es un modelo entrenado desde cero: es una redistribución optimizada que cuantiza el modelo base con la herramienta MTPLX Forge siguiendo el estilo de los niveles oficiales Optimized Speed, Balance y Quality, siendo esta la variante Balance, recomendada como opción por defecto por su equilibrio entre calidad y velocidad.
 
-La innovacion central del pack es que reincorpora la cabeza MTP y la torre de vision procedentes de Qwen/Qwen3.5-4B, de modo que MTPLX puede generar borradores de tokens que el modelo principal verifica. Segun la model card, este proceso es sin perdida (lossless): cada token propuesto se valida, por lo que la salida es identica a la decodificacion convencional. El autor reporta una velocidad medida de aproximadamente 121 tok/s en un Apple M5 Pro con 64 GB de memoria.
+El valor técnico principal del paquete es que restaura la cabeza de predicción multi-token (MTP) y la torre de visión del modelo Qwen/Qwen3.5-4B, que el lanzamiento original de NeoHorse no incluía. Con esa cabeza injertada, MTPLX puede generar borradores de tokens de forma nativa mediante decodificación especulativa, lo que acelera la inferencia sin alterar la salida final, ya que cada token propuesto se verifica contra el modelo principal. El autor reporta unos 121 tokens por segundo en decodificación sobre Apple Silicon con prompts cortos.
 
-El modelo se distribuye bajo licencia Apache-2.0, con pesos en formato safetensors y cuantizacion de 6 bits, ocupando 4,0 GB en disco. Esta pensado como la opcion por defecto del autor dentro de su familia de tiers (Speed, Balance, Quality) por ofrecer el mejor equilibrio entre calidad y velocidad. No hay datos publicados de benchmarks ni de idiomas soportados.
+El modelo se publica bajo licencia Apache-2.0, con pesos en formato safetensors y una huella en disco de 4,0 GB (4,3 GB de tamaño total del repositorio). Su relevancia actual radica en que ofrece una vía práctica para ejecutar un modelo conversacional de 4B parámetros con aceleración especulativa en hardware de Apple, un nicho con pocas alternativas pulidas y listas para usar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia qwen3_5, segun tags), con cabeza MTP reincorporada |
-| Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5`); incluye cabeza MTP restaurada de Qwen3.5-4B |
+| Parametros totales | 4B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit affine (unica variante en este pack) |
+| Tipos de cuantizacion | 6-bit afín (6-bit affine) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria mlx) |
+| Formato de pesos | safetensors (librería mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de aproximadamente 4,2 mil millones de parametros derivado de TokenRhythm/NeoHorse-1-4B, cuyo linaje arquitectonico se asocia a la familia Qwen3.5 segun los tags del repositorio. El pack no reentrena el modelo: parte de los pesos del modelo base, los cuantiza en 6 bits afines mediante MTPLX Forge y les injerta la cabeza de prediccion multi-token (MTP) y la torre de vision extraidas de Qwen/Qwen3.5-4B. Esta operacion restaura la capacidad de decodificacion especulativa que el release original de NeoHorse habia omitido.
+El modelo base es TokenRhythm/NeoHorse-1-4B, un transformer de la familia Qwen3.5 con unos 4.000 millones de parámetros. Este paquete no aporta entrenamiento nuevo: aplica cuantización de 6 bits con MTPLX Forge y reinyecta la cabeza de predicción multi-token y la torre de visión procedentes de Qwen/Qwen3.5-4B. La cabeza MTP permite que MTPLX genere tokens candidatos en paralelo que luego son verificados por el modelo principal, de modo que la decodificación especulativa es sin pérdida y la salida es idéntica a la decodificación convencional.
 
-La decodificacion especulativa con MTP funciona generando borradores de varios tokens que el modelo principal verifica en paralelo; al ser verificacion estricta, el resultado es identico al de la decodificacion normal. El autor advierte que, como la cabeza MTP fue entrenada sobre el modelo base y no sobre NeoHorse, la tasa de aceptacion de los borradores puede ser algo inferior a la de una cabeza perfectamente emparejada. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+La innovación destacable es precisamente ese injerto de la cabeza MTP: como fue entrenada sobre el modelo base y no sobre NeoHorse, la tasa de aceptación de los borradores puede ser algo menor que con una cabeza emparejada, según advierte el autor. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion (pipeline text-generation, tag conversational).
-- Decodificacion especulativa nativa mediante MTP sobre Apple Silicon con MTPLX.
-- Capacidad de vision, gracias a la torre de vision reincorporada desde Qwen/Qwen3.5-4B (segun la model card).
-- Razonamiento y codigo: no confirmado explicitamente en la informacion disponible.
-- Soporte de tool calling o function calling: no disponible.
+- Generación de texto conversacional en modo texto, con pipeline `text-generation`.
+- Decodificación especulativa nativa mediante la cabeza MTP restaurada, con verificación por el modelo principal (salida sin pérdida).
+- Capacidad de visión potencial: el paquete incluye la torre de visión de Qwen3.5-4B, aunque no se documenta su funcionamiento en este formato.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Modo de razonamiento con etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con aceleracion especulativa: desplegar el modelo con `mtplx serve` en un Apple Silicon para obtener generacion de texto conversacional a alta velocidad (unos 121 tok/s medidos en M5 Pro), aprovechando la verificacion sin perdida de los borradores MTP.
-- Prototipado de asistentes conversacionales en local: usar el modelo como backend de un chatbot de escritorio en macOS sin depender de la nube, gracias a su tamano de 4 GB en disco y su licencia permisiva.
-- Evaluacion de tecnicas de decodificacion especulativa: servir como banco de pruebas para comparar aceptacion de borradores MTP con cabezas emparejadas frente a cabezas trasplantadas, dado el caveat documentado por el autor.
-- Aplicaciones con entrada visual en local: emplear la torre de vision reincorporada para tareas multimodales ligeras en hardware de Apple, siempre que se valide su comportamiento real.
-- Integracion en pipelines de investigacion sobre cuantizacion: analizar el impacto de la cuantizacion 6-bit affine en la calidad frente a los tiers Speed y Quality del mismo autor.
-- Despliegue de bajo consumo en estaciones de trabajo Apple: ejecutar tareas de generacion de texto por lotes en equipos con memoria unificada, donde el modelo completo cabe holgadamente en 64 GB.
+- Asistente conversacional local en Mac: el modelo puede atender chats multi-turno ejecutándose íntegramente en Apple Silicon gracias a MLX y MTPLX, sin depender de la nube, con una velocidad reportada de unos 121 tok/s en decodificación.
+- Prototipado de aplicaciones de IA en portátiles Apple: desarrolladores que necesitan un modelo de 4B con licencia permisiva para iterar rápido en local, aprovechando la cuantización de 6 bits (4,0 GB en disco) para reducir el consumo de memoria unificada.
+- Evaluación de decodificación especulativa: investigadores que quieran medir tasas de aceptación y ganancias de throughput con MTPLX usando una cabeza MTP restaurada, comparando el comportamiento con cabezas emparejadas.
+- Generación de texto de baja latencia en entornos sin GPU dedicada: al estar optimizado para el stack MLX/MTPLX, encaja en flujos donde no hay acceso a CUDA y se busca una alternativa sobre Metal.
+- Base para ajuste fino o destilación: al ser Apache-2.0 y estar en safetensors, puede servir como punto de partida para experimentos de adaptación (LoRA, por ejemplo) en un modelo de 4B manejable en memoria.
+- Servicio local de texto mediante `mtplx serve`: el README documenta un comando de servicio directo, útil para exponer el modelo como endpoint HTTP en una máquina Apple para pruebas internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento reportado es de velocidad: aproximadamente 121 tok/s en decodificacion con MTP sobre Apple M5 Pro de 64 GB con MTPLX 3.0.0 y prompt corto.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento aportado por el autor es la velocidad de decodificación medida: aproximadamente 121 tokens por segundo sobre Apple Silicon con MTPLX 3.0.0 y un prompt corto, usando MTP.
 
 ## Requisitos de hardware
 
-- Memoria: el pack ocupa 4,0 GB en disco; se recomienda disponer de al menos 8 GB de memoria unificada libre para cargar pesos y contexto, aunque el dato exacto de VRAM no esta publicado.
-- Hardware objetivo: Apple Silicon con MTPLX 3.0.0 o superior (medicion en M5 Pro, 64 GB).
-- GPU dedicadas (A100, H100, RTX 4090): el pack esta orientado a MLX y Apple Silicon; no se documenta soporte para CUDA.
-- Cabe en equipos consumer Apple con memoria unificada suficiente; no se indica compatibilidad con GPU consumer NVIDIA.
-- Despliegue: `hf download` seguido de `mtplx serve --model ./NeoHorse-1-4B-MTPLX-Optimized-Balance`. No se documentan opciones vLLM, llama.cpp, Ollama o TGI para este pack.
-- Latencia y throughput: aproximadamente 121 tok/s de decodificacion con MTP en M5 Pro (prompt corto).
+- VRAM/memoria unificada estimada: alrededor de 4,0 GB de pesos en disco en cuantización de 6 bits; el consumo en ejecución será algo superior por el contexto y los buffers de inferencia (cifra exacta no disponible).
+- GPU recomendadas: hardware Apple Silicon (M-series); el paquete está específicamente optimizado para MLX y MTPLX. No se documenta soporte para GPUs NVIDIA.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente; no aplica para tarjetas NVIDIA con el stack documentado.
+- Opciones de despliegue: MTPLX (`mtplx serve --model ./NeoHorse-1-4B-MTPLX-Optimized-Balance`), descarga con `hf download`; otras herramientas (vLLM, llama.cpp, Ollama, TGI) no están documentadas para este formato.
+- Latencia y throughput estimados: unos 121 tok/s de decodificación con MTP en Apple Silicon, prompt corto, MTPLX 3.0.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NeoHorse-1-4B-MTPLX-Optimized-Balance | 4,2 B | no disponible | 6-bit affine | Apache-2.0 | Apple Silicon + MTP |
-| TokenRhythm/NeoHorse-1-4B (base) | ~4,2 B | no disponible | no disponible | no disponible | Modelo base sin cabeza MTP |
-| Qwen/Qwen3.5-4B | ~4 B | no disponible | no disponible | no disponible | Fuente de la cabeza MTP y torre de vision |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+| NeoHorse-1-4B-MTPLX-Optimized-Balance | 4B (no verificado) | no disponible | ~121 tok/s (Apple Silicon, MTP) | Apache-2.0 | Hugging Face, formato MLX 6-bit |
+| TokenRhythm/NeoHorse-1-4B (base) | 4B (no verificado) | no disponible | no disponible | Apache-2.0 | Hugging Face; sin cabeza MTP ni torre de visión |
+| Qwen/Qwen3.5-4B | 4B (no verificado) | no disponible | no disponible | Apache-2.0 | Hugging Face; origen de la cabeza MTP y la torre de visión injertadas |
 
 ## Limitaciones y advertencias
 
-- La cabeza MTP fue entrenada sobre el modelo base, no sobre NeoHorse; la aceptacion de borradores puede ser inferior a la de una cabeza emparejada, lo que reduce la ganancia de velocidad.
-- La torre de vision y la cabeza MTP se trasplantan desde Qwen3.5-4B; su comportamiento multimodal real no esta validado en la model card.
-- No hay informacion sobre idiomas soportados, sesgos, riesgo de alucinacion ni evaluaciones de seguridad.
-- No se documentan benchmarks de calidad; no hay evidencia publicada de rendimiento en tareas de razonamiento, codigo o matematicas.
-- Dependencia del runtime MTPLX y de Apple Silicon: no es portable a CUDA ni a otros stacks de inferencia segun la informacion disponible.
-- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de Qwen3.5-4B, de los que hereda creditos y posiblemente obligaciones.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado.
+- La cabeza MTP fue entrenada sobre el modelo base, no sobre NeoHorse, por lo que la tasa de aceptación de borradores puede ser inferior a la de una cabeza emparejada.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir del nombre del modelo.
+- No se declaran idiomas soportados ni longitud de contexto; conviene validar ambos antes de usarlo en producción.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplican los riesgos habituales de un modelo de 4B.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el paquete hereda las condiciones de NeoHorse-1-4B y Qwen3.5-4B; el autor atribuye todo el crédito a TokenRhythm y al equipo de Qwen.
+- El paquete está orientado exclusivamente a Apple Silicon con MLX/MTPLX; no hay evidencia de funcionamiento en otros stacks.
+- La cuantización de 6 bits introduce una pérdida de precisión respecto a los pesos originales, aunque el autor la presenta como la variante recomendada por defecto.
+- El número de descargas (45) y likes (0) indica un modelo poco validado por la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/0xPatronum/NeoHorse-1-4B-MTPLX-Optimized-Balance
 - Modelo base: https://huggingface.co/TokenRhythm/NeoHorse-1-4B
-- Fuente de cabeza MTP y torre de vision: https://huggingface.co/Qwen/Qwen3.5-4B
+- Qwen3.5-4B (origen de la cabeza MTP y la torre de visión): https://huggingface.co/Qwen/Qwen3.5-4B
 - Repositorio MTPLX: https://github.com/youssofal/MTPLX

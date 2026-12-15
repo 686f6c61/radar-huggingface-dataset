@@ -2,123 +2,126 @@
 
 ## Resumen
 
-Meme-Search-CLIP-ViT-L-14 es un modelo de recuperación imagen-texto desarrollado por Vedant Rajpurohit (usuario Vedant3907 en Hugging Face) mediante ajuste fino supervisado de OpenAI CLIP ViT-L/14. Su propósito no es el emparejamiento convencional entre palabras y objetos visibles, sino la alineación entre la descripción de una situación cotidiana en inglés y la emoción o reacción que representa una plantilla de meme. Por ejemplo, la consulta "when the game crashes right before saving" debería devolver una plantilla con una cara de frustración o grito.
+Meme-Search-CLIP-ViT-L-14 es un modelo de codificador dual (imagen y texto) obtenido mediante ajuste fino de OpenAI CLIP ViT-L/14, desarrollado por Vedant Rajpurohit (Vedant3907). Su proposito no es la clasificacion generica de imagenes, sino la recuperacion de plantillas de memes a partir de una descripcion situacional en ingles: el usuario escribe una situacion cotidiana ("when the game crashes right before saving") y el modelo devuelve las plantillas de meme cuyo gesto o reaccion encaja con esa situacion.
 
-El modelo es un codificador dual contrastivo de 428 millones de parámetros con pesos en FP16 y safetensors, cargado a través de la librería `open_clip`. Acepta imágenes de 224x224 píxeles y textos de hasta 77 tokens. Se entrenó sobre el conjunto MemeCap con el texto de los memes borrado, complementado con frases de situación del tipo "use this meme when..." publicadas como dataset independiente.
+El modelo traslada la coincidencia semantica de CLIP desde la descripcion literal del contenido de la imagen hacia la "sensacion" de una situacion: una partida perdida se asocia a una cara gritando, un plan cancelado a una cara decepcionada. Para ello se ajusto sobre MemeCap con el texto de los memes borrado y con frases de situacion del tipo "use this meme when ..." anadidas por plantilla.
 
-La relevancia actual del modelo reside en su especialización: mejora sustancialmente a CLIP original en búsqueda por situación (top 10 del 8,3 % al 28,9 % en el conjunto de test estándar de MemeCap), un caso de uso que los sistemas de recuperación multimodal genéricos resuelven mal. La licencia MIT facilita su integración en productos comerciales.
+Es relevante porque demuestra que un ajuste fino ligero sobre un CLIP estandar mejora de forma sustancial la recuperacion de memes por situacion frente al CLIP original y frente a alternativas ajustadas sobre el mismo corpus, con un coste de inferencia muy bajo (los embeddings de imagen se calculan una vez y cada busqueda solo requiere el codificador de texto). El modelo tiene 428M parametros, pesos FP16 en safetensors, entrada de imagen 224x224 y texto de hasta 77 tokens, y se distribuye con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador dual (image encoder + text encoder) contrastivo, basado en Vision Transformer ViT-L/14 |
-| Parametros totales | 428 millones |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 77 tokens de texto; imagen de entrada 224x224 |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16) |
-| Idiomas soportados | ingles |
+| Arquitectura | Codificador dual contrastivo (image encoder + text encoder), base OpenAI CLIP ViT-L/14 cargado via open_clip |
+| Parametros totales | 428M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (texto de entrada limitado a 77 tokens) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP16) |
+| Formato de pesos | safetensors (libreria open_clip) |
 | Tamano del repositorio | 0,9 GB |
+| Resolucion de imagen | 224 x 224 |
 | Modelo base | openai/clip-vit-large-patch14 |
-| Libreria de carga | open_clip |
 | Pipeline | zero-shot-image-classification |
+| Datasets de entrenamiento | Leonardo6/memecap, Vedant3907/Meme-Situations |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de CLIP ViT-L/14: un codificador de imagen basado en Vision Transformer con parches de 14x14 y un codificador de texto tipo transformer, entrenados de forma contrastiva para proyectar imágenes y textos a un espacio latente compartido. El ajuste fino parte de los pesos de OpenAI CLIP ViT-L/14 cargados mediante `open_clip` y conserva la estructura de codificador dual, de modo que la inferencia consiste en calcular productos escalares normalizados entre embeddings de texto y de imagen.
+El modelo mantiene la arquitectura de codificador dual de CLIP ViT-L/14: un codificador de vision basado en Vision Transformer con parches de 14x14 y un codificador de texto tipo transformer, ambos proyectando a un espacio comun donde se calcula similitud coseno. No se introduce ninguna modificacion estructural; el cambio esta en los pesos, obtenidos por ajuste fino contrastivo sobre el modelo base de OpenAI cargado a traves de open_clip.
 
-El entrenamiento se realizó sobre los memes del dataset MemeCap con el texto incrustado en las imágenes eliminado, junto con frases cortas de situación escritas específicamente para cada plantilla. El dataset resultante (plantillas en blanco más frases de situación, con el mismo split que el proyecto original) se publica como Vedant3907/Meme-Situations. No se documenta en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO; al tratarse de un modelo contrastivo, el objetivo de entrenamiento es la pérdida de similitud coseno entre pares imagen-texto, no un ajuste por preferencias.
+El entrenamiento parte de MemeCap con el texto incrustado en cada meme eliminado de la imagen, de modo que el codificador de vision aprende la expresion o reaccion de la plantilla y no el chiste escrito. A esas plantillas se les anaden frases cortas de situacion del tipo "use this meme when ...", generadas para cada plantilla, que actuan como pares texto-imagen en el objetivo contrastivo. El conjunto resultante (plantillas en blanco y frases de situacion, con el mismo particionado) se publica como Vedant3907/Meme-Situations. El autor indica que el enfoque sigue el proyecto de busqueda de memes de Neural Breakdown con AVB (CLIP ajustado sobre MemeCap), pero partiendo de un modelo base mayor y anadiendo las frases de situacion. No se detallan en la informacion disponible el numero de tokens, la composicion exacta del dataset, la funcion de perdida ni si se aplicaron tecnicas de alineacion adicionales como RLHF o DPO.
 
 ## Capacidades
 
-- Recuperación texto-a-imagen: dada una frase de situación en inglés, devuelve las plantillas de meme más afines semánticamente.
-- Recuperación imagen-a-texto y clasificación zero-shot de imágenes, heredadas de la arquitectura CLIP.
-- Alineación semántica de "sensación" o emoción, no solo de objetos visibles en la imagen.
-- Búsqueda por descripción literal de la imagen (top 10 del 93,5 % en el conjunto de test de MemeCap).
-- Búsqueda por título de Reddit (top 10 del 19,0 %), útil para consultas breves y coloquiales.
-- Codificación eficiente: los embeddings de imagen pueden precalcularse una vez, de modo que cada consulta de texto se resuelve en milisegundos incluso en CPU.
-- No soporta tool calling, function calling, razonamiento multi-paso ni modo de pensamiento; no es un modelo generativo.
-- Capacidad multilingüe limitada al inglés.
+- Recuperacion texto-a-imagen de plantillas de meme a partir de descripciones de situacion en ingles ("when ...").
+- Recuperacion imagen-a-texto y clasificacion zero-shot de imagenes, heredadas del pipeline de CLIP.
+- Coincidencia semantica orientada a la emocion o reaccion representada en la imagen, no solo a los objetos presentes.
+- Procesamiento de texto en ingles de hasta 77 tokens por consulta.
+- Procesamiento de imagenes RGB de 224x224 con el preprocesado estandar de open_clip.
+- Generacion de embeddings reutilizables: los vectores de imagen pueden precalcularse y almacenarse para busquedas posteriores solo con el codificador de texto.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, capacidades de agente, vision generativa, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Buscador de memes por situación: el usuario escribe "when the game crashes right before saving" y el sistema devuelve las cinco plantillas más adecuadas; el modelo está entrenado específicamente para este tipo de consulta y supera a CLIP original en un factor de más de tres en top 10.
-- Integración en aplicaciones de creación de memes: tras seleccionar la plantilla, un modelo visión-lenguaje escribe el texto en las cajas de la imagen; el proyecto original documenta este flujo completo situación → plantilla → meme terminado.
-- Moderación y etiquetado de contenido en plataformas de memes: clasificación zero-shot de plantillas por temática o tono emocional sin necesidad de reentrenar un clasificador.
-- Organización automática de bibliotecas de imágenes: indexación de grandes colecciones de plantillas mediante embeddings de imagen precalculados y búsqueda posterior por texto en milisegundos.
-- Asistentes conversacionales con respuesta visual: selección automática de una imagen de reacción adecuada al mensaje del usuario en chats o bots.
-- Investigación en recuperación multimodal: el modelo y su dataset asociado permiten reproducir y comparar experimentos de ajuste fino de CLIP sobre dominios culturales específicos.
-- Filtrado previo en pipelines de generación: descartar plantillas irrelevantes antes de invocar un modelo generativo más costoso, reduciendo latencia y consumo.
+- Buscador de memes por situacion: el usuario escribe una situacion en ingles y el modelo devuelve las plantillas mas adecuadas ordenadas por similitud coseno; es el caso de uso principal y el que motivó el ajuste fino.
+- Aplicacion web de creacion de memes: el modelo actua como etapa de recuperacion (top 5 plantillas) dentro de un flujo en el que despues un modelo de vision-lenguaje escribe el texto del meme en los recuadros de la plantilla, como describe el autor en el proyecto completo.
+- Moderacion y organizacion de bibliotecas de imagenes: permite etiquetar o agrupar grandes colecciones de plantillas por la emocion o reaccion que transmiten, usando los embeddings precalculados.
+- Sistemas de recomendacion de contenido humoristico: dado el texto de una publicacion o comentario, recuperar plantillas de reaccion coherentes con el tono del mensaje.
+- Asistencia a creadores de contenido: sugerir plantillas de meme adecuadas a partir de una idea escrita, reduciendo el tiempo de busqueda manual en bancos de imagenes.
+- Clasificacion zero-shot de imagenes: aprovechando el pipeline declarado, asignar categorias definidas por texto a imagenes sin entrenamiento adicional.
+- Recuperacion multimodal en aplicaciones de bajo coste: al poder precalcular los embeddings de imagen, la busqueda en tiempo de ejecucion solo ejecuta el codificador de texto, lo que permite despliegue en CPU con latencias de milisegundos segun el autor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre memes no vistos en entrenamiento. "Top 10" indica que el meme correcto aparece entre los diez primeros resultados.
+Los resultados publicados por el autor se miden sobre memes no vistos en entrenamiento. "Top 10" indica que el meme correcto aparece entre los 10 primeros resultados.
 
-| Consulta | CLIP L/14 original | Este modelo | CLIP B/16 ajustado (AVB) |
+Conjunto de test de MemeCap (559 memes), top 10:
+
+| Tipo de consulta | CLIP L/14 original | Este modelo | CLIP B/16 ajustado de AVB |
 |---|---|---|---|
-| Significado (lo que dice el meme), top 10 | 29,9 | 39,3 | 34,8 |
-| Título de Reddit, top 10 | 16,1 | 19,0 | no disponible |
-| Descripción de la imagen, top 10 | 82,2 | 93,5 | 93,2 |
+| Significado (lo que dice el meme) | 29,9 | 39,3 | 34,8 |
+| Titulo de Reddit | 16,1 | 19,0 | no disponible |
+| Descripcion de la imagen | 82,2 | 93,5 | 93,2 |
 
-Búsqueda por situación ("when ..."), formato top 1 / top 5 / top 10:
+Busquedas por situacion ("when ..."), top 1 / top 5 / top 10:
 
-| Conjunto de test | CLIP L/14 original | Este modelo |
+| Test | CLIP L/14 original | Este modelo |
 |---|---|---|
 | 559 memes de test (2.475 situaciones) | 1,8 / 5,6 / 8,3 | 7,2 / 20,2 / 28,9 |
 | 250 memes retenidos del split de entrenamiento (1.250 situaciones) | 3,0 / 9,1 / 12,9 | 10,8 / 30,6 / 42,2 |
-| Los mismos 250, con bonificación de coincidencia de frase de la app | 2,4 / 8,6 / 15,2 | 12,1 / 37,6 / 50,2 |
+| Los mismos 250, con el bonus de coincidencia de frase de la app | 2,4 / 8,6 / 15,2 | 12,1 / 37,6 / 50,2 |
 
-Comparación de modelos de partida con el mismo recetario y tests (top 10):
+Comparativa de modelos de partida (mismos datos, misma receta y mismos tests), top 10:
 
-| Modelo de partida | Significado | Imagen | Situación (250 retenidos) |
+| Modelo de partida | Significado | Imagen | Situacion (250 retenidos) |
 |---|---|---|---|
 | SigLIP 2 B/16-256 | 30,3 | 94,2 | 24,3 |
-| OpenAI CLIP B/16 | 33,6 | 91,4 | 33,2 |
-| SigLIP 2 L/16-256 | 36,9 | 95,8 | 29,4 |
+| OpenAI CLIP B/16 (version ajustada del autor) | 33,6 | 91,4 | 33,2 |
+| SigLIP 2 L/16-256 (version ajustada del autor) | 36,9 | 95,8 | 29,4 |
 | CLIP L/14 (DFN-2B) | 27,2 | 91,0 | 28,6 |
 | OpenAI CLIP L/14 (este modelo) | 39,3 | 93,5 | 42,2 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1-2 GB en FP16 para los 428 millones de parámetros; menos de 1 GB si se cuantiza a int8, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090, A100 o H100 son sobradas para este modelo. El cuello de botella es la codificación de imágenes, no el texto.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en iGPU con suficiente memoria compartida.
-- Ejecución en CPU viable: el autor indica que la búsqueda por texto tarda milisegundos en CPU si los embeddings de imagen están precalculados.
-- Opciones de despliegue: `open_clip` con `create_model_and_transforms` y `get_tokenizer` desde el Hub; exportación a ONNX o TorchScript posible pero no documentada por el autor; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no se publican cifras concretas más allá de la indicación de "unos pocos milisegundos" por consulta de texto en CPU con embeddings precalculados.
+- VRAM estimada para inferencia: aproximadamente 0,9 GB con pesos FP16 para el modelo completo; en la practica, al precalcular los embeddings de imagen, la busqueda en tiempo de ejecucion solo necesita el codificador de texto, con un consumo muy inferior.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para cargar el modelo completo en FP16; el autor indica que el codificador de texto de cada busqueda tarda unos pocos milisegundos incluso en CPU.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o inferiores con 2 GB o mas de VRAM.
+- Opciones de despliegue: la libreria open_clip con carga desde Hugging Face Hub (hf-hub:Vedant3907/Meme-Search-CLIP-ViT-L-14) es la via documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo de codificador dual.
+- Latencia y throughput: no se publican cifras concretas; el autor afirma que cada busqueda con los embeddings de imagen precalculados tarda unos pocos milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Situación top 10 (250 retenidos) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto de texto | Rendimiento situacional (top 10, 250 retenidos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Meme-Search-CLIP-ViT-L-14 (este) | 428 M | 77 tokens | 42,2 | MIT | Hugging Face |
-| Meme-Search-CLIP-ViT-B-16 | 150 M | 77 tokens | 33,2 | MIT | Hugging Face |
-| Meme-Search-SigLIP2-L-16 | 882 M | 64 tokens (SigLIP) | 29,4 | MIT | Hugging Face |
-| OpenAI CLIP ViT-L/14 (sin ajustar) | 428 M | 77 tokens | 12,9 | MIT | Hugging Face |
+| Meme-Search-CLIP-ViT-L-14 (este modelo) | 428M | 77 tokens | 42,2 | MIT | Hugging Face, open_clip |
+| Meme-Search-CLIP-ViT-B-16 | 150M | No disponible | 33,2 | No disponible en la informacion | Hugging Face, open_clip |
+| Meme-Search-SigLIP2-L-16 | 882M | No disponible | 29,4 | No disponible en la informacion | Hugging Face, open_clip |
+| CLIP L/14 (DFN-2B) | No disponible | No disponible | 28,6 | No disponible en la informacion | Hugging Face |
+| OpenAI CLIP ViT-L/14 original | 428M | 77 tokens | 12,9 | No disponible en la informacion | Hugging Face |
 
-Dentro de la propia colección del autor, el modelo ViT-L/14 es el más preciso para consultas por situación; el ViT-B/16 es la opción ligera para CPU y el SigLIP2-L/16 destaca en descripción literal de la imagen (95,8 en top 10 frente a 93,5).
+El modelo de 150M (CLIP B/16 ajustado) es la alternativa ligera para CPU o portatil; el de 882M (SigLIP 2 L/16) obtiene mejor resultado en descripcion literal de la imagen (95,8 frente a 93,5) pero peor en busquedas por situacion. Este modelo es el mejor de la comparativa en significado (39,3) y en situacion (42,2).
 
 ## Limitaciones y advertencias
 
-- Sesgo cultural: entrenado sobre memes de Reddit (MemeCap), conoce mejor la cultura de internet occidental; las plantillas de otras culturas funcionan peor.
-- Dificultad con jerga técnica y de machine learning: consultas como "training loss hits flat" pueden devolver imágenes de personas siendo golpeadas por una interpretación literal.
-- Riesgo de recuperación irrelevante: al tratarse de un modelo de recuperación y no generativo, no alucina texto, pero puede ordenar plantillas sin relación semántica real con la consulta.
-- Idioma: solo inglés; las consultas en castellano no están soportadas de forma fiable.
-- Contexto de texto corto: 77 tokens, suficiente para frases de situación pero no para párrafos largos.
-- Licencia MIT: permite uso comercial y modificación, pero se recomienda conservar la atribución al autor y al modelo base de OpenAI.
-- Sin datos publicados sobre cuantización, versiones ONNX ni latencia en GPU; la integración en producción requiere validación propia.
-- El modelo está pensado para plantillas de meme sin texto incrustado; el rendimiento puede degradarse con imágenes que ya contienen texto.
+- Sesgo cultural: entrenado con memes de Reddit (MemeCap), conoce mejor la cultura de memes de internet occidental; las plantillas de otras culturas rinden peor.
+- Vocabulario tecnico y de machine learning: el autor advierte que frases tecnicas siguen siendo dificiles ("training loss hits flat" puede devolver personas siendo golpeadas).
+- Riesgo de alucinacion o falsos positivos: al basarse en la emocion o reaccion de la imagen, una consulta puede devolver plantillas visualmente coherentes pero semanticamente incorrectas para la situacion.
+- Idioma: solo ingles; las consultas en castellano no estan soportadas de forma fiable.
+- Contexto de texto limitado a 77 tokens, insuficiente para descripciones largas.
+- Licencia MIT: permite uso comercial, pero el modelo base OpenAI CLIP tiene sus propios terminos que conviene revisar antes de un despliegue comercial.
+- Sin datos publicados de cuantizacion, throughput ni latencia medidos de forma sistematica.
+- El modelo no genera texto ni memes completos; en el flujo completo del autor se combina con un modelo de vision-lenguaje para escribir el texto del meme.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Vedant3907/Meme-Search-CLIP-ViT-L-14
+- Demo en Spaces: https://huggingface.co/spaces/Vedant3907/meme-search
 - Dataset de situaciones: https://huggingface.co/datasets/Vedant3907/Meme-Situations
 - Dataset MemeCap: https://huggingface.co/datasets/Leonardo6/memecap
-- Colección Meme Search: https://huggingface.co/collections/Vedant3907/meme-search
+- Coleccion Meme Search: https://huggingface.co/collections/Vedant3907/meme-search
 - Modelo ligero CLIP ViT-B/16: https://huggingface.co/Vedant3907/Meme-Search-CLIP-ViT-B-16
-- Modelo SigLIP2-L/16: https://huggingface.co/Vedant3907/Meme-Search-SigLIP2-L-16
-- Perfil del autor: https://huggingface.co/Vedant3907
+- Modelo SigLIP2-L-16: https://huggingface.co/Vedant3907/Meme-Search-SigLIP2-L-16
 - Modelo base OpenAI CLIP ViT-L/14: https://huggingface.co/openai/clip-vit-large-patch14
+- Perfil del autor: https://huggingface.co/Vedant3907
 - Paper de referencia (arXiv 2305.13703): https://arxiv.org/abs/2305.13703

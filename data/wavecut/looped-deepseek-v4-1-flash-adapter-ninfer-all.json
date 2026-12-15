@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/Looped-DeepSeek-V4.1-Flash-Adapter-NInfer.all",
   "created_at": "2026-12-02T23:24:41.000Z",
-  "updated_at": "2026-12-14T23:30:05.000Z",
+  "updated_at": "2026-12-15T08:40:47.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "WaveCut/Looped-DeepSeek-V4.1-Flash-Adapter-NInfer-all",
+  "renamed_at": "2026-12-15T09:17:17.754Z",
   "benchmarks": [],
   "sources": []
 }

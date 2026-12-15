@@ -2,50 +2,47 @@
 
 ## Resumen
 
-matcha-icefall-en_US-ljspeech es un modelo de síntesis de voz (text-to-speech) basado en Matcha-TTS, entrenado con el corpus LJSpeech y distribuido en formato ONNX dentro del ecosistema icefall/k2-fsa. Lo publica csukuangfj, mantenedor habitual de los artefactos preentrenados de icefall, y está pensado para su uso con las herramientas de inferencia de k2-fsa (por ejemplo, sherpa-onnx) más que como un modelo autónomo de Hugging Face.
+El modelo `csukuangfj/matcha-icefall-en_US-ljspeech` es un modelo de síntesis de voz (text-to-speech) de tipo Matcha-TTS, entrenado con el corpus LJSpeech mediante el framework icefall del proyecto k2-fsa. Lo publica el usuario csukuangfj en Hugging Face y se distribuye en formato ONNX, lo que facilita su integración en pipelines de inferencia sin necesidad de frameworks de deep learning completos.
 
-El modelo resuelve la conversión de texto en inglés a audio con una única voz femenina, ya que LJSpeech contiene una sola hablante. Su interés práctico está en que ofrece un TTS ligero, exportado a ONNX y de pequeño tamaño (el repositorio ocupa aproximadamente 0,4 GB), lo que facilita el despliegue en entornos con recursos limitados y sin dependencias de frameworks de deep learning pesados.
+El modelo está especializado en una única voz femenina en inglés estadounidense, ya que LJSpeech contiene grabaciones de una sola hablante. Su relevancia práctica radica en que ofrece un TTS ligero y desplegable en local (0,5 GB de repositorio) con licencia Apache 2.0, adecuado para prototipado, generación de audio por lotes y aplicaciones donde no se requiere clonación de voz ni multilingüismo.
 
-La información pública disponible es muy escasa: no se detallan parámetros, arquitectura interna más allá de la referencia a Matcha, ni resultados de evaluación. Esta ficha recoge únicamente lo que puede verificarse a partir del repositorio y de la model card, e indica explícitamente los datos no disponibles.
+La información pública disponible es escasa: la model card solo remite al dataset y al código de entrenamiento, sin detallar arquitectura interna, número de parámetros ni métricas de calidad.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Matcha-TTS (modelo acústico para TTS, exportado a ONNX); detalles internos no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo TTS; no gestiona contexto de texto extenso) |
-| Tipos de cuantización | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | inglés (en_US), según el identificador del modelo y el corpus LJSpeech |
-| Licencia | no disponible |
+| Arquitectura | Matcha-TTS (familia de TTS no autoregresiva basada en flow matching; detalles internos no disponibles en la model card) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de síntesis de voz) |
+| Tipos de cuantizacion | no disponible (pesos exportados en ONNX) |
+| Idiomas soportados | inglés estadounidense (en_US) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia Matcha-TTS, un enfoque de síntesis de voz que combina un modelo acústico basado en flow matching con un vocoder neuronal (habitualmente HiFi-GAN en los pipelines de icefall). La model card únicamente indica que el entrenamiento se realizó con el dataset LJSpeech y remite al código de entrenamiento del recetario `egs/ljspeech/TTS#matcha` del repositorio k2-fsa/icefall. No se especifican el número de tokens de audio, la composición exacta del dataset más allá de la fuente, ni si se aplicaron etapas de ajuste fino adicionales.
+El modelo pertenece a la familia Matcha-TTS, una arquitectura de síntesis de voz no autoregresiva basada en flow matching, implementada dentro del framework icefall de k2-fsa. La model card no proporciona detalles sobre el número de capas, dimensiones ocultas, vocoder asociado ni hiperparámetros de entrenamiento; únicamente indica que el código de entrenamiento está disponible en el repositorio de icefall (ruta `egs/ljspeech/TTS#matcha`).
 
-El corpus LJSpeech contiene aproximadamente 24 horas de audio en inglés de una única hablante femenina, lo que condiciona tanto el idioma como la voz del modelo: no es multihablante ni multilingüe. La innovación relevante aquí no es arquitectónica sino de empaquetado: la exportación a ONNX permite ejecutar la inferencia con sherpa-onnx y otras herramientas de k2-fsa sin necesidad de PyTorch en producción.
+El entrenamiento se realizó sobre el dataset LJSpeech (https://keithito.com/LJ-Speech-Dataset/), que contiene aproximadamente 24 horas de audio de una única hablante femenina en inglés estadounidense. No se menciona en la información disponible si hubo etapas de ajuste fino, destilación o evaluación perceptual (MOS).
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés a partir de texto plano.
-- Voz única femenina, heredada de la hablante de LJSpeech.
-- Ejecución mediante ONNX Runtime y los binarios de sherpa-onnx.
-- Integración con los pipelines de icefall/k2-fsa para TTS.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-step ni comportamiento de agente.
-- No es multilingüe: solo inglés (en_US).
-- No dispone de modo thinking, visión ni audio de entrada.
+- Síntesis de voz a partir de texto en inglés estadounidense.
+- Voz única femenina (la del corpus LJSpeech); no soporta control de hablante ni clonación de voz.
+- Exportación en ONNX, lo que permite inferencia con runtime de ONNX sin dependencias de PyTorch.
+- No se documenta soporte de tool calling, agentes, razonamiento ni otras capacidades de LLM (no es un modelo de lenguaje).
+- No se documenta soporte multilingüe ni control de prosodia o emoción.
 
 ## Casos de uso
 
-- Lectura de textos en inglés en aplicaciones de accesibilidad: el modelo convierte artículos o documentos en audio para usuarios con discapacidad visual, aprovechando su formato ONNX para integrarse en aplicaciones de escritorio o móviles sin dependencias pesadas.
-- Generación de avisos por voz en sistemas embebidos: al ser un modelo pequeño (repo de 0,4 GB) y exportado a ONNX, puede ejecutarse en dispositivos con recursos limitados para anuncios pregrabados dinámicamente.
-- Prototipado de asistentes conversacionales en inglés: sirve como capa de salida de voz en pipelines de diálogo, emparejado con un LLM y un ASR del mismo ecosistema k2-fsa.
-- Síntesis de audio para pruebas de calidad en desarrollo de software: permite generar locuciones de prueba de forma reproducible en pipelines de CI sin depender de servicios en la nube.
-- Creación de contenido educativo en inglés: narración automática de materiales de aprendizaje con una voz consistente y neutra.
-- Investigación en TTS: como punto de partida reproducible para comparar variantes de Matcha-TTS o para experimentar con vocoders y ajustes sobre LJSpeech.
+- Generación de audiolibros y narración de artículos: el modelo puede convertir texto en inglés en audio con una voz femenina consistente, adecuado para contenido donde no se requiere variedad de voces.
+- Prototipado de asistentes de voz: al estar en ONNX y con un repositorio de 0,5 GB, permite integrar TTS en aplicaciones locales o embebidas sin infraestructura de GPU dedicada.
+- Accesibilidad web: generación de audio para personas con discapacidad visual en contenidos en inglés, ejecutando la inferencia en el propio servidor o cliente.
+- Generación de audio por lotes en pipelines de datos: producción masiva de clips de voz para datasets sintéticos o pruebas de sistemas de reconocimiento de voz.
+- Sistemas de respuesta por voz en entornos de desarrollo: integración rápida en demos y pruebas de concepto donde el coste de un servicio TTS en la nube no está justificado.
+- Educación y e-learning: narración automática de materiales didácticos en inglés con una voz estable y reproducible, al ser un modelo determinista y de código abierto con licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +50,27 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; por el tamaño del repositorio (0,4 GB) se trata de un modelo ligero que previsiblemente cabe en GPU de gama baja, pero no se documentan cifras.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada.
-- Opciones de despliegue: sherpa-onnx y, en general, runtimes compatibles con ONNX Runtime; el entrenamiento y la exportación se realizan desde el recetario de k2-fsa/icefall.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 0,5 GB, por lo que el modelo cabe holgadamente en GPUs consumer.
+- GPU recomendadas: no disponibles; al ser un modelo TTS de tamaño moderado en ONNX, es previsible que funcione en GPUs consumer como RTX 3060 o superiores, aunque no hay datos confirmados.
+- Cabe en consumer GPU: sí, por el tamaño del repositorio (0,5 GB), aunque no se especifica el consumo exacto.
+- Opciones de despliegue: runtime de ONNX (ONNX Runtime); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| matcha-icefall-en_US-ljspeech | TTS Matcha | Inglés (voz única) | ONNX | no disponible | Hugging Face (csukuangfj) |
-| Otros checkpoints matcha-icefall de icefall | TTS Matcha | Variable según recetario | ONNX | no disponible | Hugging Face / k2-fsa |
-| Modelos TTS de referencia tipo VITS/LJSpeech | TTS | Inglés (voz única) | Variable | Variable | Repositorios académicos y comunitarios |
-
-No se dispone de datos de rendimiento comparativo verificables en la información proporcionada; la comparación se limita a características de formato y disponibilidad.
+No disponible: la información proporcionada no incluye datos de modelos comparables ni métricas que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Voz única femenina: no permite seleccionar hablante ni reproducir voces masculinas.
-- Solo inglés: no admite otros idiomas ni code-switching.
-- Sesgos: al entrenarse con una única hablante de LJSpeech, hereda sus características prosódicas y acento; no se han documentado evaluaciones de sesgo.
-- Riesgo de alucinación acústica: como todo modelo TTS, puede producir pronunciaciones incorrectas en palabras fuera de vocabulario, siglas o nombres propios.
-- Licencia no disponible: antes de un uso comercial es imprescindible verificar los términos del modelo y del corpus LJSpeech (de dominio público, pero conviene confirmarlo).
-- Información técnica incompleta: no se publican parámetros, métricas ni requisitos de hardware, lo que dificulta una evaluación rigurosa en producción.
-- Escaso soporte comunitario: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de encontrar ayuda o incidencias resueltas.
+- Una sola voz: el modelo solo reproduce la voz femenina de LJSpeech; no permite seleccionar hablante ni clonar voces.
+- Solo inglés estadounidense: no soporta otros idiomas ni acentos.
+- Información técnica muy limitada: la model card no documenta parámetros, arquitectura detallada ni métricas de calidad, lo que dificulta evaluar su rendimiento frente a alternativas.
+- Riesgo de artefactos y alucinaciones acústicas: como todo TTS, puede generar pronunciaciones incorrectas en palabras poco frecuentes o nombres propios; no se han publicado evaluaciones al respecto.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset LJSpeech (uso no comercial en su licencia original) antes de emplear el modelo en productos comerciales.
+- Sin mantenimiento documentado: el repositorio no muestra pipeline ni documentación de uso; la fecha de actualización es futura respecto a la creación, lo que sugiere posibles cambios no verificados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/csukuangfj/matcha-icefall-en_US-ljspeech
+- Hugging Face: https://huggingface.co/csukuangfj/matcha-icefall-en_US-ljspeech
 - Dataset LJSpeech: https://keithito.com/LJ-Speech-Dataset/
-- Código de entrenamiento (recetario icefall): https://github.com/k2-fsa/icefall/tree/master/egs/ljspeech/TTS#matcha
+- Código de entrenamiento (icefall): https://github.com/k2-fsa/icefall/tree/master/egs/ljspeech/TTS#matcha

@@ -2,49 +2,48 @@
 
 ## Resumen
 
-p0pc0rn-assistant-drafter-gemma4-e4b es un modelo borrador (drafter) para decodificacion especulativa, derivado del asistente multi-token-prediction (MTP) de Google Gemma 4 E4B-it. Lo ha convertido y cuantizado el proyecto p0pc0rn, una aplicacion on-device de Joshua Hughes que ejecuta inferencia mediante WebGPU en el navegador y en telefonos. Su funcion no es generar respuestas por si mismo, sino proponer varios tokens por adelantado para que un modelo mayor (en este caso NVIDIA Nemotron 3.5 Bolt E4B, post-entrenado a partir de Gemma 4 E4B) los verifique en una sola pasada, acelerando la generacion sin alterar el contenido final.
+`p0pc0rn-assistant-drafter-gemma4-e4b` es un modelo borrador (drafter) de prediccion multi-token (MTP) derivado de `google/gemma-4-E4B-it-assistant`, convertido y cuantizado por el proyecto p0pc0rn (Joshua Hughes). Su funcion es acelerar la decodificacion especulativa: propone varios tokens por adelantado y un modelo verificador de mayor capacidad los valida en una sola pasada, de modo que la respuesta final la decide siempre el modelo verificador.
 
-El artefacto publicado pesa 55 MB en un unico shard y emplea un formato propietario denominado `pocketflux.pack/1`, con capas cuantizadas a 8 bits (grupos de 64) y una cabeza de salida a 4 bits (grupos de 32) en orden cluster-major. No es un checkpoint compatible con Transformers: solo lo lee el motor WebGPU de la aplicacion p0pc0rn, lo que limita su reutilizacion fuera de ese ecosistema.
+El artefacto ocupa 55 MB en un unico shard y emplea cuantizacion mixta: capas en 8 bits con grupos de 64 y cabeza de salida en 4 bits con grupos de 32 en orden cluster-major. La pre-proyeccion lee `[state | embedding]`. Se distribuye en el formato propietario `pocketflux.pack/1` (manifiesto JSON con sha256 por bloque de 16 MiB y shard `.pfw` de datos crudos de tensor), pensado exclusivamente para el motor WebGPU de la app p0pc0rn en dispositivos moviles.
 
-La relevancia del modelo es acotada pero concreta: demuestra una via para llevar decodificacion especulativa a dispositivos de consumo mediante cuantizacion agresiva y un contenedor optimizado para streaming con verificacion sha256 por bloques de 16 MiB. La licencia es Apache-2.0, heredada del checkpoint fuente de Google y no de los terminos de uso de Gemma.
+Su relevancia radica en el despliegue on-device: permite reducir la latencia de generacion en el movil sin cambiar la distribucion de salida del modelo verificador, con licencia Apache-2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado del asistente MTP de Gemma 4 E4B-it (drafter para decodificacion especulativa) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Capas a 8 bits (grupos de 64); cabeza de salida a 4 bits (grupos de 32) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con prediccion multi-token (MTP), cabezal borrador de decodificacion especulativa |
+| Parametros totales | No disponible (repo de 55 MB cuantizado; el modelo base es E4B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Capas 8-bit (grupos de 64); cabeza de salida 4-bit (grupos de 32, orden cluster-major) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `pocketflux.pack/1` (`.pfw` raw tensor data + `manifest.json`); no es un checkpoint de Transformers |
+| Formato de pesos | `pocketflux.pack/1`: `manifest.json` + shard `.pfw` (datos crudos de tensor); no es un checkpoint de Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de prediccion multi-token construido sobre el asistente de Gemma 4 E4B-it, que a su vez actua como modelo auxiliar del modelo principal Gemma 4 E4B-it. En el esquema de decodificacion especulativa, el drafter propone varios tokens candidatos que el modelo verificador valida en una sola pasada; el texto final es siempre el elegido por el verificador, de modo que el drafter no introduce contenido propio en la respuesta. La pre-proyeccion del modelo lee la concatenacion `[state | embedding]`, segun la model card.
+El modelo es un drafter de prediccion multi-token que se empareja con un modelo verificador. En el flujo de p0pc0rn, el borrador propone varios tokens y el modelo verificador (`JoshHughes/p0pc0rn-assistant-nemotron-bolt-e4b-q4`, post-entrenado a partir de Gemma 4 E4B) los comprueba en una sola pasada mediante decodificacion especulativa. Cada palabra de la respuesta final sigue siendo eleccion del modelo verificador; el borrador solo reduce el numero de pasos de decodificacion.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original; la model card solo documenta el proceso de conversion y cuantizacion. La innovacion tecnica destacable es el empaquetado: cuantizacion por grupos con precision distinta para capas y cabeza, orden cluster-major en la cabeza de salida, y un manifiesto que registra offset, forma y codificacion de cada tensor junto con el sha256 de cada bloque de 16 MiB para verificacion durante la descarga.
+La conversion parte de `google/gemma-4-E4B-it-assistant` (commit `8d0031ea`) y aplica cuantizacion por grupos: 8 bits en las capas (grupos de 64) y 4 bits en la cabeza de salida (grupos de 32). La pre-proyeccion consume la concatenacion `[state | embedding]`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Prediccion multi-token para decodificacion especulativa: genera borradores de varios tokens que un modelo verificador valida en una pasada.
-- Aceleracion de inferencia sin alterar la salida: el texto final lo decide integramente el modelo verificador.
-- Ejecucion on-device mediante WebGPU en la aplicacion p0pc0rn.
-- Verificacion de integridad por bloques de 16 MiB contra `manifest.json` (sha256).
-- No soporta tool calling, function calling ni razonamiento multi-paso por si mismo; esas capacidades corresponden al modelo verificador.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No es un modelo de proposito general: no esta pensado para generar respuestas de forma autonoma.
+- Prediccion multi-token como borrador en decodificacion especulativa.
+- Aceleracion de la generacion autoregresiva en el motor WebGPU de p0pc0rn.
+- Ejecucion on-device en dispositivos moviles mediante WebGPU.
+- Integridad verificable por bloques de 16 MiB mediante sha256 en `manifest.json`.
+- No es un modelo de proposito general: no se documenta generacion de texto autonoma, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues propias.
+- No se documenta soporte de function calling ni de modo de razonamiento.
 
 ## Casos de uso
 
-- Aceleracion de respuestas en la app p0pc0rn: el drafter propone tokens que Nemotron 3.5 Bolt E4B verifica en una pasada, reduciendo la latencia percibida en la generacion de texto dentro de la aplicacion movil.
-- Inferencia en telefonos de gama alta: con 55 MB en un unico shard y cuantizacion 8/4 bits, el drafter puede residir en memoria junto al modelo verificador sin agotar los recursos del dispositivo.
-- Despliegue en navegador con WebGPU: el formato `pocketflux.pack/1` y el manifiesto con hashes permiten streaming de pesos por bloques, adecuado para entornos con memoria limitada.
-- Integracion en pipelines de generacion de contenido de la app (imagenes, videos cortos, canciones): el drafter acelera los turnos de texto que acompanan a la generacion multimodal del modelo mayor.
-- Prototipado de decodificacion especulativa on-device: sirve como referencia para estudiar el equilibrio entre tamano del drafter, tasa de aceptacion y latencia en hardware movil.
-- Distribucion con verificacion de integridad: el esquema de sha256 por chunk facilita despliegues donde la cadena de custodia de los pesos es un requisito, aunque el formato sea propietario.
+- Aceleracion de inferencia en el movil: el borrador propone tokens que el verificador Nemotron 3.5 Bolt E4B valida en una pasada, reduciendo la latencia percibida en la generacion de respuestas dentro de la app p0pc0rn.
+- Autocompletado de texto en tiempo real en interfaces de chat on-device: al predecir varios tokens por paso, la UI puede mostrar texto provisional mientras el verificador confirma.
+- Reduccion de consumo energetico en dispositivos moviles: menos pasos de decodificacion implican menos ejecuciones del modelo verificador, lo que es adecuado para sesiones largas con bateria limitada.
+- Despliegue en navegador via WebGPU: el formato `pocketflux.pack/1` y la cuantizacion mixta permiten cargar 55 MB en un unico shard, adecuado para entornos con memoria y ancho de banda restringidos.
+- Verificacion de integridad en la distribucion de pesos: el manifiesto con sha256 por bloque de 16 MiB permite validar cada descarga, util en actualizaciones OTA de la app.
+- Prototipado de decodificacion especulativa con modelos pequenos: sirve como referencia para medir la tasa de aceptacion de tokens entre un drafter MTP y un verificador post-entrenado del mismo linaje (Gemma 4 E4B).
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 55 MB para los pesos del drafter; el consumo real depende del modelo verificador que se cargue en paralelo.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el motor de ejecucion es WebGPU, por lo que se apoya en la GPU integrada o discreta expuesta por el navegador.
-- Cabe en GPU de consumo: si, por tamano (55 MB), aunque la viabilidad practica depende de que el dispositivo soporte WebGPU y de la memoria disponible para el verificador.
-- Opciones de despliegue: exclusivamente el motor WebGPU de p0pc0rn; no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un checkpoint de Transformers.
-- Latencia y throughput: no disponibles; no se han publicado mediciones de tasa de aceptacion ni de speedup.
+- VRAM estimada: no disponible de forma explicita; el artefacto pesa 55 MB en disco, por lo que la huella en memoria es del orden de decenas de MB, pero no se documenta el pico de inferencia.
+- GPU recomendadas: no disponible. El modelo esta orientado a ejecucion via WebGPU en dispositivos moviles; no se documentan GPUs de servidor (A100, H100) ni de consumo (RTX 4090).
+- Cabe en GPU consumer: no disponible como dato documentado; el diseno apunta a moviles con WebGPU.
+- Opciones de despliegue: exclusivamente el motor WebGPU de p0pc0rn. No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `pocketflux.pack/1` no es un checkpoint de Transformers.
+- Latencia y throughput: no disponibles; el autor afirma que la decodificacion especulativa reduce el tiempo de respuesta, sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| p0pc0rn-assistant-drafter-gemma4-e4b | no disponible | no disponible | `pocketflux.pack/1` | Apache-2.0 | Solo motor p0pc0rn (WebGPU) |
-| google/gemma-4-E4B-it-assistant | no disponible | no disponible | pesos originales de Google | Apache-2.0 | Hugging Face, ecosistema estandar |
-| JoshHughes/p0pc0rn-assistant-nemotron-bolt-e4b-q4 | no disponible | no disponible | `pocketflux.pack/1` | no disponible | Solo motor p0pc0rn (WebGPU) |
+| `p0pc0rn-assistant-drafter-gemma4-e4b` | No disponible (E4B en base) | No disponible | `pocketflux.pack/1` | Apache-2.0 | Hugging Face (0 descargas, 0 likes) |
+| `google/gemma-4-E4B-it-assistant` | No disponible | No disponible | Checkpoint original | Apache-2.0 (segun la model card) | Hugging Face |
+| `JoshHughes/p0pc0rn-assistant-nemotron-bolt-e4b-q4` | No disponible | No disponible | `pocketflux.pack/1` | No disponible | Hugging Face |
 
-El modelo fuente de Google es la alternativa natural para uso fuera de p0pc0rn, al conservar el formato estandar y no requerir un motor propietario. El verificador Nemotron 3.5 Bolt E4B cuantizado a 4 bits es el complemento disenado para operar junto a este drafter.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de proposito general: no genera respuestas finales ni debe usarse como chatbot o asistente autonomo.
-- Formato propietario: `pocketflux.pack/1` solo lo lee el motor WebGPU de p0pc0rn; no es utilizable con herramientas estandar de inferencia.
-- Sin datos publicados de benchmarks, tasa de aceptacion ni speedup; el beneficio real en latencia no esta cuantificado.
-- Idiomas soportados no documentados; se desconoce la cobertura multilingue del drafter.
-- Riesgo de alucinacion: inherente al borrador, aunque mitigado porque el verificador valida cada token propuesto.
-- Licencia Apache-2.0 heredada del checkpoint fuente de Google, no de los terminos de uso de Gemma; conviene revisar `NOTICE.md` antes de redistribuir.
-- Repositorio sin descargas ni likes y creado y actualizado el mismo dia (2026-10-26): madurez y soporte no contrastados.
-- Dependencia de WebGPU: la viabilidad depende del soporte del navegador y del dispositivo, no solo de la memoria disponible.
+- Formato propietario: solo lo lee el motor WebGPU de p0pc0rn; no se puede cargar con Transformers, vLLM, llama.cpp u otras herramientas estandar.
+- No es un modelo autonomo: sin el verificador correspondiente no produce respuestas completas; su salida siempre debe ser validada.
+- Sin datos de benchmarks, contexto, idiomas ni parametros exactos; la evaluacion de calidad no es posible con la informacion disponible.
+- Riesgo de alucinacion: no aplica de forma directa al ser un borrador, pero una tasa de aceptacion baja degradaria el rendimiento en lugar de mejorarlo.
+- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; sin comunidad ni soporte documentado.
+- Licencia Apache-2.0 heredada del modelo base segun la model card; conviene revisar `LICENSE` y `NOTICE.md` del repositorio antes de uso comercial.
+- Dependencia de la app p0pc0rn y de su politica de licencias de terceros (el autor menciona LTX-2 y FLUX Non-Commercial para otros componentes del pack).
+- No se documentan sesgos conocidos ni limitaciones de idioma por falta de informacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JoshHughes/p0pc0rn-assistant-drafter-gemma4-e4b
+- Hugging Face: https://huggingface.co/JoshHughes/p0pc0rn-assistant-drafter-gemma4-e4b
+- Modelo verificador: https://huggingface.co/JoshHughes/p0pc0rn-assistant-nemotron-bolt-e4b-q4
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it-assistant
-- Verificador complementario: https://huggingface.co/JoshHughes/p0pc0rn-assistant-nemotron-bolt-e4b-q4
 - X oficial del proyecto: https://x.com/p0pc0rnapp
-- X de Joshua Hughes: https://x.com/joshhughes___
+- X del autor: https://x.com/joshhughes___

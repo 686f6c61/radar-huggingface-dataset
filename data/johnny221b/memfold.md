@@ -2,97 +2,108 @@
 
 ## Resumen
 
-MemFold es una propuesta de memoria blanda aprendida (learned soft memory) para razonamiento sobre contextos largos. En lugar de mantener el historial completo en la ventana de atencion, el sistema comprime memorias textuales en tokens blandos aprendidos y entrena un lector (reader) para responder a partir de ellos. El repositorio `Johnny221B/memfold` publica los adaptadores LoRA del lector y los componentes de memoria asociados, construidos sobre modelos de la familia Qwen.
+MemFold es un conjunto de adaptadores LoRA y componentes de memoria asociados, publicados por el usuario Johnny221B, para personalización de contexto largo mediante memoria blanda compacta ("soft memory") y optimización on-policy. El repositorio no contiene pesos completos de un modelo, sino adaptadores PEFT (formato safetensors) que se aplican sobre tres modelos base de Qwen: Qwen3-4B, Qwen2.5-3B-Instruct y Qwen2.5-7B-Instruct. El tamaño total del repositorio es de 2,0 GB.
 
-El desarrollo corre a cargo de Johnny221B (haichuan wu), con codigo de referencia en GitHub y pesos alojados en Hugging Face. Se publican nueve bundles de lector repartidos en tres dominios de entrenamiento (PersonaMem-32K, PersonaMem-128K y LoCoMo) y tres backbones (Qwen3-4B, Qwen2.5-3B-Instruct y Qwen2.5-7B-Instruct). El repositorio pesa 1,4 GB, no incluye los pesos completos del backbone y declara `inference: false`.
+El flujo de trabajo es un pipeline de cuatro etapas: el historial de conversación más la consulta se pasan a un "Writer" que genera una memoria textual; un "Compressor" convierte esa memoria en tokens blandos; y un "Reader" (el adaptador LoRA) consume esos tokens para responder. El objetivo es comprimir contextos de hasta 32K y 128K tokens en una representación de memoria compacta que permita personalización sin arrastrar todo el historial en cada inferencia.
 
-La relevancia del proyecto reside en su enfoque de presupuesto fijo de memoria: en lugar de escalar la ventana de contexto, aprende a comprimir el historial en un numero acotado de tokens (256 tokens de bridge en PersonaMem y 512 tokens por sesion en la ruta LoCoMo). Es material de investigacion reproducido a nivel de adaptadores, no un modelo listo para produccion.
+La relevancia actual radica en que aborda el problema de la memoria persistente y la personalización en asistentes conversacionales con ventanas de contexto muy largas, evaluado sobre el benchmark PersonaMem en configuraciones de 32K y 128K. El repositorio incluye checkpoints actualizados tras la publicación inicial, con resultados de validación y test reportados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (PEFT) sobre transformers decoder-only de la familia Qwen; el repositorio incluye reader LoRA mas componentes de memoria (bridge de 256 tokens; en LoCoMo, mapper y compresor de 512 tokens por sesion) |
-| Parametros totales | No disponible. El repositorio contiene adaptadores y componentes de memoria, no pesos completos del backbone. Los modelos base asociados son Qwen3-4B, Qwen2.5-3B-Instruct y Qwen2.5-7B-Instruct |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible. Los nombres de los bundles aluden a dominios de entrenamiento de 32K y 128K tokens (PersonaMem-32K y PersonaMem-128K); el presupuesto de memoria es de 256 tokens para el bridge y de 512 tokens por sesion en LoCoMo |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors; la cuantizacion aplicable depende del modelo base) |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre modelos base transformer Qwen (Qwen3-4B, Qwen2.5-3B-Instruct, Qwen2.5-7B-Instruct) |
+| Parametros totales | No disponible (depende del modelo base; el repo pesa 2,0 GB en adaptadores y componentes) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 32K y 128K tokens segun configuracion (PersonaMem-32K y PersonaMem-128K; en 128K se usa YaRN 4.5) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | memfold-and-upstream-model-licenses: componentes propios y codigo auxiliar bajo MIT, sujetos a los terminos de los modelos upstream. Qwen3-4B y Qwen2.5-7B-Instruct bajo Apache-2.0; Qwen2.5-3B-Instruct bajo Qwen Research License, con restriccion no comercial |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA mas ficheros de componentes de memoria, `bundle.json` por bundle y `manifest.json` con hashes) |
+| Licencia | other (memfold-and-upstream-model-licenses; ver LICENSE.md del repo) |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-MemFold separa el problema en dos piezas. Un escritor (writer) genera memorias a partir del texto; un compresor las proyecta a un numero fijo de tokens blandos, y un lector entrenado con LoRA aprende a responder usando ese prefijo blando. En los bundles de PersonaMem el componente de memoria es un bridge de 256 tokens; en la ruta LoCoMo se anaden un mapper y un compresor de 512 tokens por sesion, y existe un writer compartido (`shared/locomo-writer-qwen3-4b/`) empleado para generar las memorias de los tres lectores LoCoMo-to-LongMemEval. El codigo del proyecto cubre extraccion de memoria, preentrenamiento del compresor, entrenamiento del lector, inferencia y baselines.
+MemFold no es un modelo monolítico, sino un sistema de adaptadores LoRA acoplados a modelos base Qwen. El pipeline consta de un Writer (genera memoria textual a partir del historial y la consulta), un Compressor (transforma esa memoria en tokens blandos) y un Reader (adaptador LoRA que responde usando los tokens blandos). Los adaptadores se entrenan con optimización on-policy, concretamente una fase final de OPD (on-policy distillation) más GRPO (Group Relative Policy Optimization), segun se desprende de las notas de actualización de checkpoints.
 
-El repositorio no incluye datos de entrenamiento, checkpoints intermedios, checkpoints de ablacion, baselines ni memorias de API: solo los nueve bundles de lector de resultado principal y el writer compartido. La model card advierte que la liberacion se ha verificado para integridad de ficheros y carga de componentes en CPU, pero no constituye una nueva ejecucion completa de benchmarks en GPU, y que los ajustes historicos de evaluacion pueden diferir de los valores por defecto actuales del codigo. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO.
+El entrenamiento se evaluó sobre PersonaMem en dos regimenes de longitud: 32K y 128K tokens. En la configuración de 128K se emplea YaRN 4.5 con entradas completas sin truncamiento y una normalización histórica del formato de respuesta. La generación de memoria y la decodificación de respuestas usan decodificación greedy, y las evaluaciones promedian cinco ensayos con permutaciones fijas de las opciones de respuesta. La selección de checkpoint se realizó por media de validación, evaluando el test a posteriori.
 
 ## Capacidades
 
-- Compresion de memorias textuales en tokens blandos aprendidos con presupuesto fijo (256 tokens en PersonaMem; 512 tokens por sesion en LoCoMo).
-- Respuesta a preguntas a partir de memoria comprimida: el lector se entrena para responder usando el prefijo blando en lugar del historial completo.
-- Personalizacion de largo plazo sobre el dominio PersonaMem-32K y PersonaMem-128K.
-- Memoria conversacional de largo plazo evaluada en LongMemEval a partir de entrenamiento en LoCoMo.
-- Transferencia entre dominios combinando memoria blanda con texto acotado (evaluaciones de transferencia de LoCoMo a LongMemEval).
-- Compatibilidad con el ecosistema PEFT: los bundles exponen `load_reader(bundle, **model_kwargs)` para cargar el lector.
-- Idiomas: solo ingles.
-- Tool calling, function calling, agentes, vision, audio y modo thinking: no disponibles en la informacion proporcionada (dependen del modelo base y no se documentan para estos adaptadores).
+- Generación de texto y respuesta a preguntas de personalización sobre historiales largos.
+- Memoria compacta de contexto largo: compresión de historiales de hasta 32K y 128K tokens en tokens blandos.
+- Razonamiento multi-turno con memoria persistente entre consultas.
+- Personalización de usuario basada en historial conversacional (benchmark PersonaMem).
+- Adaptación mediante LoRA sobre tres modelos base Qwen distintos (3B, 4B y 7B).
+- Soporte de contexto extendido con YaRN 4.5 en la configuración de 128K.
+- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Asistentes con memoria de usuario persistente: el bridge de 256 tokens permite conservar un perfil de persona comprimido y responder sin arrastrar el historial completo, lo que reduce el coste por turno en conversaciones de muchos dias.
-- Atencion al cliente multi-sesion: la ruta LoCoMo con 512 tokens de memoria por sesion esta pensada para hilos de soporte donde el cliente vuelve en sesiones distintas y se necesita continuidad sin reenviar todo el transcript.
-- Investigacion en compresion de contexto: sirve como baseline reproducible para comparar memoria blanda aprendida frente a RAG, sumarizacion previa o ventanas de contexto ampliadas.
-- Evaluacion academica sobre LongMemEval: los bundles LoCoMo-to-LongMemEval permiten medir transferencia de un dominio de entrenamiento a un benchmark de memoria de largo plazo.
-- Agentes con estado de larga duracion: la memoria comprimida puede actuar como estado serializable entre pasos de un agente, manteniendo el presupuesto de tokens acotado por sesion.
-- Prototipado de pipelines de memoria sobre Qwen: al ser adaptadores PEFT sobre Qwen3-4B, Qwen2.5-3B y Qwen2.5-7B, se puede integrar en un stack existente de Qwen sin sustituir el backbone.
-- Estudio de personalizacion controlada: PersonaMem-32K y PersonaMem-128K permiten analizar como escala la calidad de la memoria comprimida con el tamano del historial de origen.
-- Experimentos de transferencia writer/reader: el writer compartido de LoCoMo posibilita estudiar si un mismo generador de memorias sirve para varios lectores y backbones.
+- Asistentes conversacionales con memoria de usuario a largo plazo: el pipeline Writer-Compressor-Reader permite mantener un perfil de usuario comprimido en tokens blandos y consultarlo en cada turno sin reprocesar todo el historial, adecuado para contextos de 32K a 128K tokens.
+- Atención al cliente personalizada: el Reader puede responder consultas usando la memoria compacta del cliente, reduciendo el coste de inferencia frente a incluir el historial completo en el prompt.
+- Sistemas de recomendación conversacional: la memoria blanda captura preferencias acumuladas del usuario y el Reader las aplica al generar recomendaciones en turnos sucesivos.
+- Evaluación de investigación en personalización: el repositorio incluye protocolos y resultados sobre PersonaMem, útil para reproducir experimentos de memoria de contexto largo con decodificación greedy y permutaciones controladas.
+- Despliegue con LoRA sobre modelos Qwen existentes: al ser adaptadores PEFT, se pueden cargar sobre Qwen2.5-3B-Instruct o Qwen2.5-7B-Instruct ya desplegados, sin sustituir el modelo base.
+- Prototipado de agentes con memoria comprimida: el esquema de tokens blandos puede integrarse en pipelines de agentes que necesiten resumir historial extenso antes de razonar.
+- Investigación sobre optimización on-policy (OPD + GRPO) aplicada a adaptadores de memoria: los checkpoints y ficheros optimization.json permiten analizar la evolución de la precisión por época y ratio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica unicamente que la ruta LoCoMo se evaluo en LongMemEval y que el release se verifico para integridad de ficheros y carga de componentes en CPU, sin aportar cifras. No se dispone de valores de MMLU, HumanEval, GSM8K ni de metricas de memoria de largo plazo.
+Resultados reportados por el autor sobre PersonaMem (decodificación greedy, media de cinco ensayos con permutaciones fijas de opciones):
+
+| Configuracion | Split | Media (%) | Mejor ensayo (%) |
+|---|---|---|---|
+| PersonaMem-32K / Qwen3-4B (more-grpo, epoch 5) | Validación | 75,2 | 86,0 |
+| PersonaMem-32K / Qwen3-4B (more-grpo, epoch 5) | Test | 76,0 | 82,0 |
+| PersonaMem-32K / Qwen2.5-3B (current-ratio-epoch-4) | Validación | 67,6 | 76,0 |
+| PersonaMem-32K / Qwen2.5-3B (current-ratio-epoch-4) | Test | 61,2 | 66,0 |
+| PersonaMem-32K / Qwen2.5-7B (current-ratio-epoch-5) | Validación | 74,4 | 78,0 |
+| PersonaMem-32K / Qwen2.5-7B (current-ratio-epoch-5) | Test | 80,0 | 86,0 |
+| PersonaMem-128K / Qwen3-4B (highest-lr-step-1000) | Validación | 89,16 | 91,94 |
+| PersonaMem-128K / Qwen3-4B (highest-lr-step-1000) | Test | 87,64 | 89,70 |
+| PersonaMem-128K / Qwen2.5-3B (current-ratio-step-600) | Validación | 89,23 | 90,84 |
+| PersonaMem-128K / Qwen2.5-3B (current-ratio-step-600) | Test | 87,64 | 89,27 |
+
+Notas del autor: en 128K se usan 273 preguntas de validación y 233 de test; el mejor ensayo de validación no equivale al resultado de test; el test se evaluó tras la selección de checkpoint. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio en si ocupa 1,4 GB y contiene adaptadores LoRA y componentes de memoria; la VRAM real la determina el modelo base.
-- VRAM estimada para el backbone (valores orientativos, no publicados por el autor): alrededor de 6-8 GB en bf16 para Qwen2.5-3B-Instruct, 8-10 GB para Qwen3-4B y 15-17 GB para Qwen2.5-7B-Instruct. Con cuantizacion de 4 bits las necesidades bajan aproximadamente a 2-3 GB, 3-4 GB y 5-6 GB respectivamente.
-- GPU recomendadas: los tres backbones caben en GPUs de consumo con 16-24 GB (por ejemplo RTX 4090 o RTX 3090) en bf16, y en GPUs de 8-12 GB si se cuantizan. Para servir varios bundles en paralelo son preferibles A100 o H100.
-- Despliegue: los pesos son adaptadores PEFT, por lo que el camino natural es `transformers` con `peft` y el codigo del proyecto (`load_components.py`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Advertencia de despliegue: segun la model card, cargar solo el adaptador del lector no reproduce MemFold; la inferencia extremo a extremo exige generar o codificar memorias e inyectar el prefijo blando correspondiente con el codigo de inferencia del proyecto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base (Qwen2.5-3B, Qwen3-4B o Qwen2.5-7B) y del regimen de contexto (32K o 128K con YaRN 4.5).
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño de los modelos base, caben en GPUs consumer de gama alta (por ejemplo, RTX 4090) en cuantizaciones bajas, aunque el autor no lo confirma.
+- Cabe en consumer GPU: no confirmado; los modelos base de 3B a 7B son compatibles con GPUs consumer en cuantización, pero el contexto de 128K incrementa los requisitos de memoria KV.
+- Opciones de despliegue: no disponibles; el repositorio usa PEFT y el campo inference está marcado como false, por lo que requiere cargar los adaptadores sobre el modelo base con las instrucciones del GitHub.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de MemFold ni de otros sistemas comparables en la informacion proporcionada. La comparacion se limita a los modelos base sobre los que se montan los adaptadores.
+No se han publicado comparativas con modelos alternativos en la información disponible. Los modelos base sobre los que se aplica (Qwen3-4B, Qwen2.5-3B-Instruct y Qwen2.5-7B-Instruct) son las referencias naturales, pero no se aportan datos comparativos de rendimiento frente a otros sistemas de memoria o adaptadores.
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MemFold (este repositorio) | Adaptadores LoRA y componentes de memoria sobre Qwen | No disponible (adaptadores) | No disponible; presupuesto de memoria de 256 y 512 tokens | MIT para componentes propios, sujeta a terminos upstream | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
-| Qwen3-4B | Transformer decoder-only (base) | 4B | No disponible en la informacion proporcionada | Apache-2.0 | Publico |
-| Qwen2.5-3B-Instruct | Transformer decoder-only (base) | 3B | No disponible en la informacion proporcionada | Qwen Research License (restriccion no comercial) | Publico |
-| Qwen2.5-7B-Instruct | Transformer decoder-only (base) | 7B | No disponible en la informacion proporcionada | Apache-2.0 | Publico |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MemFold (adaptadores sobre Qwen) | No disponible (base 3B-7B) | 32K / 128K | other (memfold-and-upstream) | Hugging Face, 0 descargas |
+| Qwen2.5-3B-Instruct (base) | 3B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Qwen3-4B (base) | 4B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Qwen2.5-7B-Instruct (base) | 7B | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el campo de idioma declarado es `en`, por lo que no hay garantia de comportamiento en castellano u otros idiomas.
-- Restriccion no comercial en uno de los backbones: Qwen2.5-3B-Instruct se distribuye bajo Qwen Research License con clausula no comercial, de modo que cualquier bundle montado sobre ese modelo hereda esa limitacion.
-- Licencia compuesta: los componentes propios son MIT, pero su uso esta sujeto a los terminos upstream de cada modelo base; es necesario revisar `LICENSE.md`, `NOTICE` y los textos de licencia incluidos.
-- No es un modelo autonomo: el repositorio no contiene pesos completos del backbone ni datasets, memorias de API, baselines o checkpoints de ablacion; no reproduce MemFold por si solo.
-- `inference: false` declarado en la model card: la inferencia requiere codigo externo y la inyeccion del prefijo blando correspondiente.
-- Sin validacion de rendimiento en GPU en este release: la verificacion realizada cubre integridad de ficheros y carga de componentes en CPU, y los ajustes historicos de evaluacion pueden diferir de los valores por defecto del codigo actual.
-- Riesgo de alucinacion: no se documentan tasas ni evaluaciones especificas; al tratarse de un lector que responde desde memoria comprimida, la fidelidad depende de la calidad de la compresion.
-- Presupuesto de memoria acotado: 256 tokens de bridge y 512 tokens por sesion en LoCoMo. En la model card se subraya explicitamente que los 512 tokens son por sesion y no para todo el historial, un error de interpretacion frecuente.
-- Sesgos: no disponibles; no se publica informacion sobre composicion del dataset de entrenamiento ni analisis de sesgos.
-- Madurez y adopcion: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un artefacto de investigacion reciente sin validacion independiente.
-- Coincidencia de nombres: el catalogo incluye `shared/locomo-writer-qwen3-4b/`, necesario para la ruta LongMemEval; omitirlo rompe la reproducibilidad de esas evaluaciones.
+- El repositorio contiene adaptadores LoRA y componentes de memoria, no un modelo autónomo; su uso requiere el modelo base correspondiente y el código del GitHub.
+- El campo inference está marcado como false en la model card; no es un modelo listo para inferencia directa sin el pipeline completo.
+- Solo soporta inglés (en); no hay evidencia de capacidades multilingües.
+- La licencia es "other" (memfold-and-upstream-model-licenses); es necesario revisar LICENSE.md y las licencias de los modelos base Qwen para uso comercial.
+- Los resultados de benchmarks se limitan a PersonaMem; no hay datos de MMLU, HumanEval, GSM8K ni otras tareas generales.
+- Los mejores ensayos de validación no equivalen a los resultados de test; el autor advierte explícitamente de no confundirlos.
+- Los checkpoints actualizados tras la publicación no sustituyen a los resultados históricos del paper; para reproducir el paper hay que usar revisiones fijas concretas.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria.
+- La configuración de 128K requiere YaRN 4.5 y entradas completas sin truncamiento, lo que incrementa los requisitos de memoria y cómputo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Johnny221B/memfold
-- Codigo fuente: https://github.com/Johnny221B/memfold
-- Documentacion del proyecto: https://github.com/Johnny221B/memfold/tree/main/docs
-- Manifiesto de artefactos: https://huggingface.co/Johnny221B/memfold/blob/main/manifest.json
+- Hugging Face: https://huggingface.co/Johnny221B/memfold
+- GitHub: https://github.com/Johnny221B/memfold
+- Project website: https://memfold.github.io/
+- Paper (URL temporal en Google Drive): https://drive.google.com/file/d/1WgRcUQ7mfzxNVd74B5kLYAUUQzVIea5v/view
 - Licencia: https://huggingface.co/Johnny221B/memfold/blob/main/LICENSE.md
-- Perfil del autor en Hugging Face: https://huggingface.co/Johnny221B
-- Commit de referencia del codigo: e940f82d36bcd5b9ed4d41bf2f1348852d974705
+- Revision historica del paper: https://huggingface.co/Johnny221B/memfold/tree/d39842eeca8132288c5e2814fdd66733fa92fc3d
+- Codigo y protocolo 128K: https://github.com/Johnny221B/memfold/tree/c242a424bc98f2cb11e9d456f60ccd1e2158e74a

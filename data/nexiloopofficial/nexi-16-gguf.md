@@ -2,98 +2,91 @@
 
 ## Resumen
 
-NEXI-16 es un empaquetado en formato GGUF del modelo Gemma 4 12B IT de Google, publicado por el usuario nexiloopofficial bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero ni de un fine-tune, sino de una curaduría del modelo base orientada a inferencia en CPU, acompañada de mediciones independientes de rendimiento y de un borrador (draft) para decodificación especulativa. El autor lo posiciona como el escalón "upper-mid" de la familia NEXI, pensado para equipos con 16 GB de memoria.
+NEXI-16 es un repositorio de cuantización GGUF publicado por `nexiloopofficial` que empaqueta una versión de 2 bits (UD-IQ2_XXS) del modelo Qwen4-35B-A3B, un transformer de arquitectura MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos. El objetivo del autor es ofrecer un modelo de la generación de diciembre de 2026 que quepa en una máquina con 16 GB de RAM y se ejecute íntegramente en CPU mediante llama.cpp, midiendo 12,7 GB de RAM pico con contexto de 4096 tokens y 9,7 tok/s de decodificación en un Xeon de 8 vCPU.
 
-El modelo resuelve un problema concreto: ofrecer un asistente conversacional de clase 12B que quepa y funcione en hardware sin GPU, con cifras de rendimiento reales en lugar de estimaciones. Incluye dos ficheros: el modelo principal cuantizado en Q4_K_M (7,1 GB) y un draft Gemma 4 E2B IT (1,2 GB) para decodificación especulativa.
+El repositorio incluye dos ficheros GGUF divididos (`00001-of-00002` y `00002-of-00002`) que suman unos 22,5 GB en disco, y se distribuye bajo licencia Apache 2.0. La propuesta es sustituir en el tramo de 16 GB a los modelos densos de 8-13B por una arquitectura MoE más reciente con mayor velocidad de decodificación. El autor advierte de que se trata de cuantizaciones UD de Unsloth reempaquetadas con mediciones independientes, y de que la decodificación especulativa nativa de Qwen4 (MTP) no pudo verificarse en ese entorno por falta de memoria.
 
-La relevancia actual radica en su enfoque de "honestidad de memoria": el autor documenta explícitamente que el modelo consume 13,3 GB de RAM en contexto 4096, y que para caber en 8-10 GB hay que reducir el contexto a 1024-2048. El número 16 del nombre hace referencia al tier de RAM objetivo, no al número de parámetros.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 12B IT, segun model card); detalles no disponibles |
-| Parametros totales | 11.907.350.576 (~11,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens en el ejemplo de uso; mediciones a 4096; reducible a 1024-2048 |
-| Tipos de cuantizacion | Q4_K_M (modelo principal y draft) |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B) |
+| Parámetros totales | 35B (11.907.350.576 según metadatos del Hub para el fichero GGUF) |
+| Parámetros activos | ~3B |
+| Longitud de contexto | 4096 tokens medidos en las pruebas del autor; no se indica máximo nativo |
+| Tipos de cuantización | UD-IQ2_XXS (2 bits, dynamic quant de Unsloth) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors para los pesos originales del modelo base) |
+| Formato de pesos | GGUF dividido en 2 partes (shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 12B IT de Google, un transformer de aproximadamente 11,9 mil millones de parámetros con post-entrenamiento orientado a instrucciones (IT). El autor declara explícitamente que no ha realizado fine-tune: argumenta que afinar un modelo de 12B en CPU no es viable con un estándar de calidad publicable, y que el post-entrenamiento del modelo base es superior a cualquier cosa que pudiera añadir sin GPUs. Por tanto, el valor añadido del repositorio es la cuantización, el empaquetado y la medición independiente.
+El modelo subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35B parámetros totales y unos 3B activos por token. La model card no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. La innovación técnica destacable es MTP (multi-token prediction), la decodificación especulativa nativa de Qwen4, que según benchmarks independientes citados en la card aporta entre un 25 y un 40 % en máquinas con alto ancho de banda de memoria; el autor no pudo verificar este dato en su equipo por no caber los pesos adicionales.
 
-La innovación técnica destacable es la inclusión de un draft de Gemma 4 E2B IT para decodificación especulativa. No obstante, las mediciones del propio autor muestran que en su máquina de referencia (8 vCPU Intel Xeon, solo CPU, llama.cpp) la decodificación especulativa no aporta ganancia: 5,4 tok/s con draft frente a 5,6 tok/s en baseline. El autor lo atribuye a que la decodificación en CPU está limitada por ancho de banda de memoria. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni detalles de RLHF/DPO del modelo base en la información proporcionada.
+La cuantización utilizada es UD-IQ2_XXS, un esquema dinámico de 2 bits de Unsloth que protege las capas más sensibles. El autor afirma que la degradación por cuantizar a 2 bits no resultó evidente en las muestras de chat del repositorio. El modo de razonamiento (etiquetas think) está activado por defecto y se desactiva pasando `{"enable_thinking":false}` en `--chat-template-kwargs`.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones (modelo IT).
-- Chat multi-turno con contexto configurable hasta 8192 tokens.
-- Inferencia en CPU sin GPU, gracias al formato GGUF y a llama.cpp.
-- Decodificación especulativa mediante draft E2B (soporte técnico presente, aunque sin ganancia medida en el hardware de referencia).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling, function calling, agentes, visión, audio o modo thinking: no disponibles en la información proporcionada.
+- Generación de texto conversacional multi-turno.
+- Razonamiento en modo "thinking" activable o desactivable mediante el parámetro `enable_thinking`.
+- Inferencia en CPU sin GPU, diseñada para máquinas con 16 GB de RAM.
+- Compatible con endpoints de chat (tag `endpoints_compatible`).
+- Soporte de cuantización dinámica UD de Unsloth con `imatrix`.
+- Capacidades de código, matemáticas y tool calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en portátiles sin GPU dedicada: con 16 GB de RAM, el modelo Q4_K_M ofrece chat multi-turno a contexto 4096 con un pico medido de 13,3 GB, adecuado para entornos de escritorio.
-- Despliegue en servidores de bajo coste: en máquinas de 8 vCPU sin acelerador, el modelo procesa prefill a 41,2 tok/s y decodifica a 5,6 tok/s, suficiente para tareas asíncronas como resumen o clasificación por lotes.
-- Procesamiento por lotes de documentos en CPU: la ventana de contexto de hasta 8192 tokens permite resumir o extraer información de textos largos en pipelines nocturnos donde la latencia no es crítica.
-- Entornos con requisitos de privacidad: al ejecutarse íntegramente en local con llama.cpp, los datos no salen de la máquina, lo que encaja en escenarios con restricciones de confidencialidad.
-- Prototipado y evaluación de modelos: sirve como base accesible para comparar calidad de respuestas de un 12B cuantizado frente a alternativas mayores antes de invertir en infraestructura GPU.
-- Educación y experimentación: el par modelo + draft permite estudiar en la práctica la decodificación especulativa y el impacto del contexto en el consumo de RAM, con cifras de referencia publicadas.
-- Integración en herramientas de línea de comandos: el uso con `llama-cli` facilita incorporar generación de texto a scripts y flujos de trabajo de terminal.
+- Asistentes conversacionales locales en portátiles sin GPU: el modelo cabe en 16 GB de RAM con contexto de 4096 tokens (12,7 GB pico) y decodifica a ~9,7 tok/s en un Xeon de 8 vCPU, suficiente para chat interactivo en entornos sin acceso a GPU.
+- Prototipado y evaluación de modelos MoE en CPU: permite probar una arquitectura de 35B con 3B activos en hardware de oficina, útil para investigadores que quieran medir calidad frente a densos de 8-13B.
+- Despliegue en servidores sin acelerador: el repositorio está etiquetado como `cpu-inference`, por lo que encaja en máquinas virtuales o servidores legacy donde no se puede instalar una GPU.
+- Chat con razonamiento controlado: la opción `enable_thinking` permite alternar entre respuestas directas y cadenas de razonamiento según el caso de uso, sin cambiar de modelo.
+- Sustitución de modelos densos de 12B en el tramo de 16 GB: el autor lo presenta como alternativa más rápida (9,7 tok/s frente a 5,6 tok/s de gemma-4-12B Q4) con menor consumo de RAM pico.
+- Integración en pipelines de llama.cpp: el formato GGUF de dos shards se carga directamente con `llama-cli` o `llama-server`, lo que facilita su incorporación a herramientas existentes basadas en llama.cpp.
+- Despliegue con cuantización de 2 bits en entornos con restricciones de memoria: cuando no cabe un Q4_K_M (el autor remite a NEXI-35 para 32 GB+), esta build es la opción viable.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de rendimiento de inferencia (no de calidad) en 8 vCPU Intel Xeon, solo CPU, con llama.cpp:
+| Prueba | NEXI-16 (Qwen4 IQ2) | gemma-4-12B Q4 (referencia) |
+|---|---|---|
+| RAM pico con ctx 4096 | 12,7 GB | 13,3 GB |
+| Decodificación | 9,7 tok/s | 5,6 tok/s |
+| Prefill | 26,5 tok/s | 41,2 tok/s |
+| Parámetros (total/activo) | 35B / ~3B | 12B denso |
 
-| Metrica | Valor |
-|---|---|
-| Tamano del fichero | 7,1 GB |
-| RAM pico (ctx 4096) | 13,3 GB medidos |
-| Prefill (pp512) | 41,2 tok/s |
-| Decodificacion baseline | 5,6 tok/s |
-| Decodificacion + draft E2B especulativo | 5,4 tok/s (sin ganancia en 8 nucleos) |
-| Tiempo de carga | segundos |
-
-La model card menciona una puntuacion "OpenWeights Bench overall 98.6, rank range 1-14 of 238 models (December 2026)" para Gemma 4 12B IT, pero no se proporcionan detalles del benchmark ni resultados desglosados (MMLU, HumanEval, GSM8K u otros). No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+Mediciones del autor en un Xeon de 8 vCPU, solo CPU, llama.cpp de diciembre de 2026. Una medición independiente citada (theforloops, diciembre de 2026) reporta 11-15 tok/s en una máquina similar de 8 núcleos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica para inferencia en CPU; para GPU se requeriría al menos ~8-10 GB para el Q4_K_M, dato no confirmado en la información disponible.
-- RAM: 13,3 GB de pico medido a contexto 4096; cómodo en 16 GB. Para 8-10 GB, reducir contexto a 1024-2048 (`-c 2048`), lo que reduce aproximadamente a la mitad la caché KV.
-- GPU recomendadas: no disponibles; el empaquetado está orientado a CPU.
-- Consumer GPU: no se documenta soporte ni rendimiento en GPU en la información proporcionada.
-- Opciones de despliegue: llama.cpp (`llama-cli` con `-m` y `-md` para el draft); compatible con endpoints según los tags.
-- Latencia y throughput: prefill 41,2 tok/s y decode 5,6 tok/s en 8 vCPU Xeon; la decodificación está limitada por ancho de banda de memoria.
+- VRAM/RAM estimada: 12,7 GB de RAM pico con contexto de 4096 tokens en la cuantización UD-IQ2_XXS; el repositorio ocupa 33,6 GB en disco, con dos shards de ~11 GB y ~11,5 GB.
+- GPU recomendadas: no disponible; el modelo está orientado a inferencia en CPU.
+- Cabe en consumer GPU: no se indica; el diseño apunta a máquinas con 16 GB de RAM sin GPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), con compatibilidad de endpoints de chat.
+- Latencia y throughput: 9,7 tok/s de decodificación y 26,5 tok/s de prefill en un Xeon de 8 vCPU; 11-15 tok/s en una máquina similar según medición independiente.
+- El autor recomienda 16 GB de RAM como mínimo real (cerrando otras aplicaciones), descarta 8-10 GB y sugiere NEXI-35 (Q4_K_M) para 32 GB o más.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NEXI-16 (este) | ~11,9B | hasta 8192 | GGUF Q4_K_M | Apache 2.0 | Empaquetado de Gemma 4 12B IT con mediciones en CPU y draft especulativo |
-| Gemma 4 12B IT (base) | ~12B | no disponible | safetensors | no disponible en la informacion | Modelo original de Google; NEXI-16 no añade fine-tune |
-| NEXI-8 | no disponible | no disponible | GGUF | Apache 2.0 (segun referencia del autor) | Tier inferior de la misma familia, mencionado en la model card |
-
-No se dispone de datos suficientes para comparar rendimiento de calidad con alternativas de la misma categoría.
+| NEXI-16 (Qwen4-35B-A3B UD-IQ2_XXS) | 35B totales / ~3B activos | 4096 medidos | 9,7 tok/s decode, 12,7 GB RAM pico | Apache 2.0 | GGUF en Hugging Face |
+| gemma-4-12B Q4 | 12B denso | no disponible | 5,6 tok/s decode, 13,3 GB RAM pico | Apache 2.0 (según la card) | no disponible |
+| NEXI-8 (Qwen3.5-9B) | 9B (según la card) | no disponible | no disponible | no disponible | no disponible |
+| NEXI-35 (Q4_K_M) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un fine-tune: las capacidades y sesgos son los del Gemma 4 12B IT base, sin modificaciones por parte del autor.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan mitigaciones específicas.
-- El consumo de RAM es elevado para el tamaño del fichero: 13,3 GB de pico a contexto 4096, lo que invalida su uso en máquinas de 8 GB sin reducir el contexto.
-- La decodificación especulativa no aporta mejora medida en CPU de 8 núcleos (5,4 frente a 5,6 tok/s); el draft añade 1,2 GB de descarga sin beneficio demostrado en ese hardware.
-- Idiomas soportados no documentados; no se garantiza un rendimiento adecuado en castellano.
-- Repositorio sin descargas ni likes en el momento de la consulta, creado y actualizado el mismo día (12 de diciembre de 2026): madurez y mantenimiento no verificables.
-- Licencia Apache 2.0 declarada, pero conviene verificar que se aplica también a los pesos derivados de Gemma 4, cuyos términos originales no se detallan en la información disponible.
-- Sin datos publicados de benchmarks de calidad ni de evaluación de sesgos.
+- La cuantización a 2 bits (UD-IQ2_XXS) puede degradar la calidad en tareas exigentes; el autor solo verificó que la degradación "no resultó evidente" en muestras de chat.
+- La decodificación especulativa MTP de Qwen4 no pudo verificarse en el entorno del autor por falta de memoria para los pesos adicionales; el beneficio de +25-40 % no está confirmado en esta build.
+- El prefill es más lento que el del modelo denso de referencia (26,5 frente a 41,2 tok/s), lo que penaliza prompts largos.
+- El contexto medido es de 4096 tokens; no se indica la longitud máxima nativa ni el comportamiento más allá de ese límite.
+- No se especifican los idiomas soportados.
+- Los metadatos del Hub indican 11.907.350.576 parámetros, muy por debajo de los 35B que declara la model card; la discrepancia no se explica en la información disponible.
+- El repositorio tiene 1 like y 1342 descargas, por lo que la validación comunitaria es escasa.
+- Es un reempaquetado de cuantizaciones UD de Unsloth con mediciones del autor; conviene reproducir las pruebas antes de usarlo en producción.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo subyacente Qwen4 debería verificarse por separado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nexiloopofficial/nexi-16-GGUF
-- Modelo base referenciado (Gemma 4 12B IT): https://huggingface.co/google
-- No se han encontrado en la busqueda web papers, blogs, repositorios o demos adicionales.
+- Repositorio de mediciones citado en la card: `nexi-tiers/FINDINGS.md` en GitHub (URL completa no disponible)
+- Medición independiente citada: theforloops, diciembre de 2026 (URL no disponible)

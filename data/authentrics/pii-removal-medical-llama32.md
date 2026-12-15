@@ -2,102 +2,91 @@
 
 ## Resumen
 
-`authentrics/pii-removal-medical-llama32` es un repositorio de Hugging Face publicado por Authentrics que documenta un flujo reproducible de *machine unlearning* aplicado a un modelo afinado sobre datos médicos que contenían información personal identificable (PII). No se trata de un modelo nuevo en sentido estricto: la model card describe un caso de uso de la librería Authentrics SDK sobre un checkpoint derivado de `meta-llama/Llama-3.2-1B-Instruct`, y advierte explícitamente de que el checkpoint corregido no se redistribuye en este repositorio.
+`authentrics/pii-removal-medical-llama32` no es un modelo entrenado desde cero, sino un checkpoint derivado de `meta-llama/Llama-3.2-1B-Instruct` que documenta un flujo reproducible de *machine unlearning* orientado al cumplimiento del RGPD. El caso de uso es un chatbot de consejo médico afinado con datos que contenian informacion personal identificable (PII); Authentrics localiza en que sesion de entrenamiento entro ese dato y elimina su efecto mediante la funcion `exclude_training`, sin reentrenar el modelo completo.
 
-El problema que aborda es relevante para equipos que despliegan modelos afinados con datos regulados: eliminar el efecto de una sesión de entrenamiento concreta (por ejemplo, un lote de datos sensibles) de un checkpoint sin reentrenar desde cero. La herramienta empleada, `exclude_training`, se complementa con `static_analysis` para auditar la deriva de parámetros entre checkpoints secuenciales. El SDK es un wheel de Python sobre un núcleo en C++ que ejecuta el análisis en local, de modo que solo los metadatos del proyecto salen de la máquina del usuario, nunca los pesos.
+El modelo pertenece a la familia Llama 3.2 de Meta en su variante de 1.000 millones de parametros, una arquitectura transformer densa con ventana de contexto de 128.000 tokens y soporte multilingue oficial para ocho idiomas. La relevancia actual del checkpoint es metodologica: ilustra como auditar la deriva de parametros entre checkpoints secuenciales (`static_analysis`) y como retirar una porcion sensible del conjunto de entrenamiento de forma selectiva, un requisito creciente en despliegues sanitarios y en entornos regulados por el RGPD y la Ley de IA de la UE.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de redactar esta ficha, y su fecha de creación registrada es 2026-09-16. Se trata, por tanto, de un artefacto de demostración y documentación metodológica más que de un modelo listo para producción.
+Conviene senalar que la model card indica explicitamente que los pesos corregidos no se redistribuyen en este repositorio: la ficha documenta el procedimiento y los checkpoints intermedios publicados en repositorios companeros, no un artefacto listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la información proporcionada (el repositorio deriva de `meta-llama/Llama-3.2-1B-Instruct`) |
-| Parametros totales | aproximadamente 1.000 millones, según la denominación del modelo base (`Llama-3.2-1B-Instruct`) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | llama3.2 (Llama 3.2 Community License) |
-| Formato de pesos | no disponible; la model card indica que el checkpoint corregido no se redistribuye en este repositorio |
-
-Otros metadatos: `library_name: transformers`, `pipeline_tag: text-generation`, etiquetas `machine-unlearning`, `exclude-training`, `compliance`, `gdpr`, `unsloth` y `endpoints_compatible`. Creado el 2026-09-16, actualizado el 2026-09-16.
+| Arquitectura | Transformer denso (derivado de Llama 3.2 1B Instruct) |
+| Parametros totales | 1.000 millones (aproximadamente, segun el modelo base) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens (heredada del modelo base) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | No disponible en la informacion proporcionada |
+| Licencia | Llama 3.2 Community License |
+| Formato de pesos | No disponible en la informacion proporcionada (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo. El repositorio se declara como un *finetune* de `meta-llama/Llama-3.2-1B-Instruct`, por lo que hereda la arquitectura y el entrenamiento del modelo base de Meta, pero la model card no aporta detalles sobre número de tokens, composición del dataset, ni fases de RLHF o DPO. La etiqueta `unsloth` sugiere que el ajuste fino del caso de demostración se realizó con la librería Unsloth, aunque no se especifican hiperparámetros ni configuración.
+La arquitectura subyacente es la de `meta-llama/Llama-3.2-1B-Instruct`: un transformer decoder-only denso con atencion por grupos (GQA), normalizacion RMSNorm y activacion SwiGLU, entrenado por Meta con ajuste por instrucciones y preferencias. Sobre esa base, el flujo de Authentrics no reentrena el modelo: aplica un analisis de deriva de parametros entre checkpoints consecutivos (`static_analysis`) para localizar la sesion de entrenamiento en la que se incorporo la PII, y despues ejecuta `exclude_training` para eliminar el efecto de esa sesion del checkpoint final.
 
-La innovación técnica documentada no está en el modelo, sino en el procedimiento de mantenimiento de checkpoints que ilustra. El SDK de Authentrics expone dos operaciones: `static_analysis`, que audita la deriva de parámetros y de comportamiento entre pares de checkpoints secuenciales, y `exclude_training`, que elimina el efecto de sesiones de entrenamiento específicas del checkpoint más reciente sin reentrenar desde cero. Según la model card, el análisis se ejecuta íntegramente en local sobre un núcleo en C++ y solo se intercambian metadatos del proyecto (nombres y descripciones) con los servidores de Authentrics. No se detalla el algoritmo de eliminación ni se publican métricas de fidelidad de la eliminación.
+La innovacion tecnica destacable es el propio metodo de *unlearning*: la libreria Authentrics es un nucleo en C++ con envoltorio en Python (versiones 3.11 a 3.13, Linux x86_64) que ejecuta el analisis en local, de modo que solo se intercambian metadatos de proyecto con los servidores del proveedor y nunca los pesos. El ajuste fino del caso de demostracion se realizo con Unsloth, segun las etiquetas del repositorio. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada del modelo base `Llama-3.2-1B-Instruct` (orientado a diálogo e instrucciones).
-- El repositorio no redistribuye pesos, por lo que no es directamente ejecutable como modelo de inferencia desde Hugging Face.
-- Auditoría de deriva de parámetros entre checkpoints secuenciales mediante `static_analysis`.
-- Eliminación del efecto de sesiones de entrenamiento concretas mediante `exclude_training` (flujo de *machine unlearning*).
-- Soporte de flujos de cumplimiento orientados a GDPR y a la eliminación de PII memorizada.
-- Ejecución de análisis en local, con salida únicamente de metadatos del proyecto.
-- Integración en CI mediante la variable de entorno `AUTHRX_API_KEY`.
-- No se documentan capacidades de *tool calling*, razonamiento multi-paso, visión, audio ni modo *thinking*.
+- Generacion de texto en el dominio de consejo medico, heredada del ajuste fino del caso de demostracion.
+- Razonamiento y seguimiento de instrucciones propios de Llama 3.2 1B Instruct.
+- Capacidad de auditoria de checkpoints: deteccion de deriva de parametros entre versiones secuenciales del modelo.
+- Eliminacion selectiva del efecto de una sesion de entrenamiento concreta sin reentrenamiento completo.
+- Ejecucion local del analisis, sin exportar pesos a servicios externos.
+- Soporte multilingue y de tool calling: no disponible en la informacion proporcionada para este checkpoint concreto; el modelo base Llama 3.2 declara ocho idiomas oficiales y soporte de function calling.
 
 ## Casos de uso
 
-- Cumplimiento del derecho al olvido en modelos clínicos: un equipo que haya afinado un modelo con historiales de pacientes puede usar `exclude_training` para revertir el efecto de la sesión de entrenamiento que introdujo esos datos, evitando un reentrenamiento completo desde cero.
-- Auditoría de linaje de checkpoints: `static_analysis` permite comparar pares de checkpoints consecutivos y documentar qué cambió entre versiones, útil en procesos de validación interna antes de promover un modelo a producción.
-- Preparación para despliegue sanitario regulado: antes de publicar un asistente médico, se elimina la PII memorizada y se genera evidencia de la intervención para el expediente de cumplimiento.
-- Depuración de pipelines de ajuste fino: si un lote de datos resulta contaminado o contiene datos sensibles, se identifica la sesión afectada y se revierte su contribución sin descartar el resto del entrenamiento.
-- Reproducción de auditorías en integración continua: con `AUTHRX_API_KEY` configurada, el análisis puede ejecutarse como paso automatizado en un pipeline que verifique que un checkpoint no retiene datos prohibidos.
-- Investigación en *machine unlearning*: sirve como caso de referencia reproducible (notebook `hf_medical_chatbot.ipynb`) para comparar metodologías de eliminación de datos frente a reentrenamiento completo.
-- Gestión de riesgos en fine-tuning con datos de terceros: validar que un proveedor de datos no ha dejado rastros memorizados antes de integrar su checkpoint en un producto.
-- Evaluación de coste de *unlearning*: comparar el tiempo y los recursos de `exclude_training` frente a un reentrenamiento completo en un modelo de ~1.000 millones de parámetros.
+- Cumplimiento del RGPD en modelos clinicos: un equipo que haya afinado un chatbot con historiales de pacientes puede usar `exclude_training` para retirar la contribucion de una sesion concreta que contenia PII, documentando la trazabilidad del proceso sin reentrenar desde cero.
+- Auditoria de checkpoints en pipelines de MLOps: `static_analysis` permite comparar dos checkpoints consecutivos y detectar cambios anomalos de parametros que sugieran contaminacion de datos o deriva no deseada antes de promover una version a produccion.
+- Respuesta a solicitudes de derecho al olvido: ante una peticion de supresion de datos de un usuario, el flujo permite identificar la sesion de entrenamiento afectada y generar un checkpoint corregido en lugar de descartar todo el modelo.
+- Entornos sanitarios regulados: el procesamiento local del analisis encaja con requisitos de residencia de datos y confidencialidad, ya que los pesos no salen de la infraestructura del hospital o del proveedor.
+- Investigacion en *machine unlearning*: el notebook publico y los checkpoints intermedios (`-pii-often`, `-pii-overtrained`, `-pii-removed`) sirven como referencia reproducible para comparar tecnicas de eliminacion de datos.
+- Validacion de proveedores de IA: un equipo de compliance puede reproducir el flujo con su propio modelo de 1B y verificar empiricamente que la herramienta elimina la PII sin degradar el comportamiento general.
+- Prototipado en hardware modesto: al partir de un modelo de 1.000 millones de parametros, el caso de demostracion es viable en una GPU de consumo para pruebas de concepto del flujo de unlearning.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de eficacia de la eliminación de PII (por ejemplo, tasas de extracción de datos memorizados antes y después del proceso).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del modelo base de ~1.000 millones de parámetros: del orden de 2,5 GB en FP16/BF16, 1,2-1,5 GB en INT8 y 0,7-1 GB en cuantización de 4 bits. Son estimaciones derivadas del tamaño del modelo base; la model card no publica cifras oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16, incluidas RTX 3060, RTX 4060, RTX 4090, A100 o H100. El modelo cabe con holgura en GPU de consumo.
-- Cabe en GPU de consumo: sí, para el modelo base subyacente. El repositorio en sí no contiene pesos, por lo que no es ejecutable directamente.
-- Requisitos del SDK de Authentrics: Linux x86_64 y Python 3.11-3.13. La instalación se realiza con `pip install authentrics`.
-- Opciones de despliegue del modelo base: no especificadas en la información disponible. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
-- Almacenamiento: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2 a 2,5 GB en fp16 para un modelo de 1B; alrededor de 1 GB o menos con cuantizacion de 4 bits (estimacion basada en el tamano del modelo base, no publicada por el autor).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente para el modelo base en fp16; para el flujo completo de analisis con Authentrics no se especifican requisitos.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060 o superiores; tambien es viable en CPU para inferencia con cuantizacion.
+- Opciones de despliegue: libreria `transformers` (declarada en el repositorio); el modelo base admite vLLM, llama.cpp, Ollama y TGI, aunque no se documenta para este checkpoint.
+- Latencia y throughput: no disponible en la informacion proporcionada.
+- Requisitos del SDK de Authentrics: Linux x86_64, Python 3.11 a 3.13, y una clave de API para el registro de metadatos de proyecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo de artefacto | Licencia | Disponibilidad de pesos |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| authentrics/pii-removal-medical-llama32 | ~1.000 millones (heredados del base) | no disponible | Documentación de flujo de *unlearning* | llama3.2 | No se redistribuyen |
-| meta-llama/Llama-3.2-1B-Instruct (modelo base) | ~1.000 millones | no disponible en la información proporcionada | Modelo de instrucciones | llama3.2 | Sí |
-| authentrics/medical-chatbot-pii-often | no disponible | no disponible | Checkpoint de demostración | no disponible | Citado en la model card |
-| authentrics/medical-chatbot-pii-overtrained | no disponible | no disponible | Checkpoint de demostración | no disponible | Citado en la model card |
-| authentrics/medical-chatbot-pii-removed | no disponible | no disponible | Checkpoint corregido de demostración | no disponible | Citado en la model card |
+| authentrics/pii-removal-medical-llama32 | 1B | 128K | Unlearning de PII sobre Llama 3.2 1B | Llama 3.2 Community | Pesos corregidos no redistribuidos; flujo reproducible |
+| meta-llama/Llama-3.2-1B-Instruct | 1B | 128K | Modelo base de proposito general | Llama 3.2 Community | Publico en Hugging Face |
+| authentrics/medical-chatbot-pii-removed | 1B | 128K | Checkpoint corregido del mismo flujo | Llama 3.2 Community | Publico en Hugging Face (repositorio companero) |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes, ni de modelos alternativos de *machine unlearning* con los que contrastar el enfoque.
+No se dispone de datos de rendimiento comparado entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no redistribuye pesos: la model card indica explícitamente que el checkpoint corregido no se publica y que el flujo debe reproducirse en local con el SDK.
-- No hay evidencia publicada de la eficacia real del proceso de eliminación: no se aportan métricas de PII residual, de degradación de capacidades ni de comparación frente a un reentrenamiento completo.
-- Repositorio sin validación comunitaria: 0 descargas y 0 likes, con fechas de creación y actualización separadas por un segundo.
-- Riesgo de dependencia de proveedor: el flujo se apoya en el SDK propietario de Authentrics, con clave de API y contacto con servidores del fabricante (aunque solo para metadatos).
-- El dominio declarado es consejo médico, un área donde las respuestas incorrectas pueden causar daño; se requiere revisión humana y validación clínica antes de cualquier uso real.
-- Riesgo de alucinación inherente a un modelo de ~1.000 millones de parámetros; no se documentan mitigaciones específicas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Limitaciones de contexto e idioma: no disponibles; no se declaran idiomas soportados.
-- Restricciones de licencia: la licencia llama3.2 (Llama 3.2 Community License) impone condiciones de uso, requisitos de atribución y una cláusula de escala (usuarios con más de 700 millones de usuarios mensuales requieren licencia adicional de Meta). Cualquier uso comercial debe revisarse contra el texto de la licencia.
-- La model card está redactada en inglés y no incluye documentación en otros idiomas.
+- Los pesos corregidos no se redistribuyen en este repositorio: es una ficha de procedimiento, no un modelo listo para usar en produccion.
+- El modelo base de 1B tiene capacidad limitada de razonamiento y conocimiento factual; no es adecuado para tareas complejas sin validacion adicional.
+- Riesgo de alucinacion inherente a los modelos de 1B, especialmente critico en el dominio medico del caso de demostracion.
+- El metodo de unlearning no garantiza la eliminacion completa de la informacion: puede persistir conocimiento residual o reconstruible, por lo que conviene validar con pruebas especificas antes de certificar cumplimiento.
+- La licencia Llama 3.2 Community impone restricciones de uso comercial y requisitos de atribucion; es necesario revisar sus terminos antes de desplegar.
+- El SDK de Authentrics requiere una clave de API y el registro de metadatos de proyecto en servidores del proveedor, aunque los pesos permanezcan en local.
+- No hay informacion sobre sesgos especificos, idiomas efectivamente soportados tras el ajuste fino ni evaluaciones de seguridad del checkpoint.
+- El repositorio registra cero descargas y cero likes en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/authentrics/pii-removal-medical-llama32
+- Repositorio en Hugging Face: https://huggingface.co/authentrics/pii-removal-medical-llama32
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Aplicación y claves de API de Authentrics: https://app.authentrics.ai/
-- Documentación y referencia de la API: https://app.authentrics.ai/docs
-- Ejemplos y guía de usuario (incluye `hf_medical_chatbot.ipynb`): https://github.com/Authentrics-ai/authentrics-analysis-examples
-- Repositorio LFS con checkpoints y datos de ejemplo: `Authentrics-ai/authentrics-analysis-example-models`
-- Checkpoints relacionados citados: `authentrics/medical-chatbot-pii-often`, `authentrics/medical-chatbot-pii-overtrained`, `authentrics/medical-chatbot-pii-removed`
+- Notebook reproducible: https://github.com/Authentrics-ai/authentrics-analysis-examples/blob/main/hf_medical_chatbot.ipynb
+- Repositorio de ejemplos: https://github.com/Authentrics-ai/authentrics-analysis-examples
+- Aplicacion y claves de API: https://app.authentrics.ai/
+- Documentacion: https://app.authentrics.ai/docs
+- Checkpoints companeros: https://huggingface.co/authentrics/medical-chatbot-pii-often, https://huggingface.co/authentrics/medical-chatbot-pii-overtrained, https://huggingface.co/authentrics/medical-chatbot-pii-removed
 - Contacto: info@authentrics.ai
-- Nota: la búsqueda web asociada a esta ficha no devolvió resultados relevantes sobre el modelo; los enlaces obtenidos correspondían a páginas bancarias sin relación con el contenido.

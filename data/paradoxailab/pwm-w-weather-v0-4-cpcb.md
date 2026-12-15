@@ -2,103 +2,95 @@
 
 ## Resumen
 
-PWM-W Weather v0.4 (CPCB) es un modelo de predicción meteorológica espacio-temporal desarrollado por ParadoxAI Lab, enmarcado en su serie Paradox World Model (modelo 23 de 56 publicados). El modelo resuelve una tarea concreta: predecir las próximas 24 horas de temperatura, humedad y viento a partir de datos de estaciones meteorológicas. Se entrenó sobre meteorología de 25 estaciones de la red CPCB/DPCC de Delhi (India), lo que lo convierte en un modelo de alta especialización geográfica más que en un modelo de propósito general.
+PWM-W Weather v0.4 (variante CPCB) es un modelo de predicción meteorológica espacio-temporal desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su serie Paradox World Model, concretamente el modelo número 23 de 56 publicados. Su tarea es predecir las próximas 24 horas de temperatura, humedad y viento a partir de datos meteorológicos de estaciones terrestres.
 
-Técnicamente es un modelo pequeño: 2.385.504 parámetros, distribuido como un único checkpoint de PyTorch (`23_pwm-w_weather_v0.4_cpcb.pt`, 9.755.643 bytes) que contiene pesos, configuración de entrenamiento, metadatos y los resultados registrados de la ejecución. No es un modelo de lenguaje ni un transformer generativo de texto: es un modelo de series temporales con arquitectura propia definida en el repositorio GitHub del proyecto.
+El modelo se ha entrenado con datos de meteorología de estaciones CPCB/DPCC de Delhi (25 estaciones) y cuenta con 2.385.504 parámetros, un tamaño muy reducido que permite su despliegue en entornos con recursos limitados. Según el autor, el modelo puro supera a los modelos IFS 0.25, IFS 9 km y GFS en las tres variables evaluadas, aunque pierde frente a Chronos-2 entre un 6,0 % y un 8,3 %.
 
-Su relevancia radica en el enfoque de evaluación: el autor registra comparaciones directas contra modelos operativos de predicción numérica (IFS 0.25, IFS 9 km, GFS, ECMWF AIFS) y contra modelos fundacionales de series temporales (Chronos-2). Según la model card, el modelo puro supera a IFS y GFS en las tres variables, pero pierde frente a Chronos-2 entre un 6,0% y un 8,3%. Esta transparencia en los resultados negativos, junto con la licencia Apache-2.0 y el tamaño reducido, lo hacen útil como referencia reproducible en investigación de forecasting meteorológico.
+Esta versión v0.4 incorpora una corrección híbrida aprendida y una regla de "emitido antes del inicio", además de un híbrido METAR que, según el registro, supera a ECMWF AIFS en un 4,4 % en temperatura. Es relevante porque propone un enfoque de predicción meteorológica de muy bajo coste computacional y código abierto (Apache-2.0), con pesos y registros de resultados publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (código en repositorio GitHub del proyecto; configuración en `ck['cfg']`) |
+| Arquitectura | No disponible (el código de arquitectura está en el repositorio de GitHub del autor) |
 | Parametros totales | 2.385.504 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (horizonte de predicción: 24 horas) |
-| Tipos de cuantizacion | No disponible (checkpoint PyTorch en precisión de entrenamiento) |
-| Idiomas soportados | No aplica (modelo de series temporales, no lingüístico) |
+| Longitud de contexto | No disponible (predicción de horizonte fijo de 24 horas) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo numérico de series temporales, no lingüístico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch `.pt` (state dict serializado con `torch.save`) |
+| Formato de pesos | PyTorch (`.pt`, 9.755.643 bytes, SHA-256 `3c05a7538662e4af7dd89400d2e8750420a35e041ab80d50f1c14f5dc2ac95f0`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna. Lo que sí se sabe es que el checkpoint contiene un `state dict` de PyTorch, una configuración de entrenamiento (`ck['cfg']`), metadatos (`ck['meta']`) y los resultados y logs de la ejecución (`ck['results']`). El código de arquitectura está en el repositorio `paradoxailab/paradox-world-model`, rama `delhi-v0.4`. Por el tamaño (2,38 M de parámetros) y la tarea, se trata de un modelo compacto de forecasting espacio-temporal, no de un transformer de gran escala.
+La model card no describe en detalle la arquitectura interna; indica que el código de arquitectura de esta versión se encuentra en el repositorio de GitHub del autor (rama `delhi-v0.4`) y que la configuración de entrenamiento está almacenada dentro del propio archivo de pesos (`ck['cfg']`). El modelo pertenece a la familia PWM-W (Paradox World Model, variante Weather) y está orientado a forecasting espacio-temporal de series meteorológicas.
 
-Los datos de entrenamiento son meteorología de estaciones CPCB/DPCC de Delhi (25 estaciones), con temperatura, humedad y viento como variables objetivo y un horizonte de 24 horas. El entrenamiento se ejecutó el 2026-11-07 en un kernel de Kaggle (`pwm-weather-v04-gpu`). Esta versión introduce dos cambios respecto a la anterior: una corrección híbrida aprendida (*learned-correction hybrid*) y la regla *issued-before-start* (la predicción se emite antes del inicio del horizonte, evitando fuga de información). No se especifican el número de tokens ni la composición detallada del dataset, y los datos de entrenamiento no se distribuyen con el modelo (sus fuentes y términos están en `DATA_SOURCES.md`).
+El entrenamiento se realizó el 7 de noviembre de 2026 en un entorno de Kaggle (`pwm-weather-v04-gpu`) y el modelo se publicó el 17 de noviembre de 2026. Los datos de entrenamiento son meteorología de estaciones CPCB/DPCC de Delhi (25 estaciones); los datos en bruto no se incluyen en el repositorio, pero sus fuentes y términos se documentan en `DATA_SOURCES.md` del repositorio de GitHub. Esta versión incorpora una corrección híbrida aprendida y una regla de "emitido antes del inicio". No se indica si hubo RLHF, DPO u otras técnicas de ajuste.
 
 ## Capacidades
 
-- Predicción de series temporales meteorológicas: próximas 24 horas de temperatura, humedad y viento.
-- Modelado espacio-temporal sobre una red de 25 estaciones (CPCB/DPCC, Delhi).
-- Modo híbrido: la salida del modelo puede combinarse con pronósticos de modelos externos (corrección aprendida). Los pesos de esos modelos externos no se incluyen en este repositorio.
-- Evaluación contra referencias operativas: IFS 0.25, IFS 9 km, GFS, ECMWF AIFS y Chronos-2.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües, de visión, audio ni generación de texto.
-- No dispone de modo *thinking* ni de decodificación especulativa.
+- Predicción de las próximas 24 horas de temperatura, humedad y viento a partir de datos de estaciones meteorológicas.
+- Forecasting espacio-temporal sobre una red de 25 estaciones (CPCB/DPCC de Delhi).
+- Funcionamiento como modelo puro o como componente de un esquema híbrido que combina su salida con predicciones de modelos externos (los modelos externos no se incluyen en el repositorio).
+- Evaluación frente a referencias meteorológicas (IFS 0.25, IFS 9 km, GFS, Chronos-2, ECMWF AIFS).
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Predicción meteorológica local a 24 horas en Delhi: el modelo genera pronósticos de temperatura, humedad y viento para las 25 estaciones de la red CPCB/DPCC, con un coste computacional mínimo (2,38 M de parámetros) que permite ejecución en CPU.
-- Investigación en forecasting espacio-temporal: sirve como referencia reproducible (pesos, configuración y logs incluidos en el checkpoint) para comparar metodologías contra IFS, GFS y Chronos-2.
-- Corrección de pronósticos operativos: en modo híbrido, la salida del modelo puede combinarse con pronósticos de modelos externos para reducir el error; la model card reporta una mejora del -4,4% en temperatura frente a ECMWF AIFS en configuración híbrida con METAR.
-- Prototipado rápido en entornos con recursos limitados: al ser un checkpoint de ~9,7 MB, se puede cargar y desplegar en cualquier máquina con PyTorch, sin GPU dedicada.
-- Docencia y experimentación: ejemplo de pipeline completo de forecasting (datos de estaciones, horizonte de 24 h, regla *issued-before-start*, evaluación contra modelos de referencia) con licencia permisiva.
-- Integración en sistemas de alerta temprana a pequeña escala: combinado con datos de estaciones en tiempo real, puede alimentar avisos de temperatura y viento en un ámbito geográfico acotado, siempre que se valide su error fuera del periodo de entrenamiento.
+- Predicción meteorológica local a corto plazo: el modelo genera las próximas 24 horas de temperatura, humedad y viento para las 25 estaciones de Delhi, lo que permite alimentar paneles de monitorización ambiental con un coste computacional mínimo (2,4 M de parámetros).
+- Investigación en forecasting de series temporales: sirve como referencia reproducible y de código abierto para comparar métodos de predicción espacio-temporal frente a IFS, GFS o Chronos-2.
+- Sistemas de alerta temprana de temperatura y humedad: al predecir 24 horas por adelantado, puede integrarse en pipelines que disparen avisos cuando se superen umbrales de temperatura o humedad en estaciones concretas.
+- Validación de modelos híbridos: el modelo está diseñado para combinarse con predicciones de modelos externos (por ejemplo, METAR o AIFS), de modo que puede usarse como componente de un ensemble o de un esquema de corrección.
+- Prototipado en entornos con recursos limitados: con menos de 10 MB de pesos, se puede cargar y ejecutar en CPU para experimentos rápidos o en cuadernos de Kaggle sin GPU dedicada.
+- Benchmarking de modelos meteorológicos: los resultados registrados en el archivo (`ck['results']`) permiten reproducir y auditar comparaciones frente a IFS, GFS, Chronos-2 y AIFS en el mismo conjunto de estaciones.
+- Educación y divulgación: al publicar pesos, configuración y registros de resultados, es útil como ejemplo didáctico de un pipeline completo de forecasting espacio-temporal de bajo coste.
 
 ## Benchmarks y rendimiento
 
-La model card registra resultados cualitativos y relativos, sin tablas numéricas completas:
+Los únicos datos de rendimiento disponibles en la model card son cualitativos:
 
 | Comparación | Resultado registrado |
 |---|---|
-| Frente a IFS 0.25, IFS 9 km y GFS | El modelo puro supera a los tres en las tres variables (temperatura, humedad, viento) |
-| Frente a Chronos-2 | El modelo pierde entre un 6,0% y un 8,3% |
-| Híbrido con METAR frente a ECMWF AIFS | -4,4% de error en temperatura |
+| Frente a IFS 0.25, IFS 9 km y GFS | El modelo puro supera a los tres en las tres variables (temperatura, humedad y viento) |
+| Frente a Chronos-2 | El modelo pierde por un 6,0–8,3 % |
+| Híbrido METAR frente a ECMWF AIFS | Mejora del 4,4 % en temperatura |
 
-No se han publicado valores absolutos (RMSE, MAE u otras métricas) en la información disponible. Los resultados completos, las predicciones y las reglas de evaluación están en la rama `delhi-v0.4` del repositorio GitHub.
+No se han publicado valores numéricos de métricas (MAE, RMSE, etc.) en la información disponible; los resultados completos se almacenan en el archivo de pesos (`ck['results']`) y en el registro del repositorio de GitHub.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint pesa 9,76 MB y el modelo tiene 2,38 M de parámetros.
-- GPU recomendadas: no requiere GPU. Funciona en CPU; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente si se desea acelerar.
-- Cabe en cualquier GPU consumer y en la mayoría de entornos sin GPU.
-- Opciones de despliegue: PyTorch nativo (`torch.load` + `hf_hub_download`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: muy baja; con 2.385.504 parámetros y un archivo de 9,76 MB, el modelo cabe holgadamente en cualquier GPU consumer y puede ejecutarse en CPU.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU (incluidas integradas) es suficiente. El entrenamiento se realizó en una GPU de Kaggle.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en CPU.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` con `weights_only=False`) y `huggingface_hub.hf_hub_download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto / horizonte | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PWM-W Weather v0.4 (CPCB) | 2,38 M | Forecasting meteorológico 24 h, Delhi | 24 h | Apache-2.0 | Hugging Face (pesos) + GitHub (código) |
-| Chronos-2 | No disponible en la información | Modelo fundacional de series temporales | No disponible | No disponible | No disponible |
-| IFS 0.25 / IFS 9 km (ECMWF) | No aplica (modelo operativo) | Predicción numérica global | No disponible | No disponible | Operativo |
-| GFS (NOAA) | No aplica (modelo operativo) | Predicción numérica global | No disponible | No disponible | Operativo |
-| ECMWF AIFS | No disponible | Predicción con IA | No disponible | No disponible | Operativo |
-
-Según la model card, PWM-W v0.4 supera a IFS 0.25, IFS 9 km y GFS en las tres variables, y pierde frente a Chronos-2 entre un 6,0% y un 8,3%. No se dispone de parámetros ni licencias de los modelos comparados en la información proporcionada.
+| Modelo | Tipo | Parámetros | Contexto / horizonte | Rendimiento relativo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PWM-W Weather v0.4 (CPCB) | Forecasting espacio-temporal | 2.385.504 | 24 h | Supera a IFS 0.25, IFS 9 km y GFS; pierde 6,0–8,3 % frente a Chronos-2 | Apache-2.0 | Pesos en Hugging Face |
+| Chronos-2 | Forecasting de series temporales | No disponible | No disponible | Supera al modelo en 6,0–8,3 % | No disponible | No disponible en la información |
+| IFS 0.25 / IFS 9 km | Modelo numérico meteorológico | No aplica | No disponible | Inferior al modelo en las tres variables | No disponible | No disponible en la información |
+| GFS | Modelo numérico meteorológico | No aplica | No disponible | Inferior al modelo en las tres variables | No disponible | No disponible en la información |
+| ECMWF AIFS | Modelo meteorológico con IA | No disponible | No disponible | El híbrido METAR del modelo lo supera un 4,4 % en temperatura | No disponible | No disponible en la información |
 
 ## Limitaciones y advertencias
 
-- Especialización geográfica extrema: entrenado solo con 25 estaciones de Delhi; no se ha validado su transferencia a otras regiones.
-- Modelo puro inferior a Chronos-2: pierde entre un 6,0% y un 8,3% en la comparación registrada; los buenos resultados frente a IFS y GFS no implican superioridad general.
-- Los resultados híbridos dependen de modelos externos cuyos pesos no se incluyen en el repositorio; no son reproducibles solo con este checkpoint.
-- Horizonte limitado a 24 horas; no sirve para predicciones a medio o largo plazo.
-- Los datos de entrenamiento no se distribuyen; la reproducibilidad completa depende de `DATA_SOURCES.md` y de las fuentes externas.
-- Sin información sobre sesgos, calibración, degradación fuera de distribución ni comportamiento en eventos extremos.
-- Sin documentación de cuantización ni de formatos alternativos de despliegue.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías ni soporte; el modelo se publica con estado "reported" (resultados reportados por el autor, no auditados de forma independiente).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; comunidad y validación externa inexistentes.
+- Sesgos conocidos: no disponibles; el modelo se entrena solo con 25 estaciones de Delhi, por lo que su generalización fuera de esa región no está documentada.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero las predicciones pueden ser inexactas fuera de la distribución de entrenamiento; el autor reporta que pierde frente a Chronos-2 entre un 6,0 % y un 8,3 %.
+- Limitaciones de contexto o idioma: el horizonte está fijado en 24 horas y no hay información sobre idiomas (es un modelo numérico).
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución; los datos de entrenamiento no se incluyen y sus términos se documentan en `DATA_SOURCES.md`.
+- Caveats para producción: los resultados del híbrido METAR dependen de modelos externos que no se incluyen en el repositorio; el modelo se carga con `weights_only=False`, lo que requiere confiar en el archivo; el número de descargas y likes es 0 en el momento de la consulta; el identificador del repositorio en la model card (`PARADOXAIlabs/...`) difiere del ID de Hugging Face (`paradoxailab/...`).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/paradoxailab/pwm-w-weather-v0.4-cpcb
-- Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
-- Registro de la versión (rama delhi-v0.4): https://github.com/paradoxailab/paradox-world-model/blob/delhi-v0.4/README.md
+- Repositorio GitHub (rama delhi-v0.4): https://github.com/paradoxailab/paradox-world-model/blob/delhi-v0.4/README.md
 - Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
 - Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Modelo anterior (#22): https://huggingface.co/paradoxailab/pwm-w-weather-v0.3-wmo
-- Modelo siguiente (#24): https://huggingface.co/paradoxailab/pwm-w-weather-v0.4-wmo
-- Serie completa: https://huggingface.co/paradoxailab/paradox-world-model-series
-- Sitio del laboratorio: https://paradoxailab.com
+- Modelo anterior (#22): https://huggingface.co/PARADOXAIlabs/pwm-w-weather-v0.3-wmo
+- Modelo siguiente (#24): https://huggingface.co/PARADOXAIlabs/pwm-w-weather-v0.4-wmo
+- Serie completa: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
+- Web del autor: https://paradoxailab.com

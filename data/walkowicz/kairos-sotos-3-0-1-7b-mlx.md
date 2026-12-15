@@ -2,100 +2,86 @@
 
 ## Resumen
 
-Kairos Sotos 3.0 · 1.7B (MLX) es un ajuste fino (fine-tune) del modelo LiquidAI/LFM3-1.7B, publicado por el usuario Walkowicz en Hugging Face. Está especializado en ciberseguridad defensiva y auditoría de privacidad (GDPR/LGPD), con un enfoque bilingüe declarado de 50% inglés y 50% portugués de Brasil. La distribución se ofrece exclusivamente en formato MLX, es decir, orientada a la inferencia en Apple Silicon mediante el framework MLX de Apple.
+Kairos Sotos 3.0 · 1.7B (MLX) es un ajuste fino (fine-tune) del modelo LiquidAI/LFM3-1.7B, desarrollado por el usuario Walkowicz y publicado en Hugging Face. Está orientado a ciberseguridad defensiva y auditoría de cumplimiento normativo (RGPD/GDPR y LGPD), con un entrenamiento bilingüe equilibrado al 50 % en inglés y 50 % en portugués de Brasil (PT-BR). El modelo se distribuye en formato MLX, pensado para ejecutarse en hardware Apple Silicon (macOS ARM64) mediante la librería `mlx-vlm` en versión 0.8.0 o superior.
 
-El modelo se publica en tres subcarpetas de cuantización (bf16, 8bit y 5bit), con tamaños de pesos de 3,46 GB, 1,84 GB y 1,19 GB respectivamente. La model card justifica la ausencia de una variante de 4 bits: según el autor, esa cuantización falló la puerta de calidad bilingüe por deriva de identidad en portugués (KL=1,6696), por lo que fue retirada. El repositorio ocupa 6,5 GB en total.
+El modelo hereda la arquitectura y el tamaño de 1.7B parámetros de LFM3-1.7B y añade especialización en dominios de AppSec, privacidad, OWASP y CWE. Su relevancia radica en ofrecer una alternativa ligera y ejecutable en local (edge) para tareas de análisis de seguridad y cumplimiento, sin depender de servicios en la nube, lo que encaja con los requisitos de privacidad que el propio modelo aborda. La licencia es `lfm1.0` (categoría "other"), heredada del modelo base.
 
-La relevancia de este modelo es acotada y muy específica: se trata de un fine-tune de nicho sobre una base pequeña (1,7B parámetros), empaquetado para un runtime concreto (mlx-vlm >= 0.8.0) y con una licencia heredada restrictiva (LFM 1.0). No es un modelo de propósito general ni compite con modelos frontera; su interés reside en el caso de uso vertical de asistencia en revisión de seguridad y cumplimiento normativo sobre hardware Apple.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de LiquidAI/LFM3-1.7B; el autor no detalla la arquitectura en la model card) |
-| Parámetros totales | 1,7B (según el nombre del modelo y el modelo base) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16, 8-bit affine (g=64), 5-bit affine (g=64) |
-| Idiomas soportados | inglés (en), portugués (pt); la model card declara entrenamiento 50% EN / 50% PT-BR |
-| Licencia | LFM 1.0 (license_name: lfm1.0, license: other) |
-| Formato de pesos | safetensors en formato MLX (subcarpetas bf16/, 8bit/, 5bit/) |
+| Arquitectura | No disponible (derivada de LiquidAI/LFM3-1.7B; el tag `lfm3` sugiere arquitectura LFM3 de Liquid AI, sin detalle en la model card) |
+| Parametros totales | 1.7B (indicado en el nombre del modelo y en el modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16, 8bit, 5bit (MLX); 4bit excluida por fallo en el control de calidad bilingüe |
+| Idiomas soportados | Inglés (en) y portugués (pt), con entrenamiento 50 % EN / 50 % PT-BR |
+| Licencia | lfm1.0 (categoría "other") |
+| Formato de pesos | safetensors (MLX); existe edición GGUF en Walkowicz/kairos-sotos-3.0-1.7b |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base ni los detalles del proceso de ajuste fino. Se sabe que parte de LiquidAI/LFM3-1.7B y que el ajuste se orientó a ciberseguridad defensiva y auditoría de privacidad, con una composición de datos declarada de 50% inglés y 50% portugués de Brasil. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras.
+La model card no detalla la arquitectura interna del modelo base LFM3-1.7B ni los datos de entrenamiento del fine-tune (número de tokens, composición del dataset, uso de RLHF/DPO). Los tags indican `lfm3`, `mlx-vlm` y `text-generation`, y el modelo se carga mediante `mlx-vlm >= 0.8.0` (la librería `mlx-lm` no soporta `lfm3`). El ajuste se realizó sobre LiquidAI/LFM3-1.7B con un enfoque bilingüe equilibrado (50 % inglés / 50 % portugués de Brasil) y temática de ciberseguridad defensiva, AppSec, privacidad, GDPR/LGPD, OWASP y CWE.
 
-La innovación técnica destacable no está en la arquitectura sino en el empaquetado: el autor publica tres variantes MLX con métricas de paridad frente a BF16 (carga con `strict=True`, paridad top-1 nativa, similitud coseno y KL medio). Según esos datos, la variante 8bit alcanza un 100% de paridad top-1 nativa, coseno 0,9084 y KL medio 0,2691 frente a BF16; la variante 5bit baja al 50% de paridad top-1, coseno 0,8376 y KL 0,6394. La carga requiere `mlx-vlm >= 0.8.0`, ya que `mlx-lm` no soporta el esquema `lfm3`.
+Un detalle técnico destacable es la verificación de calidad por cuantización: la variante 4bit (0,97 GB) fue retirada tras fallar el control de calidad bilingüe por deriva de identidad en portugués (KL=1.6696), mientras que 5bit y 8bit mantienen la estabilidad bilingüe. El autor reporta pruebas de carga con `strict=True`, paridad de forward con `QuantizedLinear` nativo y sondas en CPU sobre `mlx==0.32.4`; los benchmarks en GPU Metal requieren ejecución en macOS ARM64.
 
 ## Capacidades
 
-- Generación de texto en inglés y portugués de Brasil, con especialización declarada en ciberseguridad defensiva y AppSec.
-- Asistencia en auditoría de privacidad y cumplimiento normativo (GDPR, LGPD), según los tags del modelo.
-- Referencia a marcos y taxonomías de seguridad: OWASP y CWE aparecen como tags del repositorio.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multimodales: el repositorio se etiqueta con `mlx-vlm`, pero la model card no documenta entrada de imagen ni audio; el pipeline declarado es text-generation.
-- Modo thinking explícito: no disponible.
+- Generación de texto en inglés y portugués (PT-BR), con entrenamiento equilibrado entre ambos idiomas.
+- Especialización en ciberseguridad defensiva y AppSec: análisis orientado a OWASP y CWE.
+- Auditoría de privacidad y cumplimiento normativo: GDPR (RGPD) y LGPD.
+- Razonamiento y análisis técnico en el dominio de seguridad (según la temática del fine-tune).
+- No se documenta soporte de tool calling / function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
+- No se documenta modo de razonamiento (thinking), visión, audio ni otras modalidades; el pipeline es `text-generation`.
+- Ejecución local en Apple Silicon mediante MLX (`mlx-vlm >= 0.8.0`).
 
 ## Casos de uso
 
-- Revisión de código orientada a AppSec: el modelo puede señalizar patrones asociados a CWE y a las categorías de OWASP en fragmentos de código, como primer filtro en una revisión manual posterior.
-- Auditoría de cumplimiento GDPR/LGPD: apoyo en la identificación de tratamientos de datos personales y en la redacción de borradores de evaluaciones de impacto, dado su ajuste declarado en privacidad.
-- Asistencia bilingüe EN/PT-BR para equipos de seguridad: permite mantener un mismo flujo de revisión en inglés y portugués sin cambiar de modelo, gracias a su entrenamiento declarado al 50% en cada idioma.
-- Despliegue local en Apple Silicon: al publicarse en MLX con variantes de 5bit (1,19 GB) y 8bit (1,84 GB), es viable ejecutarlo en un Mac portátil para tareas de asistencia sin conexión.
-- Generación de borradores de políticas y checklists de seguridad: puede producir textos preliminares sobre controles, que el equipo de seguridad revisa y valida.
-- Formación y concienciación: generación de explicaciones y ejemplos sobre vulnerabilidades y obligaciones de privacidad para materiales internos en inglés o portugués.
-- Prototipado rápido de asistentes verticales de seguridad: su tamaño reducido y su licencia heredada permiten experimentar en local antes de escalar a modelos mayores.
+- Revisión de código orientada a seguridad: el modelo puede analizar fragmentos de código y señalar patrones asociados a CWE y OWASP, aprovechando su ajuste específico en AppSec para priorizar hallazgos en pipelines de revisión.
+- Auditoría de cumplimiento RGPD/LGPD: puede redactar y revisar checklists, evaluaciones de impacto y descripciones de flujos de datos en inglés o portugués, lo que resulta útil para equipos que operan en mercados europeo y brasileño.
+- Asistencia en documentación de privacidad: generación de borradores de políticas de privacidad, registros de actividades de tratamiento y avisos legales bilingües, con revisión humana posterior.
+- Formación y concienciación en seguridad: producción de explicaciones didácticas sobre vulnerabilidades comunes (OWASP Top 10, familias CWE) en inglés y portugués para equipos internos.
+- Triage de alertas de seguridad: clasificación y resumen de informes o alertas en texto, con salida en el idioma del analista (EN/PT), ejecutándose en local para no exponer datos sensibles.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local sobre Apple Silicon vía MLX, es adecuado para análisis de documentos confidenciales sin enviar datos a servicios externos, alineado con el enfoque de privacidad del propio modelo.
+- Soporte bilingüe en mesa de ayuda de seguridad: respuestas y resúmenes técnicos en inglés y portugués de Brasil para equipos distribuidos.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros). Solo incluye métricas internas de paridad de cuantización frente a BF16:
-
-| Subcarpeta | Cuantización | Tamaño de pesos | Tensores | Carga `strict=True` | Paridad top-1 nativa vs BF16 | Coseno | KL medio vs BF16 |
-|---|---|---|---|---|---|---|---|
-| 5bit/ | 5-bit affine (g=64) | 1,19 GB | 594 | 15,00 s | 50% | 0,8376 | 0,6394 |
-| 8bit/ | 8-bit affine (g=64) | 1,84 GB | 594 | 10,40 s | 100% | 0,9084 | 0,2691 |
-| bf16/ | BF16 | 3,46 GB | 286 | 32,38 s | 100% | — | — |
-
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una métrica de control de calidad para la cuantización 4bit retirada (KL=1.6696 por deriva de identidad en portugués), sin valores comparativos de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 1,2 GB para la variante 5bit, 1,9 GB para 8bit y 3,5 GB para BF16, según los tamaños de pesos publicados (sin contar overhead del runtime).
-- Plataforma: exclusivamente Apple Silicon (macOS ARM64); los benchmarks Metal GPU requieren ejecución nativa en ARM64 según la model card.
-- GPU NVIDIA (A100, H100, RTX 4090): no soportadas por este repositorio MLX; para esos entornos existe la edición GGUF en Walkowicz/kairos-sotos-3.0-1.7b.
-- GPU de consumo: cabe en cualquier Mac con memoria unificada suficiente; la variante 5bit es la más ligera para equipos con poca memoria.
-- Despliegue: `mlx-vlm >= 0.8.0` (probado con `mlx==0.32.4`); `mlx-lm` no carga el esquema `lfm3`. Para Ollama/GGUF, usar la edición GGUF enlazada en la model card.
-- Latencia y throughput: no disponibles; la model card solo reporta tiempos de carga (10,40 s para 8bit, 15,00 s para 5bit, 32,38 s para BF16).
+- VRAM/RAM estimada: el repo ocupa 6,5 GB e incluye las variantes bf16, 8bit y 5bit. La variante 4bit (0,97 GB) no se distribuye. Para bf16 de 1.7B se estima en torno a 3,4 GB de pesos; 8bit y 5bit reducen el consumo proporcionalmente (cifras exactas por variante no disponibles en la información proporcionada).
+- GPU recomendadas: hardware Apple Silicon (macOS ARM64) con GPU Metal; los benchmarks en GPU Metal requieren ejecución en macOS ARM64 según el autor.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon (Mac con chip M-series); no se documenta soporte para GPU NVIDIA/AMD en esta edición MLX.
+- Opciones de despliegue: `mlx-vlm >= 0.8.0` (obligatorio; `mlx-lm` no carga `lfm3`), con `mlx==0.32.4` verificado. Para Ollama/GGUF existe la edición separada Walkowicz/kairos-sotos-3.0-1.7b.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Formato |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kairos Sotos 3.0 1.7B (MLX) | 1,7B | no disponible | Ciberseguridad defensiva, GDPR/LGPD, EN/PT-BR | LFM 1.0 | MLX safetensors |
-| LiquidAI/LFM3-1.7B (base) | 1,7B | no disponible | Propósito general | LFM 1.0 | safetensors |
-| Walkowicz/kairos-sotos-3.0-1.7b (GGUF) | 1,7B | no disponible | Misma especialización | LFM 1.0 | GGUF |
+| Kairos Sotos 3.0 1.7B (MLX) | 1.7B | No disponible | Ciberseguridad defensiva, RGPD/LGPD, EN/PT | lfm1.0 | Hugging Face (MLX y GGUF) |
+| LiquidAI/LFM3-1.7B | 1.7B | No disponible | Modelo base generalista | No disponible en la información proporcionada | Hugging Face |
+| Alternativas de 1-2B especializadas en seguridad | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. La comparación se limita a parámetros, licencia y formato de distribución.
+No se dispone de datos de rendimiento comparativo ni de otras alternativas equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho y tamaño reducido (1,7B): su capacidad de razonamiento y conocimiento general es limitada frente a modelos mayores; no debe usarse como única línea de defensa en seguridad.
-- Riesgo de alucinación: en dominios técnicos como CWE, OWASP o normativa GDPR/LGPD, puede generar referencias inexactas o controles inventados; requiere validación humana.
-- Idiomas: solo inglés y portugués de Brasil; no hay soporte declarado de castellano ni de otros idiomas.
-- Licencia LFM 1.0: es una licencia "other" con términos específicos; deben revisarse las restricciones de uso comercial antes de desplegarlo en producción.
-- Cuantización 4bit no disponible: el autor la retiró por fallo en la puerta de calidad bilingüe (KL=1,6696), por lo que no existe una variante aún más ligera validada.
-- Runtime restringido: requiere `mlx-vlm >= 0.8.0` y macOS ARM64; no es portable a entornos Linux/NVIDIA sin usar la edición GGUF.
-- Sin benchmarks públicos de tareas: no hay evidencia publicada de rendimiento en MMLU, HumanEval u otros, lo que dificulta evaluar su calidad frente a alternativas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validación comunitaria ni casos de uso reportados por terceros.
-- Fecha de creación del repositorio: 2026-11-23, según los metadatos de Hugging Face.
+- Sesgos conocidos: no documentados; el entrenamiento bilingüe 50/50 EN/PT-BR puede implicar un sesgo hacia el portugués de Brasil frente a otras variantes del portugués.
+- Riesgo de alucinación: presente como en cualquier modelo de 1.7B; en tareas de seguridad y cumplimiento las salidas deben validarse con revisión humana.
+- Limitaciones de contexto e idioma: solo se declaran inglés y portugués; la longitud de contexto no está documentada.
+- Restricciones de licencia: licencia `lfm1.0` (categoría "other"); deben revisarse los términos del archivo LICENSE antes de uso comercial.
+- Caveat de producción: la cuantización 4bit fue retirada por deriva de identidad en portugués (KL=1.6696); usar 5bit, 8bit o bf16 para mantener estabilidad bilingüe.
+- Dependencia de runtime: requiere `mlx-vlm >= 0.8.0` y macOS ARM64 para GPU Metal; `mlx-lm` no es compatible con `lfm3`.
+- El modelo está orientado a ciberseguridad defensiva; no se documenta ni se recomienda su uso ofensivo.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face (MLX): https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b-mlx
-- Edición GGUF (Ollama): https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b
+- Hugging Face (MLX): https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b-mlx
+- Hugging Face (GGUF / Ollama): https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Subcarpeta 5bit: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b-mlx/tree/main/5bit
-- Subcarpeta 8bit: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b-mlx/tree/main/8bit
-- Subcarpeta bf16: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b-mlx/tree/main/bf16
-- Licencia LFM 1.0: https://huggingface.co/Walkowicz/kairos-sotos-3.0-1.7b-mlx/blob/main/LICENSE
+- Licencia: archivo LICENSE en el repositorio del modelo

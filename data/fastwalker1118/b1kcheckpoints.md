@@ -2,86 +2,93 @@
 
 ## Resumen
 
-El repositorio `fastwalker1118/b1kcheckpoints` contiene checkpoints de fine-tuning de un modelo de política robótica para el benchmark BEHAVIOR-1K, desarrollados por Ran Qi (usuario `fastwalker1118`). Se trata de dos checkpoints de una sola tarea (`task5_human_only_21k` y `task10_taskfinetune`) que parten del meta-checkpoint de 50 tareas `IliaLarchenko/behavior_50t_checkpoint`, y que han sido ajustados exclusivamente con demostraciones humanas del conjunto de retos BEHAVIOR-1K de 2026. Están pensados para evaluación offline: solo contienen los parámetros del modelo, sin `train_state`, por lo que no pueden reanudarse entrenamientos, únicamente usarse para inferencia o evaluación.
+`b1kcheckpoints` es una coleccion de checkpoints de politicas robotica de tarea unica (single-task) publicada por el usuario `fastwalker1118`, orientada a la evaluacion offline en el benchmark Behavior-1K. Se trata de fine-tunes del checkpoint ganador de 2025 (`IliaLarchenko/behavior_submission`), concretamente de `checkpoint_2` para la tarea 1 (`picking_up_trash`) y de `checkpoint_1` para la tarea 2 (`putting_away_Halloween_decorations`), combinando las 200 demos humanas oficiales con episodios de recuperacion generados por un planificador de movimiento scriptado del dataset `fastwalker1118/B1k_Recovery`.
 
-La relevancia de este repositorio radica en que ofrece checkpoints especializados en tareas concretas de manipulación robótica (colocar trampas para ratones y montar una estación de café), con una configuración de entrenamiento detallada y reproducible. El tamaño total del repositorio es de 75.8 GB, lo que sugiere modelos de gran escala, aunque la arquitectura exacta no se especifica en la documentación disponible.
+El modelo subyacente es una politica vision-language-action (VLA) del linaje pi-behavior, con configuracion `pi_behavior_b1k_fast` (FSDP en 4 GPUs, EMA, perdida auxiliar FAST) y espacio de tareas `B1K_TASK_SPACE=100`. Los checkpoints se distribuyen como parametros unicamente (sin `train_state`), por lo que sirven para inferencia y evaluacion, no para reanudar entrenamiento. El repositorio ocupa 1.226,1 GB.
+
+Es relevante ahora porque documenta una receta reproducible de mejora de politicas robotica mediante datos de recuperacion (recovery data) y metadatos de fuente de datos al estilo pi0.7, con estadisticas de normalizacion corregidas (incluido el desbloqueo de `trunk_3` y el arreglo de `base_qvel` en el marco del robot) que son criticas para no degradar la articulacion de la cintura en evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Politica vision-language-action (VLA) del linaje pi-behavior, configuracion `pi_behavior_b1k_fast` con experto de acciones y tokens FAST auxiliares; detalles de capas no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de robótica, no de texto) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (entrada multimodal imagen + estado + prompt de tarea) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica, modelo de acción robótica) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio contiene 75.8 GB, probablemente safetensors o binarios de PyTorch, pero no se indica) |
+| Idiomas soportados | no disponible (la tarea es robotica; el VLM subyacente menciona Gemma como tokenizador/embedding) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | no disponible (checkpoints de parametros; estructura exacta de ficheros no especificada) |
 
 ## Arquitectura y entrenamiento
 
-La documentación no detalla la arquitectura interna del modelo base. Se sabe que el punto de partida es `IliaLarchenko/behavior_50t_checkpoint`, un meta-checkpoint entrenado en 50 tareas de BEHAVIOR-1K, y que los dos checkpoints aquí presentados son fine-tunes de una sola tarea. El entrenamiento se realizó con demostraciones humanas (200 episodios por tarea) del conjunto `2026-challenge-demos-224`, con imágenes de cámaras a 224×224 píxeles y un estado de 23 dimensiones extraído del estado de observación original de 61 dimensiones.
+La politica sigue el esquema pi-behavior: un VLM que procesa tokens de imagen, tarea, etapa y estado, junto con un experto de acciones que genera acciones mediante flow matching normalizado, y tokens FAST auxiliares. El entrenamiento se realizo con FSDP en 4 GPU H200, batch de 128, EMA y una tasa de aprendizaje con calentamiento de 2,5e-7 a 2,5e-6 en el paso 500 y decaimiento coseno hasta 2,5e-7. Los objetivos de accion (flow matching normalizado) se recortan a ±10 sigma.
 
-Los detalles de entrenamiento incluyen: para `task5_human_only_21k`, 21 000 pasos de un plan de 30 000 (detenido antes de tiempo), batch de 224 con FSDP en 7 GPU H200, y una tasa de aprendizaje con warmup de 2000 pasos y decaimiento coseno. Para `task10_taskfinetune`, 29 999 pasos completados, batch de 256 con FSDP en 8 GPU H200, y una tasa de aprendizaje plana de 5e-6 sin calentamiento ni decaimiento. En ambos casos se usaron estadísticas de normalización corregidas (`qvelfix`) y el espacio de tareas `B1K_TASK_SPACE=100`, con embeddings de tarea ya preentrenados.
+Para la tarea 1 (`picking_up_trash`) se parte de `checkpoint_2` y se entrena con 988 episodios (200 demos humanas + 788 recuperaciones scriptadas), 1.931.447 muestras por epoca, 5 epocas planificadas (una epoca = 15.089 pasos); se publican checkpoints en los pasos 15.000 (epoca 0,99, `action_loss` 0,0635), 30.000 (epoca 1,99, 0,0461) y 45.000 (epoca 2,98, 0,0368). Para la tarea 2 (`putting_away_Halloween_decorations`) se parte de `checkpoint_1` y se entrena con 743 episodios (200 demos + 543 recuperaciones), 4.001.658 muestras por epoca, 2 epocas (una epoca = 31.262 pasos); se publican checkpoints en los pasos 30.000 (epoca 0,96, `action_loss` 0,0476) y 62.523 (epoca 2,00, 0,0372). Los videos se re-codificaron a 224x224 con Lanczos y la cadena de opciones x265 del upstream (crf 28, keyint 8), verificando la alineacion de fotogramas.
+
+Innovaciones destacables: correccion de `base_qvel` en el marco del robot (dimensiones de estado 0-2), desbloqueo de `trunk_3` solo en la tarea 1 (con estadisticas de normalizacion medidas sobre las recuperaciones, media 0 y desviacion 0,1315, porque las demos no rotan la cintura), y una variante `task2/..._srcmeta_...` que anade metadatos de fuente de datos al estilo pi0.7 (etiquetas de 7 tokens Gemma insertadas como bloque causal en el prefijo, con dropout del 15 % global y del 5 % por componente).
 
 ## Capacidades
 
-- Generacion de acciones de control para robot movil con dos brazos y pinzas, a partir de observaciones de camara (cabeza, izquierda y derecha) y estado del robot (velocidad base, posiciones articulares, etc.).
-- Prediccion de acciones de 23 dimensiones, donde el tronco y ambos brazos se predicen como deltas relativos al estado actual, mientras que la velocidad base y las pinzas se mantienen en valores absolutos.
-- Normalizacion de acciones por marca de tiempo (per-timestamp) sobre un horizonte de 30 pasos, lo que permite manejar variaciones en la escala de las acciones.
-- Capacidad de ejecutar tareas especificas de BEHAVIOR-1K: `setting_mousetraps` (colocar trampas para ratones) y `set_up_a_coffee_station_in_your_kitchen` (montar una estacion de cafe en una cocina).
-- No se reportan capacidades de lenguaje, vision general, tool calling ni razonamiento simbolico; es un modelo puramente motor para control robotico.
+- Generacion de acciones robotica de tarea unica a partir de observaciones visuales (camara de cabeza a 720x720 y camaras de muneca a 480x480 en origen, re-codificadas a 224x224) y estado del robot.
+- Ejecucion de politicas entrenadas para dos tareas concretas de Behavior-1K: `picking_up_trash` y `putting_away_Halloween_decorations`.
+- Manejo de recuperacion ante fallos: los datos de recuperacion provienen de fotogramas de fallo detectados en rollouts, lo que permite al modelo reaccionar a estados fuera de distribucion de las demos humanas.
+- Condicionamiento por metadatos de fuente de datos (variante `srcmeta`): el prompt puede etiquetarse como `human teleoperation` o `scripted motion planner`.
+- Soporte de inferencia con estadisticas de normalizacion propias por checkpoint (cada checkpoint incluye `assets/`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision generalista, audio ni thinking mode; el uso es exclusivamente robotico.
 
 ## Casos de uso
 
-- Evaluacion offline de politicas robotica en el benchmark BEHAVIOR-1K: al ser checkpoints de solo parametros, permiten ejecutar rollouts en simulacion para medir la tasa de exito de la tarea sin necesidad de reentrenar.
-- Fine-tuning adicional sobre tareas similares: aunque no se puede reanudar el entrenamiento desde estos checkpoints (no incluyen `train_state`), sus parametros pueden usarse como inicializacion para nuevos fine-tunes con otros datos.
-- Comparacion de metodos de normalizacion y aumento de datos: el checkpoint `task10_taskfinetune` incluye una advertencia sobre la codificacion de video (x264 vs x265) que permite estudiar el impacto de la calidad de entrada en el rendimiento.
-- Desarrollo de sistemas de control robotico para manipulacion de objetos cotidianos: las tareas cubiertas (trampas para ratones, estacion de cafe) son representativas de escenarios domesticos, utiles para investigacion en robotica asistencial.
-- Reproduccion de experimentos de aprendizaje por imitacion: los detalles de entrenamiento (LR, batch, datos) estan documentados, lo que facilita replicar el proceso y comparar variantes.
-- Analisis de robustez frente a variaciones de codificacion de video: la model card senala diferencias en la nitidez de las imagenes de entrada, lo que permite estudiar la sensibilidad del modelo a artefactos de compresion.
+- Evaluacion offline de politicas en Behavior-1K: cargar cada checkpoint con sus estadisticas de normalizacion de `assets/` y ejecutar rollouts en el simulador para medir el exito en `picking_up_trash` y `putting_away_Halloween_decorations`, sin necesidad de reentrenar.
+- Comparativa de recetas de datos de recuperacion: los checkpoints por epoca (pasos 15.000, 30.000, 45.000 en tarea 1; 30.000 y 62.523 en tarea 2) permiten analizar el efecto del numero de epocas sobre `action_loss` y sobre el comportamiento en rollouts.
+- Estudio de metadatos de fuente de datos: la variante `srcmeta` permite evaluar con etiqueta `human` o `planner` y comparar el impacto de condicionar la politica por el origen de los datos, siguiendo el enfoque de pi0.7.
+- Base para fine-tuning posterior en robotica de manipulacion: al ser checkpoints de parametros sin `train_state`, sirven como inicializacion para nuevas tareas o para ajustar con datos propios de un brazo robotico con espacio de acciones compatible.
+- Analisis de fallos y recuperacion: los episodios de recuperacion parten de fotogramas de fallo de `checkpoint_1` y variantes editadas, utiles para estudiar la robustez de la politica ante estados fuera de distribucion.
+- Investigacion en normalizacion de estados roboticos: la correccion de `base_qvel` y el desbloqueo de `trunk_3` documentan un caso practico de estadisticas de normalizacion mal escaladas que degradan la articulacion de la cintura.
 
 ## Benchmarks y rendimiento
 
-Solo se dispone de un resultado de evaluacion por rollout, reportado en la model card para `task10_taskfinetune`:
-
-| Checkpoint | Tasa de exito (20 instancias public_test) | q medio |
-|---|---|---|
-| `task10_taskfinetune` | 0.0 % | 0.1917 |
-| `checkpoint_1` oficial | 5.0 % | 0.1750 |
-
-La diferencia no es estadisticamente significativa (prueba de signos, p = 1.000). Para `task5_human_only_21k` no se ha realizado ninguna evaluacion por rollout; solo se reporta una `action_loss` de entrenamiento de 0.0209 en el paso 21 775, que no es comparable entre tareas ni indicativa de exito.
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta `action_loss` en conjunto de entrenamiento (sin split de validacion ni rollouts): 0,0635 / 0,0461 / 0,0368 en los pasos 15.000 / 30.000 / 45.000 de la tarea 1, y 0,0476 / 0,0372 en los pasos 30.000 / 62.523 de la tarea 2.
 
 ## Requisitos de hardware
 
-- Entrenamiento: se utilizaron 7 GPU H200 (80 GB cada una) para `task5` y 8 GPU H200 para `task10`, con FSDP. Esto da una idea de la escala: el modelo no cabe en una GPU de consumo.
-- Inferencia: no se especifican requisitos de VRAM, pero dado el tamaño del repositorio (75.8 GB) y la arquitectura de vision-language-action tipica en BEHAVIOR-1K, se estima que se necesitan al menos 40-80 GB de VRAM para cargar los pesos en precision completa. Con cuantizacion (no disponible) podria reducirse, pero no hay datos.
-- GPU recomendadas: NVIDIA H100, A100 80 GB, o similares con gran memoria. No es viable en GPUs de consumo como RTX 4090 (24 GB) sin cuantizacion agresiva, que no esta documentada.
-- Opciones de despliegue: al ser un modelo de PyTorch probablemente, se podria servir con vLLM (si soporta este tipo de modelos), pero no hay indicaciones. Lo mas razonable es usar scripts de evaluacion propios en PyTorch con FSDP o DDP.
+- Entrenamiento: 4 GPU H200 con FSDP, batch 128 (dato de la model card).
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 1.226,1 GB, por lo que el despliegue completo requiere almacenamiento y memoria considerables.
+- GPU recomendadas: no disponible de forma explicita; por el regimen de entrenamiento (H200) se espera que la inferencia sea viable en GPU de centro de datos, pero no se confirma.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama ni TGI; el pipeline declarado es `robotics`).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la misma categoria (politicas robotica para BEHAVIOR-1K). El unico punto de referencia es el checkpoint base `IliaLarchenko/behavior_50t_checkpoint` y el checkpoint oficial `checkpoint_1` mencionado en la evaluacion de `task10`. Ambos son del mismo ecosistema, pero no se proporcionan especificaciones detalladas de ellos. Por tanto, no es posible realizar una comparativa exhaustiva.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `fastwalker1118/b1kcheckpoints` | no disponible | no disponible | `action_loss` de entrenamiento 0,0368-0,0635 (sin rollouts) | Apache-2.0 | Hugging Face, 0 descargas, 0 likes |
+| `IliaLarchenko/behavior_submission` (`checkpoint_1`, `checkpoint_2`) | no disponible | no disponible | ganador de 2025 en Behavior-1K segun la model card | no disponible | Hugging Face |
+| `IliaLarchenko/behavior_50t_checkpoint` | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los checkpoints son de solo inferencia: no incluyen `train_state`, por lo que no se puede reanudar el entrenamiento desde ellos.
-- El checkpoint `task5_human_only_21k` esta incompleto (21 000 de 30 000 pasos planeados), lo que puede afectar a su rendimiento final.
-- No hay conjunto de validacion ni evaluacion por rollout para `task5`; la `action_loss` reportada es solo de entrenamiento y no indica exito en la tarea.
-- La `action_loss` no es comparable entre tareas debido a la variacion en la duracion de los episodios (hasta 6 veces).
-- Para `task10`, la tasa de exito en evaluacion es 0.0 % (aunque no significativa frente al 5.0 % del oficial), lo que sugiere que el modelo puede no generalizar bien a instancias no vistas.
-- La codificacion de video de los datos de entrenamiento (`x264 crf=20.0`) es mas suave que la de otros conjuntos (`x265 crf=28.0`), lo que podria introducir un sesgo en las caracteristicas visuales aprendidas.
-- Un archivo de video fuente tuvo que ser re-codificado por falta de atomo moov, lo que introduce una pequena variacion en los datos.
-- La licencia Apache 2.0 permite uso comercial, pero no se garantiza la ausencia de sesgos en los datos de demostracion humana.
+- Los checkpoints son solo de parametros: no incluyen `train_state`, por lo que no se pueden reanudar entrenamientos desde ellos; uso limitado a inferencia y evaluacion.
+- `action_loss` es exclusivamente de entrenamiento, sin split de validacion ni rollouts publicados; no hay evidencia de rendimiento en evaluacion.
+- Es imprescindible cargar las estadisticas de normalizacion de `assets/` de cada checkpoint y no las de `checkpoint_2` de 2025: con las antiguas, la entrada y salida de la cintura (`trunk_3`) quedan mal escaladas.
+- En la tarea 2, `trunk_3` permanece congelado porque las recuperaciones no rotan la cintura; en la tarea 1 se desbloquea con estadisticas medidas sobre recuperaciones (std 0,1315), lo que implica comportamiento distinto entre tareas.
+- La variante `srcmeta` requiere aplicar el parche `task2/source_meta.py` y fijar la etiqueta en inferencia; sin el parche, los pesos se ejecutan sin bloque de etiqueta.
+- Los objetivos de accion se recortan a ±10 sigma porque las recuperaciones del planificador tienen inicios de chunk ocasionalmente muy alejados; esto puede limitar la expresividad en estados extremos.
+- El modelo es de tarea unica y especifico de Behavior-1K; no se documentan capacidades generales de lenguaje, vision, tool calling ni multilingues.
+- Sesgos conocidos, riesgo de alucinacion en sentido linguistico y restricciones comerciales adicionales: no disponibles; la licencia declarada es Apache-2.0.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/fastwalker1118/b1kcheckpoints
-- Dataset de rollout asociado: https://huggingface.co/datasets/fastwalker1118/B1k_rollout
-- Perfil del autor en Hugging Face: https://huggingface.co/fastwalker1118
-- Perfil del autor en GitHub: https://github.com/fastwalker1118
+- Repositorio Hugging Face: https://huggingface.co/fastwalker1118/b1kcheckpoints
+- Checkpoint tarea 1, epoca 1: https://huggingface.co/fastwalker1118/b1kcheckpoints/tree/main/task1/task1_demo_recovery_epoch1_15000
+- Checkpoint tarea 1, epoca 2: https://huggingface.co/fastwalker1118/b1kcheckpoints/tree/main/task1/task1_demo_recovery_epoch2_30000
+- Checkpoint tarea 1, epoca 3: https://huggingface.co/fastwalker1118/b1kcheckpoints/tree/main/task1/task1_demo_recovery_epoch3_45000
+- Checkpoint tarea 2, epoca 1: https://huggingface.co/fastwalker1118/b1kcheckpoints/tree/main/task2/task2_demo_recovery_video_r0a_epoch1_30000
+- Checkpoint tarea 2, epoca 2: https://huggingface.co/fastwalker1118/b1kcheckpoints/tree/main/task2/task2_demo_recovery_video_r0a_epoch2_62523
+- Parche de metadatos de fuente: https://huggingface.co/fastwalker1118/b1kcheckpoints/blob/main/task2/source_meta.py
+- Dataset de recuperacion: https://huggingface.co/fastwalker1118/B1k_Recovery
 - Modelo base: https://huggingface.co/IliaLarchenko/behavior_50t_checkpoint
+- Envio ganador de 2025: https://huggingface.co/IliaLarchenko/behavior_submission
+- Referencia pi0.7 citada en la model card: arXiv 2604.15483

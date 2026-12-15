@@ -5,7 +5,7 @@
   "author": "MRobino",
   "url": "https://huggingface.co/MRobino/wav2vec2-xlsr-53-espeak-british-contradictions",
   "created_at": "2026-12-14T23:07:15.000Z",
-  "updated_at": "2026-12-14T23:41:35.000Z",
+  "updated_at": "2026-12-15T00:36:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

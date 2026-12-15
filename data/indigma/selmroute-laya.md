@@ -2,115 +2,84 @@
 
 ## Resumen
 
-SeLMRoute-Laya es un router de despliegue basado en CatBoost que predice el rendimiento de 20 LLM candidatos a partir de 40 características semánticas probabilísticas extraídas con Laya. No es un modelo generativo: no produce texto, no razona y no invoca a los modelos candidatos, sino que asigna una puntuación de rendimiento a cada uno para que una política de enrutado los ordene. Lo publica Indigma bajo licencia Apache 2.0.
+SeLMRoute-Laya es un modelo de enrutamiento de LLM (no un modelo generativo) desarrollado por Indigma. Se trata de un `CatBoostRegressor` entrenado con el objetivo `MultiRMSE` que predice el rendimiento de 20 LLM candidatos a partir de 40 características semánticas probabilísticas extraídas con Laya. El pipeline completo es: consulta → evidencia semántica de Laya → vector `ProbabilityMass` de 40 dimensiones → 20 puntuaciones predichas → ranking de candidatos.
 
-El pipeline completo es: consulta → evidencia semántica de Laya → vector ProbabilityMass de 40 dimensiones → 20 puntuaciones predichas → ranking de candidatos. Técnicamente es un `CatBoostRegressor` con objetivo `MultiRMSE` que consume características numéricas, nunca texto crudo. La entrada se construye con 8 probabilidades binarias y 8 distribuciones ordinales de cuatro niveles (8 + 8 × 4 = 40 valores).
+El modelo no genera respuestas ni invoca al LLM seleccionado: únicamente produce puntuaciones de regresión para ordenar candidatos. Las salidas no son probabilidades calibradas y no están garantizadas en el rango [0, 1]. Es relevante como componente de infraestructura para sistemas de enrutamiento de LLM orientados al rendimiento, con un enfoque interpretable y basado en características semánticas explícitas en lugar de texto crudo.
 
-Su interés actual está en que hace explícita la representación usada para enrutar: 16 juicios semánticos interpretables y tipados en lugar de embeddings opacos o clústeres de ejemplos similares, que es el enfoque dominante en la literatura previa de model routing. El repositorio de Hugging Face ocupa 0,0 GB y registraba 0 descargas y 0 likes en el momento de la consulta.
+La arquitectura es un árbol potenciado (CatBoost) sobre características numéricas, no un transformer. La longitud de contexto, el número de parámetros y el soporte multilingüe no aplican en el sentido habitual de un LLM y no están disponibles en la información proporcionada.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting sobre árboles de decisión (CatBoost), objetivo MultiRMSE; no es un transformer ni una red neuronal |
-| Parámetros totales | no disponible (no se publica número de árboles, profundidad ni número de hojas) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (la entrada es un vector fijo de 40 características numéricas; el modelo no procesa texto) |
-| Tipos de cuantización | no aplica (modelo de árboles; el checkpoint se distribuye como binario CatBoost) |
-| Idiomas soportados | no disponible (no consume texto; heredaría las capacidades del extractor Laya, no documentadas en esta ficha) |
+| Arquitectura | CatBoost (`CatBoostRegressor` con objetivo `MultiRMSE`), árboles potenciados sobre características numéricas |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (no procesa texto crudo; consume 40 características numéricas) |
+| Tipos de cuantización | no disponible (no se documentan cuantizaciones; el checkpoint es `model.cbm`) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `model.cbm` (checkpoint binario de CatBoost) acompañado de `metadata.json` |
-| Librería | catboost |
-| Tarea | Regresión multi-salida: 20 puntuaciones de rendimiento, una por modelo candidato |
-| Dimensión de entrada | 40 características numéricas, en orden fijo |
-| Modelos candidatos | 20 |
-| Ficheros del repositorio | `model.cbm`, `metadata.json`, `inference.py`, `requirements.txt`, `LICENSE`, `NOTICE`, `CITATION.cff` |
-| Tamaño del repositorio | 0,0 GB |
-| Fecha de publicación | 2026-10-01 |
+| Formato de pesos | `model.cbm` (formato nativo de CatBoost) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es un `CatBoostRegressor` entrenado con el objetivo `MultiRMSE`, que permite regresión multi-objetivo prediciendo simultáneamente las 20 puntuaciones de los modelos candidatos. La entrada es un vector ProbabilityMass de 40 dimensiones que codifica 16 juicios semánticos sobre la consulta: 8 probabilidades binarias (columnas con sufijo `__noul`) y 8 distribuciones de cuatro niveles (columnas `__p__0` a `__p__3`). Entre las sondas binarias documentadas están `math_reasoning`, `code_reasoning`, `formal_logic`, `factual_recall`, `social_affective`, `tool_interaction`, `external_knowledge` y `current_information`; entre las ordinales solo se detallan `domain_specialization` y `reasoning_depth`, ya que la model card disponible aparece truncada en ese punto. La sonda diagnóstica `task_family` y las columnas auxiliares quedan excluidas de la entrada del checkpoint.
+El modelo es un `CatBoostRegressor` con objetivo `MultiRMSE` que mapea un vector de 40 características semánticas a 20 puntuaciones de rendimiento predichas, una por cada LLM candidato. Las características provienen de 16 sondas semánticas extraídas con Laya: ocho probabilidades binarias (columnas con sufijo `__noul`) y ocho distribuciones de cuatro niveles (columnas con sufijo `__p__0` a `__p__3`), lo que da 8 + 8 × 4 = 40 entradas. Las sondas cubren ámbitos como razonamiento matemático, razonamiento sobre código, lógica formal, recuperación factual, afecto social, interacción con herramientas, conocimiento externo, información actual y especialización de dominio, entre otras.
 
-Las características se extraen con Laya, un modelo separado que devuelve decisiones acotadas con respuesta estructurada y probabilidades. Los datos de entrenamiento proceden del dataset `Indigma-Innovations/SeLMRoute-Semantic-Features` y la evaluación del benchmark `NPULH/LLMRouterBench`. No se especifican en la información disponible el número de muestras de entrenamiento, la composición del dataset, ni si hubo ajuste por RLHF o DPO (técnicas no aplicables a un modelo de árboles, en cualquier caso). Los hiperparámetros de entrenamiento se almacenan en `metadata.json`, pero no se detallan en la model card. La innovación técnica destacable es el estado semántico probabilístico tipado como representación explícita e interpretable para el enrutado, en contraste con routers que aprenden directamente de embeddings de consulta, representaciones internas del modelo o clústeres de ejemplos similares.
+El entrenamiento se realizó sobre los conjuntos `Indigma-Innovations/SeLMRoute-Semantic-Features` y `NPULH/LLMRouterBench`. No se especifican en la información disponible el número de tokens, la composición del dataset ni si hubo etapas de RLHF o DPO (no aplicables a un modelo de regresión de este tipo). La sonda diagnóstica `task_family` y las columnas auxiliares quedan excluidas como entradas del checkpoint. El orden exacto de características y de nombres de modelo se documenta en `metadata.json`, y es imprescindible respetarlo: la columna j de entrada debe corresponder a `feature_names[j]` y la columna k de salida a `model_names[k]`.
 
 ## Capacidades
 
-- Predicción de rendimiento: genera 20 puntuaciones de regresión, una por cada LLM candidato, ordenables para enrutado orientado a rendimiento.
-- Enrutado multi-modelo: selecciona el candidato con mayor puntuación predicha mediante ranking descendente.
-- Representación interpretable: expone 16 juicios semánticos sobre la consulta (matemáticas, código, lógica formal, recuperación factual, afecto social, uso de herramientas, conocimiento externo, información temporal, especialización de dominio y profundidad de razonamiento, entre otros).
-- Extracción de características en vivo: permite procesar consultas nuevas extrayendo el mismo esquema semántico con Laya, mediante la dependencia opcional `live-laya` y `laya==0.3.5`.
-- Integración en pipelines numéricos: consume y produce arrays de NumPy/Pandas, lo que facilita su inserción en servicios de enrutado existentes.
-- No soporta generación de texto, tool calling, function calling, uso como agente, razonamiento multi-paso propio ni capacidades de visión o audio.
-- No invoca al LLM seleccionado ni gestiona la conversación: esa responsabilidad queda fuera del modelo.
-- Capacidades multilingües: no disponible.
+- Predicción de rendimiento de 20 LLM candidatos a partir de 40 características semánticas numéricas.
+- Ranking de candidatos: las puntuaciones más altas se ordenan primero para enrutamiento orientado al rendimiento.
+- Enrutamiento semántico basado en evidencia probabilística extraída con Laya.
+- Modelado probabilístico e interpretable mediante características explícitas.
+- No genera texto ni respuestas; no invoca al LLM seleccionado.
+- No procesa texto crudo: requiere que las características se extraigan previamente con Laya y se alineen según `metadata.json`.
+- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingües: no aplica (no es un LLM generativo).
 
 ## Casos de uso
 
-- Pasarela de enrutado multi-LLM en producción: dado un gateway que expone 20 modelos de distintos proveedores, el router puntúa cada consulta entrante y deriva la petición al candidato con mayor rendimiento esperado, sin necesidad de invocar previamente a ningún modelo.
-- Optimización de coste por consulta: las consultas clasificadas con baja profundidad de razonamiento y sin necesidad de conocimiento externo pueden enviarse a modelos pequeños y baratos, reservando los grandes para consultas con `reasoning_depth` alto o `domain_specialization` elevada.
-- Enrutado consciente de herramientas: la sonda `tool_interaction` permite detectar consultas que exigen interacción con API o entorno y dirigirlas a modelos con soporte robusto de function calling.
-- Enrutado consciente de información temporal: la sonda `current_information` identifica consultas sensibles al tiempo, que pueden derivarse hacia modelos con acceso a búsqueda web o datos actualizados.
-- Auditoría y depuración de políticas de enrutado: al ser un modelo de árboles sobre 16 juicios explícitos, es posible inspeccionar qué características están empujando la decisión, algo inviable con routers basados en embeddings.
-- Investigación reproducible en model routing: el repositorio incluye `inference.py`, features congeladas y `metadata.json`, lo que permite replicar el experimento del paper y comparar extractores semánticos alternativos manteniendo fijo el predictor.
-- Mecanismo de abstención o escalado: si las 20 puntuaciones son bajas o están muy igualadas, el sistema puede marcar la consulta para revisión humana o para un modelo de gama alta fuera del conjunto de candidatos.
-- Enrutado por especialidad de dominio: combinando `domain_specialization` con las puntuaciones predichas, se puede construir una política que asigne consultas legales, médicas o financieras a los modelos que rinden mejor en esos dominios.
+- Enrutamiento de consultas en producción: dado un vector de 40 características semánticas extraído con Laya, el modelo devuelve 20 puntuaciones y permite seleccionar el LLM candidato con mayor rendimiento predicho para esa consulta concreta.
+- Optimización de coste y calidad: al ordenar candidatos por rendimiento predicho, un sistema puede elegir el modelo más adecuado por consulta en lugar de usar un único LLM fijo para todo el tráfico.
+- Clasificación previa de la naturaleza de la consulta: las sondas semánticas (matemáticas, código, lógica formal, conocimiento externo, información actual) permiten decidir si una consulta requiere un modelo especializado en razonamiento, en recuperación factual o en interacción con herramientas.
+- Sistemas de enrutamiento interpretables: al basarse en características explícitas y no en texto crudo, las decisiones de enrutamiento son auditables y trazables a sondas concretas.
+- Evaluación offline de políticas de enrutamiento: el checkpoint puede aplicarse sobre características congeladas del dataset `SeLMRoute-Semantic-Features` para comparar políticas de selección de modelo sin coste de inferencia de LLM.
+- Integración en pipelines de orquestación de agentes: como componente de decisión previo a la llamada al LLM, para dirigir consultas con requisitos de herramienta o de información actual hacia modelos con mejores puntuaciones predichas en esas dimensiones.
+- Investigación en model routing: punto de partida reproducible (código y características publicados) para estudiar enrutamiento semántico y modelado probabilístico de selección de LLM.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Modelo / configuración | Métrica | Resultado |
-|---|---|---|---|
-| LLMRouterBench | SeLMRoute (método del paper) | AvgAcc | 72,64 % |
-| LLMRouterBench | Mejor modelo fijo (baseline) | AvgAcc | 69,23 % |
-
-Los datos anteriores corresponden al método SeLMRoute descrito en el paper, según el resumen disponible. No se han publicado resultados de benchmarks específicos para el checkpoint `Indigma/SeLMRoute-Laya` en la información disponible, ni métricas de calibración, latencia o comparación contra routers basados en embeddings.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que el ejemplo de inferencia se ejecuta sobre una muestra del pool de entrenamiento y no constituye una evaluación en held-out.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 0 GB. CatBoost es un modelo de árboles y la inferencia se ejecuta en CPU; no requiere GPU.
-- GPU recomendadas: no aplica. CatBoost puede usar GPU para entrenamiento o predicción, pero no es necesario para este checkpoint.
-- Cabe en GPU de consumo: sí, pero es irrelevante porque no necesita GPU; se ejecuta en cualquier portátil convencional con CPU moderna.
-- RAM estimada: el repositorio ocupa 0,0 GB, por lo que el checkpoint es de tamaño reducido; la cifra exacta de memoria residente no está disponible.
-- Opciones de despliegue: Python con la librería `catboost` (el repositorio incluye `requirements.txt` e `inference.py`), e integración directa con Pandas y NumPy. vLLM, llama.cpp, Ollama y TGI no aplican, ya que no se distribuyen pesos en safetensors ni GGUF.
-- Dependencias del sistema completo: el modelo no funciona solo; requiere el extractor Laya para generar las 40 características. Para consultas nuevas hace falta la dependencia opcional `live-laya` y descargar el modelo de Laya en local. El paquete fuente del proyecto apunta a Python 3.13 y `laya==0.3.5`.
-- Latencia y throughput: no disponibles. En la práctica, el coste dominante del pipeline será la extracción semántica con Laya más que el propio router de árboles.
-- Evaluación local: el ejemplo de `inference.py` opera sobre una muestra del pool de entrenamiento, no sobre un conjunto de evaluación held-out, por lo que no sirve como medida de rendimiento.
+- VRAM estimada para inferencia: no disponible; el modelo es un `CatBoostRegressor` sobre 40 características numéricas, por lo que la inferencia es ligera y no requiere GPU dedicada en la práctica.
+- GPU recomendadas: no aplica; la inferencia de CatBoost puede ejecutarse en CPU.
+- Cabe en consumer GPU: sí, en cualquier equipo con CPU; no requiere GPU.
+- Opciones de despliegue: librería `catboost` de Python (carga de `model.cbm`), con el ejemplo `inference.py` y `requirements.txt` del repositorio. No se documentan servidores de inferencia (vLLM, TGI, Ollama, llama.cpp) porque no es un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles. La extracción de características con Laya (dependencia opcional `live-laya`, `laya==0.3.5`) es el paso potencialmente más costoso del pipeline completo; el paquete fuente apunta a Python 3.13.
 
 ## Comparativa con modelos similares
 
-| Modelo / enfoque | Tipo | Entrada | Número de candidatos | Rendimiento (LLMRouterBench, AvgAcc) | Licencia |
-|---|---|---|---|---|---|
-| SeLMRoute-Laya | CatBoost Regressor (MultiRMSE) | 40 características semánticas de Laya | 20 | no disponible para este checkpoint; 72,64 % para el método SeLMRoute | Apache 2.0 |
-| Mejor modelo fijo (baseline del benchmark) | Política constante | no aplica | 1 (siempre el mismo) | 69,23 % | no aplica |
-| Routers basados en embeddings, representaciones del modelo, preferencias o clústeres | Aprendizaje supervisado sobre representaciones latentes | Embeddings de consulta o representaciones internas | no disponible | no disponible | no disponible |
-| Laya | Modelo de decisión semántica acotada | Texto (ticket, correo, conversación, estado JSON) | no aplica (no es un router) | no aplica | no disponible en la información consultada |
-
-La información disponible no incluye especificaciones detalladas de routers alternativos concretos (parámetros, contexto, latencia o licencia), por lo que la comparación cuantitativa se limita al baseline del benchmark.
+No se dispone de información sobre modelos comparables de enrutamiento de LLM en la documentación proporcionada. No disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce respuestas, no ejecuta tool calling y no llama al LLM seleccionado. Requiere un pipeline externo completo (extracción, enrutado y ejecución) para ser útil.
-- Las salidas son puntuaciones de regresión, no probabilidades calibradas: no están garantizadas dentro del rango [0, 1] y no deben interpretarse como medidas de confianza.
-- Contrato de entrada estricto: la columna j de la entrada debe corresponder a `feature_names[j]` y la salida k a `model_names[k]` de `metadata.json`. Hay que usar las 40 características en ese orden y descartar el resto.
-- El CSV de origen tiene 112 columnas; pasar todas al router es un error explícito según la propia model card.
-- Es obligatorio emparejar el checkpoint de Laya con las características de Laya; mezclar extractores distintos invalida las predicciones.
-- El ejemplo de inferencia se ejecuta sobre una muestra del pool de entrenamiento, no sobre evaluación held-out, por lo que sobreestima el rendimiento si se usa como validación.
-- Riesgo de sobreajuste al conjunto de 20 candidatos y al benchmark LLMRouterBench: no hay garantía de generalización a modelos candidatos nuevos ni a distribuciones de consultas distintas.
-- Sesgos: no documentados. Dependen del dataset de características, del propio Laya y de la composición del conjunto de 20 modelos candidatos.
-- Riesgo de alucinación: no aplica al router en sí; sí aplica a los LLM que se seleccionen con él.
-- Idiomas soportados: no disponibles. El comportamiento multilingüe dependería de Laya, cuya cobertura no se detalla en la información consultada.
-- Repositorio sin validación comunitaria: 0 descargas y 0 likes en el momento de la consulta, y tamaño declarado de 0,0 GB. Conviene verificar que `model.cbm` esté realmente publicado, ya que la propia model card advierte de que tanto el repositorio del modelo como el del dataset deben haberse subido previamente.
-- Restricciones de licencia: el router es Apache 2.0, lo que permite uso comercial, pero Laya se distribuye por separado y su licencia debe verificarse antes de desplegar el pipeline completo.
-- Dependencia de versiones concretas (`laya==0.3.5`, Python 3.13) que conviene fijar en producción.
+- Las salidas son puntuaciones de regresión, no probabilidades calibradas, y no están garantizadas en el rango [0, 1].
+- El modelo no genera respuestas ni llama al LLM seleccionado; es solo un componente de enrutamiento.
+- Requiere extracción previa de características con Laya y alineación estricta con `metadata.json`; usar todas las columnas del CSV fuente (112 columnas) es incorrecto.
+- El checkpoint debe emparejarse con la versión correspondiente de Laya (`laya==0.3.5` según el proyecto fuente).
+- El ejemplo de inferencia se ejecuta sobre una muestra del pool de entrenamiento, no sobre evaluación held-out.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero las predicciones de rendimiento pueden ser inexactas fuera de la distribución de entrenamiento.
+- Restricciones de licencia: Apache 2.0; se incluyen `LICENSE`, `NOTICE` y `CITATION.cff` en el repositorio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el tamaño del repo se reporta como 0.0 GB.
+- Idiomas soportados: no disponibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Indigma/SeLMRoute-Laya
+- Hugging Face: https://huggingface.co/Indigma/SeLMRoute-Laya
 - Paper: https://arxiv.org/abs/2609.34736
 - Código fuente: https://github.com/Indigma-Innovations/SeLMRoute
-- Instrucciones de enrutado en vivo (notebook 3): https://github.com/Indigma-Innovations/SeLMRoute#6-notebook-3-optional-live-routing-of-a-new-query
-- Dataset de características congeladas: https://huggingface.co/datasets/Indigma-Innovations/SeLMRoute-Semantic-Features
-- Benchmark LLMRouterBench: https://huggingface.co/datasets/NPULH/LLMRouterBench
-- Modelo Laya: https://huggingface.co/convaiinnovations/laya
-- Resumen del paper en AGI Hunt: https://agihunt.info/en/papers/2609.34736
-- Blog sobre Laya: https://huggingface.co/blog/sora-2/laya-ai-model-how-it-works-run-it-locally-and-eval
+- Características congeladas: https://huggingface.co/datasets/Indigma-Innovations/SeLMRoute-Semantic-Features
+- Instrucciones de enrutamiento en vivo: https://github.com/Indigma-Innovations/SeLMRoute#6-notebook-3-optional-live-routing-of-a-new-query

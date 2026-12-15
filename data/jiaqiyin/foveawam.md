@@ -2,99 +2,94 @@
 
 ## Resumen
 
-FoveaWAM es un modelo world-action para manipulacion robotica de objetos que siguen moviendose mientras la politica calcula. Lo desarrolla JiaqiYin y se publica como checkpoint de simulacion asociado a los resultados principales del paper en el benchmark OnTimeBench. A diferencia de los modelos world que predicen video futuro completo, FoveaWAM asigna a cada parte de la escena la precision que su rol requiere: el objetivo se predice como trayectoria SE(3), el entorno como flujo 3D disperso y la escena estatica no se predice en absoluto.
+FoveaWAM es un modelo mundo-acción (world-action model) para manipulación robótica de objetos en movimiento, desarrollado por Jiaqi Yin y colaboradores (Pekín). A diferencia de los enfoques que predicen vídeo futuro completo, FoveaWAM asigna a cada parte de la escena la precisión que su rol requiere: el objeto objetivo se pronostica como una trayectoria SE(3), el entorno como flujo 3D disperso y la escena estática no se modela. Esto reduce el coste computacional y permite que la política actúe en 15,1 ms (p95) en una sola RTX 5090.
 
-La arquitectura combina un encoder de imagen MAE ViT-B/16 congelado con un transformer compartido entre un stream de mundo y un stream de accion, sumando 272M parametros entrenables. La politica lee un frame RGB-D calibrado de 224 x 224 y los ultimos 350 ms de poses del objetivo y del efector final, muestreados a 20 Hz, y devuelve ocho comandos consecutivos de 50 ms cada uno. En inferencia, las cabezas de prediccion del stream de mundo se omiten y el stream de accion reutiliza sus features cacheadas durante cinco pasos de flow-matching.
+El modelo combina un flujo mundo y un flujo de acción que comparten un transformer con 272M parámetros entrenables sobre un codificador de imagen MAE ViT-B/16 congelado. Se entrenó desde cero sobre las 11.200 demostraciones de entrenamiento de OnTimeBench durante 10 épocas (paso 25.870). Con la escena en movimiento durante la inferencia, alcanza un 82,1% de éxito en 1.400 escenas de test reservadas, 20,8 puntos por encima del mejor baseline.
 
-El modelo es relevante porque aborda explicitamente el desfase temporal entre percepcion y actuacion en manipulacion dinamica: con la escena avanzando durante la inferencia (protocolo Native), alcanza un 82,1% de exito en 1.400 escenas de test retenidas, 20,8 puntos por encima del mejor baseline, con una latencia p95 de 15,1 ms en una RTX 5090. El checkpoint esta pensado para investigacion y evaluacion en simulacion, no para despliegue directo en hardware.
+El checkpoint liberado corresponde únicamente a simulación en OnTimeBench, con cámara fija y pose del objetivo leída del simulador; no es una política de manipulación general ni funciona en hardware real sin reentrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer compartido entre stream de mundo y stream de accion, con encoder de imagen MAE ViT-B/16 congelado |
-| Parametros totales | 272M entrenables sobre el encoder MAE congelado (no se detalla el total incluyendo el encoder) |
+| Arquitectura | Transformer compartido con flujo mundo y flujo de acción; codificador de imagen MAE ViT-B/16 congelado |
+| Parametros totales | 272M entrenables (más el codificador MAE ViT-B/16 congelado) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana temporal de 350 ms de poses a 20 Hz; un frame RGB-D de 224 x 224 por query) |
-| Tipos de cuantizacion | no disponible (pesos en FP32; entrenamiento en BF16 y inferencia de benchmark en BF16) |
-| Idiomas soportados | no disponible (modelo de robotica, sin capacidades linguisticas descritas) |
-| Licencia | foveawam-model-weight-terms (uso no comercial en investigacion y evaluacion); encoder MAE incluido bajo CC BY-NC 4.0 |
-| Formato de pesos | `.pt` (PyTorch, bundle de 1,43 GB con politica, encoder congelado y estadisticas de normalizacion) |
+| Longitud de contexto | no disponible (entrada: 1 frame RGB-D 224×224 calibrado + últimos 350 ms de poses del objetivo y estados del efector final a 20 Hz) |
+| Tipos de cuantizacion | no disponible (pesos en FP32; inferencia en BF16) |
+| Idiomas soportados | no disponible (modelo de robótica, sin capacidades lingüísticas) |
+| Licencia | foveawam-model-weight-terms (uso no comercial en investigación y evaluación); MAE encoder bajo CC BY-NC 4.0 |
+| Formato de pesos | PyTorch `.pt` (`foveawam-ontimebench.pt`, 1,43 GB) |
 
 ## Arquitectura y entrenamiento
 
-FoveaWAM es un world-action model con dos streams que comparten un unico transformer. El stream de mundo aprende a predecir la trayectoria SE(3) del objetivo y el flujo 3D disperso del entorno, mientras que el stream de accion genera los comandos motores. En inferencia, las cabezas de prediccion del stream de mundo se saltan: el stream de mundo se ejecuta una vez por query y el stream de accion reutiliza sus features cacheadas a lo largo de cinco pasos de flow-matching. Esta asimetria entre entrenamiento e inferencia es la que permite mantener baja la latencia (15,1 ms p95 en una RTX 5090 a batch size 1).
+FoveaWAM es un modelo mundo-acción con dos flujos que comparten un único transformer: un flujo mundo y un flujo de acción, con 272M parámetros entrenables sobre un codificador MAE ViT-B/16 congelado. La política recibe un frame RGB-D calibrado de 224×224 y los últimos 350 ms de poses del objetivo y estados del efector final, muestreados a 20 Hz en el marco base del robot. Cada consulta devuelve ocho comandos para ticks de control consecutivos de 50 ms; cada comando incluye un incremento de traslación, un incremento de vector de rotación del efector final y un valor de pinza.
 
-El modelo se entrena desde cero (salvo el encoder MAE congelado) sobre las 11.200 demostraciones de entrenamiento de OnTimeBench durante 10 epocas con semilla 0, usando precision mixta BF16. Los pesos publicados corresponden a la ultima actualizacion de esa ejecucion, en el step 25.870. La configuracion de reentrenamiento publica es `foveawam_train10` en el repositorio de FoveaWAM y lee unicamente el split de entrenamiento publicado. No se documentan en la informacion disponible detalles sobre RLHF, DPO ni composicion del dataset mas alla del benchmark citado.
+Durante el entrenamiento, el flujo mundo aprende a pronosticar la pose del objetivo como trayectoria SE(3) y el flujo 3D disperso del entorno; en inferencia estas cabezas de pronóstico se omiten: el flujo mundo se ejecuta una vez por consulta y el flujo de acción reutiliza sus características en caché a lo largo de cinco pasos de flow matching. El modelo se entrenó desde cero (salvo el codificador congelado) sobre las 11.200 demostraciones de entrenamiento de OnTimeBench durante 10 épocas (semilla 0), con precisión mixta BF16, hasta el paso 25.870. La inferencia de benchmark, incluidas las mediciones de latencia, se ejecuta en BF16.
 
 ## Capacidades
 
-- Manipulacion robotica dinamica: genera comandos de incremento de traslacion y rotacion del efector final mas valor de gripper, ocho comandos por query para ticks consecutivos de 50 ms.
-- Prediccion de trayectoria SE(3) del objetivo y flujo 3D disperso del entorno durante entrenamiento (cabezas omitidas en inferencia).
-- Procesamiento multimodal de entrada: un frame RGB-D calibrado de 224 x 224 junto con historico de poses del objetivo y del efector final (350 ms a 20 Hz en el marco base del robot).
-- Inferencia de baja latencia: 15,1 ms p95 en una RTX 5090 a batch size 1, con ejecucion del stream de mundo una vez por query y cinco pasos de flow-matching en el stream de accion.
-- Replanificacion durante el movimiento: bajo el protocolo Native, el robot sigue ejecutando el chunk anterior mientras la politica calcula y descarta comandos cuyo tick ya ha pasado.
-- No dispone de capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes ni multilingues: es un modelo especializado de robotica.
+- Manipulación robótica dinámica de objetos en movimiento en simulación (tareas de OnTimeBench: grasp, entre otras; 100 escenas de test por tarea).
+- Predicción de trayectoria SE(3) del objetivo y flujo 3D disperso del entorno como representación interna del mundo.
+- Generación de comandos de control de efector final (traslación, rotación en vector de rotación y valor de pinza) para ocho ticks de 50 ms por consulta.
+- Razonamiento multi-paso mediante flow matching con cinco pasos de integración reutilizando características en caché.
+- Ejecución en tiempo real: 15,1 ms p95 por consulta en una RTX 5090 (batch 1), lo que permite control a 20 Hz.
+- No dispone de capacidades de generación de texto, código, visión general, tool calling ni multilingüismo.
 
 ## Casos de uso
 
-- Manipulacion de objetos en movimiento en simulacion: evaluar politicas sobre OnTimeBench con el protocolo Native, donde la escena avanza durante la inferencia, para medir robustez frente al desfase temporal realista.
-- Investigacion en world-action models: usar el checkpoint como referencia para comparar arquitecturas que predicen video futuro completo frente a las que asignan precision por rol (trayectoria SE(3), flujo disperso, escena estatica ignorada).
-- Benchmarking de latencia en robotica: reproducir la tabla de resultados Native, +150 ms y Paused con `paper_results/main_table.py` del repositorio OnTimeBench para estudiar el impacto de la latencia en el exito.
-- Reentrenamiento sobre datos publicos: partir de la configuracion `foveawam_train10` para adaptar la politica a nuevos splits de OnTimeBench o a variaciones del benchmark.
-- Estudio de eficiencia computacional: analizar el ahorro que supone omitir las cabezas de prediccion del stream de mundo en inferencia y reutilizar features cacheadas en cinco pasos de flow-matching.
-- Base para adaptacion a hardware real: servir como punto de partida conceptual para un setup que incluya un pose tracker y reentrenamiento para camara y robot propios, ya que los pesos publicados no estan pensados para ejecucion directa en hardware.
-- Evaluacion de estrategias de descarte de comandos obsoletos: estudiar como afecta saltar ticks ya pasados cuando llega un nuevo chunk bajo condiciones de latencia variable.
+- Evaluación de políticas de manipulación dinámica en simulación: usar el checkpoint con el protocolo Native de OnTimeBench para reproducir el 82,1% de éxito en las 1.400 escenas de test y comparar variantes de arquitectura o entrenamiento bajo condiciones idénticas.
+- Investigación en world-action models: servir como referencia para estudiar el efecto del retardo de inferencia sobre el éxito (Native 82,1% frente a +150 ms 34,1% frente a Paused 90,3%) y diseñar políticas robustas a latencia.
+- Transferencia a robot real como punto de partida: reentrenar el modelo con datos propios de cámara y robot, añadiendo un rastreador de pose del objetivo, para tareas de seguimiento de objetos en movimiento.
+- Benchmarking de hardware de inferencia: medir latencia p95 y throughput en GPUs Ampere o superiores con BF16 para dimensionar el cómputo necesario en control a 20 Hz.
+- Estudio de representaciones rol-aware: analizar cómo la predicción selectiva (trayectoria SE(3) del objetivo, flujo 3D disperso del entorno, escena estática omitida) reduce el coste frente a la predicción de vídeo futuro completo.
+- Docencia y reproducción científica: el código de FoveaWAM y OnTimeBench permite reproducir el entrenamiento de 10 épocas sobre las 11.200 demostraciones públicas con la configuración `foveawam_train10`.
 
 ## Benchmarks y rendimiento
 
-Resultados en OnTimeBench con checkpoint y 1.400 escenas de test fijas (100 por tarea), variando solo el tratamiento del tiempo de inferencia:
+Resultados en OnTimeBench (checkpoint y 1.400 escenas de test fijos; solo cambia el tratamiento del tiempo de inferencia):
 
-| Protocolo | Simulacion durante una query | Escenas exitosas | Tasa de exito |
+| Protocolo | Simulación durante una consulta | Escenas con éxito | Tasa de éxito |
 |---|---|---:|---:|
-| Native | avanza con la latencia de la politica | 1.150 / 1.400 | 82,1% |
-| +150 ms | avanza con la latencia mas 150 ms | 478 / 1.400 | 34,1% |
-| Paused | espera a la politica | 1.264 / 1.400 | 90,3% |
+| Native | avanza según la latencia de la política | 1.150 / 1.400 | 82,1% |
+| +150 ms | avanza según la latencia más 150 ms | 478 / 1.400 | 34,1% |
+| Paused | espera a la política | 1.264 / 1.400 | 90,3% |
 
-Bajo Native, el robot sigue ejecutando el chunk anterior mientras la politica calcula; al llegar el nuevo chunk se descartan los comandos cuyo tick ya ha pasado. Las latencias se muestrean de mediciones en una RTX 5090 a batch size 1 y excluyen el seguimiento de pose, ya que el simulador proporciona la pose del objetivo. Paused tambien permite replanificar en cada tick, por lo que es una referencia y no una cota superior. El modelo supera al mejor baseline en 20,8 puntos bajo Native. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+En Native, el robot sigue ejecutando el chunk anterior mientras la política calcula; al llegar el nuevo chunk se omiten los comandos cuyos ticks ya han pasado. Las latencias se muestrean de mediciones en una RTX 5090 con batch 1 y excluyen el seguimiento de pose (el simulador proporciona la pose del objetivo). Paused permite además replanificar en cada tick, por lo que es una referencia y no una cota superior. El modelo supera al mejor baseline en 20,8 puntos bajo el protocolo Native. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el bundle pesa 1,43 GB en FP32, y la inferencia de benchmark se ejecuta en BF16.
-- GPU recomendadas: NVIDIA Ampere o posterior con soporte BF16; las mediciones de latencia se realizaron en una RTX 5090.
-- Cabe en GPU consumer: si, segun el tamano del checkpoint (1,43 GB) y el requisito de BF16; la RTX 5090 es el hardware de referencia citado.
-- Opciones de despliegue: codigo propio de FoveaWAM y OnTimeBench con PyTorch con CUDA, MuJoCo con `MUJOCO_GL=egl` para la evaluacion en simulacion; descarga via `huggingface_hub>=0.34`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 15,1 ms p95 por query en una RTX 5090 a batch size 1; no se publica throughput agregado.
-- Entorno: Linux, Python 3.12 y PyTorch con CUDA.
+- VRAM estimada para inferencia: no disponible de forma explícita; el checkpoint pesa 1,43 GB en FP32 y la inferencia se ejecuta en BF16, por lo que el requisito de memoria es modesto (del orden de unos pocos GB, incluyendo el codificador MAE ViT-B/16).
+- GPU recomendadas: NVIDIA Ampere o superior con soporte BF16; las mediciones de latencia se realizaron en una RTX 5090.
+- Cabe en GPU de consumo: sí, en cualquier GPU NVIDIA Ampere o posterior con soporte BF16 (por ejemplo, RTX 30/40/50).
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el despliegue se realiza mediante el CLI de FoveaWAM (`python -m foveawam.cli.evaluate`) con PyTorch con CUDA y MuJoCo (MUJOCO_GL=egl) para la simulación.
+- Latencia y throughput: 15,1 ms p95 por consulta en una RTX 5090 con batch 1 (excluyendo seguimiento de pose); throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible comparaciones con otros modelos concretos. El unico dato comparativo es que FoveaWAM supera al "mejor baseline" de OnTimeBench en 20,8 puntos bajo el protocolo Native, pero el baseline no se identifica por nombre en la model card.
+No se han proporcionado datos de modelos comparables en la información disponible. El único punto de comparación cuantitativo es el "mejor baseline" citado en la model card, del que FoveaWAM se sitúa 20,8 puntos por encima en el protocolo Native (82,1% frente a 61,3% implícito), sin que se identifiquen sus parámetros, contexto, licencia ni disponibilidad.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (OnTimeBench Native) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FoveaWAM | 272M entrenables + encoder MAE congelado | ventana de 350 ms de poses y un frame RGB-D por query | 82,1% Native; 90,3% Paused en OnTimeBench | no comercial (foveawam-model-weight-terms) | checkpoint `.pt` en Hugging Face |
-| Baseline de OnTimeBench (no identificado) | no disponible | no disponible | 61,3% implicito bajo Native (20,8 puntos por debajo) | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FoveaWAM | 272M entrenables + MAE ViT-B/16 congelado | no disponible | 82,1% (1.150/1.400) | foveawam-model-weight-terms (no comercial) | Hugging Face, código en GitHub |
+| Mejor baseline | no disponible | no disponible | 61,3% implícito | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Los pesos se entrenaron y evaluaron exclusivamente en simulacion OnTimeBench, con una camara fija en tercera persona y la pose del objetivo leida del simulador.
-- No es una politica de manipulacion general y no funciona en hardware real tal cual: un setup real requiere un pose tracker y reentrenamiento para su propia camara y robot.
-- Los resultados en robot real del paper provienen de un modelo entrenado por separado, no de este checkpoint.
-- Bajo el protocolo +150 ms la tasa de exito cae al 34,1%, lo que evidencia una fuerte sensibilidad a la latencia y al desfase temporal.
-- Licencia no comercial: los pesos se liberan solo para investigacion y evaluacion; el encoder MAE incluido mantiene CC BY-NC 4.0, lo que restringe el uso comercial.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones idiomaticas porque el modelo no procesa lenguaje; no disponible.
-- No se detallan tasas de fallo por tarea ni analisis de errores en la informacion disponible.
-- El paper, el codigo y la cita figuran como `TODO` en la model card, por lo que las referencias formales no estan publicadas.
+- Entrenado y evaluado únicamente en simulación OnTimeBench, con una cámara fija en tercera persona y la pose del objetivo leída del simulador; no es una política de manipulación general.
+- No funciona en hardware real tal cual: requiere un rastreador de pose y reentrenamiento para la cámara y el robot propios. Los resultados en robot real del paper provienen de un modelo entrenado por separado.
+- Alta sensibilidad a la latencia: con 150 ms adicionales el éxito cae del 82,1% al 34,1%, lo que exige control estricto del tiempo de cómputo en producción.
+- Licencia no comercial: los pesos se liberan bajo foveawam-model-weight-terms para investigación y evaluación no comercial; el codificador MAE incluido mantiene CC BY-NC 4.0.
+- El modelo no tiene capacidades lingüísticas, de visión general ni de tool calling; su ámbito es exclusivamente el control robótico.
+- No se han publicado datos de sesgos, alucinación ni comportamiento fuera de la distribución de OnTimeBench.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JiaqiYin/FoveaWAM
-- Dataset OnTimeBench: https://huggingface.co/datasets/JiaqiYin/OnTimeBench
+- Paper (arXiv): https://arxiv.org/abs/2611.31705
+- Código FoveaWAM: https://github.com/ArrebolBlack/FoveaWAM
+- Código OnTimeBench: https://github.com/ArrebolBlack/OnTimeBench
+- Dataset de entrenamiento: https://huggingface.co/datasets/JiaqiYin/OnTimeBench
 - Licencia de pesos: https://huggingface.co/JiaqiYin/FoveaWAM/blob/main/MODEL_LICENSE.md
 - Licencia MAE: https://huggingface.co/JiaqiYin/FoveaWAM/blob/main/MAE-LICENSE.txt
 - Avisos de terceros: https://huggingface.co/JiaqiYin/FoveaWAM/blob/main/THIRD_PARTY_NOTICES.md
-- Paper: TODO (no disponible)
-- Codigo: TODO (no disponible)
-- Codigo de OnTimeBench: TODO (no disponible)

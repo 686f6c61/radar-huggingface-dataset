@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "DRDOOM5378/Sentinel-Video",
+  "slug": "drdoom5378-sentinel-video",
+  "author": "DRDOOM5378",
+  "url": "https://huggingface.co/DRDOOM5378/Sentinel-Video",
+  "created_at": "2026-12-15T05:12:18.000Z",
+  "updated_at": "2026-12-15T05:26:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "lora",
+    "text-to-video",
+    "wan",
+    "sentinel",
+    "base_model:Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+    "base_model:adapter:Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Send Gifts on Instagram Reels ! - YouTube",
+      "url": "https://www.youtube.com/watch?v=kOzkRgortB0",
+      "snippet": "Feb 23, 2023 · If this video is helpful to you, also make sure to leave a like, comment, and subscribe to our channel for more tips & …Read more"
+    },
+    {
+      "title": "Instagram Reel Gifts | Path Social",
+      "url": "https://www.pathsocial.com/resources/instagram-reel-gifts-earn-money-when-fans-love-your-videos/",
+      "snippet": "Nov 4, 2024 · With Instagram Reel Gifts, your fans can give your videos some love while you get to monetize your content. Learn …Read more"
+    }
+  ]
+}

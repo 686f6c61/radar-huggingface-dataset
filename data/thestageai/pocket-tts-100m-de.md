@@ -1,84 +1,89 @@
 # TheStageAI/pocket-tts-100m-de
 
 ## Resumen
-pocket-tts-100m-de es un paquete de motores Core ML y ANE publicado por TheStageAI para ejecutar en dispositivos Apple el modelo alemán de 100 millones de parámetros de Kyutai Pocket TTS. No es un modelo entrenado desde cero por TheStageAI: la model card lo describe como los motores del modelo `languages/german` de `kyutai/pocket-tts`, empaquetados para el SDK de Apple de TheStage con `model_type: pocket-tts` y bundle de idioma `de`.
 
-El problema que resuelve es la integración de síntesis de voz neuronal en aplicaciones iOS, iPadOS y macOS sin depender de la nube ni de una GPU dedicada, aprovechando el Neural Engine. El repositorio ocupa 0,3 GB y la licencia declarada es CC-BY-4.0. Su relevancia es práctica: permite añadir TTS en alemán a aplicaciones Apple con un modelo compacto de 100M de parámetros, aunque no sustituye a un LLM ni ofrece las capacidades generales de un modelo de lenguaje.
+pocket-tts-100m-de es un paquete de motores Core ML/ANE del modelo alemán de 100 millones de parámetros de la familia `kyutai/pocket-tts`, preparado por TheStageAI para su uso dentro del SDK de Apple de TheStage (tipo de modelo `pocket-tts`, idioma del bundle `de`). No es un modelo entrenado desde cero por TheStageAI: es una conversión y empaquetado del checkpoint alemán publicado por Kyutai bajo licencia CC-BY-4.0.
 
-## Especificaciones tecnicas
-| Parametro | Valor |
+El modelo resuelve la síntesis de voz (text-to-speech) en alemán en dispositivos Apple, aprovechando el Neural Engine (ANE) mediante Core ML, lo que permite inferencia local sin GPU dedicada. Su relevancia radica en que ofrece una ruta de despliegue optimizada para hardware Apple con un modelo compacto de 100M parámetros y licencia permisiva para uso comercial con atribución.
+
+El repositorio ocupa 0,7 GB y está etiquetado con los idiomas `de`, pipeline `text-to-speech` y librería `pocket-tts`. No se ha publicado información detallada sobre arquitectura interna, datos de entrenamiento ni benchmarks en la información disponible.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de síntesis de voz (TTS) de Kyutai Pocket TTS, convertido a motores Core ML/ANE; arquitectura interna no detallada en la información disponible |
-| Parametros totales | 100M (según nombre del repositorio y model card) |
-| Parametros activos | No aplica (no es un modelo MoE); no se dispone de desglose |
-| Longitud de contexto | No aplica; modelo TTS texto a audio. No se documenta límite de longitud del texto de entrada |
-| Tipos de cuantizacion | No disponible; el repositorio contiene motores Core ML/ANE y no se especifican precisiones (FP16, INT8, etc.) |
-| Idiomas soportados | Alemán (de) |
+| Arquitectura | no disponible (modelo TTS de la familia kyutai/pocket-tts; empaquetado como motores Core ML para ANE) |
+| Parámetros totales | 100M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (formato Core ML/ANE; no se detallan precisiones) |
+| Idiomas soportados | alemán (`de`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Core ML / ANE engines (bundle para TheStage Apple SDK); no safetensors ni GGUF |
-| Tamaño del repositorio | 0,3 GB |
-| Pipeline | text-to-speech |
+| Formato de pesos | Core ML (motores para Apple Neural Engine); el modelo base kyutai/pocket-tts no especificado en la información disponible |
 
 ## Arquitectura y entrenamiento
-La información disponible no describe la arquitectura interna del modelo base: no se detalla el tipo de red, el mecanismo de atención, el codec de audio ni el esquema exacto de entrenamiento. Lo único documentado es que se trata de un modelo TTS de 100M de parámetros de Kyutai Pocket TTS, en su variante alemana, y que TheStageAI lo distribuye como motores Core ML/ANE para su SDK de Apple.
 
-Tampoco se detallan tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO; en TTS esos términos no aplican de forma directa. La innovación técnica documentada en este repositorio es el empaquetado para el Neural Engine de Apple, no un cambio de arquitectura. La documentación pública de Kyutai Pocket TTS sí destaca un modelo pequeño que funciona en CPU y clonación de voz zero-shot con unos 5 segundos de audio; son características del modelo base, no confirmadas de forma específica para este bundle alemán.
+La información disponible no detalla la arquitectura interna del modelo base `kyutai/pocket-tts` (tipo de red, mecanismo de atención, códec de audio o vocoder). Lo único confirmado es que se trata de un modelo de síntesis de voz de 100M parámetros, originalmente publicado por Kyutai en su rama `languages/german`, y que TheStageAI distribuye como motores Core ML optimizados para el Neural Engine de Apple dentro de su SDK (`model_type: pocket-tts`, bundle de idioma `de`).
+
+No se han publicado en la información disponible datos sobre el corpus de entrenamiento, número de tokens, composición del dataset, técnicas de alineación (RLHF/DPO) ni innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). Tampoco se especifica si el modelo emplea un enfoque de streaming o de síntesis por lotes.
 
 ## Capacidades
-- Síntesis de voz en alemán a partir de texto, con salida de audio generada por el modelo.
-- Ejecución en el Neural Engine de Apple mediante Core ML, pensada para aplicaciones iOS, iPadOS y macOS.
-- Modelo compacto de 100M de parámetros, con un repositorio de 0,3 GB.
-- La documentación de Pocket TTS atribuye al modelo base clonación de voz zero-shot a partir de aproximadamente 5 segundos de audio; este repositorio no lo detalla explícitamente para la variante alemana.
-- No se documentan tool calling, function calling, agentes, razonamiento multi-paso, visión ni entrada de audio general; es un modelo TTS, no un LLM.
-- Cobertura multilingüe limitada al alemán; no se anuncia soporte de otros idiomas en este bundle.
-- No se documentan controles de prosodia, emoción, velocidad o estilo más allá de los que pueda exponer el SDK de TheStage.
+
+- Síntesis de voz (text-to-speech) en alemán a partir de texto de entrada.
+- Ejecución local en hardware Apple mediante Core ML y el Neural Engine (ANE).
+- Integración con el SDK de Apple de TheStage bajo el tipo de modelo `pocket-tts`.
+- Modelo compacto (100M parámetros) apto para despliegue en dispositivos con recursos limitados.
+- Soporte multilingüe: no disponible (el bundle está limitado a alemán, `de`).
+- Tool calling / function calling: no disponible (no aplica a un modelo TTS).
+- Capacidades de agente o razonamiento multi-paso: no disponible (no aplica).
+- Modo thinking, visión o audio de entrada: no disponible.
 
 ## Casos de uso
-- Asistentes de voz en aplicaciones Apple: generar respuestas habladas en alemán directamente en el dispositivo con el Neural Engine, sin enviar texto a un servicio cloud y reduciendo la latencia de red.
-- Accesibilidad: lectura en voz alta de artículos, mensajes o interfaces para usuarios con discapacidad visual o dislexia en iPhone, iPad y Mac, aprovechando la inferencia local.
-- Aprendizaje de alemán: reproducir pronunciaciones de vocabulario y frases en aplicaciones educativas, con generación bajo demanda y sin coste por llamada a una API.
-- Audiolibros y boletines: convertir artículos o noticias en audio alemán dentro de una aplicación macOS o iOS, con un bundle de 0,3 GB que puede integrarse en la app.
-- Navegación y avisos: instrucciones de voz para aplicaciones de mapas o conducción en alemán, con inferencia local y funcionamiento sin conexión.
-- Atención al cliente en kioscos o aplicaciones de soporte: respuestas habladas en alemán para flujos guiados, sin necesidad de GPU dedicada ni de infraestructura de servidor.
-- Localización de contenido: generación de pistas de voz en alemán para demostraciones, prototipos o versiones localizadas de productos, siempre con revisión humana de la pronunciación y del contenido.
+
+- Lectura de contenido en apps iOS/macOS: integrar el motor Core ML en una aplicación Apple para convertir texto en voz alemana sin conexión a red, aprovechando el ANE para minimizar el consumo energético.
+- Accesibilidad en dispositivos Apple: generar respuestas habladas para usuarios con discapacidad visual en alemán, con latencia baja al ejecutarse localmente en el Neural Engine.
+- Asistentes de voz embebidos: usar el modelo como capa TTS de un asistente local en alemán, combinado con un motor de reconocimiento de voz y un LLM pequeño, todo en el dispositivo.
+- Narración de notificaciones y avisos del sistema: sintetizar mensajes dinámicos en alemán dentro de apps de productividad o salud, con el bundle `de` del SDK de TheStage.
+- Prototipado de interfaces conversacionales: evaluar la calidad de voz alemana del modelo en un entorno Apple antes de decidir un despliegue en producción con el SDK de TheStage.
+- Generación de audio para contenido educativo: producir locuciones en alemán para materiales de aprendizaje o e-learning en apps nativas de Apple, con licencia CC-BY-4.0 que permite uso comercial con atribución.
+- Pruebas de integración en pipelines CI de apps Apple: validar el empaquetado Core ML/ANE del bundle `de` en compilaciones automatizadas antes de publicar la app.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. No se aportan métricas de calidad TTS como MOS, WER, latencia o throughput para este bundle alemán, y no procede aplicar benchmarks de LLM como MMLU, HumanEval o GSM8K porque no es un modelo de lenguaje general.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- No aplica VRAM dedicada: el modelo se ejecuta en Apple Silicon con Core ML y el Neural Engine, usando memoria unificada.
-- Estimación teórica a partir de los 100M de parámetros: aproximadamente 200 MB en FP16 y 100 MB en INT8 para los pesos, sin contar codec, vocoder ni otros componentes del bundle. El repositorio completo ocupa 0,3 GB; es una estimación, no un dato oficial.
-- Dispositivos recomendados: iPhone, iPad y Mac con Neural Engine. No se documentan modelos mínimos ni versiones mínimas de iOS o macOS.
-- No está pensado para GPU NVIDIA ni para servidores con CUDA; no se usa con vLLM, TGI, llama.cpp ni Ollama.
-- Despliegue: TheStage Apple SDK y Core ML. No se proporcionan instrucciones para llama.cpp, Ollama u otros motores de inferencia.
-- Latencia y throughput: no disponible para este bundle. Como referencia externa, una review independiente del Pocket TTS base de 100M reporta aproximadamente 6 veces tiempo real en CPU de MacBook Air M4; el rendimiento en ANE puede variar y no está medido en la información disponible.
+
+- VRAM estimada para inferencia: no disponible. El modelo está empaquetado como motores Core ML/ANE, por lo que la inferencia se ejecuta en el Neural Engine de Apple y no en GPU dedicada; el tamaño del repositorio es de 0,7 GB.
+- GPU recomendadas: no aplica GPU de escritorio; el destino es el Neural Engine (ANE) de chips Apple (series A y M). No se especifican modelos concretos de chip en la información disponible.
+- Cabe en consumer GPU: no aplica; el despliegue previsto es en hardware Apple con ANE.
+- Opciones de despliegue: Core ML / ANE a través del SDK de Apple de TheStage (`model_type: pocket-tts`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS en Core ML).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Idioma | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TheStageAI/pocket-tts-100m-de | 100M | Alemán (de) | Core ML / ANE | CC-BY-4.0 | Hugging Face y SDK de TheStage |
-| kyutai/pocket-tts (variante `languages/german`) | 100M | Alemán (variante); otros idiomas no verificados | No disponible | CC-BY-4.0 según la model card; la página de Kyutai menciona MIT para Pocket TTS: discrepancia a verificar | Hugging Face |
-| TheStageAI/pocket-tts-18m-en | 18M | Inglés (en) | Core ML / ANE | No disponible | Hugging Face |
 
-Frente a la variante inglesa de 18M, este modelo tiene aproximadamente 5,5 veces más parámetros y está especializado en alemán. Frente al modelo base de Kyutai, añade el empaquetado Core ML/ANE para el SDK de TheStage. No hay datos públicos de calidad (MOS) que permitan comparar la naturalidad de las tres alternativas.
+| Modelo | Parámetros | Idioma | Formato / despliegue | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TheStageAI/pocket-tts-100m-de | 100M | Alemán (`de`) | Core ML / ANE (SDK TheStage) | CC-BY-4.0 | Hugging Face (0 descargas, 0 likes en la información disponible) |
+| kyutai/pocket-tts (`languages/german`) | 100M | Alemán | Checkpoint original de Kyutai | CC-BY-4.0 | Hugging Face |
+| Otros modelos TTS alemanes | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La única comparación directa documentada es con el modelo base `kyutai/pocket-tts` en su rama `languages/german`, del que este repositorio es una conversión a Core ML/ANE para el SDK de TheStage. No se dispone de datos de benchmarks ni de otros modelos TTS comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Solo soporta alemán; no es un modelo multilingüe ni puede cambiar de idioma dentro de este bundle.
-- No es un LLM: no razona, no hace tool calling, no ejecuta agentes ni mantiene conversaciones multi-turno.
-- No se han publicado benchmarks de calidad TTS para este bundle; no se puede afirmar un nivel de naturalidad o inteligibilidad concreto.
-- No se documentan datos de entrenamiento, composición del dataset ni evaluación de sesgos; la cobertura fonética y dialectal del alemán es desconocida.
-- Riesgo de errores de pronunciación en nombres propios, siglas, números, términos técnicos y palabras extranjeras; no se documenta normalización textual específica para alemán.
-- La clonación de voz, si se usa a través del modelo base, plantea riesgos de suplantación y requiere consentimiento explícito y cumplimiento normativo.
-- Licencia CC-BY-4.0: permite uso comercial con atribución y otras condiciones; debe revisarse el texto completo. La posible discrepancia con la licencia MIT mencionada por Kyutai para Pocket TTS debe aclararse antes de producción.
-- Dependencia de Apple: requiere Core ML y Neural Engine; no es desplegable en GPU NVIDIA ni en entornos Linux con CUDA.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria visible.
-- No se documentan latencia, consumo energético, tamaño máximo de texto de entrada ni comportamiento en streaming.
+
+- El bundle está limitado al idioma alemán (`de`); no se ha documentado soporte para otros idiomas.
+- No se han publicado benchmarks de calidad de voz (MOS, inteligibilidad, naturalidad) ni de latencia, por lo que el rendimiento real no está verificado en la información disponible.
+- La licencia CC-BY-4.0 permite uso comercial, pero exige atribución a los autores originales (Kyutai) y a TheStageAI según corresponda; es necesario revisar los términos de atribución del SDK de TheStage.
+- El modelo está empaquetado específicamente para Core ML/ANE y el SDK de Apple de TheStage; no es directamente desplegable en entornos Linux o con frameworks como vLLM, llama.cpp u Ollama.
+- Al ser una conversión del checkpoint de Kyutai, cualquier sesgo o limitación del modelo base alemán se hereda; no se documentan sesgos conocidos en la información disponible.
+- Riesgo de alucinación en TTS: no aplica en el sentido de generación de texto, pero no se documenta el comportamiento ante entradas fuera de dominio, texto mal formado o caracteres especiales.
+- El repositorio registra 0 descargas y 0 likes en la información disponible, lo que indica una adopción muy limitada y ausencia de validación comunitaria.
+- No se especifican requisitos mínimos de versión de iOS/macOS ni de chip Apple compatibles con el ANE para este bundle.
 
 ## Enlaces
-- [TheStageAI/pocket-tts-100m-de en Hugging Face](https://huggingface.co/TheStageAI/pocket-tts-100m-de)
-- [kyutai/pocket-tts (modelo base)](https://huggingface.co/kyutai/pocket-tts)
-- [Pocket TTS en Kyutai](https://kyutai.org/pocket-tts/)
-- [Review independiente de Pocket TTS](https://andrew.ooo/posts/pocket-tts-kyutai-cpu-voice-cloning-review/)
-- [TheStageAI en Hugging Face](https://huggingface.co/TheStageAI)
-- [TheStageAI/pocket-tts-18m-en](https://huggingface.co/TheStageAI/pocket-tts-18m-en)
-- [Demo de Pocket TTS en TTS.ai](https://tts.ai/voices/pocket-tts/)
+
+- Hugging Face: https://huggingface.co/TheStageAI/pocket-tts-100m-de
+- Modelo base: https://huggingface.co/kyutai/pocket-tts
+- Repositorio de Kyutai (referencia de la familia pocket-tts): no disponible en la información proporcionada
+- Paper, blog o demo: no disponible en la información proporcionada

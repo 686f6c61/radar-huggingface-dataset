@@ -1,88 +1,91 @@
 # masahiroid/depth-anything-v2-small-mlx
 
 ## Resumen
-depth-anything-v2-small-mlx es una conversión no oficial al framework MLX de Apple del modelo Depth-Anything-V2-Small, un estimador de profundidad monocular desarrollado originalmente por TikTok y el equipo de Hugging Face. La conversión la firma el usuario masahiroid y su objetivo es permitir la inferencia de estimación de profundidad en hardware Apple Silicon sin depender de PyTorch.
 
-El modelo original combina un backbone DINOv2-Small con un cuello de tipo DPT (reassemble y fusion) y cuenta con 24.784.705 parámetros (aproximadamente 24,8 millones). Al ser una conversión, no se ha reentrenado ningún peso: se ha reimplementado la arquitectura desde cero en MLX y se han migrado los pesos a float16. La entrada es una imagen RGB de tamaño fijo 518x518 en formato NHWC, y la salida es un mapa de profundidad de 518x518.
+depth-anything-v2-small-mlx es una conversión no oficial a MLX de Depth-Anything-V2-Small, un modelo de estimación de profundidad monocular desarrollado originalmente por TikTok y el equipo de Hugging Face. El modelo emplea un backbone DINOv2-Small junto con un cuello de tipo DPT (reassemble/fusion) y cuenta con 24.784.705 parámetros. Su propósito es predecir un mapa de profundidad denso a partir de una única imagen RGB.
 
-Es relevante para desarrolladores que trabajan en el ecosistema Apple (macOS, iOS) y quieren integrar estimación de profundidad en aplicaciones locales con un consumo de memoria muy reducido. Se distribuye bajo licencia Apache 2.0 y, al no ser compatible con mlx-vlm, requiere el fichero `depth_anything_mlx.py` incluido en el repositorio.
+La relevancia de esta conversión radica en que permite ejecutar el modelo de forma nativa en el ecosistema MLX de Apple (chips Apple Silicon), sin depender de PyTorch. Dado que la arquitectura DINOv2 + DPT no está soportada por mlx-vlm, el autor la reimplementó desde cero en un archivo Python incluido (`depth_anything_mlx.py`). Los pesos se distribuyen en float16 y la inferencia se realiza con una entrada fija de 518x518 en formato NHWC.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de vision: backbone DINOv2-Small + cuello DPT (reassemble/fusion) |
+| Arquitectura | DINOv2-Small (backbone) + cuello DPT-style reassemble/fusion |
 | Parametros totales | 24.784.705 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada de imagen fija de 518x518) |
-| Tipos de cuantizacion | float16 (unico formato de pesos publicado) |
-| Idiomas soportados | en (etiqueta declarada; irrelevante por ser modelo de vision) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | float16 (pesos almacenados en fp16); no se documentan otras cuantizaciones |
+| Idiomas soportados | en, ja (segun metadatos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX, float16) |
+| Formato de pesos | safetensors (MLX) |
+| Entrada | Imagen RGB 518x518 fija, formato NHWC |
+| Framework | MLX (implementacion propia en `depth_anything_mlx.py`) |
+| Modelo base | depth-anything/Depth-Anything-V2-Small-hf |
 
 ## Arquitectura y entrenamiento
-La arquitectura corresponde al modelo Depth-Anything-V2-Small original: un backbone DINOv2-Small que extrae caracteristicas visuales y un cuello de tipo DPT que reensambla y fusiona las representaciones multi-escala para producir un mapa de profundidad denso. Esta combinacion no esta contemplada en la lista de arquitecturas soportadas por `mlx-vlm`, por lo que el autor reescribio la implementacion en MLX desde cero y realizo la conversion de pesos manualmente. La salida del modelo es un tensor de profundidad de dimensiones (1, 518, 518).
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni sobre el uso de RLHF/DPO: esta ficha describe una conversion, no un entrenamiento. Los unicos datos de validacion aportados comparan la implementacion MLX contra la referencia PyTorch fp32 del modelo base usando una imagen de validacion de COCO, con una similitud coseno de 1.0 en fp32 y de 1.0000001 en fp16, y un error absoluto medio relativo de 1,1e-6 (fp32) y 0,08% (fp16). El repositorio indica que se utilizo model-audit-lite para la auditoria de seguridad.
+El modelo sigue la arquitectura de Depth-Anything-V2 en su variante Small: un backbone DINOv2-Small que extrae características visuales y un cuello de tipo DPT que reensambla y fusiona mapas de características multiescala para producir un mapa de profundidad denso. La entrada es una imagen RGB de 518x518 píxeles en orden de canales NHWC (a diferencia de NCHW usado en PyTorch/Core ML), normalizada con media [0.485, 0.456, 0.406] y desviación [0.229, 0.224, 0.225].
+
+No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento, el número de tokens o imágenes, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO (no aplicables a un modelo de visión). La conversión a MLX fue reimplementada desde cero, ya que mlx-vlm no soporta esta arquitectura. Los pesos se almacenan en float16 y, según el autor, la salida en fp16 presenta una similitud coseno de 1.0000001 y un MAE relativo del 0,08 % frente a la referencia en PyTorch fp32 sobre una imagen de validación de COCO.
 
 ## Capacidades
-- Estimacion de profundidad monocular: genera un mapa de profundidad denso a partir de una unica imagen RGB.
-- Entrada de imagen de tamano fijo 518x518 en formato NHWC (con normalizacion por media y desviacion estandar de ImageNet).
-- Precision de pesos en float16, con pesos preparados para carga directa mediante `mx.load`.
-- Inferencia en hardware Apple Silicon mediante MLX.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, vision multimodal generativa ni capacidad de audio; es un modelo puramente de regresion de profundidad.
-- No admite resolucion dinamica: la entrada debe reescalarse a 518x518 antes de la inferencia.
+
+- Estimación de profundidad monocular densa a partir de una única imagen RGB.
+- Generación de mapas de profundidad por píxel con resolución de salida 518x518.
+- Ejecución nativa en MLX sobre hardware Apple Silicon.
+- No es un modelo de lenguaje: no genera texto, no hace razonamiento, no soporta tool calling ni agentes.
+- No soporta resolución dinámica: la entrada debe ser exactamente 518x518.
+- Capacidades multilingües no aplican (modelo puramente visual).
 
 ## Casos de uso
-- Efectos de desenfoque de fondo (retrato) en apps de fotografia para macOS/iOS: el mapa de profundidad permite separar primer plano y fondo por pixel y aplicar un bokeh sintetico de forma local.
-- Reconstruccion 3D ligera: el mapa de profundidad puede alimentar pipelines de generacion de mallas o nubes de puntos en aplicaciones de escaneo domestico, aprovechando que el modelo corre enteramente en el dispositivo.
-- Realidad aumentada en iPhone/iPad: la profundidad estimada permite anclar objetos virtuales con oclusion correcta respecto a la escena real sin depender de sensores LiDAR.
-- Robotica y navegacion de bajo coste: como estimador monocular en plataformas con Apple Silicon (por ejemplo, un Mac mini o un dispositivo embebido), sirve para percibir distancias relativas del entorno.
-- Preprocesado para modelos generativos de imagen: la profundidad se usa como condicionamiento en pipelines de difusion para control estructural (ControlNet de profundidad) ejecutados en local.
-- Automocion a escala de prototipo: estimacion de distancia relativa a obstaculos en bancos de pruebas con camara monocular y hardware Apple.
-- Herramientas creativas de edicion de video: generacion de mapas de profundidad por fotograma para crear parallax, transiciones o desenfoques selectivos en postproduccion.
-- Docencia e investigacion en vision por computador: modelo pequeno y ligero para experimentar con arquitecturas DINOv2 + DPT en MLX sin requerir GPU dedicada.
+
+- Realidad aumentada en dispositivos Apple: el modelo puede estimar profundidad en tiempo real desde la cámara de un iPhone o Mac con chip Apple Silicon, aprovechando la ejecución nativa en MLX para insertar objetos virtuales con oclusión correcta.
+- Reconstrucción 3D y fotogrametría ligera: a partir de mapas de profundidad por imagen se pueden generar nubes de puntos o mallas aproximadas para escaneo de objetos o espacios en aplicaciones de escritorio.
+- Edición fotográfica con desenfoque selectivo: el mapa de profundidad permite aplicar efecto bokeh o desenfoque de fondo en postprocesado sin necesidad de hardware dedicado.
+- Navegación asistida para robots o drones de bajo coste: con 24,8 M de parámetros y fp16, el modelo cabe en dispositivos embebidos con Apple Silicon y puede alimentar bucles de evitación de obstáculos.
+- Segmentación guiada por profundidad: usar el mapa como entrada auxiliar para separar primer plano y fondo en pipelines de segmentación o matting.
+- Prototipado rápido en investigación: al ser una conversión MLX con código incluido, permite experimentar con Depth-Anything-V2 en macOS sin configurar entornos PyTorch/CUDA.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (por ejemplo NYU-Depth o KITTI) en la informacion disponible. El unico dato de rendimiento aportado es la validacion de fidelidad numerica frente a la referencia PyTorch fp32 del modelo base, sobre una unica imagen de validacion de COCO:
 
-| Precision | Similitud coseno | Error absoluto medio relativo |
+No se han publicado resultados de benchmarks estándar (como NYUv2, KITTI o DIODE) en la información disponible. El único dato de rendimiento proporcionado es la comparación de precisión frente a la referencia PyTorch fp32:
+
+| Precisión | Similitud coseno | MAE relativo |
 |---|---|---|
-| MLX fp32 | 1.0 | 1,1e-6 |
-| MLX fp16 (esta version) | 1.0000001 | 0,08% |
+| MLX fp32 | 1.0 | 1.1e-6 |
+| MLX fp16 (esta release) | 1.0000001 | 0.08 % |
 
 ## Requisitos de hardware
-- VRAM/RAM estimada: con 24,8 millones de parametros en float16, los pesos ocupan aproximadamente 50 MB. Sumando activaciones a resolucion 518x518, el consumo total se mantiene en el orden de unos pocos cientos de MB.
-- GPU compatibles: al ser un modelo MLX, requiere hardware Apple Silicon (familias M1, M2, M3 o M4). No se ejecuta en GPU NVIDIA (A100, H100, RTX 4090) ni en AMD mediante este formato.
-- Cabe holgadamente en cualquier Mac con Apple Silicon, incluidos equipos con 8 GB de memoria unificada.
-- Opciones de despliegue: MLX con el fichero `depth_anything_mlx.py` incluido en el repositorio. No es compatible con vLLM, llama.cpp, Ollama ni TGI, y tampoco con mlx-vlm.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM estimada: al tratarse de un modelo de 24,8 M de parámetros en fp16, el peso de los pesos ronda los 50 MB; el consumo total de memoria es muy reducido (por debajo de 1 GB en inferencia).
+- GPU recomendadas: cualquier chip Apple Silicon (serie M1, M2, M3, M4) con soporte MLX. No está pensado para GPUs NVIDIA/AMD, ya que usa el framework MLX.
+- Cabe en hardware consumer: sí, en cualquier Mac con Apple Silicon e incluso en iPhone/iPad compatibles con MLX.
+- Opciones de despliegue: MLX (librería oficial) con el script `depth_anything_mlx.py` incluido; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Framework | Entrada | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto/Entrada | Framework | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| depth-anything-v2-small-mlx (este) | 24,8 M | MLX | 518x518 fija, NHWC | Apache 2.0 | Hugging Face |
-| depth-anything/Depth-Anything-V2-Small-hf | 24,8 M | PyTorch | resolucion dinamica (NCHW) | Apache 2.0 | Hugging Face |
-| Variantes Base / Large de Depth Anything V2 | no disponible | PyTorch | no disponible | Apache 2.0 (segun el modelo base) | Hugging Face |
+| depth-anything-v2-small-mlx | 24,8 M | Imagen 518x518 fija | MLX | Apache 2.0 | Hugging Face (comunidad) |
+| depth-anything/Depth-Anything-V2-Small-hf | 24,8 M | Imagen (resolución dinámica) | PyTorch | Apache 2.0 | Hugging Face (oficial) |
+| Depth-Anything-V2-Base (referencia) | No disponible en la información | Imagen | PyTorch | Apache 2.0 | Hugging Face (oficial) |
 
-La diferencia principal frente al modelo base es el framework de ejecucion (MLX frente a PyTorch) y la limitacion a una resolucion de entrada fija, a cambio de una integracion nativa en el ecosistema Apple. No se dispone de datos de otros estimadores de profundidad comparables en la informacion proporcionada.
+La diferencia principal frente al modelo base oficial es el framework de ejecución (MLX frente a PyTorch) y la restricción de resolución fija a 518x518. En precisión, la conversión fp16 mantiene una fidelidad prácticamente idéntica a la referencia fp32 (MAE relativo del 0,08 %).
 
 ## Limitaciones y advertencias
-- Es una conversion no oficial de la comunidad, no una publicacion de los autores originales de Depth Anything; los creditos del modelo original pertenecen a TikTok y al equipo de Hugging Face.
-- La entrada esta restringida a 518x518 y en orden NHWC; no admite resolucion dinamica y reescalar imagenes de otra relacion de aspecto puede degradar la profundidad estimada.
-- El orden de canales NHWC difiere del de PyTorch (NCHW); reutilizar el mismo preprocesado que en PyTorch produce resultados incorrectos.
-- La validacion de precision se realizo sobre una unica imagen de COCO, por lo que no constituye una evaluacion exhaustiva de la calidad de la profundidad.
-- Riesgo de alucinacion y de errores en escenas con poca textura, superficies reflectantes, transparencias o geometrias ambiguas, inherente a cualquier estimador monocular.
-- No es compatible con mlx-vlm ni con los runners de MLX estandar; requiere obligatoriamente el fichero `depth_anything_mlx.py` del repositorio.
-- El repositorio registra cero descargas y cero likes en el momento de la consulta, por lo que su madurez y soporte comunitario son limitados.
-- Licencia Apache 2.0, que permite uso comercial, pero al tratarse de una conversion conviene verificar la licencia y los terminos del modelo base antes de un despliegue en produccion.
-- El autor declara el uso de model-audit-lite para la auditoria de seguridad; los detalles se recogen en `SECURITY.md`.
+
+- Es una conversión no oficial de la comunidad; no cuenta con el respaldo de los autores originales de Depth-Anything.
+- La entrada está restringida a 518x518 fijos en formato NHWC; no soporta resolución dinámica, lo que limita su uso en imágenes de alta resolución sin redimensionado previo.
+- No es cargable con mlx-vlm; requiere el archivo `depth_anything_mlx.py` incluido en el repositorio.
+- Solo funciona en el ecosistema MLX (Apple Silicon); no es portable a CUDA ni a otros frameworks sin conversión adicional.
+- Riesgo de alucinación no aplica en el sentido de texto, pero sí puede producir mapas de profundidad imprecisos en escenas con texturas repetitivas, superficies transparentes o reflexivas, o iluminación adversa, como es habitual en estimación monocular.
+- La licencia Apache 2.0 permite uso comercial, pero al ser una conversión comunitaria conviene verificar la procedencia de los pesos y el código incluido (el autor publica un `SECURITY.md` con auditoría mediante model-audit-lite).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una release reciente y poco validada por la comunidad.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/masahiroid/depth-anything-v2-small-mlx
-- Modelo base: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
+- Modelo base oficial: https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf
 - MLX (framework): https://github.com/ml-explore/mlx
-- model-audit-lite (herramienta de auditoria usada por el autor): https://github.com/masahirocom/model-audit-lite
+- Herramienta de auditoría del autor: https://github.com/masahiroid/model-audit-lite

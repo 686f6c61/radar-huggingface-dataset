@@ -1,0 +1,137 @@
+{
+  "schema": 2,
+  "id": "Aureliolo/SQLinguist-4B",
+  "slug": "aureliolo-sqlinguist-4b",
+  "author": "Aureliolo",
+  "url": "https://huggingface.co/Aureliolo/SQLinguist-4B",
+  "created_at": "2026-12-13T14:44:08.000Z",
+  "updated_at": "2026-12-15T11:28:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "ja",
+    "zh",
+    "es",
+    "vi",
+    "pt",
+    "it",
+    "hi"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "text-to-sql",
+    "sql",
+    "multilingual",
+    "text-generation",
+    "conversational",
+    "en",
+    "de",
+    "fr",
+    "ja",
+    "zh",
+    "es",
+    "vi",
+    "pt",
+    "it",
+    "hi",
+    "dataset:Aureliolo/sqlinguist-spider-multilingual",
+    "arxiv:2503.02240",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4539265536,
+  "parameters_human": "4.54B",
+  "storage_bytes": 18686913995,
+  "storage_human": "18.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Spider dev en",
+      "metric": "execution accuracy",
+      "value": 81.4
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev de",
+      "metric": "execution accuracy",
+      "value": 80.4
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev fr",
+      "metric": "execution accuracy",
+      "value": 78.6
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev ja",
+      "metric": "execution accuracy",
+      "value": 71.8
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev zh",
+      "metric": "execution accuracy",
+      "value": 75.8
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev es",
+      "metric": "execution accuracy",
+      "value": 79.9
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev vi",
+      "metric": "execution accuracy",
+      "value": 69.9
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev pt",
+      "metric": "execution accuracy",
+      "value": 76.4
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev it (machine-translated)",
+      "metric": "execution accuracy",
+      "value": 78.3
+    },
+    {
+      "task": null,
+      "dataset": "Spider dev hi (machine-translated)",
+      "metric": "execution accuracy",
+      "value": 77.2
+    }
+  ],
+  "sources": []
+}

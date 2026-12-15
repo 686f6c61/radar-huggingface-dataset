@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Pronghorn-5M-v2-Buck-Chat es un modelo de lenguaje conversacional de escala minima (5,49 millones de parametros) publicado por el usuario AlmostNobody en Hugging Face. Se trata de un fine-tune del modelo base Pronghorn-5M-v2-Buck, un transformer decoder-only preentrenado sobre relatos cortos y orientado originalmente a la continuacion de texto narrativo. Esta version traslada el comportamiento hacia turnos conversacionales breves mediante un ajuste supervisado sobre un dataset propio de aproximadamente 10.000 ejemplos en formato JSONL.
+Pronghorn-5M-v2-Buck-Chat es un ajuste fino conversacional del modelo base AlmostNobody/Pronghorn-5M-v2-Buck, un pequeño modelo de lenguaje de 5,49 millones de parametros desarrollado por AlmostNobody. El modelo parte de un preentrenamiento orientado a la continuacion de historias y se ha reentrenado sobre un conjunto de datos conversacional propio de aproximadamente 10.000 ejemplos para adoptar un comportamiento de chat breve y directo, con una personalidad juguetona.
 
-El modelo emplea una arquitectura transformer de 8 capas, dimension oculta de 192, 6 cabezas de atencion y una ventana de contexto de solo 256 tokens, con un tokenizador BPE a nivel de byte de 4.000 entradas. Su relevancia no reside en el rendimiento bruto, sino en su valor como banco de pruebas reproducible para experimentos de fine-tuning conversacional de bajo coste: se entreno durante 2 epocas en una unica GPU T4 con precision mixta fp16, lo que lo convierte en un caso de estudio accesible para quienes quieran entender el ciclo completo de adaptacion de un modelo pequeno.
+Se trata de un transformer denso de 8 capas, dimension oculta de 192, 6 cabezas de atencion y una ventana de contexto de solo 256 tokens, con un tokenizador BPE a nivel de byte de 4.000 tokens. Su relevancia es principalmente experimental: sirve como banco de pruebas de bajo coste para estudiar ajuste fino conversacional, enmascarado de perdida por turnos y sobreajuste en modelos extremadamente pequeños.
 
-La licencia MIT y el formato de pesos en PyTorch (archivo `model_weights.pt` junto con el tokenizador) facilitan su inspeccion y reutilizacion. No obstante, sus capacidades son deliberadamente limitadas: responde a saludos, expresiones de animo y preguntas simples con un tono jugueton, pero no esta disenado para razonamiento, codigo ni recuperacion fiable de hechos.
+No esta pensado para tareas de produccion ni para razonamiento complejo. Su interes radica en que puede entrenarse e inferirse en una unica GPU T4 o incluso en CPU, lo que lo convierte en una referencia practica para experimentos docentes y de investigacion sobre modelos de lenguaje a escala minima.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (implementacion propia `modeling_pronghorn`) |
+| Arquitectura | Transformer denso (Pronghorn), 8 capas, 192 de dimension oculta, 6 cabezas de atencion |
 | Parametros totales | 5.489.856 (~5,49 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantizacion | no disponible (pesos en fp16/fp32 PyTorch; no se documentan variantes GGUF ni cuantizaciones) |
-| Idiomas soportados | no disponible (no se declara cobertura multilingue; los ejemplos de la model card estan en ingles) |
+| Tipos de cuantizacion | No disponible (pesos en float16 durante el entrenamiento; no se documentan cuantizaciones publicadas) |
+| Idiomas soportados | No disponible (el dataset de ajuste esta en ingles segun los ejemplos de la model card) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`model_weights.pt`) + tokenizador Byte-Level BPE (`tokenizer_4k.json`) |
-
-Especificaciones adicionales: 8 capas, dimension oculta 192, 6 cabezas de atencion, dimension feed-forward 768, vocabulario de 4.000 tokens.
+| Formato de pesos | PyTorch (`model_weights.pt`) y tokenizador JSON (`tokenizer_4k.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo GPT con 8 capas, 192 dimensiones ocultas y 6 cabezas de atencion, con una capa feed-forward de 768 unidades y un vocabulario de 4.000 tokens generado mediante Byte-Level BPE. La ventana de contexto de 256 tokens limita estructuralmente cualquier conversacion a pocos turnos y descarta tareas que requieran memoria extendida. La implementacion se distribuye como codigo Python propio (`modeling_pronghorn.py`) dentro del repositorio, cargable con `torch.load` y `load_state_dict`.
+El modelo es un transformer denso de 8 capas con dimension de 192, 6 cabezas de atencion y dimension de feed-forward de 768, con un vocabulario de 4.000 tokens generado mediante un tokenizador BPE a nivel de byte (`tokenizer_4k.json`). La ventana de contexto maxima es de 256 tokens, lo que limita drasticamente el historial conversacional y la longitud de las respuestas.
 
-El preentrenamiento del modelo base se realizo sobre relatos cortos, de ahi su tendencia original a continuar narrativas. El fine-tune conversacional se ejecuto durante 2 epocas sobre aproximadamente 9.930 ejemplos de entrenamiento y 522 de validacion, con `lr = 1.5e-4`, `batch_size = 16`, `max_len = 256` y precision mixta fp16 en una unica GPU T4. Se aplico enmascaramiento de perdida sobre los turnos de usuario (etiquetas `-100`), de modo que solo se supervisan las respuestas del asistente. Las perdidas observadas fueron 0,1083 y 0,0345 en entrenamiento (epocas 1 y 2) y 0,0467 y 0,0420 en validacion, lo que sugiere un ajuste rapido con cierta senal de sobreajuste en la segunda epoca.
+El ajuste fino se realizo durante 2 epocas sobre una GPU T4 unica, con `lr = 1.5e-4`, `batch_size = 16`, `max_len = 256` y precision mixta en `float16`. El conjunto de datos conversacional propio contiene aproximadamente 9.930 ejemplos de entrenamiento y 522 de validacion en formato JSONL. Se aplico enmascarado de perdida por turnos de usuario (valor `-100`), de modo que solo los turnos del asistente contribuyen a la funcion de perdida (supervision "assistant-only"). Las perdidas observadas fueron 0,1083 en la epoca 1 y 0,0345 en la epoca 2 para entrenamiento, y 0,0467 y 0,0420 para validacion.
+
+No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal ni mecanismos hibridos. El formato de prompt esperado es `User: ...\nAssistant:` y la generacion debe detenerse al alcanzar `<|endoftext|>` o un nuevo turno `\nUser:`.
 
 ## Capacidades
 
-- Generacion de texto conversacional breve en formato `User:` / `Assistant:`.
-- Respuesta a saludos, preguntas de identidad y expresiones emocionales simples.
-- Conversacion casual y banters ligero con una personalidad juguetona y compacta.
-- Continuacion narrativa residual heredada del modelo base (cuando se le pide una historia).
-- Generacion con parametros de muestreo configurables (temperatura 0,6-0,85, top-k 40).
-- Parada limpia mediante token `<|endoftext|>` o deteccion de nuevo turno `\nUser:`.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No soporta vision, audio ni modo thinking.
-- Capacidades multilingues: no documentadas; los ejemplos disponibles estan en ingles.
+- Generacion de texto conversacional breve: saludos, preguntas rapidas, respuestas sobre su identidad y su creador.
+- Respuestas empaticas basicas ante estados de animo expresados por el usuario (por ejemplo, tristeza).
+- Continuacion de historias cortas cuando el prompt lo induce.
+- Formato de chat de un solo turno mediante el esquema `User:` / `Assistant:`.
+- Personalidad consistente con frases caracteristicas aprendidas durante el ajuste fino.
+- No dispone de soporte documentado de tool calling ni de function calling.
+- No dispone de soporte documentado de agentes ni de razonamiento multi-paso.
+- No dispone de capacidades multimodales (vision, audio) ni de modo de razonamiento explicito.
+- Capacidad multilingue no documentada; los ejemplos de la model card estan en ingles.
 
 ## Casos de uso
 
-- Banco de pruebas de fine-tuning conversacional: sirve para reproducir el ciclo completo (preentrenamiento en narrativa, ajuste supervisado con enmascaramiento de turnos, evaluacion de perdida) en una sola GPU T4 y en pocas horas, lo que lo hace util para docencia o validacion de pipelines.
-- Prototipado de interfaces de chat minimas: permite montar un endpoint de generacion de texto con un modelo de 5 MB de pesos para probar integraciones de UI, streaming y formateo de prompts antes de escalar a modelos mayores.
-- Experimentos de personalidad y tono: al estar entrenado sobre un dataset conversacional propio, es un caso practico para estudiar como un fine-tune de ~10k ejemplos desplaza el comportamiento de un modelo base narrativo hacia respuestas breves y con caracter.
-- Evaluacion de sobreajuste en modelos diminutos: con 5,49 M de parametros y 10k ejemplos, el modelo muestra frases comodin repetidas (la "obsesion por el tomate" citada en la model card), lo que lo convierte en un ejemplo didactico de como detectar y medir overfitting.
-- Generacion de respuestas de relleno en demos offline: para aplicaciones de demostracion sin conectividad ni GPU, el modelo puede ejecutarse en CPU y producir respuestas conversacionales cortas con latencia muy baja.
-- Estudio de tokenizadores de vocabulario reducido: el BPE de 4.000 tokens permite analizar el impacto del tamano de vocabulario en la calidad de generacion y en la longitud efectiva de contexto.
-- Pruebas de robustez ante entradas fuera de distribucion: util para medir como un modelo pequeno degrada hacia frases memorizadas cuando recibe prompts ambiguos o ruidosos.
+- Docencia y experimentacion sobre ajuste fino: el modelo permite reproducir un pipeline completo de fine-tuning conversacional (enmascarado de perdida, formato de prompt, evaluacion de perdidas) en una unica GPU T4 en minutos, lo que lo hace adecuado para cursos y talleres.
+- Banco de pruebas de sobreajuste: con ~5,49 M de parametros y ~10.000 ejemplos, el modelo exhibe sobreajuste leve y frases comodin repetidas, lo que permite estudiar tecnicas de regularizacion, aumento de datos o ajuste de hiperparametros en un entorno controlado.
+- Prototipado de chatbots de juguete: sirve para validar rapidamente interfaces conversacionales o demos de un solo turno donde no se requiera precision factual ni memoria de contexto.
+- Evaluacion de tokenizadores BPE pequenos: su vocabulario de 4.000 tokens permite analizar el impacto de vocabularios reducidos en la calidad de generacion y en la longitud efectiva de las respuestas.
+- Inferencia en CPU y entornos sin GPU: al tratarse de un modelo de ~5,49 M de parametros, puede ejecutarse en CPU para pruebas de integracion, CI o entornos embebidos donde no hay acelerador disponible.
+- Generacion creativa de micro-relatos: el modelo conserva parte de la capacidad de continuacion de historias del modelo base y puede usarse para producir relatos muy breves (decenas de tokens) en demos ludicas.
+- Referencia para comparativas de escalado: permite contrastar el comportamiento de modelos de escala minima frente a modelos de mayor tamano en tareas de chat simple, documentando donde aparecen los limites de capacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta perdidas de entrenamiento y validacion (train 0,1083 -> 0,0345; val 0,0467 -> 0,0420) y no incluye evaluaciones en MMLU, HumanEval, GSM8K ni conjuntos similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta perdidas de entrenamiento y validacion (train 0,1083 y 0,0345; validacion 0,0467 y 0,0420 en las epocas 1 y 2), sin metricas estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en fp32 (5,49 M de parametros x 4 bytes ≈ 22 MB de pesos, mas activaciones y cache de atencion para 256 tokens); en fp16, aproximadamente la mitad.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; se entreno en una T4 y funciona en GPUs consumer de gama baja (GTX 1050, RTX 3050) e incluso en CPU.
-- Cabe holgadamente en cualquier GPU consumer y en entornos sin GPU.
-- Opciones de despliegue: al no disponer de pesos en formatos estandar (GGUF, safetensors) ni de integracion con frameworks de servido, el despliegue se realiza cargando el `state_dict` con PyTorch y el codigo `modeling_pronghorn.py` incluido en el repositorio. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible en la informacion proporcionada; por el tamano del modelo, la generacion de decenas de tokens en CPU deberia completarse en fracciones de segundo, pero no se aportan mediciones.
+- VRAM estimada para inferencia: inferior a 1 GB en float16 (los pesos de ~5,49 M de parametros ocupan aproximadamente 11 MB en float16); el consumo dominante sera el de las activaciones y el runtime de PyTorch.
+- GPU recomendadas: cualquier GPU consumer es suficiente; el propio autor entreno en una NVIDIA T4. Una RTX 4090, RTX 3090 o incluso una GPU integrada moderna son mas que suficientes.
+- Cabe holgadamente en GPU consumer y en CPU; la inferencia en CPU es viable para pruebas y demos.
+- Opciones de despliegue: la model card solo documenta inferencia en PyTorch mediante el codigo `modeling_pronghorn.py` y el tokenizador `tokenizer_4k.json` descargados con `snapshot_download`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos (`model_weights.pt`) no es directamente compatible con esos motores sin conversion.
+- Latencia y throughput estimados: no disponibles. Dado el tamano, se espera una latencia muy baja por token, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Pronghorn-5M-v2-Buck-Chat | 5,49 M | 256 | MIT | Hugging Face (PyTorch) | Fine-tune conversacional de un modelo narrativo |
-| Pronghorn-5M-v2-Buck (base) | 5,49 M | 256 | MIT | Hugging Face | Preentrenado en relatos; continuador de historias |
-| TinyStories-1M / 33M (Microsoft) | 1 M - 33 M | 512-2048 | MIT | Hugging Face | Modelos pequenos para generacion de cuentos; referencia habitual en experimentos de escala |
-| GPT-2 small | 124 M | 1024 | MIT | Hugging Face | Referencia clasica de modelo pequeno; mucho mayor en parametros y contexto |
+No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el propio modelo base AlmostNobody/Pronghorn-5M-v2-Buck comparte arquitectura y numero de parametros, pero esta orientado a continuacion de historias en lugar de chat. No se han encontrado en la informacion disponible otros modelos de ~5 M de parametros con ajuste conversacional para establecer una comparativa rigurosa.
 
-La comparacion con alternativas de la misma categoria es limitada porque no se han publicado metricas comparativas en la informacion disponible. Frente a TinyStories o GPT-2 small, Pronghorn-5M-v2-Buck-Chat ofrece un tamano mucho menor y un contexto muy restringido, a cambio de una licencia permisiva y un coste de inferencia practicamente nulo.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Pronghorn-5M-v2-Buck-Chat | ~5,49 M | 256 tokens | MIT | Chat conversacional (fine-tune) |
+| Pronghorn-5M-v2-Buck | ~5,49 M | 256 tokens | MIT | Continuacion de historias (base) |
+| Otros modelos de ~5 M | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto de solo 256 tokens: no admite conversaciones multi-turno con memoria real ni documentos largos.
-- Vocabulario de 4.000 tokens: menor eficiencia de compresion y mayor dificultad para representar terminologia tecnica o idiomas distintos del ingles.
-- Sobreajuste leve documentado por el autor: el modelo recurre a frases comodin (la linea sobre el tomate) ante entradas ambiguas o fuera de distribucion.
-- Riesgo elevado de alucinacion en cualquier consulta factual; no debe usarse para recuperacion de informacion fiable.
-- Sin capacidades de razonamiento, codigo, matematicas ni tool calling; no es apto para tareas agenticas.
-- Idiomas soportados no declarados; los ejemplos disponibles solo estan en ingles, por lo que el rendimiento en castellano es incierto.
-- Licencia MIT: permite uso comercial, pero el modelo no ofrece garantias ni soporte; el autor lo describe explicitamente como un "juguete experimental" y banco de pruebas de fine-tuning.
-- Sin integracion con frameworks de servido estandar (vLLM, TGI, llama.cpp), lo que complica su despliegue en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
+- Capacidad muy limitada: con ~5,49 M de parametros y 256 tokens de contexto no puede abordar razonamiento complejo, generacion de codigo, matematicas ni consultas factuales fiables.
+- Sobreajuste leve documentado por el autor: el modelo tiende a repetir frases comodin (por ejemplo, su linea recurrente sobre tomates) ante entradas ambiguas, ruidosas o fuera de distribucion.
+- Memoria conversacional practicamente nula: la ventana de 256 tokens impide mantener conversaciones multi-turno extensas o recordar informacion de turnos anteriores.
+- Sesgos: no se documentan analisis de sesgos; al estar entrenado sobre un dataset conversacional propio y pequeno, es probable que refleje los sesgos y el estilo de dicho dataset.
+- Riesgo de alucinacion: alto en cualquier consulta factual, ya que el modelo no tiene mecanismo de recuperacion ni conocimiento verificable.
+- Idioma: los ejemplos y el dataset de ajuste estan en ingles; el rendimiento en castellano no esta documentado y previsiblemente sera pobre.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion sin restricciones significativas, siempre que se conserve el aviso de copyright.
+- Caveat para produccion: el propio autor lo describe como un juguete experimental de chat y un banco de pruebas de ajuste fino, no como un modelo apto para despliegue en produccion.
+- Formato de pesos no estandar: `model_weights.pt` requiere cargar codigo Python propio (`modeling_pronghorn.py`), lo que anade dependencia de codigo remoto y complica la integracion con motores de inferencia habituales.
+- Necesidad de parada manual: la generacion debe truncarse en `<|endoftext|>` o `\nUser:` para evitar que el modelo continue hablando consigo mismo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AlmostNobody/Pronghorn-5M-v2-Buck-Chat
+- Hugging Face: https://huggingface.co/AlmostNobody/Pronghorn-5M-v2-Buck-Chat
 - Modelo base: https://huggingface.co/AlmostNobody/Pronghorn-5M-v2-Buck
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

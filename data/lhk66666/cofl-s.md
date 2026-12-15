@@ -1,106 +1,85 @@
 # lhk66666/CoFL-S
 
-# CoFL-S
-
 ## Resumen
 
-CoFL-S es un modelo de politica para navegacion visual-lenguaje (visual-language navigation, VLN) publicado en Hugging Face por el usuario lhk66666 bajo el pipeline `robotics`. Se distribuye como un checkpoint completo de PyTorch Lightning (`best.ckpt`, 5.336.379.647 bytes) que recibe como entrada una observacion RGB-D y una instruccion de navegacion en lenguaje natural, y produce como salida un campo continuo sobre el plano de suelo (ground-plane field) junto con logits de accion discreta (STOP, MOVE_FORWARD, TURN_LEFT, TURN_RIGHT). El backbone es SigLIP2 base con patch 16 y preprocesado de imagen a 224 pixeles, un codificador vision-lenguaje de tipo transformer.
+CoFL-S es un checkpoint de un modelo de navegación visual-lenguaje (visual-language navigation) orientado a robótica, publicado por el usuario lhk66666 en Hugging Face. El modelo toma como entrada una observación RGB-D y una instrucción de navegación en lenguaje natural, y produce como salida un campo continuo en el plano del suelo junto con logits de cuatro acciones discretas: STOP, MOVE_FORWARD, TURN_LEFT y TURN_RIGHT. Se trata de un modelo de política (policy) para navegación local condicionada por lenguaje, no de un modelo generativo de texto.
 
-La relevancia de esta publicacion es doble. Por un lado, aporta una version saneada (sanitized) de un checkpoint CoFL-S orientada exclusivamente a investigacion academica no comercial, con verificacion de integridad documentada: los 2.274 tensores (575 entradas de `state_dict`) son identicos byte a byte respecto al checkpoint original, y los seis assets del procesador permanecen inalterados. Por otro lado, el paquete incluye el codigo fuente CoFL y CoFL-S bajo Apache-2.0 (`source/cofl-source.tar.gz`) con dependencias bloqueadas, lo que permite reproducir la carga y el reentrenamiento.
+El backbone es SigLIP2 base con parches de 16 píxeles y preprocesado de imagen a 224 píxeles, sobre el que se ha realizado un ajuste fino. El artefacto publicado es un checkpoint completo de PyTorch Lightning en formato `.ckpt` (5.336.379.647 bytes, unos 5,3 GB), con esquema CoFL versión 2, guardado en la época 0 y el paso global 85.000. El repositorio ocupa 16,0 GB e incluye además el código fuente correspondiente en `source/cofl-source.tar.gz`.
 
-Se trata de un lanzamiento de investigacion con restricciones de uso: la licencia `cofl-model-license-1.0` combina CC BY-NC-SA 3.0 US para las contribuciones originales de CoFL, el acuerdo independiente de datos fuente de Matterport3D y los terminos Apache-2.0 de los componentes SigLIP2. En el momento de la ficha, el repositorio registra 0 descargas y 0 likes, y no se han publicado resultados de benchmarks de navegacion asociados a esta version.
+La relevancia del release es fundamentalmente metodológica: el paper asociado, "CoFL-S: Spatially Queryable Sector Flow Fields for Local Language-Conditioned Navigation" (arXiv:2607.02222), propone campos de flujo sectoriales consultables espacialmente para navegación local condicionada por lenguaje. El checkpoint se distribuye como release de investigación saneado, con restricciones de uso no comercial y sin autorización comercial explícita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone SigLIP2 base (patch 16, preprocesado a 224 px) + cabezas de politica para campo continuo de plano de suelo y logits de accion discreta |
-| Parametros totales | no disponible (el checkpoint es un estado completo de Lightning con optimizador, scheduler, bucles y estados aleatorios, por lo que el recuento de parametros no se declara) |
-| Longitud de contexto | no disponible (la entrada es una observacion RGB-D mas una instruccion de navegacion, no una secuencia de texto con ventana de contexto) |
-| Tipos de cuantizacion | no disponible (se distribuye un unico checkpoint en formato PyTorch Lightning) |
-| Idiomas soportados | no disponible |
-| Licencia | `cofl-model-license-1.0` (etiquetada como "other"): CC BY-NC-SA 3.0 US para las contribuciones originales de CoFL, acuerdo de datos fuente de Matterport3D y Apache-2.0 para los componentes SigLIP2 |
-| Formato de pesos | Checkpoint completo de PyTorch Lightning (`.ckpt`, CoFL schema 2); no se distribuye en safetensors ni GGUF |
-
-Otros datos del artefacto: SHA-256 del fichero publicado `cce748914a88167a2566ffd724ed43f0f651841dcab25afcbef706f5ccd62b12`; SHA-256 del checkpoint fuente original `015acb99eaf3fa8a47833e2c6cc6166eb6d18b274344789c7ed850a12763ca42`; posicion de entrenamiento guardada: epoca 0, paso global 85.000; tamano del repositorio 5,3 GB.
+| Arquitectura | Backbone SigLIP2 base (patch 16, preprocesado 224 px) con cabeza de política CoFL-S; esquema CoFL 2 |
+| Parametros totales | No disponible (el checkpoint contiene 575 entradas en `state_dict`; no se publica el recuento de parámetros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de política por observación; no se especifica ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible (solo se distribuye checkpoint PyTorch Lightning completo en `best.ckpt`) |
+| Idiomas soportados | No disponible (las instrucciones de navegación se expresan en lenguaje natural, pero no se declara lista de idiomas) |
+| Licencia | `cofl-model-license-1.0` (términos compuestos: CC BY-NC-SA 3.0 US para contribuciones originales de CoFL, acuerdo de datos fuente Matterport3D y Apache-2.0 para componentes SigLIP2) |
+| Formato de pesos | Checkpoint completo de PyTorch Lightning (`best.ckpt`), con configuración, tokenizer/procesador y pesos embebidos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se apoya en el codificador SigLIP2 base con patch de 16 pixeles y preprocesado de imagen a 224 pixeles, empleado como backbone multimodal para fusionar la observacion visual (RGB-D) con la instruccion de navegacion. Sobre ese backbone, el modelo incorpora cabezas de politica especificas: una que predice un campo continuo sobre el plano de suelo, util para guiar el desplazamiento del robot, y otra que emite logits sobre un espacio de acciones discretas compuesto por STOP, MOVE_FORWARD, TURN_LEFT y TURN_RIGHT. El checkpoint corresponde al paso global 85.000 dentro del primer epoch del entrenamiento guardado. No se especifica en la informacion disponible el volumen de tokens ni la composicion exacta del dataset de entrenamiento, aunque la licencia y los avisos de terceros vinculan los datos fuente a Matterport3D. Tampoco se documenta el uso de RLHF o DPO, tecnicas propias de modelos de lenguaje que no se mencionan en el material proporcionado.
+El modelo se construye sobre el backbone SigLIP2 base con patch 16 y preprocesado de imagen a 224 píxeles, afinado para la tarea de navegación local condicionada por lenguaje. La entrada es una observación RGB-D junto con una instrucción de navegación; la salida combina un campo continuo en el plano del suelo (ground-plane field) y logits de acción discreta para STOP, MOVE_FORWARD, TURN_LEFT y TURN_RIGHT. El checkpoint corresponde a un entrenamiento de PyTorch Lightning guardado en la época 0 y el paso global 85.000, e incluye el optimizador, el scheduler, los estados de bucles y los estados aleatorios completos.
 
-La innovacion tecnica mas destacable de esta publicacion no esta en el modelo en si, sino en el proceso de saneado y verificacion. Se modificaron siete ubicaciones de metadatos (el directorio de dataset guardado y rutas de callbacks del checkpoint, incluidas claves de `best_k_models`), que ahora apuntan a `datasets/cofl-s` y `checkpoints/cofl-s`, sin que se editase ningun tensor ni asset del procesador. La verificacion documenta que los 2.274 tensores son identicos byte a byte, que los checkpoints original y saneado cargan con la red bloqueada, y que sobre dos entradas RGB-D sinteticas deterministas el contexto codificado, las predicciones de campo y los logits de accion son exactamente iguales. Ademas, se ejecutaron pruebas en CPU en 16 fronteras de entrenamiento interrumpido con `num_workers=0` y `2`, obteniendo sufijos de entrenamiento y estados finales identicos. El checkpoint conserva optimizador, scheduler, bucles, identidad de datos y estados aleatorios completos, pero no anade una API de ajuste fino. La nota importante es que estas pruebas son comprobaciones de compatibilidad, no una evaluacion de navegacion a nueva escala.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona un acuerdo de datos fuente de Matterport3D y un registro histórico de procedencia de anotaciones con límites conocidos, lo que sugiere el uso de datos de navegación en interiores, pero no se detalla la composición. El release incluye el código fuente CoFL y CoFL-S bajo Apache-2.0 en `source/cofl-source.tar.gz`, con configuración, dependencias bloqueadas e instrucciones de reproducción.
 
 ## Capacidades
 
-- Navegacion visual-lenguaje (VLN): procesa una observacion RGB-D junto a una instruccion de navegacion en lenguaje natural para producir una politica de movimiento.
-- Prediccion de campo continuo sobre el plano de suelo (ground-plane field) para guiar trayectorias.
-- Clasificacion de acciones discretas: STOP, MOVE_FORWARD, TURN_LEFT y TURN_RIGHT.
-- Fusion multimodal de vision, profundidad (RGB-D) y lenguaje a traves del backbone SigLIP2.
-- Carga autonoma: configuracion de modelo, ficheros de tokenizer/procesador y pesos estan embebidos, por lo que la carga no requiere descargar el modelo preentrenado ni depender de las rutas de entrenamiento originales.
-- Reanudacion de entrenamiento: al ser un checkpoint Lightning completo, conserva estado de optimizador, scheduler, bucles y estados aleatorios, lo que permite reanudar desde la posicion guardada (epoca 0, paso 85.000).
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta comportamiento de agente multi-paso mas alla del bucle de politica de navegacion.
-- No se confirman capacidades multilingues ni un modo de razonamiento explicito (thinking mode).
-- No se documentan capacidades de vision mas alla del uso del encoder SigLIP2 como backbone, ni capacidades de audio.
+- Navegación local condicionada por lenguaje: genera un campo continuo en el plano del suelo a partir de una observación RGB-D y una instrucción de navegación.
+- Predicción de acciones discretas: emite logits para STOP, MOVE_FORWARD, TURN_LEFT y TURN_RIGHT.
+- Procesamiento multimodal RGB-D: consume observaciones de profundidad y color con preprocesado SigLIP2 a 224 píxeles.
+- Consulta espacial: el paper describe campos de flujo sectoriales consultables espacialmente (spatially queryable sector flow fields).
+- Carga autocontenida: configuración, tokenizer/procesador y pesos están embebidos; la carga no requiere descargar un modelo preentrenado ni las rutas originales de entrenamiento.
+- No se declaran capacidades de generación de texto libre, tool calling, agentes multi-paso, visión general ni audio.
 
 ## Casos de uso
 
-- Navegacion de robots moviles en interiores guiada por instrucciones: el modelo recibe la observacion RGB-D del robot y una orden en lenguaje natural, y devuelve la accion discreta siguiente junto con un campo de plano de suelo que puede usarse para refinar el control de bajo nivel.
-- Investigacion academica en vision-language navigation: sirve como punto de partida reproducible para experimentos de VLN, dado que el paquete incluye el codigo CoFL y CoFL-S bajo Apache-2.0 y dependencias bloqueadas.
-- Reanudacion y estudio del entrenamiento: al conservar optimizador, scheduler y estados aleatorios, es adecuado para analizar la dinamica de entrenamiento desde el paso 85.000, aunque sin API de fine-tuning asociada.
-- Verificacion de integridad y reproducibilidad: los informes de saneado, inferencia y reanudacion permiten auditar que la version publicada produce salidas identicas al checkpoint fuente sobre entradas deterministas.
-- Evaluacion en entornos tipo Matterport3D: la vinculacion con el acuerdo de datos fuente de Matterport3D orienta su uso a escenarios de navegacion en interiores modelados en ese ecosistema.
-- Pruebas de compatibilidad y CI: los tests en CPU a lo largo de 16 fronteras de entrenamiento interrumpido permiten integrar comprobaciones de reanudacion en pipelines de investigacion sin depender de GPU.
-- Desarrollo de interfaces sobre la politica: el wheel incluido en `source/` incorpora una Studio UI construida, lo que facilita la exploracion interactiva de la politica en laboratorio.
+- Navegación de robots móviles en interiores: el modelo traduce instrucciones como "ve a la cocina" en acciones locales (avanzar, girar, detenerse) a partir de la observación RGB-D, lo que permite control reactivo de bajo nivel en plataformas con cámara de profundidad.
+- Investigación en navegación visual-lenguaje: sirve como checkpoint de referencia para reproducir y comparar métodos de campos de flujo sectoriales frente a políticas basadas en waypoints o mapas explícitos.
+- Evaluación de políticas locales: los logits de acción y el campo de plano del suelo permiten analizar la incertidumbre y la geometría de la decisión en entornos controlados.
+- Integración en simuladores de robótica: el checkpoint puede cargarse con el loader CoFL (`load_policy`) y ejecutarse sobre observaciones sintéticas RGB-D para validar pipelines antes de desplegar en hardware.
+- Estudio de robustez ante instrucciones: al condicionar la política por lenguaje natural, permite analizar cómo varía la acción ante reformulaciones de la instrucción en entornos de investigación.
+- Base para ajuste fino académico: al incluir el código fuente y las dependencias bloqueadas, un grupo de investigación puede partir del checkpoint para adaptarlo a nuevos entornos o datasets no comerciales.
+- Auditoría de reproducibilidad: los informes de saneamiento, verificación de inferencia y pruebas de reanudación incluidos permiten validar que el checkpoint publicado es equivalente al original en dos entradas sintéticas deterministas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El material proporcionado unicamente describe comprobaciones de compatibilidad (igualdad de contexto codificado, predicciones de campo y logits de accion sobre dos entradas RGB-D sinteticas deterministas) y pruebas de reanudacion en CPU. Estas verificaciones no constituyen una evaluacion de navegacion a nueva escala, y no se aportan metricas como success rate, SPL ni comparaciones frente a otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card únicamente reporta una comprobación de compatibilidad: sobre dos entradas sintéticas RGB-D deterministas, el contexto codificado, las predicciones del campo y los logits de acción son exactamente iguales entre el checkpoint original y el saneado. Se indica explícitamente que esta comprobación no constituye una nueva evaluación de benchmark de navegación. Las evaluaciones históricas conservan el hash del checkpoint original (`015acb99eaf3fa8a47833e2c6cc6166eb6d18b274344789c7ed850a12763ca42`), distinto del hash del archivo publicado (`cce748914a88167a2566ffd724ed43f0f651841dcab25afcbef706f5ccd62b12`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El fichero publicado ocupa 5,3 GB, pero al tratarse de un checkpoint Lightning completo incluye estados de optimizador y scheduler, por lo que su huella en memoria de inferencia no puede derivarse directamente del tamano del fichero.
-- GPU recomendadas: no especificadas en la informacion disponible.
-- Uso en GPU de consumo: no confirmado. No se indica si el modelo cabe en tarjetas tipo RTX 4090 u otras GPU de gama consumer.
-- Ejecucion en CPU: confirmada parcialmente. El ejemplo oficial de carga usa `load_policy("best.ckpt", device="cpu")`, y se documentan pruebas en CPU en 16 fronteras de entrenamiento interrumpido con `num_workers=0` y `2`.
-- Opciones de despliegue: no se contemplan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje con pesos en safetensors o GGUF. El despliegue requiere la release de codigo CoFL correspondiente y sus dependencias bloqueadas (`uv sync --locked`), cargando desde `../best.ckpt` una vez extraido `source/cofl-source.tar.gz`.
-- Latencia y throughput estimados: no disponibles.
-- Verificacion de descarga: se recomienda `sha256sum -c SHA256SUMS` tras la descarga y el uso de `--revision` con el hash de commit completo para descargas inmutables.
+- VRAM estimada para inferencia: no disponible de forma explícita. El checkpoint pesa 5.336.379.647 bytes (unos 5,3 GB), lo que da una cota inferior aproximada de memoria para cargar los pesos; la memoria total dependerá del tamaño de las activaciones y del dispositivo elegido.
+- GPU recomendadas: no disponible. La model card no especifica GPU concretas; indica que para despliegue se seleccione un dispositivo soportado por el PyTorch instalado.
+- Cabe en GPU de consumo: no confirmado. El tamaño del checkpoint (5,3 GB) es compatible con GPUs de 8 GB o más en términos de pesos, pero no se ha verificado ni documentado el consumo real de inferencia.
+- Opciones de despliegue: carga mediante el loader CoFL (`from cofl.training.policy import load_policy; policy, config = load_policy("best.ckpt", device="cpu")`), con el código fuente incluido en `source/cofl-source.tar.gz` y dependencias gestionadas con `uv sync --locked`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de checkpoint de política.
+- Latencia y throughput: no disponibles.
+- Verificación de integridad: se recomienda comprobar `SHA256SUMS` tras la descarga y, para descargas inmutables, fijar `--revision` con el hash de commit del repositorio.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks ni comparaciones publicadas en la informacion disponible que permitan situar a CoFL-S frente a alternativas de la misma categoria. La unica relacion documentada es con su backbone y con el propio linaje CoFL.
-
-| Modelo | Tipo | Backbone | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| CoFL-S | Politica de navegacion visual-lenguaje | SigLIP2 base (patch 16, 224 px) | `cofl-model-license-1.0` (uso no comercial) | Hugging Face: `lhk66666/CoFL-S` |
-| SigLIP2 base (`google/siglip2-base-patch16-224`) | Codificador vision-lenguaje | no aplica | Apache-2.0 | Hugging Face: `google/siglip2-base-patch16-224` |
-| CoFL (antecesor) | Politica de navegacion visual-lenguaje | no disponible | no disponible | no disponible en la informacion proporcionada |
-
-No se dispone de datos de parametros, contexto ni rendimiento del modelo antecesor CoFL, ni de otros modelos VLN comparables, por lo que no se puede establecer una comparacion cuantitativa fiable.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas de navegación visual-lenguaje con campos de flujo) ni datos de rendimiento que permitan establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia estrictamente no comercial: el lanzamiento es un modelo de investigacion con restricciones de uso y no se concede autorizacion comercial a traves de la model card.
-- Regimen de licencia compuesto y de cumplimiento obligatorio: CC BY-NC-SA 3.0 US para las contribuciones de CoFL, el acuerdo independiente de datos fuente de Matterport3D y Apache-2.0 para los componentes SigLIP2. Al redistribuir el checkpoint hay que conservar `LICENSE` y `THIRD_PARTY_NOTICES.md`.
-- Obligaciones derivadas de los datos fuente: el saneado de metadatos no modifica las obligaciones asociadas a los datos de origen Matterport3D.
-- Hash no coincidente con el original: el saneado altera los bytes del fichero y, por tanto, su hash. Las evaluaciones historicas conservan el hash del checkpoint original; al evaluar esta release debe usarse un directorio de salida nuevo.
-- Sin evaluacion de navegacion a nueva escala: las comprobaciones documentadas son de compatibilidad (entradas sinteticas deterministas) y de reanudacion en CPU, no un benchmark de navegacion.
-- Sin API de fine-tuning: aunque el checkpoint retiene optimizador, scheduler y estados aleatorios, la publicacion no anade una interfaz de ajuste fino.
-- Limitacion de provenance historica: los avisos de terceros reconocen limites remanentes en el registro de procedencia de las anotaciones historicas.
-- Idiomas no confirmados: no se especifican los idiomas soportados para las instrucciones de navegacion.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible. No obstante, al entrenarse sobre datos vinculados a Matterport3D, cabe esperar un sesgo hacia escenas de interior de ese dominio, si bien esto no se cuantifica en el material proporcionado.
-- Restriccion practica de despliegue: al no distribuirse en safetensors ni GGUF, no es compatible con los runners habituales de modelos de lenguaje y exige la release de codigo CoFL con sus dependencias bloqueadas.
+- Licencia restrictiva: el modelo se publica bajo `cofl-model-license-1.0`, con términos CC BY-NC-SA 3.0 US para las contribuciones originales de CoFL, acuerdo de datos fuente Matterport3D y Apache-2.0 para los componentes SigLIP2. No se concede autorización comercial; es un release de investigación con restricciones de uso.
+- Obligaciones de atribución: al redistribuir el checkpoint deben conservarse `LICENSE` y `THIRD_PARTY_NOTICES.md`; el saneamiento de metadatos no elimina las obligaciones sobre los datos fuente.
+- Procedencia de anotaciones: la model card advierte de límites en el registro histórico de procedencia de anotaciones, lo que puede afectar a la trazabilidad de los datos de entrenamiento.
+- Sin evaluación de benchmark publicada: no hay resultados de navegación que permitan estimar el rendimiento real en entornos nuevos; la única verificación es de compatibilidad entre checkpoints.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no disponible para este tipo de modelo de política; no se documenta comportamiento ante instrucciones ambiguas o fuera de distribución.
+- Limitaciones de idioma y contexto: no se declara lista de idiomas soportados ni longitud de contexto textual; el modelo procesa una observación por paso y no se especifica memoria de instrucciones largas.
+- Estado de entrenamiento: el checkpoint está guardado en la época 0 y el paso global 85.000; no se indica que sea el punto de mejor rendimiento validado.
+- Uso de código: el snapshot de código excluye tests locales y herramientas de mantenimiento; el wheel incluye la interfaz Studio compilada.
+- Reanudación de entrenamiento: reubicar una ejecución de Lightning puede cambiar qué historial de callback de checkpoint restaura Lightning según el directorio de salida configurado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lhk66666/CoFL-S
-- Modelo base (SigLIP2 base, patch 16, 224 px): https://huggingface.co/google/siglip2-base-patch16-224
-- Licencia `LICENSE` (en el repositorio): https://huggingface.co/lhk66666/CoFL-S/blob/main/LICENSE
-- Avisos de terceros `THIRD_PARTY_NOTICES.md`: https://huggingface.co/lhk66666/CoFL-S/blob/main/THIRD_PARTY_NOTICES.md
-- Informe de saneado `best.sanitization.json`: https://huggingface.co/lhk66666/CoFL-S/blob/main/best.sanitization.json
-- Informe de verificacion de inferencia `best.inference-verification.json`: https://huggingface.co/lhk66666/CoFL-S/blob/main/best.inference-verification.json
-- Informe de pruebas de reanudacion `best.resume-verification.json`: https://huggingface.co/lhk66666/CoFL-S/blob/main/best.resume-verification.json
-- Checksum `best.ckpt.sha256`: https://huggingface.co/lhk66666/CoFL-S/blob/main/best.ckpt.sha256
-- Sumas de verificacion `SHA256SUMS`: https://huggingface.co/lhk66666/CoFL-S/blob/main/SHA256SUMS
-- Guia de descargas fijadas a una revision: https://huggingface.co/docs/huggingface_hub/guides/download
+- Paper: https://huggingface.co/papers/2607.02222
+- Documentación de descargas fijadas a una revisión: https://huggingface.co/docs/huggingface_hub/guides/download

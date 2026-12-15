@@ -2,50 +2,48 @@
 
 ## Resumen
 
-`ukrbublik/opus-mt-en-ja-int8-shift-att` es una conversión a ONNX con cuantización INT8 del modelo de traducción automática `Helsinki-NLP/opus-tatoeba-en-ja`, desarrollado originalmente por el Language Technology Research Group de la Universidad de Helsinki (proyecto OPUS-MT, Jörg Tiedemann et al.). El modelo traduce directamente de inglés a japonés, sin pivotar a través de una lengua intermedia, y está pensado para ejecutarse en dispositivos móviles dentro de la aplicación Android Subtitle Tap.
+`ukrbublik/opus-mt-en-ja-int8-shift-att` es una conversion a ONNX con cuantizacion INT8 del modelo de traduccion automatica `Helsinki-NLP/opus-tatoeba-en-ja`, desarrollado originalmente por el grupo de investigacion en tecnologia del lenguaje de la Universidad de Helsinki (OPUS-MT). El modelo traduce directamente de ingles a japones sin pivotar por otro idioma, y ha sido adaptado por el autor `ukrbublik` para el runtime on-device de la aplicacion Android Subtitle Tap.
 
-La aportación de este repositorio no es el entrenamiento, sino el formato: exporta el encoder y el decoder a ONNX (opset 17, sin past key/values) y aplica cuantización dinámica INT8 con onnxruntime (QInt8, per-tensor), reduciendo el tamaño del artefacto a unos 0.1 GB. Además, el decoder expone una salida adicional `alignment_shift_l2` con las probabilidades de atención encoder del layer 2, útil para alinear tokens origen-destino en subtítulos.
+La relevancia de esta ficha radica en que muestra un caso de despliegue de traduccion neuronal en dispositivos moviles: el modelo se exporta a ONNX (opset 17, sin past key/values), se cuantiza dinamicamente a INT8 (QInt8, per-channel) y se anade una salida de alineacion (`alignment_shift_l2`) que expone las probabilidades de atencion encoder-decoder de la capa 2, util para tareas de alineacion de subtitulos sin modificar los pesos ni la decodificacion.
 
-Es relevante para desarrolladores que necesitan traducción en inglés-japonés de baja latencia y ejecutable en local, sin GPU ni servicios en la nube, dentro de un runtime ONNX. La arquitectura subyacente es Marian (transformer encoder-decoder), el estándar de facto en la familia OPUS-MT, con licencia Apache 2.0.
+El repositorio ocupa aproximadamente 0,3 GB y se distribuye bajo licencia Apache 2.0. No es un modelo de proposito general sino una pieza de infraestructura de traduccion para un caso de uso concreto: subtitulado en tiempo real en Android.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Marian (transformer encoder-decoder) |
+| Arquitectura | Transformer encoder-decoder (Marian / OPUS-MT) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 dinamica (QInt8, per-tensor) via onnxruntime |
-| Idiomas soportados | ingles (en) y japones (ja) |
+| Tipos de cuantizacion | INT8 dinamica (QInt8, per-channel) via onnxruntime |
+| Idiomas soportados | ingles (en), japones (ja) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (`encoder_model_quantized.onnx`, `decoder_model_quantized.onnx`), opset 17, sin past key/values |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `Helsinki-NLP/opus-tatoeba-en-ja`, un Marian NMT de tipo transformer encoder-decoder entrenado sobre datos OPUS (corpus Tatoeba para este par de lenguas). La model card del repositorio no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo técnicas de refinamiento posteriores; esa información corresponde al modelo original de Helsinki-NLP y no se reproduce aquí.
+El modelo base es `Helsinki-NLP/opus-tatoeba-en-ja`, un transformer encoder-decoder de la familia Marian entrenado sobre datos OPUS, en concreto el corpus Tatoeba para el par ingles-japones. La model card original no detalla el numero de tokens de entrenamiento ni si hubo fases de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
 
-La conversión aplica una exportación con optimum a ONNX (opset 17, sin caché de past key/values, lo que implica recálculo completo del decoder en cada paso) y cuantización dinámica INT8 con onnxruntime. El decoder incorpora una salida extra, `alignment_shift_l2`, que es una identidad sobre un nodo de atención existente: expone las probabilidades de atención encoder del layer 2 sin alterar pesos ni decodificación. El repositorio incluye además `tokenizer_runtime.json` (piezas y puntuaciones del SentencePiece original mapeadas a ids de vocabulario) y `alignment.json`, que vincula la salida de alineamiento con el SHA-256 del decoder.
+La conversion realizada por `ukrbublik` no modifica los pesos ni el proceso de decodificacion. Se exporta el modelo a ONNX con `optimum` (opset 17, sin past key/values) y se aplica cuantizacion dinamica INT8 per-channel con onnxruntime. Ademas, el decoder expone una salida adicional `alignment_shift_l2` que es una `Identity` de un nodo existente: corresponde a las probabilidades de atencion encoder-decoder de la capa 2. El repositorio incluye tambien `tokenizer_runtime.json` (piezas y puntuaciones del SentencePiece original mapeadas a IDs de vocabulario, mas las cadenas de tokens objetivo) y `alignment.json`, un recibo que vincula la salida de alineacion con el SHA-256 del decoder.
 
 ## Capacidades
 
-- Traducción directa inglés a japonés, sin pivotar por una lengua intermedia.
-- Ejecución en dispositivo mediante ONNX Runtime con pesos INT8.
-- Salida de alineamiento token a token (`alignment_shift_l2`) a partir de la atención del layer 2 del decoder.
-- Tokenizador SentencePiece empaquetado en JSON para uso en runtime propio.
-- No soporta tool calling ni function calling.
-- No incorpora capacidades de agente ni razonamiento multi-paso.
-- No es multimodal: solo texto.
-- Uso monolingüe limitado al par en-ja; no se documentan otros idiomas.
+- Traduccion directa de ingles a japones sin pivotar por un idioma intermedio.
+- Salida de alineacion de atencion (`alignment_shift_l2`) para tareas de correspondencia entre tokens origen y destino, util en subtitulado.
+- Ejecucion on-device en Android mediante el runtime OPUS de la aplicacion Subtitle Tap.
+- Inferencia cuantizada a INT8 para reducir huella de memoria y latencia en dispositivos moviles.
+- No soporta tool calling, agentes, vision, audio ni modos de razonamiento extendido.
+- Capacidad multilingue limitada al par en-ja.
 
 ## Casos de uso
 
-- Subtitulado en tiempo real en Android: la app Subtitle Tap usa este modelo para traducir subtítulos en inglés a japonés en el propio dispositivo, aprovechando el runtime ONNX INT8 y el tamaño reducido del artefacto.
-- Traducción offline de documentos: permite procesar texto en inglés a japonés sin conexión, útil en entornos con conectividad limitada o por motivos de privacidad.
-- Alineación de subtítulos bilingües: la salida `alignment_shift_l2` permite mapear tokens origen y destino para generar subtítulos sincronizados palabra a palabra.
-- Preprocesado multilingüe en pipelines de datos: traducción por lotes de contenido en inglés a japonés antes de indexación o análisis.
-- Aplicaciones de accesibilidad: traducción local de texto en pantalla o audio transcrito para usuarios japoneses, con latencia baja al no requerir red.
-- Prototipado de traducción en edge: base para experimentar con cuantización INT8 y exportación ONNX en dispositivos de recursos limitados.
+- Subtitulado en tiempo real en Android: la aplicacion Subtitle Tap usa el modelo para traducir subtitulos de ingles a japones en el dispositivo, aprovechando la cuantizacion INT8 y la ausencia de dependencia de red.
+- Alineacion de subtitulos: la salida `alignment_shift_l2` permite mapear palabras o fragmentos del texto origen con el texto traducido, lo que facilita sincronizar tiempos y resaltar correspondencias en la interfaz.
+- Traduccion offline en movilidad: al ejecutarse con onnxruntime en el telefono, el modelo funciona sin conexion, adecuado para viajes o entornos con conectividad limitada.
+- Procesamiento por lotes de lineas de dialogo en aplicaciones de video: el modelo traduce linea a linea con un coste de memoria reducido (repo de 0,3 GB), lo que permite incrustarlo en pipelines locales de postproduccion.
+- Investigacion en traduccion de bajo coste: sirve como referencia reproducible de exportacion ONNX + INT8 + salida de atencion para estudiar el impacto de la cuantizacion en calidad de traduccion.
+- Integracion en reproductores multimedia personalizados: desarrolladores que necesiten un traductor en-ja embebido en una app Android pueden reutilizar los archivos ONNX y el `tokenizer_runtime.json` con un runtime compatible.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; el repositorio ocupa 0.1 GB, por lo que la inferencia INT8 es viable en CPU y en GPUs de gama baja.
-- GPU recomendadas: no se especifican; el modelo está diseñado para CPU/ARM en Android.
-- Cabe en GPU consumer: sí, por tamaño, aunque el objetivo declarado es ejecución en dispositivo.
-- Opciones de despliegue: ONNX Runtime (runtime principal), integrable en apps Android; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio completo ocupa 0,3 GB, por lo que la huella en memoria de los dos ficheros ONNX cuantizados es del orden de cientos de MB.
+- GPU recomendadas: no disponible; el modelo esta pensado para ejecucion on-device en Android (CPU/NPU del telefono) mediante onnxruntime.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 1 GB de VRAM libre, aunque no hay datos oficiales.
+- Opciones de despliegue: onnxruntime (runtime OPUS de Subtitle Tap); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo Marian ONNX.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ukrbublik/opus-mt-en-ja-int8-shift-att | no disponible | no disponible | en, ja | Apache 2.0 | ONNX INT8 |
-| Helsinki-NLP/opus-tatoeba-en-ja | no disponible | no disponible | en, ja | Apache 2.0 | safetensors/PyTorch |
-| Helsinki-NLP/opus-mt-en-jap | no disponible | no disponible | en, ja | Apache 2.0 | safetensors/PyTorch |
+| `ukrbublik/opus-mt-en-ja-int8-shift-att` | no disponible | no disponible | Apache 2.0 | ONNX INT8 | Conversion con salida de alineacion para Android |
+| `Helsinki-NLP/opus-tatoeba-en-ja` | no disponible | no disponible | Apache 2.0 | PyTorch/safetensors (no confirmado) | Modelo base original |
+| Otros OPUS-MT en-ja (p. ej. `Helsinki-NLP/opus-mt-en-jap`) | no disponible | no disponible | Apache 2.0 | no disponible | Variantes de la familia OPUS-MT; no se dispone de datos comparativos en la informacion proporcionada |
 
-La comparativa se limita a la familia OPUS-MT por falta de datos de rendimiento publicados para este artefacto concreto. La diferencia principal frente al modelo base es el formato (ONNX INT8 frente a PyTorch) y la salida de alineamiento añadida.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo traduce inglés a japonés; no cubre la dirección inversa ni otros pares.
-- Al ser una cuantización INT8, puede producirse una ligera degradación de calidad frente al modelo original en fp32, no cuantificada en la información disponible.
-- La exportación sin past key/values implica recálculo completo del decoder, lo que puede aumentar la latencia en secuencias largas.
-- Riesgo de alucinación y errores en terminología especializada, propio de los modelos NMT entrenados sobre corpus generales como OPUS/Tatoeba.
-- Sesgos potenciales heredados del corpus de entrenamiento original; no documentados en esta ficha.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda citar el trabajo original de Tiedemann y Thottingal (2020).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción fuera de la app del autor.
+- Modelo especializado en un unico par de idiomas (en-ja); no sirve para otros pares sin reentrenamiento o conversion adicional.
+- Al estar cuantizado a INT8, puede presentar una ligera perdida de calidad respecto al modelo base en frases ambiguas o poco frecuentes; no se han publicado metricas que lo cuantifiquen.
+- Riesgo de alucinacion y errores de traduccion inherente a los modelos Marian de tamano reducido, especialmente en texto tecnico, nombres propios y japones coloquial.
+- La salida `alignment_shift_l2` es una `Identity` de un nodo interno de atencion; su semantica exacta y fiabilidad para alineacion no estan documentadas en detalle.
+- No se especifica la longitud maxima de secuencia soportada; el modelo no maneja past key/values en la exportacion, lo que puede afectar a la eficiencia en secuencias largas.
+- Licencia Apache 2.0 permite uso comercial, pero se debe mantener la atribucion a la Universidad de Helsinki (OPUS-MT) y citar el articulo de Tiedemann y Thottingal (2020).
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion fuera de la aplicacion Subtitle Tap.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ukrbublik/opus-mt-en-ja-int8-shift-att
+- Hugging Face: https://huggingface.co/ukrbublik/opus-mt-en-ja-int8-shift-att
 - Modelo base: https://huggingface.co/Helsinki-NLP/opus-tatoeba-en-ja
-- Proyecto OPUS-MT: https://github.com/Helsinki-NLP/OPUS-MT
-- Paper de referencia: Tiedemann, J. and Thottingal, S. (2020). OPUS-MT — Building open translation services for the World. EAMT 2020.
+- Repositorio OPUS-MT (referencia): https://github.com/Helsinki-NLP/OPUS-MT
+- Articulo de atribucion: Tiedemann, J. and Thottingal, S. (2020). OPUS-MT — Building open translation services for the World. EAMT 2020.

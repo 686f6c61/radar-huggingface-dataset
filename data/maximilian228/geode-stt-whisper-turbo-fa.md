@@ -2,100 +2,92 @@
 
 ## Resumen
 
-Geode-STT-whisper-turbo-fa es un paquete de reconocimiento automatico del habla (ASR) derivado de Whisper large-v3-turbo, afinado para persa por el usuario givia y convertido al formato sherpa-onnx por el proyecto Geode para su uso en la aplicacion Android Geode, con inferencia local y sin conexion. No es un modelo entrenado desde cero, sino una exportacion ONNX cuantizada en int8 de un fine-tune existente, empaquetada junto con el vocabulario de tokens en un repositorio de 1,0 GB.
+Geode-STT-whisper-turbo-fa es un paquete de reconocimiento automatico del habla (ASR) en formato sherpa-onnx, derivado del fine-tune persa de Whisper large-v3-turbo publicado por givia. Lo distribuye Maximilian228 como componente de la aplicacion Android Geode, que lo utiliza como uno de sus reconocedores de voz en local y sin conexion. El modelo convierte audio en texto para persa (fa) e ingles (en) y esta pensado para ejecutarse en el propio dispositivo, no en servidores.
 
-El modelo cubre dos idiomas, persa (fa) e ingles (en), y esta pensado para transcripcion en dispositivo. La model card reporta un WER del 8,38 % en el subconjunto de prueba FLEURS en persa (30 enunciados, normalizado sin mayusculas ni puntuacion) usando los ficheros int8 sobre CPU, frente al 6,08 % del checkpoint fp16 en GPU; la cuantizacion int8 anade por tanto 2,3 puntos de WER.
+Tecnicamente es un Whisper large-v3-turbo (arquitectura encoder-decoder transformer de OpenAI) cuyos pesos se han convertido de vuelta al formato de openai-whisper y exportado con los scripts de sherpa-onnx en modo turbo, con cuantizacion int8 (MatMul QInt8) para los ficheros ONNX. El repositorio ocupa aproximadamente 1,0 GB e incluye `turbo-encoder.int8.onnx`, `turbo-decoder.int8.onnx` y `turbo-tokens.txt`.
 
-Su relevancia practica es acotada pero concreta: ofrece un artefacto listo para integrar en sherpa-onnx (encoder y decoder int8 mas fichero de tokens) con metricas de rendimiento en movil publicadas (Redmi Note 9 Pro, 4 hilos: 4,4 s de carga, RTF 2,05 en un clip de 10 s y 1384 MB de RSS maximo). La licencia CC-BY-4.0 permite uso comercial con atribucion, lo que facilita su adopcion en productos.
+Su relevancia es practica: demuestra un flujo completo de fine-tune comunitario en persa, conversion a ONNX y despliegue en movil con sherpa-onnx, con metricas medidas de WER y de consumo de memoria en un telefono de gama media (Redmi Note 9 Pro).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), exportado a ONNX |
-| Parametros totales | no disponible (heredados de Whisper large-v3-turbo; no se indica cifra en la model card) |
+| Arquitectura | Whisper large-v3-turbo (encoder-decoder transformer) |
+| Parametros totales | no disponible (no se indica el recuento exacto en la informacion proporcionada) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de Whisper; no se especifica en la model card) |
-| Tipos de cuantizacion | int8 (MatMul, QInt8); los pesos fp16 no se distribuyen en este pack |
+| Longitud de contexto | no disponible (ventana de audio de Whisper, no se explicita en la ficha) |
+| Tipos de cuantizacion | int8 (MatMul QInt8) en los ficheros ONNX; pesos fp16 de referencia en el modelo base |
 | Idiomas soportados | persa (fa), ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (encoder y decoder int8) + fichero de tokens de texto |
+| Formato de pesos | ONNX (sherpa-onnx): `turbo-encoder.int8.onnx`, `turbo-decoder.int8.onnx`, `turbo-tokens.txt` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Whisper large-v3-turbo de OpenAI, un transformer encoder-decoder para reconocimiento de voz, con licencia MIT en su version original. Sobre esa base, givia realizo un fine-tune para persa (givia/whisper-large-v3-turbo-persian, revision 9626d38558, licencia CC-BY-4.0). El pack de Geode no reentrena el modelo: mapea los pesos de Hugging Face de vuelta al formato de openai-whisper y los exporta con los scripts propios de sherpa-onnx (scripts/whisper/export-onnx.py con la opcion --model turbo), aplicando cuantizacion int8 en las operaciones MatMul (QInt8). La herramienta de conversion del proyecto es tools/stt/export_whisper_hf.py.
+El modelo es un Whisper large-v3-turbo, es decir, la variante turbo del encoder-decoder de OpenAI, con un decoder reducido respecto a large-v3. Sobre esa base, givia realizo un fine-tune para persa (`givia/whisper-large-v3-turbo-persian`, revision `9626d38558`), que es el punto de partida de este paquete. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset del fine-tune ni si se aplicaron tecnicas de RLHF o DPO. La model card justifica la eleccion de int8 porque el runtime CPU de sherpa-onnx reescala fp16 a mayor precision y resulta inviable: medido sobre Parakeet, 3,5 veces mas lento y con un pico de 3,3 GB, por lo que un pack fp16 no es desplegable en ese runtime. Los pesos exactos en fp16 acompanan a Whisper en el motor propio de Geode, no en este repositorio.
+La conversion la realiza el proyecto Geode: los pesos de Hugging Face se mapean de vuelta al layout de openai-whisper y se exportan con `scripts/whisper/export-onnx.py` en modo `--model turbo`, generando ficheros ONNX con cuantizacion int8. El autor indica que el pack fp16 no es viable en el runtime CPU de sherpa-onnx porque ONNX Runtime lo promociona a mayor precision (medido en Parakeet: 3,5 veces mas lento y 3,3 GB de pico), por lo que se distribuye la version int8. Los pesos exactos en fp16 se usan dentro del motor propio de Geode.
 
 ## Capacidades
 
-- Transcripcion de voz a texto (ASR) en persa e ingles.
-- Inferencia local y sin conexion en dispositivos Android mediante sherpa-onnx.
-- Formato optimizado para CPU con cuantizacion int8, con un unico grafo encoder-decoder.
-- Soporte de audio de entrada procesado por el runtime sherpa-onnx (tipo de modelo `whisper`).
-- No se documentan capacidades de traduccion, diarizacion, tool calling, agentes, vision ni audio mas alla del ASR.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) en persa e ingles.
+- Ejecucion en local y sin conexion en Android mediante sherpa-onnx.
+- Inferencia en CPU con cuantizacion int8, apta para dispositivos moviles.
+- Integracion en la app Geode para entrada de voz en el chat, conversacion manos libres y lectura de respuestas en voz alta (esta ultima via TTS, no parte de este pack).
+- No se documentan capacidades de traduccion, diarizacion de hablantes, marcas de tiempo ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Transcripcion offline en aplicaciones Android: el pack se integra directamente en sherpa-onnx y permite dictado o notas de voz sin conexion, con 1384 MB de RSS maximo medido en un Redmi Note 9 Pro.
-- Subtitulado de contenido en persa: el WER del 8,38 % en FLEURS (normalizado) es adecuado para generar subtitulos que se revisan o corrigen a posteriori, no para emision directa sin supervision.
-- Asistentes de voz en persa para movil: el modelo transcribe la entrada del usuario en local antes de pasarla a un modulo de NLU, reduciendo la dependencia de servicios en la nube.
-- Busqueda por voz en aplicaciones con corpus persa: la transcripcion en dispositivo alimenta un indice local sin enviar audio a servidores externos.
-- Prototipado rapido de pipelines ASR: al estar en formato ONNX y con scripts de exportacion publicos, sirve para validar integraciones con sherpa-onnx antes de pasar a un motor propio o a fp16 en GPU.
-- Evaluacion comparativa de fine-tunes de Whisper: el pack incluye una medicion reproducible (FLEURS, 30 enunciados) que permite contrastar la perdida de precision por cuantizacion int8 frente a fp16.
+- Dictado por voz en aplicaciones Android: el pack se carga en memoria solo mientras se usa y transcribe en el dispositivo, lo que permite dictar texto en persa o ingles sin enviar audio a la nube.
+- Asistentes conversacionales offline: integrado en Geode, alimenta la entrada de voz del chat y la conversacion manos libres, manteniendo la privacidad al no salir el audio del telefono.
+- Subtitulado o transcripcion de notas de voz: con un RTF medido de 2,05 en un Redmi Note 9 Pro, un clip de 10 s se transcribe en unos 20 s, adecuado para notas cortas en movilidad.
+- Aplicaciones de accesibilidad: permite dictar mensajes o comandos a usuarios con dificultades para escribir en persa o ingles.
+- Prototipado de ASR en persa con sherpa-onnx: el formato ONNX y los ficheros de tokens permiten desplegar el modelo en escritorio o servidor con el runtime de sherpa-onnx sin reentrenar.
+- Evaluacion de fine-tunes comunitarios: sirve como referencia reproducible (WER 8,38 en FLEURS fa con int8) para comparar variantes de Whisper turbo en persa.
 
 ## Benchmarks y rendimiento
 
-| Idioma | Metrica | Error % | Enunciados | Condiciones |
+| Idioma | Metrica | Error % | Enunciados | Medido como |
 |---|---|---|---|---|
 | fa | WER | 8,38 | 30 | sherpa-onnx int8, ficheros del pack, CPU |
-| fa | WER | 6,08 | no disponible | pesos fp16, GPU (referencia citada en la model card) |
 
-Rendimiento en dispositivo (Redmi Note 9 Pro, sherpa-onnx v2.0.1 CLI, 4 hilos, medido sobre whisper-turbo-uk con el mismo grafo y tamano):
+El autor indica que la cuantizacion int8 cuesta 2,3 puntos de WER frente a los pesos fp16 (fa 6,08 en GPU). No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al tratarse de un modelo de ASR.
 
-| Metrica | Valor |
-|---|---|
-| Tiempo de carga | 4,4 s |
-| RTF (clip de 10 s) | 2,05 |
-| RSS maximo (VmHWM) | 1384 MB |
+Rendimiento en movil (Redmi Note 9 Pro, sherpa-onnx v2.0.1 CLI, 4 hilos; misma grafica y tamano que whisper-turbo-uk):
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a un modelo ASR.
+| Carga (s) | RTF (clip de 10 s) | RSS pico (VmHWM) MB |
+|---|---|---|
+| 4,4 | 2,05 | 1384 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el pack esta orientado a CPU y no se documenta despliegue en GPU con estos ficheros int8.
-- GPU recomendadas: no disponibles para este pack; la referencia fp16 de la model card se midio en GPU sin especificar modelo.
-- Consumer GPU: no se documenta compatibilidad; el runtime objetivo es CPU (sherpa-onnx).
-- Movil de referencia: Redmi Note 9 Pro con 4 hilos, 4,4 s de carga y 1384 MB de RSS maximo.
-- Opciones de despliegue: sherpa-onnx (runtime CPU), con los ficheros `turbo-encoder.int8.onnx`, `turbo-decoder.int8.onnx` y `turbo-tokens.txt`.
-- Latencia y throughput: RTF de 2,05 en un clip de 10 s en el dispositivo de referencia, es decir, aproximadamente el doble de tiempo real en ese hardware.
+- VRAM/RAM estimada: pico de 1384 MB de RSS en CPU movil con int8 (medido en Redmi Note 9 Pro); en escritorio o servidor el consumo dependera del runtime y del lote.
+- GPU recomendadas: no se especifican; el pack esta orientado a CPU. El modelo base fp16 se midio en GPU (WER 6,08 en fa) sin detallar el hardware.
+- Cabe en GPU de consumo: no disponible como dato medido; al ser un Whisper turbo int8 de ~1 GB de repo, es plausible en GPUs consumer, pero no hay cifras en la informacion proporcionada.
+- Opciones de despliegue: sherpa-onnx (CLI y runtime movil), con ficheros ONNX y `turbo-tokens.txt`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este pack.
+- Latencia y throughput: RTF 2,05 en CPU movil de gama media (4 hilos), carga de 4,4 s. No hay datos de throughput en servidor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Geode-STT-whisper-turbo-fa | no disponible (base Whisper large-v3-turbo) | no disponible | fa, en | CC-BY-4.0 | ONNX int8 | WER fa 8,38 % (FLEURS, int8, CPU) |
-| givia/whisper-large-v3-turbo-persian | no disponible (base Whisper large-v3-turbo) | no disponible | fa | CC-BY-4.0 | safetensors (Hugging Face) | Modelo base del pack; WER fa 6,08 % en fp16 sobre GPU |
-| openai/whisper-large-v3-turbo | no disponible | no disponible | multilingue | MIT | safetensors, ONNX | Modelo original de OpenAI sin fine-tune para persa |
-
-La comparativa se limita a los modelos citados en la informacion disponible; no se aportan datos de otras alternativas ASR para persa.
+| Modelo | Parametros | Contexto/audio | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Geode-STT-whisper-turbo-fa (este) | no disponible (Whisper large-v3-turbo) | no disponible | WER fa 8,38 (int8, FLEURS, 30 enunciados) | CC-BY-4.0 | Hugging Face, sherpa-onnx |
+| givia/whisper-large-v3-turbo-persian | no disponible (Whisper large-v3-turbo) | no disponible | WER fa 6,08 en fp16 GPU (segun el autor) | CC-BY-4.0 | Hugging Face |
+| Whisper large-v3-turbo (OpenAI) | no disponible en la informacion | no disponible | no disponible | MIT | OpenAI / Hugging Face |
+| whisper-turbo-uk (pack Geode) | no disponible | no disponible | no disponible (misma grafica y tamano) | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion int8 degrada la precision: 2,3 puntos de WER en persa frente a fp16 (8,38 % frente a 6,08 %).
-- La evaluacion en persa se basa en solo 30 enunciados de FLEURS, una muestra pequena que limita la robustez estadistica del WER reportado.
-- El pack solo cubre persa e ingles; no se documenta comportamiento en otros idiomas.
-- No se distribuyen los pesos fp16 en este repositorio, por lo que no es posible recuperar la precision maxima desde este pack.
-- El rendimiento en movil se midio sobre whisper-turbo-uk con el mismo grafo y tamano, no directamente sobre este pack.
-- Riesgo de alucinacion y errores en audio con ruido, acentos o vocabulario tecnico: no se documentan evaluaciones en esos escenarios.
-- Sesgos: no se documentan analisis de sesgo del fine-tune ni del modelo base.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion a givia y al proyecto Geode; el modelo original de OpenAI es MIT y debe mantenerse la atribucion correspondiente.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- La cuantizacion int8 degrada el WER en persa en 2,3 puntos frente a fp16 (8,38 frente a 6,08), lo que puede afectar a transcripciones con ruido o acentos.
+- La evaluacion se hizo con solo 30 enunciados de FLEURS en fa; la muestra es pequena y no hay datos publicados para ingles.
+- El pack esta disenado para el runtime CPU de sherpa-onnx; la version fp16 no es viable en ese runtime segun el autor.
+- El consumo pico de memoria (1384 MB) cuenta dentro del limite de memoria de la app en Android, lo que puede ser restrictivo en dispositivos con poca RAM.
+- Licencia CC-BY-4.0: permite uso comercial pero exige atribucion a OpenAI (Whisper, MIT), a givia (fine-tune persa) y al proyecto Geode (conversion).
+- No se documentan sesgos, tasas de alucinacion ni comportamiento fuera de persa e ingles; el modelo no debe asumirse valido para otros idiomas.
+- Al ser un modelo de ASR, no realiza razonamiento ni generacion de texto libre; su salida es la transcripcion del audio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-whisper-turbo-fa
-- Modelo base (fine-tune persa de givia): https://huggingface.co/givia/whisper-large-v3-turbo-persian
-- Whisper large-v3-turbo de OpenAI (modelo original, MIT): no se incluye enlace en la informacion disponible
-- Scripts de exportacion de sherpa-onnx (scripts/whisper/export-onnx.py): no se incluye enlace en la informacion disponible
-- Proyecto Geode: no se incluye enlace en la informacion disponible
+- Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-whisper-turbo-fa
+- Modelo base: https://huggingface.co/givia/whisper-large-v3-turbo-persian
+- Geode: https://geode.tifu.xyz
+- Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode

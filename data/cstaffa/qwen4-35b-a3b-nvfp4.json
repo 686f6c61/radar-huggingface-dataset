@@ -5,7 +5,7 @@
   "author": "cstaffa",
   "url": "https://huggingface.co/cstaffa/Qwen4-35B-A3B-NVFP4",
   "created_at": "2026-12-14T16:57:30.000Z",
-  "updated_at": "2026-12-14T17:03:47.000Z",
+  "updated_at": "2026-12-15T07:08:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

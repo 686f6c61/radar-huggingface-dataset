@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "8rhi/trmanhwa-student",
+  "slug": "8rhi-trmanhwa-student",
+  "author": "8rhi",
+  "url": "https://huggingface.co/8rhi/trmanhwa-student",
+  "created_at": "2026-12-15T08:32:00.000Z",
+  "updated_at": "2026-12-15T08:32:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7518069290,
+  "parameters_human": "7.52B",
+  "storage_bytes": 6321947616,
+  "storage_human": "6.3 GB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

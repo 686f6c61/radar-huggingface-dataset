@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "lomasub/lomasub-open-hex",
+  "slug": "lomasub-lomasub-open-hex",
+  "author": "lomasub",
+  "url": "https://huggingface.co/lomasub/lomasub-open-hex",
+  "created_at": "2026-12-15T07:38:18.000Z",
+  "updated_at": "2026-12-15T07:38:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "gguf",
+    "whisper",
+    "thai",
+    "speech-recognition",
+    "dictation",
+    "hex",
+    "automatic-speech-recognition",
+    "th",
+    "base_model:lomasub/lomasub-open",
+    "base_model:quantized:lomasub/lomasub-open",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 166149472,
+  "parameters_human": "166.1M",
+  "storage_bytes": 189069696,
+  "storage_human": "189 MB",
+  "context_length": null,
+  "base_model": "lomasub/lomasub-open",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

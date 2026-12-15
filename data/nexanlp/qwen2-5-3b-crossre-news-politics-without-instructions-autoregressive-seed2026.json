@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "NexaNLP/qwen2.5-3b-crossre-news-politics-without-instructions-autoregressive-seed2026",
+  "slug": "nexanlp-qwen2-5-3b-crossre-news-politics-without-instructions-autoregressive-seed2026",
+  "author": "NexaNLP",
+  "url": "https://huggingface.co/NexaNLP/qwen2.5-3b-crossre-news-politics-without-instructions-autoregressive-seed2026",
+  "created_at": "2026-12-08T13:35:39.000Z",
+  "updated_at": "2026-12-15T08:55:51.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 6183349004,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "MoAusaf/Inkling-2-Distill-Qwen3.5-2B-v4",
+  "slug": "moausaf-inkling-2-distill-qwen3-5-2b-v4",
+  "author": "MoAusaf",
+  "url": "https://huggingface.co/MoAusaf/Inkling-2-Distill-Qwen3.5-2B-v4",
+  "created_at": "2026-12-15T11:11:32.000Z",
+  "updated_at": "2026-12-15T11:20:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "inkling-2",
+    "distillation",
+    "grpo",
+    "wise-ft",
+    "tool-use",
+    "function-calling",
+    "edge-ai",
+    "qwen3.5",
+    "gguf",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:finetune:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2274069824,
+  "parameters_human": "2.27B",
+  "storage_bytes": 4681990337,
+  "storage_human": "4.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Bamboogle (Multi-Hop Search)",
+      "dataset": "Bamboogle (Multi-Hop Search)",
+      "metric": "Sub-Span EM",
+      "value": 20
+    },
+    {
+      "task": "Google FRAMES",
+      "dataset": "Google FRAMES",
+      "metric": "Accuracy",
+      "value": 10
+    },
+    {
+      "task": "BFCL v3 Irrelevance",
+      "dataset": "BFCL v3 Irrelevance",
+      "metric": "Abstention Accuracy",
+      "value": 91.25
+    },
+    {
+      "task": "BFCL v3 Live Simple",
+      "dataset": "BFCL v3 Live Simple",
+      "metric": "AST Accuracy",
+      "value": 53.1
+    },
+    {
+      "task": "IFEval",
+      "dataset": "IFEval",
+      "metric": "Prompt-Level Strict Accuracy",
+      "value": 60.44
+    },
+    {
+      "task": "GSM8K",
+      "dataset": "GSM8K",
+      "metric": "Exact Match",
+      "value": 67.5
+    }
+  ],
+  "sources": []
+}

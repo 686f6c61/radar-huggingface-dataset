@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "cooler8/yejin-korean-8b-v3-Instruct9-GGUF",
+  "slug": "cooler8-yejin-korean-8b-v3-instruct9-gguf",
+  "author": "cooler8",
+  "url": "https://huggingface.co/cooler8/yejin-korean-8b-v3-Instruct9-GGUF",
+  "created_at": "2026-12-15T05:58:44.000Z",
+  "updated_at": "2026-12-15T06:00:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "gguf",
+    "korean",
+    "llama.cpp",
+    "text-generation",
+    "ko",
+    "base_model:cooler8/yejin-korean-8b-v3-cpt2s20000-distill-qwen36-mixK5b-K5a-nsoup2-r128-nothink-v2",
+    "base_model:quantized:cooler8/yejin-korean-8b-v3-cpt2s20000-distill-qwen36-mixK5b-K5a-nsoup2-r128-nothink-v2",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7241740288,
+  "parameters_human": "7.24B",
+  "storage_bytes": 12103338048,
+  "storage_human": "12.1 GB",
+  "context_length": 4096,
+  "base_model": "cooler8/yejin-korean-8b-v3-cpt2s20000-distill-qwen36-mixK5b-K5a-nsoup2-r128-nothink-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

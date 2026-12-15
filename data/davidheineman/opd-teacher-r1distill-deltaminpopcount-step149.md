@@ -2,49 +2,52 @@
 
 ## Resumen
 
-El modelo `davidheineman/opd-teacher-R1Distill-DeltaMinPopcount-step149` es un ajuste fino de `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B` desarrollado por David Heineman como parte de un proyecto de destilación en política (*on-policy distillation*, OPD) sobre entornos de razonamiento. Se trata de un modelo "teacher" (profesor) entrenado especificamente para un unico entorno denominado `DeltaMinPopcount`, con el objetivo de generar trayectorias de razonamiento de alta calidad que sirvan como senal de supervision para destilar conocimiento hacia otros modelos.
+`opd-teacher-R1Distill-DeltaMinPopcount-step149` es un modelo de generacion de texto derivado de `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, publicado por el usuario davidheineman. Se trata de un ajuste fino orientado a una tarea concreta de razonamiento: "Delta min popcount", un problema de tipo matematico/combinatorio que se usa como tarea de entrenamiento en el contexto de "science-of-rl-data" y aprendizaje por refuerzo. El modelo se presenta como un "teacher" dentro de un pipeline de destilacion o generacion de datos de RL.
 
-El entrenamiento se realizo durante 150 pasos (los pesos publicados corresponden al paso 149) utilizando el algoritmo GRPO sobre prompts de dificultad 0 del entorno mencionado, con cuatro prompts y 16 rollouts por paso. Segun la model card, no se aplico filtrado de prompts DAPO durante el entrenamiento. El modelo forma parte de la coleccion "RLVE OPD Teachers", que agrupa modelos especializados en entornos individuales derivados del trabajo descrito en el articulo arXiv 2511.07317.
+El modelo hereda la arquitectura Qwen2 del checkpoint base (transformers, safetensors, pipeline de text-generation) y esta pensado para generar cadenas de razonamiento en el estilo de DeepSeek-R1, con etiquetas think, sobre la tarea especifica para la que fue entrenado. Su relevancia es acotada: no es un modelo generalista, sino un artefacto de investigacion util para reproducir o analizar experimentos de RL y destilacion sobre tareas de razonamiento acotadas.
 
-Con 1.777.088.000 parametros, se trata de un modelo de aproximadamente 1,78 mil millones de parametros con arquitectura Qwen2 (heredada del modelo base), lo que lo situa en el rango de modelos pequenos desplegables en hardware de consumo. Su relevancia radica en su uso como componente de un pipeline de destilacion en politica, no como modelo de proposito general.
+El repositorio ocupa 3,6 GB y tiene un uso muy bajo (20 descargas, 0 likes en el momento de la consulta). La model card es minima y no incluye detalles de entrenamiento, datos, licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo Qwen2 |
-| Parametros totales | 1.777.088.000 (~1,78 mil millones) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en precision completa) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer tipo Qwen2 (heredada de DeepSeek-R1-Distill-Qwen-1.5B) |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado; no se infiere del tamano del repo) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del modelo base `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, que a su vez se basa en la familia Qwen2. Se trata de un transformer decoder-only de aproximadamente 1,78 mil millones de parametros, sin componentes de mezcla de expertos (MoE), por lo que todos los parametros estan activos en cada paso de inferencia.
+La arquitectura corresponde a la del checkpoint base `deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B`, es decir, un transformer decoder-only de la familia Qwen2 ajustado por DeepSeek para razonamiento con cadenas de pensamiento (etiquetas think). Sobre esa base, davidheineman ha realizado un ajuste adicional etiquetado como "step149" y asociado a la tarea "Delta min popcount".
 
-El entrenamiento se realizo mediante GRPO (Group Relative Policy Optimization) sobre el entorno `DeltaMinPopcount` con prompts de dificultad 0, durante 150 pasos, con cuatro prompts y 16 rollouts por cada paso. La model card indica explicitamente que no se utilizo filtrado de prompts DAPO. El proposito del ajuste es producir un modelo profesor especializado en ese entorno concreto, cuyos pesos finales (paso 149) se emplean para destilacion en politica (*on-policy distillation*) a nivel de token, una tecnica descrita en el repositorio `naver-ai/opd2` y en el articulo arXiv 2604.13016. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion del dataset mas alla del entorno citado, ni sobre el uso de RLHF o DPO adicionales.
+La model card indica que es un "teacher" entrenado en la tarea Delta min popcount, dentro de un contexto de "science-of-rl-data" y reinforcement learning. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO o RL con recompensas verificables. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento paso a paso, heredado del modelo base DeepSeek-R1-Distill-Qwen-1.5B.
-- Razonamiento especializado en el entorno `DeltaMinPopcount` (tarea de tipo algoritmico/computacional, segun la denominacion del entorno), para el que fue especificamente entrenado como profesor.
-- Generacion de trayectorias de razonamiento utilizables como senal de supervision en destilacion en politica.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: orientado a razonamiento multi-paso dentro del entorno de entrenamiento, no se documenta soporte de agentes general.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto autoregresiva con soporte de cadenas de razonamiento (etiquetas think), heredado del modelo base DeepSeek-R1-Distill.
+- Razonamiento matematico y combinatorio orientado a la tarea Delta min popcount para la que fue ajustado.
+- Generacion de datos o trazas de razonamiento como "teacher" en pipelines de destilacion o RL.
+- Conversacional (tag `conversational` en Hugging Face).
+- Compatible con text-generation-inference y endpoints compatibles.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y multi-step reasoning: no documentadas especificamente; el modelo base tiene capacidad de razonamiento multi-paso, pero no hay confirmacion para este ajuste.
+- Capacidades multilingues: no disponibles.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Destilacion en politica para entornos especificos: el modelo actua como profesor generando distribuciones de tokens que se usan para supervisar a un modelo estudiante en la tarea `DeltaMinPopcount`, aprovechando su especializacion tras 150 pasos de GRPO.
-- Investigacion sobre dinamicas de destilacion en politica: sirve como componente reproducible en experimentos que estudian las condiciones de exito y fracaso de OPD (compatibilidad de patrones de pensamiento entre estudiante y profesor).
-- Generacion de datos sinteticos de razonamiento: puede emplearse para producir trayectorias etiquetadas en el entorno `DeltaMinPopcount` que alimenten posteriores fases de ajuste.
-- Evaluacion de tecnicas de RL: al haber sido entrenado con GRPO sin filtrado DAPO, permite comparar el efecto del filtrado de prompts frente a configuraciones sin filtro.
-- Reproduccion de experimentos de la coleccion RLVE OPD Teachers: forma parte de un conjunto de modelos especializados por entorno, util para replicar resultados del articulo de referencia.
-- Analisis de especializacion por entorno: permite estudiar como un modelo pequeno de 1,78B se especializa en una unica tarea tras un numero reducido de pasos (150).
+- Generacion de datos de entrenamiento para RL: el modelo actua como "teacher" que produce soluciones y trazas de razonamiento sobre la tarea Delta min popcount, que luego se usan para entrenar o evaluar modelos estudiantes en experimentos de science-of-rl-data.
+- Investigacion en destilacion de razonamiento: permite comparar el comportamiento de un teacher ajustado en una tarea concreta frente al checkpoint base DeepSeek-R1-Distill-Qwen-1.5B, aislando el efecto del ajuste en step149.
+- Evaluacion de tecnicas de RL sobre tareas combinatorias: sirve como punto de referencia para medir si el ajuste mejora la tasa de acierto en problemas de popcount minimo y delta.
+- Reproduccion de experimentos: al estar publicado en Hugging Face con pesos safetensors y codigo de carga estandar de transformers, facilita la reproduccion de resultados en entornos de investigacion.
+- Analisis de cadenas de pensamiento: util para estudiar la estructura y longitud de las trazas de razonamiento generadas por un modelo R1-distill ajustado en una tarea acotada.
+- Prototipado de pipelines de generacion de datos sinteticos: integrable en scripts que generan pares pregunta-respuesta con razonamiento para construir datasets de entrenamiento.
+- Despliegue en entornos de investigacion con recursos limitados: al derivar de un checkpoint de 1.5B, es viable en GPUs de consumo para inferencia experimental, aunque no se publican requisitos oficiales.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +55,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimaciones a partir de 1,78 mil millones de parametros): en FP16 aproximadamente 3,6 GB de pesos; en INT8 aproximadamente 1,8 GB; en INT4 aproximadamente 1,0 GB. Estas cifras son estimaciones de peso de parametros y no incluyen el coste de la cache KV.
-- GPU recomendadas: el modelo cabe en GPUs de consumo. Una RTX 4090 (24 GB) o RTX 3090 (24 GB) lo ejecutan con holgura en FP16. GPUs con 8-12 GB (por ejemplo RTX 3070, RTX 4060) pueden ejecutarlo cuantizado en INT8 o INT4.
-- Cabe en consumer GPU: si, en la mayoria de GPUs de consumo modernas, especialmente con cuantizacion.
-- Opciones de despliegue: no se especifican en la informacion disponible; por arquitectura Qwen2 y formato safetensors, son tecnicamente aplicables frameworks como vLLM, TGI, llama.cpp u Ollama previa conversion a GGUF, aunque esto no se documenta en la ficha del autor.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia general, un modelo derivado de un checkpoint de 1.5B en precision fp16 suele requerir del orden de 3-4 GB de VRAM para los pesos, mas memoria para el contexto y el runtime; esta estimacion es orientativa y no procede de la informacion proporcionada.
+- GPU recomendadas: no disponibles. Por el tamano del checkpoint base, cabria esperar viabilidad en GPUs de consumo como RTX 3060/4060/4090, pero no hay datos oficiales.
+- Cabe en consumer GPU: probablemente si, segun el tamano del checkpoint base, aunque no confirmado en la documentacion.
+- Opciones de despliegue: transformers (soporte confirmado por la model card), text-generation-inference (tag en Hugging Face), endpoints compatibles. No se documenta soporte de llama.cpp, Ollama, vLLM o TGI mas alla de las etiquetas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| davidheineman/opd-teacher-R1Distill-DeltaMinPopcount-step149 | 1,78B | no disponible | no disponible | no disponible | Hugging Face |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B (modelo base) | 1,78B | no disponible en la informacion | no disponible | no disponible | Hugging Face |
-| davidheineman/opd-teacher-Q2.5I-DeltaMinPopcount-step149 | ~1,5B | no disponible | no disponible | no disponible | Hugging Face / Featherless |
+| opd-teacher-R1Distill-DeltaMinPopcount-step149 | No disponible (base 1.5B) | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (20 descargas) |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B | 1.5B (segun nombre del checkpoint) | No disponible en esta ficha | Benchmarks publicados por DeepSeek en su model card | Licencia del modelo base (consultar) | Hugging Face, ampliamente usado |
+| Qwen2-1.5B (base) | 1.5B | No disponible en esta ficha | Benchmarks publicados por Qwen | Licencia Qwen2 (consultar) | Hugging Face |
+
+La comparativa se limita a los modelos base conocidos; no hay datos de rendimiento del ajuste step149 que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo altamente especializado: entrenado unicamente sobre el entorno `DeltaMinPopcount` con prompts de dificultad 0, por lo que su rendimiento fuera de ese dominio no esta caracterizado.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no disponible; al ser un modelo de razonamiento pequeno (1,78B), es previsible cierta propension a errores, pero no se documenta especificamente.
-- Limitaciones de contexto o idioma: no se documenta la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada, lo que impide confirmar si se permite el uso comercial. Se debe consultar el repositorio antes de cualquier uso en produccion.
-- Caveat de proposito: el modelo esta disenado como "teacher" para destilacion en politica, no como asistente de proposito general; su uso directo en produccion orientada al usuario no esta respaldado por la documentacion.
-- Estado de publicacion: el repositorio registra 0 descargas y 0 "likes", y fue creado y actualizado el 30 de septiembre de 2026, lo que sugiere que no ha sido validado por terceros.
-- Sin resultados de benchmarks publicados: no es posible comparar su rendimiento objetivamente con alternativas.
+- Sesgos conocidos: no documentados en la model card; al heredar el modelo base, es previsible que comparta sus sesgos, pero no hay analisis publicado.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; el ajuste en una tarea concreta no elimina este riesgo fuera de dicha tarea.
+- Limitaciones de contexto o idioma: no se especifican; la longitud de contexto y los idiomas soportados no estan disponibles.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar el uso comercial. Debe consultarse la licencia del modelo base DeepSeek-R1-Distill-Qwen-1.5B antes de cualquier uso productivo.
+- Caveat importante: es un artefacto de investigacion (step149 de un experimento de RL/destilacion) con documentacion minima, sin benchmarks ni detalles de entrenamiento; no esta pensado como modelo generalista de produccion.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano del repositorio (3,6 GB).
+- El nombre del modelo en la model card (`davidheineman/r1-1.5b-teacher-delta-min-popcount`) difiere del ID del repositorio en Hugging Face (`davidheineman/opd-teacher-R1Distill-DeltaMinPopcount-step149`); conviene verificar cual es el identificador correcto al cargarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/davidheineman/opd-teacher-R1Distill-DeltaMinPopcount-step149
-- Coleccion RLVE OPD Teachers: https://huggingface.co/collections/davidheineman/rlve-opd-teachers
-- Perfil del autor: https://huggingface.co/davidheineman
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B
-- Pagina en Featherless (modelo relacionado Q2.5I): https://featherless.ai/models/davidheineman/opd-teacher-Q2.5I-DeltaMinPopcount-step149
-- Repositorio OPD2 (naver-ai): https://github.com/naver-ai/opd2
-- Paper sobre dinamicas de OPD: https://arxiv.org/abs/2604.13016
-- Paper de referencia del entorno RLVE: https://arxiv.org/abs/2511.07317
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

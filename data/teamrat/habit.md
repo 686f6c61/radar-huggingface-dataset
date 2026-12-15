@@ -2,102 +2,109 @@
 
 ## Resumen
 
-HABIT (Hierarchical Attention-Based Inference with Transfer Learning) es un modelo de regresión tabular preentrenado para predecir curvas de retención de agua en el suelo a partir de propiedades edafológicas básicas. Desarrollado por Teamrat A. Ghezzehei, investigador de la Universidad de California en Merced, el modelo aborda un problema clásico en ciencias del suelo: la estimación de la curva de retención de humedad sin necesidad de resolver el problema inverso mal condicionado que plantean los enfoques paramétricos tradicionales como el ajuste de van Genuchten.
+HABIT (Hierarchical Attention-Based Inference with Transfer Learning) es un modelo de regresion tabular en ensamblado, desarrollado por Teamrat A. Ghezzehei (University of California, Merced), que predice curvas de retencion de agua del suelo a partir de propiedades basicas del suelo. A diferencia de los enfoques clasicos basados en parametros (como el ajuste de van Genuchten), HABIT predice la curva de retencion de forma directa, evitando el problema inverso mal condicionado. El modelo esta publicado en Hugging Face bajo el identificador Teamrat/habit con licencia MIT.
 
-El modelo emplea una arquitectura de atención jerárquica con codificadores específicos por propiedad, capas de atención cruzada y una capa de salida monótona que impone el comportamiento físico correcto (el contenido de agua disminuye al aumentar la tensión). Se compone de un conjunto (ensemble) de 20 modelos que proporcionan incertidumbre cuantificada en cada predicción. Su relevancia actual radica en que ofrece predicciones directas de la curva completa de retención con entradas parciales, adaptándose automáticamente a la disponibilidad de datos, desde textura únicamente hasta propiedades hidráulicas completas.
+Tecnicamente es una red de atencion jerarquica con codificadores especificos por propiedad, capas de atencion cruzada y una capa de salida monotona que impone comportamiento fisicamente correcto (el contenido de agua decrece al aumentar la tension). El entrenamiento emplea transferencia jerarquica en cuatro etapas (textura, densidad aparente, carbono organico y conductividad hidraulica saturada), de modo que un unico conjunto de pesos se adapta automaticamente a cualquier combinacion de entradas disponibles mediante mascaras. El modelo se distribuye como un ensamblado de 20 miembros en formato HDF5 de TensorFlow, con una exportacion ONNX mencionada en las etiquetas del repositorio.
 
-El modelo se distribuye bajo licencia MIT, con pesos en formato H5 de TensorFlow, y está diseñado para su uso en aplicaciones de hidrología, agricultura y modelización del cambio climático.
+Su relevancia actual radica en que combina precision (R² de 0,923 en la configuracion completa) con cuantificacion de incertidumbre mediante el ensamblado, y ofrece una plataforma web publica para inferencia sin instalacion. El repositorio ocupa 0,9 GB y el modelo esta orientado a ciencia del suelo, hidrologia y modelizacion geoespacial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de atención jerárquica con codificadores por propiedad, atención cruzada y capa de salida monótona |
-| Parametros totales | No disponible (20 miembros de ensemble, 19 MB cada uno) |
+| Arquitectura | Red neuronal de atencion jerarquica con codificadores por propiedad, atencion cruzada y capa de salida monotona; ensamblado de 20 miembros |
+| Parametros totales | No disponible (el peso de cada miembro ocupa 19 MB en HDF5; el numero de parametros no se indica) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | No disponible (pesos en float32 de TensorFlow) |
-| Idiomas soportados | No aplica (modelo numérico, documentación en inglés) |
-| Licencia | MIT (código y pesos); datos de entrenamiento CC BY 4.0 |
-| Formato de pesos | H5 (TensorFlow), ONNX disponible en tags del repositorio |
+| Longitud de contexto | No aplica (modelo de regresion tabular, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos HDF5 en precision completa; existe exportacion ONNX segun las etiquetas) |
+| Idiomas soportados | Ingles (etiqueta `en`; las entradas y salidas son numericas, no textuales) |
+| Licencia | MIT (codigo y pesos); datos de entrenamiento CC BY 4.0 |
+| Formato de pesos | HDF5 (`.h5`, 20 ficheros `member_01.h5` a `member_20.h5`); exportacion ONNX referenciada en las etiquetas |
+
+Parametros de arquitectura declarados en la model card:
+
+| Parametro | Valor |
+|---|---|
+| Dimension de embedding | 192 |
+| Cabezas de atencion | 4 |
+| Funciones base monotonicas | 40 |
+| Tasa de dropout | 0,15 |
+| Miembros del ensamblado | 20 |
 
 ## Arquitectura y entrenamiento
 
-HABIT utiliza una arquitectura de atención jerárquica con codificadores específicos para cada propiedad del suelo (textura, densidad aparente, carbono orgánico, conductividad hidráulica saturada), seguidos de capas de atención cruzada que modelan las interacciones entre propiedades. La atención multi-cabeza opera sobre las propiedades del suelo y los potenciales de agua, y una capa de salida monótona con 40 funciones base garantiza que el contenido de agua predicho disminuya al aumentar la tensión, imponiendo así el comportamiento físico esperado.
+HABIT emplea codificadores especificos por propiedad del suelo, capas de atencion cruzada para modelar interacciones entre propiedades, atencion multi-cabeza sobre las propiedades del suelo y los potenciales hidricos, y una capa de salida monotona con 40 funciones base que fuerza la monotonicidad fisica de la curva de retencion (el contenido volumetrico de agua disminuye al aumentar la tension). La dimension de embedding es 192, con 4 cabezas de atencion y dropout de 0,15. El modelo final es un ensamblado de 20 miembros que proporciona media y desviacion tipica de la prediccion, es decir, cuantificacion de incertidumbre.
 
-El entrenamiento emplea transferencia jerárquica: el modelo se entrena secuencialmente, primero solo con textura (Stage 0), luego añadiendo densidad aparente (Stage 1), carbono orgánico (Stage 2) y conductividad hidráulica saturada (Stage 3). Un único conjunto de pesos maneja cualquier combinación de entradas mediante enmascaramiento. El conjunto de datos de entrenamiento incluye 2.577 muestras de suelo compiladas de dos bases de datos internacionales (Hohenbrink et al. 2023; Gupta et al. 2022), con 44.636 mediciones de retención de agua tras un proceso de adelgazamiento adaptativo. El ensemble de 20 miembros proporciona la media y desviación estándar de las predicciones como medida de incertidumbre.
+El entrenamiento sigue un esquema de transferencia jerarquica secuencial en cuatro etapas: primero solo textura (arena, limo, arcilla), despues se anade densidad aparente, luego carbono organico y finalmente conductividad hidraulica saturada (Ksat). Gracias al enmascaramiento de entradas, un unico conjunto de pesos atiende cualquier combinacion de propiedades disponibles, comportandose como la etapa correspondiente. Los datos de entrenamiento proceden de 2.577 muestras de suelo compiladas de dos bases de datos internacionales (Hohenbrink et al. 2023; Gupta et al. 2022), con 44.636 mediciones de retencion de agua tras un adelgazamiento adaptativo. No se indica en la informacion disponible si se emplearon tecnicas de RLHF, DPO u otras, algo por otra parte ajeno a un modelo de regresion tabular.
 
 ## Capacidades
 
-- Predicción directa del contenido volumétrico de agua (cm³/cm³) para cualquier potencial de agua (kPa) a partir de propiedades del suelo.
-- Adaptación automática a entradas parciales: textura sola, textura + densidad aparente, + carbono orgánico, o todas las propiedades incluyendo conductividad hidráulica saturada.
-- Cuantificación de incertidumbre mediante ensemble de 20 modelos (media ± desviación estándar).
-- Imposición de monotonicidad física: el contenido de agua predicho siempre disminuye con el aumento de la tensión.
-- Interpolación de la curva de retención completa sin necesidad de ajuste paramétrico previo.
-- Inferencia por lotes desde CSV y API Python sencilla.
-- Interfaz web interactiva disponible como Hugging Face Space.
+- Prediccion directa de curvas de retencion de agua del suelo: contenido volumetrico de agua (θ, en cm³/cm³) para cualquier potencial hidrico (ψ, en kPa) a partir de propiedades del suelo.
+- Adaptacion automatica de entradas: acepta solo textura, o textura mas densidad aparente, o textura mas densidad aparente y carbono organico, o el conjunto completo con Ksat, comportandose como la etapa 0, 1, 2 o 3 respectivamente.
+- Cuantificacion de incertidumbre: devuelve media y desviacion tipica del ensamblado de 20 miembros.
+- Restriccion fisica monotona: la capa de salida garantiza que el contenido de agua decrece con la tension.
+- Inferencia desde Python (`HABITPredictor`, `load_ensemble`), desde CSV (`predict_from_csv`) y desde linea de comandos (`habit-predict --input --output`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales (vision, audio): es un modelo de regresion tabular, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Planificación de riego agrícola: el modelo puede estimar la capacidad de retención de agua de un suelo a partir de análisis de textura estándar, permitiendo optimizar la frecuencia y cantidad de riego sin necesidad de costosos ensayos de laboratorio. Su capacidad de trabajar solo con textura lo hace accesible para agricultores con análisis básicos de suelo.
-
-- Modelización hidrológica a escala de cuenca: los modelos de simulación hidrológica requieren curvas de retención para cada unidad de suelo. HABIT permite generar estas curvas de forma masiva desde bases de datos de propiedades del suelo, con incertidumbre cuantificada que puede propagarse a las simulaciones.
-
-- Evaluación de impacto del cambio climático en la disponibilidad de agua: combinando proyecciones de cambio de uso del suelo y carbono orgánico, el modelo puede estimar cómo variará la capacidad de retención de agua bajo distintos escenarios, informando políticas de conservación de suelos.
-
-- Estudios de carbono orgánico del suelo: al incluir el carbono orgánico como entrada opcional, HABIT permite evaluar cómo los cambios en el contenido de materia orgánica afectan a la retención de agua, útil para proyectos de secuestro de carbono y restauración de suelos degradados.
-
-- Ingeniería geotécnica y de cimentaciones: la curva de retención es un insumo clave para el diseño de cimentaciones en suelos no saturados. El modelo puede proporcionar estimaciones rápidas para estudios preliminares de viabilidad con datos limitados de campo.
-
-- Educación e investigación en ciencias del suelo: la interfaz web interactiva y la API Python facilitan su uso en cursos de edafología e hidrología, permitiendo a estudiantes explorar cómo las diferentes propiedades del suelo afectan a la retención de agua sin necesidad de equipamiento de laboratorio.
+- Modelizacion hidrologica de cuencas: HABIT permite estimar la curva de retencion de cada unidad de suelo de un modelo distribuido usando solo datos de textura disponibles en cartografias edafologicas, sin necesidad de campanas de laboratorio, gracias a que la etapa 0 ya alcanza R² de 0,779.
+- Riego de precision: con textura, densidad aparente y carbono organico de una parcela, el modelo predice el contenido de agua para potenciales de -10 a -1500 kPa, lo que permite programar turnos de riego y umbrales de agotamiento.
+- Evaluacion de suelos en estudios de campo: cuando solo se dispone de analisis granulometrico, el modo textura ofrece predicciones utilizables con incertidumbre cuantificada (RMSE de 0,067 cm³/cm³), adecuado para caracterizaciones preliminares.
+- Simulacion de flujo no saturado: las curvas predichas pueden alimentar modelos como HYDRUS o SWAP; el ensamblado permite propagar la incertidumbre de la curva a traves de la simulacion.
+- Cartografia digital de suelos a escala regional: el modelo puede aplicarse en lote sobre tablas de propiedades edafologicas (inferencia desde CSV o linea de comandos) para generar mapas de capacidad de retencion de agua.
+- Investigacion en ciencias del suelo: la arquitectura de atencion jerarquica y la cuantificacion de incertidumbre permiten analizar que propiedades dominan la prediccion y comparar con funciones de pedotransferencia clasicas como Rosetta.
+- Docencia y prototipado: la plataforma web publica (soil-habit.streamlit.app) permite probar el modelo sin instalacion, util para demostraciones y validacion rapida de hipotesis.
 
 ## Benchmarks y rendimiento
 
-El modelo fue evaluado sobre un conjunto de prueba reservado mediante bootstrap por conglomerados con 1.000 iteraciones. Los resultados se comparan con el modelo Rosetta, un estándar en la estimación de funciones de pedotransferencia:
+Evaluacion en conjunto de test reservado con bootstrap por clusters de 1000 iteraciones (intervalos de confianza entre corchetes):
 
-| Configuración | R² | RMSE (cm³/cm³) | MAE (cm³/cm³) |
+| Configuracion | R² | RMSE (cm³/cm³) | MAE (cm³/cm³) |
 |---|---|---|---|
-| HABIT Stage 0 (solo textura) | 0,779 [0,737, 0,817] | 0,067 [0,060, 0,074] | 0,049 [0,044, 0,055] |
-| HABIT Stage 1 (+densidad aparente) | 0,846 [0,748, 0,906] | 0,056 [0,044, 0,070] | 0,039 [0,033, 0,049] |
-| HABIT Stage 2 (+carbono orgánico) | 0,862 [0,781, 0,920] | 0,052 [0,040, 0,066] | 0,038 [0,030, 0,047] |
-| HABIT Stage 3 (+Ksat) | 0,923 [0,899, 0,944] | 0,043 [0,036, 0,050] | 0,030 [0,026, 0,035] |
-| Rosetta Model 2 (solo textura) | 0,009 | 0,141 | 0,113 |
-| Rosetta Model 3 (+densidad aparente) | 0,511 | 0,099 | 0,075 |
+| HABIT etapa 0 (textura) | 0,779 [0,737; 0,817] | 0,067 [0,060; 0,074] | 0,049 [0,044; 0,055] |
+| HABIT etapa 1 (+ densidad aparente) | 0,846 [0,748; 0,906] | 0,056 [0,044; 0,070] | 0,039 [0,033; 0,049] |
+| HABIT etapa 2 (+ carbono organico) | 0,862 [0,781; 0,920] | 0,052 [0,040; 0,066] | 0,038 [0,030; 0,047] |
+| HABIT etapa 3 (+ Ksat) | 0,923 [0,899; 0,944] | 0,043 [0,036; 0,050] | 0,030 [0,026; 0,035] |
+| Rosetta Model 2 (textura) | 0,009 | 0,141 | 0,113 |
+| Rosetta Model 3 (+ densidad aparente) | 0,511 | 0,099 | 0,075 |
 
-Los intervalos entre corchetes indican los intervalos de confianza al 95 % del bootstrap. HABIT supera consistentemente a Rosetta en todas las configuraciones comparables.
+La comparativa con Rosetta muestra una mejora sustancial en ambas configuraciones equivalentes, especialmente en el escenario de solo textura.
 
 ## Requisitos de hardware
 
-- El repositorio completo pesa 0,7 GB, con 20 archivos de pesos de 19 MB cada uno (aproximadamente 380 MB en total).
-- Inferencia en CPU sin GPU: el modelo es pequeño y las predicciones por lotes se completan en segundos en hardware convencional.
-- Memoria RAM estimada: menos de 1 GB para cargar el ensemble completo en memoria.
-- No requiere GPU para inferencia; el entrenamiento se realizó con TensorFlow y podría reproducirse en una GPU de gama media (8-16 GB VRAM).
-- Opciones de despliegue: API Python local, CLI (`habit-predict`), Hugging Face Space interactivo, exportación a ONNX para integración con otros frameworks.
-- Latencia estimada: del orden de milisegundos por predicción individual en CPU moderna.
+- VRAM estimada para inferencia: no disponible de forma explicita. Cada miembro del ensamblado pesa 19 MB en HDF5, por lo que los 20 miembros ocupan aproximadamente 380 MB de pesos; en precision float32 la huella en memoria es inferior a 1 GB, mas el coste de las activaciones, que para un modelo tabular de dimension 192 es minimo.
+- GPU recomendadas: no se especifican. Por tamano, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es sobrada; tambien es viable la ejecucion en CPU.
+- Cabe en GPU consumer: si, con amplio margen, y tambien en CPU para inferencia por lotes.
+- Opciones de despliegue: TensorFlow/Keras (formato nativo `.h5`), ONNX Runtime (segun las etiquetas del repositorio), y la plataforma web Streamlit referenciada en la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Entradas | R² (textura) | R² (+BD) | Licencia |
-|---|---|---|---|---|---|
-| HABIT (Stage 0-3) | Atención jerárquica + ensemble | Textura, BD, OC, Ksat | 0,779 | 0,846 | MIT |
-| Rosetta Model 2 | Red neuronal (Schaap et al.) | Textura | 0,009 | — | No especificada |
-| Rosetta Model 3 | Red neuronal (Schaap et al.) | Textura + BD | — | 0,511 | No especificada |
+| Modelo | Tipo | Entradas | R² (textura) | R² (textura + BD) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| HABIT | Ensamblado de atencion jerarquica (20 miembros) | Textura, BD, OC, Ksat opcionales | 0,779 | 0,846 | MIT | Hugging Face, web publica |
+| Rosetta Model 2 | Funcion de pedotransferencia clasica | Textura | 0,009 | No aplica | No disponible en la informacion | No disponible en la informacion |
+| Rosetta Model 3 | Funcion de pedotransferencia clasica | Textura + BD | No aplica | 0,511 | No disponible en la informacion | No disponible en la informacion |
 
-HABIT supera ampliamente a Rosetta en las configuraciones comparables, con una mejora sustancial en R² y reducción de error. La principal ventaja diferencial es la capacidad de manejar entradas parciales con un único modelo y proporcionar incertidumbre calibrada mediante ensemble.
+No se dispone de datos de otros modelos comparables (por ejemplo, funciones de pedotransferencia basadas en regresion o bosques aleatorios) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo se entrenó con 2.577 muestras de suelo de dos bases de datos internacionales; su rendimiento en suelos de regiones no representadas (p. ej., suelos volcánicos, orgánicos puros o suelos muy salinos) puede degradarse significativamente.
-- Las predicciones para potenciales de agua fuera del rango cubierto por los datos de entrenamiento deben considerarse extrapolaciones y tratarse con cautela.
-- La incertidumbre proporcionada por el ensemble refleja la variabilidad entre miembros, pero no captura todos los tipos de error (p. ej., error de medición en las entradas).
-- El modelo asume que las propiedades de entrada son consistentes entre sí; valores incoherentes (p. ej., textura que no suma 1) pueden producir predicciones erróneas.
-- La licencia MIT permite uso comercial sin restricciones, pero los datos de entrenamiento (CC BY 4.0) requieren atribución si se redistribuyen.
-- El DOI del artículo está pendiente de asignación; la cita debe actualizarse cuando esté disponible.
+- Entrenado con 2.577 muestras de suelo de dos bases de datos internacionales; la generalizacion fuera de las regiones y tipos de suelo representados en esas bases no esta garantizada.
+- La prediccion depende de que las unidades de entrada coincidan con las esperadas: textura y carbono organico como fraccion (0-1), densidad aparente en g/cm³, Ksat en cm/dia y potencial hidrico en kPa. Un error de unidades degrada la prediccion sin aviso.
+- La incertidumbre del ensamblado refleja la variabilidad entre miembros, no necesariamente la incertidumbre epistemica total frente a suelos fuera de distribucion.
+- El modelo esta etiquetado solo para ingles, aunque las entradas y salidas son numericas; no hay soporte multilingue relevante porque no procesa texto libre.
+- Riesgo de alucinacion no aplica en el sentido de modelos generativos, pero si existe riesgo de extrapolacion no fisica fuera del rango de propiedades y potenciales visto en entrenamiento; la capa monotona solo garantiza monotonicidad, no validez fuera de rango.
+- Licencia MIT para codigo y pesos, con datos de entrenamiento bajo CC BY 4.0; el uso comercial esta permitido, pero la atribucion de los datos de entrenamiento debe respetarse.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
+- La model card incluye un enlace de Dryad marcado como "LINK_NOT_FOR_PUBLICATION" y una nota de "DOI pending" en la cita, lo que sugiere que algunos recursos asociados pueden no estar finalizados.
+- No se documentan sesgos especificos, pero al tratarse de un modelo entrenado con bases de datos internacionales de suelos, puede estar sesgado hacia los tipos de suelo y metodos de medida predominantes en esas fuentes.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Teamrat/habit
-- Repositorio GitHub: https://github.com/teamrat/habit
-- Hugging Face Space (demo interactiva): https://huggingface.co/spaces/Teamrat/habit
-- Repositorio de datos y código de entrenamiento (Dryad): https://datadryad.org/share/LINK_NOT_FOR_PUBLICATION/iXOXxn5h-Hdq9m7aA3cTLgGMAHiHMre2HxZItyI-Ykc
-- Artículo: Ghezzehei TA (2025). Interpretable Soil Water Retention Prediction Using Hierarchical Attention Networks with Uncertainty Quantification. *Water Resources Research*. DOI pendiente.
+- Plataforma web: https://soil-habit.streamlit.app
+- Paper (DOI): https://doi.org/10.1029/2025WR042833
+- Repositorio Dryad (dataset y codigo de entrenamiento): https://datadryad.org/share/LINK_NOT_FOR_PUBLICATION/iXOXxn5h-Hdq9m7aA3cTLgGMAHiHMre2HxZItyI-Ykc
+- Contacto del autor: taghezzehei@ucmerced.edu

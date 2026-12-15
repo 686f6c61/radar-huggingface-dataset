@@ -2,89 +2,97 @@
 
 ## Resumen
 
-LiveDeck-27B-SFT-i1-GGUF es una cuantizacion en formato GGUF del modelo LiveDeck-27B-SFT, desarrollado por NJURuizeMa y cuantizado por mradermacher. Se trata de un modelo de 27.320.697.856 parametros (aproximadamente 27,3 mil millones) orientado a tareas de agente, uso de herramientas (tool-use) y generacion de presentaciones, segun las etiquetas declaradas en su model card. La arquitectura de referencia se asocia a la familia Qwen (etiqueta qwen3_5), e incluye capacidades de vision segun la propia model card del cuantizador.
+LiveDeck-27B-SFT-i1-GGUF es una colección de cuantizaciones GGUF (generadas con imatrix) del modelo LiveDeck-27B-SFT, un modelo de lenguaje de 27.320.697.856 parámetros (~27,3B) orientado a agentes, uso de herramientas y generación de presentaciones. El modelo original lo desarrolla NJURuizeMa y las cuantizaciones las publica mradermacher, un autor habitual en el ecosistema de cuantización GGUF para llama.cpp. El repositorio se publicó el 12 de diciembre de 2026 y acumula 4194 descargas.
 
-El modelo ha sido sometido a un proceso de SFT (supervised fine-tuning) sobre una base de la familia Qwen, lo que lo posiciona como un modelo conversacional especializado en flujos de agente y generacion de contenido estructurado como presentaciones. Su licencia Apache 2.0 facilita el uso comercial sin restricciones adicionales significativas.
+El modelo está etiquetado como `qwen3_5`, lo que sugiere que deriva de la familia Qwen 3.5, y ha pasado por un ajuste supervisado (SFT) sobre el modelo base. La model card indica que es un modelo de visión, por lo que los archivos mmproj (proyección multimodal) se distribuyen en el repositorio estático complementario. Su licencia es Apache 2.0 y los idiomas declarados son inglés y chino.
 
-Esta ficha documenta la variante i1-GGUF, que emplea cuantizaciones ponderadas con imatrix para preservar la calidad en tamanos reducidos. El repositorio ocupa 40,2 GB e incluye una amplia gama de tipos de cuantizacion, desde IQ1_S hasta Q6_K, lo que permite desplegar el modelo en hardware muy diverso, desde GPUs de consumo hasta servidores con multiples aceleradores.
+Es relevante porque ofrece una alternativa cuantizada, ejecutable localmente con llama.cpp y compatible con endpoints, para tareas de agentes con tool calling y creación de presentaciones, con un abanico muy amplio de niveles de cuantización (desde IQ1_S de 8,3 GB hasta Q6_K de 22,7 GB) que permiten ajustar el compromiso entre calidad y recursos de hardware.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen, etiqueta qwen3_5); vision model segun model card |
-| Parametros totales | 27.320.697.856 (~27,3 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S (cuantizaciones ponderadas con imatrix) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix); safetensors en el modelo base |
+| Arquitectura | Transformer (familia qwen3_5; detalles específicos no disponibles) |
+| Parámetros totales | 27.320.697.856 (~27,3B) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_M, IQ3_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_0, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas i1/imatrix) |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones imatrix i1); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LiveDeck-27B-SFT emplea una arquitectura transformer de la familia Qwen (etiqueta qwen3_5 en la model card) con aproximadamente 27,3 mil millones de parametros. Segun la informacion disponible, se trata de un modelo de vision que ha pasado por un proceso de supervised fine-tuning (SFT) sobre una base preentrenada, orientado especificamente a tareas de agente, uso de herramientas y generacion de presentaciones. No se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas adicionales como RLHF o DPO.
+La información disponible indica que el modelo pertenece a la familia `qwen3_5` y que ha recibido un ajuste supervisado (SFT) sobre el modelo base NJURuizeMa/LiveDeck-27B-SFT. No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se detallan innovaciones técnicas concretas como decodificación especulativa o atención lineal.
 
-La variante documentada aqui es una cuantizacion i1 (imatrix) generada por mradermacher. Las cuantizaciones i1 utilizan una matriz de importancia (importance matrix) calculada a partir de datos de calibracion para ponderar la cuantizacion de los tensores, lo que en la practica preserva mejor la perplejidad en comparacion con cuantizaciones estaticas del mismo tamano. La model card indica que los archivos mmproj (necesarios para las capacidades de vision) se encuentran en el repositorio estatico hermano, no en este repositorio i1.
+Las cuantizaciones publicadas son de tipo imatrix (i1), generadas con matrices de importancia para mejorar la calidad respecto a cuantizaciones estáticas equivalentes. El repositorio incluye el archivo `.imatrix.gguf` (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. Al tratarse de un modelo de visión, los archivos mmproj necesarios para el procesamiento multimodal se encuentran en el repositorio estático `mradermacher/LiveDeck-27B-SFT-GGUF`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Uso de herramientas y function calling (etiquetas agent y tool-use).
-- Razonamiento multi-paso orientado a agentes.
-- Generacion de presentaciones (etiqueta presentations), presumiblemente con estructura de diapositivas y contenido organizado.
-- Capacidades de vision segun la model card del cuantizador (requiere archivos mmproj del repositorio estatico).
-- Soporte de inferencia compatible con endpoints (etiqueta endpoints_compatible).
-- Capacidades multilingues limitadas a ingles y chino.
+- Generación de texto conversacional en inglés y chino.
+- Soporte de agentes y flujos multi-paso (etiquetas `agent` y `tool-use` en la model card).
+- Uso de herramientas / function calling, orientado a la automatización de tareas.
+- Generación de presentaciones (etiqueta `presentations`), presumiblemente con estructura de diapositivas y contenido.
+- Capacidades de visión: el modelo se declara como modelo de visión y requiere archivos mmproj para el procesamiento de imágenes.
+- Modo conversacional (`conversational` en los tags).
+- Compatibilidad con endpoints (`endpoints_compatible`).
 
 ## Casos de uso
 
-- Generacion automatizada de presentaciones: el modelo puede producir el contenido estructurado de una presentacion (titulos, secciones, puntos clave) a partir de una descripcion textual, aprovechando su entrenamiento especifico en la tarea de presentations.
-- Agentes autonomos con uso de herramientas: gracias a su soporte de tool calling, puede integrarse en pipelines donde el modelo decida que herramienta invocar (busqueda, calculo, APIs) y encadene varios pasos para resolver una tarea.
-- Asistentes conversacionales en ingles y chino: adecuado para productos dirigidos a esos dos mercados, con conversaciones multi-turno y contexto gestionado por el orquestador.
-- Automatizacion de flujos de trabajo documentales: el modelo puede transformar notas o esquemas en borradores de documentos estructurados, apoyandose en su capacidad de seguir instrucciones detalladas.
-- Prototipado de agentes en local: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar el modelo en una sola GPU de consumo, lo que facilita el desarrollo y las pruebas de agentes sin infraestructura en la nube.
-- Extraccion y sintesis de informacion con vision: si se cargan los archivos mmproj del repositorio estatico, el modelo puede procesar imagenes junto con texto para tareas de descripcion o analisis de contenido visual.
-- Integracion en pipelines de CI/CD para generacion de documentacion tecnica: el modelo puede redactar secciones de documentacion a partir de descripciones de cambios, con la ventaja de su licencia Apache 2.0 para uso comercial.
+- Generación automatizada de presentaciones: el modelo puede producir el contenido estructurado de diapositivas a partir de una descripción o de un documento de entrada, aprovechando su especialización declarada en `presentations`.
+- Agentes de automatización con tool calling: puede integrarse en flujos donde el modelo decide qué herramienta invocar (búsqueda, cálculo, APIs internas), gracias a su entrenamiento en `tool-use` y `agent`.
+- Asistentes conversacionales multilingües (inglés/chino): adecuado para atención al cliente o soporte interno en organizaciones que operan en ambos idiomas.
+- Análisis de documentos con imágenes: al ser un modelo de visión, puede extraer información de capturas, diagramas o documentos escaneados para resumirlos o convertirlos en contenido estructurado.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (17,3 GB) o Q5_K_M (19,9 GB) permiten ejecutar el modelo en GPUs de consumo de gama alta o en servidores modestos con llama.cpp.
+- Prototipado de pipelines de agentes en entornos sin acceso a la nube: la licencia Apache 2.0 y el formato GGUF facilitan el despliegue on-premise para pruebas y desarrollo.
+- Generación de borradores de contenido estructurado: creación de esquemas, guiones o material de formación a partir de instrucciones en lenguaje natural.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Las variantes Q4_K_M e IQ4_XS de un modelo de ~27 B suelen requerir en torno a 16-18 GB de VRAM; Q6_K se aproxima a 22-24 GB; las variantes IQ2/IQ3 permiten bajar a rangos de 10-14 GB con perdida de calidad.
-- GPU recomendadas: NVIDIA A100 (40/80 GB) o H100 para las cuantizaciones mayores y para servir con concurrencia; RTX 4090 (24 GB) para Q4_K_M, Q5_K_M y Q6_K en un solo dispositivo; RTX 3090 (24 GB) como alternativa de consumo.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q4-Q6, y en GPUs de 12-16 GB con cuantizaciones IQ2/IQ3.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; la etiqueta endpoints_compatible sugiere integracion con endpoints de inferencia. Para vision es necesario cargar el mmproj del repositorio estatico.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia según cuantización (tamaño del archivo GGUF, más overhead de contexto y KV cache):
+  - IQ1_S: ~8,3 GB
+  - IQ2_M: ~11,0 GB
+  - IQ3_M: ~13,1 GB
+  - Q4_K_S: ~16,0 GB
+  - Q4_K_M: ~17,3 GB (recomendada por el autor)
+  - Q5_K_M: ~19,9 GB
+  - Q6_K: ~22,7 GB
+- GPU recomendadas: no disponible de forma explícita; por tamaño, las cuantizaciones Q4_K_M y superiores encajan en GPUs de 24 GB (RTX 4090, A10, L4), mientras que las cuantizaciones bajas (IQ2/IQ3) caben en GPUs de 12-16 GB.
+- Cabe en GPU de consumo: sí, con cuantizaciones IQ2 a Q4 en GPUs de 12-24 GB; las cuantizaciones Q5/Q6 requieren 24 GB o más.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y servidores compatibles con endpoints; el modelo base en transformers puede servirse con vLLM o TGI si se dispone de los pesos originales.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LiveDeck-27B-SFT-i1-GGUF | ~27,3 B | no disponible | apache-2.0 | GGUF (i1/imatrix) | Especializado en agentes, tool-use y presentaciones; vision |
-| Qwen3-30B-A3B-abliterated-GGUF (mradermacher) | ~30 B (MoE, ~3 B activos) | no disponible | no disponible | GGUF | Misma familia Qwen, orientado a uso general; variante abliterated |
-| LiveDeck-27B-SFT-GGUF (mradermacher, estatico) | ~27,3 B | no disponible | apache-2.0 | GGUF (estatico) | Misma base, cuantizaciones estaticas y archivos mmproj |
+| LiveDeck-27B-SFT-i1-GGUF | ~27,3B | No disponible | Apache 2.0 | GGUF (imatrix) | Especializado en agentes, tool-use y presentaciones; visión |
+| Modelo base NJURuizeMa/LiveDeck-27B-SFT | ~27,3B | No disponible | Apache 2.0 | transformers/safetensors | Versión sin cuantizar del mismo modelo |
+| mradermacher/LiveDeck-27B-SFT-GGUF | ~27,3B | No disponible | Apache 2.0 | GGUF (estático) | Cuantizaciones estáticas del mismo modelo; incluye mmproj |
 
-La comparacion con alternativas de la misma categoria queda limitada por la ausencia de datos publicos de rendimiento del modelo. El modelo base comparte familia con Qwen3, por lo que es razonable esperar un comportamiento cualitativamente similar en tareas generales, aunque el SFT especifico lo orienta a agentes y presentaciones.
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- Riesgo de alucinacion inherente a los modelos de ~27 B, especialmente en tareas de generacion de contenido factual.
-- No se dispone de datos sobre sesgos conocidos ni sobre evaluaciones de seguridad del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento pueden imponer condiciones adicionales no documentadas en esta ficha.
-- Las capacidades de vision requieren archivos mmproj que no estan en este repositorio i1, sino en el repositorio estatico; un despliegue que ignore esto perdera la funcionalidad multimodal.
-- Las cuantizaciones IQ1/IQ2 pueden degradar notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
-- No hay informacion publica sobre la longitud de contexto efectiva, lo que dificulta planificar cargas con ventanas largas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validacion comunitaria.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no se documenta; como todo modelo de lenguaje, existe riesgo en tareas factuales, especialmente en contextos de visión o tool calling.
+- Limitaciones de contexto o idioma: solo se declaran inglés y chino; no hay datos sobre el español ni sobre la longitud máxima de contexto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base original (NJURuizeMa/LiveDeck-27B-SFT) por si añade restricciones adicionales.
+- Las cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, Q2_K_S) tienen calidad degradada según las notas del propio autor; para producción se recomienda Q4_K_M o superior.
+- Al ser un modelo de visión, el uso multimodal requiere descargar los archivos mmproj del repositorio estático complementario; sin ellos, solo funcionará la parte de texto.
+- El tamaño total del repositorio (316,2 GB) refleja la suma de todas las cuantizaciones; conviene descargar solo el archivo GGUF necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face (i1-GGUF): https://huggingface.co/mradermacher/LiveDeck-27B-SFT-i1-GGUF
-- Repositorio estatico (incluye mmproj): https://huggingface.co/mradermacher/LiveDeck-27B-SFT-GGUF
+- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/LiveDeck-27B-SFT-i1-GGUF
+- Repositorio de cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/LiveDeck-27B-SFT-GGUF
 - Modelo base: https://huggingface.co/NJURuizeMa/LiveDeck-27B-SFT
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#LiveDeck-27B-SFT-i1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Perfil GitHub del cuantizador: https://github.com/mradermacher
+- Página de resumen del modelo en hf.tst.eu: https://hf.tst.eu/model#LiveDeck-27B-SFT-i1-GGUF
+- Guía de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,87 +2,87 @@
 
 ## Resumen
 
-Llama-3-8B-BioRE-ENTITY-SFT es un adaptador LoRA (PEFT) publicado por el usuario jarodzr en Hugging Face, afinado sobre meta-llama/Meta-Llama-3-8B-Instruct. Su propósito declarado, según las etiquetas del repositorio, es la extracción de relaciones (relation extraction) y el procesamiento de lenguaje natural biomédico (biomedical-nlp), partiendo de un modelo causal de 8.000 millones de parámetros con instrucciones.
+Llama-3-8B-BioRE-ENTITY-SFT es un adaptador LoRA sobre Meta-Llama-3-8B-Instruct, desarrollado por el usuario jarodzr, especializado en extraccion de relaciones causales biomoleculares dirigidas con especificacion explicita de entidades (tarea ENTITY_RE del conjunto BioCausal-SFT). El modelo recibe una frase prefijada con una lista de entidades y devuelve relaciones causales dirigidas en un formato compacto: `A--up->B` (activacion, upregulation o fosforilacion), `A--down->B` (inhibicion, downregulation o degradacion) o `null` cuando no existe relacion causal directa entre las entidades indicadas.
 
-El modelo no es un checkpoint completo, sino un adaptador de bajo rango que debe cargarse junto al modelo base original. El repositorio ocupa 1,5 GB, lo que es coherente con pesos LoRA en precisión alta (no con un modelo completo de 8B, que rondaría los 16 GB en fp16). Se trata de un ajuste supervisado (SFT) orientado a tareas de extracción de entidades y relaciones en el dominio biomédico.
+El modelo se entrena mediante LoRA de rango 8 sobre todas las capas lineales (aproximadamente un 0,1 % de parametros entrenables), durante 3 epocas en precision bf16 con LLaMA-Factory, sobre una unica NVIDIA RTX 4090 de 24 GB. El conjunto de entrenamiento es el subconjunto ENTITY_RE de BioCausal-SFT, con 2.684 instancias de instruccion. Su relevancia radica en que aborda una tarea de extraccion de informacion biomedica muy especifica (relaciones causales entre entidades moleculares) con un formato de salida estructurado y verificable, lo que facilita su integracion en pipelines de curacion de conocimiento biologico.
 
-La relevancia de esta ficha es limitada pero concreta: sirve como ejemplo de especialización de Llama 3 8B Instruct en dominios científicos mediante LoRA, un patrón muy extendido para investigadores que necesitan adaptar modelos generalistas a ontologías y corpus biomédicos sin reentrenar el modelo completo. No obstante, la model card es extremadamente escueta y no aporta datos de entrenamiento, evaluación ni licencia.
+El repositorio ocupa 1,5 GB y se distribuye como adaptador PEFT, por lo que requiere cargar el modelo base Meta-Llama-3-8B-Instruct para su uso. La licencia declarada en la model card es CC BY 4.0, coherente con la licencia de la fuente SIGNOR.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only causal (Llama 3), adaptador LoRA sobre el modelo base |
-| Parámetros totales | 8.000 millones (modelo base); tamaño del adaptador no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el modelo base Llama 3 8B Instruct soporta 8.192 tokens) |
-| Tipos de cuantización | no disponible (al ser PEFT, el adaptador se puede combinar con el base en fp16, bf16, 8-bit o 4-bit, pero el autor no lo especifica) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA; librería `peft`) |
+| Arquitectura | Transformer causal decoder-only (Llama 3) con adaptador LoRA |
+| Parametros totales | Modelo base de 8B; adaptador LoRA de rango 8 (~0,1 % de parametros entrenables) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base, no especificada) |
+| Tipos de cuantizacion | No disponible (el adaptador se entrena en bf16; no se documentan cuantizaciones del adaptador) |
+| Idiomas soportados | No disponibles en la model card (heredados del modelo base, no especificados) |
+| Licencia | CC BY 4.0 (segun la model card); el campo de licencia del repositorio figura como no disponible |
+| Formato de pesos | Adaptador PEFT/LoRA (libreria `peft`); requiere el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Llama 3 8B Instruct, un transformer decoder-only con atención causal estándar, entrenado por Meta con instrucciones y alineamiento. Sobre él se aplica un adaptador LoRA, es decir, matrices de bajo rango inyectadas en capas del transformer que se entrenan mientras el resto de pesos permanece congelado. El repositorio declara la etiqueta `lora` y la librería `peft`, y el tamaño de 1,5 GB sugiere un rango y un conjunto de módulos objetivo relativamente amplios, aunque el autor no detalla la configuración (r, alpha, dropout, módulos).
+El modelo es un ajuste fino mediante LoRA del modelo base Meta-Llama-3-8B-Instruct, un transformer causal decoder-only de 8.000 millones de parametros. El adaptador LoRA tiene rango 8 y se aplica sobre todas las capas lineales, lo que representa aproximadamente un 0,1 % de parametros entrenables respecto al modelo base. El entrenamiento se realizo durante 3 epocas en precision bf16 utilizando LLaMA-Factory sobre una unica GPU NVIDIA RTX 4090 de 24 GB.
 
-No se dispone de información sobre el corpus de entrenamiento: no se especifica el número de tokens, la composición del dataset biomédico, las ontologías o esquemas de anotación utilizados, ni si hubo una fase de RLHF o DPO posterior al SFT. La model card únicamente indica que se trata de un ajuste supervisado (SFT) para extracción de relaciones y entidades en el dominio biomédico. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+Los datos de entrenamiento provienen del subconjunto ENTITY_RE del conjunto BioCausal-SFT, con 2.684 instancias de instruccion. La tarea consiste en, dada una frase con una lista de entidades prefijada, producir relaciones causales dirigidas entre esas entidades en un formato estructurado (`A--up->B`, `A--down->B` o `null`). No se documenta en la informacion disponible el uso de RLHF, DPO ni otras tecnicas de alineacion adicionales, ni el numero de tokens de entrenamiento ni la composicion detallada del dataset mas alla del recuento de instancias.
 
 ## Capacidades
 
-- Generación de texto causal condicionada por instrucciones, heredada del modelo base Llama 3 8B Instruct.
-- Extracción de relaciones (relation extraction) en textos biomédicos, según las etiquetas del repositorio.
-- Extracción de entidades biomédicas (el nombre del modelo incluye "ENTITY"), aunque el autor no documenta el esquema exacto.
-- Procesamiento de lenguaje natural biomédico: presumiblemente textos clínicos, artículos científicos o corpus anotados, sin detalle disponible.
-- Soporte de tool calling y function calling: no documentado para este adaptador; el modelo base Llama 3 8B Instruct tiene capacidades de tool use, pero el ajuste puede degradarlas.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no disponibles; el autor no declara idiomas.
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de texto con formato estructurado para extraccion de relaciones causales dirigidas entre entidades biomoleculares.
+- Clasificacion de relaciones en tres categorias: activacion/upregulation/fosforilacion (`--up->`), inhibicion/downregulation/degradacion (`--down->`) y ausencia de relacion (`null`).
+- Extraccion de relaciones condicionada a una lista explicita de entidades proporcionada en el prompt (tarea ENTITY_RE).
+- Razonamiento de un solo paso sobre frases biomedicas; no se documentan capacidades de razonamiento multi-paso ni modo de pensamiento.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles (modelo exclusivamente de texto).
 
 ## Casos de uso
 
-- Extracción de relaciones biomédicas en corpus científicos: el adaptador se cargaría sobre Llama 3 8B Instruct para transformar frases de artículos en tripletas entidad-relación-entidad, aprovechando el ajuste SFT específico del dominio.
-- Anotación asistida de entidades clínicas: útil para preetiquetar informes o historiales antes de la revisión humana, reduciendo el esfuerzo de anotadores expertos en dominios con ontologías complejas.
-- Construcción de grafos de conocimiento biomédicos: las relaciones extraídas podrían alimentar pipelines que generen grafos de interacciones gen-proteína, fármaco-diana o enfermedad-síntoma.
-- Investigación en NLP biomédico: como baseline reproducible para comparar estrategias de LoRA frente a fine-tuning completo en tareas de RE (relation extraction).
-- Prototipado rápido de sistemas de información farmacológica: al ser un adaptador ligero (1,5 GB), permite experimentar con distintas variantes sin almacenar múltiples checkpoints de 8B.
-- Despliegue en entornos con recursos limitados: combinado con cuantización 4-bit del modelo base, el adaptador puede ejecutarse en una única GPU consumer, facilitando pruebas locales de extracción de relaciones.
+- Curacion de bases de conocimiento biologico: el modelo extrae relaciones causales dirigidas entre entidades moleculares de frases cientificas, lo que permite poblar grafos de conocimiento con aristas tipadas (`--up->`, `--down->`) de forma automatizada y con formato verificable.
+- Analisis de literatura biomedica a escala: dado un corpus de articulos, se prefija cada frase con las entidades detectadas y el modelo devuelve las relaciones causales, reduciendo el trabajo manual de revision.
+- Validacion de hipotesis mecanisticas: investigadores pueden consultar si una frase respalda una relacion de activacion o inhibicion entre dos genes o proteinas concretas, usando la salida `null` para descartar relaciones no respaldadas.
+- Integracion en pipelines de extraccion de informacion: al devolver un formato compacto y parseable, la salida se puede post-procesar directamente en scripts de NLP biomedico sin necesidad de un segundo modelo de estructura.
+- Anotacion asistida de datasets: el modelo puede pre-anotar relaciones causales en nuevos corpus biomedicos para que revisores humanos confirmen o corrijan, acelerando la creacion de datos etiquetados.
+- Extraccion de relaciones en textos de farmacologia: identificar relaciones de activacion o inhibicion entre farmacos y dianas moleculares a partir de frases con entidades explicitadas.
+- Comparacion con extractores basados en reglas: sirve como linea base neuronal para evaluar frente a patrones lexicos o modelos BERT especializados en la misma tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA añade una sobrecarga mínima; el modelo base Llama 3 8B requiere aproximadamente 16 GB en fp16, 8-10 GB en 8-bit y 5-6 GB en 4-bit (estimaciones estándar para 8B, no publicadas por el autor).
-- GPU recomendadas: A100 40 GB o H100 para fp16 sin cuantizar con contexto largo; RTX 4090 (24 GB) para fp16; RTX 3090/4080 (16-24 GB) para 8-bit.
-- Cabe en GPU consumer: sí, en RTX 4090, RTX 3090, RTX 4080 y GPUs con 12-16 GB si se aplica cuantización 4-bit al modelo base.
-- Opciones de despliegue: `peft` + `transformers` para cargar el adaptador; vLLM y TGI admiten adaptadores LoRA en algunos casos, aunque la compatibilidad con este adaptador concreto no está documentada; llama.cpp y Ollama requerirían fusionar el adaptador con el modelo base y convertir a GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el adaptador LoRA ocupa una fraccion minima; el modelo base de 8B requiere aproximadamente 16 GB en bf16/fp16 o alrededor de 6-8 GB con cuantizacion de 4 bits (estimacion estandar para un modelo de 8B, no documentada en la model card).
+- GPU recomendadas: el entrenamiento se realizo en una unica NVIDIA RTX 4090 de 24 GB, por lo que esa GPU es suficiente para entrenamiento e inferencia del adaptador. Para inferencia en produccion se puede usar cualquier GPU con VRAM suficiente para el modelo base (A100, H100, L40S, RTX 4090, etc.).
+- Cabe en GPU de consumo: si, en tarjetas como RTX 4090 (24 GB) en bf16 y en GPUs de 12-16 GB con cuantizacion del modelo base.
+- Opciones de despliegue: el adaptador es compatible con la libreria `peft`; para servir el modelo combinado se pueden usar vLLM, TGI o llama.cpp tras fusionar el adaptador con el modelo base y, si procede, cuantizar. No se documentan configuraciones especificas de despliegue en la model card.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3-8B-BioRE-ENTITY-SFT | 8B (base) + LoRA | no disponible | Adaptador PEFT para RE biomédica | no disponible | Hugging Face (0 descargas) |
-| Meta-Llama-3-8B-Instruct | 8B | 8.192 tokens | Modelo completo instruido | Llama 3 Community License | Hugging Face (ampliamente usado) |
-| Modelos biomédicos especializados (p. ej., variantes de BioBERT/PubMedBERT para RE) | 110M-340M | 512 tokens | Encoder para clasificación/RE | variable (MIT/Apache en muchos casos) | Hugging Face |
+| Llama-3-8B-BioRE-ENTITY-SFT | 8B + LoRA rango 8 | No disponible | Extraccion de relaciones causales biomedicas (ENTITY_RE) | CC BY 4.0 (model card) | Hugging Face (adaptador PEFT) |
+| Meta-Llama-3-8B-Instruct | 8B | No disponible en esta ficha | Instrucciones generales | Licencia Llama 3 | Hugging Face |
+| Modelos BERT especializados en RE biomedica | ~110M-340M | ~512 tokens | Clasificacion de relaciones | Variable | Variable |
 
-La comparación con modelos biomédicos tipo encoder es pertinente porque, para extracción de relaciones, un encoder especializado suele ser más eficiente y preciso que un decoder de 8B; sin embargo, el enfoque LoRA sobre Llama 3 ofrece generación libre y mayor flexibilidad de formato. No se dispone de datos de rendimiento del adaptador para validar esta comparación.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a parametros, enfoque y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta datos de entrenamiento, configuración de LoRA, esquema de anotación ni métricas de evaluación; la reproducibilidad es nula.
-- Riesgo de alucinación inherente a los modelos generativos de 8B, especialmente en dominios científicos donde las entidades y relaciones deben ser exactas.
-- Sesgos del modelo base Llama 3 8B Instruct, no evaluados ni mitigados en este ajuste.
-- Idiomas soportados no declarados; el comportamiento multilingüe es incierto.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido, y además hereda las restricciones de la Llama 3 Community License del modelo base.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso o validación por la comunidad.
-- Al ser un adaptador PEFT, requiere cargar el modelo base, lo que añade complejidad de despliegue frente a un checkpoint completo.
-- No hay garantía de que las capacidades de tool calling o razonamiento del modelo base se conserven tras el ajuste.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar del modelo base Llama 3, hereda los sesgos de este.
+- Riesgo de alucinacion: el modelo puede emitir relaciones causales no respaldadas por la frase; la salida `null` no garantiza ausencia real de relacion, solo la prediccion del modelo.
+- Limitaciones de contexto o idioma: la model card no especifica longitud de contexto ni idiomas soportados; el entrenamiento se realizo sobre un unico subconjunto de 2.684 instancias, lo que limita la generalizacion a dominios o formatos distintos.
+- Restricciones de licencia para uso comercial: la model card declara CC BY 4.0, pero el campo de licencia del repositorio figura como no disponible; ademas, el uso del modelo base Meta-Llama-3-8B-Instruct esta sujeto a la licencia de Llama 3, que impone condiciones adicionales para uso comercial.
+- Caveat para produccion: al ser un adaptador LoRA, requiere cargar el modelo base y fusionar o aplicar el adaptador; no es un modelo autonomo. El repositorio tiene 0 descargas y 0 likes, por lo que no hay evidencia publica de validacion externa.
+- El formato de salida (`A--up->B`, `A--down->B`, `null`) es especifico de la tarea ENTITY_RE; fuera de ese formato el modelo puede degradarse.
+- No se documentan evaluaciones independientes ni resultados de benchmarks, lo que impide verificar su rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jarodzr/Llama-3-8B-BioRE-ENTITY-SFT
-- Modelo base (referenciado en la model card, vía ModelScope): https://www.modelscope.cn/models/LLM-Research/Meta-Llama-3-8B-Instruct
-- Modelo base en Hugging Face: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
-- Librería PEFT: https://github.com/huggingface/peft
+- Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
+- Dataset BioCausal-SFT: https://huggingface.co/datasets/jarodzr/BioCausal-SFT
+- Dataset archivado (Zenodo): https://doi.org/10.5281/zenodo.24419977

@@ -2,77 +2,87 @@
 
 ## Resumen
 
-Los pesos `daoct_retinal_seg_yzjaxon-weights` son el conjunto de artefactos de gran tamano asociados al bundle de MONAI Model Zoo `daoct_retinal_seg_yzjaxon`, orientado a la segmentacion de capas retinianas en imagenes de tomografia de coherencia optica (OCT). El autor del repositorio en Hugging Face es `wusmai` y los derechos se atribuyen a Washington University in St. Louis bajo licencia BSD 2-Clause, con una restriccion explicita de uso exclusivamente para investigacion.
+`daoct_retinal_seg_yzjaxon-weights` es un repositorio de pesos (no un modelo de lenguaje) asociado al bundle de MONAI Model Zoo `daoct_retinal_seg_yzjaxon`, desarrollado por el autor `wusmai` en el contexto del DA-OCT Challenge. Contiene los dos checkpoints necesarios para ejecutar un sistema de segmentación de capas de retina en imágenes de tomografía de coherencia óptica (OCT): un encoder-decoder principal de estilo SAM con backbone ViT (`model.pt`, ~1,2 GB) y un modelo complementario de estilo nnU-Net basado en CNN (`model_b.pt`, ~127 MB).
 
-El repositorio no contiene el codigo del modelo ni la documentacion completa, sino unicamente los ficheros de pesos declarados en el `large_files.yml` del bundle. Segun la model card, se trata de dos checkpoints de un esquema de fusion de modelos duales: `model.pt` (1,25 GB, primario) y `model_b.pt` (134 MB, acompanante), procedentes del pipeline `octtta` con cadena de procedencia verificada mediante sha256 (replicacion en laboratorio, release, evaluacion Y4 y bundle).
+El sistema combina ambos modelos mediante una tabla de pesos dependiente de la forma de la imagen, incrustada en el checkpoint principal, y produce una segmentación en 10 clases. Su relevancia radica en que respalda un resultado de validación de 0,8068 en la plataforma oficial del challenge, con reproducibilidad determinista verificada byte a byte sobre 658 imágenes de test ocultas.
 
-El modelo resuelve una tarea de segmentacion semantica densa sobre volumenes OCT, con un mapa de etiquetas de 10 clases descrito en el bundle original. Por su naturaleza (pesos de un bundle MONAI, sin pipeline declarado en Hugging Face y con cero descargas), su relevancia es acotada: resulta de interes para investigadores que trabajen con el DA-OCT Challenge y quieran reproducir o reutilizar los checkpoints dentro del ecosistema MONAI, no como modelo de proposito general.
+La licencia es BSD 2-Clause con restricción explícita a uso de investigación. El repositorio ocupa 1,4 GB y no incluye documentación de uso completa: esta reside en el bundle de MONAI referenciado en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pesos de un MONAI Bundle; no se detalla la red subyacente) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de segmentacion de imagenes, no de texto) |
+| Arquitectura | Sistema dual: encoder-decoder estilo SAM con ViT (model.pt) + CNN estilo nnU-Net (model_b.pt), fusionados por frame |
+| Parametros totales | no disponible (tamanos de checkpoint: 1252 MB y 134 MB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, segmentacion de imagenes) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
-| Licencia | BSD 2-Clause, uso exclusivamente para investigacion |
-| Formato de pesos | checkpoints PyTorch (`model.pt`, `model_b.pt`) para MONAI Bundle |
+| Idiomas soportados | no aplica (modelo de vision) |
+| Licencia | BSD 2-Clause, uso solo de investigacion |
+| Formato de pesos | PyTorch checkpoints (.pt) |
+| Clases de salida | 10 clases (mapa de etiquetas en el bundle) |
+| Repositorio | 1,4 GB |
+| Determinismo | Inferencia determinista verificada (mascaras identicas byte a byte) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura concreta de la red de segmentacion. Lo que si se documenta es el esquema de despliegue: un sistema de fusion de dos modelos, con un checkpoint primario de 1,25 GB y un checkpoint acompanante de 134 MB, ambos parte del pipeline `octtta`. El bundle declara un mapa de etiquetas de 10 clases para la segmentacion de capas retinianas en el contexto del DA-OCT Challenge.
+El sistema es una fusion de dos modelos de segmentacion entrenados para el DA-OCT Challenge. El componente principal (`model.pt`, 1252 MB) es un encoder-decoder de estilo SAM (Segment Anything Model) con backbone ViT; el componente secundario (`model_b.pt`, 134 MB) es una CNN de estilo nnU-Net. En inferencia se ejecutan ambos y se combinan sus predicciones por frame mediante una tabla de pesos indexada por la forma de la imagen, incrustada en el checkpoint principal. Ambos checkpoints son obligatorios en tiempo de inferencia.
 
-Respecto al entrenamiento, la model card menciona una cadena de procedencia verificada con hashes sha256 que cubre desde la replicacion en laboratorio hasta la release, la evaluacion Y4 y el empaquetado final del bundle. No se detallan el numero de imagenes de entrenamiento, la composicion del dataset, el regimen de aumentacion ni si hubo ajuste fino posterior. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal, que no aplican a este tipo de modelo.
+No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de tecnicas de ajuste fino (RLHF, DPO u otras) ni innovaciones tecnicas adicionales. La model card solo documenta la procedencia de los pesos, sus hashes SHA-256 y los resultados de validacion. La documentacion completa, la cadena de procedencia y el mapa de las 10 clases se encuentran en el bundle de MONAI Model Zoo `daoct_retinal_seg_yzjaxon`.
 
 ## Capacidades
 
-- Segmentacion de capas retinianas sobre imagenes OCT, con un mapa de 10 clases definido en el bundle.
-- Fusion de dos checkpoints (`model.pt` y `model_b.pt`) dentro de un unico pipeline de inferencia.
-- Integracion con el ecosistema MONAI Model Zoo y con bundles de MONAI para despliegue estandarizado.
-- Verificacion de integridad de pesos mediante sha256 a lo largo de la cadena de procedencia.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, capacidades de agente ni soporte multilingue: es un modelo puramente de segmentacion de imagen medica.
+- Segmentacion de capas de retina en imagenes OCT en 10 clases.
+- Fusion de dos modelos heterogeneos (ViT estilo SAM y CNN estilo nnU-Net) por frame.
+- Inferencia determinista: la ejecucion repetida reproduce las mascaras byte a byte.
+- Integracion con el ecosistema MONAI Bundle (declaracion de `large_files.yml` y ruta de consumo del zoo).
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Investigacion en segmentacion de capas retinianas: el modelo permite reproducir los resultados del DA-OCT Challenge cargando los checkpoints dentro del bundle MONAI y evaluando sobre el conjunto Y4.
-- Validacion de pipelines de imagen medica: al estar empaquetado como MONAI Bundle, se puede integrar en flujos de preprocesado, inferencia y postprocesado estandarizados para comparar contra otras arquitecturas de segmentacion.
-- Analisis de grosor de capas retinianas: la salida de 10 clases permite derivar metricas morfometricas por capa, utiles en estudios de progresion de patologias oculares.
-- Reproducibilidad cientifica: la cadena de procedencia con hashes sha256 facilita auditar que los pesos evaluados coinciden con los publicados en la release.
-- Benchmarking interno de metodos de segmentacion: sirve como referencia dual-model contra la que medir nuevas propuestas sobre el mismo dataset del challenge.
-- Formacion y docencia en imagen medica: util como ejemplo practico de bundle MONAI con pesos alojados externamente y verificacion de integridad.
+- Segmentacion automatizada de capas retinianas en estudios OCT: el sistema procesa cada imagen y devuelve una mascara de 10 clases, adecuado para pipelines de analisis clinico de investigacion donde se requiere segmentacion reproducible.
+- Validacion de pipelines de imagen medica en entornos de investigacion: al ser determinista y reproducible byte a byte, sirve como referencia para comparar implementaciones propias de segmentacion OCT.
+- Reproduccion de resultados de challenge: permite replicar la puntuacion de 0,8068 sobre el conjunto de test oculto del DA-OCT Challenge, util para auditoria de resultados publicados.
+- Integracion en flujos MONAI: al estar empaquetado como bundle, puede cargarse mediante las utilidades del MONAI Model Zoo para entrenamiento, evaluacion o despliegue dentro de infraestructura ya basada en MONAI.
+- Investigacion en fusion de modelos: la combinacion ViT + CNN con pesos dependientes de la forma sirve como caso de estudio para experimentos de ensamblado en segmentacion medica.
+- Generacion de conjuntos de mascaras anotadas para investigacion: las predicciones pueden usarse como pseudoetiquetas en estudios de segmentacion semiautomatica, siempre dentro del marco de uso de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Puntuacion oficial de plataforma (DA-OCT Challenge) | 0,8068 |
+| Rerun fiel Y4 del pipeline sin modificar (658 imagenes de test ocultas) | 0,80679 |
+| Concordancia del rerun via bundle-path | Mascaras identicas byte a byte (sha256, 658/658) |
+| Diferencia de Dice medio por clase en rerun bundle-path | <= 4e-05 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, el checkpoint primario ocupa 1,25 GB en disco y el acompanante 134 MB, por lo que la huella en memoria depende de la arquitectura de la red, que no se documenta.
-- GPU recomendadas: no disponible. Al tratarse de segmentacion de imagenes medicas, es habitual el uso de GPU con al menos 8-16 GB de VRAM, pero el autor no confirma requisitos.
-- Viabilidad en GPU de consumo: no confirmada por el autor; probable en tarjetas con suficiente VRAM para cargar ambos checkpoints y procesar volumenes OCT, pero sin datos oficiales.
-- Opciones de despliegue: MONAI Bundle / MONAI Model Zoo como via principal; no se declara pipeline de Hugging Face ni soporte documentado para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible de forma explicita; los checkpoints suman ~1,39 GB en disco, por lo que la huella en VRAM depende del tamano de entrada y del framework de ejecucion.
+- GPU recomendadas: no disponible; al ser un modelo de vision con backbone ViT, se espera que requiera GPU con memoria suficiente para el encoder ViT y la CNN, pero no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ruta de consumo del MONAI Model Zoo (bundle-path); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni resultados que permitan establecer una comparacion con otras propuestas de segmentacion de capas retinianas en OCT.
+No disponible. La informacion proporcionada no incluye modelos comparables de segmentacion de capas retinianas en OCT ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente para investigacion: la licencia BSD 2-Clause se acompania de la restriccion explicita "Research use only", lo que limita el uso comercial o clinico directo.
-- El repositorio contiene solo pesos: la documentacion completa, el mapa de etiquetas y las instrucciones de uso residen en el bundle `daoct_retinal_seg_yzjaxon` de MONAI Model Zoo, no en Hugging Face.
-- No se declara pipeline en Hugging Face, por lo que no es cargable directamente con `transformers` ni con `pipeline()`.
-- Ausencia de datos sobre arquitectura, parametros y dataset de entrenamiento: dificulta evaluar sesgos, dominio de aplicacion y generalizacion a otras poblaciones o equipos OCT.
-- Riesgo de alucinacion no aplica en el sentido linguistico, pero si existe riesgo de segmentaciones erroneas en imagenes fuera de la distribucion del DA-OCT Challenge.
-- Sin descargas ni likes registrados en el momento de la consulta, lo que reduce la evidencia externa sobre su robustez en produccion.
-- No debe emplearse como dispositivo medico ni para decision clinica sin validacion regulatoria independiente.
+- Licencia BSD 2-Clause con restriccion explicita a uso de investigacion: no esta autorizado el uso comercial segun la model card.
+- No es un modelo de lenguaje: no soporta generacion de texto, codigo, tool calling ni agentes.
+- Requiere ambos checkpoints (`model.pt` y `model_b.pt`) en tiempo de inferencia; usar solo uno produce resultados incompletos.
+- La documentacion completa (mapa de 10 clases, procedencia, uso) no esta en este repositorio sino en el bundle de MONAI; sin el bundle la informacion de uso es insuficiente.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma, al no aplicar a un modelo de vision.
+- El rendimiento solo esta validado sobre el conjunto de test del DA-OCT Challenge (658 imagenes); la generalizacion a otros dominios o equipos de OCT no esta documentada.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de uso muy limitado y sin soporte comunitario documentado.
 
 ## Enlaces
 
-- Repositorio de pesos en Hugging Face: https://huggingface.co/wusmai/daoct_retinal_seg_yzjaxon-weights
-- Bundle MONAI Model Zoo `daoct_retinal_seg_yzjaxon`: no disponible como URL directa en la informacion proporcionada
-- Paper, blog o demo del autor: no disponible
-- DA-OCT Challenge: no disponible como URL directa en la informacion proporcionada
+- Hugging Face: https://huggingface.co/wusmai/daoct_retinal_seg_yzjaxon-weights
+- Bundle de MONAI Model Zoo `daoct_retinal_seg_yzjaxon`: no disponible como enlace directo en la informacion proporcionada (referenciado en la model card)
+- DA-OCT Challenge: no disponible como enlace directo en la informacion proporcionada
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada

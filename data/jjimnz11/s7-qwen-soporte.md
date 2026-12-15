@@ -2,97 +2,96 @@
 
 ## Resumen
 
-S7 · Qwen3-0.6B · Soporte educativo es un adaptador LoRA (Low-Rank Adaptation) desarrollado por el usuario jjimnz11 sobre el modelo base Qwen/Qwen3-0.6B. Su función concreta es clasificar consultas de soporte en español y devolver un objeto JSON con tres campos: categoría (acceso, facturación, técnico o consulta), prioridad (alta, media o baja) y una respuesta sugerida. Se trata de un artefacto de carácter educativo, no de un modelo de propósito general.
+`s7-qwen-soporte` es un adaptador LoRA publicado por el usuario jjimnz11 sobre el modelo base `Qwen/Qwen3-0.6B` (revisión `c1899de289a04d12100db370d81485cdf75e47ca`), orientado a una tarea muy concreta: clasificar consultas de soporte en espanol y devolver un JSON con categoria, prioridad y respuesta sugerida. No es un modelo completo, sino un adaptador PEFT que se carga junto al modelo base.
 
-El adaptador se construyó con datos sintéticos de diversidad limitada (240 ejemplos de entrenamiento, 30 de validación y 30 de test, con familias separadas y sin duplicados de texto normalizado). Se entrenó durante 2 épocas con r=8, lora_alpha=16 y dropout de 0,05, aplicando LoRA sobre los módulos de atención y MLP del transformer del modelo base. El resultado es un adaptador ligero que no modifica el tokenizer ni añade vocabulario.
+El proyecto tiene un caracter claramente educativo y de validacion metodologica: corpus sintetico de 240 ejemplos de entrenamiento, 30 de validacion y 30 de test, con 40 situaciones base y seis prefijos por situacion. La model card documenta de forma inusualmente detallada el proceso de seleccion de prompt (comparativa base vs few-shot) y el uso de una reserva de test congelada antes de evaluar.
 
-Su relevancia es acotada: demuestra un flujo completo de ajuste fino con PEFT sobre un modelo pequeño (0,6B parámetros) y evalúa la mejora frente al modelo base y frente a una estrategia few-shot en la tarea concreta de clasificación con salida JSON. No debe confundirse con un modelo de soporte al cliente listo para producción.
+Su relevancia es limitada fuera del ambito de la practica: no es un modelo de proposito general ni compite en benchmarks abiertos, pero sirve como ejemplo reproducible de fine-tuning con LoRA sobre un modelo de 0.6B y de evaluacion disciplinada con separacion de conjuntos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer decoder (Qwen3-0.6B) |
-| Parámetros totales | no disponible (adaptador LoRA; el modelo base Qwen3-0.6B tiene 0,6B) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-0.6B) |
-| Tipos de cuantización | no disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones habituales de Qwen3) |
-| Idiomas soportados | español (es) |
-| Licencia | Apache-2.0 (modelo base y adaptador); código MIT |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3-0.6B |
+| Parametros totales | No disponible (adaptador LoRA con r=8; el modelo base tiene 0.6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (max_length de entrenamiento: 768) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Espanol (es) |
+| Licencia | Apache-2.0 (modelo base y adaptador); codigo MIT |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 8 y alpha 16 con dropout 0,05 aplicado a los módulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj del transformer Qwen3-0.6B (revisión c1899de289a04d12100db370d81485cdf75e47ca). El entrenamiento se realizó con las librerías torch 2.14.1, transformers 5.19.0, datasets 5.1.0, trl 1.14.0, peft 0.21.2 y accelerate 1.15.0, sobre dispositivo mps, con 2 épocas, learning rate 2e-4, batch size 2, acumulación de gradiente 4, semilla 42 y longitud máxima de 768 tokens. La pérdida se calculó únicamente sobre la respuesta, sin usar el conjunto de test para entrenar.
+El adaptador se aplica sobre `Qwen/Qwen3-0.6B`, un transformer decoder-only pequeno. La configuracion LoRA es r=8, alpha=16, dropout=0.05, con modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Entrenamiento de 2 epocas, learning rate 2e-4, batch size 2 con 4 pasos de acumulacion (batch efectivo 8), semilla 42 y longitud maxima 768. La perdida se calcula solo sobre la respuesta. Se uso `enable_thinking=False` de forma consistente en entrenamiento e inferencia, y generacion greedy con maximo de 180 tokens.
 
-El corpus de entrenamiento es sintético y de diversidad limitada: 40 situaciones de entrenamiento con seis prefijos cada una, lo que da 240 ejemplos. Las familias de train, validación y test están separadas y no comparten texto normalizado duplicado. Se empleó la misma plantilla de chat y el mismo ajuste enable_thinking=False tanto en entrenamiento como en generación, con decodificación greedy y un máximo de 180 tokens. No se aplicó RLHF ni DPO; el ajuste es supervisado sobre pares prompt-respuesta. La pérdida media de entrenamiento registrada fue 0,149967 y la pérdida final de validación 0,010551, con una duración de 422,4 segundos.
+Los datos son sinteticos: 240 ejemplos de train, 30 de validacion y 30 de test, con familias separadas y sin duplicados de texto normalizado entre grupos. El conjunto de train se construye a partir de 40 situaciones combinadas con seis prefijos. Las categorias son acceso, facturacion, tecnico y consulta; las prioridades alta, media y baja. La perdida media de entrenamiento fue 0.149967, la perdida final de validacion 0.010551, y la duracion registrada 422.4 segundos en dispositivo mps.
 
 ## Capacidades
 
-- Clasificación de consultas de soporte en cuatro categorías: acceso, facturación, técnico y consulta.
-- Asignación de prioridad en tres niveles: alta, media y baja, según el prompt de clasificación.
-- Generación de una respuesta sugerida en español dentro del mismo objeto JSON.
-- Salida estructurada en JSON con esquema fijo (categoría, prioridad y respuesta).
-- Generación de texto en español heredada del modelo base Qwen3-0.6B.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
-- Capacidad multilingüe limitada al español según la model card; el modelo base Qwen3 sí es multilingüe, pero el adaptador se entrenó solo en español.
+- Generacion de texto en espanol con salida estructurada en JSON (categoria, prioridad y respuesta).
+- Clasificacion de consultas de soporte en cuatro categorias y tres niveles de prioridad.
+- Generacion de respuestas sugeridas al usuario dentro del mismo JSON.
+- No soporta tool calling ni function calling de forma documentada.
+- No hay soporte de agentes, razonamiento multi-paso ni modo thinking activado (se fuerza `enable_thinking=False`).
+- Capacidad multilingue limitada al espanol segun la model card.
+- No incluye vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el adaptador recibe el texto de una incidencia y devuelve categoría y prioridad en JSON, lo que permite enrutar automáticamente el ticket al equipo correspondiente. Es adecuado porque su entrenamiento se centró exactamente en esa tarea con cuatro categorías cerradas.
-- Etiquetado previo en un CRM: se puede usar para preclasificar consultas entrantes antes de que un humano las revise, reduciendo el tiempo de primera respuesta. La salida JSON encaja con pipelines que consumen campos estructurados.
-- Generación de borradores de respuesta: el campo de respuesta del JSON sirve como sugerencia inicial que un agente humano edita antes de enviarla. La model card advierte que las respuestas son sugerencias, no acciones ejecutadas.
-- Prueba de concepto educativa de PEFT: sirve para demostrar un flujo completo de ajuste fino con LoRA sobre un modelo de 0,6B, incluyendo evaluación frente a base y few-shot.
-- Evaluación de extracción estructurada en español: útil para comparar la tasa de JSON válido y esquema válido entre un modelo base y un adaptador en una tarea de clasificación concreta.
-- Filtro de prioridad en colas de atención: para marcar tickets de prioridad alta antes de un repaso manual, aunque con la cautela de que el corpus es sintético y pequeño.
-- Prototipado rápido en entornos con recursos limitados: al ser un adaptador sobre un modelo de 0,6B, se puede ejecutar en hardware modesto para validar la viabilidad de un clasificador antes de invertir en un modelo mayor.
+- Clasificacion de tickets de soporte en espanol: el adaptador devuelve categoria y prioridad en JSON, lo que permite enrutar automaticamente incidencias a los equipos correspondientes en un flujo de mesa de ayuda.
+- Prototipado de pipelines de soporte: sirve como base para experimentar con salida estructurada en un modelo de 0.6B antes de escalar a modelos mayores o a datos reales.
+- Generacion de borradores de respuesta: la respuesta incluida en el JSON puede usarse como sugerencia para agentes humanos, no como accion ejecutada.
+- Docencia y formacion en fine-tuning: el repositorio documenta configuracion LoRA, seleccion de prompt y evaluacion con reserva congelada, lo que lo convierte en material didactico reproducible.
+- Evaluacion de tecnicas de prompting vs adaptacion: la model card compara base, few-shot y LoRA sobre el mismo conjunto, util para estudiar el impacto del ajuste fino en tareas de clasificacion.
+- Validacion de esquemas JSON en produccion: al garantizar JSON valido y esquema valido en el 100 % de los casos de test, puede integrarse como paso previo a un validador de esquema en pipelines internos.
+- Analisis de sesgos y robustez en corpus sinteticos: util para estudiar como un adaptador pequeno generaliza (o no) cuando la diversidad de datos es limitada.
 
 ## Benchmarks y rendimiento
 
-Resultados propios publicados en la model card sobre el conjunto de test (30 casos):
+Resultados propios publicados por el autor sobre 30 casos de test:
 
-| Condición | JSON válido | Esquema válido | Categoría | Prioridad | Ambas |
+| Condicion | JSON valido | Esquema valido | Categoria | Prioridad | Ambas |
 |---|---:|---:|---:|---:|---:|
-| qwen_base | 30/30 (100,0 %) | 29/30 (96,7 %) | 14/30 (46,7 %) | 7/30 (23,3 %) | 3/30 (10,0 %) |
-| qwen_fewshot | 30/30 (100,0 %) | 27/30 (90,0 %) | 15/30 (50,0 %) | 19/30 (63,3 %) | 10/30 (33,3 %) |
-| qwen_lora | 30/30 (100,0 %) | 30/30 (100,0 %) | 26/30 (86,7 %) | 29/30 (96,7 %) | 26/30 (86,7 %) |
+| qwen_base | 30/30 (100.0 %) | 30/30 (100.0 %) | 13/30 (43.3 %) | 7/30 (23.3 %) | 3/30 (10.0 %) |
+| qwen_fewshot | 30/30 (100.0 %) | 30/30 (100.0 %) | 20/30 (66.7 %) | 22/30 (73.3 %) | 15/30 (50.0 %) |
+| qwen_lora | 30/30 (100.0 %) | 30/30 (100.0 %) | 28/30 (93.3 %) | 29/30 (96.7 %) | 27/30 (90.0 %) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los datos anteriores son métricas propias sobre un test de 30 casos y no deben interpretarse como evidencia de calidad en producción.
+Seleccion de prompt sobre validacion (30 casos):
+
+| Prompt | Casos | Categoria | Prioridad | Ambas |
+|---|---:|---:|---:|---:|
+| base_validacion | 30 | 14/30 | 5/30 | 3/30 |
+| cuatro_ejemplos | 30 | 20/30 | 17/30 | 13/30 |
+| seis_ejemplos | 30 | 20/30 | 18/30 | 13/30 |
+
+Configuracion elegida: `cuatro_ejemplos` con 4 ejemplos (TR-001, TR-061, TR-121, TR-181), fijada el 2026-12-12T12:06:03.960273+00:00 antes de evaluar test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre Qwen3-0.6B, el requisito dominante es el del modelo base. En fp16 el modelo base ocupa aproximadamente 1,2 GB de pesos, por lo que la inferencia completa cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para el modelo base en fp16; el adaptador añade una cantidad marginal de parámetros (r=8 sobre siete módulos).
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 y similares, así como en Apple Silicon (el entrenamiento se realizó en mps).
-- Opciones de despliegue: Transformers con PeftModel.from_pretrained (el método documentado en la model card), y en principio vLLM, llama.cpp u Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF, aunque esto no está documentado por el autor.
-- Latencia y throughput estimados: no disponibles. La model card solo indica decodificación greedy con máximo de 180 tokens y una duración de entrenamiento de 422,4 segundos.
+- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador LoRA sobre un modelo de 0.6B, cabe en GPU consumer con margen amplio (estimacion orientativa: menos de 2 GB en fp16, menos de 1 GB en cuantizacion 4 bits).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) o incluso CPU; el autor uso dispositivo mps (Apple Silicon).
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2 GB de VRAM.
+- Opciones de despliegue: Transformers + PEFT (`PeftModel.from_pretrained`); no se documentan despliegues con vLLM, Ollama, llama.cpp ni TGI. El autor incluye `probar_adaptador.py` para reproduccion local.
+- Latencia y throughput: no disponibles; la model card solo indica una duracion de entrenamiento de 422.4 segundos en mps.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| S7 · Qwen3-0.6B · Soporte educativo (este) | 0,6B base + LoRA r=8 | no disponible | Clasificación JSON en español | Apache-2.0 | Hugging Face (jjimnz11/s7-qwen-soporte) |
-| Qwen/Qwen3-0.6B (base) | 0,6B | no disponible | Modelo generalista | Apache-2.0 | Hugging Face |
-| Qwen3-0.6B con few-shot | 0,6B | no disponible | Prompting sin ajuste | Apache-2.0 | Uso directo |
-| Otros adaptadores LoRA de clasificación en español | variable | variable | Ajuste específico | variable | no disponible |
-
-La comparación relevante es interna a la propia model card: el adaptador supera al base y al few-shot en categoría, prioridad y combinación de ambas sobre el test de 30 casos. No se dispone de comparación con modelos de clasificación de terceros en la información proporcionada.
+No se han publicado comparativas con modelos alternativos en la informacion disponible. El propio autor compara el adaptador contra el modelo base (`qwen_base`) y contra la variante few-shot (`qwen_fewshot`) sobre el mismo conjunto de test, pero no frente a otros modelos o adaptadores de terceros.
 
 ## Limitaciones y advertencias
 
-- Corpus pequeño y sintético: 240 ejemplos de entrenamiento y 30 de test no demuestran calidad en producción, tal como advierte el propio autor.
-- Riesgo de etiquetas o JSON incorrectos: la model card reconoce explícitamente que puede generar etiquetas o JSON erróneos.
-- Las respuestas generadas son sugerencias, no acciones ejecutadas; no deben enviarse sin revisión humana.
-- Sesgos conocidos: no documentados, pero la diversidad limitada del dataset sintético (40 situaciones con seis prefijos) implica un sesgo de cobertura hacia esos patrones.
-- Limitación de idioma: entrenado solo en español; no se garantiza comportamiento correcto en otros idiomas.
-- Sin reajuste tras el test: el sistema no se reentrenó después de evaluar, por lo que las métricas publicadas son las definitivas y no hay evidencia de generalización a datos nuevos.
-- Licencia: Apache-2.0 para modelo base y adaptador, MIT para el código; el uso comercial está permitido por licencia, pero la calidad del adaptador no está validada para producción.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; no debe asumirse que las tiene.
+- Corpus pequeno y sintetico: 40 situaciones de train con seis prefijos; la diversidad es limitada y no representa consultas reales de soporte.
+- 30 casos de test no demuestran calidad en produccion; los resultados deben interpretarse como evidencia preliminar.
+- Riesgo de alucinacion y de etiquetas o JSON incorrectos, aunque en test la tasa de JSON y esquema valido fue del 100 %.
+- Las respuestas generadas son sugerencias, no acciones ejecutadas; no deben tratarse como decisiones automaticas sin supervision.
+- El sistema no se reajusto despues de test, lo cual es metodologicamente correcto pero implica que no hay garantia de generalizacion mas alla del conjunto evaluado.
+- Licencia Apache-2.0 en modelo base y adaptador; codigo bajo MIT. Uso comercial permitido por licencia, pero la calidad no esta validada para entornos productivos.
+- El modelo fuerza `enable_thinking=False`; no se documenta comportamiento con modo thinking activado.
+- Idioma limitado al espanol; no hay evidencia de rendimiento en otros idiomas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jjimnz11/s7-qwen-soporte
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio de PEFT: https://github.com/huggingface/peft
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Repositorio de Transformers: https://github.com/huggingface/transformers
+- Hugging Face: https://huggingface.co/jjimnz11/s7-qwen-soporte
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Revision del modelo base: c1899de289a04d12100db370d81485cdf75e47ca

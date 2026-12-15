@@ -5,7 +5,7 @@
   "author": "JMNI-Labs",
   "url": "https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10",
   "created_at": "2026-12-14T23:53:00.000Z",
-  "updated_at": "2026-12-15T00:40:24.000Z",
+  "updated_at": "2026-12-15T01:58:19.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 16988185,

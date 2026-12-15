@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Skynet (Terminator) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Skynet_(Terminator)",
-      "snippet": "Skynet est un personnage de science-fiction présent dans la série de films Terminator. Intelligence artificielle créée à l'origine pour …"
-    },
-    {
-      "title": "Skynet France - Souriez, nous vous livrons !",
-      "url": "http://www.skynetfrance.fr/",
-      "snippet": "Skynet France est le spécialiste du transport express international depuis 35 ans, notre réseau livre sur les 5 continents et dans 210 …"
-    },
-    {
-      "title": "Skynet (Terminator) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Skynet_(Terminator)",
-      "snippet": "Throughout the film series, Skynet sends various Terminator models back in time to kill Connor or his relatives and ensure Skynet's …"
-    },
-    {
-      "title": "Webmail | Proximus",
-      "url": "https://www.proximus.be/login/fr/webmail.html",
-      "snippet": "Accédez ici à votre Espace Client MyProximus: Identifiez- vous, consultez vos consommations, factures et paiements. Rechargez …"
-    },
-    {
-      "title": "Skynet France - Souriez, nous vous livrons - AXIOM",
-      "url": "http://www.skynetfrance.fr/tracking.php",
-      "snippet": "Skynet France est le spécialiste du transport express international depuis 35 ans, notre réseau livre sur les 5 continents et dans 210 …"
-    }
-  ]
+  "sources": []
 }

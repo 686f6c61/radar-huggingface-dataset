@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Supprimer la page d'alignement - Forum Imprimante",
-      "url": "https://forums.commentcamarche.net/forum/affich-35243954-supprimer-la-page-d-alignement",
-      "snippet": "Mar 6, 2018 · Bonjour, Vous devez vous servir de cette page d'alignement pour aligner la tête d'impression en utilisant le scanner de …"
-    },
-    {
-      "title": "N'imprime pas en pleine page [Résolu] - PDF - CommentCaMarche",
-      "url": "https://forums.commentcamarche.net/forum/affich-31639511-n-imprime-pas-en-pleine-page",
-      "snippet": "Mar 1, 2015 · Bonjour, si le paramétrage de l'imprimante proposé par @nnie ne résout pas le problème, vérifie aussi les paramètre …"
-    },
-    {
-      "title": "Imprimante HP 5520 code erreur C4EBA341 - CommentCaMarche",
-      "url": "https://forums.commentcamarche.net/forum/affich-36310950-imprimante-hp-5520-code-erreur-c4eba341",
-      "snippet": "Nov 13, 2019 · Mon imprimante HP 5520 se bloque sur le code erreur C4EBA341 des sa mise sous tension , impossible de s'en sortir …"
-    },
-    {
-      "title": "Reinstallation imprimante HP 5530ENVY sous windows 10",
-      "url": "https://forums.commentcamarche.net/forum/affich-34885589-reinstallation-imprimante-hp-5530envy-sous-windows-10",
-      "snippet": "Sep 23, 2017 · Bonjour je vous soumet ce problème (pour moi) Suite à une réinstallation de windows10 ,mon ordi ayant choppé un …"
-    },
-    {
-      "title": "Suppression d'une connexion wifi de l'imprimante",
-      "url": "https://forums.commentcamarche.net/forum/affich-31588166-suppression-d-une-connexion-wifi-de-l-imprimante",
-      "snippet": "Feb 19, 2015 · Bonjour, J'avais connecté mon imprimante en wwifi (win8), et je voudrais la mettre enn connexion USB. J'ai donc tout …"
-    }
-  ]
+  "sources": []
 }

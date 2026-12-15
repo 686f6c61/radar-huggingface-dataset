@@ -1,99 +1,88 @@
 # yutengz/guobao-rvc
 
 ## Resumen
+`yutengz/guobao-rvc` es un repositorio de modelos de conversion de voz (voice conversion) basados en RVC v2 y entrenados con Applio, publicados por el usuario yutengz. Contiene varios modelos de timbre de personajes de la serie de animacion china 果宝特攻 (Guobao Tegong), con un directorio por personaje. No es un modelo de lenguaje: es un conjunto de checkpoints de RVC v2 a 40 kHz pensados para transformar una voz de entrada en la voz de un personaje concreto, manteniendo el contenido linguistico.
 
-guobao-rvc es una colección de modelos de conversión de voz (voice conversion) basados en RVC v2, entrenados por el usuario yutengz a partir de diálogos de la serie de animación china 果宝特攻3 (Guobao Te Gong 3). El repositorio incluye, al menos, un modelo de personaje documentado: 菠萝吹雪 (Boluo Chuixue), con pesos en formato .pth de 40 kHz y un índice de recuperación basado en ContentVec. No se trata de un modelo de lenguaje ni de un transformer generativo de texto, sino de un sistema de clonación y conversión de timbre vocal pensado para tareas de síntesis de voz cantada y hablada.
+El repositorio incluye dos personajes con versiones: 陆小果 v1 (150 epoch, 11 100 pasos) y 菠萝吹雪 v1 (300 epoch, 24 000 pasos) y v2 (300 epoch, 28 200 pasos). Cada modelo va acompanado de su archivo `.index` de recuperacion (contentvec) y de checkpoints intermedios cada 50 epoch. El tamano total del repositorio es de 1,3 GB.
 
-El modelo se entrenó con Applio sobre 439 segmentos de audio (aproximadamente 21,6 minutos) extraídos de los episodios 1–5, 7 y 8 de la tercera temporada, tras un proceso de separación de fuentes con BS-Roformer para eliminar música y efectos. El resultado es un timbre con una altura tonal mediana cercana a D♯4, lo que condiciona su uso en covers: para voces femeninas originales en G♯4–B4 se recomienda bajar de 2 a 4 semitonos.
-
-Su relevancia es acotada y de nicho: sirve como ejemplo práctico de un pipeline RVC v2 reproducible con Applio (separación de fuentes, etiquetado manual, entrenamiento con rmvpe y ContentVec) y como recurso lúdico para la comunidad de covers. La licencia es "other" y el autor restringe explícitamente el uso a fines de entretenimiento y no comerciales.
+Su relevancia es acotada: se trata de un proyecto de aficionado, sin descargas ni likes en el momento de la consulta, orientado a covers y entretenimiento, no a produccion. La model card documenta con detalle el pipeline de limpieza de audio (separacion, dereverberacion, denoising y filtrado por similitud de voz) y los parametros de inferencia recomendados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RVC v2 (voice conversion, no transformer generativo de texto) |
+| Arquitectura | RVC v2 (voice conversion, no es un LLM) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de audio) |
+| Longitud de contexto | no aplica |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh) |
-| Licencia | other (uso solo entretenimiento/no comercial según model card) |
-| Formato de pesos | .pth (RVC v2) + .index (ContentVec) |
-| Frecuencia de muestreo | 40 kHz |
-| Epocas de entrenamiento | 300 (24.000 steps) |
-| Herramienta de entrenamiento | Applio |
-| Extractor de F0 | rmvpe |
-| Modelo de features | ContentVec |
-| Preentrenado de vocoder | HiFi-GAN 40k |
-| Tamano del repo | 0,3 GB |
+| Idiomas soportados | zh (chino) |
+| Licencia | other (uso solo para entretenimiento / no comercial, segun la model card) |
+| Formato de pesos | `.pth` (checkpoints PyTorch) e `.index` (indice de recuperacion) |
+
+Datos adicionales de la model card: frecuencia de muestreo de 40 kHz, entrenamiento con Applio, extractor de pitch rmvpe, encoder contentvec, batch 8, chunk de 3 s y preentrenamiento HiFi-GAN 40k.
 
 ## Arquitectura y entrenamiento
+Los modelos son checkpoints de RVC (Retrieval-based Voice Conversion) v2, una arquitectura de conversion de voz que combina un encoder de contenido (contentvec), un extractor de pitch (rmvpe) y un decoder generativo tipo HiFi-GAN a 40 kHz, con un indice de recuperacion que permite sustituir caracteristicas acusticas por las del hablante objetivo. No hay informacion sobre el numero de parametros ni sobre la arquitectura interna exacta en la documentacion proporcionada.
 
-El modelo sigue la arquitectura estándar de RVC v2: un encoder de contenido basado en ContentVec que extrae representaciones lingüísticas independientes del hablante, un extractor de pitch (rmvpe en este caso) que captura el contorno de F0, y un decoder/generador entrenado sobre un vocoder HiFi-GAN preentrenado a 40 kHz. El índice `.index` asociado permite la recuperación por similitud de features durante la inferencia, controlando el "index rate" para mezclar timbre del target con el contenido fuente.
-
-El entrenamiento se realizó con Applio, batch 8 y chunks de 3 segundos, sobre 439 segmentos de habla de 菠萝吹雪 extraídos manualmente de los episodios 1–5, 7 y 8 de la tercera temporada. Antes del etiquetado se aplicó separación de fuentes con BS-Roformer (`model_bs_roformer_ep_317_sdr_12.9755`) para eliminar música y efectos, y se descartaron las frases con intervenciones de otros personajes para reducir contaminación de timbre. No se documentan etapas de RLHF, DPO ni ajuste por preferencias; es un entrenamiento supervisado de conversión de voz sobre un corpus muy reducido (≈21,6 minutos).
+El entrenamiento se realizo con Applio. Para 陆小果 v1 se partio de 373 segmentos (25,0 minutos) del dataset `yutengz/guobao-tegong-7chars-voice-dataset`, reprocesados con BS-Roformer para separar voz, `dereverb_mel_band_roformer_anvuew_sdr_19.1729` para quitar reverberacion y `denoise_mel_band_roformer_aufr33_sdr_27.9959` para reducir ruido. Se filtraron segmentos por similitud de voz CAM++ (umbral 0,45), margen frente a otros personajes (0,03), CER de Paraformer (>0,8) y musica residual (>-8 dB), quedando 326 segmentos y 21,2 minutos. Para 菠萝吹雪 v2 se uso una version con anotacion manual por frase (562 segmentos, 23,3 minutos) y se publico el dataset `yutengz/guobao-voice-data`. No se menciona RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
-
-- Conversión de voz (voice-to-voice) preservando el contenido lingüístico de la fuente y sustituyendo el timbre por el del personaje entrenado.
-- Síntesis de voz cantada (covers) con control de transposición tonal mediante cambios de F0.
-- Extracción de pitch con rmvpe, adecuada para voces con vibrato y pasajes melódicos.
-- Recuperación por índice ContentVec para mejorar la similitud de timbre en inferencia.
-- Funciona exclusivamente sobre audio de entrada; no procesa texto ni mantiene contexto conversacional.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-step.
-- Capacidad multilingüe limitada al chino, idioma de los datos de entrenamiento.
-- No dispone de modo "thinking", visión ni audio generativo desde cero.
+- Conversion de voz de un hablante de entrada al timbre de un personaje concreto (陆小果 o 菠萝吹雪), manteniendo el contenido del habla.
+- Control de tono mediante extraccion de pitch con rmvpe y ajuste de semitonos para adaptar la voz a la tesitura del original.
+- Ajuste de parametros de inferencia: `index rate`, `protect` y `volume envelope`.
+- Uso con checkpoints intermedios para comparar comportamiento de subajuste y sobreajuste.
+- Soporte limitado al chino (idioma `zh`); no se documentan capacidades multilingues.
+- No es un modelo de texto: no tiene generacion de texto, razonamiento, codigo, tool calling ni capacidad de agentes.
 
 ## Casos de uso
-
-- Covers musicales no comerciales: el modelo convierte una pista vocal en el timbre de 菠萝吹雪; con la voz original en G♯4–B4 conviene bajar 2–4 semitonos y aplicar la misma transposición al instrumental.
-- Doblaje amateur de escenas de la serie: se toma el audio de un actor y se transforma al timbre del personaje para parodias o fan films, siempre dentro del ámbito no comercial que fija la model card.
-- Creación de contenido para redes: generación de clips cortos con la voz del personaje a partir de grabaciones propias, usando index rate 0.75 y protect 0.33 como parámetros de partida.
-- Experimentación con pipelines RVC/Applio: el repositorio sirve como referencia reproducible de un flujo completo (BS-Roformer, etiquetado manual, rmvpe, ContentVec, HiFi-GAN 40k) para quien quiera entrenar sus propios modelos de voz.
-- Pruebas de calidad de separación de fuentes: comparar resultados con y sin BS-Roformer sobre el mismo corpus para evaluar la contaminación de timbre en el modelo final.
-- Docencia y demostraciones de conversión de voz: ilustrar en talleres las limitaciones de un corpus pequeño (21,6 minutos) y el efecto del index rate en la similitud del timbre.
-- Investigación sobre datos escasos en voice conversion: analizar cómo se comporta RVC v2 con 439 segmentos y qué artefactos aparecen en fonemas no vistos.
+- Covers musicales de aficionado: transformar una voz cantada al timbre de un personaje aplicando el desplazamiento de semitonos recomendado (por ejemplo, bajar 11-12 semitonos para 陆小果 si el original es voz femenina) y ajustando la tonalidad del acompanamiento.
+- Doblaje amateur de escenas de la serie: convertir la voz de un actor de doblaje aficionado al timbre de un personaje para practicas de doblaje o proyectos personales no comerciales.
+- Prototipado de personajes de voz para proyectos de animacion independiente: generar muestras de voz de un personaje antes de contratar una voz real, siempre que el uso sea no comercial.
+- Experimentos academicos de conversion de voz: usar los checkpoints y los indices como referencia para comparar tecnicas de separacion, dereverberacion y filtrado de datos.
+- Evaluacion de pipelines de limpieza de audio: la model card documenta en detalle el proceso de separacion con BS-Roformer, dereverberacion y denoising, util como caso practico reproducible.
+- Creacion de contenido de entretenimiento en redes: generar clips de voz de personajes para videos de humor o parodias, respetando la restriccion de uso no comercial de la licencia.
 
 ## Benchmarks y rendimiento
+No hay benchmarks convencionales publicados. La model card aporta metricas especificas de similitud de voz (CAM++):
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas objetivas (SDR, MOS, similitud de hablante, error de F0) ni comparaciones cuantitativas con otros modelos.
+| Modelo | Similitud con el hablante en 4 canciones de prueba | Epoch |
+|---|---|---|
+| 陆小果 v1 | 0,52-0,60 | 150 |
+| 陆小果 v1 | 0,47-0,53 | 50 |
+| 菠萝吹雪 v2 | comparable a 陆小果 v1 en el mismo conjunto de prueba | 300 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni similares, porque no es un modelo de lenguaje.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repo (0,3 GB) sugiere que los pesos caben holgadamente en GPUs de consumo, pero no se documenta el pico de memoria en ejecución.
-- GPU recomendadas: no disponible. Por el tamaño del modelo y el uso de rmvpe + ContentVec, es razonable esperar que funcione en GPUs consumer, aunque el autor no lo especifica.
-- ¿Cabe en GPU consumer? No confirmado en la documentación; el tamaño de los artefactos (0,3 GB) es compatible con ello, pero no hay dato oficial.
-- Opciones de despliegue: Applio (herramienta de entrenamiento e inferencia citada), y por compatibilidad de formato RVC v2, herramientas del ecosistema RVC que acepten .pth + .index. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; los modelos RVC v2 a 40 kHz suelen ejecutarse en GPUs de consumo, pero el autor no publica cifras.
+- GPU recomendadas: no disponible; no se especifican modelos concretos.
+- Cabe en GPU de consumo: no confirmado en la documentacion, aunque el formato de checkpoints RVC es ligero y el tamano total del repositorio es de 1,3 GB.
+- Opciones de despliegue: Applio (herramienta de entrenamiento e inferencia mencionada) y el ecosistema RVC; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Frecuencia | Datos de entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| guobao-rvc (菠萝吹雪) | RVC v2 | 40 kHz | 439 segmentos, ≈21,6 min, chino | other (no comercial) | Hugging Face, 0 descargas |
-| RVC v2 base (público) | RVC v2 | 40/48 kHz | Corpus amplios multilingües | MIT / otras según distribución | Repositorios públicos de RVC |
-| Applio (modelos de ejemplo) | RVC v2 / otros | 32–48 kHz | Variable | Según modelo | Repositorio Applio |
+| Modelo | Tipo | Frecuencia | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| yutengz/guobao-rvc | RVC v2 (voice conversion) | 40 kHz | other (no comercial) | Hugging Face, 0 descargas |
+| RVC v2 base / Applio | Voice conversion generico | configurable | segun proyecto | publico |
+| Otros modelos RVC de personajes | Voice conversion | variable | variable | Hugging Face / comunidades |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas. La comparación se limita a características estructurales y de licencia.
+No hay datos comparativos de rendimiento con alternativas en la informacion disponible. La comparacion se limita a tipo de modelo y licencia.
 
 ## Limitaciones y advertencias
-
-- Corpus de entrenamiento muy reducido (439 segmentos, ≈21,6 minutos): alta probabilidad de sobreajuste y de artefactos en fonemas, registros y estilos no vistos.
-- Sesgo de dominio: solo cubre el registro interpretativo de un personaje de animación infantil; el timbre puede degradarse fuera de ese estilo.
-- Riesgo de alucinación audible: en RVC se manifiesta como artefactos, ruido y distorsión en tramos con F0 inestable o con solapamiento de voces.
-- Restricción de licencia: la model card indica uso exclusivo de entretenimiento y no comercial; el uso comercial requiere autorización expresa del autor.
-- Posible conflicto de derechos: los datos derivan de una obra audiovisual ajena (果宝特攻3); la licencia del modelo no aclara la titularidad sobre el audio original.
-- Idioma limitado al chino; no se documenta soporte para otras lenguas.
-- Sin métricas publicadas de calidad (MOS, similitud de hablante, SDR); la evaluación es subjetiva.
-- Sin descargas ni likes en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
-- No apto para producción en entornos que exijan trazabilidad de licencia o calidad medida.
+- Licencia `other` con restriccion explicita de uso solo para entretenimiento y no comercial; no se detallan condiciones adicionales.
+- Entrenado exclusivamente con habla en chino; el rendimiento en otros idiomas no esta documentado.
+- Los datasets de origen presentan residuos de musica y ruido pese al reprocesado; la model card reporta musica residual en algunos segmentos.
+- Riesgo de artefactos y perdida de naturalidad en voces de entrada muy distintas a la tesitura del personaje; el autor recomienda ajustes de semitonos concretos.
+- No es un modelo de texto: no soporta generacion, razonamiento, codigo ni tool calling.
+- Sin descargas ni validacion comunitaria en el momento de la consulta; proyecto de aficionado sin soporte.
+- Los personajes pertenecen a una serie de animacion; el uso comercial de las voces puede vulnerar derechos de terceros.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/yutengz/guobao-rvc
-- Ejemplos de covers del autor: https://huggingface.co/yutengz/rvc-fun-covers/tree/main/covers/菠萝吹雪
-- Applio (herramienta de entrenamiento citada): no disponible enlace directo en la información proporcionada
-- BS-Roformer (`model_bs_roformer_ep_317_sdr_12.9755`): no disponible enlace directo en la información proporcionada
-- Paper de RVC: no disponible en la información proporcionada
-- Paper de ContentVec: no disponible en la información proporcionada
+- Repositorio en Hugging Face: https://huggingface.co/yutengz/guobao-rvc
+- Dataset de voces (7 personajes): https://huggingface.co/datasets/yutengz/guobao-tegong-7chars-voice-dataset
+- Dataset de voces anotado manualmente: https://huggingface.co/datasets/yutengz/guobao-voice-data
+- Covers de ejemplo: https://huggingface.co/yutengz/rvc-fun-covers/tree/main/covers/菠萝吹雪_v2
+- Covers de ejemplo (v1): https://huggingface.co/yutengz/rvc-fun-covers/tree/main/covers/菠萝吹雪

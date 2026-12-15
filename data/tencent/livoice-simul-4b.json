@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "tencent/LIVoice-Simul-4B",
+  "slug": "tencent-livoice-simul-4b",
+  "author": "tencent",
+  "url": "https://huggingface.co/tencent/LIVoice-Simul-4B",
+  "created_at": "2026-12-14T11:42:36.000Z",
+  "updated_at": "2026-12-15T06:22:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": null,
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "ko"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "streaming_si",
+    "simultaneous-translation",
+    "speech-to-speech-translation",
+    "streaming",
+    "audio-to-audio",
+    "multilingual",
+    "zh",
+    "en",
+    "ja",
+    "ko",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:quantized:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6318465280,
+  "parameters_human": "6.32B",
+  "storage_bytes": 15069027174,
+  "storage_human": "15.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B, Qwen/Qwen3-0.6B, mistralai/Voxtral-Mini-4B-Realtime-2602",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home - Tencent",
+      "url": "https://www.tencent.com/",
+      "snippet": "Nov 24, 2026 · Tencent is: Three friends making dinner plans. And over a billion monthly active users. Learn more about Tencent for …"
+    },
+    {
+      "title": "Tencent — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tencent",
+      "snippet": "Tencent ... La Tencent Tower, qui abrite le siège de Tencent. Tencent Holdings Limited est une entreprise chinoise créée en 1998, …"
+    },
+    {
+      "title": "Tencent - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tencent",
+      "snippet": "Tencent (Chinese: 腾讯; pinyin: Téngxùn) is a Chinese multinational technology conglomerate and holding company headquartered …"
+    },
+    {
+      "title": "Tencent - Tencent 腾讯",
+      "url": "https://www.tencent.com/en-us/about.html.html",
+      "snippet": "About Us Tencent is a world-leading internet and technology company that develops innovative products and services to improve the …"
+    },
+    {
+      "title": "腾讯会议官方——腾讯会议 会开会",
+      "url": "https://meeting.tencent.com/",
+      "snippet": "基于腾讯20多年音视频通讯经验，腾讯会议提供一站式音视频会议解决方案，让您能随时随地体验高清流畅的会议以及会议协作。"
+    }
+  ]
+}

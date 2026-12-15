@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Ergo IQ2_XXS es una cuantizacion GGUF del modelo Amazon-FMR/Ergo, un transformer de tipo mezcla de expertos (MoE) desarrollado por Amazon con aproximadamente 1,1 billones de parametros totales. Esta version concreta la publica el usuario naghs en Hugging Face y esta pensada para su ejecucion en llama.cpp, empleando una matriz de importancia (imatrix) para minimizar la perdida de calidad al comprimir los pesos a una media de 2,20 bits por peso. El objetivo es hacer viable la inferencia de un modelo de escala frontera en hardware con unos 284 GiB de VRAM, algo imposible con los pesos en BF16 o MXFP4 originales.
+Ergo-IQ2_XXS-GGUF es una cuantizacion de tipo GGUF para llama.cpp del modelo base Amazon-FMR/Ergo, publicada por el usuario naghs. Se trata de una cuantizacion agresiva a 2,20 bits por peso (IQ2_XXS en todos los expertos enrutados y Q8_0 en el resto de tensores) que reduce el peso total del modelo a 304,5 GB, repartidos en ficheros de menos de 50 GB, frente a los pesos completos del release original.
 
-La relevancia de esta ficha radica en que demuestra una ruta de cuantizacion agresiva pero controlada: todos los expertos enrutados se mantienen en IQ2_XXS y ningun tensor baja a 1 bit, mientras que atencion, expertos compartidos, capa densa, embeddings y cabeza de salida se conservan en Q8_0 y los routers y normalizaciones en F32. El resultado es un unico conjunto de ficheros de 304,5 GB dividido en partes de menos de 50 GB, con un contexto que puede alcanzar los 128K tokens con un coste de cache KV relativamente bajo gracias a su mezcla de capas de atencion completa y de ventana deslizante.
+El modelo subyacente, Ergo, es un transformer de mezcla de expertos (MoE) desarrollado por Amazon, con 1,1 billones de parametros totales y 63 capas MoE, segun los metadatos del Hub. Esta cuantizacion esta pensada para hacer viable la inferencia de un modelo de ese tamano en entornos con unos 284 GiB de VRAM mas RAM de sistema, a costa de una perdida de calidad notable que el propio autor documenta de forma explicita.
 
-No se dispone de informacion sobre los idiomas soportados ni de resultados de benchmarks publicados por el autor mas alla de una prueba de humo con perplejidad. La licencia es la Amazon Ergo Open Weights License, que impone condiciones adicionales y una politica de uso aceptable, por lo que su uso comercial requiere revisar los terminos adjuntos.
+Es relevante ahora porque demuestra el estado actual de las tecnicas de cuantizacion extrema con matrices de importancia (imatrix) aplicadas a modelos MoE de escala frontera, y porque la model card publica metricas de degradacion medibles (perplejidad, coincidencia de top token, divergencia KL) que permiten evaluar el compromiso entre tamano y calidad antes de desplegar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (63 capas MoE, 16 capas de atencion completa y 48 de ventana deslizante de 512 tokens) |
-| Parametros totales | 1.105.550.933.760 (~1,1 billones) |
+| Arquitectura | Transformer de mezcla de expertos (MoE), 63 capas MoE; 16 capas de atencion completa y 48 capas de ventana deslizante de 512 tokens |
+| Parametros totales | 1.105.550.933.760 (aprox. 1,1 billones), segun metadatos del Hub |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 128K tokens (segun el autor, ~8 GiB de cache KV a 16 bits) |
-| Tipos de cuantizacion | IQ2_XXS (expertos enrutados), Q8_0 (atencion, expertos compartidos, capa densa, embeddings, cabeza de salida), F32 (routers, normas, escalas); media de 2,20 bits por peso |
+| Longitud de contexto | no disponible en la model card; la nota de ejecucion menciona un ejemplo a 128K de contexto (cache KV de unos 8 GiB) |
+| Tipos de cuantizacion | IQ2_XXS (126 tensores de expertos enrutados), Q8_0 (258 tensores de atencion, expertos compartidos, capa densa, embedding y cabeza de salida), F32 (765 tensores de routers, normas y escalas); media de 2,20 bits por peso |
 | Idiomas soportados | no disponible |
-| Licencia | Amazon Ergo Open Weights License (con politica de uso aceptable) |
-| Formato de pesos | GGUF (dividido en partes de menos de 50 GB) |
+| Licencia | amazon-ergo-open-weights-license (con Acceptable Use Policy) |
+| Formato de pesos | GGUF, dividido en ficheros de menos de 50 GB; repo de 304,5 GB (283,6 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Amazon-FMR/Ergo es un transformer de mezcla de expertos con 63 capas MoE y un total de 1,1 billones de parametros. La arquitectura combina 16 capas de atencion completa con 48 capas de atencion de ventana deslizante de 512 tokens, lo que reduce el coste de la cache KV: a 16 bits, las capas completas consumen 64 KiB por token (unos 8 GiB a 128K de contexto) y las de ventana deslizante anaden unos 96 MiB por secuencia. Los pesos originales de Amazon se distribuyen con los expertos enrutados en MXFP4 y el resto en BF16.
+El modelo base es un transformer MoE de 63 capas con atencion hibrida: 16 capas de atencion completa y 48 capas de atencion con ventana deslizante de 512 tokens. Esta cuantizacion concreta no ha sido entrenada: es un proceso de conversion y cuantizacion. Los pesos del release de Amazon en la revision `6c3135eb` (expertos enrutados en MXFP4, resto en BF16) se convirtieron a GGUF con `convert_hf_to_gguf.py` de llama.cpp en el commit `1f48d0c2` con `--outtype bf16`, lo que reempaqueta los expertos MXFP4 bit a bit.
 
-Esta cuantizacion se genero en dos pasos. Primero se convirtio la revision `6c3135eb` del modelo original con `convert_hf_to_gguf.py` de llama.cpp (commit `1f48d0c2`) en modo `--outtype bf16`, que reempaqueta los expertos MXFP4 bit a bit. Despues se aplico `llama-quantize` con `--allow-requantize` y la matriz de importancia `ergo-imatrix.gguf` de HumanjavaEnterprises (revision `3e60d498`), junto con un mapa de tipos de tensor derivado de `build/recipes/ergo-onecard-typemap.txt` (commit `4d06f2df`) en el que las 58 lineas de `ffn_up_exps` que apuntaban a IQ1_M se reasignaron a IQ2_XXS. Los tensores no listados en el mapa toman el tipo base Q8_0. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+Posteriormente se cuantizo con `llama-quantize` del mismo commit usando la matriz de importancia `ergo-imatrix.gguf` y el mapa de tipos de HumanjavaEnterprises, con una modificacion: las 58 lineas de `ffn_up_exps` que el mapa asignaba a IQ1_M se cambiaron a IQ2_XXS, de modo que ningun tensor baja de 2 bits. Los tensores no listados en el mapa toman el tipo base Q8_0. El comando empleado fue `llama-quantize --allow-requantize --imatrix ergo-imatrix.gguf --tensor-type-file ergo-iq2xxs-typemap.txt Ergo-MXFP4-00001-of-00014.gguf Ergo-IQ2_XXS.gguf Q8_0 16`.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
-- Razonamiento y generacion de codigo: capacidades esperables de un modelo de escala frontera, aunque no se documentan explicitamente en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta relleno.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional (el pipeline declarado es text-generation y el tag incluye conversational).
+- Razonamiento y conocimiento factual en el sentido del modelo base, aunque degradado por la cuantizacion (ver seccion de benchmarks y limitaciones).
+- Soporte de inferencia con llama.cpp, incluida la carga de GGUF dividido en partes.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingues: no disponible.
+- Tool calling, function calling, agentes, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia de un modelo de escala frontera en un unico nodo con multiples GPU: con unos 284 GiB de VRAM mas RAM del sistema, esta cuantizacion permite ejecutar un modelo de 1,1 billones de parametros en configuraciones de 4 a 8 GPU de 80 GB, algo inviable con los pesos originales.
-- Procesamiento de documentos largos: la ventana de hasta 128K tokens con una cache KV de unos 8 GiB a 16 bits permite analizar contratos, informes o bases de codigo extensas en una sola pasada.
-- Despliegue en llama.cpp para entornos controlados: el formato GGUF y la division en partes de menos de 50 GB facilitan la distribucion y carga progresiva de los ficheros en servidores con almacenamiento limitado.
-- Experimentacion e investigacion: util para estudiar el impacto de la cuantizacion IQ2_XXS con imatrix en modelos MoE de gran escala, comparando perplejidad y calidad frente a los pesos completos.
-- Generacion de texto conversacional en produccion interna: la etiqueta `conversational` y la compatibilidad con endpoints sugieren su uso en asistentes y chatbots, siempre que se valide la calidad tras la cuantizacion.
-- Evaluacion comparativa de tecnicas de cuantizacion: sirve como referencia para medir la degradacion de un modelo MoE de 1,1 billones de parametros a 2,20 bits por peso frente a alternativas como IQ1_M o Q4.
+- Evaluacion de cuantizaciones extremas en MoE: investigadores que quieran medir el impacto de IQ2_XXS con imatrix sobre un modelo de 1,1 billones de parametros pueden reproducir el pipeline documentado (convertir, aplicar imatrix, cuantizar con mapa de tipos) y comparar perplejidad y divergencia KL frente al release sin perdidas.
+- Despliegue en clústeres con VRAM limitada: el modelo ocupa unos 284 GiB en VRAM mas RAM de sistema, por lo que cabe en configuraciones de 4 a 8 GPU de 80 GB (A100/H100) con offload parcial, algo inviable con los pesos completos en BF16.
+- Experimentacion con contextos largos: las 16 capas de atencion completa consumen 64 KiB por token a 16 bits (unos 8 GiB a 128K de contexto) y las 48 capas de ventana deslizante anaden unos 96 MiB por secuencia, lo que permite probar ventanas de 128K en hardware moderado.
+- Prototipado de pipelines de generacion de texto en llama.cpp: el formato GGUF dividido en partes de menos de 50 GB facilita la distribucion y la carga progresiva en entornos de investigacion.
+- Servido con endpoints compatibles: el tag `endpoints_compatible` permite integrarlo en plataformas de inferencia que acepten GGUF, aunque con las reservas de calidad documentadas.
+- Estudio de fallos factuales inducidos por cuantizacion: los ejemplos publicados (por ejemplo, "Tim Berners-" seguido de "Lee" con probabilidad 0,00 en la cuantizacion frente a 1,00 en el release) sirven como casos de prueba para analizar donde falla la cuantizacion a 2 bits.
 
 ## Benchmarks y rendimiento
 
-El autor solo reporta una prueba de humo con `llama-perplexity` sobre 3 fragmentos de 512 tokens (el `README.md` y `docs/build.md` de llama.cpp), con un resultado de PPL 4,49 ± 0,45. El propio autor advierte que esta cifra solo demuestra que el modelo carga y predice texto coherente, no es una medida de calidad y no se ha comparado con la version de precision completa. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Medido con llama.cpp (commit `1f48d0c2`, CPU) frente a un GGUF sin perdidas del release, sobre un texto de hechos generales de unas 870 palabras en 8 fragmentos de 128 tokens (504 posiciones evaluadas):
 
-| Metrica | Resultado | Contexto |
+| Metrica | Release (sin perdidas) | Esta cuantizacion |
 |---|---|---|
-| Perplejidad (llama-perplexity) | 4,49 ± 0,45 | 3 fragmentos de 512 tokens, textos de llama.cpp |
-| MMLU | no disponible | no disponible |
-| HumanEval | no disponible | no disponible |
-| GSM8K | no disponible | no disponible |
+| Perplejidad | 1,99 ± 0,11 | 4,21 ± 0,40 |
+| Probabilidad media del siguiente token correcto | 0,71 | 0,55 |
+| Coincidencia de top token con el release | — | 74,0% |
+| Divergencia KL (media / mediana / p90) | — | 0,71 / 0,26 / 2,09 |
+
+En las 293 posiciones donde el release es confiado (top token por encima de 0,8), la cuantizacion coincide en 265. Prueba preliminar con `llama-perplexity` sobre 3 fragmentos de 512 tokens de documentacion de llama.cpp: PPL 4,49 ± 0,45, sin ejecucion comparable del release.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 284 GiB para los pesos, mas RAM del sistema adicional segun el autor.
-- Cache KV: unos 8 GiB a 128K de contexto con precision de 16 bits para las 16 capas de atencion completa, mas unos 96 MiB por secuencia en las 48 capas de ventana deslizante.
-- GPU recomendadas: configuraciones multi-GPU de clase A100 (80 GB) o H100 (80 GB); se necesitarian al menos 4 GPU de 80 GB solo para los pesos.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de una o dos GPU de gama alta.
-- Opciones de despliegue: llama.cpp (compilacion con soporte para Ergo; el autor uso y probo el commit `1f48d0c2`). No se documenta soporte para vLLM, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 284 GiB (283,6 GiB) de pesos, mas RAM de sistema; la cache KV anade unos 8 GiB a 128K de contexto en las capas de atencion completa y unos 96 MiB por secuencia en las de ventana deslizante.
+- GPU recomendadas: configuraciones multi-GPU de 80 GB (A100, H100) o superiores; no cabe en una unica GPU consumer.
+- GPU consumer: no cabe en RTX 4090 (24 GB) ni en ninguna GPU consumer actual; requeriria offload masivo a RAM de sistema con penalizacion severa de latencia.
+- Opciones de despliegue: llama.cpp (commit `1f48d0c2` o posterior con soporte para Ergo); no se documentan otras opciones en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ergo IQ2_XXS (esta ficha) | ~1,1 billones | hasta 128K | GGUF (2,20 bits/peso) | Amazon Ergo Open Weights License | Hugging Face (naghs) |
-| Amazon-FMR/Ergo (original) | ~1,1 billones | no disponible | safetensors (MXFP4/BF16) | Amazon Ergo Open Weights License | Hugging Face (Amazon-FMR) |
-| Alternativas de escala similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Ergo-IQ2_XXS-GGUF (esta ficha) | 1,1 billones totales (MoE) | no disponible (ejemplo a 128K) | GGUF IQ2_XXS/Q8_0, 304,5 GB | amazon-ergo-open-weights-license | Hugging Face (naghs) |
+| Amazon-FMR/Ergo (release) | 1,1 billones totales (MoE) | no disponible | MXFP4/BF16 | amazon-ergo-open-weights-license | Hugging Face (Amazon-FMR) |
+| HumanjavaEnterprises/Ergo-upstream-GGUF | 1,1 billones totales (MoE) | no disponible | GGUF con mapa de tipos original | amazon-ergo-open-weights-license | Hugging Face (HumanjavaEnterprises) |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La unica evaluacion de calidad es una prueba de humo de perplejidad; no hay comparacion con la version de precision completa ni benchmarks estandar, por lo que la degradacion real de la cuantizacion IQ2_XXS es desconocida.
-- La cuantizacion a 2,20 bits por peso puede afectar a tareas sensibles como razonamiento complejo, matematicas o generacion de codigo; se recomienda validacion propia antes de usarla en produccion.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no cuantificado en esta ficha.
-- Idiomas soportados: no disponible, lo que impide garantizar un rendimiento adecuado en castellano u otros idiomas.
-- La licencia Amazon Ergo Open Weights License incluye una politica de uso aceptable y condiciones adicionales; es obligatorio revisar `LICENSE.md` antes de cualquier uso comercial.
-- Requiere una compilacion de llama.cpp que soporte Ergo; versiones mas antiguas o sin ese soporte no cargaran el modelo.
-- El consumo de recursos (unos 284 GiB de VRAM mas RAM del sistema) limita su uso a infraestructura de gran escala.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica poca validacion por parte de la comunidad.
+- Perdida de calidad severa: perplejidad 4,21 frente a 1,99 del release y solo un 74% de coincidencia de top token; el propio autor advierte que "pierde mucho" frente al release completo.
+- Errores factuales concretos documentados: tras "Tim Berners-" el modelo prefiere "," en lugar de "Lee"; tras "In the northern hemisphere, the coldest" prefiere "place" en lugar de "season".
+- La muestra de evaluacion es pequena (504 posiciones), aunque la diferencia queda fuera de los margenes de error.
+- La causa de la degradacion es el almacenamiento de los expertos enrutados a 2 bits; la imatrix cubrio todos los tensores de expertos.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: elevado en hechos factuales por la degradacion de la distribucion de probabilidad descrita.
+- Idiomas soportados: no disponible.
+- Restricciones de licencia: la Amazon Ergo Open Weights License incluye una Acceptable Use Policy y condiciones adicionales que aplican a cualquier uso de estos ficheros; revisar el LICENSE.md antes de uso comercial.
+- Requiere una build de llama.cpp que soporte Ergo (probado con el commit `1f48d0c2`); versiones anteriores pueden no cargar el modelo.
+- El modelo no cabe en hardware consumer; el despliegue exige infraestructura multi-GPU de 80 GB o superior.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/naghs/Ergo-IQ2_XXS-GGUF
+- Hugging Face (esta cuantizacion): https://huggingface.co/naghs/Ergo-IQ2_XXS-GGUF
 - Modelo base: https://huggingface.co/Amazon-FMR/Ergo
-- Matriz de importancia y GGUF upstream: https://huggingface.co/HumanjavaEnterprises/Ergo-upstream-GGUF
-- Repositorio de recetas de cuantizacion: https://github.com/HumanjavaEnterprises/ergo-upstream
-- Herramientas de conversion y cuantizacion: https://github.com/ggml-org/llama.cpp
+- Matriz de importancia y GGUF de referencia: https://huggingface.co/HumanjavaEnterprises/Ergo-upstream-GGUF
+- Receta de mapa de tipos: https://github.com/HumanjavaEnterprises/ergo-upstream
+- llama.cpp: https://github.com/ggml-org/llama.cpp

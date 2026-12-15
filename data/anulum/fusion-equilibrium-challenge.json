@@ -47,32 +47,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "ANULUM — Research & Technology",
-      "url": "https://anulum.li/",
-      "snippet": "ANULUM Institute — independent research and technology across fusion, quantum control, neuroscience, AI infrastructure, and scientific computing."
+      "task": "Tokamak equilibrium reconstruction without magnetic probes (DIII-D)",
+      "dataset": "Fusion Equilibrium Challenge, DIII-D public test (874 shots)",
+      "metric": "Composite S",
+      "value": 0.996359
     },
     {
-      "title": "Entropy Reset in a Cyclic Universe: The MMC and ψ(r,t) Framework",
-      "url": "https://www.academia.edu/129914662/Entropy_Reset_in_a_Cyclic_Universe_The_MMC_and_%CF%88_r_t_Framework",
-      "snippet": "A comparison with established physics models of entropy (from Boltzmann and von Neumann entropy to black hole thermodynamics, loop quantum cosmology, and ..."
+      "task": "Tokamak equilibrium reconstruction without magnetic probes (DIII-D)",
+      "dataset": "Fusion Equilibrium Challenge, DIII-D public test (874 shots)",
+      "metric": "Flux-map R²",
+      "value": 0.999883
     },
     {
-      "title": "The Oxford Handbook of the New Cultural History of Music [online ...",
-      "url": "https://dokumen.pub/the-oxford-handbook-of-the-new-cultural-history-of-music-online-versionnbsped-0195341864-9780195341867.html",
-      "snippet": "... anulum fidei … 24. The bishop fastens on the consecrand's head a crown or ... Challenge to his acoustic authority, in essence, was a challenge to the ..."
+      "task": "Tokamak equilibrium reconstruction without magnetic probes (DIII-D)",
+      "dataset": "Fusion Equilibrium Challenge, DIII-D public test (874 shots)",
+      "metric": "q95 and βN R²",
+      "value": 0.998005
     },
     {
-      "title": "Conference of the Hungarian Society for the Study of English",
-      "url": "https://www.eltereader.hu/media/2014/12/HUSSE_Proceedings_of_the_Hungarian_Society_for_the_Study_of_English_2013_Conference.pdf",
-      "snippet": "... challenge the official representation of the city by cutting across ... model” wished to separate high and low culture also in terms of religious ..."
+      "task": "Tokamak equilibrium reconstruction without magnetic probes (DIII-D)",
+      "dataset": "Fusion Equilibrium Challenge, DIII-D public test (874 shots)",
+      "metric": "D_LCFS (lower is better)",
+      "value": 0.00818
     },
     {
-      "title": "Interfaces: A Journal of Medieval European Literatures - AIR Unimi",
-      "url": "https://air.unimi.it/retrieve/dfa8b997-eb18-748b-e053-3a05fe0a3a96/8354-24857-1-PB.pdf",
-      "snippet": "In this latter sphere Bar- toli observes the parallel elaboration of a specific literature of love letters, rich in models, types, and characters (both ..."
+      "task": "Tokamak equilibrium reconstruction without magnetic probes (DIII-D)",
+      "dataset": "Fusion Equilibrium Challenge, DIII-D public test (874 shots)",
+      "metric": "Geometric consistency",
+      "value": 0.987704
+    },
+    {
+      "task": "Zero-shot tokamak equilibrium reconstruction (MAST)",
+      "dataset": "Fusion Equilibrium Challenge, MAST public test (1206 shots)",
+      "metric": "Composite S",
+      "value": 0.71445
     }
-  ]
+  ],
+  "sources": []
 }

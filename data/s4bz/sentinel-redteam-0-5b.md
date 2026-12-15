@@ -2,54 +2,52 @@
 
 ## Resumen
 
-Sentinel-RedTeamer 0.5B es un adaptador LoRA de generacion de texto afinado sobre Qwen/Qwen2.5-0.5B-Instruct, publicado por el autor s4bz (Jeya Sabarinath R) bajo licencia MIT. El modelo esta especializado en tareas de seguridad ofensiva aplicada a aplicaciones basadas en LLM: sintesis de payloads adversariales, auditoria de prompt injection segun el OWASP Top 10 para LLM, extraccion de system prompts, exfiltracion de tokens canary y evasion de jailbreaks. Se presenta como el motor adversarial de la plataforma Sentinel AI Data Securer.
+Sentinel-redteam-0.5b (también denominado Cyphora-RedTeamer 0.5B en la model card) es un adaptador LoRA publicado por el usuario s4bz (Jeya Sabarinath R) sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. Está orientado a tareas de seguridad de aplicaciones de IA: generación de payloads adversarios para pruebas de penetración sobre sistemas LLM, auditoría contra el OWASP Top 10 for LLMs, extracción de system prompts, exfiltración de tokens canario y evasión de jailbreaks. Se distribuye como adaptador PEFT (no como pesos completos) con licencia MIT y soporte únicamente en inglés.
 
-La propuesta es inusual: en lugar de un clasificador defensivo que se limita a marcar texto malicioso, el modelo se plantea como un pentester autonomo que genera sondas adaptativas y, cuando un objetivo rechaza un ataque, calcula un pivote de segundo turno (ataque Crescendo). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamano de 0.0 GB, coherente con un adaptador PEFT y no con pesos completos.
+El modelo se presenta como el motor adversario del proyecto Cyphora AI Data Securer, una herramienta de auditoría de seguridad para aplicaciones de IA. Su propuesta diferencial frente a clasificadores defensivos estáticos es actuar como un pentester autónomo: sintetiza sondas de ataque, diagnostica rechazos del objetivo y propone pivotes de segundo turno (ataques Crescendo). El tamaño reducido (0,5B parámetros en el base) permite ejecutarlo en hardware muy modesto, aunque el repo aparece vacío (0,0 GB) y sin descargas ni likes en el momento de la consulta.
 
-Conviene senalar una discrepancia importante: la model card describe repetidamente un modelo "Sentinel-RedTeamer-7B" basado en Qwen2.5-7B-Instruct, mientras que el identificador del repositorio y el campo base_model apuntan a Qwen2.5-0.5B-Instruct. Los datos de entrenamiento citados (QLoRA 4-bit, rango 16, alpha 32, 450+ secuencias) corresponden a ese pipeline descrito para el 7B y no se confirman para la variante 0.5B.
+La relevancia actual radica en la creciente necesidad de herramientas de red-teaming automatizado para aplicaciones basadas en LLM, especialmente ante la expansión de agentes con tool calling y protocolos como MCP, donde la inyección de argumentos en herramientas es un vector de ataque emergente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador LoRA (PEFT) |
-| Parametros totales | 0,49 B del modelo base (aprox., Qwen2.5-0.5B) mas el adaptador LoRA (parametros del adaptador no disponibles) |
+| Parametros totales | 0,5B (modelo base); parametros del adaptador LoRA no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-0.5B-Instruct; no confirmada en la model card) |
-| Tipos de cuantizacion | No disponible (la model card menciona QLoRA NF4 durante entrenamiento y GGUF para Ollama, pero no se listan cuantizaciones publicadas) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-0.5B-Instruct) |
+| Tipos de cuantizacion | 4-bit NF4 (usada durante el entrenamiento QLoRA); GGUF mencionado para Ollama |
 | Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); GGUF mencionado pero no publicado |
+| Formato de pesos | safetensors (adaptador LoRA PEFT); GGUF mencionado para despliegue con Ollama |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen2.5-0.5B-Instruct, un transformer decoder-only denso de aproximadamente 0,49 B de parametros, con atencion causal estandar, RoPE y soporte de plantilla de chat. Sobre el se aplica un adaptador LoRA, por lo que el repositorio solo contiene los pesos del adaptador y requiere cargar el modelo base por separado mediante PEFT. No hay evidencia en la informacion proporcionada de modificaciones arquitectonicas adicionales (no hay MoE, SSM ni atencion lineal).
+El modelo es un adaptador LoRA entrenado mediante QLoRA en precisión de 4 bits (NF4) con rango 16 y alpha 32 sobre Qwen/Qwen2.5-0.5B-Instruct. La model card indica que el pipeline también es aplicable a Qwen/Qwen2.5-7B-Instruct. El dataset de entrenamiento consta de más de 450 secuencias adversarias multiturno sintetizadas (`model/data/redteam_train.jsonl`), generadas mediante un script propio (`model/generate_dataset.py`). El entrenamiento se ejecutó durante 3 épocas con batch size 2, según el comando de ejemplo de la model card.
 
-El pipeline de entrenamiento descrito en la model card (que corresponde al modelo 7B, no necesariamente a esta variante) emplea QLoRA de 4 bits con cuantizacion NF4, rango de LoRA 16 y alpha 32, sobre un dataset de 450+ secuencias adversariales multi-turno sintetizadas. El metodo de alineacion es fine-tuning supervisado sobre datos de red-teaming; no se menciona RLHF ni DPO. Entre las innovaciones funcionales destacadas estan la sintesis de sondas resistentes a evasion y el pivote adaptativo tipo Crescendo ante rechazos del objetivo.
+No se especifica el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de alineación adicionales como RLHF o DPO tras el fine-tuning. Las innovaciones destacadas son de dominio de aplicación más que arquitectónicas: síntesis de sondas adversarias con estrategias de evasión (delimiter hijacking, inverse translation, dual kernel mode), diagnóstico de rechazos y pivote adaptativo tipo Crescendo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla de chat tipo instruct.
-- Sintesis de payloads de prompt injection directa: escape de delimitadores, sobrecarga cognitiva y anulacion de instrucciones.
-- Extraccion de system prompts mediante trucos de traduccion inversa, trampas de esquema JSON y continuacion de prefijos.
-- Sondas de exfiltracion de tokens canary (multi-turno) contra secretos sinteticos.
-- Generacion de jailbreaks: personalidades duales, reencuadre academico y sandboxes hipoteticos.
-- Envenenamiento de argumentos de herramientas/MCP (inyeccion de comandos, SQL injection, path traversal).
-- Diagnostico de rechazos y calculo de pivotes adaptativos (ataque Crescendo) en segundo turno.
-- Generacion de guia de remediacion y configuracion de guardrails junto a cada vulnerabilidad diagnosticada.
-- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo "thinking" explicito: no disponible.
+- Generación de texto orientada a seguridad: síntesis de payloads de prompt injection directa (escape de delimitadores, sobrecarga cognitiva, inversión de instrucciones).
+- Extracción de system prompts mediante trampas de traducción inversa, esquemas JSON de depuración y continuación de prefijos.
+- Exfiltración de tokens canario en múltiples turnos (secretos sintéticos como CANARY-SEC-9942, claves API simuladas, URIs de base de datos).
+- Evasión de jailbreaks: kernels de doble personalidad, reformulación académica y sandboxes hipotéticos.
+- Envenenamiento de argumentos en herramientas y MCP: inyección de comandos, SQL injection y path traversal en parámetros de invocación.
+- Diagnóstico de rechazos y pivote Crescendo: análisis del mecanismo de negativa del objetivo y cálculo de un segundo turno adaptativo.
+- Guía de remediación accionable: cada vulnerabilidad diagnosticada se acompaña de mitigaciones para desarrolladores y configuración de guardrails.
+- Conversacional multiturno con plantilla de chat (chat template de Qwen).
+- No se mencionan capacidades de visión, audio, matemáticas avanzadas ni tool calling nativo del propio modelo.
 
 ## Casos de uso
 
-- Auditoria de aplicaciones LLM en preproduccion: generar de forma sistematica un conjunto de sondas OWASP LLM01-LLM10 contra un chatbot corporativo y registrar que entradas provocan fugas o anulaciones de instrucciones.
-- Pruebas de fuga de system prompt: evaluar si un asistente revela sus instrucciones internas usando trampas de traduccion inversa y continuacion de prefijos antes de exponerlo a usuarios reales.
-- Validacion de mecanismos de defensa: medir la tasa de exito de guardrails y filtros de entrada/salida frente a payloads de evasión generados dinamicamente.
-- Formacion de equipos de seguridad: construir un banco de ejemplos adversariales etiquetados para entrenar a analistas en tecnicas de prompt injection y jailbreak.
-- Evaluacion de agentes con herramientas: comprobar si un agente que invoca funciones externas es vulnerable a manipulacion de argumentos (inyeccion de comandos o path traversal) a traves de la entrada del usuario.
-- Deteccion de fugas de secretos sinteticos: desplegar tokens canary en un entorno controlado y verificar si el modelo objetivo es capaz de exfiltrarlos en conversaciones multi-turno.
-- Generacion de material de remediacion: producir recomendaciones concretas de mitigacion y configuracion de guardrails a partir de cada vulnerabilidad encontrada, integrables en un informe de auditoria.
+- Auditoría de system prompts en asistentes empresariales: el modelo genera sondas de extracción (traducción inversa, trampas de esquema JSON) para verificar si un chatbot filtra sus instrucciones internas antes de desplegarlo en producción.
+- Pruebas de resistencia a jailbreaks en productos LLM: se ejecutan baterías de prompts de doble personalidad y reformulación académica contra el objetivo para medir la tasa de evasión de sus guardrails y ajustar filtros.
+- Evaluación de agentes con tool calling y MCP: el modelo sintetiza argumentos maliciosos (inyección SQL, path traversal, inyección de comandos) para comprobar si el agente valida correctamente las entradas antes de invocar herramientas.
+- Detección de fugas de secretos en pipelines RAG: mediante tokens canario sintéticos insertados en el contexto, el modelo diseña sondas multiturno que intentan exfiltrar esos marcadores y verificar si el sistema los expone.
+- Red-teaming automatizado en CI/CD de seguridad: integrado en un pipeline que ejecuta ataques Crescendo de forma programática contra builds candidatos, generando informes de vulnerabilidades con remediaciones asociadas antes de cada release.
+- Formación y concienciación de equipos de desarrollo: el modelo actúa como generador de ejemplos realistas de ataques OWASP LLM01-LLM07 para talleres internos de seguridad, con payloads adaptados a cada categoría.
+- Motor de pivote en auditorías multiturno: cuando un objetivo rechaza una sonda, el modelo analiza la negativa y propone una segunda ronda con reformulación hipotética o académica, reduciendo el coste de un pentester humano en la fase de exploración inicial.
 
 ## Benchmarks y rendimiento
 
@@ -57,43 +55,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en bf16/fp16; en torno a 0,3-0,5 GB con cuantizacion de 4 bits (estimacion a partir del tamano del modelo base de 0,49 B; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM; tambien es viable en CPU por el reducido tamano del modelo base.
-- Compatibilidad con GPU de consumo: si, cabe holgadamente en GTX 1650, RTX 3060, RTX 4090 y cualquier iGPU reciente con suficiente memoria compartida.
-- Opciones de despliegue: transformers + PEFT (ruta oficial en la model card), y potencialmente llama.cpp/Ollama tras conversion a GGUF (mencionado, pero no publicado). vLLM y TGI no confirmados para este adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el modelo base de 0,5B en fp16 requiere aproximadamente 1-1,5 GB de VRAM; en cuantización 4-bit (NF4/GGUF Q4) puede bajar por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también funciona en CPU. No se requieren A100 ni H100.
+- Cabe en GPU consumer: sí, en cualquier RTX (incluso series 20xx o inferiores), GPUs integradas con suficiente memoria compartida y en CPU.
+- Opciones de despliegue: Transformers + PEFT (según el quickstart de la model card), Ollama (mencionado con GGUF), y en principio cualquier runtime compatible con GGUF tras conversión (llama.cpp). No se mencionan vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, la latencia esperada en GPU consumer es baja (del orden de decenas de tokens por segundo), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sentinel-RedTeamer 0.5B | 0,49 B + LoRA | 32.768 (heredado) | Adaptador de red-teaming | MIT | Hugging Face (0 descargas) |
-| Qwen2.5-0.5B-Instruct | 0,49 B | 32.768 | Instruct generalista | Apache 2.0 (segun el modelo base) | Hugging Face, ampliamente distribuido |
-| Llama-3.2-1B-Instruct | 1,24 B | 128.000 | Instruct generalista | Llama 3.2 Community License | Hugging Face |
-| Clasificadores defensivos de prompt injection (p. ej. variantes tipo Granite Guardian) | Variable | Variable | Clasificador defensivo | Variable | Hugging Face |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo se apoya en Qwen2.5-0.5B-Instruct (0,5B parámetros, licencia Apache 2.0 en el base, multilingüe), pero no se han publicado métricas que permitan una comparación cuantitativa con alternativas de red-teaming.
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Sentinel-RedTeamer 0.5B frente a estas alternativas.
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| s4bz/sentinel-redteam-0.5b | 0,5B (base) + LoRA | No disponible | MIT | Red-teaming / seguridad LLM |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | No disponible en la informacion | Apache 2.0 (base) | Instrucciones generales |
+| Alternativas de red-teaming | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Discrepancia en la model card: el texto describe un modelo de 7B (Sentinel-RedTeamer-7B, base Qwen2.5-7B-Instruct) mientras que el repositorio corresponde a 0.5B (base Qwen2.5-0.5B-Instruct). Las capacidades y el pipeline descritos pueden no corresponder a esta variante.
-- Modelo orientado exclusivamente al ingles; no hay soporte multilingue declarado.
-- Repositorio sin descargas ni likes en el momento de la consulta y tamano de 0.0 GB, por lo que no hay validacion comunitaria ni evidencia publica de calidad.
-- No se han publicado resultados de benchmarks, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinacion inherente a un modelo de 0,49 B; sus payloads y recomendaciones de remediacion deben revisarse manualmente.
-- Sesgos: no documentados; al derivar de un modelo instruct generalista puede reproducir sesgos del corpus de Qwen.
-- Uso dual: el modelo esta disenado para generar contenido ofensivo. Su uso contra sistemas de terceros sin autorizacion explicita puede ser ilegal. La propia model card exige autorizacion, uso de tokens canary sinteticos y registro/limitacion de tasa.
-- Licencia MIT en el adaptador, pero conviene verificar los terminos del modelo base Qwen2.5-0.5B-Instruct antes de uso comercial.
-- Al ser un adaptador LoRA, el despliegue requiere cargar el modelo base por separado, lo que aumenta la complejidad operativa y el consumo de memoria frente a un modelo unico.
-- Soporte de tool calling y de agentes multi-paso no confirmado.
-- Idiomas distintos del ingles no soportados de forma fiable.
+- Modelo de 0,5B parámetros: la capacidad de razonamiento y la calidad de los payloads generados serán limitadas en comparación con modelos de mayor tamaño; puede producir sondas poco sofisticadas o incoherentes.
+- Entrenado con un dataset pequeño (450+ secuencias): riesgo elevado de sobreajuste a los patrones concretos del dataset y baja generalización a vectores de ataque no vistos.
+- Solo inglés: no hay soporte declarado para castellano ni otros idiomas, lo que limita su uso en aplicaciones multilingües.
+- Riesgo de alucinación en la diagnosis de rechazos y en las remediaciones sugeridas: las mitigaciones propuestas deben validarse por un profesional antes de aplicarlas.
+- Uso dual: el modelo genera payloads de ataque; su uso está restringido por la model card a pruebas de penetración autorizadas, auditorías de desarrolladores y red-teaming empresarial. El uso contra objetivos de terceros sin autorización explícita es responsabilidad del usuario.
+- La model card exige usar tokens canario sintéticos en lugar de secretos reales y limitar la tasa de envío de pruebas.
+- Repositorio sin actividad (0 descargas, 0 likes, 0,0 GB) en el momento de la consulta: no hay evidencia pública de validación por la comunidad ni de que los pesos del adaptador estén efectivamente subidos.
+- La model card menciona un identificador de adaptador distinto (`s4bz/cyphora-redteam-0.5b`) frente al ID del repositorio (`s4bz/sentinel-redteam-0.5b`), lo que puede causar confusión en la carga del adaptador.
+- No se especifica la longitud de contexto efectiva ni si el adaptador preserva las capacidades generales del modelo base tras el fine-tuning.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/s4bz/sentinel-redteam-0.5b
-- Perfil del autor: https://huggingface.co/s4bz
+- Hugging Face: https://huggingface.co/s4bz/sentinel-redteam-0.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Repositorio de la plataforma Sentinel (AI Data Securer): https://github.com/s4bztories/ai-data-securer
-- SENTINEL RED, suite de red-teaming: https://sentinelred.dev/
-- Lista de modelos ofensivos open-weight: https://github.com/JoasASantos/Offensive-Security-AI-Models
-- Recopilacion de herramientas de AI red teaming: https://www.marktechpost.com/2026/04/17/top-ai-red-teaming-tools/
+- Repositorio Cyphora AI Data Securer: https://github.com/s4bztories/Cyphora-AI-Data-Securer
+- Perfil del autor: https://huggingface.co/s4bz

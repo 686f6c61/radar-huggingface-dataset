@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Obscura models es un repositorio de modelos ONNX orientados a la restauracion de imagenes, publicado por el desarrollador tomfl como backend de la aplicacion Obscura (https://obscura.tomfl.dev). El repositorio contiene actualmente una unica variante destacada: NAFNet-SIDD-width32, un modelo de eliminacion de ruido (denoising) exportado a ONNX a partir de los pesos oficiales de Megvii entrenados sobre el dataset SIDD.
+Obscura models es un repositorio de modelos ONNX exportados para su uso por la aplicación Obscura (https://obscura.tomfl.dev), una herramienta de edición y restauración de imagen y vídeo. El repositorio no contiene un modelo único, sino un conjunto de artefactos de inferencia en formato ONNX opset 17: un modelo de denoising de imagen basado en NAFNet y varios componentes de segmentación y seguimiento de vídeo basados en SAM 2.1 y SAM 3 de Meta.
 
-El modelo subyacente es NAFNet (Nonlinear Activation Free Network), presentado en el paper "Simple Baselines for Image Restoration" (Chen, Chu, Zhang y Sun, ECCV 2022). NAFNet propone una arquitectura de restauracion de imagen sin funciones de activacion no lineales en los bloques principales, lo que reduce el coste computacional manteniendo resultados competitivos frente a alternativas como Restormer o SwinIR en tareas de denoising y deblurring.
+El propósito es práctico: empaquetar pesos oficiales de terceros (Megvii y Meta) convertidos a ONNX con precisión FP32 o FP16, listos para descarga bajo demanda y ejecución en el navegador o en local sin depender de PyTorch. El repositorio ocupa 5,2 GB y se distribuye con licencia MIT en su conjunto, aunque los artefactos derivados de SAM 3 quedan sujetos a la SAM License de Meta, con restricciones de uso explícitas.
 
-La relevancia practica de este repositorio es que ofrece los pesos ya convertidos a ONNX (opset 17), con variantes FP32 y FP16, listos para inferencia multiplataforma sin dependencia de PyTorch. El objetivo declarado del autor es servir como fuente de modelos descargados bajo demanda por la aplicacion Obscura, lo que simplifica el despliegue en entornos cliente ligeros.
+Es relevante para desarrolladores que necesiten pipelines de restauración de imagen (denoising) y rotoscopia o segmentación guiada por texto en vídeo, con modelos de tamaño moderado (desde 57 MB hasta 921 MB por fichero) que pueden ejecutarse con ONNX Runtime en CPU o GPU sin infraestructura de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFNet (Nonlinear Activation Free Network), red de restauracion de imagenes basada en convoluciones y bloques NAFBlock |
-| Parametros totales | no disponible (el modelo original es NAFNet-SIDD-width32; el numero exacto de parametros no se indica en la informacion proporcionada) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | FP32 (nafnet-sidd-w32.onnx) y FP16 (nafnet-sidd-w32-fp16.onnx, pesos y matematicas en FP16 con entradas/salidas FP32) |
-| Idiomas soportados | no disponible (modelo de imagen, no procesa texto) |
-| Licencia | MIT |
+| Arquitectura | NAFNet (denoising de imagen); SAM 2.1 Hiera (encoder de vídeo + tracker); SAM 3 (encoder, tracker, detector y encoder de texto) |
+| Parametros totales | No disponible de forma agregada; por fichero: NAFNet-SIDD-w32 FP32 117 MB, FP16 59 MB; SAM 2.1 tiny encoder 109 MB, small 138 MB, base_plus 277 MB, large 852 MB; tracker 56,8 MB; SAM 3 encoder 921 MB, tracker 59,3 MB, find 95,8 MB, text 707 MB |
+| Parametros activos | No aplica (no son modelos MoE) |
+| Longitud de contexto | No aplica (modelos de visión, no de lenguaje) |
+| Tipos de cuantizacion | FP32 y FP16 (NAFNet y SAM 3); FP32 (SAM 2.1) |
+| Idiomas soportados | No aplica; SAM 3 acepta frases cortas en texto para segmentación guiada por lenguaje (idiomas no especificados) |
+| Licencia | MIT para el repositorio y NAFNet; Apache 2.0 para SAM 2.1; SAM License (noviembre de 2025) para los derivados de SAM 3 |
 | Formato de pesos | ONNX (opset 17) |
-
-Detalles adicionales de los artefactos:
-
-| Fichero | Precision | Tamano | SHA-256 |
-|---|---|---|---|
-| `nafnet-sidd-w32.onnx` | FP32 | 117.085.438 B (~117 MB) | `092dc37894ee36f3ceef1359f73b0e566a24c9194138458cfd92b56d8f74647a` |
-| `nafnet-sidd-w32-fp16.onnx` | FP16 (pesos y matematicas), FP32 in/out | 58.957.563 B (~59 MB) | `74bb136d6e78ebab8490c7db29b5bda37c270bd382a03990c66d9cc17271f581` |
 
 ## Arquitectura y entrenamiento
 
-NAFNet es una red neuronal convolucional para restauracion de imagenes que elimina las funciones de activacion no lineales tradicionales (ReLU, GELU, sigmoid) de sus bloques principales. La arquitectura se organiza en torno a NAFBlocks, que combinan capas de normalizacion, convoluciones depthwise y operaciones de puerta (gating) simples, junto con un esquema de atencion simplificada. Esta simplificacion reduce el coste computacional y el uso de memoria en comparacion con transformers de vision como Restormer, manteniendo un rendimiento competitivo en benchmarks de denoising y deblurring.
+NAFNet (Nonlinear Activation Free Network) es una arquitectura de restauración de imagen presentada en "Simple Baselines for Image Restoration" (Chen, Chu, Zhang, Sun, ECCV 2022). El fichero incluido corresponde a la variante NAFNet-SIDD-width32 entrenada por Megvii sobre el dataset SIDD de denoising, convertida sin cambios desde el checkpoint oficial `NAFNet-SIDD-width32.pth`. La entrada y la salida son tensores float32 en formato NCHW RGB en el rango 0..1, con altura y anchura múltiplos de 16; el padding interno de la red se omite y el llamador debe aplicar tiling.
 
-Los pesos incluidos corresponden a la variante oficial `NAFNet-SIDD-width32.pth` de Megvii (SHA-256 `89c70e808d1783b6c07911306e106aaf0d4f7f3da8c61078b99ff7f8929a26f4`), entrenada sobre el dataset SIDD (Smartphone Image Denoising Dataset), un conjunto de imagenes ruidosas capturadas con smartphones en condiciones reales. La conversion a ONNX se realizo sin modificar los pesos, usando el script `tools/ml/export_nafnet.py` del repositorio de Obscura, con opset 17; la variante FP16 se genero con onnxconverter-common manteniendo entradas y salidas en FP32. No se dispone de informacion sobre tecnicas de RLHF, DPO ni datos de entrenamiento adicionales mas alla de los indicados en la model card.
+SAM 2.1 y SAM 3 son los modelos de segmentación de vídeo de Meta. La exportación divide cada tamaño en dos grafos: un encoder que se ejecuta una vez por fotograma y un paso de tracking cuyo banco de memoria es entrada y salida (la aplicación conserva dicho banco). En SAM 2.1 se exportan los cuatro tamaños Hiera (tiny, small, base_plus, large) con RoPE escrito mediante cos/sin y las claves de memoria proyectadas en dos partes para mantener dinámico el número de memorias; la validación frente a `SAM2VideoPredictor` en un clip de DAVIS reporta las mismas máscaras (IoU 1.0000) y logits de borde con diferencia inferior a 0,002. En SAM 3 el encoder almacena los pesos en float16 y los convierte a float32 al cargar (desviación media de características de 0,0003), con frames de 1008x1008, características de 72x72 y máscaras de 288x288; la coincidencia con PyTorch es de 4e-4 en los grafos y 0,014 en el encoder tras la conversión a float16. El detector SAM 3 (`sam3_find.onnx`) reutiliza la salida `trunk` del encoder y el encoder de texto (`sam3_text.onnx`) recibe 32 ids BPE de CLIP y devuelve las características de la frase.
 
 ## Capacidades
 
-- Eliminacion de ruido en imagenes (denoising) entrenada especificamente sobre ruido de sensor de smartphone (dataset SIDD).
-- Restauracion de imagenes RGB en formato float32 NCHW con valores en el rango 0..1.
-- Procesamiento de imagenes de cualquier altura y anchura siempre que sean multiplos de 16; el autor deja fuera el padding interno de la red y delega el tileado al llamador.
-- Inferencia via ONNX Runtime u otros runtimes compatibles con ONNX opset 17, en CPU y GPU.
-- Variante FP16 para reducir huella de memoria y acelerar inferencia en hardware con soporte de precision media.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision image-to-image.
-- No dispone de modo thinking, vision-language, audio ni generacion de texto.
+- Denoising de imagen mediante NAFNet-SIDD-width32, con entrada y salida RGB float32 en 0..1 y dimensiones múltiplos de 16.
+- Segmentación y seguimiento de objetos en vídeo con SAM 2.1 en cuatro tamaños (tiny, small, base_plus, large), manteniendo el banco de memoria entre fotogramas.
+- Seguimiento de vídeo con SAM 3 mediante encoder y tracker separados, con resolución de fotograma de 1008x1008.
+- Segmentación guiada por texto en imagen con SAM 3: el detector localiza todas las instancias de una frase corta ("the dog", "wheel") a partir de las características del encoder.
+- Codificación de texto con `sam3_text.onnx` (32 tokens BPE de CLIP) para alimentar el detector.
+- Ejecución mediante ONNX Runtime sin dependencia de PyTorch, con grafos opset 17.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling ni capacidades de agentes: son modelos de visión.
 
 ## Casos de uso
 
-- Limpieza de fotos de movil en aplicaciones de edicion: el modelo elimina ruido de sensor en imagenes capturadas con smartphone (dominio SIDD), por lo que encaja como paso de preprocesado antes de retoque o compresion.
-- Pipeline de preprocesado en servicios de vision por computador: reducir ruido antes de tareas de deteccion, segmentacion o OCR mejora la robustez de modelos posteriores; el formato ONNX permite integrarlo en pipelines heterogeneos.
-- Aplicacion de escritorio o movil con inferencia local: los ficheros de ~59 MB (FP16) y ~117 MB (FP32) caben en dispositivos con recursos limitados, y ONNX Runtime permite ejecucion sin GPU dedicada.
-- Procesado por lotes de archivos fotograficos: el modelo acepta entradas de dimensiones arbitrarias (multiplos de 16) con tileado externo, lo que permite procesar lotes de resoluciones variadas en servidores.
-- Restauracion de imagenes en herramientas de bajo consumo: la variante FP16 reduce el ancho de banda de memoria y puede acelerar la inferencia en GPUs consumer compatibles con FP16.
-- Integracion en aplicaciones web mediante ONNX Runtime Web o backends WASM: el modelo puede ejecutarse en el navegador del cliente, evitando enviar imagenes a servidores y reduciendo latencia y coste de infraestructura.
-- Benchmarking y comparacion de tecnicas de restauracion: al estar exportado sin modificar los pesos oficiales, sirve como referencia reproducible para comparar NAFNet con otras arquitecturas de denoising.
+- Restauración de fotografía con ruido de sensor: NAFNet-SIDD-width32 se aplica sobre imágenes RGB normalizadas a 0..1, con tiling para imágenes grandes; es adecuado porque el modelo está entrenado específicamente sobre SIDD y el fichero FP16 de 59 MB permite ejecución en CPU.
+- Rotoscopia de vídeo en local: el par encoder/tracker de SAM 2.1 procesa cada fotograma y conserva el banco de memoria en la aplicación, lo que permite seguir objetos a lo largo del clip sin reejecutar el encoder sobre fotogramas ya vistos.
+- Segmentación por texto en herramientas de edición: `sam3_find.onnx` junto con `sam3_text.onnx` y la salida `trunk` del encoder de SAM 3 localiza instancias descritas por una frase corta, útil para seleccionar objetos sin dibujar máscaras manualmente.
+- Integración en aplicaciones web o de escritorio: al ser ONNX opset 17, los grafos pueden ejecutarse con ONNX Runtime Web o nativo, lo que encaja con el modelo de descarga bajo demanda de Obscura.
+- Pipeline de vídeo con requisitos de memoria ajustados: la variante tiny de SAM 2.1 (encoder de 109 MB y tracker de 56,8 MB) permite seguimiento en equipos con poca VRAM o en CPU.
+- Procesado por lotes de imágenes con control de calidad: la verificación de SHA-256 publicada para cada fichero permite validar la integridad de los pesos antes de desplegarlos en producción.
+- Segmentación de alta resolución: la variante large de SAM 2.1 (encoder de 852 MB) y el encoder de SAM 3 (921 MB) están pensados para escenarios donde la precisión de máscara prima sobre el coste computacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas PSNR/SSIM ni comparaciones numericas con otros modelos; solo referencia el paper original de NAFNet (ECCV 2022) y el dataset de entrenamiento SIDD.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo incluye validaciones de equivalencia numérica frente a las implementaciones de referencia: IoU 1.0000 y diferencia de logits de borde inferior a 0,002 para SAM 2.1 frente a `SAM2VideoPredictor` en un clip de DAVIS; coincidencia de 4e-4 en los grafos de SAM 3 frente a PyTorch y 0,014 en el encoder tras la conversión a float16; desviación media de características de 0,0003 al convertir los pesos del encoder de SAM 3 a float16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia orientativa, el fichero FP32 ocupa ~117 MB y el FP16 ~59 MB en disco; la memoria en tiempo de ejecucion depende de la resolucion de entrada y del tileado, no solo del tamano de los pesos.
-- GPU recomendadas: no especificadas en la informacion proporcionada. Al ser un modelo convolucional de ~117 MB en FP32, es compatible con GPUs consumer modernas (por ejemplo, RTX 3060/4060/4090) mediante ONNX Runtime con provider CUDA o TensorRT.
-- Cabe en GPU consumer: si, tanto en FP32 como en FP16, dado el reducido tamano de los pesos; la viabilidad con resoluciones muy altas depende del tileado implementado por el llamador.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML, TensorRT, CoreML, WASM), y cualquier runtime compatible con ONNX opset 17. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a modelos de vision de este tipo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia por tamaño de fichero, NAFNet FP16 (59 MB) y el tracker de SAM 2.1 (56,8 MB) son los artefactos más ligeros; el encoder de SAM 3 (921 MB) y el de SAM 2.1 large (852 MB) son los más pesados.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPU de consumo: no confirmado; los ficheros de menor tamaño (NAFNet FP16, trackers de 56,8 MB, SAM 2.1 tiny de 109 MB) son candidatos razonables, pero no hay datos de consumo de VRAM publicados.
+- Opciones de despliegue: ONNX Runtime (los grafos son ONNX opset 17); la model card no menciona vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de visión.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NAFNet-SIDD-width32 (este repo) | no disponible | no aplica | Denoising (SIDD) | MIT | ONNX (FP32/FP16) | Hugging Face, ONNX listo para usar |
-| NAFNet-SIDD-width64 (oficial Megvii) | no disponible | no aplica | Denoising (SIDD) | MIT | PyTorch (.pth) | GitHub megvii-research/NAFNet |
-| Restormer | no disponible | no aplica | Denoising, deblurring, deraining | MIT (segun repositorio original) | PyTorch | GitHub, Hugging Face |
-| SwinIR | no disponible | no aplica | Restauracion de imagen | Apache 2.0 (segun repositorio original) | PyTorch | GitHub, Hugging Face |
-
-Nota: los datos de parametros, rendimiento y contexto de los modelos alternativos no estan disponibles en la informacion proporcionada; la comparativa se limita a categoria, licencia y formato de distribucion.
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Obscura models (NAFNet-SIDD-w32) | Denoising de imagen | 117 MB (FP32) / 59 MB (FP16) | No aplica | MIT | ONNX en este repositorio |
+| NAFNet oficial (Megvii) | Denoising de imagen | Checkpoint `NAFNet-SIDD-width32.pth` | No aplica | MIT | PyTorch en GitHub de Megvii |
+| Obscura models (SAM 2.1) | Segmentación y seguimiento de vídeo | Encoder de 109 MB a 852 MB; tracker de 56,8 MB | No aplica | Apache 2.0 | ONNX en este repositorio |
+| SAM 2.1 oficial (Meta) | Segmentación y seguimiento de vídeo | Checkpoints `sam2.1_hiera_{tiny,small,base_plus,large}.pt` | No aplica | Apache 2.0 | PyTorch en GitHub de Meta |
+| Obscura models (SAM 3) | Segmentación guiada por texto y seguimiento | Encoder 921 MB, tracker 59,3 MB, find 95,8 MB, text 707 MB | No aplica | SAM License | ONNX en este repositorio |
+| SAM 3 oficial (Meta) | Segmentación guiada por texto y seguimiento | Checkpoint `sam3.pt` | No aplica | SAM License | PyTorch en `facebook/sam3` |
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado especificamente sobre el dataset SIDD (ruido de sensor de smartphone); su rendimiento puede degradarse en otros tipos de ruido (por ejemplo, ruido gaussiano sintetico, artefactos de compresion JPEG o ruido de video).
-- No incluye padding interno: el llamador debe asegurar que las dimensiones de entrada son multiplos de 16 y gestionar el tileado para imagenes grandes; un uso incorrecto produce errores o artefactos en los bordes.
-- Riesgo de alucinacion: en modelos de restauracion de imagen, el equivalente es la generacion de detalles inexistentes o suavizado excesivo en zonas de bajo contraste; no hay datos publicados sobre este comportamiento en la informacion disponible.
-- Sesgos conocidos: no disponibles; al operar sobre pixeles, los sesgos potenciales dependen del dataset SIDD y de su composicion (dispositivos, condiciones de iluminacion, escenas).
-- Licencia MIT: permite uso comercial, modificacion y redistribucion, con la obligacion de conservar el aviso de copyright. El aviso de NAFNet original (Copyright (c) 2022 megvii-model) debe mantenerse.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y una unica variante de modelo documentada; no hay garantia de mantenimiento continuo ni de soporte por parte del autor.
-- La fecha de creacion indicada (2026-10-14) es futura respecto a la fecha habitual de consulta; conviene verificar la vigencia del repositorio antes de integrarlo en produccion.
-- No hay informacion sobre latencia, throughput ni calidad medida (PSNR/SSIM), por lo que la evaluacion en produccion debe realizarse empiricamente sobre el dominio objetivo.
+- El repositorio mezcla licencias: el conjunto se declara MIT, pero los artefactos derivados de SAM 3 están sujetos a la SAM License (actualizada el 19 de noviembre de 2025), que prohíbe usos militares, de guerra, nucleares, de espionaje o de armas y aplica controles comerciales. Es obligatorio revisar `SAM-LICENSE.txt` antes de cualquier uso comercial.
+- Los artefactos de SAM 2.1 y SAM 3 son obras derivadas de los materiales de SAM de Meta; su uso implica aceptar las condiciones de dichas licencias.
+- NAFNet requiere que altura y anchura sean múltiplos de 16 y no incluye padding interno: el llamador debe aplicar tiling, lo que introduce coste y posibles artefactos en los bordes si el tiling no se solapa.
+- La conversión a FP16 en SAM 3 introduce una desviación de 0,014 en el encoder respecto a PyTorch; en aplicaciones sensibles a la precisión de máscara conviene validar el impacto.
+- El detector de SAM 3 está pensado para frases cortas ("the dog", "wheel"); no se documenta su comportamiento con descripciones largas ni con idiomas distintos del inglés.
+- No hay datos publicados de sesgos, tasas de alucinación, latencia ni consumo de VRAM; cualquier despliegue en producción debe medirlos internamente.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso que permita inferir estabilidad o mantenimiento.
+- La model card está truncada en la sección del detector SAM 3, por lo que la descripción de `sam3_text.onnx` y del pipeline de detección puede estar incompleta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tomfl/obscura-models
-- Aplicacion Obscura: https://obscura.tomfl.dev
-- Paper NAFNet (ECCV 2022): https://github.com/megvii-research/NAFNet
-- Repositorio oficial NAFNet: https://github.com/megvii-research/NAFNet
-- Licencia NAFNet (MIT): https://github.com/megvii-research/NAFNet/blob/main/LICENSE
-- Script de exportacion (referenciado en la model card): `tools/ml/export_nafnet.py` en el repositorio de Obscura (no se proporciona URL directa en la informacion disponible)
+- Hugging Face: https://huggingface.co/tomfl/obscura-models
+- Aplicación Obscura: https://obscura.tomfl.dev
+- NAFNet (Megvii): https://github.com/megvii-research/NAFNet
+- Licencia MIT de NAFNet: https://github.com/megvii-research/NAFNet/blob/main/LICENSE
+- SAM 2 (Meta): https://github.com/facebookresearch/sam2
+- Licencia Apache 2.0 de SAM 2: https://github.com/facebookresearch/sam2/blob/main/LICENSE
+- SAM 3 (Meta): https://github.com/facebookresearch/sam3
+- Modelo SAM 3 en Hugging Face: https://huggingface.co/facebook/sam3
+- Licencia SAM: fichero `SAM-LICENSE.txt` en el repositorio de Obscura models

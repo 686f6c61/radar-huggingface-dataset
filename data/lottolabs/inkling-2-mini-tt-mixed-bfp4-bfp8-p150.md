@@ -2,112 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150 es un paquete de checkpoint y runtime personalizado publicado por Lottolabs para ejecutar el modelo thinkingmachines/Inkling-2-Mini sobre una única tarjeta Tenstorrent Blackhole P150 de 32 GB. No es una cuantización genérica al uso: los pesos se almacenan directamente en los formatos que el hardware P150 computa de forma nativa (block floating point BFP4 y BFP8), con las proyecciones de atención y los expertos enrutados cuantizados mediante GPTQ en la geometría de bloque BFP4. El paquete es específico de hardware y solo texto, y se sirve a través de la API compatible con OpenAI de vLLM dentro de una imagen Docker.
+Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150 es un checkpoint cuantizado y un runtime personalizado de Lottolabs para el modelo base thinkingmachines/Inkling-2-Mini, orientado especificamente al acelerador Tenstorrent Blackhole P150 de 32 GB. No es un checkpoint generico de Transformers ni un GGUF: requiere el stack ttnn/tt-metal y se sirve a traves de la API compatible con OpenAI de vLLM. El modelo base es de arquitectura MoE y acepta entradas multimodales, pero este port sirve unicamente texto y rechaza imagen, audio y video con HTTP 400.
 
-El modelo base, Inkling-2-Mini, es un transformer MoE de 26.400 millones de parámetros totales con 3.400 millones activos, 24 capas (las capas 6 a 17 se ejecutan tres veces, dando 48 aplicaciones de capa por token), 128 expertos con top-8 en cada capa, atención completa en las capas 5, 11, 17 y 23, ventanas deslizantes de 1.024 tokens en el resto, sin RoPE y un contexto nativo de 1.048.576 tokens. Esta release incorpora además el drafter de 3 capas del repositorio upstream para decodificación especulativa.
+La propuesta tecnica combina cuantizacion mixta BFP4/BFP8 con GPTQ por experto en determinadas capas, cache KV en bfp8:bfp8 por defecto y decodificacion especulativa por lotes con solapamiento asincrono. El objetivo es servir hasta 16 usuarios concurrentes con contexto nativo de hasta 1M tokens en una sola tarjeta P150, con metricas de calidad medidas frente a una referencia BF16 en CPU (KL 0.01076, Top-1 96.52%).
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo MoE de contexto extremo; por otro, muestra un patrón poco habitual de despliegue, en el que la cuantización se diseña contra el silicio de destino en lugar de emularse sobre él. Todas las métricas de calidad y velocidad reportadas se midieron sobre la P150 real, no mediante emulación.
+Es una release experimental de comunidad, no oficial de Thinking Machines Lab ni de Tenstorrent, publicada bajo licencia Apache 2.0. Su relevancia actual radica en demostrar inferencia de un MoE de contexto largo sobre hardware no-CUDA con perdida de calidad acotada y throughput competitivo en un unico dispositivo de 32 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas recurrentes (capas 6-17 aplicadas 3 veces, 48 aplicaciones por token), atención completa en capas 5/11/17/23 y ventanas deslizantes de 1.024 tokens en el resto, sin RoPE |
-| Parametros totales | 26.400 millones (26,4B) |
-| Parametros activos | 3.400 millones (3,4B), MoE top-8 sobre 128 expertos por capa |
-| Longitud de contexto | 1.048.576 tokens nativo; el runtime limita según perfil de KV (hasta 283.008 con `--precision quality`, hasta 108.800 con decodificación especulativa) |
-| Tipos de cuantizacion | BFP4 (expertos enrutados, atención q y gate), BFP8 (atención k/v/o, unembedding, expertos en perfil `quality`), BF16/FP32 (embedding, router, normas, convoluciones cortas, gates de mensaje); GPTQ aplicado en geometría de bloque BFP4 |
+| Arquitectura | MoE (transformer con mezcla de expertos); detalles de capas y dimensiones no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 1M tokens nativos; configuracion de servicio por defecto con pool KV de 262.144 tokens y max_num_seqs=16 |
+| Tipos de cuantizacion | Mixta BFP4/BFP8 con GPTQ por experto (layers 0-5 y 18-23); LM head en BFP8 (preset 5,4,4,3,2); cache KV bfp8:bfp8 por defecto hasta 512K y bfp8:bfp4 en 1M single-stream |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete nativo `inkling2-mini-tt-v2` (16,0 GB en `native/gptq/`), más checkpoint upstream en `checkpoint/`; no es GGUF, AWQ, AutoGPTQ/GPTQModel int4 ni NVFP4 para CUDA |
-| Tamano del repositorio | 19,5 GB |
-| Hardware de destino | Una Tenstorrent Blackhole P150 (32 GB) |
-| Runtime | tt-metal/ttnn con decode trazado (kernels fusionados de atención y MoE), servido con vLLM en imagen Docker `lottolabs/inkling2-mini-tt-p150:gptq-qg4-1m` |
-| Release | `gptq-qg4-1m-20261122` |
-| Modalidad | Solo texto (rechaza imagen, audio y vídeo con HTTP 400) |
+| Formato de pesos | safetensors con layout nativo Tenstorrent (checkpoint/ y native/gptq/); no compatible con from_pretrained() ni con Inference Providers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer MoE con una peculiaridad estructural relevante: las capas 6 a 17 se aplican tres veces por token, de modo que el modelo ejecuta 48 aplicaciones de capa con solo 24 capas físicas. Cada capa contiene un MoE de 128 expertos con enrutamiento top-8, lo que explica la relación entre 26,4B parámetros totales y 3,4B activos. La atención alterna capas de atención completa (5, 11, 17 y 23) con capas de ventana deslizante de 1.024 tokens, y el modelo prescinde de RoPE. El contexto nativo alcanza 1.048.576 tokens.
+El modelo base Inkling-2-Mini emplea una arquitectura de mezcla de expertos (MoE). Este port no reentrena el modelo: aplica cuantizacion GPTQ por experto a BFP4 en las capas 0-5 y 18-23 usando 248 secuencias de calibracion (con peso 2x en datos de instruccion), validada sobre un conjunto held-out de 16 secuencias con reducciones de error relativo MoE de entre -3.2% y -6.8%. El resto de pesos se mantiene en BFP8, y el LM head vuelve a BFP8 tras comprobar que el ahorro de ~0.45 ms con BFP4 provenia del ancho de banda DRAM y no del numero de nucleos, a costa de un +9.4% de KL en la KV nativa.
 
-Sobre el entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO) no se proporciona información en los materiales disponibles. Lo que sí documenta esta release es el proceso de cuantización y despliegue: los expertos enrutados de las 24 capas y las proyecciones q y gate de atención se cuantizan con GPTQ en la geometría de bloque BFP4 del dispositivo, de forma que la conversión nativa del hardware reproduce los pesos bit a bit (prueba de recarga incluida en el paquete). El resto de tensores se leen del checkpoint upstream byte a byte y se convierten en tiempo de carga. Se incluye el drafter de 3 capas del repositorio upstream (`checkpoint/mtp.safetensors`) para decodificación especulativa, con rechazo especulativo exacto para peticiones muestreadas. El decode traza kernels fusionados de atención y MoE y transmite 3,72 GB de pesos por token con atención BFP8; el uso de BFP4 en q y gate elimina 340 MB por token.
+El runtime incorpora decodificacion especulativa por lotes con verificacion asincrona (BatchSpec, BatchDecoder.verify_submit y UserInputs.write vectorizado con buffers mask_embed prellenados, inv_freq de RoPE precalculado y comprobaciones O(1) de page-table). Esto reduce la traza de draft un 25-29% en proceso (B=1: 3.18 a 2.40 ms/pass; B=4: 4.29 a 3.04 ms/pass) y solapa verify y draft con el scheduling de CPU de vLLM y el streaming HTTP. Los pesos son byte-identicos entre las releases gptq4x-head8-kv88-20261202 y bspec-pipe-20261204, con prueba de recarga bit-exacta (max_abs_diff = 0.0 en logits de prefill, decode y tokens).
 
 ## Capacidades
 
-- Generación de texto conversacional e instructivo, con soporte de chat multi-turno.
-- Razonamiento y matemáticas (el modelo base está orientado a tareas de razonamiento, según la evaluación por dominios chat/instruct/code).
-- Generación de código: el conjunto de evaluación incluye un dominio específico de código con resultados medidos.
-- Contexto largo extremo: ventana nativa de 1.048.576 tokens, con gestión de KV cache por perfiles (BF16 hasta 65.536 tokens, BFP8 hasta 131.072, K BFP8 / V BFP4 hasta 1.048.576).
-- Decodificación especulativa con drafter de 3 capas, tanto para generación greedy como muestreada.
-- Servicio mediante API compatible con OpenAI a través de vLLM.
-- Capacidades multilingües: no disponible (los idiomas no se detallan en la información).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Visión, audio y vídeo: el modelo upstream acepta imágenes, pero este port sirve solo texto y rechaza esas entradas con HTTP 400.
+- Generacion de texto en modo chat e instruccion, con evaluacion de calidad por dominios (chat, instruct, code, book).
+- Razonamiento de contexto largo: ventana nativa de hasta 1M tokens, con cache KV configurable y prefix caching.
+- Inferencia por lotes con hasta 16 secuencias concurrentes (max_num_seqs=16) y decodificacion especulativa automatica (--spec auto).
+- Servicio mediante API compatible con OpenAI a traves de vLLM, con streaming HTTP.
+- Decodificacion greedy y con temperatura (T=1.0) verificadas en pruebas de concurrencia.
+- Solo texto: rechaza entradas de imagen, audio y video con HTTP 400, aunque el modelo base sea multimodal.
+- No se documentan tool calling, function calling ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos en una sola pasada: con 1.048.576 tokens de contexto nativo, el modelo puede ingerir libros completos, expedientes o bases de código extensas sin trocear, manteniendo coherencia entre secciones distantes. El perfil de KV nativo (K BFP8 / V BFP4) permite exprimir el contexto completo dentro de los 32 GB de la P150.
-- Análisis de repositorios de código: el dominio de código está evaluado explícitamente en la release (KL 0,0121 y top-1 0,966 en el perfil por defecto), lo que lo hace adecuado para revisión, explicación y generación de parches sobre ficheros largos.
-- Asistente conversacional de contexto extenso: conversaciones multi-turno con historial muy largo, donde la ventana deslizante de 1.024 tokens en la mayoría de capas reduce el coste de atención y la atención completa en capas clave preserva el recuerdo global.
-- Despliegue en entornos con hardware Tenstorrent: organizaciones que ya operan Blackhole P150 pueden servir el modelo con la imagen Docker incluida y la API de vLLM, sin depender de GPUs NVIDIA.
-- Evaluación de cuantización hardware-native: el paquete incluye mapas de precisión, scripts de planificación de KV (`runtime/inkling2/tt/kvplan.py`) y evidencias de calidad, lo que lo convierte en una base para estudiar el impacto de BFP4/BFP8 en modelos MoE.
-- Generación de texto por lotes con decodificación especulativa: el drafter de 3 capas acelera peticiones greedy y muestreadas, útil en pipelines de generación masiva donde el throughput importa más que la latencia individual.
-- Investigación sobre arquitecturas con capas recurrentes: la aplicación triple de las capas 6-17 es un patrón poco común que este checkpoint permite estudiar en hardware real.
+- Servicio de chat multi-turno en contexto largo: con 262.144 tokens de pool KV por defecto y hasta 16 usuarios concurrentes, el modelo puede mantener conversaciones extensas con historial completo en una sola P150, sin fragmentar el contexto.
+- Analisis de documentos largos (hasta 1M tokens en single-stream): resumen, extraccion de entidades o preguntas y respuestas sobre libros, informes o bases de codigo completas, usando el modo bfp8:bfp4 para maximizar la ventana.
+- Generacion de codigo asistida en entornos con hardware Tenstorrent: el dominio code muestra KL 0.01180 y Top-1 superior al 96% en la evaluacion interna, adecuado para autocompletado y explicacion de codigo en pipelines internos.
+- Procesamiento por lotes de instrucciones: con C=4 se alcanzan 265.61 tok/s en greedy a 128 tokens, lo que permite clasificar, resumir o reescribir lotes de textos en una unica tarjeta.
+- Despliegue en infraestructura no-CUDA: organizaciones con Blackhole P150 pueden servir un MoE de contexto largo sin depender de GPUs NVIDIA, usando la imagen lottolabs/inkling2-mini-tt-p150:bspec-pipe.
+- Evaluacion comparativa de cuantizacion: el paquete incluye evidencias de calidad (KL, Top-1, delta PPL) y pruebas de equivalencia bit-exacta, util para investigar el impacto de BFP4/BFP8 en MoE.
+- Prototipado de decodificacion especulativa: el runtime expone BatchSpec y verify_submit, sirviendo como banco de pruebas para tecnicas de spec decoding en hardware Tenstorrent.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de fidelidad de cuantización frente a una referencia BF16 del modelo upstream ejecutada en CPU (no benchmarks de tareas como MMLU o HumanEval). Se midieron sobre 18 registros y 10.656 posiciones puntuadas, con prefill en trozos de 512 tokens. KL es la KL media (referencia ‖ ejecución), top-1 la coincidencia de argmax y ΔPPL el cambio de perplejidad.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos de rendimiento y calidad disponibles son internos del port:
 
-| Dominio | Suelo de ruido BF16 (KL / top-1) | Por defecto: GPTQ-BFP4 expertos + q\|gate, KV BF16 (KL / top-1 / ΔPPL) | `--precision quality`: BFP8 expertos + atención BFP8 | BFP8 expertos + q\|gate GPTQ-BFP4 | Perfil KV nativo (K BFP8 / V BFP4) |
-|---|---:|---:|---:|---:|---:|
-| Chat | 0,00108 / 0,989 | 0,0074 / 0,972 / −0,60% | 0,0013 / 0,988 / −0,31% | 0,0024 / 0,983 / −0,95% | 0,0098 / 0,960 / −0,33% |
-| Instruct | 0,00023 / 0,997 | 0,0076 / 0,977 / +0,12% | 0,0020 / 0,988 / −0,11% | 0,0032 / 0,986 / −0,43% | 0,0084 / 0,974 / +0,57% |
-| Código | 0,00195 / 0,987 | 0,0121 / 0,966 / +0,45% | 0,0046 / 0,977 / +0,06% | 0,0063 / 0,974 / −0,23% | 0,0160 / 0,962 / −0,18% |
-| Libro | 0,00319 / 0,977 | 0,0203 / 0,945 / +1,22% | 0,0048 / 0,966 / −0,01% | 0,0071 / 0,960 / +0,17% | 0,0250 / 0,932 / +1,34% |
-| **Todos** | 0,00162 / 0,987 | **0,0112 / 0,966 / +0,15%** | **0,0030 / 0,981 / −0,12%** | 0,0046 / 0,976 / −0,46% | 0,0143 / 0,957 / +0,16% |
-| Registro largo (posiciones 8.703–9.726) | 0,00437 / 0,968 | 0,0128 / 0,947 / +1,30% | 0,0048 / 0,973 / −0,23% | 0,0069 / 0,959 / +0,22% | 0,0197 / 0,941 / +1,61% |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras de throughput y latencia tampoco se detallan numéricamente, más allá del dato de que el decode transmite 3,72 GB de pesos por token.
+| Metrica | Valor |
+|---|---|
+| KL global (17 registros, 10.656 tokens) | 0.01076 (antes 0.01565) |
+| Top-1 global | 96.52% (antes 95.71%) |
+| Delta PPL | +0.475% |
+| KL contexto largo (9.728 tokens) | 0.01283 (antes 0.02119) |
+| Top-1 contexto largo | 95.02% (antes 93.95%) |
+| KL por dominio | chat 0.00727; instruct 0.00699; code 0.01180; book 0.01887 |
+| Throughput greedy C=1 (8 prompts) | 103.97 tok/s (antes 89.69, +15.9%) |
+| Throughput greedy C=1 (128 tokens) | 123.59 tok/s (+43.3%) |
+| Throughput greedy C=2 | 200.43 tok/s (+6.0%) |
+| Throughput greedy C=4 | 265.61 tok/s (+2.8%) |
+| Throughput T=1.0 C=1 | 106.86 tok/s (+31.7%) |
+| Throughput T=1.0 C=2 | 139.47 tok/s (+11.5%) |
+| Decode single-stream 64K | 69.73 tok/s (antes 71.88) |
+| Decode single-stream 128K | 57.84 tok/s (antes 62.08) |
+| LM head BFP8 | 11.116 ms / 89.96 tok/s (c=5) |
+| Pruebas de verificacion | 240/240 random, 5.760/5.760 cross, 15/15 http_smoke a concurrencia 16 |
 
 ## Requisitos de hardware
 
-- VRAM necesaria: una única Tenstorrent Blackhole P150 con 32 GB de memoria. El paquete nativo ocupa 16,0 GB en disco; en dispositivo, los expertos enrutados en GPTQ BFP4 ocupan 12,81 GiB, frente a 24,20 GiB en BFP8 con `--precision quality`.
-- GPU recomendadas: no aplica en el sentido convencional; el destino es la tarjeta Tenstorrent Blackhole P150. No se soportan GPUs NVIDIA ni CUDA con este paquete (no es NVFP4 ni un checkpoint Transformers estándar).
-- Compatibilidad con GPU de consumo: no disponible; el diseño es específico para el acelerador P150.
-- Opciones de despliegue: imagen Docker `lottolabs/inkling2-mini-tt-p150:gptq-qg4-1m` con servidor vLLM y API compatible con OpenAI. No se soportan `transformers.from_pretrained()`, Inference Providers alojados, llama.cpp, Ollama ni TGI.
-- Planificación de memoria: script `runtime/inkling2/tt/kvplan.py --max-model-len N` para calcular el plan de KV por contexto.
-- Latencia y throughput: no se publican cifras concretas; la release menciona decodificación especulativa con drafter de 3 capas y kernels fusionados de atención y MoE como mecanismos de aceleración.
+- VRAM: 32 GB de DRAM en una unica Tenstorrent Blackhole P150. El pool KV por defecto (262.144 tokens, max_num_seqs=16) deja 1.20 GiB de margen; a 128K el cambio a KV bfp8:bfp8 anade 0.50 GiB.
+- GPU recomendadas: exclusivamente Tenstorrent Blackhole P150; no soporta CUDA (no es NVFP4 ni un checkpoint para GPUs NVIDIA).
+- Consumer GPU: no cabe ni es compatible; el formato de pesos y el runtime son especificos de tt-metal/ttnn.
+- Despliegue: imagen de contenedor lottolabs/inkling2-mini-tt-p150:bspec-pipe con vLLM y API OpenAI-compatible; no soporta llama.cpp, Ollama, TGI ni transformers.from_pretrained().
+- Latencia y throughput: draft de 2.0-2.7 ms por traza en P150; 103.97-133.85 tok/s en greedy C=1 segun prompt; 265.61 tok/s en C=4; 57.84-69.73 tok/s en decode single-stream con 128K y 64K de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150 (esta ficha) | 26,4B totales / 3,4B activos | 1.048.576 tokens nativo | BFP4/BFP8 nativo, Tenstorrent Blackhole P150 | Apache 2.0 | Comunidad, experimental, 0 descargas |
-| thinkingmachines/Inkling-2-Mini (upstream) | 26,4B totales / 3,4B activos | 1.048.576 tokens nativo | Checkpoint original (NVFP4/MXFP8 en expertos), acepta imágenes | no disponible en la información | Repositorio oficial del modelo base |
-| Cuantizaciones GGUF / AWQ / GPTQ-int4 de propósito general | Depende del modelo | Depende del modelo | CPU/GPU con kernels convencionales | Depende del modelo | Amplia, pero no ejecutan en P150 |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150 | no disponible (MoE) | hasta 1M | Apache 2.0 | Solo Tenstorrent P150, runtime propio |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible (MoE) | no disponible | no disponible | Hugging Face; multimodal; revision 6e7c8248 |
+| Alternativas CUDA de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con alternativas de la misma categoría (MoE de ~25B con contexto de un millón de tokens) no está disponible en la información proporcionada. La diferencia clave frente al upstream es que este paquete elimina la modalidad de imagen, fija el hardware de destino y sustituye el checkpoint original por tensores nativos BFP4/BFP8 con GPTQ.
+No se dispone de datos de benchmarks comparativos frente a modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una release experimental de comunidad de Lottolabs, no una publicación oficial de Thinking Machines Lab ni de Tenstorrent.
-- Solo texto: rechaza entradas de imagen, audio y vídeo con HTTP 400, aunque el modelo upstream acepta imágenes.
-- No es un checkpoint Transformers estándar: `transformers.from_pretrained()` no funciona y los Inference Providers alojados no son una vía de despliegue soportada.
-- Dependencia total del hardware Tenstorrent Blackhole P150; no hay ruta de ejecución en GPU NVIDIA, CPU ni otros aceleradores con este paquete.
-- La calidad se degrada de forma medible frente a la referencia BF16: en el perfil por defecto, KL de 0,0112 y top-1 de 0,966 en el agregado, con el peor caso en el dominio de libro (KL 0,0203, top-1 0,945, ΔPPL +1,22%). En el perfil KV nativo el agregado empeora a KL 0,0143 y top-1 0,957.
-- El contexto máximo efectivo depende del perfil de KV: 65.536 tokens con KV BF16, 131.072 con BFP8, 1.048.576 con K BFP8 / V BFP4; con `--precision quality` baja a 283.008, y a 108.800 si se usa decodificación especulativa.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplican las advertencias habituales de modelos generativos.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
-- Licencia Apache 2.0, que permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento en producción de este port específico.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- Release experimental de comunidad: no es oficial de Thinking Machines Lab ni de Tenstorrent y puede cambiar sin aviso.
+- Solo texto: cualquier entrada de imagen, audio o video se rechaza con HTTP 400, pese a que el modelo base acepta imagenes.
+- Compatibilidad restringida: no funciona con from_pretrained(), Inference Providers, GGUF, AWQ, AutoGPTQ/GPTQModel int4 ni NVFP4; requiere el runtime y la imagen de contenedor especificos.
+- Perdida de calidad por cuantizacion: KL 0.01076 global y 0.01283 en contexto largo frente a referencia BF16; el delta PPL es +0.475%.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de sesgos en la informacion disponible.
+- Idiomas soportados no disponibles: no se puede garantizar el rendimiento multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos de calibracion.
+- Dependencia de hardware unico: el rendimiento medido (103-265 tok/s) corresponde a una P150; no hay datos para otras configuraciones.
+- La cache KV bfp8:bfp8 reduce el throughput en single-stream (hasta -6.8% a 128K) a cambio de menor KL; el modo 1M usa bfp8:bfp4 por defecto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lottolabs/Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150
+- Hugging Face: https://huggingface.co/Lottolabs/Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Evidencias de calidad incluidas en el repo: `evidence/quality/prec_maps.md`, `evidence/quality/attn_maps.md`, `evidence/quality/bf16-noise-floor-chunk512.json`
-- Script de planificación de KV: `runtime/inkling2/tt/kvplan.py`
-- Imagen de runtime: `lottolabs/inkling2-mini-tt-p150:gptq-qg4-1m`
-- Papers, blogs, repositorios y demos adicionales: no disponibles en la información proporcionada.
+- Evidencias de calidad: evidence/quality/gptq4x-head8-kv88.json (en el repositorio)
+- Prueba de equivalencia bit-exacta: native/gptq/equivalence.json (en el repositorio)
+- Imagen de runtime: lottolabs/inkling2-mini-tt-p150:bspec-pipe

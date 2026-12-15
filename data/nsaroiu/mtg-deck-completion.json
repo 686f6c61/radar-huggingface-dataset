@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Gmail",
-      "url": "https://mail.google.com/mail/&hl=en",
-      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité.Read more"
-    },
-    {
-      "title": "google mail",
-      "url": "https://mail.google.com/mail/u/0/",
-      "snippet": ""
-    },
-    {
-      "title": "Gmail",
-      "url": "https://accounts.google.com/servicelogin?service=mail",
-      "snippet": "Gmail is email that’s intuitive, efficient, and useful. 15 GB of storage, less spam, and mobile access."
-    },
-    {
-      "title": "Sign in - Google Accounts",
-      "url": "https://accounts.google.com/Login",
-      "snippet": "Not your computer? Use a private browsing window to sign in. Learn more about using Guest mode Next Create account"
-    },
-    {
-      "title": "Sign in to Gmail",
-      "url": "https://support.google.com/mail/answer/8494?hl=en&co=genie.platform%3Ddesktop",
-      "snippet": "To open Gmail, you can sign in from a computer or add your account to the Gmail app on your phone or tablet. Once you're signed …"
-    }
-  ]
+  "sources": []
 }

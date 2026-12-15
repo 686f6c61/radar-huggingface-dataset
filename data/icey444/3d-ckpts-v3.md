@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Icey444/3d-ckpts-v3 es un fine-tuning de Qwen/Qwen2.5-VL-3B-Instruct orientado a razonamiento espacial y comprensión de escenas 3D, desarrollado por el usuario Icey444 y publicado en Hugging Face. El modelo parte de la arquitectura Qwen2.5-VL de 3B parámetros en su variante Instruct y se especializa mediante entrenamiento con GRPO (Group Relative Policy Optimization) sobre el framework verl, empleando el dataset ScanQA como referencia para tareas de question answering sobre entornos 3D escaneados.
+`Icey444/3d-ckpts-v3` es un ajuste fino (fine-tune) del modelo multimodal `Qwen/Qwen2.5-VL-3B-Instruct`, publicado por el usuario Icey444 en Hugging Face. El modelo está orientado a razonamiento espacial 3D y entornos embodied, según las etiquetas del repositorio, y se ha entrenado mediante GRPO (Group Relative Policy Optimization) con el framework `verl` sobre el conjunto de datos ScanQA, un benchmark de preguntas y respuestas sobre escenas 3D.
 
-La relevancia del modelo radica en su enfoque: aplicar aprendizaje por refuerzo con verificación (RLVR) a un modelo visión-lenguaje compacto para mejorar el razonamiento espacial en contextos embodied, un área donde los modelos generalistas suelen fallar al requerir comprensión de relaciones tridimensionales, posiciones relativas y navegación. El repositorio está etiquetado con "embodied", "spatial-reasoning" y "3d", lo que indica su orientación a agentes que operan en entornos físicos o simulados.
+El modelo hereda la arquitectura y el tamaño del Qwen2.5-VL-3B-Instruct original (aproximadamente 3.000 millones de parámetros, transformer multimodal con codificador visual), pero no se proporcionan detalles específicos sobre el proceso de ajuste, los hiperparámetros de GRPO ni la composición exacta del dataset más allá de la referencia a ScanQA. Es relevante ahora porque ejemplifica la aplicación de técnicas de aprendizaje por refuerzo (GRPO) a modelos de visión-lenguaje pequeños para tareas de razonamiento espacial, un área de creciente interés en robótica, navegación y agentes embodied.
 
-No obstante, el repositorio presenta características atípicas: un tamaño de 390,2 GB para un modelo de 3B parámetros sugiere la inclusión de múltiples checkpoints intermedios del entrenamiento GRPO más que un único conjunto de pesos finales. El acceso está restringido (gated) y no se han publicado resultados de benchmarks ni detalles de configuración de entrenamiento en la información disponible.
+El repositorio tiene un tamaño de 2667,4 GB, lo que sugiere que contiene múltiples checkpoints intermedios del entrenamiento (de ahí el sufijo `-ckpts-v3`), no un único conjunto de pesos. El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face. La licencia es Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer visión-lenguaje (Qwen2.5-VL), fine-tuning con GRPO |
-| Parametros totales | 3B (heredados del modelo base Qwen2.5-VL-3B-Instruct) |
+| Arquitectura | Transformer multimodal (visión-lenguaje), heredada de Qwen2.5-VL-3B-Instruct |
+| Parametros totales | Aproximadamente 3.000 millones (heredados del modelo base; no se especifica en la model card) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin GGUF publicado) |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible (solo se indican pesos en safetensors) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen2.5-VL-3B-Instruct, un transformer multimodal que procesa imágenes y texto mediante un encoder visual acoplado a un decoder de lenguaje. Sobre esta base, el autor aplica un ciclo de fine-tuning con GRPO utilizando el framework verl, una librería de RL para modelos de lenguaje que permite entrenamiento distribuido con recompensas verificables. El dataset de referencia es ScanQA, un benchmark de question answering sobre escenas 3D reales (interiores escaneados) que requiere localizar objetos y razonar sobre relaciones espaciales.
+El modelo parte de `Qwen/Qwen2.5-VL-3B-Instruct`, un transformer multimodal de aproximadamente 3.000 millones de parámetros que combina un codificador visual con un modelo de lenguaje para tareas de visión-lenguaje. Sobre esta base se ha realizado un ajuste fino mediante GRPO (Group Relative Policy Optimization), una técnica de optimización por refuerzo sin modelo crítico (critic-free) que compara múltiples respuestas generadas por el modelo para una misma entrada y optimiza la política en función de las recompensas relativas. El entrenamiento se ha llevado a cabo con el framework `verl`, según las etiquetas del repositorio.
 
-La elección de GRPO implica que el entrenamiento optimiza el modelo mediante muestreo de múltiples respuestas por prompt y comparación relativa dentro del grupo, sin necesidad de un modelo crítico separado. Esto es especialmente adecuado para tareas con respuesta verificable, como identificar la posición de un objeto en una escena 3D. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset más allá de ScanQA, ni si se aplicaron etapas adicionales de SFT o DPO. El tamaño del repositorio (390,2 GB) sugiere que se almacenan múltiples checkpoints del proceso de RL, no solo el modelo final.
+El conjunto de datos utilizado es ScanQA, un benchmark de preguntas y respuestas sobre escenas 3D reales (habitaciones y entornos interiores escaneados). No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset, la función de recompensa empleada ni si hubo fases adicionales de RLHF o DPO. La etiqueta `embodied` sugiere que el ajuste busca mejorar la capacidad del modelo para razonar sobre el espacio y la geometría de escenas, una habilidad relevante para agentes robóticos y sistemas de navegación.
 
 ## Capacidades
 
-- Razonamiento espacial sobre escenas 3D: identificación de posiciones relativas, distancias y relaciones entre objetos en entornos escaneados.
-- Question answering visual sobre entornos 3D (ScanQA): respuesta a preguntas del tipo "¿dónde está el objeto X?" o "¿qué hay junto a Y?".
-- Comprensión de imágenes 2D heredada del modelo base Qwen2.5-VL-3B-Instruct.
-- Generación de texto y razonamiento multi-paso, potenciado por el entrenamiento con GRPO.
-- Capacidades embodied: orientación a agentes que operan en entornos físicos o simulados.
-- Soporte multilingüe: no confirmado en la información disponible (el modelo base Qwen2.5 soporta múltiples idiomas, pero no se especifica para este fine-tuning).
-- Tool calling y function calling: no confirmado explícitamente para este checkpoint.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto y razonamiento multimodal (visión-lenguaje), heredados del modelo base Qwen2.5-VL-3B-Instruct.
+- Razonamiento espacial 3D sobre escenas y entornos, según las etiquetas `3d` y `spatial-reasoning`.
+- Respuesta a preguntas sobre escenas 3D (ScanQA), orientada a entornos embodied.
+- Capacidades multilingües: no disponibles (no se especifican idiomas soportados).
+- Soporte de tool calling / function calling: no disponible (no se menciona en la información proporcionada).
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque la etiqueta `embodied` sugiere orientación a agentes.
+- Capacidades especiales (modo thinking, audio, etc.): no disponibles.
 
 ## Casos de uso
 
-- Robótica de interior y navegación asistida: el modelo puede responder consultas sobre la localización de objetos en un escaneo 3D de una habitación, útil para planificación de trayectorias en robots domésticos que necesitan saber dónde está la nevera o la mesa.
-- Asistentes de realidad aumentada: integración en aplicaciones que superponen información sobre entornos reales, usando el razonamiento espacial para indicar posiciones relativas de objetos al usuario.
-- Análisis de escenas para accesibilidad: descripción de entornos 3D a personas con discapacidad visual, explicando la disposición de muebles y obstáculos en una habitación escaneada.
-- Evaluación de datasets 3D: uso como modelo de referencia para validar anotaciones en datasets de interiores, comparando sus respuestas con las etiquetas ground truth de ScanQA.
-- Investigación en RL para VLMs: el repositorio con múltiples checkpoints permite estudiar la evolución del entrenamiento GRPO y comparar etapas intermedias, útil para investigadores que analizan dinámicas de aprendizaje por refuerzo.
-- Prototipado de agentes embodied en simulación: integración en entornos simulados (Habitat, AI2-THOR) donde el agente necesita razonar sobre la escena antes de actuar, aprovechando el contexto visual 3D.
-- Sistemas de inventario visual: identificación y localización de objetos en escaneos de almacenes o espacios comerciales para tareas de auditoría.
+- Respuesta a preguntas sobre escenas 3D: el modelo puede recibir una representación visual de una escena (habitación, interior) y responder preguntas sobre la posición, orientación y relaciones espaciales de los objetos, aprovechando el ajuste sobre ScanQA.
+- Navegación asistida por agentes embodied: integrado en un agente robótico o simulador, el modelo puede interpretar observaciones visuales y responder consultas sobre el entorno para planificar movimientos o localizar objetos.
+- Análisis de entornos interiores para realidad aumentada: el modelo puede describir la disposición espacial de una habitación a partir de imágenes o reconstrucciones 3D, útil para aplicaciones de AR que necesitan comprender la geometría del espacio.
+- Evaluación de modelos de razonamiento espacial: el checkpoint puede servir como referencia para comparar el impacto de GRPO frente al modelo base en tareas de razonamiento 3D, dado que el repositorio contiene múltiples checkpoints intermedios.
+- Investigación en aprendizaje por refuerzo multimodal: el modelo y sus checkpoints intermedios permiten estudiar la evolución del entrenamiento con GRPO y `verl` en tareas de visión-lenguaje.
+- Asistencia en tareas de inspección de interiores: el modelo puede responder preguntas sobre la presencia y ubicación de objetos en escenas escaneadas, útil en aplicaciones de inventario o inspección automatizada.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +52,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6-7 GB en FP16 para los 3B parámetros del modelo base; en cuantización 4-bit (si se generara) rondaría 2-3 GB, aunque no se publican pesos cuantizados.
-- GPU recomendadas: RTX 4090 (24 GB) o A100/H100 para entrenamiento o inferencia con lotes grandes; RTX 3090/4080 suficientes para inferencia en FP16.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en FP16 (Qwen2.5-VL-3B es un modelo compacto), aunque el procesamiento de imágenes 3D puede incrementar el uso de memoria.
-- Opciones de despliegue: vLLM, TGI y transformers para el modelo base; llama.cpp/Ollama requerirían conversión a GGUF, no disponible en el repositorio.
-- Latencia y throughput: no disponibles. El tamaño del repositorio (390 GB) implica que la descarga completa es costosa; se recomienda descargar solo el checkpoint final si está identificado.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia general para un modelo multimodal de aproximadamente 3.000 millones de parámetros, la inferencia en precisión completa (fp16/bf16) requeriría del orden de 6-8 GB de VRAM, aunque este dato no está confirmado en la model card.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible (no se mencionan vLLM, llama.cpp, Ollama, TGI ni otros).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Icey444/3d-ckpts-v3 | 3B | No disponible | Razonamiento espacial 3D (GRPO + ScanQA) | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen2.5-VL-3B-Instruct | 3B | 32K (modelo base) | Visión-lenguaje generalista | Apache 2.0 | Público |
-| LLaVA-1.5-7B | 7B | 4K | Visión-lenguaje generalista | Apache 2.0 (con restricciones) | Público |
-| SpatialVLM | 3B-7B | No disponible | Razonamiento espacial 2D/3D | No disponible | Público (investigación) |
+| Icey444/3d-ckpts-v3 | ~3.000 millones (heredados) | No disponible | Apache 2.0 | Gated en Hugging Face |
+| Qwen/Qwen2.5-VL-3B-Instruct (modelo base) | ~3.000 millones | No disponible en la información | Apache 2.0 | Público en Hugging Face |
+| Alternativas de razonamiento 3D (p. ej. modelos ajustados sobre ScanQA) | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa con SpatialVLM es la más directa por su enfoque en razonamiento espacial, aunque este último se centra en imágenes 2D con anotaciones espaciales. El modelo de Icey444 se distingue por usar GRPO sobre escenas 3D de ScanQA, pero carece de la documentación y benchmarks públicos de las alternativas.
+El único comparable directo identificable en la información proporcionada es el modelo base `Qwen/Qwen2.5-VL-3B-Instruct`, del que hereda arquitectura, tamaño y licencia. No se dispone de datos de rendimiento comparativo entre ambos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que puede retrasar su uso en producción.
-- Ausencia de benchmarks: no hay métricas publicadas que permitan evaluar su rendimiento real frente al modelo base o alternativas.
-- Tamaño del repositorio: 390,2 GB sugiere múltiples checkpoints; sin documentación sobre cuál es el final, el riesgo de usar un checkpoint intermedio es alto.
-- Especialización estrecha: el fine-tuning sobre ScanQA puede degradar capacidades generales del modelo base (olvido catastrófico), especialmente en tareas de visión 2D no relacionadas con escenas 3D.
-- Idiomas no confirmados: aunque Qwen2.5-VL es multilingüe, no se especifica si el fine-tuning preserva esa capacidad.
-- Riesgo de alucinación: en tareas de localización espacial, el modelo puede inventar posiciones de objetos no presentes en la escena, especialmente si el entrenamiento con GRPO no cubrió suficientes casos negativos.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso gated y la falta de documentación sobre el dataset de entrenamiento (ScanQA tiene sus propios términos) pueden introducir restricciones adicionales.
-- Sin soporte de cuantización publicado: no hay GGUF ni AWQ, lo que limita el despliegue en hardware de gama baja sin trabajo adicional de conversión.
+- Sesgos conocidos: no disponibles en la información proporcionada; al heredar del modelo base, podría arrastrar los sesgos de Qwen2.5-VL-3B-Instruct, pero no se detallan.
+- Riesgo de alucinación: no se documenta; en tareas de razonamiento espacial 3D, el riesgo de respuestas incorrectas sobre posiciones y relaciones de objetos es relevante, pero no hay evaluación publicada.
+- Limitaciones de contexto o idioma: no se especifican la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- El repositorio ocupa 2667,4 GB, lo que indica múltiples checkpoints intermedios; no está claro cuál es el checkpoint final recomendado para inferencia.
+- No se proporcionan instrucciones de uso, pipeline ni ejemplos de inferencia en la información disponible.
+- Al ser un ajuste fino sobre ScanQA, el modelo puede tener un rendimiento limitado fuera del dominio de escenas 3D interiores.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Icey444/3d-ckpts-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
-- Framework verl: https://github.com/volcengine/verl
-- Dataset ScanQA: https://github.com/atr-dbi/ScanQA
-- Paper ScanQA: https://arxiv.org/abs/2112.10482
+- Framework verl: no se proporciona enlace en la información disponible.
+- Dataset ScanQA: no se proporciona enlace en la información disponible.
+- Paper de GRPO: no se proporciona enlace en la información disponible.

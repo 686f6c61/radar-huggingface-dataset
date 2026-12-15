@@ -2,105 +2,89 @@
 
 ## Resumen
 
-Pyannote-Speaker-Diarization (qualcomm/Pyannote-Speaker-Diarization) es una compilación del modelo de diarización de hablantes de pyannote-audio, optimizada y empaquetada por Qualcomm para ejecutarse en dispositivos con sus SoC. El modelo resuelve el problema de "quién habló y cuándo" en una grabación de audio: detecta actividad de voz por fotograma y genera embeddings de identidad de hablante, lo que permite atribuir cada segmento a un interlocutor concreto en reuniones, entrevistas y conversaciones multiparte. No es un modelo generativo ni un sistema de reconocimiento automático del habla: no transcribe, solo segmenta y agrupa por hablante.
+Pyannote-Speaker-Diarization es un modelo de diarizacion de hablantes (identificacion de "quien habla y cuando" en una grabacion de audio) publicado por Qualcomm en Hugging Face como parte de su catalogo Qualcomm AI Hub Models. El modelo detecta la actividad de hablante por fotograma y codifica la identidad del hablante, lo que permite atribuir correctamente intervenciones en conversaciones con multiples participantes, como reuniones, entrevistas o llamadas.
 
-La relevancia de este repositorio es que no distribuye un checkpoint entrenado desde cero, sino artefactos ya exportados y compilados para QAIRT 2.50 con el runtime VOICE_AI de Qualcomm, listos para desplegar en NPU en más de diez plataformas distintas: desde móviles (Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5) hasta portátiles (Snapdragon X Elite, X2 Elite), pasando por plataformas automotrices (SA8295P, SA7255P), industriales (IQ-9075, IQ-8275, QCS8550) y de infraestructura de red (SA8775P). Esto lo sitúa como una pieza de inferencia en el borde (edge) para pipelines de audio en tiempo real.
+Este repositorio no contiene los pesos originales en formato generico, sino artefactos pre-exportados y optimizados para ejecutarse en dispositivos con chipsets Qualcomm (Snapdragon y Dragonwing) mediante el runtime VOICE_AI y el SDK QAIRT. La implementacion de referencia procede del proyecto open source pyannote-audio, y la licencia declarada es MIT.
 
-El modelo se apoya en la implementación de referencia de pyannote-audio en GitHub y conserva la licencia MIT. La model card no publica el número de parámetros, la longitud de contexto ni la composición del dataset de entrenamiento, por lo que varios apartados de esta ficha quedan marcados como no disponibles. En el momento de la consulta el repositorio registra 0 descargas y 0 likes, lo que sugiere una publicación reciente o de uso interno para el ecosistema de Qualcomm AI Hub.
+Su relevancia actual radica en que permite desplegar diarizacion de hablantes en el propio dispositivo (on-device) en moviles, PC con Snapdragon X y plataformas embebidas, sin depender de servicios en la nube, lo que resulta util para aplicaciones de transcripcion, actas automaticas y analisis de audio con requisitos de privacidad y latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (basada en la implementacion de pyannote-audio; red de segmentacion por fotogramas con embeddings de hablante) |
-| Parametros totales | no disponible |
-| Longitud de contexto | no disponible (procesa audio por ventanas, no texto) |
-| Tipos de cuantizacion | exportacion en precision mixed_with_float para el runtime VOICE_AI; no se documentan otros esquemas (INT8, INT4, GGUF, AWQ) |
-| Idiomas soportados | no disponible (la tarea de diarizacion es independiente del idioma, pero no se declara soporte explicito) |
+| Arquitectura | No disponible (modelo de diarizacion basado en la implementacion de pyannote-audio; detalles de capas no especificados en la model card) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Precision mixta con float (mixed_with_float) en los artefactos exportados para VOICE_AI |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | artefactos compilados para QAIRT 2.50 distribuidos en .zip por chipset; pesos de origen en PyTorch (formato concreto no especificado) |
-| Tarea | audio-classification (diarizacion de hablantes: deteccion de actividad de voz y codificacion de identidad) |
-| Runtime | VOICE_AI |
-| SDK | QAIRT 2.50 |
-| Tamano de entrada | no disponible |
-| Fecha de publicacion | 2026-10-07 |
+| Formato de pesos | Artefactos pre-exportados para Qualcomm AI Hub (runtime VOICE_AI, SDK QAIRT); el repositorio declara libreria pytorch |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que esta version se basa en la implementacion de Pyannote-Speaker-Diarization disponible en el repositorio pyannote/pyannote-audio. La arquitectura concreta, el numero de parametros y la configuracion de capas no se detallan en la informacion proporcionada. Las etiquetas del repositorio incluyen la referencia arXiv:1911.01255, que corresponde al paper asociado a la implementacion de pyannote citada por el autor.
+La model card no detalla la arquitectura interna del modelo ni el proceso de entrenamiento. Se indica que el modelo se basa en la implementacion de Pyannote-Speaker-Diarization disponible en el repositorio pyannote-audio de GitHub, y que su funcion es detectar actividad de hablante por fotograma y codificar la identidad del hablante para permitir la atribucion multi-hablante.
 
-El modelo produce dos salidas complementarias: actividad de hablante por fotograma (deteccion de voz) y una representacion de identidad de hablante que permite agrupar segmentos de la misma persona. Esta combinacion es la que habilita la atribucion multiparte sin necesidad de voces preregistradas.
-
-No hay informacion en la model card sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste como RLHF o DPO. El material publicado se centra exclusivamente en el proceso de exportacion, compilacion y despliegue: pesos pre-exportados para distintos chipsets y una via alternativa de exportacion personalizada mediante la libreria ai-hub-models (pesos ajustados, formas de entrada propias y configuraciones de dispositivo y runtime a medida). Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion alternativos.
+El repositorio de Qualcomm contiene ficheros pre-exportados optimizados para distintos chipsets Qualcomm, generados con la libreria Qualcomm AI Hub Models y compilados, perfilados y evaluados mediante Qualcomm AI Hub Workbench. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset, ni tecnicas de ajuste como RLHF o DPO, ya que el modelo no es un modelo de lenguaje.
 
 ## Capacidades
 
-- Diarizacion de hablantes: identifica "quien hablo cuando" en grabaciones con multiples interlocutores.
-- Deteccion de actividad de voz por fotograma, con marca temporal de los turnos de palabra.
-- Codificacion de identidad de hablante, que permite agrupar segmentos pertenecientes a la misma persona a lo largo de una conversacion.
-- Aplicable a reuniones, entrevistas y conversaciones multiparte en general, segun la descripcion del autor.
-- No realiza reconocimiento automatico del habla: no genera transcripciones, solo segmentacion y atribucion.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta soporte para agentes ni razonamiento multi-paso.
-- No se documenta soporte multilingue explicito (la tarea es intrinsecamente independiente del idioma, pero no hay declaracion del autor al respecto).
-- No se documentan capacidades de vision, audio generativo, ni modos de razonamiento extendido.
+- Diarizacion de hablantes: identifica "quien habla y cuando" en grabaciones de audio.
+- Deteccion de actividad de hablante por fotograma.
+- Codificacion de identidad de hablante para atribucion en conversaciones multi-participante.
+- Adecuado para audio de reuniones, entrevistas y conversaciones con multiples interlocutores.
+- Ejecucion on-device en chipsets Qualcomm (Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, 8 Elite Gen 5, 8 Elite Gen 6, X Elite, X2 Elite, X Plus 8-Core, Dragonwing IQ-8275, IQ-9075, QCS8550, SA8775P, SA7255P, SA8295P, entre otros).
+- No se documentan capacidades de generacion de texto, vision, tool calling, agentes ni razonamiento multi-paso, al tratarse de un modelo de clasificacion de audio.
 
 ## Casos de uso
 
-- Actas de reunion en movil: la diarizacion se ejecuta en la NPU del Snapdragon y permite etiquetar cada intervencion antes de enviar el audio a un servicio de transcripcion en la nube, reduciendo el ancho de banda necesario al no tener que subir el audio completo.
-- Subtitulado en directo con atribucion: en una aplicacion de accesibilidad, el modelo segmenta los turnos de palabra en tiempo real y el texto transcrito por un motor ASR se etiqueta con el hablante correspondiente.
-- Analisis de llamadas en centros de contacto: sobre plataformas como SA8775P o QCS8550, permite separar las intervenciones del agente y del cliente para calcular tiempos de habla, solapamientos e interrupciones.
-- Grabadoras y dispositivos de captura de voz: en un dispositivo con Snapdragon 8 Gen 3 o 8 Gen 1, la diarizacion se ejecuta de forma local y permite indexar notas de voz por interlocutor sin salida de datos del dispositivo.
-- Cabina de automocion: en las plataformas SA8295P y SA7255P, el modelo puede distinguir al conductor del acompanante para dirigir respuestas de un asistente de voz solo al hablante relevante.
-- Reuniones en portatil: sobre Snapdragon X Elite o X2 Elite, se integra en aplicaciones de videoconferencia para anotar participantes y generar resumenes por persona en el propio equipo.
-- Audio industrial y de vigilancia: en los modulos IQ-9075 e IQ-8275, permite procesar streams de audio en el borde para detectar y clasificar conversaciones sin depender de conectividad cloud.
-- Investigacion cualitativa y periodismo: sobre entrevistas largas, genera una primera segmentacion por hablante que acelera la fase de transcripcion y analisis manual.
-- Pipelines de post-produccion de audio: la salida por fotogramas y los embeddings de hablante se pueden usar para separar pistas o etiquetar material de archivo antes de un procesado posterior.
+- Transcripcion de reuniones con atribucion de hablante: el modelo segmenta el audio y asigna cada intervencion a un hablante, lo que permite generar actas con nombres o etiquetas de participante en lugar de texto plano sin atribucion.
+- Actas automaticas en aplicaciones de productividad: integrado en una app de notas de voz en movil o PC con Snapdragon, permite separar intervenciones en el propio dispositivo sin enviar audio a la nube, reduciendo latencia y cumpliendo requisitos de privacidad.
+- Entrevistas y periodismo: permite identificar turnos de pregunta y respuesta en grabaciones de entrevistas, facilitando la edicion posterior y la generacion de transcripciones estructuradas.
+- Analisis de llamadas de atencion al cliente: separa la voz del agente y la del cliente para medir tiempos de habla, solapamientos e interrupciones, metricas utiles en control de calidad.
+- Sistemas de videoconferencia: permite resaltar visualmente al hablante activo o etiquetar subtitulos en tiempo real en dispositivos con chipsets Qualcomm.
+- Investigacion en procesamiento de audio: sirve como componente de diarizacion en pipelines de analisis acustico, por ejemplo para estudiar dinamicas de conversacion o generar datasets etiquetados por hablante.
+- Dispositivos embebidos y automocion: los artefactos para plataformas como SA8295P o Dragonwing IQ-9075 permiten incorporar diarizacion en sistemas de infoentretenimiento o dispositivos IoT con capacidad de audio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la existencia de una seccion de resumen de rendimiento y enlaza a la pagina de Qualcomm AI Hub del modelo para consultar metricas por dispositivo, pero no incluye cifras concretas en el repositorio de Hugging Face.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que Qualcomm AI Hub Workbench compila, perfila y evalua el modelo, y que hay detalles de rendimiento por dispositivo en la seccion "Performance Summary", pero los valores concretos no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- El modelo no esta pensado para GPU de escritorio: los artefactos distribuidos son binarios compilados para el runtime VOICE_AI de Qualcomm sobre QAIRT 2.50, y se ejecutan en la NPU/Hexagon del SoC de destino.
-- Chipsets con artefactos pre-exportados: Snapdragon 8 Elite Gen 5 For Galaxy, Snapdragon 8 Elite For Galaxy, Snapdragon X2 Elite, Snapdragon X Elite, Snapdragon 8 Gen 3, Snapdragon 8 Gen 1, Qualcomm Dragonwing IQ-8275, Dragonwing QCS8550 (proxy), Dragonwing IQ-9075, SA8775P, SA7255P y SA8295P.
-- VRAM estimada: no disponible, ya que no se publican los parametros totales del modelo ni su huella de memoria.
-- GPU de consumo (RTX 4090 y similares): no aplica a esta distribucion. La implementacion upstream de pyannote-audio si puede ejecutarse en CPU o GPU con PyTorch, pero este repositorio no documenta una ruta CUDA.
-- Opciones de despliegue: descarga directa de los .zip pre-exportados por chipset, o exportacion personalizada mediante la libreria Qualcomm AI Hub Models (pesos ajustados, formas de entrada propias y configuracion de dispositivo/runtime).
-- Herramientas asociadas: Qualcomm AI Hub Workbench para compilar, perfilar y evaluar el modelo en dispositivos alojados.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible (no se especifica el tamano del modelo ni el consumo de memoria).
+- GPU recomendadas: no aplica en el sentido habitual; el modelo esta optimizado para chipsets Qualcomm con runtime VOICE_AI y SDK QAIRT.
+- Cabe en consumer GPU: no se documenta soporte para GPU de consumo (NVIDIA/AMD); los artefactos publicados son para chipsets Qualcomm.
+- Chipsets soportados segun los artefactos publicados: Snapdragon 8 Elite Gen 5 for Galaxy, Snapdragon 8 Elite for Galaxy, Snapdragon X2 Elite, Snapdragon X Elite, Snapdragon X Plus 8-Core, Snapdragon 8 Gen 3, Snapdragon 8 Gen 1, Dragonwing IQ-8275, QCS8550 (proxy), SA8775P, Dragonwing IQ-9075, SA7255P, SA8295P, Snapdragon 8 Elite Extreme Gen 6 y Snapdragon 8 Elite Gen 6.
+- Opciones de despliegue: runtime VOICE_AI con SDK QAIRT (versiones 2.50 y 2.51 en los artefactos listados); exportacion personalizada mediante Qualcomm AI Hub Models (version v0.68.0 referenciada). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / entrada | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| qualcomm/Pyannote-Speaker-Diarization | Diarizacion de hablantes, exportado para NPU Qualcomm | no disponible | audio por ventanas, no disponible | MIT | Artefactos por chipset en Hugging Face y Qualcomm AI Hub | Optimizado para QAIRT 2.50 y runtime VOICE_AI |
-| pyannote/speaker-diarization-3.1 (upstream) | Pipeline de diarizacion sobre PyTorch | no disponible en la informacion proporcionada | no disponible | no disponible en la informacion proporcionada | Hugging Face | Referencia de partida de esta version; requiere acceso y ejecucion en CPU/GPU |
-| pyannote/segmentation-3.0 (upstream) | Modelo de segmentacion de hablante | no disponible en la informacion proporcionada | no disponible | no disponible en la informacion proporcionada | Hugging Face | Componente de segmentacion del pipeline de diarizacion |
-| NVIDIA NeMo MSDD | Diarizacion multi-escala sobre NeMo | no disponible en la informacion proporcionada | no disponible | no disponible en la informacion proporcionada | NGC / GitHub | Alternativa orientada a despliegue en GPU NVIDIA |
+| Modelo | Tipo | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|
+| Pyannote-Speaker-Diarization (Qualcomm) | Diarizacion de hablantes optimizada para chipsets Qualcomm | MIT | Artefactos pre-exportados en Hugging Face para runtime VOICE_AI | Orientado a despliegue on-device en Snapdragon y Dragonwing |
+| pyannote-audio (implementacion original) | Diarizacion de hablantes | No disponible en la informacion proporcionada | Repositorio GitHub pyannote/pyannote-audio | Implementacion de referencia en la que se basa el modelo de Qualcomm |
+| Otras alternativas de diarizacion | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas opciones en la informacion proporcionada. La diferencia principal y verificable es el objetivo de despliegue: la version de Qualcomm esta empaquetada para inferencia en NPU de dispositivos moviles, automotrices e industriales, mientras que las alternativas se distribuyen como pesos PyTorch para ejecucion en CPU o GPU.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la informacion proporcionada, por lo que la comparativa se limita a la relacion con la implementacion original de pyannote-audio.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero cualquier sistema de diarizacion puede degradarse con acentos poco representados, ruido de fondo, solapamiento de voces o audio telefónico de banda estrecha.
-- Riesgo de asignacion incorrecta de hablante en conversaciones con voces muy similares, cambios de tono marcados o segmentos de voz muy cortos. No hay metricas de DER (Diarization Error Rate) publicadas en la informacion disponible.
-- La diarizacion no implica transcripcion: para obtener texto es necesario encadenar un motor ASR independiente.
-- No se declaran idiomas soportados ni limites de duracion de audio; la ventana de contexto en terminos de texto no aplica a este modelo.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones de los pesos de origen de pyannote-audio si se redistribuyen artefactos derivados.
-- El uso esta fuertemente acoplado al hardware: los binarios pre-exportados solo funcionan en los chipsets y versiones de SDK listados (QAIRT 2.50). Cambiar de SoC o de version de SDK exige reexportar el modelo.
-- Consideraciones legales y de privacidad: la diarizacion de conversaciones puede constituir tratamiento de datos biométricos o de voz en determinadas jurisdicciones; hay que revisar el cumplimiento del RGPD antes de usarla en produccion.
-- El repositorio registra 0 descargas y 0 likes, y la fecha de publicacion es muy reciente, por lo que no hay evidencia de uso en produccion ni validacion independiente.
-- No se documenta soporte de tool calling, agentes ni integracion con frameworks de orquestacion, por lo que no es sustituible por un LLM en flujos conversacionales.
+- La model card no documenta sesgos conocidos del modelo.
+- No se dispone de informacion sobre tasas de error de diarizacion (DER) ni sobre el riesgo de atribucion incorrecta de hablantes.
+- No se especifican los idiomas soportados ni el rendimiento en audio no ingles.
+- La licencia MIT permite uso comercial, pero se recomienda revisar las condiciones de los artefactos exportados y del SDK QAIRT de Qualcomm, que pueden tener terminos adicionales.
+- Los artefactos publicados estan ligados a chipsets y versiones de SDK concretas (QAIRT 2.50 y 2.51); el despliegue en otros dispositivos requiere exportacion personalizada con Qualcomm AI Hub Models.
+- El repositorio no contiene pesos en formato generico (safetensors, GGUF); para uso fuera de chipsets Qualcomm habria que acudir a la implementacion original de pyannote-audio.
+- No se documenta el numero de hablantes maximo soportado ni la duracion maxima de audio procesable.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/qualcomm/Pyannote-Speaker-Diarization
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/pyannote_speaker_diarization
-- Implementacion en Qualcomm AI Hub Models (v0.64.0): https://github.com/qualcomm/ai-hub-models/blob/v0.64.0/src/qai_hub_models/models/pyannote_speaker_diarization
-- Libreria Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models
+- Modelo en Hugging Face: https://huggingface.co/qualcomm/Pyannote-Speaker-Diarization
+- Implementacion original de pyannote-audio: https://github.com/pyannote/pyannote-audio
+- Libreria Qualcomm AI Hub Models: https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/pyannote_speaker_diarization
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Implementacion de referencia de pyannote-audio: https://github.com/pyannote/pyannote-audio
-- Paper asociado en las etiquetas del modelo: https://arxiv.org/abs/1911.01255
-- Demo grafica del modelo: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/pyannote_speaker_diarization/web-assets/model_demo.png
+- Registro en Qualcomm AI Hub: https://myaccount.qualcomm.com/signup
+- Paper de referencia (arXiv:1911.01255): https://arxiv.org/abs/1911.01255
+- Web de Qualcomm: https://www.qualcomm.com/

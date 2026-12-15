@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/bge-m3-CT2",
   "created_at": "2026-12-12T02:52:01.000Z",
-  "updated_at": "2026-12-12T02:52:26.000Z",
+  "updated_at": "2026-12-14T22:08:25.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

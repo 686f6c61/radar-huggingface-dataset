@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Fight and Violence Detection es un caso de uso de analitica para metro (transporte ferroviario urbano) publicado por Intel en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue que empaqueta Qwen3.5-2B, un modelo de lenguaje y vision (VLM) de Alibaba bajo licencia Apache-2.0, cuantizado a INT4 en formato OpenVINO IR y acompanado de scripts de ejemplo que lo aplican a la deteccion de peleas y agresiones fisicas en imagenes y flujos de video. El identificador del repositorio agrupa pesos pre-cuantizados, un clip de video de muestra y codigo Python de inferencia.
+Intel/fight-and-violence-detection es una demo de deteccion de peleas y violencia desarrollada por Intel, empaquetada como modelo de vision-lenguaje (VLM) listo para ejecutarse localmente con OpenVINO GenAI. No es un modelo entrenado desde cero: se construye sobre el VLM Qwen3.5-2B de Alibaba (licencia Apache-2.0), pre-cuantizado a INT4 en formato OpenVINO IR, y se orienta a un caso de uso de analitica urbana (Metro Analytics): detectar actividad fisicamente agresiva en imagenes y flujos de video y mostrar una alerta en pantalla.
 
-El problema que aborda es el filtrado automatico de incidentes violentos en entornos de vigilancia: plataformas, tornos, pasillos y zonas restringidas. En lugar de entrenar un clasificador binario especifico, el ejemplo formula la tarea como una pregunta en lenguaje natural al VLM ("does this image show people boxing, punching, or physically fighting each other?"), de modo que la misma tuberia puede reorientarse a otros comportamientos editando el prompt, sin reentrenamiento.
-
-Su relevancia actual es doble: por un lado demuestra el patron de reutilizacion de un VLM generico como clasificador de alerta con umbrales de prompt, y por otro documenta el despliegue local en CPU y GPU mediante OpenVINO GenAI y DLStreamer, sin dependencia de servicios en la nube. El repositorio es pequeno (0,1 GB) y tiene un uso muy limitado en la comunidad (133 descargas, 1 like), lo que conviene tener en cuenta al evaluarlo para produccion.
+El modelo recibe una imagen (un fotograma de video) y un prompt en lenguaje natural que pregunta si se observa boxeo, punetazos o pelea fisica; responde con un unico token "yes" o "no". Las muestras incluidas procesan un video muestreando un fotograma cada `FRAME_STRIDE` fotogramas y superponen un banner "VIOLENCE DETECTED" cuando la respuesta es afirmativa. Su relevancia actual reside en que demuestra un pipeline completo de alerta visual en el borde (CPU/GPU Intel) sin depender de la nube, usando un VLM pequeno (2B) cuantizado a INT4 y ejecutado con OpenVINO 2026.4.1 y DLStreamer 2026.2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model basado en Qwen3.5-2B (transformer multimodal) |
-| Parametros totales | 2 mil millones (heredados del modelo base Qwen3.5-2B) |
+| Arquitectura | VLM basado en Qwen3.5-2B (transformer vision-lenguaje); los detalles internos de la arquitectura base no se detallan en la model card |
+| Parametros totales | 2B (heredados de Qwen3.5-2B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | INT4 (unica precision soportada por el script de exportacion) |
-| Idiomas soportados | en (ingles) |
-| Licencia | MIT (pesos derivados de Qwen3.5-2B, Apache-2.0) |
-| Formato de pesos | OpenVINO IR (modelo y tokenizer); no se distribuyen safetensors ni GGUF |
+| Idiomas soportados | ingles (en) |
+| Licencia | MIT |
+| Formato de pesos | OpenVINO IR (carpeta `qwen3_5_2b_int4_ov/` con pesos y tokenizer); modelo base en PyTorch/Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.5-2B, un VLM de Alibaba con 2 mil millones de parametros que procesa pares imagen-texto y genera texto autoregresivo. Intel no aporta entrenamiento propio: el repositorio contiene una conversion a OpenVINO IR y una cuantizacion INT4 del modelo base, junto con el tokenizer. No se documentan en la model card el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO; esos datos corresponden al modelo original de Qwen y no se reproducen aqui.
+El modelo es un VLM derivado de Qwen3.5-2B (Alibaba, Apache-2.0) convertido y cuantizado a INT4 en formato OpenVINO IR. La model card no documenta un entrenamiento propio ni fine-tuning especifico para deteccion de violencia: la deteccion se obtiene mediante prompting en lenguaje natural sobre el VLM pre-cuantizado, preguntando si la imagen muestra boxeo, punetazos o pelea fisica y forzando una respuesta de una sola palabra ("yes"/"no"). No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
 
-La innovacion tecnica del artefacto esta en el pipeline de inferencia, no en los pesos. El ejemplo de OpenVINO GenAI muestrea un fotograma cada `FRAME_STRIDE` (15 por defecto) y envia ese fotograma al VLM con un prompt corto y `max_new_tokens = 8`; la respuesta yes/no se mantiene entre inferencias y se superpone como banner de alerta, lo que reduce la carga computacional frente a evaluar cada fotograma. El ejemplo de DLStreamer integra el mismo modelo en una tuberia de video nativa. El soporte se limita a CPU y GPU integrada; la NPU no esta soportada.
+La innovacion tecnica practica esta en el pipeline de despliegue: inferencia local con OpenVINO GenAI (pipeline `VLMPipeline`), muestreo de un fotograma cada `FRAME_STRIDE` (15 por defecto) para mantener la respuesta, retencion de la ultima respuesta entre inferencias y superposicion del banner de alerta. El script `export_and_quantize.sh` solo acepta INT4 (valor por defecto) y no exporta pesos ni cuantiza localmente: descarga el modelo ya cuantizado. La model card advierte explicitamente que la deteccion puede fallar (falsos positivos y falsos negativos) y que el sparring se trata como ejemplo positivo sin distinguirlo de una agresion real.
 
 ## Capacidades
 
-- Clasificacion de violencia en imagenes y video mediante prompt en lenguaje natural, con respuesta de una sola palabra (yes/no).
-- Deteccion de peleas, boxeo, sparring y confrontaciones fisicas; el ejemplo trata el sparring como positivo y no lo distingue de una agresion real.
-- Reorientacion a otros comportamientos (vandalismo, aglomeraciones agresivas) editando el prompt, sin reentrenamiento.
-- Procesamiento de flujo de video con muestreo de fotogramas y persistencia de la alerta entre inferencias.
-- Generacion de texto e imagen-texto a texto propias del VLM base Qwen3.5-2B.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles segun la model card.
-- Capacidades especiales: modo thinking, vision adicional o audio no documentados; la unica modalidad confirmada es imagen mas texto.
+- Clasificacion binaria visual (yes/no) de actividad violenta: boxeo, punetazos y pelea fisica en imagenes y fotogramas de video.
+- Respuesta a prompts en lenguaje natural en ingles; el prompt por defecto pregunta por boxeo, punetazos o pelea fisica.
+- Procesamiento de video mediante muestreo de fotogramas y retencion de estado entre inferencias para generar alertas en pantalla.
+- Ejecucion local en CPU y GPU Intel mediante OpenVINO GenAI; la NPU no esta soportada.
+- Integracion con DLStreamer 2026.2.0 para pipelines de video.
+- Capacidades de generacion de texto, razonamiento, codigo o tool calling del VLM base no estan documentadas ni validadas para este caso de uso; la model card indica que cambiar el prompt requiere validacion separada.
 
 ## Casos de uso
 
-- Seguridad en plataformas y vestibulos de metro: el pipeline evalua fotogramas muestreados de las camaras y activa un banner de alerta cuando el VLM responde afirmativamente, lo que permite al operador revisar el clip antes de escalar el incidente.
-- Monitorizacion de tornos y colas: al aplicar el mismo prompt a las camaras de las canceladoras, se detectan confrontaciones fisicas en zonas de alta densidad de pasajeros, con la ventaja de que la alerta se mantiene entre inferencias y evita parpadeos.
-- Vigilancia de cocheras e instalaciones restringidas: el modelo se ejecuta en CPU o GPU integrada local, sin enviar video a la nube, lo que encaja con requisitos de privacidad de instalaciones criticas.
-- Escalado automatizado de incidentes: al confirmarse violencia, el script puede disparar la captura de video y la notificacion al centro de control, usando la respuesta yes/no como condicion booleana en la logica de negocio.
-- Reorientacion a otros comportamientos sin reentrenar: cambiando el prompt se puede usar el mismo artefacto para vandalismo o aglomeraciones agresivas, lo que reduce el coste de cubrir nuevos casos de uso.
-- Prototipado y evaluacion de VLM en el borde: sirve como referencia para medir latencia y precision de un VLM de 2B cuantizado a INT4 en hardware Intel antes de comprometerse con un despliegue mayor.
-- Filtrado previo en archivos de video: el muestreo cada 15 fotogramas permite procesar grabaciones historicas para localizar segmentos candidatos y reducir el volumen de revision manual.
+- Vigilancia de seguridad en espacios publicos: el modelo analiza fotogramas de camaras y marca alertas cuando detecta peleas, para revision por un operador antes de escalar el incidente.
+- Analitica de transporte (Metro Analytics): monitorizacion de andenes y vagones para detectar agresiones fisicas y activar avisos visuales en el centro de control.
+- Revision de grabaciones de seguridad: procesar videos archivados con muestreo de fotogramas para localizar segmentos con posible violencia y priorizar la revision humana.
+- Alertas en el borde (edge AI): despliegue en equipos con CPU o GPU Intel integrada usando OpenVINO, sin enviar video a la nube, reduciendo latencia y coste de ancho de banda.
+- Filtrado previo en pipelines de video con DLStreamer: usar el VLM como etapa de clasificacion tras la deteccion de personas para reducir el numero de clips que llegan a un operador.
+- Demostraciones y prototipos de seguridad: validar arquitecturas de alerta visual en entornos controlados antes de invertir en un modelo especializado entrenado.
+- Control de acceso o entornos deportivos: detectar sparring o combate en gimnasios y recintos, sabiendo que el modelo no distingue sparring de agresion real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, F1 ni latencia para la tarea de deteccion de violencia, ni comparaciones con clasificadores especializados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al tratarse de un modelo de 2B en INT4, la huella de pesos ronda los 1-1,5 GB, pero la memoria adicional para vision y cache KV no esta documentada.
-- GPU recomendadas: GPU integradas Intel (el ejemplo usa `DEVICE = "GPU"` con cache en disco); no se mencionan A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no confirmado; el soporte declarado es CPU y GPU Intel, sin referencia a GPUs de consumo de NVIDIA o AMD.
-- NPU: no soportada.
-- Opciones de despliegue: OpenVINO GenAI 2026.4.1 con Tokenizers 2026.4.1.0, o DLStreamer 2026.2.0 enlazado a ese stack; la imagen oficial de DLStreamer 2026.2.0 incluye librerias mas antiguas y no es compatible.
-- Requisitos de software: Python 3.11 o superior, FFmpeg para transcodificar el video de muestra, entorno virtual con `--system-site-packages`.
-- Latencia y throughput: no disponibles; el diseno con `FRAME_STRIDE = 15` sugiere que la inferencia por fotograma es el cuello de botella y que no se busca tiempo real denso.
+- VRAM/RAM estimada: el modelo base es de 2B parametros en INT4, por lo que el peso de los pesos ronda 1-1,5 GB; el repo ocupa 0,1 GB (scripts y assets), y el modelo pre-cuantizado se descarga aparte. No se da una cifra oficial de memoria.
+- Dispositivos soportados: CPU y GPU Intel (integrada o dedicada) mediante OpenVINO GenAI; la NPU no esta soportada.
+- GPU consumer: al ser un VLM de 2B en INT4, cabe en GPU integradas Intel y en GPUs dedicadas de gama media; no se especifican modelos concretos.
+- Opciones de despliegue: OpenVINO GenAI (`openvino_genai.VLMPipeline`), DLStreamer 2026.2.0 enlazado a OpenVINO 2026.4.1 y GenAI/Tokenizers 2026.4.1.0; requiere Python 3.11+ y FFmpeg. La imagen oficial de DLStreamer 2026.2.0 incluye librerias mas antiguas y no esta soportada para este modelo.
+- Latencia y throughput: no disponibles. El muestreo cada 15 fotogramas (`FRAME_STRIDE`) sugiere que la inferencia por fotograma es lo bastante costosa como para no ejecutarse en todos los fotogramas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Intel/fight-and-violence-detection | 2B (Qwen3.5-2B INT4) | no disponible | Alerta de violencia via VLM | MIT | Hugging Face, OpenVINO IR |
-| Qwen3.5-2B (base) | 2B | no disponible | VLM generalista | Apache-2.0 | Hugging Face |
-| Clasificadores binarios de violencia especializados | no disponible | no aplica | Clasificacion de imagen | variable | variable |
+| Intel/fight-and-violence-detection | 2B (Qwen3.5-2B INT4) | no disponible | Deteccion de violencia via VLM + prompt | MIT | Hugging Face (OpenVINO) |
+| Qwen3.5-2B | 2B | no disponible | VLM generico | Apache-2.0 | Hugging Face |
+| OpenVINO/Qwen3.5-2B-int4-ov | 2B | no disponible | VLM generico pre-cuantizado INT4 | Apache-2.0 | Hugging Face |
 
-La comparacion con clasificadores especializados no puede cuantificarse porque no hay benchmarks publicados en la informacion disponible. La diferencia cualitativa es que este artefacto no entrena un clasificador, sino que reutiliza un VLM generico con prompt, lo que facilita reorientar la tarea a costa de una precision y latencia no verificadas.
+No se dispone de datos de rendimiento comparativo ni de otros modelos especializados en deteccion de violencia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El sparring se trata como ejemplo positivo y no se distingue de una agresion real; la model card recomienda revisar las alertas antes de actuar.
-- No hay metricas de falsos positivos ni de falsos negativos; el riesgo de alucinacion del VLM al responder yes/no no esta cuantificado.
-- Solo soporta ingles en los prompts y en la documentacion.
-- La licencia del artefacto es MIT, pero los pesos derivan de Qwen3.5-2B (Apache-2.0); conviene verificar el cumplimiento de ambas al redistribuir.
-- El script de exportacion solo acepta INT4 y no exporta pesos ni cuantiza localmente; no hay opcion de FP16 u otras precisiones.
-- La NPU no esta soportada y la imagen oficial de DLStreamer 2026.2.0 no es compatible, lo que complica el despliegue en entornos estandarizados.
-- El repositorio tiene un uso comunitario muy bajo (133 descargas, 1 like) y fue actualizado por ultima vez en noviembre de 2026; no hay evidencia de mantenimiento activo.
-- El muestreo cada 15 fotogramas puede perder incidentes breves entre fotogramas evaluados.
-- No se documentan sesgos demograficos ni de contexto del VLM base; en vigilancia, esto es un riesgo relevante para produccion.
+- La deteccion puede fallar: la model card advierte de falsos positivos y falsos negativos.
+- El modelo trata el sparring como ejemplo positivo y no lo distingue de una agresion real; los avisos deben revisarse antes de actuar.
+- Uso previsto solo como demostracion para revision por operador, no para escalado automatico de incidentes.
+- Cambiar el prompt para detectar otros comportamientos requiere validacion separada.
+- Solo soporta ingles como idioma.
+- Solo CPU y GPU; la NPU no esta soportada.
+- Requiere versiones concretas: OpenVINO 2026.4.1 con GenAI y Tokenizers 2026.4.1.0, o DLStreamer 2026.2.0 enlazado a ese stack; la imagen oficial de DLStreamer 2026.2.0 no es compatible.
+- La licencia MIT del paquete no exime de revisar la licencia Apache-2.0 del modelo base Qwen3.5-2B.
+- Uso en produccion: al ser una demo con validacion limitada, no se recomienda como unico mecanismo de decision en seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Intel/fight-and-violence-detection
 - Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Version pre-cuantizada OpenVINO: https://huggingface.co/OpenVINO/Qwen3.5-2B-int4-ov
-- Documentacion de OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
+- Qwen3.5-2B INT4 OpenVINO: https://huggingface.co/OpenVINO/Qwen3.5-2B-int4-ov
+- Guia de instalacion de OpenVINO GenAI: https://docs.openvino.ai/2026/get-started/install-openvino/install-openvino-genai.html
+- Guia de instalacion de DLStreamer en Ubuntu: https://docs.openedgeplatform.intel.com/dev/edge-ai-libraries/dlstreamer/install/install_guide_ubuntu.html
+- Documentacion de inferencia con OpenVINO GenAI: https://docs.openvino.ai/2026/openvino-workflow-generative/inference-with-genai.html
 - FFmpeg: https://ffmpeg.org/
-- Pagina corporativa de Intel: https://www.intel.com/content/www/us/en/homepage.html

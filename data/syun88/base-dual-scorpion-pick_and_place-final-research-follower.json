@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "syun88/base-dual-scorpion-pick_and_place-final-research-follower",
+  "slug": "syun88-base-dual-scorpion-pick_and_place-final-research-follower",
+  "author": "syun88",
+  "url": "https://huggingface.co/syun88/base-dual-scorpion-pick_and_place-final-research-follower",
+  "created_at": "2026-12-15T07:50:47.000Z",
+  "updated_at": "2026-12-15T07:51:17.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "act",
+    "robotics",
+    "dataset:syun88/base-dual-scorpion-pick_and_place-final-research-follower_20261214_192739",
+    "arxiv:2304.13705",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 51689104,
+  "parameters_human": "51.7M",
+  "storage_bytes": 206800648,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Aggregators - The WealthAdvisor",
+      "url": "https://www.thewealthadvisor.com/aggregators",
+      "snippet": "1 day ago · Buyer guides, rankings & research the industry actually uses. Independently produced reports — downloaded by tens of …Read more"
+    }
+  ]
+}

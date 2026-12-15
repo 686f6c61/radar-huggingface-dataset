@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "linboxin/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored",
+  "slug": "linboxin-qwen4-35b-a3b-lookatmyquant-5-3-17-5gb-uncensored",
+  "author": "linboxin",
+  "url": "https://huggingface.co/linboxin/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB-Uncensored",
+  "created_at": "2026-12-15T05:05:32.000Z",
+  "updated_at": "2026-12-15T05:31:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "uncensored",
+    "abliterated",
+    "qwen4",
+    "moe",
+    "lookatmyquant",
+    "cuda",
+    "text-generation",
+    "en",
+    "base_model:shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB",
+    "base_model:adapter:shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1712592,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": "shinmegamiboson/Qwen4-35B-A3B-LookAtMyQuant-5.3-17.5GB",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

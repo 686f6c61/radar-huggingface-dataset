@@ -2,54 +2,53 @@
 
 ## Resumen
 
-NewsSum V2 es un ajuste fino de `facebook/bart-base` para resumen extractivo de noticias en ingles, entrenado sobre el conjunto BBC News Summary. Lo desarrolla Muzammal Hussain (usuario MHkhan50) como parte de un estudio comparativo sin fuga de datos entre lineas base extractivas, transformadores ajustados y un modelo de lenguaje pequeno. El checkpoint publicado es el de semilla 0 del estudio y esta pensado como referencia reproducible, no como producto.
+`MHkhan50/newssum-bart-base-bbc` es un modelo BART-base afinado (fine-tuned) por Muzammal Hussain para resumen automático de noticias en inglés, entrenado sobre el dataset BBC News Summary. Forma parte del estudio NewsSum V2, una comparación sin fuga de datos entre líneas base extractivas, transformers afinados y un LLM pequeño. El checkpoint publicado corresponde a la semilla 0 del estudio.
 
-El modelo resuelve una tarea muy concreta: dado un articulo de la BBC de 2004-2005, seleccionar y copiar las frases que formarian el resumen en el estilo de la casa. Esto es importante porque las referencias del dataset son extractivas en un 94,8 % (frases copiadas literalmente del articulo), de modo que el modelo aprende seleccion y copia, no abstraccion. El paper asociado concluye que una linea base TextRank sin entrenamiento supera a este modelo en ROUGE-Lsum (82,9 frente a 68,4), lo que convierte al checkpoint en un caso de estudio sobre metricas y sesgos de evaluacion.
+El modelo se basa en `facebook/bart-base`, con 139,47 millones de parámetros totales y una ventana de entrada de hasta 1.024 tokens y salida de hasta 320 tokens. Su propósito es generar resúmenes de artículos periodísticos de la BBC en el estilo de la casa, seleccionando y copiando frases del texto original.
 
-Arquitectura BART encoder-decoder estandar con 139,47 millones de parametros, contexto de entrada de 1024 tokens y salida de hasta 320 tokens. Se distribuye en safetensors (fp16) y en una copia ONNX cuantizada para ejecucion en navegador con Transformers.js. Licencia Apache 2.0, aunque los datos de entrenamiento son material con copyright de la BBC.
+Su relevancia es metodológica más que de rendimiento: el propio autor documenta que una línea base extractiva sin entrenamiento (TextRank con longitud emparejada) obtiene 82,9 ROUGE-Lsum frente a los 68,4 de este modelo, porque las referencias del dataset son extractivas en un 94,8 %. El modelo incluye además una copia ONNX cuantizada para ejecutarse en navegador con Transformers.js.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (BART), 6 capas de encoder y 6 de decoder |
+| Arquitectura | BART (transformer encoder-decoder, seq2seq) |
 | Parametros totales | 139.470.681 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 1024 tokens de entrada; 320 tokens de salida maximos |
-| Tipos de cuantizacion | ONNX q8 (int8) para Transformers.js; pesos originales en fp16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (fp16) y ONNX |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Entrada hasta 1.024 tokens; salida hasta 320 tokens |
+| Tipos de cuantizacion | ONNX cuantizado (q8) para Transformers.js; pesos principales en fp16 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-BART-base: transformer encoder-decoder con atencion bidireccional en el encoder y autorregresiva en el decoder, preentrenado por denoising y ajustado aqui de forma completa (full fine-tuning). El entrenamiento usa AdamW con learning rate 5e-5, batch de 8, schedule lineal con 5 % de warm-up y autocast fp16 sobre una NVIDIA T4. Se aplica early stopping sobre la perdida de validacion: 8 epocas con el mejor punto en la epoca 6. Entrada truncada a 1024 tokens y salida a 320.
+El modelo emplea la arquitectura BART estándar de `facebook/bart-base`, un transformer encoder-decoder con atención bidireccional en el encoder y autoregresiva en el decoder. Se afinó completamente (full fine-tuning) con AdamW, tasa de aprendizaje 5e-5, tamaño de lote 8, planificador lineal con 5 % de warm-up y autocast en fp16 sobre una NVIDIA T4. Se aplicó parada temprana sobre la pérdida de validación: 8 épocas máximas, con el mejor checkpoint en la época 6. Los pesos se almacenan en fp16.
 
-Datos: BBC News Summary, articulos de 2004 y 2005 en cinco tematicas con un resumen por articulo. Se eliminaron 154 articulos casi duplicados de los 2225 originales y se fijo un split 70/15/15 estratificado por tematica: 1449 de entrenamiento, 311 de validacion y 311 de test. Los titulares se retiraron de la entrada. No se menciona RLHF ni DPO; es un ajuste supervisado puro sobre pares articulo-resumen. La innovacion metodologica no esta en el modelo sino en el diseno del estudio: split sin fuga, evaluacion con ROUGE y BERTScore y comparacion con una linea base extractiva ajustada en longitud.
+Los datos de entrenamiento provienen del dataset BBC News Summary (artículos de la BBC de 2004 y 2005, cinco temáticas, un resumen por artículo). Se eliminaron 154 artículos casi duplicados de los 2.225 originales y se hizo una partición fija 70/15/15 estratificada por temática: 1.449 artículos de entrenamiento, 311 de validación y 311 de test. Los titulares se eliminaron de la entrada. Un dato crítico del diseño: los resúmenes de referencia son frases copiadas literalmente del artículo en el 94,8 % de los casos y tienen aproximadamente el 45 % de la longitud del artículo, por lo que el modelo aprendió a seleccionar y copiar frases en estilo BBC, no a redactar resúmenes abstractivos breves.
 
 ## Capacidades
 
-- Generacion de resumenes extractivos de noticias en ingles, con seleccion de frases y estilo de la BBC.
-- Generacion de texto condicionada (seq2seq) mediante `pipeline("summarization")` de Transformers.
-- Ejecucion en navegador mediante Transformers.js con pesos ONNX q8.
-- Decodificacion con beam search (`num_beams=4`) y control de repeticiones (`no_repeat_ngram_size=3`).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No tiene modo thinking ni capacidades de vision o audio.
-- Multilingue: no; solo ingles.
+- Generación de texto mediante resumen extractivo de artículos periodísticos en inglés.
+- Resumen de documentos largos: acepta entradas de hasta 1.024 tokens y genera salidas de hasta 320 tokens.
+- Decodificación con búsqueda por haz (beam search): el ejemplo de uso recomienda `num_beams=4` y `no_repeat_ngram_size=3`.
+- Ejecución en navegador mediante Transformers.js con la copia ONNX cuantizada (dtype q8).
+- Integración directa con la librería `transformers` mediante el pipeline `summarization`.
+- No dispone de soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Resumen de articulos de agencias en ingles dentro de un pipeline de monitorizacion de medios: el modelo reduce un texto de hasta 1024 tokens a unas 136 palabras en estilo periodistico, adecuado para boletines internos.
-- Generacion de extractos para indices de busqueda: al copiar frases literales del original, los fragmentos resultantes son utiles como snippets sin riesgo de parafrasis infiel.
-- Prototipado rapido en navegador: la copia ONNX q8 permite montar una demo de resumen en una pagina web sin backend, util para validar producto antes de invertir en infraestructura.
-- Linea base de evaluacion: sirve como referencia reproducible (semilla 0) para comparar metodos extractivos y abstractivos sobre el mismo split publicado.
-- Docencia e investigacion sobre metricas: permite reproducir el hallazgo de que ROUGE favorece la copia de frases y que TextRank supera al transformer ajustado en este dataset.
-- Filtrado y triaje de noticias: dado el bajo coste de inferencia (139 M de parametros), se puede ejecutar en CPU para preclasificar y resumir volumenes moderados de articulos.
+- Resumen de noticias en pipelines editoriales: el modelo recibe artículos de la BBC de hasta 1.024 tokens y devuelve un resumen de hasta 320 tokens en estilo BBC, adecuado para generar borradores de sumarios que un editor revise después.
+- Clasificación y filtrado de contenidos informativos: al generar resúmenes concisos de artículos largos, se pueden usar como entrada para sistemas de etiquetado temático o de recomendación de noticias.
+- Demostraciones interactivas en navegador: la copia ONNX cuantizada (q8) permite ejecutar el resumen íntegramente en el cliente con Transformers.js, sin servidor, para prototipos y demos educativas.
+- Investigación en evaluación de resumen: el checkpoint sirve como referencia reproducible (semilla 0) en estudios comparativos entre métodos extractivos y transformers afinados sobre BBC News Summary.
+- Generación de resúmenes para boletines internos: en entornos con artículos de estilo similar al de la BBC (2004-2005, cinco temáticas), el modelo produce sumarios coherentes con la longitud de referencia del dataset.
+- Benchmarking de cuantización y despliegue: al incluir versiones fp16 y ONNX q8, es útil para medir el impacto de la cuantización en calidad (ROUGE) y latencia en distintos entornos de ejecución.
+- Docencia y formación en NLP: su tamaño (139 M de parámetros) y su licencia Apache 2.0 lo hacen manejable para prácticas de fine-tuning y evaluación con ROUGE y BERTScore.
 
 ## Benchmarks y rendimiento
 
-Resultados del checkpoint sobre los 311 articulos de test, segun la model card:
+Resultados publicados por el autor en los 311 artículos de test para este checkpoint (semilla 0):
 
 | Metrica | Valor |
 |---|---|
@@ -58,47 +57,46 @@ Resultados del checkpoint sobre los 311 articulos de test, segun la model card:
 | ROUGE-L | 48,4 |
 | ROUGE-Lsum | 68,4 |
 | BERTScore | 55,1 |
-| Longitud media del resumen | 136 palabras |
+| Longitud media (palabras) | 136 |
 
-Media de ROUGE-Lsum en tres semillas de entrenamiento: 67,8 ± 1,3. Comparacion interna del estudio: la linea base TextRank ajustada en longitud obtiene 82,9 ROUGE-Lsum, por encima de este modelo. No se han publicado resultados de MMLU, HumanEval ni GSM8K, que no aplican a esta tarea.
+Media de ROUGE-Lsum en tres semillas de entrenamiento: 67,8 ± 1,3. Línea base TextRank con longitud emparejada (sin entrenamiento) sobre el mismo dataset: 82,9 ROUGE-Lsum, superior al modelo afinado. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 1 GB en fp16 para inferencia (139 M de parametros, unos 280 MB de pesos); en torno a 500 MB en q8 ONNX.
-- GPU recomendadas: cualquier GPU con 2 GB o mas; el entrenamiento se hizo en una NVIDIA T4.
-- Cabe holgadamente en GPU de consumo: GTX 1650, RTX 3060, RTX 4090, e incluso en CPU para lotes pequenos.
-- Despliegue: Transformers con `pipeline`, ONNX Runtime, Transformers.js en navegador, y servidores compatibles con endpoints de Hugging Face.
-- Latencia y throughput: no disponibles de forma medida; por tamano se espera decodificacion de decenas de tokens por segundo en CPU y muy superior en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,3 GB para los pesos (139 M de parámetros), más overhead de activaciones y del runtime; en la práctica cabe en cualquier GPU con 1-2 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es más que suficiente; el autor entrenó en una NVIDIA T4. No requiere A100 ni H100.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer con al menos 2 GB de VRAM; también puede ejecutarse en CPU con latencia aceptable para documentos de hasta 1.024 tokens.
+- Opciones de despliegue: `transformers` (pipeline `summarization`), Transformers.js con ONNX q8 en navegador, y despliegue estándar con TGI, vLLM o llama.cpp no aplica (no hay GGUF; es un modelo encoder-decoder, no un LLM generativo).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ROUGE-Lsum en BBC News Summary | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MHkhan50/newssum-bart-base-bbc | 139 M | 1024 | Ajuste fino BART en BBC News Summary | apache-2.0 | Hugging Face, ONNX |
-| facebook/bart-base | 139 M | 1024 | Preentrenado general, sin ajuste a resumen de noticias | MIT | Hugging Face |
-| TextRank (linea base del estudio) | sin parametros | no aplica | Extractivo no supervisado | no aplica | Codigo en el repositorio del estudio |
-| Un LLM pequeno del estudio | no disponible | no disponible | Generativo | no disponible | no disponible |
-
-En ROUGE-Lsum sobre el mismo test, este checkpoint obtiene 68,4 frente a 82,9 de TextRank. No hay datos publicados del LLM pequeno en la informacion disponible.
+| MHkhan50/newssum-bart-base-bbc | 139,47 M | 1.024 tokens entrada / 320 salida | 68,4 (media 67,8 ± 1,3 en 3 semillas) | Apache 2.0 | Hugging Face (156 descargas) |
+| facebook/bart-base (base sin afinar) | 139,47 M | 1.024 tokens | no disponible | MIT | Hugging Face |
+| TextRank (línea base extractiva, sin entrenamiento) | no aplica | no aplica | 82,9 | no aplica | Código en el repositorio del autor |
+| LLM pequeño del estudio NewsSum V2 | no disponible | no disponible | inferior a TextRank según el título del paper | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio muy estrecho: solo noticias de la BBC de 2004 y 2005 en cinco tematicas; el estilo y los temas no se generalizan.
-- Aprende a copiar frases, no a abstraer; no produce resumenes sinteticos ni condensa ideas.
-- Las metricas ROUGE y BERTScore se calculan contra una unica referencia extractiva y no miden veracidad factual; no se realizo evaluacion humana.
-- Riesgo de alucinacion bajo en la practica por el caracter extractivo, pero puede concatenar frases fuera de orden o perder el hilo argumental del articulo.
-- Solo ingles; no hay soporte multilingue.
-- Los articulos de la BBC estan protegidos por copyright; el autor indica que el modelo es para investigacion y educacion, lo que limita el uso comercial aunque la licencia del checkpoint sea Apache 2.0.
-- Contexto de entrada limitado a 1024 tokens: articulos mas largos se truncan y pueden perder informacion relevante.
-- El hallazgo del paper (TextRank supera al modelo) sugiere que no es la opcion adecuada si el objetivo es maximizar ROUGE en este dataset.
+- Entrenado con solo unos 1.450 artículos de la BBC de 2004 y 2005: el estilo y las temáticas son muy estrechos y no generaliza bien fuera de ese dominio.
+- Las métricas (ROUGE y BERTScore) se calculan contra una única referencia extractiva por artículo; no miden corrección factual y no se realizó evaluación humana.
+- Una línea base TextRank sin entrenamiento obtiene 82,9 ROUGE-Lsum frente a los 68,4 de este modelo; el propio autor lo documenta en el paper.
+- Los artículos de la BBC están protegidos por derechos de autor; el modelo está destinado a investigación y educación, aunque la licencia del checkpoint sea Apache 2.0.
+- Riesgo de alucinación bajo: el modelo tiende a copiar frases del texto, pero puede producir resúmenes incoherentes o incompletos si la entrada se aleja del formato esperado.
+- Solo soporta inglés; no hay capacidades multilingües.
+- No apto para resúmenes abstractivos breves: aprendió a seleccionar y copiar frases, no a redactar.
+- Ventana de entrada limitada a 1.024 tokens: artículos más largos deben truncarse o dividirse.
+- Sesgos derivados de la fuente (BBC, 2004-2005) y de las cinco temáticas del dataset.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MHkhan50/newssum-bart-base-bbc
-- Repositorio del estudio: https://github.com/MHKhan50/NewsSum-Bench
-- Splits publicados: https://github.com/MHKhan50/NewsSum-Bench/blob/main/results/splits.csv
-- Paper en Zenodo: https://doi.org/10.5281/zenodo.24136873
-- Software y resultados en Zenodo: https://doi.org/10.5281/zenodo.24046039
+- Repositorio de código y resultados: https://github.com/MHKhan50/NewsSum-Bench
+- Particiones del dataset: https://github.com/MHKhan50/NewsSum-Bench/blob/main/results/splits.csv
+- Paper (Zenodo): https://doi.org/10.5281/zenodo.24136873
+- Software (Zenodo): https://doi.org/10.5281/zenodo.24046039
 - Dataset BBC News Summary: https://www.kaggle.com/datasets/pariza/bbc-news-summary
+- Demo Space (Transformers.js): https://huggingface.co/spaces/{user}/newssum-demo
 - Modelo base: https://huggingface.co/facebook/bart-base
-- Demo Space (referenciada en la model card): https://huggingface.co/spaces/{user}/newssum-demo

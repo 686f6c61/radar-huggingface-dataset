@@ -2,104 +2,106 @@
 
 ## Resumen
 
-`Daemons-Q/qsh-telecom-qml-ids` es un clasificador tabular publicado en formato ONNX que forma parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación quantum-safe desarrollada por el autor Daemons-Q. El modelo publicado no es una red neuronal ni un transformer: es un bosque aleatorio de 200 árboles de scikit-learn entrenado sobre 7 características de telemetría para clasificar 8 clases (7 tipos de ataque a infraestructura QKD más la clase normal), siguiendo la taxonomía de Al-Kuwari et al. (IET Quantum Communication 7(1), e70028, 2026).
+`Daemons-Q/qsh-telecom-qml-ids` es un clasificador tabular en formato ONNX publicado por el autor Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demo de orquestacion quantum-safe. El artefacto publicado es un bosque aleatorio de scikit-learn con 200 arboles entrenado sobre 7 caracteristicas de telemetria para distinguir 8 clases: 7 tipos de ataque QKD mas el canal normal. No es un modelo de lenguaje: es un clasificador tabular de deteccion de intrusiones (IDS) para redes de distribucion de clave cuantica (QKD).
 
-El interés del repositorio no reside en el clasificador en sí, sino en la comparación de arquitecturas que lo acompaña: junto al bosque aleatorio se documentan un SVC con kernel cuántico (PCA seguido de angle embedding, cuyo kernel de fidelidad equivale exactamente al producto clásico de cosenos al cuadrado) y una QNN variacional con StronglyEntanglingLayers y 25 parámetros. Los tres se evaluaron sobre los mismos datos sintéticos, y los resultados son explícitamente mixtos: el bosque aleatorio alcanza un macro F1 de 0,987, el SVC cuántico 0,832 y la QNN 0,467.
-
-Es relevante ahora como referencia metodológica: el autor documenta con honestidad que se trata de una prueba de concepto de investigación y no de un sistema de producción, que los datos son sintéticos porque no existe ninguna captura real de ataques QKD con licencia comercial, y que la literatura del campo (incluida una encuesta sistemática de 2026) depende mayoritariamente de entornos cuánticos simulados y prácticas de evaluación inconsistentes. El modelo se distribuye bajo licencia Apache-2.0 y puede ejecutarse en navegador mediante onnxruntime-web.
+El modelo se publica como pieza de una comparativa mas amplia entre enfoques clasicos y cuanticos (SVC con kernel cuantico y QNN variacional, ambos binarios y no incluidos en el ONNX). La model card es inusualmente explicita sobre las limitaciones metodologicas del campo: los datos son sinteticos, generados por el propio repositorio, y los resultados publicados en la literatura son mixtos, no uniformemente inferiores al bosque aleatorio. El interes actual reside en la transparencia de la evaluacion y en servir como referencia reproducible para quien trabaje en deteccion de ataques a infraestructura QKD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Random forest (scikit-learn) de 200 árboles, exportado a ONNX |
-| Parametros totales | no disponible (no es un modelo paramétrico en el sentido habitual; el artefacto es un conjunto de 200 árboles de decisión) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificación tabular sobre 7 características por muestra) |
-| Tipos de cuantizacion | no disponible (el artefacto publicado es ONNX sin cuantización declarada) |
-| Idiomas soportados | no aplica (modelo tabular, no procesa texto) |
+| Arquitectura | Random forest (scikit-learn), 200 arboles, 7 caracteristicas de entrada |
+| Parametros totales | No disponible (modelo de arboles, no neuronal; 200 arboles) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (clasificacion tabular por fila) |
+| Tipos de cuantizacion | No disponible (formato ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (clasificacion tabular, sin entrada de texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (ejecutable con onnxruntime y onnxruntime-web) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo publicado es un bosque aleatorio de 200 árboles entrenado con scikit-learn sobre 7 características de telemetría física por sesión. La tarea es de clasificación multiclase con 8 etiquetas: 7 tipos de ataque BB84 más la clase normal. La lista de clases proviene de Al-Kuwari et al., mientras que las 7 características y sus valores de firma son un diseño propio del proyecto. El conjunto de datos es sintético, generado por el módulo `qsh.qml_ids.attacks` del repositorio, y tanto las filas como los pesos entrenados se publican bajo Apache-2.0. El conjunto reportado contiene 2400 muestras.
+El artefacto publicado es un bosque aleatorio de scikit-learn con 200 arboles sobre 7 caracteristicas de telemetria. La model card menciona dos comparaciones offline que no forman parte del ONNX: un SVC con kernel cuantico (PCA seguido de angle embedding, cuyo kernel de fidelidad equivale exactamente al kernel producto clasico prod cos^2((x_i - x'_i)/2)) y una QNN variacional con StronglyEntanglingLayers y 25 parametros. Ambos modelos cuanticos son clasificadores binarios ataque-contra-normal.
 
-El repositorio documenta además dos comparaciones de arquitectura cuántica registradas en tiempo de entrenamiento sobre datos idénticos, que no se incluyen en el ONNX publicado ni se ejecutan en la página de demostración. La primera es un SVC con kernel cuántico que aplica PCA seguido de angle embedding; su kernel de fidelidad es computable de forma clásica en forma cerrada porque no emplea puertas de entrelazamiento. La segunda es una QNN variacional con StronglyEntanglingLayers y 25 parámetros. El tiempo de reloj declarado para el conjunto de experimentos es de 341,5 segundos.
+Los datos de entrenamiento son sinteticos, generados por el propio repositorio (`src/qsh/qml_ids/attacks.py`). Las 8 clases (7 ataques mas normal) siguen la lista de Al-Kuwari et al. (IET Quantum Communication 7(1), e70028, 2026), pero las 7 caracteristicas y sus valores de firma son diseno propio del proyecto, ilustrativos y no ajustados a mediciones reales. La model card indica que no se encontro ninguna captura publica real de ataques QKD. El conjunto de evaluacion reportado tiene 2400 muestras.
 
 ## Capacidades
 
-- Clasificación tabular multiclase: asigna una de 8 etiquetas (7 tipos de ataque QKD más normal) a partir de 7 características de telemetría por sesión.
-- Inferencia en navegador: el artefacto ONNX es compatible con onnxruntime-web, lo que permite ejecución cliente-side sin backend.
-- Integración en pipelines de orquestación quantum-safe: forma parte de la demostración QSMPC-QKD-QHE-AI-Hybrid.
-- Comparación de arquitecturas: el repositorio documenta resultados de un SVC con kernel cuántico y de una QNN variacional sobre los mismos datos, útiles como referencia metodológica.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües: es un clasificador tabular, no un modelo de lenguaje.
+- Clasificacion tabular supervisada en 8 clases: 7 tipos de ataque QKD mas trafico normal.
+- Inferencia en navegador mediante ONNX Runtime Web (tag `onnxruntime-web`).
+- Ejecucion offline en CPU sin dependencias de GPU.
+- Comparativa documentada frente a dos alternativas cuanticas (SVC con kernel cuantico y QNN variacional de 25 parametros), ambas binarias.
+- No soporta generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni capacidades multilingues: es un clasificador tabular puro.
 
 ## Casos de uso
 
-- Detección de tipos de ataque en infraestructura QKD: el modelo clasifica telemetría de sesión BB84 en una de 7 categorías de ataque o normal, con un macro F1 medido de 0,987 sobre datos sintéticos. Adecuado como componente de un sistema de monitorización de seguridad en enlaces cuánticos.
-- Demostración de orquestación quantum-safe: se integra en el proyecto QSMPC-QKD-QHE-AI-Hybrid como el modelo del caso de uso `telecom_ids`, sirviendo para ilustrar cómo encajan clasificadores ligeros en una arquitectura de seguridad post-cuántica.
-- Inferencia en el navegador: gracias a su formato ONNX y a onnxruntime-web, puede desplegarse como clasificador cliente-side en aplicaciones web de demostración o paneles de telemetría sin necesidad de servidor de inferencia.
-- Evaluación comparativa de métodos cuánticos frente a clásicos: el repositorio proporciona cifras medidas sobre el mismo split para bosque aleatorio, SVC con kernel cuántico y QNN variacional, lo que lo convierte en material útil para investigadores que quieran reproducir o contrastar comparaciones de este tipo.
-- Prototipado de detección de intrusiones en redes de telecomunicaciones: aunque el dominio es QKD, el patrón (7 características tabulares, 8 clases, modelo ligero exportado a ONNX) es reutilizable como plantilla para clasificadores de intrusión en otros dominios de telecomunicaciones.
-- Docencia y divulgación sobre límites de los modelos cuánticos: la brecha medida entre el bosque aleatorio (0,987) y la QNN (0,467) sobre los mismos datos sirve como caso de estudio concreto sobre cuándo un enfoque cuántico no aporta ventaja.
+- Deteccion de intrusiones en enlaces QKD: el modelo clasifica telemetria de 7 caracteristicas en una de las 8 categorias (normal o uno de los 7 ataques), lo que permite alertar sobre patrones como intercept-resend o photon-number splitting en un pipeline de monitorizacion.
+- Prototipado en navegador: al publicarse como ONNX y con soporte de onnxruntime-web, puede integrarse en una demo web que reciba telemetria simulada y muestre la clasificacion sin backend.
+- Referencia reproducible para investigacion: el repositorio incluye el generador de datos y los scripts de entrenamiento, lo que permite reproducir las cifras y comparar nuevos enfoques sobre el mismo conjunto sintetico.
+- Evaluacion de metodologias cuanticas: sirve como linea base clasica frente a la que medir SVC con kernel cuantico y QNN variacional en el mismo generador, tal como hace la model card.
+- Educacion y divulgacion sobre QKD: la lista de 8 clases y las firmas de ataque documentadas permiten ilustrar que tipos de ataque existen y como se manifiestan en telemetria.
+- Integracion en pipelines de orquestacion quantum-safe: el modelo forma parte de la demo QSMPC-QKD-QHE-AI-Hybrid, donde puede actuar como componente de decision en un flujo de demostracion.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| `aggregate_accuracy` | 0,986667 |
-| `classical_rf_macro_f1` | 0,986629 |
-| `n_classes` | 8 |
-| `n_samples` | 2400 |
-| `quantum_qnn_accuracy` | 0,875 |
-| `quantum_qnn_binary_f1` | 0,933333 |
-| `quantum_qnn_macro_f1` | 0,466667 |
-| `quantum_qnn_n_params` | 25 |
-| `quantum_svc_accuracy` | 0,908333 |
-| `quantum_svc_binary_f1` | 0,945274 |
-| `quantum_svc_macro_f1` | 0,831611 |
-| `wall_clock_s` | 341,5 |
+| aggregate_accuracy | 0.986667 |
+| classical_rf_macro_f1 | 0.986629 |
+| n_classes | 8 |
+| n_samples | 2400 |
+| quantum_qnn_accuracy | 0.875 |
+| quantum_qnn_binary_f1 | 0.933333 |
+| quantum_qnn_macro_f1 | 0.466667 |
+| quantum_qnn_n_params | 25 |
+| quantum_svc_accuracy | 0.908333 |
+| quantum_svc_binary_f1 | 0.945274 |
+| quantum_svc_macro_f1 | 0.831611 |
+| wall_clock_s | 341.5 |
 
-El autor advierte explícitamente de que la métrica objetivo es el macro F1 y de que la accuracy agregada puede parecer sana mientras la clase que importa no lo está; por eso se reportan ambas. Los resultados de la QNN y del SVC cuántico corresponden a comparaciones de arquitectura registradas en entrenamiento, no a componentes desplegados.
+La model card advierte de que el macro F1 de 0.467 de la QNN equivale practicamente a predecir "ataque" en todas las filas, y que las cifras de los modelos cuanticos corresponden a clasificacion binaria sobre su propio split, no a las 8 clases. Tambien senala que los resultados publicados en la literatura son mixtos: Al-Kuwari et al. (arXiv:2509.14282) reportan un QLSTM hibrido con 94.7% de exactitud y F1 frente a su propio bosque aleatorio, mientras que arXiv:2512.05069 fue retirado por sus autores por limitaciones en la evaluacion experimental.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB, lo que sugiere un artefacto ONNX muy pequeño, pero no se declara una cifra de memoria.
-- GPU recomendadas: no aplica; un bosque aleatorio de 200 árboles exportado a ONNX se ejecuta típicamente en CPU sin necesidad de GPU.
-- Compatibilidad con GPU de consumo: sí, en la práctica cualquier equipo puede ejecutarlo en CPU; no se requieren GPU dedicadas.
-- Opciones de despliegue: onnxruntime (Python, C++, etc.) y onnxruntime-web para navegador, según declara la model card.
-- Latencia y throughput estimados: no disponible; el único dato temporal publicado es el tiempo total de reloj de los experimentos (341,5 s), que no corresponde a latencia de inferencia.
+- VRAM: no aplica; el modelo es un bosque aleatorio de 200 arboles en ONNX y se ejecuta en CPU.
+- GPU recomendadas: ninguna especifica; puede ejecutarse en CPU de servidor o en navegador.
+- Consumo en GPU de consumo: irrelevante, el modelo cabe en cualquier equipo.
+- Despliegue: ONNX Runtime (Python, C++, JS) y onnxruntime-web para navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; la model card solo reporta `wall_clock_s` = 341.5 s para el proceso de entrenamiento/evaluacion completo, no para inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Macro F1 (datos del proyecto) | Licencia |
+| Modelo | Tipo | Clases | Macro F1 reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qsh-telecom-qml-ids (bosque aleatorio publicado) | Random forest / ONNX | no disponible (200 árboles) | no aplica | 0,987 | Apache-2.0 |
-| SVC con kernel cuántico (comparación interna) | PCA + angle embedding + SVC | no disponible | no aplica | 0,832 | Apache-2.0 (mismo repo) |
-| QNN variacional (comparación interna) | StronglyEntanglingLayers | 25 | no aplica | 0,467 | Apache-2.0 (mismo repo) |
-| Al-Kuwari et al., QLSTM híbrido (arXiv:2509.14282) | QLSTM híbrido | no disponible | no aplica | 94,7 % accuracy / 94,7 % F1 (según el paper) | no disponible en la información proporcionada |
-| IACR ePrint 2026/1282 (XGBoost + features físicas) | XGBoost clásico | no disponible | no aplica | 96,9 % recall / 97,6 % precision (BBM92, binario) | no disponible en la información proporcionada |
+| qsh-telecom-qml-ids (este) | Random forest (200 arboles) | 8 | 0.986629 | Apache-2.0 | ONNX en Hugging Face |
+| SVC con kernel cuantico (mismo proyecto) | SVC binario | 2 | 0.831611 | Apache-2.0 | No incluido en el ONNX |
+| QNN variacional (mismo proyecto) | QNN, 25 parametros | 2 | 0.466667 | Apache-2.0 | No incluido en el ONNX |
+| Al-Kuwari et al. QLSTM hibrido | QLSTM | No disponible | 94.7% F1 (su propio split) | No disponible | Paper IET Quantum Communication 7(1) |
+| Isha et al. XGBoost (arXiv:2608.04047) | XGBoost | 8 | 0.8803 | No disponible | Preprint |
 
-Advertencia del autor: el resultado de IACR ePrint 2026/1282 corresponde a un problema distinto (protocolo BBM92, espacio de 24 características, ventanas deslizantes de 30 segundos, detección binaria), por lo que es un ancla de referencia y no una línea base comparable directamente.
+Las cifras no son directamente comparables: cada trabajo usa su propio simulador, sus propias caracteristicas y su propio split. La model card insiste en que estas referencias son anclas, no baselines.
 
 ## Limitaciones y advertencias
 
-- Datos sintéticos: no existe ninguna captura real de ataques QKD con licencia comercial; todas las filas están etiquetadas como sintéticas en cada informe del proyecto.
-- Prueba de concepto, no sistema de producción: el autor lo declara explícitamente en la sección "Honest scope".
-- El modelo publicado es el bosque aleatorio; los resultados cuánticos (SVC y QNN) son comparaciones de arquitectura registradas en entrenamiento y no se ejecutan en la página de demostración.
-- El SVC con kernel cuántico no emplea puertas de entrelazamiento, por lo que su kernel es computable de forma clásica en forma cerrada; no constituye una ventaja cuántica demostrada.
-- Las 7 características y sus valores de firma son un diseño propio del proyecto, no un estándar de la literatura, lo que limita la comparabilidad con otros trabajos.
-- La accuracy agregada puede enmascarar un mal rendimiento en la clase minoritaria relevante; el propio autor recomienda leerla junto al macro F1.
-- El campo de detección de ataques QKD con machine learning es metodológicamente temprano: una encuesta sistemática hasta enero de 2026 (Kaissar, Bou Nassif & Bouridane, Future Internet 18(5):234) concluye que la mayoría de los enfoques dependen de entornos cuánticos simulados y conjuntos de datos heredados, con prácticas de evaluación inconsistentes.
-- Licencia Apache-2.0: permite uso comercial, pero el propio modelo no debe presentarse como un sistema de detección de ataques QKD validado en producción.
-- Idiomas: no aplica; el modelo no procesa texto.
+- Datos completamente sinteticos: las 7 caracteristicas y sus firmas son diseno propio del proyecto, no ajustadas a mediciones reales. No se encontro ninguna captura publica real de ataques QKD.
+- El modelo no es un LLM ni un sistema generativo; no debe evaluarse con criterios de modelos de lenguaje.
+- Las metricas de los modelos cuanticos (SVC y QNN) corresponden a clasificacion binaria sobre su propio split y no son comparables con el macro F1 de 8 clases del bosque aleatorio.
+- La QNN con macro F1 0.467 equivale a predecir "ataque" en todas las filas; su exactitud de 0.875 es enganosa.
+- La model card cita arXiv:2512.05069, retirado por sus autores por limitaciones en la evaluacion experimental, y una revision de Future Internet 18(5):234 (2026) que senala practicas de evaluacion inconsistentes en el campo.
+- El propio autor advierte de que un score sintetico puede no transferirse: QF-LOG (arXiv:2610.25203) reporta macro F1 0.82 en su generador y 0.56 con parametros operativos desplazados.
+- No hay informacion sobre sesgos, alucinacion ni comportamiento multilingue porque no aplican a un clasificador tabular.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; no se documentan restricciones adicionales.
+- El repositorio ocupa 0.0 GB y no registra descargas ni likes, lo que sugiere un proyecto en fase temprana o de demostracion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-telecom-qml-ids
-- Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
-- Paper de referencia de clases y datos: https://arxiv.org/abs/2509.14282 (Al-Kuwari et al., IET Quantum Communication 7(1), e70028, DOI 10.1049/qtc2.70028)
-- Paper citado y retirado por sus autores (evaluación insuficiente): https://arxiv.org/abs/2512.05069
-- Encuesta sistemática de referencia: Kaissar, Bou Nassif & Bouridane, Future Internet 18(5):234 (2026-04-27), DOI 10.3390/fi18050234
-- Ancla clásica de 2026 (BBM92, XGBoost): IACR ePrint 2026/1282
+- Hugging Face: https://huggingface.co/Daemons-Q/qsh-telecom-qml-ids
+- Repositorio GitHub: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
+- Al-Kuwari et al., IET Quantum Communication 7(1), e70028: https://doi.org/10.1049/qtc2.70028
+- Al-Kuwari et al., preprint: https://arxiv.org/abs/2509.14282
+- arXiv:2512.05069 (retirado): https://arxiv.org/abs/2512.05069
+- arXiv:2608.04047 (Isha et al., XGBoost): https://arxiv.org/abs/2608.04047
+- arXiv:2610.25203 (QF-LOG): https://arxiv.org/abs/2610.25203
+- arXiv:2508.12749 (anomalias en receptor QKD experimental): https://arxiv.org/abs/2508.12749
+- Kaissar, Bou Nassif & Bouridane, Future Internet 18(5):234: https://doi.org/10.3390/fi18050234
+- IACR ePrint 2026/1282: https://eprint.iacr.org/2026/1282

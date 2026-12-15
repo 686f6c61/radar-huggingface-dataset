@@ -2,104 +2,91 @@
 
 ## Resumen
 
-SLM-30M-Base es un modelo de lenguaje de 30 millones de parametros con arquitectura GPT decoder-only, desarrollado por el usuario AkkiMaharaj y publicado en Hugging Face bajo licencia MIT. Se trata de un proyecto personal de aprendizaje: el autor lo entreno integramente desde cero (tokenizador incluido) con el objetivo de comprender el funcionamiento interno de un transformer, no de competir con modelos de produccion. El propio autor indica explicitamente que no esta pensado para uso en produccion.
+SLM-30M-Base es un modelo de lenguaje de 30 millones de parametros con arquitectura GPT decoder-only, desarrollado por AkkiMaharaj como proyecto personal de aprendizaje. Su objetivo explicito es entender desde dentro el funcionamiento de un modelo de lenguaje: tokenizacion, atencion y bucle de entrenamiento, implementandolo todo desde cero en lugar de recurrir a librerias de alto nivel.
 
-El modelo consta de 8 capas, 8 cabezas de atencion, una dimension de embedding de 512 y una ventana de contexto de solo 512 tokens, con embeddings de entrada y salida atados (weight tying). Usa atencion escalada de PyTorch (`scaled_dot_product_attention`, con FlashAttention cuando esta disponible). Se entreno sobre un unico volcado de Wikipedia en ingles (`wikimedia/wikipedia`, `20231101.en`) con un tokenizador BPE a nivel de byte de vocabulario reducido (16.384 tokens).
+El modelo se entreno exclusivamente sobre un volcado de Wikipedia en ingles (`wikimedia/wikipedia`, `20231101.en`), con un tokenizador BPE byte-level propio de 16.384 tokens y una ventana de contexto de solo 512 tokens. No ha pasado por fine-tuning para ninguna tarea downstream; el autor remite a una variante `slm-30m-qa` para preguntas y respuestas.
 
-Su relevancia es fundamentalmente didactica y de investigacion: sirve como caso minimo y reproducible para estudiar tokenizacion, atencion y el bucle de entrenamiento de un GPT, asi como para experimentar con pipelines de inferencia a coste practicamente nulo. Existe una variante ajustada para preguntas y respuestas, `slm-30m-qa`, mencionada por el autor. No se han publicado resultados de benchmarks ni cifras de tokens totales vistos durante el entrenamiento.
+Su relevancia es fundamentalmente didactica: sirve como referencia minima y reproducible para estudiar el ciclo completo de preentrenamiento de un transformer causal, no como herramienta de produccion. El propio autor advierte de que no es comparable a LLMs de produccion y de que puede generar texto incoherente o repetitivo fuera de distribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT decoder-only (transformer denso) |
-| Parametros totales | 30 millones (aproximado, segun el autor) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | GPT decoder-only (transformer causal) |
+| Parametros totales | 30 millones (aproximado, segun nombre y descripcion) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (no se publican pesos cuantizados) |
-| Idiomas soportados | ingles (`en`) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `.pt` (carga mediante `torch.load("latest.pt")`); no se publican safetensors ni GGUF |
-| Capas | 8 |
-| Cabezas de atencion | 8 |
-| Dimension de embedding | 512 |
-| Vocabulario | 16.384 tokens (BPE a nivel de byte, propio) |
-| Weight tying | si (embeddings de entrada y salida compartidos) |
-| Tamano del repositorio | 0,4 GB |
-| Fecha de publicacion en Hugging Face | 25 de septiembre de 2026 |
+| Formato de pesos | PyTorch (`latest.pt`, pickle completo o state_dict) |
+
+Datos adicionales de arquitectura: 8 capas, 8 cabezas de atencion, dimension de embedding 512, embeddings de entrada y salida con pesos compartidos (weight tying). Tamano del repositorio: 0,4 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only clasico al estilo GPT, con 8 capas y 8 cabezas de atencion sobre una dimension de modelo de 512, y con los embeddings de entrada y salida atados para reducir el numero de parametros. La capa de atencion se implementa con `torch.nn.functional.scaled_dot_product_attention`, lo que permite aprovechar FlashAttention en hardware compatible sin cambiar el codigo. El tokenizador es un BPE a nivel de byte entrenado desde cero con un vocabulario de 16.384 entradas, deliberadamente reducido respecto a los 50.000-100.000 tokens habituales en modelos de produccion.
+El modelo es un transformer decoder-only clasico de estilo GPT, con 8 capas y 8 cabezas de atencion sobre una dimension de embedding de 512. Emplea `scaled_dot_product_attention` de PyTorch (con FlashAttention cuando esta disponible) y comparte los pesos entre la capa de embedding de entrada y la proyeccion de salida, una practica habitual para reducir parametros en modelos pequenos.
 
-El entrenamiento se hizo sobre un unico dump de Wikipedia en ingles (`wikimedia/wikipedia`, configuracion `20231101.en`), sin mezcla de otras fuentes. El optimizador es AdamW con beta1 = 0,9, beta2 = 0,95 y weight decay de 0,1; el scheduler es un annealing coseno con warmup, con pico de 1e-3 y minimo de 1e-4. Para estabilizar el entrenamiento se usaron acumulacion de gradientes y clipping de gradientes con umbral 1,0. El autor no publica el numero total de tokens vistos (la model card deja ese campo como plantilla sin rellenar), ni detalla el numero de pasos, el tamano de batch efectivo ni si hubo fases de ajuste adicionales. No se menciona RLHF, DPO ni ningun tipo de alineacion; se trata de un modelo exclusivamente preentrenado, sin fine-tuning posterior.
+El preentrenamiento se realizo sobre un unico volcado de Wikipedia en ingles con tokenizador BPE byte-level de vocabulario 16.384. El optimizador fue AdamW (beta1=0,9, beta2=0,95, weight decay 0,1) con un schedule de cosine annealing con warmup (pico 1e-3, minimo 1e-4), acumulacion de gradientes y clipping de gradientes a 1,0. El numero total de tokens vistos no esta publicado: la propia model card deja un marcador sin rellenar para ese dato. No se menciona RLHF, DPO ni ninguna fase de alineacion posterior.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica en ingles, con calidad limitada a nivel de n-gramas y frases cortas.
-- Continuacion de texto a partir de un prompt breve, siempre dentro del limite de 512 tokens de contexto.
-- Modelado de lenguaje a nivel de caracter/token (util para calcular perplejidad en corpus de prueba).
-- Capacidad muy limitada de coherencia a medio plazo: el autor advierte de texto incoherente o repetitivo fuera de la distribucion de entrenamiento.
-- No dispone de soporte de tool calling ni function calling.
-- No dispone de modo agente, planificacion multi-paso ni razonamiento explicito (no hay thinking mode).
-- No soporta vision, audio ni otras modalidades.
-- Multilingue: no. Solo ingles.
-- Existe una variante ajustada para preguntas y respuestas, `slm-30m-qa`, aunque no se documentan sus detalles en la informacion disponible.
+- Generacion de texto autoregresiva en ingles, limitada a la ventana de 512 tokens.
+- Modelado de lenguaje causal basico: continuacion de prompts y generacion de texto libre.
+- Capacidad de aprendizaje de patrones sintacticos y estadisticas del ingles presentes en Wikipedia.
+- No dispone de tool calling ni function calling.
+- No dispone de soporte para agentes ni razonamiento multi-paso.
+- No dispone de modo de razonamiento explicito (etiquetas think) ni de vision o audio.
+- Multilingue: no; solo ingles.
+- No ha recibido fine-tuning para tareas downstream (el autor remite a `slm-30m-qa` para Q&A).
 
 ## Casos de uso
 
-- Docencia de arquitecturas transformer: el modelo es lo bastante pequeno (30M parametros, fichero de pesos de ~0,12 GB en fp32) como para cargarse en CPU y recorrerlo capa por capa en un aula o en un cuaderno de Jupyter, mostrando como se calcula la atencion y como se genera token a token.
-- Banco de pruebas de pipelines de inferencia: sirve para validar integraciones con PyTorch, `scaled_dot_product_attention`, compilacion con `torch.compile` o empaquetado en contenedores sin consumir GPU cara, ya que el coste por iteracion es minimo.
-- Reproduccion de experimentos de tokenizacion: al incluir un tokenizador BPE propio de 16.384 tokens, permite comparar el impacto del tamano de vocabulario en la perplejidad y en la longitud efectiva de las secuencias frente a vocabularios mayores.
-- Investigacion sobre escalado con recursos limitados: util como punto de partida en estudios de leyes de escalado a escala de juguete, comparando curvas de perdida con modelos de 10M-100M de parametros en el mismo corpus.
-- Generacion de texto de relleno o plantillas en entornos controlados: para pruebas de interfaz, datos sinteticos de baja fidelidad o demos internas donde no se requiere correccion factual.
-- Pruebas de regresion de software de inferencia: sirve como modelo canonico para verificar que una version nueva de un runtime produce exactamente las mismas salidas, dado su bajo coste de ejecucion.
-- Base para fine-tuning experimental: al ser un checkpoint de preentrenamiento puro, es un punto de partida razonable para ejercicios de ajuste supervisado en tareas muy acotadas (clasificacion de texto corto, respuestas simples), como demuestra la variante `slm-30m-qa`.
-- Evaluacion comparativa de hardware: su tamano permite medir latencias relativas entre CPU, GPU integrada y GPU dedicada sin que el modelo sea el cuello de botella.
+- Docencia y estudio de transformers: el modelo permite inspeccionar un GPT completo, pequeno y entrenado desde cero, con codigo de entrenamiento propio, para explicar tokenizacion, atencion y schedule de aprendizaje en un curso o taller.
+- Experimentos de tokenizacion: al incluir un tokenizador BPE byte-level propio de 16.384 tokens, sirve para analizar el efecto del tamano de vocabulario en modelos pequenos y comparar con tokenizadores estandar.
+- Reproduccion de pipelines de preentrenamiento: su configuracion (AdamW, cosine annealing, gradient clipping, weight tying) es un ejemplo minimo reproducible para validar infraestructura de entrenamiento antes de escalar a modelos mayores.
+- Pruebas de mecanismos de atencion: con solo 8 capas y contexto de 512 tokens, es adecuado para comparar implementaciones de atencion (scaled dot-product frente a FlashAttention) y medir diferencias de rendimiento sin coste elevado.
+- Base para fine-tuning didactico: al estar bajo licencia MIT y ser pequeno, puede usarse como punto de partida para ejercicios de fine-tuning supervisado en tareas acotadas, como el propio autor hace con `slm-30m-qa`.
+- Evaluacion de tecnicas de decodificacion: su tamano permite ejecutar barridos de temperatura, top-k y top-p en CPU en segundos, util para ilustrar el efecto de cada parametro en la generacion.
+- No es adecuado para atencion al cliente, generacion de codigo en produccion, agentes ni ninguna aplicacion que requiera fiabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye valores de MMLU, HumanEval, GSM8K, HellaSwag, ARC ni perplejidad sobre conjuntos de validacion, y el autor tampoco reporta el numero total de tokens de entrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para los pesos: aproximadamente 0,12 GB en fp32, 0,06 GB en fp16/bf16 y 0,03 GB en int8. Son estimaciones derivadas del numero de parametros; el autor no publica cifras oficiales.
-- VRAM real en ejecucion: sumando activaciones y el overhead del runtime de PyTorch con CUDA, es razonable esperar entre 0,5 GB y 2 GB en funcion del backend y del tamano de batch.
-- GPU recomendadas: cualquier GPU con CUDA, incluida una GTX 1050 Ti o una GPU integrada con soporte ROCm/CUDA. No requiere A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo de los ultimos diez anos, e incluso en CPU (inferencia en CPU perfectamente viable para uso interactivo).
-- Opciones de despliegue: inferencia directa con PyTorch (`torch.load` + `model.generate`). No se publican pesos en GGUF, por lo que no esta disponible directamente en llama.cpp ni en Ollama sin una conversion previa. vLLM o TGI son tecnicamente posibles pero desproporcionados para este tamano y no estan documentados por el autor.
-- Latencia y throughput estimados: no disponible. No se publican medidas de tokens por segundo ni de tiempo hasta el primer token.
+- VRAM estimada para inferencia: aproximadamente 120 MB en fp32 (30M parametros x 4 bytes), unos 60 MB en fp16/bf16 y menos de 40 MB en cuantizacion de 8 bits. El repositorio ocupa 0,4 GB, lo que sugiere que los pesos se almacenan en fp32 junto con algun otro artefacto.
+- GPU recomendadas: cualquier GPU, incluso integrada; el modelo cabe holgadamente en tarjetas consumer de gama baja (GTX 1050, RTX 3050, etc.) y en CPU.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU actual y tambien en CPU.
+- Opciones de despliegue: al ser un checkpoint PyTorch (`latest.pt`) sin conversion publicada, el despliegue natural es cargarlo con PyTorch en un script propio. No hay pesos GGUF, safetensors ni integracion documentada con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles; por el tamano (30M parametros, contexto 512) la inferencia en CPU deberia ser del orden de decenas de tokens por segundo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| SLM-30M-Base | 30M | 512 | MIT | Hugging Face, pesos `.pt` |
-| GPT-2 small | 124M | 1024 | MIT modificada | Ampliamente disponible (safetensors, GGUF) |
-| TinyStories-33M | ~33M | 2048 | MIT (variante segun version) | Hugging Face, safetensors |
-| SmolLM-135M | 135M | 2048 | Apache 2.0 | Hugging Face, safetensors, GGUF |
-| Pythia-70M | 70M | 2048 | Apache 2.0 | Hugging Face, safetensors |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| SLM-30M-Base | 30M | 512 | MIT | Hugging Face (repo propio) | Entrenado desde cero sobre Wikipedia en ingles; uso educativo |
+| GPT-2 small | 124M | 1024 | MIT | Hugging Face (openai-community) | Referencia historica de decoder-only pequeno; mucho mas entrenado y evaluado |
+| TinyStories (modelos de ~30M) | ~30M | 512-1024 | MIT/varias | Hugging Face | Entrenados en corpus sintetico infantil; mejor coherencia en textos cortos |
+| SmolLM-135M | 135M | 2048 | Apache 2.0 | Hugging Face (HuggingFaceTB) | Modelo pequeno moderno con dataset curado y benchmarks publicados |
 
-Nota: las cifras de los modelos de comparacion corresponden a su documentacion publica habitual y deben verificarse en cada repositorio antes de citarlas. En rendimiento no es posible comparar, ya que SLM-30M-Base no publica resultados de benchmarks. Frente a estas alternativas, SLM-30M-Base destaca unicamente por su caracter didactico (codigo y tokenizador propios, entrenamiento desde cero) y no por calidad, contexto ni ecosistema de formatos.
+La comparativa es orientativa: SLM-30M-Base no publica benchmarks, por lo que no puede establecerse una comparacion cuantitativa de rendimiento con estas alternativas. Su ventaja diferencial es la transparencia didactica y el codigo propio; su desventaja, la ausencia de evaluacion y de soporte de despliegue estandar.
 
 ## Limitaciones y advertencias
 
-- Modelo explicitamente no destinado a produccion, segun el propio autor.
-- Entrenado exclusivamente con Wikipedia en ingles, lo que concentra sesgos enciclopedicos, anglocentricos y de sobrerrepresentacion de determinados paises, temas y registros formales.
-- Vocabulario reducido (16.384 tokens) y corpus unico, lo que degrada la tokenizacion de terminos tecnicos, nombres propios y texto multilingue.
-- Ventana de contexto de 512 tokens, insuficiente para conversaciones multi-turno, documentos largos o tareas de recuperacion aumentada con contexto extenso.
-- Riesgo alto de alucinacion, incoherencia, repeticion y perdida de hilo en prompts fuera de la distribucion de entrenamiento.
-- Solo ingles; no se garantiza ningun comportamiento razonable en castellano ni en otros idiomas.
-- Licencia MIT: permite uso comercial y modificacion, pero eso no implica que el modelo sea apto para ello. No hay evaluacion de sesgos, seguridad ni alineacion.
-- Formato de pesos en `.pt` cargado con `torch.load`, que emplea pickle: cargar checkpoints de origen no confiable implica riesgo de ejecucion de codigo arbitrario. Se recomienda auditar el fichero o convertirlo a safetensors antes de usarlo.
-- No se publican pesos cuantizados, ni datos de entrenamiento procesados, ni el numero de tokens vistos, lo que dificulta reproducir el entrenamiento.
-- Sin fine-tuning ni alineacion posterior: no sigue instrucciones de forma fiable y no soporta system prompts ni plantillas de chat.
+- Entrenado sobre un unico volcado de Wikipedia en ingles: el modelo refleja los sesgos y la cobertura tematica de esa fuente.
+- Riesgo alto de alucinacion y de texto incoherente o repetitivo, especialmente fuera de distribucion; el propio autor lo advierte.
+- Ventana de contexto muy limitada (512 tokens), insuficiente para documentos o conversaciones multi-turno largas.
+- Solo ingles; no hay soporte multilingue.
+- No ha recibido fine-tuning ni alineacion (RLHF/DPO), por lo que no hay garantias de utilidad, seguridad ni seguimiento de instrucciones.
+- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el modelo no esta pensado ni validado para produccion.
+- El formato de pesos es un pickle de PyTorch (`latest.pt`), lo que implica riesgos de seguridad al cargar checkpoints de terceros y requiere definir la clase del modelo antes de cargar el state_dict.
+- El numero de tokens de entrenamiento no esta publicado, lo que impide estimar el grado de saturacion del entrenamiento.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de su calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AkkiMaharaj/slm-30m-base
-- Variante ajustada para preguntas y respuestas: `slm-30m-qa` (mencionada en la model card; no se dispone de URL verificada en la informacion proporcionada)
-- Dataset de entrenamiento: `wikimedia/wikipedia`, configuracion `20231101.en` (https://huggingface.co/datasets/wikimedia/wikipedia)
-- Documentacion de `scaled_dot_product_attention` en PyTorch (referenciada por la implementacion): https://pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html
-
-Los resultados de la busqueda web (llm-stats.com, artificialanalysis.ai, onyx.app, github.com/samssouza/uncensored-ai-list) corresponden a rankings genericos de modelos de gran escala y no contienen informacion relevante ni especifica sobre este modelo.
+- Dataset de entrenamiento (Wikipedia en ingles): https://huggingface.co/datasets/wikimedia/wikipedia
+- Variante fine-tuned para Q&A mencionada por el autor: `slm-30m-qa` (no se proporciona URL en la informacion disponible)

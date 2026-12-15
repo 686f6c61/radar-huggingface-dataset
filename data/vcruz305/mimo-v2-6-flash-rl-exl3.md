@@ -2,124 +2,98 @@
 
 ## Resumen
 
-MiMo-V2.6-Flash-RL · EXL3 es un paquete de cuantizacion del modelo XiaomiMiMo/MiMo-V2.6-Flash-RL, publicado por el usuario vcruz305 bajo licencia MIT. No se trata de un modelo entrenado desde cero, sino de una conversion de los pesos originales de Xiaomi a formato EXL3 (exllamav3) mediante SAGE, un metodo de cuantizacion de precision mixta desarrollado por el propio autor de la cuantizacion. El modelo base es un MoE disperso de 309B parametros totales con unos 15B activos por token, 48 capas y una ventana de contexto de 1M tokens, disenado por el equipo MiMo de Xiaomi para cubrir tareas de texto, imagen, video y audio.
+MiMo-V2.6-Flash-RL-EXL3 es un conjunto de cuantizaciones EXL3 (formato de exllamav3) del modelo MiMo-V2.6-Flash de Xiaomi, publicado por el usuario vcruz305. El repositorio contiene cuatro paquetes cuantizados en dos bitrates (2,20 y 2,50 bits por peso) generados a partir de dos checkpoints distintos: el original MiMo-V2.6-Flash-RL y el más reciente MiMo-V2.6-Flash-MOPD, que añade una etapa de destilación multi-profesor (MOPD2) orientada a corregir la repetición de llamadas a herramientas en uso agéntico.
 
-La relevancia de este paquete reside en que permite servir un modelo de 309B parametros en una unica GPU de 96 GB o 128 GB, algo inviable con los pesos BF16 originales. El pack de 2.50 bpw ocupa 98.48 GB en disco, mientras que el de 2.20 bpw (aun pendiente en el momento de la publicacion) esta pensado para caber en una tarjeta de 96 GB. La cuantizacion cubre unicamente el modelo de texto: los codificadores de vision y audio, asi como el drafter de prediccion multi-token, no forman parte del pack ni estan implementados en el cargador.
+El modelo subyacente es un transformer MoE de 48 capas con atención híbrida, entrenado por Xiaomi para tareas de generación de texto, razonamiento y uso de herramientas. Esta publicación no es un modelo nuevo, sino una redistribución cuantizada pensada para servir en GPUs de 96 GB o 128 GB, con el objetivo declarado de reducir el coste de memoria frente a los pesos originales.
 
-Se trata de un artefacto muy reciente (creado el 24 de septiembre de 2026), sin descargas ni likes registrados en el momento de redactar esta ficha, y su uso practico depende de una rama no fusionada de exllamav3 que anade soporte para la arquitectura MiMo-V2. Esto lo posiciona como una opcion de despliegue avanzada para equipos con hardware de gama alta y capacidad de compilar extensiones CUDA.
+La relevancia de esta ficha radica en que permite evaluar rápidamente una alternativa cuantizada de un modelo MoE grande, con métricas de fidelidad frente al checkpoint original (top-1 y KLD sobre texto reservado) y una receta de despliegue asociada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso (transformer) con atencion hibrida sliding-window/full; 48 capas (39 sliding-window, 9 full attention) |
-| Parametros totales | 309B (de los cuales, expertos: 303B) |
-| Parametros activos | ~15B por token (8 de 256 expertos enrutados por capa) |
-| Longitud de contexto | 1M tokens en el modelo base; los ejemplos de carga usan cache de 32.768 tokens y las mediciones de servicio, 65.536 |
-| Tipos de cuantizacion | EXL3 con metodo SAGE de precision mixta: 2.50 bpw (98.48 GB) y 2.20 bpw (pendiente); cabecera de salida a 6 bits en todos los packs |
+| Arquitectura | Transformer MoE de 48 capas con atención híbrida (backbone de texto) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 (SAGE, precisión mixta); bitrates de 2,20 y 2,50 bpw; cabeza de salida en 6 bits |
 | Idiomas soportados | en, zh |
-| Licencia | MIT (igual que el modelo base) |
-| Formato de pesos | safetensors (cargador exllamav3), un directorio por bitrate |
-| Tamano del repositorio | 98.5 GB |
-| Libreria | exllamav3 |
-| Modelo base | XiaomiMiMo/MiMo-V2.6-Flash-RL |
-| Vocabulario | 152.576 tokens, embeddings de entrada y salida no ligados |
-| Metodo de cuantizacion | SAGE (precision mixta propia del autor de la cuantizacion) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (EXL3, librería exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer MoE disperso de 48 capas, con un tamano oculto de 4.096 y atencion hibrida. Las capas sliding-window (39 del total) usan una ventana de 128 tokens, con `attention_chunk` de 128 y un sesgo de sumidero aprendido; las 9 capas restantes emplean atencion completa. El mecanismo de atencion tiene 64 cabezas de consulta, con 8 cabezas KV en las capas sliding y 4 en las capas full, dimension de cabeza QK de 192 y dimension de cabeza V de 128, todo con RoPE. El bloque MoE consta de 256 expertos enrutados por capa, con 8 activos por token, sin experto compartido, y un enrutador sigmoid con pesos normalizados; el primer bloque es denso. Los expertos representan 303B de los 309B parametros totales. El almacenamiento original mezcla precisiones: expertos en MXFP4, atencion en block-FP8 (bloques de 128x128) y el resto en BF16.
+El modelo base MiMo-V2.6-Flash es un MoE de 48 capas con atención híbrida, según describe la model card. El checkpoint MOPD se obtiene aplicando una etapa adicional de destilación multi-profesor on-policy (MOPD2) sobre el modelo RL: profesores especializados por dominio evalúan rollouts autónomos, continuaciones desde prefijos de conversación de profesor y continuaciones desde demostraciones sintéticas, cubriendo dominios abiertos como desarrollo de juegos de largo horizonte, investigación científica y tareas encarnadas. El objetivo práctico de esta etapa es reducir la repetición de llamadas a herramientas observada en el checkpoint RL.
 
-En cuanto al entrenamiento, segun la model card del modelo base, MiMo-V2.6-Flash-RL se entreno con RL en una unica ejecucion mixta que abarca codigo, agentes, tareas visuales y ciberseguridad, con calificacion agentica por grupos (groupwise agentic grading) y una etapa posterior de destilacion multi-profesor. Es el checkpoint equilibrado en eficiencia de la serie MiMo-V2.6.
-
-La innovacion tecnica especifica de este repositorio es el proceso de cuantizacion: cada pack se evalua contra el checkpoint original sobre texto no usado para calibrar la cuantizacion, y se reportan metricas de fidelidad (top-1 de coincidencia con el siguiente token mas probable y divergencia KLD media y p99). Estas metricas miden la cercania a BF16, no la precision en tareas. Como referencia, los pesos sin cuantizar ejecutados en el mismo codigo de exllamav3 coinciden con la implementacion de Xiaomi en el 96,49% de las posiciones (9.881 de 10.240) con KLD media de 0,0070, lo que marca el techo alcanzable por cualquier pack.
+Las cuantizaciones se generan con SAGE, un método de precisión mixta para EXL3 desarrollado por el autor de la publicación. Cada paquete se evalúa frente a su checkpoint de origen (MOPD contra MOPD, RL contra RL) sobre texto reservado no usado para calibrar. El paquete cubre únicamente el modelo de texto: los encoders de visión y audio y el drafter de predicción multi-token de MiMo no están incluidos ni implementados en el loader, por lo que el modelo sirve solo texto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo base esta entrenado con RL y dispone de un modo de razonamiento que se expone mediante un parser en el servidor de inferencia; la plantilla de chat se incluye en cada carpeta.
-- Codigo y agentes: el modelo base reporta resultados en benchmarks de agente de codigo (DeepSWE v1.1, MiMo Code Bench), agentes generales (Toolathlon-Verified, Terminal Bench 2.1, OSWorld-Verified) y agentes visuales (MiMo VisualCoding).
-- Ciberseguridad: aparece evaluado en CyberGym (95,1) y SEC Bench Pro (47,5) segun la model card de Xiaomi.
-- Capacidades agenticas: el entrenamiento RL se realizo con calificacion agentica por grupos, lo que orienta el modelo a tareas multi-paso y uso de herramientas.
-- Multilingue: solo ingles (en) y chino (zh) declarados.
-- Capacidades multimodales: el modelo base cubre texto, imagen, video y audio, pero esta cuantizacion sirve unicamente texto; los codificadores de vision y audio no estan en el pack ni implementados en el cargador.
-- Tool calling / function calling: no disponible de forma explicita en la informacion proporcionada; los benchmarks de agente sugieren soporte de interaccion con herramientas, pero no se detalla el formato.
-- Drafter de prediccion multi-token: no incluido en el pack (no implementado en el cargador).
+- Generación de texto en inglés y chino.
+- Razonamiento y uso de herramientas (tool calling / function calling), con especial énfasis en el checkpoint MOPD para flujos agénticos.
+- Ejecución de agentes y razonamiento multi-paso; el checkpoint MOPD corrige la repetición de llamadas a herramientas.
+- Capacidades multilingües limitadas a los idiomas declarados (en, zh).
+- No incluye visión ni audio en esta publicación cuantizada.
+- No se menciona un modo de razonamiento explícito ni etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Agentes de codigo en produccion: el modelo base se evalua con 67,9 en DeepSWE v1.1 y 61,2 en MiMo Code Bench, por lo que puede integrarse en pipelines que resuelvan issues, generen parches y ejecuten tareas multi-paso sobre repositorios. La cuantizacion permite servirlo en una sola GPU de gama alta reduciendo el coste de infraestructura frente a los pesos BF16.
-- Automatizacion de tareas de terminal y sistema operativo: con 87,6 en Terminal Bench 2.1 y 80,8 en OSWorld-Verified, es adecuado para agentes que operan entornos de linea de comandos o interfaces de escritorio de forma autonoma.
-- Analisis de seguridad y ciberseguridad: su puntuacion de 95,1 en CyberGym y 47,5 en SEC Bench Pro lo hace util para tareas de triaje de vulnerabilidades, analisis de trazas y asistencia en entornos SOC, siempre con supervision humana.
-- Atencion al cliente multilingue (ingles y chino): con una ventana de contexto de 1M tokens en el modelo base, puede mantener conversaciones multi-turno con historiales largos y documentacion adjunta, aunque el pack se sirve con caches de 32.768 o 65.536 tokens segun la configuracion.
-- Razonamiento de largo contexto sobre documentacion tecnica: la ventana de 1M tokens permite ingerir manuales, bases de codigo o expedientes extensos en un unico contexto para extraccion y sintesis.
-- Despliegue en servidores con una sola GPU de 96 GB o 128 GB: equipos que no pueden repartir un modelo de 309B en multiples nodos pueden servirlo con el pack de 2.20 bpw (96 GB) o 2.50 bpw (128 GB) usando exllamav3 y su envoltorio compatible con OpenAI.
-- Investigacion sobre cuantizacion: el repositorio documenta metricas de fidelidad (top-1 y KLD) frente al checkpoint original, lo que lo convierte en un caso de estudio util para comparar metodos de cuantizacion de precision mixta en modelos MoE grandes.
+- Agentes con tool calling en producción: usar los paquetes `-MOPD` para flujos donde el modelo encadena llamadas a herramientas; la etapa MOPD2 reduce la repetición de llamadas que desperdicia contexto y tiempo.
+- Asistentes conversacionales en inglés y chino: el modelo sirve texto en ambos idiomas con el tokenizer y la plantilla de chat originales incluidos en cada carpeta.
+- Despliegue en servidores con GPU de 96 GB: los paquetes de 2,20 bpw caben en una sola tarjeta de 96 GB con espacio para la caché KV, lo que permite servir el modelo en una única GPU.
+- Evaluación comparativa de cuantizaciones: los datos de top-1 y KLD permiten decidir entre 2,20 y 2,50 bpw según la tolerancia a la pérdida de fidelidad frente al original.
+- Integración con TabbyAPI o el servidor `/v1` nativo de exllamav3: la receta de servicio publicada incluye el comando exacto y métricas de decode, prefill y TTFT.
+- Investigación sobre destilación multi-profesor: comparar los paquetes RL y MOPD permite estudiar el efecto de MOPD2 en la fidelidad y en el comportamiento agéntico.
+- Sustitución de pesos completos en entornos con memoria limitada: los paquetes de 2,50 bpw requieren una tarjeta de 128 GB, frente a los requisitos de los pesos sin cuantizar.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por Xiaomi para el modelo en BF16 (no reevaluados sobre estos packs). Se incluyen tal cual, con la categoria indicada en la model card:
+Los datos disponibles son métricas de fidelidad de la cuantización frente al checkpoint original, no benchmarks de tareas.
 
-| Benchmark | Categoria | MiMo-V2.6 Flash |
-|---|---|---|
-| DeepSWE v1.1 | Agente de codigo | 67,9 |
-| MiMo Code Bench | Agente de codigo | 61,2 |
-| AutomationBench v1.0.6 | Agente general | 52,3 |
-| Toolathlon-Verified | Agente general | 73,6 |
-| Terminal Bench 2.1 | Agente general | 87,6 |
-| OSWorld-Verified | Agente general | 80,8 |
-| JobBench | Agente general | 61,2 |
-| CyberGym | Ciberseguridad | 95,1 |
-| SEC Bench Pro | Ciberseguridad | 47,5 |
-| MiMo VisualCoding | Agente visual | 71,5 |
+| Paquete | bpw | Tamano | Top-1 vs original | KLD medio | KLD p99 | Segunda muestra top-1 / KLD |
+|---|---|---|---|---|---|---|
+| MOPD 2,20 | 2,20 | 86,94 GB | pendiente de añadir | no disponible | no disponible | no disponible |
+| MOPD 2,50 | 2,50 | 98,47 GB | 72,21% (7.394/10.240) | 0,5641 | 6,332 | 77,26% / 0,3796 |
+| RL 2,50 | 2,50 | 98,48 GB | 83,76% (8.577/10.240) | 0,2055 | 3,380 | 87,30% / 0,1086 |
+| RL 2,20 | 2,20 | 86,94 GB | 82,16% (8.413/10.240) | 0,1926 | 2,241 | 82,64% / 0,1986 |
 
-Metricas de fidelidad de la cuantizacion frente al checkpoint original (medidas sobre texto no usado para calibrar):
-
-| Pack | Tamano | Tarjeta minima | Top-1 vs original | KLD media | KLD p99 |
-|---|---|---|---|---|---|
-| 2.50 bpw | 98,48 GB | 128 GB | 83,76% (8.577 / 10.240) | 0,2055 | 3,380 |
-| 2.20 bpw | no disponible | 96 GB | no disponible | no disponible | no disponible |
-| Referencia BF16 en exllamav3 | no aplica | no aplica | 96,49% (9.881 / 10.240) | 0,0070 | no disponible |
-
-Sobre un segundo conjunto de texto reservado (otras 10.240 posiciones), el pack de 2.50 bpw obtiene 87,30% con KLD de 0,1086.
+Referencia de escala: los pesos RL sin cuantizar en el mismo código exllamav3 coinciden con la implementación de Xiaomi en el 96,49% de las posiciones (9.881/10.240) con KLD medio de 0,0070. La referencia es la implementación de Xiaomi (`modeling_mimo_v2.py`) con activaciones fp32 sobre los mismos tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack de 2.50 bpw ocupa 98,48 GB de pesos, por lo que necesita una tarjeta de 128 GB para mantenerlo residente con espacio para la cache KV. El pack de 2.20 bpw esta disenado para caber en una unica tarjeta de 96 GB.
-- GPU recomendadas: tarjetas de 128 GB (por ejemplo, H200 o B200) para el pack de 2.50 bpw; tarjetas de 96 GB para el de 2.20 bpw.
-- GPU de consumo: no cabe en ninguna GPU de consumo (24 GB o 48 GB); requiere hardware de centro de datos.
-- Opciones de despliegue: exllamav3 mediante la rama del PR turboderp-org/exllamav3#399, que anade soporte para la arquitectura MiMo-V2 y exige compilar la extension CUDA para la tarjeta concreta. Cualquier front end de exllamav3 sirve para exponer un endpoint compatible con OpenAI. El repositorio incluye un cliente interactivo (`examples/chat.py`).
-- Latencia y throughput: no disponible de forma numerica. Las mediciones de servicio del autor se realizaron con un envoltorio nativo `/v1` sobre exllamav3, con cache de 65.536 tokens y hasta 16 peticiones concurrentes, sobre el pack de 2.20 bpw y una tarjeta de 96 GB, pero no se publican cifras concretas de latencia ni de tokens por segundo.
-- Cache KV: los ejemplos de carga usan 32.768 tokens de cache; las pruebas de servicio, 65.536, muy por debajo del maximo de 1M tokens del modelo base.
+- Los paquetes de 2,20 bpw (86,94 GB) caben en una GPU de 96 GB con espacio para la caché KV; las métricas de servicio publicadas se midieron en una tarjeta de 96 GB.
+- Los paquetes de 2,50 bpw (98,47–98,48 GB) requieren una GPU de 128 GB.
+- No se indica compatibilidad con GPUs de consumo (RTX 4090 u otras); por el tamaño de los paquetes, no caben en tarjetas de 24 GB.
+- Despliegue mediante exllamav3 (servidor `/v1` nativo) o TabbyAPI; la receta está en el repositorio `vcruz305/MiMo-V2.6-Flash-RL-EXL3-recipe`, que incluye el arreglo del drafter DFlash.
+- Métricas de decode, prefill y TTFT medidas para ambos servidores en la receta; los valores concretos no están en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-La informacion proporcionada no incluye comparaciones con otros modelos de la misma categoria mas alla del propio modelo base. La comparativa disponible se limita a las variantes del mismo artefacto:
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiMo-V2.6-Flash-RL (original) | no disponible | no disponible | no disponible | Hugging Face (XiaomiMiMo) |
+| MiMo-V2.6-Flash-MOPD (original) | no disponible | no disponible | no disponible | Hugging Face (XiaomiMiMo) |
+| MiMo-V2.6-Flash-RL-EXL3 (esta ficha) | no disponible (MoE, 48 capas) | no disponible | MIT | Hugging Face (vcruz305) |
 
-| Version | Parametros | Contexto | Tamano en disco | Fidelidad (top-1) | KLD media | Licencia | Tarjeta minima |
-|---|---|---|---|---|---|---|---|
-| MiMo-V2.6-Flash-RL (BF16) | 309B totales, ~15B activos | 1M tokens | no disponible | 96,49% | 0,0070 | MIT | no disponible |
-| EXL3 2.50 bpw | 309B totales, ~15B activos | 1M (base); 65.536 en servicio | 98,48 GB | 83,76% | 0,2055 | MIT | 128 GB |
-| EXL3 2.20 bpw | 309B totales, ~15B activos | 1M (base) | no disponible | no disponible | no disponible | MIT | 96 GB |
-
-Comparaciones con modelos de otros desarrolladores (por ejemplo, otros MoE de escala similar): no disponible en la informacion proporcionada.
+No se dispone de datos de parámetros, contexto ni rendimiento de los checkpoints originales en la información proporcionada, por lo que la comparativa se limita a señalar que esta publicación es una versión cuantizada de los mismos con licencia MIT.
 
 ## Limitaciones y advertencias
 
-- Solo texto: los codificadores de vision y audio y el drafter de prediccion multi-token del modelo base no estan incluidos en el pack ni implementados en el cargador, por lo que no se pueden usar aunque el modelo original sea multimodal.
-- Perdida de fidelidad por cuantizacion: el pack de 2.50 bpw coincide con el original en el 83,76% de las posiciones (87,30% en el segundo conjunto de texto), frente al 96,49% que alcanza el modelo sin cuantizar ejecutado en el mismo codigo. La KLD media de 0,2055 y la p99 de 3,380 indican que las divergencias se concentran en una cola de posiciones. Estas metricas miden fidelidad a BF16, no precision en tareas: no hay reevaluacion de benchmarks sobre los packs.
-- Dependencia de una rama no fusionada: el cargador necesita el PR turboderp-org/exllamav3#399, que debe compilarse con la extension CUDA para la tarjeta del usuario. El soporte de MiMo-V2 no esta aun en exllamav3 upstream, lo que anade riesgo de mantenimiento y de compatibilidad futura.
-- Requisitos de hardware muy elevados: no cabe en GPUs de consumo; exige tarjetas de 96 GB o 128 GB.
-- Idiomas limitados: solo ingles y chino declarados. El rendimiento en otros idiomas, incluido el espanol, no esta documentado.
-- Riesgo de alucinacion: no se documenta de forma especifica en la informacion disponible, pero es un riesgo inherente a los modelos generativos de esta escala; no se aportan tasas de alucinacion medidas.
-- Sesgos conocidos: no disponible. La model card no detalla evaluaciones de sesgo o toxicidad.
-- Licencia: MIT, igual que el modelo base, lo que permite uso comercial. No obstante, conviene verificar las condiciones del modelo original de Xiaomi para cualquier uso en produccion.
-- Madurez del artefacto: el repositorio se creo y actualizo el 24 de septiembre de 2026, con cero descargas y cero likes en el momento de redactar esta ficha, y el pack de 2.20 bpw figura como pendiente. No hay historial de uso en produccion.
-- Ajustes de muestreo recomendados por el autor: `temperature=1.0`, `top_p=0.95`. El modo de razonamiento requiere un parser del lado del servidor.
+- Solo texto: los encoders de visión y audio y el drafter de predicción multi-token no están incluidos ni implementados en el loader.
+- Idiomas limitados a inglés y chino.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- El paquete MOPD 2,50 muestra una fidelidad notablemente inferior al RL 2,50 (72,21% frente a 83,76% de top-1; KLD medio 0,5641 frente a 0,2055), lo que debe tenerse en cuenta al elegir entre checkpoints.
+- El paquete MOPD 2,20 aún no tiene métricas de fidelidad publicadas.
+- Las métricas miden fidelidad frente a los pesos originales, no precisión en tareas; no sustituyen a una evaluación propia.
+- Requisitos de memoria elevados: 96 GB mínimo para 2,20 bpw y 128 GB para 2,50 bpw, lo que excluye GPUs de consumo.
+- La licencia MIT se declara en el repositorio cuantizado; no se detallan restricciones adicionales del modelo base en la información proporcionada.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Repositorio del pack cuantizado: https://huggingface.co/vcruz305/MiMo-V2.6-Flash-RL-EXL3
-- Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL
-- Carpeta del pack 2.50 bpw: https://huggingface.co/vcruz305/MiMo-V2.6-Flash-RL-EXL3/tree/main/2.50bpw
-- Libreria exllamav3: https://github.com/turboderp-org/exllamav3
-- Pull request con el soporte de MiMo-V2: https://github.com/turboderp-org/exllamav3/pull/399
+- https://huggingface.co/vcruz305/MiMo-V2.6-Flash-RL-EXL3
+- https://github.com/vcruz305/MiMo-V2.6-Flash-RL-EXL3-recipe
+- https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD
+- https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL
+- https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/blob/main/MiMo_V2_6_technical_report.pdf
+- https://mimo.xiaomi.com/blog/mimo-v2-6-tool-call-repetition

@@ -2,106 +2,102 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-llmfan46-Heretic-NPU2 es una conversión comunitaria no oficial del modelo Qwen3.6-35B-A3B, un transformer de mezcla de expertos (MoE) de 35 mil millones de parámetros totales con aproximadamente 3 mil millones activos por token. Sobre el modelo base de Qwen, el autor llmfan46 aplicó una modificación de pesos de tipo "abliteration" (denominada Heretic) para reducir la tasa de rechazos, y el usuario istitov re-cuantiza y reempaqueta el resultado en el formato Q4NX propietario de FastFlowLM.
+Qwen3.6-35B-A3B-llmfan46-Heretic-NPU2 es una conversion no oficial del modelo Qwen3.6-35B-A3B (un MoE de 35.000 millones de parametros con unos 3.000 millones activos) realizada por el usuario istitov para el runtime FastFlowLM, orientado a las NPU AMD XDNA 2 de los procesadores Ryzen AI 300 y posteriores. Se trata de una re-cuantizacion al formato propietario Q4NX del modelo base llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved, que a su vez es una edicion "abliterated" del Qwen3.6 oficial que reduce los rechazos del modelo.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra el interés creciente por ejecutar modelos de gran tamaño en hardware de consumo sin GPU dedicada: este artefacto corre exclusivamente sobre las NPU AMD XDNA 2 (serie Ryzen AI 300 y posteriores) mediante el runtime FastFlowLM. Por otro, ilustra el ecosistema de variantes "uncensored" derivadas de modelos abiertos, con las implicaciones de seguridad que ello conlleva.
+El repositorio ocupa 22,1 GB, declara licencia Apache 2.0 y pipeline image-text-to-text, por lo que acepta entradas de texto e imagen. No es un GGUF y no carga en Transformers, llama.cpp ni Ollama: solo funciona a traves de FastFlowLM sobre NPU AMD. Su relevancia radica en que permite ejecutar localmente un MoE de 35B en un portatil Ryzen AI sin GPU dedicada ni servicios en la nube, con un contexto probado de 32.768 tokens y 14-18 tokens/s de decodificacion en un Ryzen AI 9 HX 370.
 
-El repositorio ocupa 22,1 GB, admite entrada de texto e imagen (pipeline image-text-to-text) y declara licencia Apache 2.0. No es un GGUF y no carga en Transformers, llama.cpp ni Ollama. La información disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es limitada: buena parte de los detalles remiten a las model cards del modelo base de Qwen y de la variante Heretic de llmfan46.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE); familia qwen3_5_moe según FastFlowLM |
-| Parámetros totales | 35 mil millones (35B) |
-| Parámetros activos | Aproximadamente 3 mil millones (3B) por token |
-| Longitud de contexto | 32.768 tokens probados (valor por defecto del registro de FastFlowLM) |
-| Tipos de cuantización | Q4NX (formato propio de FastFlowLM, cuantización de 4 bits); no disponible el detalle exacto de esquema |
+| Arquitectura | Mezcla de expertos (MoE) transformer, familia qwen3_5_moe / qwen3.6-moe |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | Aproximadamente 3.000 millones (3B) |
+| Longitud de contexto | 32.768 tokens probados (valor por defecto del registro) |
+| Tipos de cuantizacion | Q4NX (formato propietario de FastFlowLM) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Q4NX (FastFlowLM); no es GGUF ni safetensors estándar |
-| Entrada multimodal | Texto e imagen (pipeline image-text-to-text) |
-| Runtime | FastFlowLM 1.0.7 probado; 1.0.15 o superior recomendado |
+| Formato de pesos | Q4NX (FastFlowLM); no compatible con GGUF ni safetensors estandar |
+| Tamano del repositorio | 22,1 GB |
+| Runtime | FastFlowLM 1.0.7 probado; 1.0.12 con prompt corto; 1.0.15 recomendado |
 | Hardware objetivo | NPU AMD XDNA 2 (Ryzen AI 300 y posteriores) |
-| Tamaño del repositorio | 22,1 GB |
-| Cabecera MTP | Eliminada (FastFlowLM no la utiliza) |
+| Pipeline | image-text-to-text (texto e imagen) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.6-35B-A3B, un transformer de mezcla de expertos con 35B de parámetros totales y unos 3B activos por token, lo que permite un coste de cómputo por token comparable a un modelo denso de 3B pese a la capacidad de representación de un modelo mucho mayor. Incluye procesamiento de imágenes, por lo que el pipeline es image-text-to-text. La variante de llmfan46 conserva la arquitectura y añade una modificación de pesos orientada a suprimir rechazos (Heretic), sin reentrenamiento: se trata de una edición de pesos, no de un ajuste fino supervisado ni de RLHF. Según llmfan46, la divergencia KL respecto al modelo original es de 0,0015.
+El modelo subyacente es Qwen3.6-35B-A3B, un transformer de mezcla de expertos con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La conversion parte de la variante "Heretic" de llmfan46, que modifica los pesos para suprimir rechazos sin reentrenar el modelo; segun las cifras del autor original, las negativas bajan de 83/100 en el Qwen3.6 de serie a 10/100, con una divergencia KL de 0,0015 y un MMLU de 83,4% frente al 83,7% del modelo oficial. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-Esta conversión concreta no entrena nada: solo re-cuantiza a Q4NX y reempaqueta para FastFlowLM. Se elimina la cabecera MTP (multi-token prediction) del modelo fuente porque el motor Qwen3.6 de FastFlowLM no la emplea. El chat utiliza la plantilla Qwen3.6 propia de FastFlowLM, copiada sin cambios, y el registro la marca como modelo de razonamiento (thinking) con la posibilidad de desactivar el modo de pensamiento. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni proceso de alineación del modelo base en la información proporcionada.
+La conversion de istitov no entrena nada: solo re-cuantiza y reempaqueta los pesos al formato Q4NX de FastFlowLM y los asocia a los kernels de stock de la familia Qwen3.6-35B-A3B-NPU2. Se elimino la cabeza MTP (multi-token prediction) del modelo fuente porque el motor Qwen3.6 de FastFlowLM no la utiliza. La plantilla de chat es la propia de FastFlowLM para Qwen3.6, copiada sin cambios, y el registro la marca como modelo de razonamiento con modo "thinking" desactivable (etiquetas think).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 32.768 tokens.
-- Razonamiento con modo de pensamiento activable y desactivable (etiquetas think gestionadas por la plantilla de FastFlowLM).
-- Comprensión de imágenes junto con texto (entrada multimodal image-text-to-text).
-- Capacidades de código y matemáticas heredadas del modelo base Qwen3.6-35B-A3B (nivel concreto no disponible en esta ficha).
-- Tasa de rechazos reducida: 10/100 frente a 83/100 del Qwen3.6 original, según cifras de llmfan46 medidas antes de la conversión.
-- Soporte multilingüe: no disponible el detalle de idiomas.
-- Tool calling y function calling: no disponible en la información proporcionada; debe consultarse la model card del modelo base de Qwen.
-- Ejecución local en NPU sin GPU ni servicios en la nube.
+- Generacion de texto conversacional en modo chat con plantilla Qwen3.6.
+- Modo de razonamiento (thinking) activable y desactivable segun la configuracion de FastFlowLM.
+- Entrada de imagen y texto (pipeline image-text-to-text).
+- Capacidades de codigo, matematicas y razonamiento heredadas de Qwen3.6-35B-A3B, segun la model card del autor original.
+- Comportamiento "uncensored": los rechazos se reducen de forma significativa respecto al modelo de serie.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes locales en portátiles Ryzen AI: desplegar un chatbot de 35B (3B activos) directamente en la NPU del equipo permite conversaciones privadas sin conexión ni GPU dedicada, con 14-18 tokens/s de decodificación en un Ryzen AI 9 HX 370.
-- Procesamiento de documentos con imagen: al aceptar entrada image-text-to-text, sirve para extraer y resumir información de capturas, formularios escaneados o diagramas en flujos de trabajo de oficina ejecutados en local.
-- Redacción creativa sin filtros excesivos: la reducción de rechazos resulta útil en ficción, guiones o narrativa donde el modelo original declina peticiones legítimas por su apariencia sensible; requiere revisión humana del resultado.
-- Investigación en seguridad y análisis de contenido: para estudiar comportamiento de modelos ablacionados, medir tasas de rechazo o analizar sesgos en entornos controlados, comparando contra el modelo original.
-- Análisis de textos legales o médicos: casos donde el modelo de serie rechaza consultas legítimas por similitud superficial con peticiones dañinas; la variante Heretic reduce esos falsos rechazos, siempre con supervisión experta.
-- Prototipado de agentes con contexto largo: los 32.768 tokens de ventana permiten mantener historiales extensos en tareas multi-paso ejecutadas íntegramente en el dispositivo.
-- Evaluación de runtimes NPU: como banco de pruebas para medir latencia, throughput y estabilidad de FastFlowLM con modelos MoE de gran tamaño en XDNA 2.
+- Asistente local en portatil Ryzen AI: ejecutar un MoE de 35B en la NPU del propio equipo sin GPU dedicada ni conexion a la nube, con 32.768 tokens de contexto y 14-18 tokens/s en un Ryzen AI 9 HX 370.
+- Analisis de imagenes en local: gracias al pipeline image-text-to-text, el modelo puede describir o razonar sobre imagenes capturadas en el dispositivo sin enviar datos a terceros.
+- Trabajo creativo y de ficcion sin filtros: el ajuste Heretic reduce los rechazos en peticiones legtimas que se parecen a solicitudes sensibles, util en escritura de ficcion o guiones.
+- Revision de seguridad y analisis de codigo malicioso: el modelo puede discutir contenido que otros modelos rechazan, util para analistas que necesitan explicaciones tecnicas sobre exploits o malware en entornos controlados.
+- Prototipado de aplicaciones con razonamiento: el modo thinking desactivable permite alternar entre respuestas rapidas y cadenas de razonamiento mas largas segun la tarea.
+- Despliegue como servicio HTTP interno: mediante `flm serve` el modelo queda expuesto como endpoint local (`qwen3.6-35b-a3b-llmfan46-heretic-npu2:local`) para integrarlo en herramientas internas de desarrollo.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Este modelo (Heretic) | Qwen3.6-35B-A3B original |
+| Metrica | Valor | Fuente |
 |---|---|---|
-| MMLU | 83,4 % | 83,7 % |
-| Tasa de rechazos | 10/100 | 83/100 |
-| Divergencia KL | 0,0015 | referencia |
-| Decodificación (Ryzen AI 9 HX 370) | 14-18 tokens/s | no disponible |
+| MMLU | 83,4% (modelo fuente Heretic) frente a 83,7% del Qwen3.6 de serie | llmfan46, medido antes de la conversion |
+| Rechazos | 10/100 frente a 83/100 del Qwen3.6 de serie | llmfan46, medido antes de la conversion |
+| Divergencia KL | 0,0015 | llmfan46 |
+| Velocidad de decodificacion | 14-18 tokens/s en Ryzen AI 9 HX 370 | istitov, en NPU AMD XDNA 2 |
+| Contexto probado | 32.768 tokens | istitov |
 
-Las cifras de MMLU, rechazos y divergencia KL son mediciones de llmfan46 sobre el modelo fuente, antes de la conversión a Q4NX; la cuantización puede alterarlas en cualquier dirección. No se han publicado en la información disponible resultados de HumanEval, GSM8K ni otros benchmarks para esta conversión concreta.
+No se han publicado resultados de benchmarks del modelo convertido a Q4NX en la informacion disponible; las cifras de MMLU y rechazos corresponden al modelo fuente antes de la cuantizacion.
 
 ## Requisitos de hardware
 
-- NPU AMD XDNA 2 obligatoria: Ryzen AI 300 y posteriores. No funciona en GPU ni CPU convencionales.
-- Descarga de 22,1 GB; se recomienda espacio libre equivalente en disco.
-- Memoria: no disponible la cifra exacta de memoria compartida requerida; el modelo se ejecuta en la NPU con acceso a memoria del sistema.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicable; el artefacto no carga en CUDA ni en llama.cpp.
-- Despliegue: FastFlowLM 1.0.15 o superior con `flm run` o `flm serve`; para versiones antiguas o instalaciones registradas, la herramienta `flm-add` 0.2.0.
-- Sistema operativo: Linux probado; Windows no probado.
-- Throughput medido: 14-18 tokens/s de decodificación en Ryzen AI 9 HX 370.
-- OpenFlowLM: funciona con `OFLM_QWEN36_ENGINE=closed`.
+- NPU AMD XDNA 2 obligatoria: Ryzen AI 300 o posteriores. El modelo no se ejecuta en GPU ni en CPU.
+- Tamano en disco: 22,1 GB de descarga.
+- Memoria: no se especifica el consumo de RAM o de memoria compartida en la informacion disponible.
+- Runtime: FastFlowLM 1.0.7 probado; 1.0.15 o posterior recomendado para usar `--model-dir`; OpenFlowLM funciona con `OFLM_QWEN36_ENGINE=closed`.
+- Sistema operativo: Linux; Windows no fue probado.
+- Rendimiento observado: 14-18 tokens/s de decodificacion en un Ryzen AI 9 HX 370.
+- Opciones de despliegue: `flm run` y `flm serve` con `--family qwen3.6-moe --xclbin-folder Qwen3.6-35B-A3B-NPU2`, o instalacion registrada mediante la herramienta comunitaria `flm-add` (version 0.2.0) para versiones antiguas de FastFlowLM.
+- No compatible con vLLM, llama.cpp, Ollama ni Transformers.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Este modelo (Heretic NPU2) | 35B | ~3B | 32.768 | Q4NX | Apache 2.0 | Solo NPU AMD XDNA 2; rechazos reducidos |
-| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved | 35B | ~3B | no disponible | safetensors (presumible) | Apache 2.0 | Modelo fuente; conserva cabecera MTP; requiere GPU/CPU convencional |
-| Qwen/Qwen3.6-35B-A3B | 35B | ~3B | no disponible | safetensors | Apache 2.0 | Original sin modificar; rechazos 83/100; MMLU 83,7 % |
-| Logics-SWE-Qwen3.6-35B-A3B | 35B | ~3B | no disponible | Q4NX | no disponible | Otra conversión para la misma familia y kernels de FastFlowLM |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen3.6-35B-A3B-llmfan46-Heretic-NPU2 | 35B MoE (3B activos) | 32.768 tokens probados | Q4NX / FastFlowLM en NPU AMD | Apache 2.0 | Conversion no oficial, sin cabeza MTP |
+| llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved | 35B MoE (3B activos) | No disponible | Modelo fuente sin cuantizar | Apache 2.0 | Conserva la cabeza MTP; no optimizado para NPU |
+| Qwen/Qwen3.6-35B-A3B | 35B MoE (3B activos) | No disponible | Pesos originales de Qwen | Apache 2.0 | Modelo oficial con filtros de seguridad completos; rechazos 83/100 |
+
+No se dispone de datos comparativos de rendimiento entre estas variantes en NPU en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo ablacionado: puede producir contenido dañino, ofensivo o falso que otros modelos rechazan. La responsabilidad de moderación recae en el despliegue.
-- Los rechazos se reducen, no se eliminan; las cifras de rechazo proceden del autor del modelo fuente y fueron medidas antes de la cuantización, que puede alterarlas.
-- Efectos de la ablación sobre capacidades generales: desconocidos más allá del dato de MMLU.
-- Compatibilidad muy restringida: solo NPU AMD XDNA 2 con FastFlowLM; no carga en Transformers, llama.cpp, Ollama ni vLLM.
-- FastFlowLM advierte que no puede verificar que los archivos coincidan con los kernels (`--xclbin-folder`) indicados.
-- La ruta de instalación con `--model-dir` se probó con otra conversión (Logics-SWE), no con los archivos de este repositorio.
-- Windows no probado; solo Linux.
-- Idiomas soportados no documentados; el comportamiento multilingüe puede degradarse respecto al modelo base.
-- Conversión no oficial, sin afiliación con Qwen, llmfan46, AMD ni FastFlowLM; sin garantías de mantenimiento.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado y su moderación son responsabilidad del usuario.
+- Contenido sin filtrar: el modelo fuente fue modificado para rechazar menos y puede generar material danino, ofensivo o falso. El despliegue requiere una capa de moderacion propia.
+- Los rechazos se reducen, no se eliminan; las cifras de rechazo son del autor original y la cuantizacion puede alterarlas en cualquier direccion.
+- Efectos de la edicion Heretic sobre capacidades generales desconocidos segun la model card.
+- Conversion no oficial: no esta respaldada por Qwen, llmfan46, AMD ni el proyecto FastFlowLM.
+- Compatibilidad restringida: solo funciona en NPU AMD XDNA 2 con FastFlowLM; no carga en Transformers, llama.cpp ni Ollama.
+- FastFlowLM no puede verificar que los archivos coincidan con los kernels de stock referenciados; la ruta `--model-dir` se probo con otra conversion de la misma familia, no con estos archivos.
+- Solo Linux; Windows no probado.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingue.
+- La cabeza MTP fue eliminada, por lo que no se dispone de decodificacion especulativa nativa del modelo fuente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/istitov/Qwen3.6-35B-A3B-llmfan46-Heretic-NPU2
-- Modelo fuente (Heretic de llmfan46): https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- FastFlowLM (runtime): https://github.com/ROCm/FastFlowLM
+- Repositorio en Hugging Face: https://huggingface.co/istitov/Qwen3.6-35B-A3B-llmfan46-Heretic-NPU2
+- Modelo base (Heretic, MTP preservado): https://huggingface.co/llmfan46/Qwen3.6-35B-A3B-uncensored-heretic-Native-MTP-Preserved
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- FastFlowLM: https://github.com/ROCm/FastFlowLM
 - Herramienta flm-add: https://pypi.org/project/flm-add/
-- Colección de conversiones NPU2 Heretic: https://huggingface.co/collections/istitov/fastflowlm-npu2-heretic-conversions-6af22b7bf264c137a0b92875
+- Coleccion de conversiones NPU2 Heretic: https://huggingface.co/collections/istitov/fastflowlm-npu2-heretic-conversions-6af22b7bf264c137a0b92875

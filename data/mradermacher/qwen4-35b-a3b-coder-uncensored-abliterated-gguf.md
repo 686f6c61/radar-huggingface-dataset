@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF es una cuantizacion estatica en formato GGUF realizada por mradermacher sobre el modelo base master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated. El nombre sugiere un modelo derivado de la familia Qwen4 con arquitectura de mezcla de expertos (MoE, por el sufijo A3B que indica parametros activos), especializado en codigo, con ajustes orientados a eliminar el rechazo de peticiones (uncensored) y a la ablacion de direcciones de rechazo (abliterated). La informacion publica disponible es muy limitada: la model card solo indica que se trata de cuantizaciones estaticas del modelo original y lista los tipos de cuantizacion generados.
+Esta ficha corresponde a una cuantizacion en formato GGUF realizada por mradermacher del modelo Qwen4-35B-A3B-Coder-Uncensored-Abliterated, un modelo de la familia Qwen4 con arquitectura Mixture-of-Experts (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos, segun los tags del repositorio (qwen4-35b-a3b, qwen4_moe). El modelo base, master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated, es una variante orientada a programacion y agentes de codigo (tags coder, agent, cline, roo-code, claude-code) que ha sido sometida a un proceso de abliteration para eliminar rechazos (tags uncensored, abliterated, zero-refusal, dual-mode-uncensored).
 
-El dato tecnico mas fiable es el recuento de parametros en safetensors: 56.376.690.560 parametros totales (aproximadamente 56,4 mil millones), lo que no coincide exactamente con el "35B" del nombre, probablemente porque el nombre comercial alude a parametros activos o a una convencion del autor del modelo base. El repositorio ocupa 299,1 GB e incluye 12 variantes de cuantizacion. No hay descargas ni likes registrados, y la licencia, los idiomas y el pipeline no estan declarados en la informacion proporcionada.
-
-La relevancia de esta ficha es acotada: se trata de un artefacto de cuantizacion de un modelo derivado, no de un modelo oficial. Cualquier evaluacion rigurosa requiere consultar el modelo base original, cuya model card no se ha proporcionado.
+El repositorio proporciona cuantizaciones estaticas GGUF (Q2_K hasta Q8_0, mas IQ4_XS y ficheros mmproj para multimodal) listas para su uso con llama.cpp y derivados, con un tamano total de repositorio de 413 GB. La licencia es Apache 2.0 y los idiomas declarados en la model card son ingles y chino. Es relevante ahora porque facilita el despliegue local de un modelo MoE de gran tamano con capacidad de codigo y vision (tags multimodal, vlm) en hardware de consumo mediante cuantizaciones Q4_K_M de unos 36,7 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE con 3B de parametros activos; sin confirmar) |
-| Parametros totales | 56.376.690.560 (segun safetensors) |
-| Parametros activos | no disponible (el nombre indica "A3B", sin confirmar) |
+| Arquitectura | Mixture-of-Experts (MoE), familia Qwen4 (tags: qwen4_moe, moe) |
+| Parametros totales | 56.376.690.560 (metadatos Hub); 35B segun nombre del modelo |
+| Parametros activos | A3B (~3B activos, segun nomenclatura del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
-| Tamano del repositorio | 299,1 GB |
-| Versión de cuantizacion | quantize_version 2, output_tensor_quantised 1, convert_type hf |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj Q8_0 y f16 |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion del modelo base. El nombre del modelo sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 3 mil millones de parametros activos por token, derivada de la familia Qwen4, y un ajuste especifico para generacion de codigo. Los terminos "uncensored" y "abliterated" indican que el modelo base ha sido modificado para reducir o eliminar las respuestas de rechazo, habitualmente mediante tecnicas de ablacion de direcciones en el espacio de activaciones, aunque no se documenta el metodo concreto.
+El modelo sigue una arquitectura Mixture-of-Experts de la familia Qwen4, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (nomenclatura A3B). Los tags del repositorio indican soporte multimodal (multimodal, vlm) mediante ficheros mmproj, soporte de MTP (multi-token prediction) y una orientacion especifica a tareas de codigo y agentes (coder, agent, cline, roo-code, claude-code). El modelo base ha sido post-entrenado (tag post-trained) y posteriormente modificado mediante abliteration para eliminar comportamientos de rechazo (tags abliterated, zero-refusal, dual-mode-uncensored).
 
-La unica innovacion tecnica documentada en esta ficha es el proceso de cuantizacion: mradermacher aplica cuantizacion estatica (quantize_version 2, con cuantizacion de tensores de salida) sobre los pesos en formato Hugging Face convertidos a GGUF. No hay informacion sobre numero de tokens de entrenamiento, composicion del dataset, RLHF, DPO ni tecnicas de decodificacion especulativa.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas concretas mas alla de las implicitas en los tags (MTP, multimodalidad, arquitectura MoE). Esta ficha documenta exclusivamente la cuantizacion GGUF publicada por mradermacher; el entrenamiento y las modificaciones de abliteration corresponden al modelo base master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated.
 
 ## Capacidades
 
-- Generacion de texto y codigo: el sufijo "Coder" del nombre indica especializacion en tareas de programacion, aunque no se detallan capacidades concretas.
-- Conversacion multi-turno: la etiqueta "conversational" aparece en los tags del repositorio.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que las cuantizaciones pueden servirse mediante endpoints compatibles con la API de Hugging Face o con servidores GGUF.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Modo sin censura: por el nombre, se espera una reduccion de rechazos, pero no hay documentacion que lo verifique.
+- Generacion de codigo y asistencia a la programacion (tags coder, code).
+- Uso como agente de codigo en entornos como Cline, Roo Code y Claude Code (tags agent, cline, roo-code, claude-code).
+- Capacidades multimodales y de vision-lenguaje (tags multimodal, vlm; ficheros mmproj Q8_0 y f16).
+- Multi-token prediction (tag mtp).
+- Modo conversacional (tag conversational).
+- Comportamiento sin rechazos (tags uncensored, abliterated, zero-refusal, dual-mode-uncensored).
+- Soporte multilingue limitado a ingles y chino (segun model card).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de codigo en local: al estar en formato GGUF y con variantes desde Q2_K hasta Q8_0, puede desplegarse con llama.cpp u Ollama en estaciones de trabajo sin GPU dedicada de gama alta, usando las cuantizaciones mas pequenas.
-- Asistente de programacion en IDE: las cuantizaciones Q4_K_M y Q5_K_M ofrecen un equilibrio razonable entre calidad y memoria para integrarse en extensiones de editor que consuman un servidor GGUF local.
-- Prototipado de pipelines conversacionales: la etiqueta "conversational" y la compatibilidad con endpoints permiten montar un servicio de chat multi-turno para pruebas internas.
-- Experimentacion con modelos sin censura: util para investigadores que estudian el comportamiento de modelos ablacionados en tareas de red teaming o evaluacion de sesgos, siempre con las advertencias de la seccion de limitaciones.
-- Despliegue en entornos con restricciones de red: al ser pesos estaticos descargables, puede ejecutarse en infraestructura aislada sin depender de APIs externas.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 variantes, lo que permite medir la degradacion de calidad segun el nivel de cuantizacion en tareas de codigo.
-- Fine-tuning posterior sobre GGUF: no recomendado directamente, pero las variantes x-f16 pueden servir como base para conversiones a otros formatos.
+- Asistente de programacion en IDE: el modelo puede integrarse como backend local de extensiones tipo Cline o Roo Code para autocompletado, refactorizacion y generacion de codigo, aprovechando su orientacion especifica a tareas de codigo y su naturaleza MoE que reduce el coste computacional por token al activar solo ~3B parametros.
+- Agente autonomo de codigo en pipelines: con la cuantizacion Q4_K_M (36,7 GB) puede desplegarse en un servidor con GPU de 48 GB para ejecutar tareas multi-paso de edicion de repositorios, generacion de tests y correccion de errores en entornos CI/CD.
+- Procesamiento de capturas y diagramas tecnicos: los ficheros mmproj permiten alimentar imagenes (capturas de pantalla, diagramas de arquitectura) junto con texto para explicar codigo o documentar interfaces.
+- Despliegue local en estacion de trabajo: la cuantizacion Q2_K (25,7 GB) o Q3_K_M (29,6 GB) permite ejecutar el modelo en GPUs de consumo de 24-32 GB con llama.cpp, util para desarrollo sin conexion y con datos sensibles que no deben salir de la maquina.
+- Generacion de codigo sin filtros de contenido: la variante abliterated resulta adecuada para tareas de seguridad ofensiva, analisis de malware o generacion de exploits en entornos controlados donde los rechazos del modelo base resultarian obstructivos.
+- Chat tecnico bilingue ingles-chino: atencion a desarrolladores que trabajan con documentacion o equipos en ambos idiomas.
+- Evaluacion de cuantizaciones: el repositorio ofrece 11 variantes de cuantizacion para comparar calidad y velocidad en funcion del hardware disponible.
 
 ## Benchmarks y rendimiento
 
@@ -56,39 +53,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 56,4 mil millones de parametros totales, una cuantizacion Q4_K_M requiere aproximadamente 32-35 GB de memoria; Q8_0 se acerca a los 60 GB; Q2_K puede situarse en torno a 20 GB. Estas cifras son estimaciones basadas en el recuento de parametros, no datos publicados.
-- GPU recomendadas: A100 80 GB o H100 para las cuantizaciones altas (Q6_K, Q8_0, x-f16); RTX 4090 (24 GB) solo permite las cuantizaciones mas agresivas (Q2_K, Q3_K_S) o requiere descarga parcial a CPU.
-- Cabe en GPU de consumo: parcialmente; en una RTX 4090 con 24 GB solo entran las variantes Q2_K y posiblemente Q3_K_S, con riesgo de desbordamiento a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF y endpoints compatibles con la API de Hugging Face. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (segun tamano de cuantizacion):
+  - Q2_K: ~25,7 GB de pesos; ~28-30 GB de VRAM con overhead de contexto.
+  - Q3_K_M: ~29,6 GB; ~32-34 GB de VRAM.
+  - Q4_K_S / Q4_K_M: ~35,3-36,7 GB; ~38-42 GB de VRAM.
+  - Q5_K_M: ~41,6 GB; ~44-48 GB de VRAM.
+  - Q6_K: ~51,8 GB; ~54-58 GB de VRAM.
+  - Q8_0: ~60,4 GB; ~64-68 GB de VRAM.
+  - Ficheros mmproj adicionales: 0,7 GB (Q8_0) o 1,0 GB (f16) si se usa la parte multimodal.
+- GPU recomendadas: A100 80 GB o H100 80 GB para Q6_K y Q8_0; A6000 48 GB o L40S 48 GB para Q4_K_M y Q5_K_M; RTX 4090 24 GB no es suficiente para ninguna cuantizacion completa (la menor, Q2_K, requiere ~26 GB), por lo que seria necesario offloading parcial a CPU o configuraciones multi-GPU.
+- Cabe en consumer GPU: no de forma completa en RTX 4090 (24 GB); si con offloading parcial o en configuraciones con 2x RTX 3090/4090 (48 GB) para Q4_K_M.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, koboldcpp y otros derivados de llama.cpp; el modelo base en transformers puede servirse con vLLM o TGI, pero las cuantizaciones GGUF de este repositorio estan pensadas para llama.cpp.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con ~3B parametros activos, el throughput por token deberia ser sustancialmente mayor que el de un modelo denso de 35B, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF (este) | 56,4 B | no disponible | no disponible | GGUF |
-| mradermacher/Qwen3-30B-A3B-abliterated-GGUF | no disponible | no disponible | no disponible | GGUF |
-| Modelo base master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated | no disponible | no disponible | no disponible | safetensors |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Coder-Uncensored-Abliterated (GGUF, esta ficha) | 35B totales / ~3B activos (MoE) | no disponible | Apache 2.0 | GGUF | Variante abliterated orientada a codigo y agentes, con vision |
+| Qwen4-35B-A3B-Coder (base, sin abliteration) | 35B / ~3B activos | no disponible | Apache 2.0 | transformers | Modelo original sin modificaciones de abliteration; no disponible en la informacion proporcionada |
+| Alternativas MoE de codigo de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos alternativos concretos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no hay model card detallada, licencia, idiomas ni benchmarks; no es apto para produccion sin evaluacion previa.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de evaluacion no puede acotarse.
-- Sesgos conocidos: no documentados; los procesos de ablacion pueden alterar el comportamiento del modelo de formas no previstas.
-- Modelo "uncensored" y "abliterated": la reduccion de rechazos implica mayor riesgo de generar contenido danino, ofensivo o incorrecto; requiere filtros externos en cualquier despliegue publico.
-- Restricciones de licencia: la licencia no esta declarada, lo que impide determinar si el uso comercial esta permitido; debe consultarse el modelo base original.
-- Contexto e idiomas: no disponibles; no puede garantizarse soporte multilingue ni ventanas largas.
-- Procedencia: es una cuantizacion de un derivado no oficial; la calidad depende del modelo base y del proceso de ablacion, sin garantias del desarrollador original.
-- Sin descargas ni validacion comunitaria: cero descargas y cero likes en el momento de la consulta, lo que reduce la evidencia empirica sobre su funcionamiento.
+- La abliteration elimina los mecanismos de rechazo del modelo, lo que incrementa el riesgo de generar contenido danino, ilegal o inseguro; no es recomendable su uso en aplicaciones orientadas al publico general sin filtros adicionales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad en la informacion disponible.
+- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
+- Longitud de contexto no disponible; no se puede planificar el uso en tareas que requieran ventanas largas sin verificacion previa.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base modificado por abliteration puede tener implicaciones legales o de responsabilidad en funcion de la jurisdiccion y el caso de uso.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
+- El repositorio ocupa 413 GB; la descarga selectiva de una sola cuantizacion es imprescindible.
+- No se han publicado benchmarks que permitan verificar el rendimiento real tras la abliteration; la modificacion puede degradar capacidades de razonamiento o seguir instrucciones.
+- El modelo base tiene fecha de creacion 2026-12-12 segun metadatos del Hub; verificar la vigencia y procedencia del modelo antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF
 - Modelo base: https://huggingface.co/master-is-six/Qwen4-35B-A3B-Coder-Uncensored-Abliterated
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio de peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- GitHub del autor: https://github.com/mradermacher
-- Ejemplo de cuantizacion previa del autor: https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF
-- Perfil del autor en aimodels.fyi: https://www.aimodels.fyi/creators/huggingFace/mradermacher
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Coder-Uncensored-Abliterated-i1-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-Coder-Uncensored-Abliterated-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

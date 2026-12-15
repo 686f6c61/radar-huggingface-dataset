@@ -2,93 +2,95 @@
 
 ## Resumen
 
-El modelo `archive-suite-seg-qwen3.5-2b-8bit` es un ajuste fino especializado del modelo base Qwen3.5 2B de Alibaba, desarrollado por el usuario charlesapetersen para la segmentación de documentos en colecciones de archivo digitalizadas. Su función concreta es recibir una ventana de siete páginas fotografiadas junto con su texto OCR y determinar, para cada frontera entre páginas consecutivas, si comienza un documento nuevo. La respuesta se devuelve en formato JSON con una decisión y un nivel de confianza por cada hueco analizado.
+Archive Suite document segmenter es un modelo multimodal de segmentación documental desarrollado por charlesapetersen, derivado de Qwen/Qwen3.5-2B mediante un ajuste fino con LoRA (rango 16, una época) y posterior cuantización a 8 bits en formato MLX. Su tarea principal es identificar los límites entre documentos dentro de secuencias de fotografías de archivo: recibe hasta siete páginas ordenadas, con texto OCR opcional, y devuelve decisiones en JSON junto con puntuaciones de confianza para cada hueco entre páginas.
 
-El modelo se distribuye en formato MLX cuantizado a 8 bits, pensado para ejecutarse localmente en ordenadores Apple Silicon. Con 2.213.241.664 parámetros y un peso aproximado de 2,5 GB en disco, está diseñado para integrarse en la aplicación Archive Processor de la suite Archive Suite, que lo sirve mediante `mlx-vlm` y lo descarga automáticamente en la primera petición.
+El modelo está pensado para ejecutarse localmente en Apple silicon a través de la librería mlx-vlm, sin necesidad de clave de API ni servidor externo, y se integra en la aplicación Archive Processor como componente opcional de agrupación documental. Su relevancia radica en que ofrece una alternativa local y de bajo coste frente a modelos en la nube para una tarea especializada (segmentación de archivos históricos), con resultados reportados de 92,53 % de agrupación exacta en una evaluación held-out de 216 páginas.
 
-La relevancia de este modelo radica en su carácter de herramienta de nicho: demuestra un caso de uso práctico de ajuste fino con LoRA sobre un modelo multimodal pequeño para automatizar una tarea concreta de procesamiento documental, con métricas de rendimiento publicadas por el autor y una licencia permisiva Apache 2.0. No obstante, su rendimiento está claramente condicionado por el dominio de entrenamiento (fondos documentales estadounidenses del siglo XX de un único propietario).
+Al tratarse de un modelo especializado y no de propósito general, su utilidad está acotada al dominio de archivos fotográficos, principalmente documentos gubernamentales y políticos estadounidenses del siglo XX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basado en Qwen3.5 2B |
-| Parametros totales | 2.213.241.664 |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (MLX, aproximadamente 9,6 bits por peso) |
+| Arquitectura | Transformer multimodal (Qwen3.5 2B) con ajuste LoRA fusionado |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (procesa ventanas de hasta 7 paginas) |
+| Tipos de cuantizacion | 8-bit MLX (aproximadamente 9,6 bits por peso) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5 2B, un transformer multimodal de tipo image-text-to-text. Sobre esta base se aplicó un ajuste fino con LoRA de rango 16 durante una época, que posteriormente se fusionó en los pesos del modelo. El conjunto de entrenamiento estuvo compuesto por 5.885 ventanas de páginas procedentes de fotografías de archivo de un único propietario. Solo se utilizaron ventanas en las que todas las fronteras tenían la misma etiqueta según dos fuentes: un modelo profesor de mayor tamaño (Qwen3.5 27B) y las etiquetas de carpetas del propio propietario. El objetivo de entrenamiento fue la respuesta del modelo profesor. En el 29% de las ventanas se omitió el texto de las páginas.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer multimodal de 2 mil millones de parámetros, sobre el que se aplicó un ajuste fino LoRA de rango 16 durante una época. El conjunto de entrenamiento consistió en 5.885 ventanas de páginas procedentes de las fotografías de archivo de un único propietario. Cada ventana se incluyó únicamente si todos los huecos entre páginas tenían la misma etiqueta según dos fuentes: un modelo profesor más grande (Qwen3.5 27B) y las etiquetas de carpeta del propio propietario. El objetivo de entrenamiento fue la respuesta del profesor. En el 29 % de las ventanas se omitió el texto de la página, lo que introduce robustez frente a OCR ausente o incompleto.
 
-Tras el ajuste fino, el modelo se convirtió a 8 bits con mlx-vlm 0.7.4, resultando en aproximadamente 9,6 bits por peso y un tamaño de 2,5 GB. Los pesos no incluyen imágenes ni texto de las páginas originales. La tarea concreta es la segmentación documental: dada una ventana de siete páginas con su texto OCR, el modelo emite un JSON con una decisión y una confianza por cada frontera entre páginas.
+Tras el ajuste, el modelo se convirtió a 8 bits mediante mlx-vlm 0.7.4, resultando en aproximadamente 9,6 bits por peso. El repositorio no incluye fotografías originales, transcripciones ni ejemplos de entrenamiento. La entrada esperada son imágenes ordenadas redimensionadas a 1.024 píxeles en el lado largo, seguidas de un prompt, con temperatura cero y modo de razonamiento desactivado (etiquetas think deshabilitadas). El modelo devuelve decisiones en JSON con puntuaciones de confianza para cada hueco.
 
 ## Capacidades
 
-- Segmentación de documentos de archivo: determina si comienza un documento nuevo en cada frontera entre páginas consecutivas de una ventana de siete páginas.
-- Procesamiento multimodal de entrada: acepta imágenes de páginas fotografiadas junto con su texto OCR.
-- Salida estructurada en JSON con decisión y confianza por cada hueco analizado.
-- Integración con `mlx-vlm` para servir el modelo mediante `mlx_vlm.server`.
-- Ejecución local en Apple Silicon mediante la librería MLX.
-- Capacidad conversacional y de image-text-to-text heredada del modelo base Qwen3.5 2B.
-- No se documentan capacidades de tool calling, agentes, matemáticas o razonamiento multi-paso en la información disponible.
+- Segmentación documental: identifica dónde termina un documento y empieza el siguiente en secuencias de hasta siete páginas ordenadas.
+- Procesamiento multimodal imagen-texto: acepta imágenes de páginas junto con texto OCR opcional.
+- Salida estructurada: genera decisiones en JSON con puntuaciones de confianza por hueco.
+- Razonamiento con modo thinking desactivable (etiquetas think), aunque la configuración recomendada lo desactiva.
+- Ejecución local en Apple silicon mediante mlx-vlm, sin API externa.
+- Integración con la aplicación Archive Processor como módulo de agrupación documental.
+- Soporte de conversación multi-turno (tag conversational), aunque el uso principal es de una sola pasada por ventana.
 
 ## Casos de uso
 
-- Digitalización de fondos documentales: el modelo se integra en la aplicación Archive Processor para segmentar automáticamente colecciones de páginas fotografiadas en documentos lógicos, reduciendo el trabajo manual de revisión de fronteras.
-- Procesamiento local en Mac: al ejecutarse con MLX en Apple Silicon, permite segmentar archivos sin enviar imágenes ni texto a servicios en la nube, lo que resulta adecuado para material con restricciones de privacidad.
-- Preprocesado de pipelines de OCR: tras extraer el texto de las páginas, el modelo decide dónde empieza cada documento, alimentando etapas posteriores de indexación o catalogación.
-- Asistencia a archiveros y bibliotecarios: la salida JSON con confianzas permite priorizar qué fronteras revisar manualmente, aunque el propio autor advierte que las confianzas no ayudan a localizar errores.
-- Prototipado de flujos de segmentación documental: sirve como referencia para equipos que quieran construir soluciones similares con modelos pequeños ajustados por LoRA.
-- Investigación sobre ajuste fino multimodal: el modelo documenta un caso completo de destilación desde un modelo profesor mayor (Qwen3.5 27B) a uno pequeño, con métricas publicadas.
+- Digitalización de archivos históricos: el modelo agrupa automáticamente secuencias de fotografías de páginas en documentos coherentes, reduciendo el trabajo manual de revisión en proyectos de digitalización de fondos gubernamentales o políticos.
+- Integración en Archive Processor: como componente opcional descargable (2,7 GB), permite a los usuarios de la aplicación obtener propuestas de agrupación documental sin conexión a servicios en la nube.
+- Preprocesado de pipelines de OCR: al recibir texto OCR opcional junto con las imágenes, el modelo puede refinar los límites documentales antes de que el texto se indexe o se almacene en un repositorio.
+- Revisión asistida de colecciones: los JSON de salida con confianza por hueco permiten a un revisor humano priorizar qué límites comprobar, aunque la confianza por sí sola es una guía pobre según el autor.
+- Prototipado de flujos de segmentación en investigación: al ser un modelo pequeño (2B) y cuantizado a 8 bits, sirve como banco de pruebas para experimentar con prompts (c1, c3) y configuraciones de ventana antes de escalar a modelos mayores.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente en Apple silicon sin clave de API, es adecuado para archivos con material sensible que no puede enviarse a servicios externos.
+- Evaluación comparativa de segmentadores: su salida estructurada y su licencia Apache 2.0 facilitan incluirlo como línea base en estudios comparativos frente a modelos en la nube como Gemini 3.8 Flash.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de segmentación propias, no benchmarks estándar (MMLU, HumanEval, GSM8K). La métrica es el porcentaje de páginas que acaban en un documento con exactamente las páginas correctas, sin revisión humana.
-
-| Conjunto de prueba | Páginas | Este modelo | Gemini 3.8 Flash |
+| Evaluacion | Paginas | Este modelo | Gemini 3.8 Flash |
 |---|---:|---:|---:|
-| Cajas de desarrollo (Dean, Deaver, Herrnstein), build 8 bits en M3 Pro | 551 | 90,3% | 90,7% |
-| Cajas de test bloqueadas (Stanton, RG 165), precisión completa, evaluado una vez | 363 | 78,8% | 88,8% |
+| Held-out general (3 colecciones, `shipped-c1`, 8-bit) | 216 | 92,53 % agrupacion exacta; 98,11 % precision de huecos | no disponible |
+| Cajas de desarrollo (Dean, Deaver, Herrnstein), build 8-bit en M3 Pro | 551 | 90,3 % | 90,7 % |
+| Cajas de test bloqueadas (Stanton, RG 165), precision completa, evaluado una vez | 363 | 78,8 % | 88,8 % |
 
-Además, el autor indica que en un M3 Pro de 18 GB el modelo tarda unos 18 segundos por ventana de siete páginas (aproximadamente 6 segundos por página) y alcanza un pico de 4,4 GB de memoria. No se ha medido en un Mac de 8 GB. Las confianzas no ayudan a localizar errores: para alcanzar el 98% de páginas correctas tras revisión, una persona debe revisar unos 80 huecos por cada 100 páginas.
+En la evaluación held-out, el modelo falló cuatro inicios de documento y no añadió divisiones falsas. La referencia utilizada fue el acuerdo entre dos modelos en la nube independientes; la verificación humana está pendiente. El autor advierte de que estos resultados no predicen el rendimiento en otras colecciones.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: pico de 4,4 GB en un Apple M3 Pro de 18 GB según el autor.
-- GPU recomendadas: Apple Silicon (M3 Pro medido); no se documentan GPU NVIDIA ni AMD.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 8 GB de memoria unificada, aunque el autor no ha medido el rendimiento en un Mac de 8 GB.
-- Opciones de despliegue: `mlx-vlm` (`mlx_vlm.server --port 8080`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 18 segundos por ventana de siete páginas (unos 6 segundos por página) en un M3 Pro.
+- VRAM/almacenamiento: el repositorio ocupa 2,7 GB en disco; el modelo está cuantizado a 8 bits (aproximadamente 9,6 bits por peso), por lo que la memoria necesaria para inferencia es del orden de unos pocos GB, aunque no se publica una cifra exacta de VRAM.
+- GPU recomendadas: Apple silicon; el autor reporta ejecución en un M3 Pro de 18 GB. No se indican GPU NVIDIA ni AMD compatibles, ya que el formato es MLX.
+- Cabe en GPU de consumo: sí, en equipos Apple silicon con al menos 18 GB de memoria unificada según la medición del autor; no hay datos para otros tamaños.
+- Opciones de despliegue: mlx-vlm (librería nativa del modelo) y la aplicación Archive Processor; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 5,9 segundos por página tras la carga en un M3 Pro de 18 GB durante la evaluación held-out.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en segmentación | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en segmentacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| archive-suite-seg-qwen3.5-2b-8bit | 2,21 B | no disponible | 90,3% (desarrollo), 78,8% (test bloqueado) | Apache 2.0 | Hugging Face, formato MLX |
-| Qwen3.5 2B (base) | 2 B | no disponible | no disponible (no especializado en segmentación) | Apache 2.0 | Hugging Face |
-| Gemini 3.8 Flash | no disponible | no disponible | 90,7% (desarrollo), 88,8% (test bloqueado) | propietaria | API en la nube |
+| Archive Suite seg Qwen3.5 2B 8-bit | 2B (base Qwen3.5 2B) | no disponible (ventanas de hasta 7 paginas) | 92,53 % agrupacion exacta (held-out, 216 paginas) | Apache 2.0 | Hugging Face, MLX |
+| Gemini 3.8 Flash | no disponible | no disponible | 90,7 % (cajas de desarrollo, 551 paginas); 88,8 % (test bloqueado, 363 paginas) | propietaria | API en la nube |
+| Qwen/Qwen3.5-2B (base) | 2B | no disponible | no disponible para segmentacion documental | Apache 2.0 | Hugging Face |
 
-La comparación con Gemini 3.8 Flash procede de las propias mediciones del autor. No se dispone de datos de otros modelos especializados en segmentación documental en la información proporcionada.
+La comparativa directa con otros segmentadores documentales especializados no está disponible en la información proporcionada. Frente a Gemini 3.8 Flash, el modelo local rinde de forma comparable en las cajas de desarrollo (90,3 % frente a 90,7 %) pero inferior en el test bloqueado (78,8 % frente a 88,8 %), con la ventaja de ejecutarse sin conexión y sin coste por API.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio: entrenado con colecciones de un único propietario, mayoritariamente documentos gubernamentales y políticos estadounidenses del siglo XX. En fondos que no ha visto, el autor estima que está unos diez puntos por detrás de los mejores modelos en la nube.
-- Riesgo de error en fronteras: en el test bloqueado solo el 78,8% de las páginas acaban en el documento correcto, por lo que requiere revisión humana.
-- Las confianzas no son fiables para localizar errores; el autor recomienda revisar todas las fronteras propuestas.
-- El modelo solo se ha evaluado en Apple Silicon con MLX; no hay datos de rendimiento en otras plataformas.
-- Idiomas soportados no documentados; el entrenamiento se centró en material en inglés estadounidense.
-- Longitud de contexto no documentada.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento fuera de su dominio de entrenamiento.
-- No se documentan resultados en benchmarks estándar de razonamiento, código o matemáticas.
+- Dominio acotado: el entrenamiento procede de las fotografías de archivo de un único propietario, mayoritariamente documentos gubernamentales y políticos estadounidenses del siglo XX; el rendimiento en otras colecciones no está garantizado.
+- Alucinación y errores de límite: en la evaluación held-out se perdieron cuatro inicios de documento; el autor recomienda revisar las propuestas antes de confiar en las agrupaciones.
+- Confianza poco fiable: las puntuaciones de confianza por sí solas son una guía pobre para detectar errores.
+- Manuscritos y formatos desconocidos: requieren especial cautela, según el propio autor.
+- Verificación humana pendiente: la evaluación held-out se comparó contra el acuerdo de dos modelos en la nube, no contra anotación humana.
+- Restricciones de plataforma: el formato es MLX, orientado a Apple silicon; no hay pesos GGUF ni safetensors estándar para otros backends.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero el modelo base y el ajuste conservan las condiciones de Qwen3.5 2B.
+- Sin datos de idiomas ni de contexto máximo publicados; la entrada se limita a ventanas de hasta siete páginas a 1.024 píxeles en el lado largo.
+- El repositorio no incluye fotografías, transcripciones ni ejemplos de entrenamiento, lo que limita la reproducibilidad del ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/charlesapetersen/archive-suite-seg-qwen3.5-2b-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Resultados completos de segmentación (referenciados por el autor): `ArchiveProcessor/segbench-results/seg-students.md` y `options.json` en el repositorio Archive Suite
-- Librería de despliegue: `mlx-vlm` (pip install mlx-vlm)
+- Prompts de ventana de Archive Processor: https://github.com/charlesapetersen/Archive-Lab/blob/main/ArchiveProcessor/ProcessorCore/Sources/ProcessorCore/WindowPrompts.swift
+- Evaluación held-out general: https://github.com/charlesapetersen/Archive-Lab/blob/main/ArchiveProcessor/segbench-results/seg-general-eval-ship.md
+- Repositorio Archive-Lab: https://github.com/charlesapetersen/Archive-Lab

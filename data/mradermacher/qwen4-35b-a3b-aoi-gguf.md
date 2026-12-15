@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Aoi-GGUF es la version cuantizada en formato GGUF del modelo Qwen4-35B-A3B-Aoi, un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado originalmente por el usuario Kandandan sobre la base de la familia Qwen4. La cuantizacion la mantiene mradermacher, un conocido publicador de versiones GGUF para inferencia local. El modelo combina una arquitectura MoE con capacidades multimodales (incluye ficheros mmproj para vision) y etiquetas que indican entrenamiento con RLVR (Reinforcement Learning with Verifiable Rewards), orientado a tareas de razonamiento verificable.
+Qwen4-35B-A3B-Aoi es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Kandandan, presentado como una variante especializada en japones del modelo Qwen4-35B-A3B. La nomenclatura "A3B" indica que, de los 35.000 millones de parametros nominales, aproximadamente 3.000 millones estan activos por token, lo que reduce el coste computacional en inferencia. El modelo incorpora capacidades multimodales y ha sido entrenado con tecnicas de RLVR (Reinforcement Learning with Verifiable Rewards), segun las etiquetas de la model card.
 
-El nombre "35B-A3B" sugiere 35 mil millones de parametros totales con aproximadamente 3 mil millones activos por token, aunque el dato real de safetensors del repositorio indica 56.376.690.560 parametros totales (unos 56,4 mil millones), lo que puede deberse a la inclusion de componentes multimodales o a la nomenclatura comercial del modelo base. El modelo esta especializado en japones e ingles, con soporte multilingue adicional, y se distribuye bajo licencia Apache 2.0.
-
-Su relevancia actual radica en que ofrece una via practica para ejecutar un modelo MoE multimodal de gran tamano en hardware de consumo mediante cuantizaciones GGUF que van desde Q2_K (25,7 GB) hasta Q8_0 (60,4 GB), ademas de los suplementos multimodales mmproj en Q8_0 y f16. Esto lo hace util para investigadores y desarrolladores que quieran experimentar con un MoE multimodal sin infraestructura de centro de datos.
+Esta ficha corresponde a la cuantizacion en formato GGUF realizada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El repositorio ofrece un rango amplio de cuantizaciones (desde Q2_K hasta Q8_0, ademas de variantes IQ4_XS) y ficheros mmproj para el componente multimodal. Con licencia Apache 2.0 y soporte para japones, ingles y otros idiomas, resulta relevante para desarrolladores que necesitan desplegar un modelo MoE multilingue de forma local sin depender de infraestructura en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) transformer, multimodal |
-| Parametros totales | 56.376.690.560 (segun safetensors); nomenclatura comercial 35B |
-| Parametros activos | aproximadamente 3B (segun nomenclatura A3B; no confirmado en la model card) |
+| Arquitectura | Mixture of Experts (MoE), transformer multimodal (segun etiquetas) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); nomenclatura del modelo: 35B |
+| Parametros activos | 3B (indicado por "A3B" en el nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
-| Idiomas soportados | japones (ja), ingles (en), multilingue |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | ja, en, multilingual |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con ficheros mmproj para vision) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture of Experts, segun las etiquetas `qwen4-moe` y la nomenclatura A3B que indica activacion dispersa de expertos. Incluye componentes multimodales, evidenciados por los ficheros mmproj (multi-modal projection) que acompanan a las cuantizaciones y que permiten el procesamiento de imagenes junto con texto. La etiqueta `rlvr` indica que el modelo fue afinado mediante aprendizaje por refuerzo con recompensas verificables, una tecnica orientada a mejorar el razonamiento en dominios donde la correccion es comprobable (matematicas, codigo, logica).
+El modelo sigue una arquitectura de tipo Mixture of Experts, como indican las etiquetas `qwen4-moe` y la nomenclatura "A3B", que sugiere unos 3.000 millones de parametros activos por token sobre un total nominal de 35.000 millones. Los metadatos del Hub reportan 56.376.690.560 parametros de pesos completos, cifra que puede incluir componentes adicionales del modelo multimodal. La model card menciona la etiqueta `multimodal`, y el repositorio incluye ficheros mmproj especificos para el proyector multimodal, lo que confirma soporte de entrada visual.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases especificas de RLHF o DPO en la informacion proporcionada. El modelo base fue creado por Kandandan y esta disponible en Hugging Face como `Kandandan/Qwen4-35B-A3B-Aoi`.
+El entrenamiento incluye RLVR (Reinforcement Learning with Verifiable Rewards), segun las etiquetas del repositorio. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni detalles sobre fases de RLHF o DPO en la informacion proporcionada. La model card de esta cuantizacion es una plantilla generica de mradermacher y no aporta detalles tecnicos del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones, ingles y otros idiomas.
-- Razonamiento multimodal: procesamiento de imagenes mediante los ficheros mmproj (Q8_0 o f16).
-- Razonamiento reforzado mediante RLVR, orientado a tareas verificables como matematicas y logica.
-- Capacidades multilingues con enfasis en japones e ingles.
-- Inferencia local mediante llama.cpp y derivados gracias al formato GGUF.
+- Generacion de texto conversacional en japones, ingles y otros idiomas (etiqueta `multilingual`).
+- Capacidades multimodales: el repositorio incluye ficheros mmproj, lo que indica soporte de entrada de imagen.
+- Razonamiento y aprendizaje por refuerzo con recompensas verificables (RLVR), segun etiquetas.
+- Especializacion en japones (etiqueta `japanese` y `aoi`).
 - Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Soporte de cuantizaciones de bajo bit para despliegue en hardware limitado.
-- No se confirma en la informacion disponible soporte explicito de tool calling, function calling ni modo thinking.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional en japones: el modelo puede mantener dialogos multi-turno en japones e ingles, adecuado para productos dirigidos al mercado japones o aplicaciones bilingues.
-- Procesamiento de documentos con imagenes: gracias a los ficheros mmproj, puede extraer informacion de capturas, formularios o diagramas combinados con texto, util en digitalizacion de archivos.
-- Razonamiento matematico asistido: el entrenamiento con RLVR lo hace apropiado para tutoria o verificacion de calculos en entornos educativos.
-- Experimentacion en investigacion: investigadores que necesiten estudiar el comportamiento de un MoE multimodal de gran tamano pueden desplegarlo localmente con cuantizaciones Q4_K_M (36,7 GB) en estaciones de trabajo con suficiente VRAM o RAM.
-- Prototipado de aplicaciones multilingues: el soporte de varios idiomas permite construir demos de traduccion o atencion al cliente sin depender de APIs externas.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp, los datos no salen del equipo, adecuado para sectores regulados.
-- Evaluacion comparativa de cuantizaciones: el amplio rango de cuantizaciones (de Q2_K a Q8_0) permite estudiar el compromiso entre calidad y recursos en un MoE multimodal.
+- Atencion al cliente en japones: el modelo puede gestionar conversaciones multi-turno en japones e ingles gracias a su entrenamiento multilingue y su naturaleza conversacional, adecuado para empresas que atienden a usuarios japoneses.
+- Procesamiento de documentos con imagenes: gracias al componente multimodal (mmproj), puede extraer informacion de capturas, formularios o documentos escaneados en flujos de digitalizacion.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (36,7 GB) permiten ejecutar el modelo en GPUs de consumo de gama alta o en configuraciones con memoria unificada, sin depender de API externas.
+- Traduccion y generacion de contenido ja-en: su soporte para japones e ingles lo hace util para localizacion de contenidos y generacion de texto bilingue.
+- Asistentes de codigo en entornos con requisitos de privacidad: al poder ejecutarse en local con llama.cpp, encaja en escenarios donde los datos no pueden salir de la organizacion.
+- Investigacion en modelos MoE: la disponibilidad de multiples cuantizaciones (desde Q2_K de 25,7 GB hasta Q8_0 de 60,4 GB) facilita experimentos de evaluacion de calidad frente a tamano en entornos academicos.
+- Prototipado de aplicaciones multimodales: los ficheros mmproj permiten integrar entrada visual en prototipos con llama.cpp sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion: Q2_K 25,7 GB; Q3_K_S 27,9 GB; Q3_K_M 29,6 GB; Q3_K_L 31,0 GB; Q4_K_S 35,3 GB; Q4_K_M 36,7 GB; Q5_K_S 40,8 GB; Q5_K_M 41,6 GB; Q6_K 51,8 GB; Q8_0 60,4 GB. Anadir 0,7 GB (mmproj Q8_0) o 1,0 GB (mmproj f16) si se usa vision.
-- GPU recomendadas: para Q4_K_M se requiere al menos 40 GB de VRAM (A100 40GB, A6000 48GB, o dos RTX 4090 de 24 GB). Para Q8_0 se necesita una A100 80GB o H100.
-- En GPU de consumo: las cuantizaciones Q2_K a Q3_K_L (25-31 GB) pueden caber en una RTX 4090 de 24 GB solo con offloading parcial a RAM; no caben integras. Las cuantizaciones Q4 y superiores requieren multiples GPU o CPU con suficiente RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros frontends compatibles con GGUF. Para vision se necesita un runtime que soporte mmproj (llama.cpp reciente).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~25,7 GB; Q4_K_M ~36,7 GB; Q8_0 ~60,4 GB; anadir ~0,7-1,0 GB para el fichero mmproj si se usa el componente multimodal.
+- GPU recomendadas: A100 80 GB o H100 para Q8_0 y cuantizaciones altas; RTX 4090 (24 GB) no permite cargar el modelo completo en una sola GPU, aunque puede ejecutarse con offloading parcial a CPU o con cuantizaciones muy bajas y memoria del sistema.
+- Cabe en consumer GPU: no de forma completa en GPUs de 24 GB; si en configuraciones con memoria unificada (por ejemplo, Apple Silicon con 64 GB o superior) o con offloading parcial.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; las cuantizaciones i1 (imatrix) estan disponibles en el repositorio hermano `mradermacher/Qwen4-35B-A3B-Aoi-i1-GGUF`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Aoi (este) | 56,4B totales, ~3B activos | no disponible | Apache 2.0 | GGUF | MoE multimodal, ja/en |
-| Qwen3-30B-A3B-abliterated (mradermacher) | 30B totales, ~3B activos | no disponible | no disponible | GGUF | MoE, sin multimodal |
-| Modelos Qwen3 MoE de referencia | 30B totales, ~3B activos | 128K (tipico en Qwen3) | Apache 2.0 | safetensors/GGUF | Referencia de la familia |
-
-La comparativa se limita a alternativas de la misma familia y publicador, ya que no se dispone de datos de rendimiento del modelo. El modelo destaca frente a alternativas MoE de ~30B por su componente multimodal y su enfoque en japones, aunque su mayor tamano total (56,4B) implica requisitos de memoria superiores.
+| Qwen4-35B-A3B-Aoi (esta ficha) | 35B nominales / 3B activos | no disponible | Apache 2.0 | GGUF | Especializado en japones, multimodal, RLVR |
+| Qwen4-35B-A3B (base) | 35B nominales / 3B activos | no disponible | no disponible | no disponible | Modelo base del que deriva esta variante |
+| Alternativas MoE de ~30B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El dato de parametros totales (56,4B) no coincide con la nomenclatura comercial 35B; conviene verificar el modelo base antes de planificar recursos.
-- No se han publicado benchmarks, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado en cuantizaciones de baja calidad (Q2_K, Q3_K_M marcada como "lower quality").
-- El enfasis en japones e ingles puede degradar el rendimiento en castellano u otros idiomas no listados.
-- La licencia Apache 2.0 permite uso comercial, pero deben revisarse las condiciones del modelo base y de los datos de entrenamiento originales.
-- Las cuantizaciones estaticas no incluyen versiones con imatrix (weighted), lo que puede reducir la calidad frente a cuantizaciones ponderadas equivalentes.
-- El soporte multimodal requiere runtimes actualizados y anadir los ficheros mmproj, lo que incrementa los requisitos de memoria.
-- Modelo con 0 descargas y 0 likes en el momento de la ficha: poca validacion comunitaria.
+- La model card de esta cuantizacion es una plantilla generica de mradermacher; no contiene informacion detallada sobre sesgos, datos de entrenamiento ni evaluaciones del modelo base.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas en la informacion disponible.
+- Limitaciones de idioma: el modelo esta especializado en japones e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- El tamano del repositorio (413,0 GB) refleja el conjunto completo de cuantizaciones; descargar solo el fichero GGUF deseado.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; la propia model card recomienda Q4_K_S, Q4_K_M y Q8_0.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base `Kandandan/Qwen4-35B-A3B-Aoi`, que no se detalla en la informacion proporcionada.
+- El modelo tiene 0 likes y 1242 descargas en el momento de la consulta; no hay evidencia de adopcion o validacion comunitaria significativa.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Aoi-GGUF
 - Modelo base: https://huggingface.co/Kandandan/Qwen4-35B-A3B-Aoi
-- Pagina de descargas del publicador: https://hf.tst.eu/model#Qwen4-35B-A3B-Aoi-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Aoi-i1-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-Aoi-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- GitHub del publicador: https://github.com/mradermacher
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

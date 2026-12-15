@@ -2,92 +2,86 @@
 
 ## Resumen
 
-THETA Bench ACT es un checkpoint de policy de robotica entrenado en simulacion dentro del benchmark THETA. Lo publica el equipo snupilab y corresponde a la etapa de entrenamiento con 3.003 segmentos, con un objetivo de 40.000 actualizaciones del optimizador. El repositorio contiene el checkpoint final validado de un entrenamiento ACT (Action Chunking Transformer) orientado a manipulacion condicionada por lenguaje, segun se deduce de las dependencias que declara la model card (openai/clip-vit-large-patch14 y torchvision ResNet18).
+`snupilab/theta-bench-act-sim-3003` es un checkpoint de política robótica ACT100 (Action Chunking Transformer) publicado por snupilab, entrenado para el benchmark HumanoidToolBench de manipulación con humanoides. No es un modelo de lenguaje: es un modelo de robótica condicionado por lenguaje que predice 100 acciones a 50 Hz (2 segundos de horizonte) a partir de observaciones, pensado para ejecutarse dentro del toolkit HumanoidToolBench/Psi0.
 
-El modelo resuelve el problema de generar acciones de control a partir de observaciones y una instruccion en lenguaje natural, empleando el dataset de teleoperacion `snupilab/theta-bench-teleop` (1.200 demostraciones exitosas L1/L2 y 1.803 prefijos L0 extraidos, repartidos en 18 condiciones). Es relevante porque forma parte de una linea de checkpoints de referencia para reproducir resultados de THETA Bench, aunque no se reclama ninguna puntuacion de evaluacion con su publicacion.
+El checkpoint corresponde al entrenamiento final de la política ACT reportada en el paper arXiv:2610.02089, tras 40.000 actualizaciones de optimizador sobre 3.003 segmentos de simulación. El entrenamiento se realizó con batch 16 por GPU en ocho NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB cada una), acumulación 1 y semilla 1000, usando 2.205.328 anclas bajo el criterio de elegibilidad H40 en 18 condiciones.
 
-Se distribuye unicamente en safetensors (0,2 GB de repositorio) y no es compatible con cargadores genericos de Transformers ni con cargadores de simulacion arbitrarios: requiere el adaptador nativo THETA y dependencias fijadas a commits concretos. No se especifica licencia, el autor no reporta descargas ni valoraciones y el unico idioma declarado es el ingles.
+Es relevante porque documenta de forma explícita la procedencia del entrenamiento (revisiones de datos y código, ficheros de provenance y validación) y porque define un contrato de acción concreto (`decoupled_v1`) para evaluación reproducible en simulación. El repositorio ocupa 0,4 GB y se distribuye en formato PyTorch/safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking Transformer) para robotica; la model card referencia un backbone de vision ResNet18 y condicionamiento por lenguaje con openai/clip-vit-large-patch14 |
+| Arquitectura | ACT100 (Action Chunking Transformer), condicionada por lenguaje; no es un Transformer de lenguaje |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la longitud de secuencia de acciones no se especifica) |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
-| Idiomas soportados | en (ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (horizonte de predicción de 100 acciones a 50 Hz, es decir, 2 segundos) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (condicionamiento por lenguaje en inglés) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline (Hugging Face) | robotics |
-| Etapa de entrenamiento | Simulacion, 3.003 segmentos |
-| Actualizaciones objetivo del optimizador | 40.000 |
-| Batch por GPU / GPUs / batch global | 16 / 8 / 128 |
-| Acumulacion de gradiente | 1 |
-| Condiciones por batch global | 18 |
-| Revision del dataset | 8b2cd31e107b64cb13f812ea217a63a20845c78a |
+| Formato de pesos | PyTorch / safetensors (repo de 0,4 GB) |
+
+Datos adicionales relevantes: forma de query aprendida guardada de 100 x 512; forma de posición VAE de 1 x 102 x 512; los pesos ACT16 son incompatibles.
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el componente como un constructor ACT, lo que situa el checkpoint dentro de la familia Action Chunking Transformer: una policy que predice fragmentos de acciones (chunks) en lugar de acciones individuales, con un backbone de vision ResNet18 y condicionamiento por lenguaje mediante CLIP ViT-L/14. El constructor ACT solicita explicitamente `torchvision ResNet18_Weights.IMAGENET1K_V1` antes de la carga estricta del estado entrenado, y la card exige precargar `openai/clip-vit-large-patch14` en el commit `32bd64288804d66eefd0ccbe215aa642df71cc41`. No se detalla si el entrenamiento incluyo RLHF, DPO u otras fases de ajuste; tampoco se especifica el numero total de tokens ni la composicion exacta del dataset mas alla del desglose por niveles.
+El modelo es una política ACT (Action Chunking Transformer) nativa de HumanoidToolBench/Psi0, no un paquete `AutoModel` de Transformers. Predice bloques de 100 acciones a 50 Hz, con una query aprendida de forma 100 x 512 y una posición VAE de forma 1 x 102 x 512. La acción se define mediante el contrato `decoupled_v1` en simulación.
 
-Los datos proceden del dataset `snupilab/theta-bench-teleop`, fijado a la revision `8b2cd31e107b64cb13f812ea217a63a20845c78a`. El pool de simulacion comprende 1.200 demostraciones exitosas L1/L2 y 1.803 prefijos L0 extraidos, en 18 condiciones; la card advierte de forma explicita que los 3.003 segmentos no equivalen a 3.003 demostraciones independientes. El entrenamiento empleo optimizadores de modelo independientes y ejecucion compartida de GPU a traves de MPS, y la publicacion se realizo desde un cargador de CPU tras la validacion final del checkpoint.
+El entrenamiento se llevó a cabo durante 40.000 actualizaciones de optimizador sobre 3.003 segmentos de simulación, con batch 16 por GPU en ocho NVIDIA RTX PRO 6000 Blackwell Server Edition (96 GB), acumulación 1 y semilla 1000. Bajo el criterio de elegibilidad H40 se obtuvieron 2.205.328 anclas en 18 condiciones; los objetivos temporales con padding permanecen enmascarados. Antes de exportar para inferencia se validaron el modelo completo, el optimizador, el scheduler, las RNG de ocho rangos y el sampler, y el checkpoint guardian completó la validación y la retención. La revisión de datos es `8b2cd31e107b64cb13f812ea217a63a20845c78a` y la de código fuente `e2352386296d4678d852f79c1d174400f87e1242`.
 
 ## Capacidades
 
-- Generacion de acciones de control para robotica de manipulacion a partir de observaciones visuales.
-- Condicionamiento por lenguaje: la card menciona un "language-conditioning receipt" obligatorio en `launch.json`, lo que implica que las instrucciones en lenguaje natural forman parte de la entrada del modelo.
-- Prediccion por chunks de acciones (patron propio de ACT), que reduce el coste de inferencia en bucle cerrado frente a politicas paso a paso.
-- Entrenamiento en simulacion con Mujoco (etiqueta `mujoco`), orientado a tareas del benchmark THETA.
-- Normalizacion serializada: se conservan los limites de normalizacion y el `dataset_statistics.json` para la resolucion explicita durante la ejecucion.
-- No se documentan capacidades de tool calling, function calling, agentes, vision general, audio ni modo de razonamiento; son funciones fuera del ambito de una policy de robotica.
+- Predicción de acciones robóticas: genera 100 acciones a 50 Hz (2 segundos) por inferencia.
+- Condicionamiento por lenguaje en inglés para especificar la tarea.
+- Ejecución en simulación bajo el contrato de acción `decoupled_v1`.
+- Evaluación integrada mediante el toolkit HumanoidToolBench (`uv run htb-eval --model snupilab/humanoidtoolbench-act-sim-3003`).
+- No es un modelo de generación de texto, razonamiento, código ni visión general; no se documenta tool calling, modo thinking ni capacidades de agente.
+- Soporte multilingüe: no disponible (solo inglés según los metadatos).
 
 ## Casos de uso
 
-- Evaluacion reproducible del benchmark THETA: permite reproducir el checkpoint final de la etapa de 3.003 segmentos usando el adaptador nativo y el directorio `run` con el paso 40000, sin necesidad de reentrenar.
-- Manipulacion simulada condicionada por lenguaje: el modelo puede recibir instrucciones en ingles y generar chunks de acciones en entornos Mujoco, util para prototipar tareas antes de trasladarlas a hardware.
-- Generacion de datos sinteticos de politica: usar las trayectorias producidas en simulacion para aumentar datasets de teleoperacion existentes o comparar distribuciones de acciones.
-- Investigacion en sim-to-real: el checkpoint sirve como punto de partida para estudiar la transferencia de politicas entrenadas en simulacion a robots fisicos, dado que se distribuye con estadisticas de normalizacion conservadas.
-- Comparacion de etapas de entrenamiento: al fijar la revision del dataset y el numero de actualizaciones (40.000), se puede contrastar frente a otros checkpoints THETA con distinto numero de segmentos o condiciones.
-- Reproducibilidad de pipelines de entrenamiento: los hiperparametros conocidos (batch por GPU 16, 8 GPU, batch global 128, 18 condiciones por batch global) permiten auditar o replicar la configuracion de entrenamiento.
-- Integracion en entornos de evaluacion internos: al requerir el adaptador THETA y dependencias fijadas, encaja en pipelines controlados de CI para validar checkpoints de robotica.
+- Evaluación reproducible en simulación: ejecutar `htb-eval` con el checkpoint para obtener las tasas de éxito en las 18 tareas del benchmark HumanoidToolBench y comparar con la política ACT del paper.
+- Línea base para investigación en manipulación con humanoides: usar este checkpoint como referencia ACT100 frente a políticas propias en el mismo contrato `decoupled_v1` y el mismo conjunto de anclas H40.
+- Estudio de chunking de acciones: analizar el efecto de predecir 100 acciones (2 s) frente a configuraciones más cortas, dado que los pesos ACT16 son incompatibles y obligan a comparar checkpoints separados.
+- Validación de pipelines de datos de teleoperación: emplear el modelo junto con el dataset `snupilab/humanoidtoolbench-teleop` y la revisión de datos fijada para comprobar la reproducibilidad del entrenamiento.
+- Análisis de condicionamiento por lenguaje: medir cómo varía el éxito en las 18 condiciones al cambiar la instrucción en inglés que condiciona la política.
+- Auditoría de procedencia de modelos: usar `training_provenance.json` y `validation_summary.json` para verificar configuraciones de entrenamiento (semilla, batch, GPUs, acumulación) en estudios de reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica que no se reclama ninguna puntuacion de evaluacion con la publicacion del checkpoint, por lo que no se presentan cifras de MMLU, HumanEval, GSM8K ni metricas especificas de manipulacion.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a la página del proyecto (https://snu-pi.github.io/HumanoidToolBench/#results) para las tasas de éxito en las 18 tareas, pero esos números no aparecen en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
-- GPU recomendadas: no disponible. El unico dato de ejecucion mencionado es el uso de ejecucion compartida de GPU a traves de MPS durante el entrenamiento, no en inferencia.
-- Compatibilidad con GPU de consumo: no disponible. El tamano del repositorio (0,2 GB) corresponde unicamente a los pesos en safetensors y no permite por si solo determinar el consumo de memoria en ejecucion.
-- Dependencias obligatorias: codigo fuente de Psi0 fijado, adaptador THETA y precarga de `openai/clip-vit-large-patch14` (commit `32bd64288804d66eefd0ccbe215aa642df71cc41`) y de `torchvision ResNet18_Weights.IMAGENET1K_V1`.
-- Formato de carga: estructura `run/checkpoints/ckpt_40000`; adaptador nativo THETA con directorio `run` y paso 40000.
-- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; la card excluye explicitamente la compatibilidad con cargadores genericos de Transformers y con cargadores de simulacion arbitrarios.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,4 GB, pero no se especifica el consumo en inferencia.
+- GPU de entrenamiento documentadas: ocho NVIDIA RTX PRO 6000 Blackwell Server Edition de 96 GB cada una (batch 16 por GPU).
+- GPU recomendadas para inferencia: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: toolkit HumanoidToolBench (`uv run htb-eval --model snupilab/humanoidtoolbench-act-sim-3003`); no es compatible con `AutoModel` de Transformers. No se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye referencias a otros checkpoints de THETA Bench ni a politicas ACT comparables con parametros, contexto, rendimiento o licencia publicados, por lo que no es posible establecer una comparativa rigurosa.
+No disponible. La información proporcionada no incluye otros checkpoints de HumanoidToolBench ni modelos comparables con datos de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se especifican condiciones de uso comercial, redistribucion ni modificacion.
-- Unico idioma declarado: ingles. No hay soporte multilingue documentado.
-- Sin puntuacion de evaluacion: el autor no reclama metricas, por lo que el rendimiento real de la policy no esta acreditado.
-- Compatibilidad restringida: la card advierte que el repositorio no sustituye una policy preentrenada upstream y que no es compatible con cargadores genericos de Transformers ni de simulacion.
-- Dependencias fijadas a commits y rutas concretas (`run/checkpoints/ckpt_40000`, `launch.json`, `dataset_statistics.json`); cualquier desviacion puede impedir la carga o alterar la normalizacion.
-- Los 3.003 segmentos no son 3.003 demostraciones independientes: 1.200 son demostraciones L1/L2 y 1.803 prefijos L0 extraidos, lo que puede introducir correlacion en los datos.
-- Riesgo de brecha sim-to-real: al tratarse de entrenamiento en simulacion (Mujoco), el comportamiento en un robot fisico no esta garantizado.
-- No se documentan sesgos especificos ni tasas de alucinacion; en el contexto de robotica, el riesgo se traduce en acciones fuera de distribucion o fallos de manipulacion.
-- Modelo con 0 descargas y 0 valoraciones en el momento de la consulta, sin validacion externa por parte de la comunidad.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución.
+- Modelo específico de robótica: no sirve para tareas de NLP, generación de texto, código o visión general.
+- Condicionamiento únicamente en inglés según los metadatos.
+- Incompatibilidad explícita con pesos ACT16; no se puede intercambiar con checkpoints de horizonte 16.
+- Entrenado en simulación con el contrato `decoupled_v1`: no hay evidencia en la información disponible de transferencia a robot real.
+- Dependencia del toolkit HumanoidToolBench/Psi0 y de un preprocesado exacto; no es un paquete estándar de Transformers.
+- Riesgo de alucinación y sesgos: no aplica en el sentido de modelos de lenguaje; no se documentan sesgos específicos.
+- Sin descargas ni likes registrados en el momento de la consulta; validación externa limitada.
+- Los objetivos temporales con padding se enmascaran durante el entrenamiento, lo que puede afectar a secuencias de longitud distinta a la esperada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/snupilab/theta-bench-act-sim-3003
-- Dataset de teleoperacion: https://huggingface.co/datasets/snupilab/theta-bench-teleop
-- Revision fijada del dataset: https://huggingface.co/datasets/snupilab/theta-bench-teleop/tree/8b2cd31e107b64cb13f812ea217a63a20845c78a/raw
-- Dependencia de condicionamiento por lenguaje (CLIP ViT-L/14, commit indicado): https://huggingface.co/openai/clip-vit-large-patch14/tree/32bd64288804d66eefd0ccbe215aa642df71cc41
-- Paper, blog o repositorio adicionales: no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/snupilab/theta-bench-act-sim-3003
+- Paper: https://arxiv.org/abs/2610.02089
+- Toolkit HumanoidToolBench: https://github.com/SNU-PI/HumanoidToolBench
+- Página del proyecto: https://snu-pi.github.io/HumanoidToolBench/#results
+- Dataset: https://huggingface.co/datasets/snupilab/humanoidtoolbench-teleop
+- Provenance: https://huggingface.co/snupilab/theta-bench-act-sim-3003/blob/main/training_provenance.json
+- Validación: https://huggingface.co/snupilab/theta-bench-act-sim-3003/blob/main/validation_summary.json

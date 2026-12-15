@@ -2,106 +2,106 @@
 
 ## Resumen
 
-`xmattwest/d1-2B-nexar-collision-lora` es un adaptador LoRA sobre el modelo base `LiquidAI/d1-2B` (familia LFM3 de Liquid AI) especializado en anticipación de colisiones a partir de vídeo de dashcam. El autor, xmattwest, lo entrena sobre el dataset Nexar Collision Prediction para la tarea de `video-classification`, con el objetivo de predecir si un accidente o casi-accidente ocurrirá en los próximos segundos. El modelo base es un transformer híbrido (convolución con compuerta, atención deslizante y atención global) de aproximadamente 2.000 millones de parámetros, y el adaptador añade 4.117.184 parámetros entrenables distribuidos en las 24 capas del modelo.
+`xmattwest/d1-2B-nexar-collision-lora` es un adaptador LoRA sobre el modelo base `LiquidAI/d1-2B` (familia LFM3) diseñado para anticipar colisiones de tráfico a partir de vídeo de salpicadero (dashcam). El autor lo desarrolla como una prueba de concepto de "zero-token inference": el modelo no genera texto, sino que puntúa ventanas temporales de 2,0 fps para estimar la probabilidad de colisión inminente y localizar el vehículo amenazante mediante cajas delimitadoras del modelo base sin perturbar.
 
-El problema que aborda es concreto: los modelos visión-lenguaje de propósito general reconocen coches e intersecciones pero fallan al estimar la inminencia de una colisión. Según la model card, el `d1-2B` en zero-shot alcanza 0.490 de AUROC por episodio y detecta solo el 2% de los accidentes con umbral `p >= 0.50`. El LoRA de 24 capas eleva la AUROC de ventana a 0.772 (+0.152) y duplica el AP de ventana de 14,0% a 33,4%, con un mAP de truncación Nexar oficial de 0.794.
+El adaptador se entrenó sobre el conjunto `nexar-ai/nexar_collision_prediction` con 420 clips y 4,12 millones de parámetros entrenables de rango 4 distribuidos en las 24 capas del transformer, en 12,5 minutos sobre una única RTX 4090. Se publican cuatro variantes: dos en `bfloat16` para CUDA (adaptación completa de 24 capas y variante "Time-Machine" sin etiquetas humanas) y dos en 4 bits para Apple Silicon vía MLX (6 y 2 capas superiores).
 
-Es relevante ahora porque demuestra que un ajuste fino ligero (12,5 minutos en una RTX 4090, 0,19 USD de cómputo) puede convertir un VLM genérico en un anticipador de colisiones razonable, y porque documenta con honestidad su frontera de despliegue: a 70% de recall genera 26,4 falsas alarmas por trayecto de 20 minutos, lo que evidencia la brecha entre parches 2D a 2,0 fps y codificadores de vídeo 3D.
+Su relevancia radica en que documenta tanto la mejora frente al modelo base zero-shot (AUROC de ventana de 0,620 a 0,772; mAP de truncamiento Nexar de 0,557 a 0,794) como el límite real de despliegue: la tasa de falsas alarmas por trayecto en conducción urbana, que el propio autor cuantifica en 26,4 falsos positivos por commute de 20 minutos al 70 % de recall.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido (convolución con compuerta, atención deslizante y atención global) sobre `LiquidAI/d1-2B` |
-| Parametros totales | Aproximadamente 2.000 millones (modelo base); adaptador LoRA de 4.117.184 parámetros entrenables |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `bfloat16` (CUDA); `4-bit` vía MLX en Apple Silicon |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Adaptador LoRA sobre `LiquidAI/d1-2B` (LFM3, arquitectura tri-híbrida: convolución con compuerta, atención deslizante y atención global) |
+| Parametros totales | 4.117.184 parámetros entrenables (rango 4, 153 proyecciones en 24 capas); parámetros totales del modelo base: no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | `bfloat16` (CUDA) y 4 bits (MLX para Apple Silicon) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (adaptadores LoRA); scripts de inferencia en Python |
+| Formato de pesos | safetensors (vía `transformers`); checkpoints MLX para Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `LiquidAI/d1-2B` emplea una arquitectura tri-híbrida (etiqueta `tri-hybrid-architecture` en la model card) que combina capas de convolución con compuerta, atención deslizante y atención global a lo largo de 24 capas. El adaptador LoRA se aplica sobre las 153 proyecciones de las 24 capas (`L0..L23`), con rango 4, sumando 4.117.184 parámetros entrenables. Una nota técnica importante: es necesario fijar `model.fuse_projections = lambda: None` tras cargar el modelo para que las proyecciones `q/k/v` y `w1/w3` permanezcan sin fusionar y permitan adjuntar el LoRA.
+El adaptador se aplica sobre `LiquidAI/d1-2B`, un modelo de la familia LFM3 con arquitectura tri-híbrida que combina capas de convolución con compuerta, atención deslizante y atención global. El LoRA de rango 4 se inserta en las 153 proyecciones de las 24 capas (L0 a L23), sumando 4.117.184 parámetros entrenables. La inferencia es "zero-token": el modelo no decodifica texto, sino que produce puntuaciones de peligro sobre ventanas causales de 2,0 fps y, al desactivar el adaptador (`lora_enabled = False`), extrae cajas delimitadoras del modelo base sin perturbación.
 
-El entrenamiento se realizó en dos regímenes de hardware. Una prueba de concepto en `4-bit` sobre Apple M4 con 96 clips (adaptadores de 6 y 2 capas), y un entrenamiento completo en `bfloat16` sobre 420 clips en una RTX 4090 durante 12,5 minutos (0,19 USD de cómputo). El dataset es `nexar-ai/nexar_collision_prediction`, con ventanas causales a 2,0 fps. Además, se entrenó un adaptador "Time-Machine" de hindsight temporal sin etiquetas humanas (0 labels) que alcanza 0.727 de AUROC y 28,8% de AP de ventana usando únicamente desenlaces a `t + 3,5 s`. El modelo consume 4 fotogramas por ventana para puntuar el riesgo.
+El entrenamiento se realizó en dos regímenes de hardware. La prueba de concepto en Apple M4 con cuantización de 4 bits usó 96 clips y adaptó las 6 capas superiores (L18 a L23), elevando el AP de ventana del 33,1 % al 51,5 % frente al 41,5 % con 2 capas. La ejecución completa en `bfloat16` (Stage 2) usó 420 clips, 4,12 millones de parámetros de rango 4 en las 24 capas, y se completó en 12,5 minutos en una RTX 4090 con un coste de cómputo de 0,19 dólares. Se incluye además una variante "Time-Machine" entrenada con un bucle de retrospectiva temporal con compuerta de reservorio y cero etiquetas humanas, que aprovecha los desenlaces a `t + 3,5 s` para aprender.
 
 ## Capacidades
 
-- Anticipación de colisiones en vídeo de dashcam: puntuación de riesgo por ventana causal a 2,0 fps.
-- Predicción de truncación temporal a 500, 1000 y 1500 ms (mAP oficial Nexar).
-- Localización de objetivos (`box` target lock): al desactivar el LoRA (`lora_enabled = False`) en 0,0 ms, el modelo base extrae cajas delimitadoras del vehículo amenazante hasta 3,6 s antes del impacto.
-- Clasificación de vídeo (`pipeline_tag: video-classification`).
-- Inferencia sin tokens de etiqueta (`zero-token-inference`): puntuación directa de riesgo sin generación de texto.
-- Aprendizaje con hindsight temporal (adaptador Time-Machine) a partir de desenlaces futuros sin etiquetas humanas.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking, visión general, audio: no disponible más allá del uso específico de dashcam.
+- Anticipación de colisiones a partir de vídeo de dashcam a 2,0 fps, con puntuación por ventana causal y por episodio.
+- Localización espacial del vehículo amenazante mediante cajas delimitadoras extraídas del modelo base con el adaptador desactivado (hasta 3,6 s antes del impacto en el ejemplo publicado).
+- Inferencia zero-token: no genera texto, solo puntuaciones de peligro y cajas, lo que reduce latencia y coste.
+- Conmutación instantánea (`0,0 ms`) entre modo con adaptador (puntuación de riesgo) y modo sin adaptador (cajas del modelo base).
+- Aprendizaje sin etiquetas humanas mediante la variante Time-Machine (retrospectiva temporal con compuerta de reservorio).
+- Procesamiento de escenas urbanas, autopista, nocturnas y con lluvia (según los ejemplos de la model card).
+- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni generación de texto.
 
 ## Casos de uso
 
-- Sistemas ADAS de aviso temprano: el modelo puntúa ventanas de 4 fotogramas y puede integrarse en un pipeline de dashcam para emitir alertas cuando la probabilidad de colisión supera un umbral, con un adelanto medio de 2,75 s a `p >= 0.50` (aunque con alta tasa de falsos positivos).
-- Análisis forense de siniestros: dado un clip de accidente, el modelo identifica las ventanas temporales previas al impacto y las cajas del vehículo amenazante, útil para reconstrucción de siniestros y peritaje.
-- Etiquetado y priorización de datos de flotas: procesar grandes volúmenes de vídeo no etiquetado para seleccionar los clips con mayor riesgo y enviarlos a revisión humana, usando el adaptador Time-Machine como filtro barato (28,8% de AP de ventana sin etiquetas).
-- Investigación en seguridad vial: banco de pruebas reproducible para estudiar la brecha entre parches 2D a 2,0 fps y codificadores 3D, con métricas AUROC, AP y mAP de truncación.
-- Prototipado en hardware de consumo: con el adaptador `mlx_4bit_6layer` (1.032.384 parámetros) cabe en 16 GB de memoria unificada en Apple Silicon y permite experimentar en portátil con 0.804 de AUROC en el slice de 96 clips.
-- Evaluación comparativa de VLM para vídeo: el modelo sirve como baseline ajustado frente a codificadores 3D especializados (BADAS-Open 0.86 AP, Kaggle #1 0.898 mAP) en estudios de anticipación de colisiones.
-- Formación y simulación: replay con HUD de objetivos bloqueados (`examples/`) para entrenar a conductores o validar sistemas de percepción en escenarios concretos (`#00288`, `#00264`, `#01224`).
+- Sistemas de aviso temprano en flotas de reparto: el adaptador puntúa ventanas de 2,0 fps y puede disparar alertas cuando la probabilidad supera un umbral calibrado; con el umbral equilibrado (`p >= 0,50`) detecta el 70 % de las colisiones con 2,75 s de antelación media.
+- Análisis forense de siniestros: la variante con adaptador desactivado extrae cajas del vehículo amenazante sobre el vídeo original, útil para reconstruir la secuencia previa al impacto sin alterar la percepción del modelo base.
+- Etiquetado automático de clips de dashcam: la variante Time-Machine, entrenada sin etiquetas humanas, puede prefiltrar clips candidatos a colisión o casi-colisión para revisión humana posterior.
+- Investigación en conducción autónoma: sirve como línea base reproducible de anticipación de colisiones con vídeo 2D a 2,0 fps, y el autor la compara explícitamente con codificadores de vídeo 3D (BADAS-Open 0,86 AP; Kaggle #1 0,898 mAP).
+- Despliegue en portátil o edge: los checkpoints MLX de 4 bits (6 capas, 1,03 M de parámetros; 2 capas, 344 K) caben en 16 GB de memoria unificada de Apple Silicon para pruebas de campo.
+- Evaluación de falsas alarmas en trayectos recurrentes: el análisis de commute del autor (26,4 falsos positivos por trayecto de 20 minutos al 70 % de recall) permite calibrar umbrales por tolerancia operativa antes de integrar el modelo en un producto.
+- Benchmarking de adaptadores LoRA en modelos híbridos: el repositorio incluye scripts de carga (`inference_cuda.py`) y checkpoints por régimen, útil para comparar estrategias de adaptación (2, 6 o 24 capas) en tareas de clasificación de vídeo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 100 trayectos de test no vistos del benchmark Nexar Collision Prediction:
+Resultados del Stage 2 sobre 100 trayectos de test no vistos del benchmark Nexar Collision Prediction:
 
-| Regimen / punto de operacion | Parametros entrenables | Window AUROC | Window AP | Nexar Clip mAP | Crash recall | Episode FAR | Lead detectado |
+| Régimen / punto de operación | Params entrenables | AUROC ventana | AP ventana | mAP truncamiento Nexar | Recall de colisión | FAR por episodio | Antelación detectada |
 |---|---|---|---|---|---|---|---|
-| Zero-shot base `d1-2B` (`p >= 0.50`) | 0 | 0.620 | 14,0% | 0.557 | 2% | 6% | n = 1 (0,09 s) |
-| Zero-label Time-Machine (Ep 120) | 4.117.184 | 0.727 | 28,8% | n/a | 22% | 14% | 1,51 s |
-| Zero-label Time-Machine (Ep 260 final) | 4.117.184 | 0.681 | 19,2% | n/a | 36% | 34% | 1,73 s |
-| 24-layer LoRA (conformal 4% test FAR) | 4.117.184 | 0.772 | 33,4% | 0.794 | 10% (18% oracle) | 4% | 0,35 s |
-| 24-layer LoRA (Val <= 5% FAR) | 4.117.184 | 0.772 | 33,4% | 0.794 | 26% [14%, 38%] | 10% | 1,65 s |
-| 24-layer LoRA (Val <= 10% FAR) | 4.117.184 | 0.772 | 33,4% | 0.794 | 34% | 14% | 2,06 s |
-| 24-layer LoRA (balanced `p >= 0.50`) | 4.117.184 | 0.772 | 33,4% | 0.794 | 70% [58%, 82%] | 44% | 2,75 s (1,93 s all) |
+| Base `d1-2B` zero-shot (`p >= 0,50`) | 0 | 0,620 | 14,0 % | 0,557 | 2 % | 6 % | n = 1 (0,09 s) |
+| Time-Machine sin etiquetas (época 120) | 4.117.184 | 0,727 | 28,8 % | n/a | 22 % | 14 % | 1,51 s |
+| Time-Machine sin etiquetas (época 260) | 4.117.184 | 0,681 | 19,2 % | n/a | 36 % | 34 % | 1,73 s |
+| LoRA 24 capas (conformal 4 % FAR test) | 4.117.184 | 0,772 | 33,4 % | 0,794 | 10 % (18 % oráculo) | 4 % | 0,35 s |
+| LoRA 24 capas (umbral val <= 5 % FAR) | 4.117.184 | 0,772 | 33,4 % | 0,794 | 26 % [14 %, 38 %] | 10 % | 1,65 s |
+| LoRA 24 capas (umbral val <= 10 % FAR) | 4.117.184 | 0,772 | 33,4 % | 0,794 | 34 % | 14 % | 2,06 s |
+| LoRA 24 capas (equilibrado `p >= 0,50`) | 4.117.184 | 0,772 | 33,4 % | 0,794 | 70 % [58 %, 82 %] | 44 % | 2,75 s (1,93 s global) |
 
-Resultados del adaptador `mlx_4bit_6layer` en el slice de 96 clips (Stage 1): 0.804 de AUROC y 51,5% de AP de ventana, frente a 0.764 de AUROC y 41,5% de AP del adaptador de 2 capas.
+Resultados de la prueba de concepto en Apple M4 (96 clips, Stage 1):
+
+| Variante | Capas adaptadas | Params entrenables | AUROC | AP ventana | FAR por episodio |
+|---|---|---|---|---|---|
+| MLX 4 bits, 6 capas | L18 a L23 | 1.032.384 | 0,804 | 51,5 % | no disponible |
+| MLX 4 bits, 2 capas | L22 a L23 | 344.128 | 0,764 | 41,5 % | 40 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el entrenamiento completo en `bfloat16` se ejecutó en una única RTX 4090 (24 GB), lo que sugiere que la inferencia en `bfloat16` cabe en ese rango.
-- GPU recomendadas: RTX 4090 para entrenamiento e inferencia en `bfloat16`; Apple Silicon con 16 GB de memoria unificada para el adaptador `mlx_4bit_6layer`.
-- Cabe en GPU de consumo: sí, al menos en RTX 4090 (24 GB) y en Apple Silicon de 16 GB con cuantización 4-bit.
-- Opciones de despliegue: `transformers` + `safetensors` (script `inference_cuda.py`), MLX en Apple Silicon. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el entrenamiento de 420 clips requirió 12,5 minutos en una RTX 4090 (0,19 USD de cómputo). El cambio `lora_enabled = False` tarda 0,0 ms. No se publican cifras de latencia de inferencia por ventana.
+- VRAM estimada para inferencia: no disponible de forma explícita; el adaptador añade 4,12 M de parámetros en `bfloat16` (unos 8 MB) sobre el modelo base `d1-2B`, cuyo peso completo no se detalla en la información proporcionada.
+- GPU recomendadas: RTX 4090 para el entrenamiento completo en `bfloat16` (12,5 minutos, 420 clips, 0,19 dólares de cómputo); Apple M4 con 16 GB de memoria unificada para los checkpoints MLX de 4 bits.
+- Cabe en GPU de consumo: sí, los checkpoints MLX de 4 bits están pensados para portátil con 16 GB de memoria unificada; la variante CUDA `bfloat16` no especifica requisito de VRAM.
+- Opciones de despliegue: `transformers` con safetensors (script `inference_cuda.py` incluido); MLX para Apple Silicon. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; la conmutación del adaptador se documenta como `0,0 ms`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (AP/mAP) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `xmattwest/d1-2B-nexar-collision-lora` | ~2B + 4,1M LoRA | No disponible | 0.772 AUROC, 33,4% AP ventana, 0.794 mAP truncación | MIT | Hugging Face |
-| BADAS-Open | No disponible | No disponible | 0.86 AP | No disponible | No disponible |
-| Kaggle #1 (Nexar Collision Prediction) | No disponible | No disponible | 0.898 mAP | No disponible | No disponible |
-
-Los dos comparadores citados por el autor son soluciones específicas de anticipación de colisiones (un codificador de vídeo 3D y la mejor entrada del concurso Kaggle), no modelos de propósito general. No se dispone de datos de parámetros, contexto ni licencia de esos sistemas en la información proporcionada.
+| `xmattwest/d1-2B-nexar-collision-lora` | 4,12 M entrenables sobre `d1-2B` | no disponible | AUROC ventana 0,772; AP 33,4 %; mAP Nexar 0,794 | MIT | Hugging Face |
+| `LiquidAI/d1-2B` (base zero-shot) | no disponible | no disponible | AUROC ventana 0,620; AP 14,0 %; mAP Nexar 0,557 | no disponible | Hugging Face |
+| BADAS-Open (codificador de vídeo 3D) | no disponible | no disponible | 0,86 AP | no disponible | no disponible |
+| Solución Kaggle #1 (Nexar) | no disponible | no disponible | 0,898 mAP | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Tasa de falsos positivos muy alta en el punto de operación equilibrado: a 70% de recall se generan 26,4 falsas alarmas por trayecto de 20 minutos (44% de FAR por episodio), lo que lo hace inviable como alerta directa al conductor sin filtrado adicional.
-- Rendimiento limitado por la representación: el autor atribuye la brecha frente a codificadores 3D (BADAS-Open 0.86 AP, Kaggle #1 0.898 mAP) al uso de parches 2D a 2,0 fps en lugar de vídeo 3D.
-- Recall bajo en puntos de operación estrictos: 10% de recall con 4% de FAR y 0,35 s de adelanto; incluso en el mejor caso el adelanto medio es de 2,75 s.
-- Idiomas: solo inglés (`en`) según la model card.
-- Sesgos conocidos: no se documentan sesgos específicos de género, raza o geografía; el dataset Nexar procede de dashcams reales y puede reflejar condiciones de conducción urbanas y de autopista sesgadas hacia ciertos países.
-- Riesgo de alucinación: el modelo opera como clasificador de riesgo por ventana y no genera texto libre, por lo que el riesgo de alucinación textual es bajo; sin embargo, las puntuaciones de riesgo pueden ser erróneas en escenarios no representados en el dataset (nieve, obras, motocicletas).
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo base `LiquidAI/d1-2B` puede tener sus propias condiciones que el usuario debe verificar.
-- Caveat de producción: el adaptador requiere mantener las proyecciones sin fusionar (`fuse_projections = lambda: None`), lo que complica la integración con pipelines estándar de `transformers`.
-- El adaptador Time-Machine final (Ep 260) degrada el AP respecto al checkpoint intermedio (Ep 120): 19,2% frente a 28,8%, con un aumento de FAR de 14% a 34%.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Tasa de falsas alarmas elevada en conducción urbana: el análisis de commute del autor estima 26,4 falsos positivos por trayecto de 20 minutos (60 segmentos) al 70 % de recall con `p >= 0,50`; con 10 % de FAR en test bajan a 6,0, y con recall conformal del 10 % al 4 % de FAR real.
+- Brecha entre visión 2D a 2,0 fps con parches congelados y codificadores de vídeo 3D: el propio autor la señala como límite estructural frente a BADAS-Open (0,86 AP) y la solución ganadora de Kaggle (0,898 mAP).
+- Riesgo de alucinación en el sentido de falsos positivos por luces de faros u otros elementos: el ejemplo publicado muestra al modelo base disparándose al 52,3 % con faros de vehículos que vienen de frente, aunque el LoRA de 24 capas lo mantiene por debajo del 38,6 %.
+- Idioma: solo inglés (`en`); no se documenta soporte multilingüe.
+- Contexto y ventana temporal: solo se documentan ventanas causales de 2,0 fps; no se especifica la longitud de contexto del modelo base.
+- Restricciones de licencia: MIT, permisiva para uso comercial, pero el modelo base `LiquidAI/d1-2B` tiene su propia licencia no detallada en la información proporcionada y conviene verificarla antes de producción.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es un artefacto de investigación con fecha de creación 2026-11-22, no un modelo validado en producción.
+- El tamaño del repositorio es 0,0 GB, coherente con un adaptador LoRA pequeño, pero no se listan pesos del modelo base.
+- Los resultados de Stage 1 (Apple M4) se obtuvieron sobre 96 clips, no sobre los 100 trayectos de test del Stage 2, por lo que no son directamente comparables.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xmattwest/d1-2B-nexar-collision-lora
+- Publicación: https://shelltoho.me/pubs/three-seconds-before-impact/
+- PDF del artículo: https://shelltoho.me/pubs/three-seconds-before-impact/paper.pdf
+- Repositorio de código: https://github.com/xmattwest/lfm-tinker
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
 - Dataset: https://huggingface.co/datasets/nexar-ai/nexar_collision_prediction
-- Publicación: https://shelltoho.me/pubs/three-seconds-before-impact/
-- PDF del paper: https://shelltoho.me/pubs/three-seconds-before-impact/paper.pdf
-- Repositorio de código: https://github.com/xmattwest/lfm-tinker

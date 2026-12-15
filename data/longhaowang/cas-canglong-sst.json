@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Longhao Wang 王龙浩 · AI for Hydrology & Climate",
-      "url": "https://giswlh.github.io/",
-      "snippet": "Longhao Wang (王龙浩), PhD candidate at IGSNRR, Chinese Academy of Sciences. AI for hydrology and climate: sub-seasonal to seasonal (S2S) prediction, GRACE, evapotranspiration and physically constrained models."
-    },
-    {
-      "title": "[2409.05369] CAS-Canglong: A skillful 3D Transformer model for sub ...",
-      "url": "https://arxiv.org/abs/2409.05369",
-      "snippet": "Abstract page for arXiv paper 2409.05369: CAS-Canglong: A skillful 3D Transformer model for sub-seasonal to seasonal global sea surface temperature prediction"
-    },
-    {
-      "title": "CAS-Canglong: A skillful 3D Transformer model for sub-seasonal to ...",
-      "url": "https://arxiv.org/html/2409.05369v1",
-      "snippet": "Here we develop an AI-based model using a self-attention-based Transformer architecture, named as CAS-Canglong for predicting SST at S2S timescale. Our implementation of the three-dimensional (3D) Transformer establishes multivariate relationships across space and time [35]."
-    },
-    {
-      "title": "CAS-Canglong: A skillful 3D Transformer model for sub-seasonal to ...",
-      "url": "https://www.researchgate.net/publication/383911449_CAS-Canglong_A_skillful_3D_Transformer_model_for_sub-seasonal_to_seasonal_global_sea_surface_temperature_prediction",
-      "snippet": "Request PDF | CAS-Canglong: A skillful 3D Transformer model for sub-seasonal to seasonal global sea surface temperature prediction | Accurate prediction of global sea surface temperature at sub ..."
-    },
-    {
-      "title": "CAS-Canglong: A skillful 3D Transformer model for sub-seasonal to ...",
-      "url": "https://ui.adsabs.harvard.edu/abs/2024arXiv240905369W/abstract",
-      "snippet": "Accurate prediction of global sea surface temperature at sub-seasonal to seasonal (S2S) timescale is critical for drought and flood forecasting, as well as for improving disaster preparedness in human society. Government departments or academic studies normally use physics-based numerical models to predict S2S sea surface temperature and corresponding climate indices, such as El Niño-Southern ..."
-    }
-  ]
+  "sources": []
 }

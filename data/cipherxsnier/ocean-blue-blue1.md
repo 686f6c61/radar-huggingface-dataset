@@ -2,90 +2,95 @@
 
 ## Resumen
 
-Ocean Blue Blue1 es un modelo de generacion de texto publicado en Hugging Face por el usuario cipherxsnier bajo licencia Apache 2.0. Se trata de un modelo de la familia Qwen2 (segun el tag `qwen2` de la ficha del Hub) con aproximadamente 1.540 millones de parametros, lo que lo situa en la gama de modelos pequenos-medianos orientados a generacion de texto y conversacion. El repositorio ocupa 3,1 GB y los pesos se distribuyen en formato safetensors.
+Ocean Blue: Blue-1 es un modelo de lenguaje de 1.543.714.304 parametros (aproximadamente 1,5B) desarrollado por Thomas Lee Harvey bajo el paraguas de Ocean Blue (aioceanblue.com) y publicado en Hugging Face bajo el identificador `cipherxsnier/ocean-blue-blue1`. Es la primera generacion de la familia Ocean Blue, una linea que segun la model card continuo con Blue-2, Blue-3, Blue-4, Blue-5, Blue-12 y Blue-20. El modelo emplea la arquitectura Qwen2 con 28 capas y una ventana de contexto de 32k tokens, y se distribuye como pesos completos en formato safetensors.
 
-La model card publicada por el autor es practicamente el esqueleto por defecto de Hugging Face, sin datos sobre entrenamiento, datos utilizados, evaluacion ni hiperparametros. La unica informacion sustantiva anadida por el autor es un enlace a un servicio externo de "prueba firmada" del modelo (aioceanblue.com/agentproof) y una oferta comercial de un piloto de una semana por 998 dolares, lo que sugiere un uso promocional del repositorio. No hay publicaciones cientificas asociadas ni documentacion tecnica adicional.
+El modelo se presenta como un modelo conversacional de generacion de texto, compatible con `transformers` y con text-generation-inference, y orientado a servir de base para un agente de codigo en terminal llamado Ocean Code. La propuesta metodologica de la familia Ocean Blue consiste en un bucle de entrenamiento donde las respuestas de un profesor abierto solo se conservan si un "grader" las verifica, y las generaciones posteriores se entrenan sobre ese conjunto verificado. Para Blue-1 en concreto no se publican resultados de benchmarks.
 
-Por tanto, esta ficha se basa en los metadatos verificables del Hub (arquitectura Qwen2, numero de parametros, licencia, formato) y en inferencias razonables a partir de la arquitectura, pero muchos detalles clave (contexto, datos de entrenamiento, idiomas, benchmarks) no estan disponibles y se indican como tal. Es relevante para desarrolladores que busquen un modelo pequeno de la familia Qwen2 con licencia permisiva, pero debe tratarse con cautela dada la ausencia de documentacion.
+Su relevancia actual es limitada pero identificable: es un modelo pequeno (1,5B) con contexto largo (32k), licencia Apache-2.0 y pesos abiertos, lo que lo hace desplegable en hardware de consumo y util como base para fine-tuning o para tareas de generacion de codigo en entornos con recursos restringidos. La model card incluye ademas un mecanismo de verificacion de integridad criptografica de la propia ficha (AgentProof) y enlaces a servicios comerciales del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Qwen2 (segun tag del Hub) |
-| Parametros totales | 1.543.714.304 (~1,54 mil millones) |
+| Arquitectura | Qwen2 (transformer decoder-only), 28 capas |
+| Parametros totales | 1.543.714.304 (aproximadamente 1,5B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
+| Longitud de contexto | 32k tokens |
+| Tipos de cuantizacion | no disponible (pesos completos en safetensors; no se listan variantes GGUF ni cuantizadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tamano del repo: 3,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El tag `qwen2` de la ficha del Hub indica que el modelo sigue la arquitectura Qwen2, un transformer decoder-only con atencion por grupos (grouped-query attention), normalizacion RMSNorm y activacion SwiGLU, habitual en esta familia. El numero de parametros (1.543.714.304) es coherente con la variante Qwen2 de 1,5 mil millones de parametros, aunque el autor no confirma explicitamente que sea un fine-tuning de Qwen2-1.5B ni detalla el proceso.
+Blue-1 utiliza la arquitectura Qwen2, un transformer decoder-only con 28 capas y una ventana de contexto de 32.000 tokens. El modelo se distribuye con pesos completos (full weights) en formato safetensors, con un tamano de repositorio de 3,1 GB, coherente con un modelo de 1,5B parametros en precision de 16 bits. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-No hay informacion sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT. La model card no incluye hiperparametros, regimen de precision ni detalles de infraestructura de computo. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.).
+La innovacion metodologica declarada por el autor es el "Ocean Blue loop": un proceso en el que las respuestas de un profesor abierto se retienen unicamente cuando un grader las verifica, y las generaciones posteriores de la familia se entrenan sobre ese conjunto verificado. La model card indica que los resultados medidos de ese proceso se publican en las fichas de generaciones posteriores, no en la de Blue-1. No se documentan en la informacion disponible innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal u otros mecanismos.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Compatible con la libreria `transformers` y con Text Generation Inference (`text-generation-inference` en los tags).
-- Compatibilidad declarada con endpoints (`endpoints_compatible`), lo que facilita su despliegue en Inference Endpoints de Hugging Face.
-- Capacidades multilingues: no disponibles (no se declaran idiomas en la ficha).
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas.
+- Generacion de texto conversacional en formato de chat, con plantilla de chat aplicable mediante `apply_chat_template`.
+- Generacion de codigo, segun el ejemplo de uso incluido en la model card (funcion Python para calcular el numero de Fibonacci).
+- Ventana de contexto de 32k tokens, adecuada para conversaciones multi-turno y documentos de longitud media.
+- Compatibilidad con text-generation-inference y con endpoints compatibles, segun los tags del repositorio.
+- Integracion declarada como motor del agente de codigo en terminal Ocean Code.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no documentadas de forma explicita; el modelo se asocia al agente Ocean Code pero no se detallan capacidades agenticas propias.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, modo de razonamiento con etiquetas think): no disponibles.
 
 ## Casos de uso
 
-- Prototipado rapido de chatbots: al ser un modelo de ~1,5B con licencia Apache 2.0, permite iterar en local sobre un asistente conversacional sin coste de licencia ni dependencia de API externa.
-- Fine-tuning especifico de dominio: su tamano reducido permite reentrenar o ajustar con LoRA en una unica GPU consumer para tareas como clasificacion de tickets, resumen de documentos o extraccion de entidades.
-- Generacion de texto en entornos con recursos limitados: puede ejecutarse en GPUs de 8-16 GB con cuantizacion, util para demos, prototipos o despliegues edge.
-- Experimentacion academica: sirve como base para estudiar tecnicas de alineacion, evaluacion de sesgos o interpretabilidad en modelos de escala pequena.
-- Generacion de contenido asistida por plantillas: redaccion de borradores, respuestas de correo o descripciones de producto en flujos con supervision humana.
-- Backend de bajo coste para pipelines de NLP: su compatibilidad con TGI y endpoints permite integrarlo en servicios de inferencia gestionados sin infraestructura propia.
-- Educacion y formacion: ejemplo practico para ensenar despliegue de modelos transformers, cuantizacion y evaluacion.
+- Generacion de codigo asistida en terminal: el modelo puede integrarse en el agente Ocean Code para sugerir funciones, completar fragmentos y responder preguntas de programacion, aprovechando su contexto de 32k tokens para mantener el estado de un proyecto pequeno dentro de la ventana.
+- Autocompletado y generacion de funciones en editores: con 1,5B parametros y pesos safetensors, puede ejecutarse en local para sugerir implementaciones de funciones concretas (por ejemplo, algoritmos clasicos como Fibonacci) sin depender de una API externa.
+- Chat conversacional de proposito general: la plantilla de chat y la etiqueta `conversational` permiten desplegarlo como asistente de texto en aplicaciones con requisitos de latencia bajos y presupuesto de hardware reducido.
+- Base para fine-tuning especifico de dominio: al ser un modelo de 1,5B con licencia Apache-2.0 y pesos completos, es un punto de partida economico para ajuste supervisado en tareas verticales (soporte tecnico, extraccion de informacion, resumen) con una sola GPU de consumo.
+- Prototipado de pipelines de generacion de texto: su compatibilidad con `transformers` y text-generation-inference facilita montar entornos de prueba y comparar configuraciones de decodificacion antes de escalar a modelos mayores.
+- Evaluacion de la metodologia Ocean Blue: investigadores interesados en el bucle de verificacion por grader pueden usar Blue-1 como punto de referencia de la primera generacion y compararlo con las generaciones posteriores de la familia.
+- Procesamiento de documentos de longitud media: los 32k tokens de contexto permiten resumir o responder preguntas sobre articulos, informes o ficheros de codigo de varias decenas de miles de tokens en una sola pasada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no hay resultados de benchmarks para Blue-1 y que las mediciones del proceso Ocean Blue se publican en las fichas de las generaciones posteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: ~3,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica unos 4-6 GB para contextos cortos.
-- VRAM estimada en cuantizacion de 8 bits: ~1,6-2 GB de pesos.
-- VRAM estimada en cuantizacion de 4 bits: ~0,8-1,2 GB de pesos.
-- GPU recomendadas: cualquier GPU con 8 GB o mas (RTX 3060/4060, RTX 4090, A10, L4). En A100/H100 sobra capacidad y se puede servir con alto throughput.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 8 GB o mas; incluso en 6 GB con cuantizacion 4 bits.
-- Opciones de despliegue: `transformers`, Text Generation Inference (TGI), vLLM, llama.cpp (previa conversion a GGUF, no publicada por el autor), Ollama (previa conversion). Al no haber GGUF oficial, habria que generarlo.
-- Latencia y throughput estimados: no disponibles. En una RTX 4090 con FP16 cabria esperar decenas de tokens por segundo, pero es una estimacion no verificada.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 3,1 GB de pesos mas overhead de activaciones y cache KV; en la practica, entre 4 y 6 GB segun longitud de contexto y batch.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 1,6 GB de pesos; en 4 bits, aproximadamente 0,8-1 GB de pesos (las cuantizaciones no estan publicadas por el autor, pero son aplicables con herramientas estandar).
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100, H100 son suficientes y en la mayoria de casos sobredimensionadas para un modelo de 1,5B.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 6 GB o mas de VRAM, y en cuantizacion 4 bits en GPUs con 4 GB.
+- Opciones de despliegue: `transformers` (soporte nativo documentado), text-generation-inference (segun tags), y en principio llama.cpp, Ollama o vLLM si se generan los formatos correspondientes, aunque el autor no publica variantes GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Ocean Blue Blue1 | ~1,54B | no disponible | Apache 2.0 | Hugging Face |
-| Qwen2-1.5B (Alibaba) | ~1,54B | 32.768 tokens (segun documentacion oficial de Qwen2) | Apache 2.0 | Hugging Face, ampliamente documentado |
-| TinyLlama-1.1B | ~1,1B | 2.048 tokens | Apache 2.0 | Hugging Face |
-| Phi-2 (Microsoft) | ~2,7B | 2.048 tokens | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Ocean Blue: Blue-1 | 1,5B | 32k | Apache-2.0 | Hugging Face (233 descargas) | Sin benchmarks publicados; arquitectura Qwen2 |
+| Qwen2.5-1.5B | 1,5B | 32k | Apache-2.0 | Hugging Face, ampliamente adoptado | Arquitectura Qwen2; benchmarks publicados por el autor original |
+| Llama 3.2 1B | 1,2B | 128k | Llama 3.2 Community License | Hugging Face | Contexto mayor; licencia con restricciones de uso comercial |
+| Gemma 2 2B | 2,6B | 8k | Gemma Terms of Use | Hugging Face | Contexto menor; licencia con condiciones de uso |
 
-Ocean Blue Blue1 comparte arquitectura y escala con Qwen2-1.5B, pero carece de la documentacion, benchmarks y ecosistema del modelo original de Alibaba. Frente a TinyLlama y Phi-2, ofrece un tamano intermedio con licencia permisiva, aunque sin datos publicados que permitan comparar rendimiento real.
+La comparativa se basa en datos generales de los modelos alternativos; para Blue-1 no hay benchmarks que permitan una comparacion de rendimiento cuantitativa. En terminos de contexto y licencia, Blue-1 es competitivo con Qwen2.5-1.5B (mismo contexto, misma licencia) y ofrece mas contexto que Gemma 2 2B, pero su adopcion y documentacion son mucho menores.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay datos de entrenamiento, evaluacion, sesgos ni limitaciones declaradas por el autor.
-- Riesgo de alucinacion: inherente a modelos de esta escala y sin datos de alineacion publicados.
-- Idiomas y contexto desconocidos: no se puede garantizar un rendimiento adecuado en castellano ni en contextos largos.
-- La model card incluye enlaces promocionales a servicios de pago externos (aioceanblue.com, buy.stripe.com) sin relacion tecnica con el modelo; deben tratarse con escepticismo y no como validacion del modelo.
-- El tag `arxiv:1910.09700` corresponde a un articulo sobre estimacion de emisiones de carbono (Lacoste et al.), no a un paper del modelo; no debe interpretarse como publicacion cientifica asociada.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre el comportamiento del modelo al no haber garantias ni evaluaciones publicadas.
-- No hay cuantizaciones oficiales (GGUF, AWQ, GPTQ) ni versiones instruct/chat verificadas; conviene validar el formato de prompt antes de usarlo en produccion.
-- Repositorio con muy pocas descargas (185) y cero likes en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de calidad en MMLU, HumanEval, GSM8K ni tareas similares, lo que impide evaluar su rendimiento frente a alternativas.
+- Idiomas soportados no documentados: no se especifica que idiomas maneja ni su calidad fuera del ingles, lo que supone un riesgo para despliegues en castellano u otros idiomas.
+- Riesgo de alucinacion: como modelo de 1,5B sin datos de evaluacion, es esperable una tasa de alucinacion elevada en tareas de conocimiento factual; no se han publicado mediciones.
+- Sesgos conocidos: no disponibles; no hay informacion sobre composicion del dataset ni evaluaciones de sesgo.
+- Contexto de 32k tokens: aunque es amplio para el tamano, no se documenta el rendimiento real en el extremo de la ventana (degradacion en contextos largos no medida).
+- Restricciones de licencia: los pesos son Apache-2.0, lo que permite uso comercial, pero la model card incluye enlaces a servicios comerciales del autor (pilot de AgentProof por 998 USD, suscripcion Pro de Ocean Code a 15 USD/mes) que no forman parte de la licencia de los pesos.
+- Verificacion de integridad: la model card incluye un hash SHA-256 y una entrada en un registro firmado (AgentProof); el hash corresponde al contenido de la ficha, no a los pesos del modelo, por lo que no garantiza la integridad de los pesos.
+- Madurez del proyecto: se trata de la primera generacion de una familia con pocas descargas (233) y sin likes, lo que sugiere una adopcion muy limitada y poca validacion por parte de la comunidad.
+- Contenido promocional en la model card: la ficha mezcla informacion tecnica con llamadas a la accion comerciales, lo que reduce la claridad de la documentacion tecnica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue1
-- Servicio promocional citado en la model card: https://aioceanblue.com/agentproof/prove/
-- Oferta comercial citada en la model card: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j
-- Paper referenciado en el tag (emisiones de carbono, no del modelo): https://arxiv.org/abs/1910.09700
+- Modelo en Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue1
+- Sitio del autor (Ocean Blue): https://aioceanblue.com
+- Verificacion AgentProof del modelo: https://aioceanblue.com/agentproof/prove/
+- Registro firmado (AgentProof log): https://aioceanblue.com/agentproof/log/mzozduk6v2l4k
+- Informacion sobre la cadena AgentProof: https://aioceanblue.com/agentproof/
+- Agente Ocean Code: https://huggingface.co/cipherxsnier/ocean-code
+- Pilot comercial AgentProof: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j

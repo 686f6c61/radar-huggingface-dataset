@@ -2,74 +2,83 @@
 
 ## Resumen
 
-Sovereign QRA es un tensor de enrutamiento determinista diseñado para sustituir el mecanismo softmax en el despacho de expertos de arquitecturas MoE (Mixture of Experts). Lo desarrolla el autor Snapkitty y se presenta como un componente formalmente verificado, con pruebas en Lean 4 sin axiomas (`zero sorry`) y una implementación de referencia en Verilog para FPGA. El repositorio no contiene un modelo de lenguaje completo, sino un componente de software/hardware que pretende eliminar la entropía del enrutamiento aprendido, garantizando un reparto perfecto de carga entre 6 expertos mediante una biyección explícita con la geometría de la esfera entera `x²+y²+z²=1`.
+Sovereign QRA es un tensor de enrutamiento determinista (6×6) publicado por el usuario Snapkitty en Hugging Face, que no es un modelo de lenguaje en el sentido habitual: no contiene pesos de una red neuronal entrenada, sino especificaciones formales, pruebas en Lean 4 y código de referencia en Verilog, Haskell y CUDA. Su proposito declarado es sustituir el enrutador softmax de un MoE por una tabla de 6 estados derivada de geometria entera, con entropia H=0 y sin parametros aprendidos.
 
-Su relevancia radica en la propuesta de un enrutamiento con entropía cero (H=0), que evita problemas habituales como el desequilibrio de carga, el descarte de tokens y la dependencia de cómputo matricial en la selección de expertos. El autor lo integra en un hipotético modelo `sovereign-mimo-4b` como reemplazo del router MoE aprendido. Sin embargo, no se proporcionan pesos, arquitectura de red neuronal, datos de entrenamiento ni resultados de benchmarks, por lo que debe tratarse como una especificación técnica y no como un modelo desplegable.
+El repositorio incluye pruebas formales en Lean 4 con "zero sorry" y sin Mathlib, un automata de enrutamiento en Verilog sintetizable en FPGA Artix-7 (menos de 450 LUTs), codigo de referencia CUDA para un backend Mamba-2 y un runtime en Haskell con LinearTypes. La model card lo presenta como componente de integracion para otro proyecto del mismo autor, `sovereign-mimo-4b`, donde reemplazaria al router softmax de un modelo de recompensa de 4B.
+
+Es relevante ahora por su enfoque poco comun (verificacion formal de componentes de inferencia en lugar de entrenamiento estadistico), pero conviene advertir que no es un modelo utilizable de forma directa para generacion de texto: no hay pesos, no hay tokenizador y no hay pipeline declarado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tensor de enrutamiento determinista 6x6 (no es una red neuronal) |
-| Parametros totales | no disponible (no se publican pesos de modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Sovereign Node Key Only (no estandar, no OSI) |
-| Formato de pesos | no disponible (se distribuyen fuentes Lean 4, Verilog y Haskell) |
+| Arquitectura | No es una red neuronal; tensor de enrutamiento determinista 6×6 con pruebas formales en Lean 4 y automata en Verilog |
+| Parametros totales | No disponible (no hay pesos de modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (tag `en` en la model card) |
+| Licencia | `snapkitty-tri-license` (categorizada como `other` en Hugging Face) |
+| Formato de pesos | No disponible (el repositorio contiene `.lean`, `.v`, `.cu` y `.hs`, no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El componente no es un transformer ni un modelo entrenado. Se define como un tensor de enrutamiento T de 6x6 derivado de la geometria de la esfera entera `x²+y²+z²=1` sobre Z³, que tiene exactamente 6 soluciones enteras. El autor establece un isomorfismo tripartito entre tres estructuras: QLG (soluciones enteras de la esfera), SLA (hiperplano en Z⁴) y QRA (el propio tensor). La biyeccion es explicita: `qlg_to_qra = id`. El tensor no se aprende, sino que se construye a partir de la geometria.
+El componente se describe como un tensor de enrutamiento T de 6×6 con 6 estados y entropia H=0, derivado de las 6 soluciones enteras de la ecuacion x²+y²+z²=1 sobre Z³ (QLG), isomorfo a un hiperplano en Z⁴ con 6 clases laterales (SLA). El autor afirma una isomorfismo tripartito (6 = 6 = 6) demostrado en Lean 4 mediante las tacticas `decide`, `ring` y `native_decide`. El tensor no se aprende: se calcula a partir de la geometria de la esfera entera.
 
-La verificacion se realiza con Lean 4 (teoremas T1 a T5 y E2) sin usar Mathlib y con `decide`/`native_decide` para comprobacion exhaustiva. Tambien se incluye un automata de evolucion de testigos JWT con cota de 36 pasos, implementado en Verilog. El autor afirma que el diseno sintetiza en una FPGA Artix-7 con menos de 450 LUTs. No hay informacion sobre entrenamiento, dataset o tokens.
+No hay entrenamiento en el sentido de descenso de gradiente, ni dataset, ni fases de RLHF o DPO. La model card menciona un automata de evolucion de testigos JWT (`w' = [Q(w0,w1), Q(w1,w2), Q(w2,w0)]` sobre Σ = {-1,0,+1}) con estado absorbente en T ≤ 36 pasos, verificado de forma exhaustiva sobre Fin 3 × Fin 3 × Fin 3. El codigo de referencia incluye un kernel Mamba-2 SSD en CUDA para `sm_86` y un pipeline de Haskell con cinco pasadas y recibos WORM.
 
 ## Capacidades
 
-- Enrutamiento determinista en MoE: sustituye el softmax por una tabla de consulta de 6 estados, con entropia cero (H=0).
-- Reparto perfecto de carga entre 6 expertos, sin descarte de tokens.
-- Pruebas formales en Lean 4 (teoremas T1-T5) que garantizan la completitud de las soluciones, el homomorfismo, la entropia cero, el isomorfismo tripartito y la cota de vida del testigo JWT.
-- Implementacion hardware en Verilog para FPGA (Artix-7), con bajo consumo de recursos (<450 LUTs).
-- Integracion prevista con el modelo `sovereign-mimo-4b` como router MoE, liberando VRAM al evitar el calculo de `k` evaluaciones de experto por token.
-- No es un modelo generativo: no genera texto, codigo ni responde preguntas.
+- Enrutamiento determinista de expertos en un MoE: tabla de 6 estados × 6 expertos, sin softmax ni escalado por entropia.
+- Verificacion formal: pruebas Lean 4 sin `sorry` y sin Mathlib (T1 a T5 y E2).
+- Automata hardware: `qra_routing_automaton.v` sintetizable en FPGA Artix-7.
+- Evolucion de testigos JWT con cota de vida util demostrada (T ≤ 36).
+- Integracion documentada como reemplazo del router softmax en `sovereign-mimo-4b`.
+- No soporta generacion de texto, razonamiento, codigo, vision, tool calling ni agentes: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Sustitucion del router softmax en modelos MoE: en un sistema de mezcla de expertos, QRA puede asignar cada token a uno de 6 expertos de forma determinista, eliminando la carga computacional del softmax y el desequilibrio de carga. Es adecuado cuando se prioriza la previsibilidad sobre la adaptabilidad aprendida.
-- Aceleracion por hardware en FPGA: al sintetizar en Artix-7 con menos de 450 LUTs, puede integrarse como coprocesador de enrutamiento en sistemas embebidos o aceleradores especificos, reduciendo la latencia frente a un router software.
-- Verificacion formal de propiedades de enrutamiento: los teoremas Lean 4 permiten auditar que el enrutamiento cumple propiedades algebraicas (biyeccion, entropia cero, cota de convergencia) antes de desplegarlo en produccion.
-- Reduccion de VRAM en inferencia MoE: al eliminar el calculo de logits y el top-k, se libera memoria para ampliar la longitud de contexto en el modelo consumidor (segun el autor, `sovereign-mimo-4b`).
-- Sistema de testigos JWT con vida acotada: el automata de evolucion de testigos (T<=36 pasos) puede servir como mecanismo de rotacion de credenciales en pipelines de inferencia distribuida.
-- Educacion e investigacion en enrutamiento determinista: como caso de estudio de aplicacion de geometria entera y verificacion formal a sistemas de IA.
+- Enrutamiento de expertos en MoE con presupuesto de memoria ajustado: al sustituir el softmax por una consulta a tabla de 6 estados se elimina el coste de matmul y el escalado por entropia, lo que segun el autor libera VRAM para contexto mas largo en `sovereign-mimo-4b`.
+- Aceleracion en FPGA: el automata Verilog cabe en menos de 450 LUTs de una Artix-7 y comparte DSP48E1 con el nucleo BYECODE, por lo que es adecuado para sistemas embebidos que necesiten decisiones de enrutamiento con latencia fija.
+- Verificacion formal de componentes de inferencia: las pruebas Lean 4 permiten auditar propiedades de enrutamiento (balanceo perfecto, H=0, biyeccion) antes de desplegar, algo poco habitual en routers aprendidos.
+- Investigacion en enrutamiento sin aprendizaje: util como referencia reproducible para comparar routers deterministas frente a routers softmax en experimentos academicos.
+- Prototipado de automatas de estado finito con garantias: el patron de testigos JWT con estado absorbente acotado puede reutilizarse en sistemas de autenticacion o control con requisitos de terminacion demostrada.
+- Integracion en pipelines de verificacion continua: los ficheros `.lean` y `.v` pueden incorporarse a un CI que ejecute `lake build` y sintesis FPGA para detectar regresiones en las propiedades demostradas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay metricas como MMLU, HumanEval o GSM8K porque el componente no es un modelo de lenguaje. El unico dato de rendimiento mencionado es el sintetizado en FPGA (<450 LUTs) y la cota de 36 pasos para la evolucion JWT, ambos sin mediciones independientes.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta resultados de verificacion formal (pruebas Lean 4 sin `sorry`, sintesis en Artix-7 con menos de 450 LUTs) y la cota T ≤ 36 pasos del automata JWT; no hay metricas de perplexidad, MMLU, HumanEval ni throughput.
 
 ## Requisitos de hardware
 
-- No requiere GPU para su funcionamiento como componente de enrutamiento; es una tabla de consulta de 6x6.
-- Para la integracion en un modelo MoE, se necesita el hardware del modelo anfitrion (p. ej., GPU para el resto de la red), pero el router en si no consume VRAM adicional relevante.
-- Implementacion de referencia en Verilog para FPGA Artix-7: <450 LUTs, 1 RAMB36E1 y 0 DSP48E1 compartidos con otro core.
-- No se proporcionan opciones de despliegue estandar (vLLM, llama.cpp, Ollama, TGI) porque no es un LLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no hay pesos que cargar; el componente es una tabla de 6×6).
+- GPU recomendadas: no disponible; el kernel CUDA de referencia apunta a `sm_86` (familia Ampere, p. ej. RTX 30xx o A40/A100 con compatibilidad).
+- Cabe en GPU consumer: si, en la practica cualquier GPU puede ejecutar una tabla de 6 estados; no requiere VRAM significativa.
+- Opciones de despliegue: no hay integracion con vLLM, llama.cpp, Ollama ni TGI; el despliegue previsto es como modulo Python (`from qra import QRA_TENSOR`) dentro de `sovereign-mimo-4b` o como automata Verilog en FPGA Artix-7.
+- Latencia y throughput estimados: no disponibles; al ser una consulta a tabla sin matmul, la latencia esperada es de unos pocos ciclos, pero no se aportan mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoria estandar de "modelos" comparable para un tensor de enrutamiento determinista. Las alternativas serian routers MoE aprendidos (p. ej., los usados en Mixtral o DeepSeek-MoE), pero no son directamente comparables en parametros, contexto o rendimiento porque QRA no es un modelo de lenguaje y no tiene pesos publicados.
+No disponible. No se conocen alternativas publicadas directamente comparables (routers MoE deterministas verificados formalmente). Como referencia cualitativa, los routers MoE habituales (Switch Transformer, Mixtral, DeepSeek-MoE) usan softmax o top-k aprendido con entropia mayor que cero, mientras que QRA propone una tabla fija derivada de geometria entera; no hay datos de rendimiento para comparar.
+
+| Modelo | Parametros | Contexto | Enrutamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sovereign QRA | No aplica (tabla 6×6) | No disponible | Determinista, H=0, verificado en Lean 4 | snapkitty-tri-license | Hugging Face y GitHub |
+| Routers MoE aprendidos (p. ej. Mixtral) | Decenas de miles de millones | Decenas de miles de tokens | Softmax top-k aprendido | Apache 2.0 / MIT segun modelo | Amplia |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje ni un sistema de IA generativa; no puede procesar texto ni generar respuestas.
-- No hay pesos, tokenizador, ni configuracion de inferencia publicados. El repositorio contiene codigo fuente y pruebas, no un artefacto desplegable.
-- La licencia "Sovereign Node Key Only" no es una licencia de codigo abierto reconocida; restringe el uso comercial y la redistribucion sin una clave propietaria.
-- La fecha de creacion (2026-09-03) es futura respecto a la fecha actual, lo que sugiere que el repositorio puede ser ficticio, experimental o una prueba de concepto no validada.
-- No hay evidencia independiente de que el enrutamiento determinista mejore el rendimiento de un modelo MoE real; la afirmacion de que "libera VRAM" es teorica y no se ha medido.
-- El autor menciona dependencias de repositorios externos (`ahmad-foundations`, `sovereign-cuda-kernels`, etc.) que no estan accesibles desde esta ficha, por lo que la reproducibilidad es limitada.
-- Riesgo de alucinacion o sobreinterpretacion: las afirmaciones sobre "pruebas formales" y "entropia cero" se basan en la model card del autor y no han sido verificadas de forma independiente.
+- No es un modelo de lenguaje: no genera texto, no tiene tokenizador ni pesos, y no puede usarse para tareas de NLP.
+- La licencia `snapkitty-tri-license` es personalizada y no esta estandarizada; antes de uso comercial hay que revisar el fichero LICENSE del repositorio, que no se ha podido consultar en la informacion proporcionada.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado en 2026; no hay evidencia de uso en produccion ni de revision por terceros.
+- Las afirmaciones de correccion (H=0, balanceo perfecto, biyeccion) dependen de las pruebas Lean 4 del autor; no se ha verificado de forma independiente.
+- La integracion con `sovereign-mimo-4b` se describe de forma parcial y el repositorio de origen aparece truncado en la model card, por lo que la viabilidad real de la sustitucion del router softmax no esta demostrada.
+- El idioma declarado es solo ingles; no hay soporte multilingue.
+- Riesgo de alucinacion: no aplica al no ser un modelo generativo, pero la documentacion contiene afirmaciones tecnicas no contrastadas (isomorfismo tripartito, relacion con teorias de agujeros negros) que conviene tratar con cautela.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/sovereign-qra
-- No se han encontrado enlaces adicionales (papers, blogs, demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/Snapkitty/sovereign-qra
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/sovereign-qra
+- Licencia: https://huggingface.co/Snapkitty/sovereign-qra/blob/main/LICENSE
+- Repositorio de matematicas upstream: https://github.com/SNAPKITTYWEST/ahmad-foundations

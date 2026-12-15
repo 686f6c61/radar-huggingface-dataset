@@ -2,87 +2,91 @@
 
 ## Resumen
 
-El modelo `csukuangfj/sherpa-onnx-w2v-bert-ctc-gl-2026-11-20` es una exportación a ONNX del checkpoint `proxectonos/w2v-bert-2.0-gl`, un ajuste fino en gallego del modelo preentrenado `facebook/w2v-bert-2.0` realizado por Proxecto Nós. El resultado es un modelo de reconocimiento automático del habla (ASR) en formato ONNX, listo para su uso con la librería sherpa-onnx, que emplea la arquitectura `Wav2Vec2BertForCTC` de la librería transformers.
+`csukuangfj/sherpa-onnx-w2v-bert-ctc-gl-2026-11-20` es un export a ONNX del modelo de reconocimiento automático del habla (ASR) `proxectonos/w2v-bert-2.0-gl`, un ajuste fino en gallego de `facebook/w2v-bert-2.0` realizado por Proxecto Nós. El repositorio no contiene pesos entrenados desde cero, sino los artefactos listos para inferencia con sherpa-onnx: `model.onnx`, `model.weights`, `model.int8.onnx` y `tokens.txt`.
 
-La relevancia de esta ficha radica en que empaqueta un modelo de ASR específico para gallego en un formato optimizado para inferencia en producción (ONNX), con variantes en fp32 e int8. Esto facilita el despliegue en entornos sin dependencias de PyTorch y con requisitos de recursos moderados, algo especialmente útil para lenguas de menor representación como el gallego, donde las alternativas comerciales suelen ser escasas.
+El modelo resuelve la transcripción de voz a texto en gallego mediante una cabeza CTC sobre la arquitectura w2v-BERT 2.0, con un factor de subsampling de 4 (frames de 10 ms del filterbank por frame de salida). Su relevancia práctica es que permite desplegar ASR en gallego en entornos de producción con onnxruntime, sin dependencias de PyTorch, y con una alternativa cuantizada a int8 para reducir huella de memoria.
 
-El repositorio tiene un tamaño de 2,4 GB e incluye los pesos en fp32 (`model.onnx` y `model.weights`), una versión cuantizada a int8 (`model.int8.onnx`) y el vocabulario (`tokens.txt`). La licencia es Apache 2.0 y el único idioma declarado es el gallego (`gl`).
+El repo ocupa 2,4 GB y se distribuye bajo licencia Apache 2.0, lo que facilita su integración en productos comerciales. La información disponible no incluye datos de entrenamiento propios del export ni métricas de evaluación publicadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Wav2Vec2BertForCTC (w2v-BERT 2.0 con cabeza CTC), exportado a ONNX |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR; entrada en tramas de 10 ms, sin límite de contexto declarado) |
-| Tipos de cuantización | fp32 (`model.onnx` + `model.weights`) e int8 (pesos MatMul cuantizados a uint8 en `model.int8.onnx`) |
+| Arquitectura | w2v-BERT 2.0 con cabeza CTC (`Wav2Vec2BertForCTC`) exportada a ONNX |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana dependiente del audio de entrada) |
+| Tipos de cuantizacion | fp32 (`model.onnx` + `model.weights`) e int8 (pesos MatMul cuantizados a uint8 en `model.int8.onnx`) |
 | Idiomas soportados | gallego (`gl`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`, `model.weights`, `model.int8.onnx`) + `tokens.txt` |
+| Formato de pesos | ONNX (`model.onnx`, `model.weights`, `model.int8.onnx`) y `tokens.txt` |
+| Tamano del repositorio | 2,4 GB |
+| Factor de subsampling | 4 (frames de 10 ms por frame de salida) |
+| Entrada | `input_features` float32 `(N, T, 160)` y `input_lengths` int64 `(N,)` |
+| Salida | `log_probs` float32 `(N, T_out, vocab_size)` y `log_probs_lengths` int64 `(N,)` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `proxectonos/w2v-bert-2.0-gl`, un ajuste fino del checkpoint `facebook/w2v-bert-2.0` sobre datos de gallego. La arquitectura es w2v-BERT 2.0, un modelo de representación del habla auto-supervisado que combina un extractor de características convolucional con un transformer, al que se le añade una cabeza de clasificación CTC (`Wav2Vec2BertForCTC`) para la transcripción directa de audio a texto.
+El modelo base es w2v-BERT 2.0 de Facebook/Meta, una arquitectura de tipo transformer para representaciones de audio auto-supervisadas, adaptada aquí con una cabeza de clasificación CTC (`Wav2Vec2BertForCTC`). El ajuste fino en gallego fue realizado por Proxecto Nós sobre el checkpoint `facebook/w2v-bert-2.0`. Este repositorio concreto es únicamente un export a ONNX para sherpa-onnx; no documenta el proceso de entrenamiento del ajuste fino ni el volumen de datos utilizado.
 
-La exportación a ONNX conserva el comportamiento del modelo original. La entrada `input_features` tiene forma `(N, T, 160)`, construida a partir de 80 energías de filtro Kaldi por cada 10 ms, normalizadas por media y varianza por enunciado y agrupadas de dos en dos en cada fila. El factor de submuestreo del modelo por defecto es 4 (dos tramas por fila y un stride de 2 en el adaptador), lo que significa que cada trama de salida corresponde a 40 ms de audio. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; el autor solo indica que es un ajuste fino del checkpoint de Facebook.
+La extracción de características sigue el esquema de `SeamlessM4TFeatureExtractor`: 80 energías de filterbank Kaldi cada 10 ms sobre muestras escaladas a 16 bits, normalizadas a media cero y varianza unitaria por enunciado, con cada dos frames consecutivos concatenados en una fila (160 dimensiones). El grafo aplica un stride de 2 en el adaptador, dando el factor de subsampling 4. La salida `log_probs` está normalizada con log-softmax (versión 2 del metadata); el token blank es `<blk>`. El export admite cualquier otro checkpoint `Wav2Vec2BertForCTC` mediante `MODEL_ID=<id> ./run.sh` o `./export_onnx.py --model-id <id>`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en gallego, con salida de logits CTC y decodificación a texto.
-- Procesamiento por lotes: el grafo enmascara el padding, de modo que se pueden decodificar varias utterances a la vez con resultados idénticos a la decodificación individual.
-- Inferencia ligera con onnxruntime y kaldi-native-fbank, sin dependencia de PyTorch.
-- Dos variantes de precisión (fp32 e int8) para adaptar el coste computacional y de memoria.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada más allá de la transcripción, ni modo de pensamiento.
-- El soporte multilingüe se limita al gallego según los metadatos del modelo.
+- Reconocimiento automático del habla (ASR) en gallego con decodificación CTC.
+- Inferencia por lotes con padding enmascarado por el grafo (`input_lengths`), con verificación de que el texto decodificado en lote coincide con la decodificación individual.
+- Ejecución ligera con onnxruntime y kaldi-native-fbank, sin necesidad de PyTorch en producción.
+- Cuantización int8 de los pesos MatMul para reducir el tamaño del modelo.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del audio de entrada.
+- No se documentan capacidades de traducción, diarización ni puntuación automática.
 
 ## Casos de uso
 
-- Transcripción de audio en gallego para subtitulado automático: el modelo convierte directamente la señal de voz en texto, y su formato ONNX permite integrarlo en pipelines de generación de subtítulos sin depender de frameworks pesados.
-- Atención al cliente en gallego: se puede desplegar como servicio de ASR para transcribir llamadas o mensajes de voz y alimentar un sistema de tickets o un chatbot, aprovechando la variante int8 para reducir costes de inferencia.
-- Archivado y búsqueda de contenido audiovisual en gallego: transcripción masiva de grabaciones (entrevistas, programas de radio, clases) para indexar y permitir búsqueda por texto.
-- Aplicaciones de accesibilidad: dictado por voz y generación de subtítulos en tiempo real para personas con discapacidad auditiva en entornos gallegoparlantes.
-- Investigación lingüística y corpus: generación de transcripciones para construir corpus orales en gallego, con la ventaja de que el modelo es de código abierto y licencia Apache 2.0.
-- Integración en dispositivos de borde: la versión int8 y el runtime ONNX permiten ejecutar el modelo en hardware modesto (incluidas CPU) para aplicaciones de voz sin conexión.
-- Evaluación comparativa de ASR para lenguas de bajos recursos: sirve como referencia reproducible (con las olas de test de FLEURS) para medir el rendimiento de otros sistemas en gallego.
+- Transcripción de audio en gallego en aplicaciones web o móviles: el modelo recibe características de filterbank y devuelve log-probs CTC, integrándose con onnxruntime para transcripción en tiempo real o por lotes sin dependencias de PyTorch.
+- Subtitulado automático de contenido audiovisual en gallego: la salida CTC puede decodificarse y alinearse con marcas temporales para generar subtítulos en plataformas de vídeo.
+- Atención al cliente por voz en gallego: transcripción de llamadas o mensajes de voz para su posterior análisis o enrutamiento, aprovechando la licencia Apache 2.0 para uso comercial.
+- Archivado y búsqueda de grabaciones: transcripción masiva de entrevistas, actas o archivos sonoros en gallego para indexación y búsqueda textual.
+- Asistentes de voz y comandos por voz: integración en dispositivos con recursos limitados usando la variante int8 y onnxruntime.
+- Investigación lingüística y corpus orales: generación de transcripciones para estudios de dialectología o evaluación de tecnologías del habla en gallego, con la ventaja de ser un modelo abierto y reproducible.
+- Pipelines de accesibilidad: conversión de voz a texto en aplicaciones de accesibilidad para hablantes de gallego, desplegable en servidores modestos gracias a la cuantización int8.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona que las olas de test son las primeras grabaciones del conjunto de test de gallego de FLEURS (licencia CC BY 4.0) y que `test_onnx.py` verifica que la decodificación por lotes coincide con la decodificación individual, pero no se aportan métricas como WER ni comparaciones numéricas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 2,4 GB, lo que incluye los pesos fp32 y la variante int8; la variante int8 reduce aproximadamente a la mitad el peso de las matrices MatMul cuantizadas.
-- GPU recomendadas: no se especifican. Al ser un modelo ASR de tamaño moderado exportado a ONNX, es apto para GPU consumer (por ejemplo, RTX 3060 o superiores) y también para CPU.
-- ¿Cabe en GPU consumer? Sí, previsiblemente, dada la naturaleza del modelo y la disponibilidad de una variante int8; no se detallan requisitos mínimos exactos.
-- Opciones de despliegue: sherpa-onnx (runtime principal), onnxruntime y kaldi-native-fbank para el cálculo de características. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 2,4 GB en disco en fp32, por lo que la inferencia en fp32 requiere del orden de varios GB de memoria, y la variante `model.int8.onnx` reduce sustancialmente la huella de los pesos MatMul.
+- GPU recomendadas: no disponible; al ejecutarse con onnxruntime, es compatible con GPU NVIDIA (CUDA) y CPU, aunque el autor no especifica modelos concretos.
+- Cabe en GPU de consumo: no disponible; por el tamaño del repo (2,4 GB) es plausible en GPUs de consumo con suficiente memoria, pero no hay confirmación en la información proporcionada.
+- Opciones de despliegue: sherpa-onnx con onnxruntime y kaldi-native-fbank (el script `test_onnx.py` usa únicamente estas dos dependencias); también puede ejecutarse con onnxruntime directamente.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| csukuangfj/sherpa-onnx-w2v-bert-ctc-gl-2026-11-20 | Wav2Vec2BertForCTC (ONNX) | gallego | no disponible | Apache 2.0 | ONNX | Hugging Face |
-| proxectonos/w2v-bert-2.0-gl | Wav2Vec2BertForCTC | gallego | no disponible | Apache 2.0 | PyTorch (transformers) | Hugging Face |
-| facebook/w2v-bert-2.0 | w2v-BERT 2.0 | multilingüe (preentrenamiento) | no disponible | no disponible en la información | PyTorch | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `csukuangfj/sherpa-onnx-w2v-bert-ctc-gl-2026-11-20` | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (ONNX) |
+| `proxectonos/w2v-bert-2.0-gl` | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (checkpoint original) |
+| `facebook/w2v-bert-2.0` | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (modelo base multilingüe) |
 
-No se dispone de datos de rendimiento (WER) para establecer una comparación cuantitativa con alternativas. La comparación se limita a arquitectura, idioma, licencia y formato de distribución.
+La información proporcionada no incluye métricas comparativas de rendimiento entre estos modelos; la diferencia principal es que este repositorio es un export ONNX listo para sherpa-onnx, mientras que los otros dos son checkpoints de transformers.
 
 ## Limitaciones y advertencias
 
-- El modelo solo está entrenado y declarado para gallego; su uso en otros idiomas no está soportado y probablemente produzca transcripciones incorrectas.
-- No se han publicado métricas de calidad (WER) en la información disponible, por lo que no se puede garantizar un nivel de precisión concreto en producción.
-- Riesgo de alucinación y errores de transcripción inherentes a los modelos CTC, especialmente en audio con ruido, acentos o vocabulario especializado.
-- Sesgos: no se documentan sesgos conocidos, pero al derivar de un ajuste fino sobre un modelo preentrenado multilingüe, puede heredar sesgos de los datos de preentrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del checkpoint original y de los datos de test (FLEURS, CC BY 4.0) si se redistribuyen.
-- El archivo `model.weights` debe permanecer junto a `model.onnx`; su separación rompe la carga del modelo.
-- El modelo no incluye capacidades de diálogo, tool calling ni razonamiento; es exclusivamente un sistema ASR.
-- La fecha de creación del repositorio (2026-11-20) y el número de descargas (0) indican que es un artefacto reciente y sin validación comunitaria amplia.
+- Modelo especializado exclusivamente en gallego (`gl`); no soporta otros idiomas.
+- No se han publicado métricas de precisión (WER/CER) en la información disponible, por lo que el rendimiento real en producción es desconocido.
+- Al ser un modelo CTC, la calidad de la transcripción depende de la decodificación (greedy o con modelo de lenguaje externo) y de la calidad del audio de entrada.
+- Riesgo de alucinación y errores en audio ruidoso, con acentos no representados en los datos de entrenamiento o con solapamiento de hablantes; no se documenta el conjunto de entrenamiento del ajuste fino.
+- La cuantización int8 solo aplica a los pesos MatMul, por lo que la reducción de tamaño es parcial y puede afectar ligeramente la precisión.
+- Es necesario respetar el formato exacto de `input_features` (80 filterbank Kaldi, normalización por enunciado, concatenación de dos frames) para obtener resultados correctos.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones de los datos de test (FLEURS, CC BY 4.0) si se redistribuyen.
+- El repositorio no incluye documentación sobre latencia ni throughput, por lo que el dimensionamiento de infraestructura debe validarse empíricamente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-w2v-bert-ctc-gl-2026-11-20
-- Checkpoint base en gallego: https://huggingface.co/proxectonos/w2v-bert-2.0-gl
-- Modelo preentrenado original: https://huggingface.co/facebook/w2v-bert-2.0
+- Repositorio Hugging Face: https://huggingface.co/csukuangfj/sherpa-onnx-w2v-bert-ctc-gl-2026-11-20
+- Checkpoint original en gallego: https://huggingface.co/proxectonos/w2v-bert-2.0-gl
+- Modelo base: https://huggingface.co/facebook/w2v-bert-2.0
 - Dataset de test FLEURS: https://huggingface.co/datasets/google/fleurs
-- Repositorio sherpa-onnx (runtime): no disponible en la información proporcionada.
+- Resultado de búsqueda web (no relacionado con el modelo): https://aidevme.com/announcing-building-power-apps-canvas-apps-with-ai-the-complete-5-part-developer-guide/

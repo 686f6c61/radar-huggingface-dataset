@@ -5,7 +5,7 @@
   "author": "Valen-Team",
   "url": "https://huggingface.co/Valen-Team/Valen-Decision-1.5-27B",
   "created_at": "2026-11-04T05:53:34.000Z",
-  "updated_at": "2026-11-12T10:40:56.000Z",
+  "updated_at": "2026-12-15T07:05:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -24,6 +24,7 @@
     "structured-output",
     "shared-state",
     "qwen3.8",
+    "arxiv:2612.19976",
     "custom-code",
     "conversational",
     "custom_code",
@@ -33,7 +34,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 985,
+  "downloads_30d": 1008,
   "trending_score": 0,
   "parameters": 26099270173,
   "parameters_human": "26.10B",
@@ -53,31 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Baskets artisanales en cuir & streetwear | Martin Valen",
-      "url": "https://martinvalen.com/fr/",
-      "snippet": "De notre studio aux rues du monde entier, Martin Valen incarne une mode contemporaine avec du caractère. Singulière mais facile à …Read more"
-    },
-    {
-      "title": "Valen - Aston Martin FR",
-      "url": "https://www.astonmartin.com/fr/models/valen",
-      "snippet": "Valen se définit par un design que l'on voit rarement sur les modèles à moteur avant-central d’Aston Martin. De la carrosserie …Read more"
-    },
-    {
-      "title": "Valen - Aston Martin",
-      "url": "https://www.astonmartin.com/en/models/valen",
-      "snippet": "Valen is defined by design cues you rarely see in Aston Martin front-mid engine models. From the full carbon fibre body exterior to …Read more"
-    },
-    {
-      "title": "Premium Handmade Sneakers & Streetwear | Martin Valen",
-      "url": "https://martinvalen.com/",
-      "snippet": "From our studio to streets around the world, Martin Valen represents modern fashion with character. Distinctive yet wearable, …Read more"
-    },
-    {
-      "title": "VALEN - LinkedIn",
-      "url": "https://fr.linkedin.com/company/valentechnologies",
-      "snippet": "VALEN est une entreprise de conseil en ingénierie et services numériques spécialisée dans l’assistance technique et le recrutement …Read more"
-    }
-  ]
+  "sources": []
 }

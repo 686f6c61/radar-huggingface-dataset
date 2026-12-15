@@ -2,55 +2,48 @@
 
 ## Resumen
 
-kartheekbatchu/fraud-detector es un ajuste fino (fine-tune) del modelo Qwen/Qwen2.5-1.5B-Instruct, publicado en Hugging Face por el usuario kartheekbatchu. Segun la model card, el entrenamiento se realizo mediante SFT (supervised fine-tuning) con la libreria TRL de Hugging Face, y el repositorio esta etiquetado como generated_from_trainer. El nombre del modelo sugiere un proposito de deteccion de fraude, pero la model card no documenta ni el conjunto de datos, ni la tarea concreta, ni metricas de evaluacion que respalden esa finalidad.
+`kartheekbatchu/fraud-detector` es un ajuste fino (fine-tuning) del modelo Qwen2.5-1.5B-Instruct, publicado por el usuario kartheekbatchu en Hugging Face. Segun los metadatos del repositorio, se ha entrenado mediante SFT (supervised fine-tuning) con la libreria TRL de Hugging Face, lo que indica un ajuste supervisado sobre pares instruccion-respuesta, presumiblemente orientado a tareas de deteccion de fraude.
 
-El interes tecnico del modelo es limitado pero relevante como caso de estudio: se trata de un ejemplo de fine-tune de un LLM pequeno (1,5 B de parametros, arquitectura transformer decoder-only de la familia Qwen2) sobre infraestructura estandar de transformers y TRL. El tamano del repositorio figura como 0.0 GB, con 0 descargas y 0 likes, lo que sugiere que los pesos podrian no estar subidos o que se trata de un artefacto de prueba; este punto no puede confirmarse con la informacion disponible.
+El modelo hereda la arquitectura y el tamano del modelo base: un transformer decoder-only de aproximadamente 1.500 millones de parametros con una ventana de contexto de 32.768 tokens (dato del modelo base Qwen2.5-1.5B-Instruct, no verificado en la model card del ajuste). El repositorio no incluye informacion sobre el dataset de entrenamiento, el numero de pasos, hiperparametros ni evaluaciones.
 
-La relevancia practica es escasa en su estado actual: no hay licencia declarada (el campo del card contiene un placeholder), no hay idiomas declarados, no hay benchmarks y la propia model card conserva la plantilla generica de TRL, incluido un ejemplo de uso que plantea una pregunta ajena por completo al dominio del fraude. Para cualquier evaluacion seria seria necesario inspeccionar el repositorio completo y verificar la existencia y el contenido de los pesos.
+La relevancia de este modelo es limitada: se trata de un experimento de ajuste fino sin documentacion tecnica sustancial, sin resultados de benchmarks, sin licencia declarada de forma explicita y con cero descargas en el momento de la consulta. Resulta util como referencia de un pipeline SFT con TRL, pero no como modelo listo para produccion sin una evaluacion propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2), heredada del modelo base Qwen2.5-1.5B-Instruct; no documentada de forma explicita en la model card del fine-tune |
-| Parametros totales | 1,54 B (correspondientes al modelo base declarado Qwen2.5-1.5B-Instruct; no confirmado para este fine-tune) |
-| Parametros activos | no aplica (modelo denso, no es MoE) |
-| Longitud de contexto | 32.768 tokens en el modelo base; extensible a 131.072 tokens con RoPE scaling tipo YaRN. No confirmado para este fine-tune |
-| Tipos de cuantizacion | no disponible en el repositorio. Al publicarse en transformers/safetensors, es cuantizable a posteriori a GGUF, GPTQ o AWQ con herramientas externas |
-| Idiomas soportados | no disponible para el fine-tune. El modelo base Qwen2.5-1.5B-Instruct esta entrenado en mas de 29 idiomas |
-| Licencia | no disponible. El campo del card contiene el placeholder "licence: license". El modelo base Qwen2.5-1.5B-Instruct se distribuye bajo Apache-2.0 |
-| Formato de pesos | safetensors (tag declarado). Tamano del repositorio: 0.0 GB, lo que impide verificar que los pesos esten efectivamente subidos |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | ~1.500 millones (segun el modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (segun el modelo base; no confirmado en la model card) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no documentada) |
+| Idiomas soportados | No disponibles en la model card; el modelo base Qwen2.5 soporta multiples idiomas |
+| Licencia | No disponible (la model card muestra el literal `licence: license`, sin especificar) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo base declarado, Qwen2.5-1.5B-Instruct: un transformer decoder-only con normalizacion RMSNorm, activacion SwiGLU, embeddings posicionales rotatorios (RoPE) y atencion con query grouping (GQA), que reduce el numero de cabezas de clave/valor respecto a las cabezas de consulta para disminuir el coste de memoria en inferencia. El fine-tune no introduce cambios arquitectonicos documentados; se trata de un ajuste de pesos sobre el modelo base ya instruido.
+El modelo es un ajuste fino del base Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion causal y RoPE. La model card no describe cambios arquitectonicos respecto al base; el ajuste se realizo con SFT, es decir, entrenamiento supervisado sobre datos de instrucciones, usando TRL 1.14.1, Transformers 5.18.0, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.2.
 
-El entrenamiento se realizo con SFT (supervised fine-tuning) usando TRL 1.13.0, Transformers 5.16.1, PyTorch 2.11.0+cu128, Datasets 4.8.5 y Tokenizers 0.23.1. No se especifica el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO posteriores, ni hiperparametros como learning rate, epocas o estrategia de enmascarado de perdida. La model card no incluye seccion de resultados, curvas de perdida ni evaluacion cualitativa, por lo que no es posible verificar que el ajuste haya tenido efecto alguno sobre el comportamiento del modelo base ni que este especializado en deteccion de fraude.
+No se especifica el numero de tokens de entrenamiento, la composicion del dataset, si hubo etapas de RLHF o DPO adicionales, ni las hiperparametros del SFT. El nombre del modelo ("fraud-detector") sugiere un dataset orientado a clasificacion o explicacion de fraude, pero no hay evidencia documentada del contenido ni del formato de las muestras. El ejemplo de "quick start" de la model card utiliza una pregunta generica sobre viajes en el tiempo, lo que indica que la plantilla de chat se mantiene del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada del modelo base instruido.
-- Razonamiento basico, matematicas elementales y generacion de codigo, en el rango esperable para un modelo denso de 1,5 B de parametros.
-- Seguimiento de instrucciones y de formatos de salida, propio de un modelo Instruct.
-- Capacidad multilingue limitada heredada del base (Qwen2.5 cubre mas de 29 idiomas), sin confirmacion para este fine-tune.
-- Soporte de tool calling: no documentado en este repositorio. El modelo base Qwen2.5-Instruct si soporta function calling, pero el fine-tune no declara conservarlo.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Modo de razonamiento explicito (thinking): no disponible.
-- Vision o audio: no disponibles; el modelo es exclusivamente de texto.
-- Deteccion de fraude: no hay evidencia documentada de esta capacidad. El nombre del modelo no va acompanado de dataset, taxonomia de fraude, formato de salida ni metricas.
+- Generacion de texto conversacional en formato chat, con plantilla de roles user/assistant heredada de Qwen2.5-Instruct.
+- Razonamiento y respuesta a instrucciones generales, en la medida en que el ajuste SFT no las haya degradado (no evaluado).
+- Capacidad presunta de clasificacion o analisis de casos de fraude, segun el nombre del modelo, aunque no hay ejemplos ni metricas que lo confirmen.
+- Soporte multilingue heredado del modelo base Qwen2.5 (no verificado en este ajuste).
+- No se documenta soporte de tool calling, function calling, modo thinking, vision ni audio en la model card.
 
 ## Casos de uso
 
-Los siguientes casos son escenarios plausibles dado el tamano y la familia del modelo, pero no estan respaldados por ninguna evaluacion publicada. Deben tratarse como hipotesis de trabajo, no como capacidades verificadas.
-
-- Triaje de alertas de fraude en tiempo casi real: un modelo de 1,5 B puede ejecutarse en una sola GPU de gama media o incluso en CPU, lo que permite clasificar alertas generadas por reglas del motor antifraude antes de escalarlas a un analista humano. El contexto de 32.768 tokens del modelo base permitiria incluir el historial de transacciones del usuario en el prompt.
-- Generacion de resumenes de expedientes de disputa: dado un conjunto de transacciones, correos y notas de investigacion, el modelo puede producir un resumen estructurado para el equipo de back office.
-- Explicabilidad asistida para cumplimiento normativo: redactar borradores de justificacion de bloqueos o rechazos a partir de los campos de la alerta, revisables despues por un responsable de cumplimiento.
-- Clasificacion de tickets de soporte relacionados con cargos no reconocidos, enrutandolos a la cola adecuada segun el tipo de disputa.
-- Extraccion de entidades de correos de reclamacion (importes, fechas, comercios, ultimos digitos de tarjeta) mediante prompts estructurados, para alimentar un sistema de gestion de casos.
-- Prototipado rapido de asistentes internos para equipos de riesgo: al ser un modelo pequeno y de licencia permisiva en su base, permite iterar en local sin coste de API.
-- Filtrado previo de narrativas sospechosas en formularios de reclamacion, marcando textos para revision manual.
-- Generacion de datos sinteticos de ejemplo para pruebas de pipelines antifraude, siempre con supervision y validacion posterior.
+- Prototipado de un asistente de deteccion de fraude: el modelo puede desplegarse con `transformers` o `vLLM` para generar explicaciones textuales sobre transacciones sospechosas, siempre que se valide antes con un conjunto de prueba propio, dado que no hay metricas publicadas.
+- Clasificacion de tickets o alertas antifraude en un flujo interno: integrado como paso previo a revision humana, el modelo puede resumir y categorizar alertas en lenguaje natural aprovechando su ventana de contexto de 32.768 tokens (heredada del base) para incluir historial de transacciones.
+- Generacion de informes de sospecha: el modelo puede redactar borradores de informes a partir de datos estructurados de una transaccion, reduciendo el tiempo de analisis manual en equipos de compliance.
+- Base para un ajuste adicional especifico: al ser un checkpoint SFT de 1.5B, sirve como punto de partida para fine-tuning con LoRA/QLoRA en dominios concretos de fraude (tarjetas, seguros, cripto) con coste computacional bajo.
+- Evaluacion comparativa de pipelines SFT: util como caso de estudio reproducible de TRL para comparar hiperparametros y datasets en un modelo pequeno antes de escalar a modelos mayores.
+- Despliegue en entornos con recursos limitados: con ~1.5B de parametros, puede ejecutarse en una GPU consumer de 8-12 GB en cuantizacion 4 bits via llama.cpp u Ollama, para demos internas o entornos de desarrollo.
+- Filtrado previo en pipelines de revision de transacciones: combinado con reglas deterministas, el modelo puede priorizar alertas y generar justificaciones textuales para el equipo de riesgo.
 
 ## Benchmarks y rendimiento
 
@@ -58,43 +51,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,1 GB en bf16/fp16 (1,54 B de parametros), unos 1,6 GB en int8 y entre 1,0 y 1,2 GB en cuantizaciones de 4 bits.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16, como RTX 3050, RTX 3060, RTX 4060, T4 o L4. Para mayor throughput, A10G, L40S, A100 o H100 admiten lotes grandes y despliegue concurrente.
-- Cabe en GPU de consumo: si. Una RTX 4090, 4080, 3090 o incluso una RTX 3060 de 12 GB pueden ejecutar el modelo con margen amplio, tambien con contexto largo.
-- Ejecucion en CPU: viable con llama.cpp u Ollama en cuantizacion Q4, con latencias del orden de decenas de tokens por segundo en procesadores modernos de escritorio.
-- Opciones de despliegue: transformers con pipeline, vLLM, Text Generation Inference (TGI), llama.cpp, Ollama y servidores compatibles con la API de OpenAI. La etiqueta endpoints_compatible del repositorio sugiere compatibilidad con inference endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles. No se han publicado mediciones y no es posible calcularlas sin acceso a los pesos.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 3-4 GB de pesos mas overhead de activaciones y KV cache (unos 4-6 GB en total para contextos moderados).
+- VRAM estimada en cuantizacion 4 bits (GGUF Q4_K_M): aproximadamente 1-1.5 GB de pesos, cabe en GPUs consumer de 4-8 GB.
+- GPU recomendadas: cualquier GPU con >= 8 GB de VRAM para FP16 (RTX 3060/4060, RTX 4090, A10, L4); para cuantizacion 4 bits basta una RTX 3050 o incluso CPU con llama.cpp.
+- Cabe en GPU consumer: si, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y similares, y en Apple Silicon con >= 8 GB de memoria unificada.
+- Opciones de despliegue: `transformers` (pipeline de text-generation), `vLLM` (compatible con endpoints segun los tags), `llama.cpp`/`Ollama` tras conversion a GGUF, y `TGI` si se convierte el checkpoint.
+- Latencia y throughput estimados: no disponibles; al ser un modelo de 1.5B, en una RTX 4090 se espera un throughput del orden de decenas a cientos de tokens por segundo en FP16, pero no hay mediciones publicadas para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kartheekbatchu/fraud-detector | 1,54 B (heredados) | 32.768 tokens (heredados) | no disponible | Repositorio de 0.0 GB, 0 descargas; pesos no verificados |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens, extensible a 131.072 | Apache-2.0 | Publico, ampliamente utilizado |
-| meta-llama/Llama-3.2-1B-Instruct | 1,24 B | 128.000 tokens | Llama 3.2 Community License | Publico, requiere aceptar terminos |
-| google/gemma-2-2b-it | 2,6 B | 8.192 tokens | Gemma Terms of Use | Publico, requiere aceptar terminos |
-| Qwen/Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens, extensible a 131.072 | Qwen Research License | Publico, con restricciones de uso comercial |
-
-No hay datos de rendimiento comparado para el modelo objeto de esta ficha, por lo que la comparacion se limita a parametros, contexto, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| kartheekbatchu/fraud-detector | ~1.5B | 32.768 (heredado) | No disponible | Hugging Face, 0 descargas | Ajuste SFT sin documentacion ni benchmarks |
+| Qwen/Qwen2.5-1.5B-Instruct | ~1.5B | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base, con evaluaciones publicadas |
+| Qwen/Qwen2.5-0.5B-Instruct | ~0.5B | 32.768 | Apache 2.0 | Hugging Face | Version mas pequena, menor coste, menor calidad |
+| Llama-3.2-1B-Instruct | ~1.2B | 128.000 | Llama 3.2 Community License | Hugging Face | Alternativa de Meta con contexto mayor |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el dataset de entrenamiento ni la tarea objetivo. No hay ninguna evidencia de que el modelo detecte fraude mejor que su modelo base.
-- El ejemplo de uso incluido en la model card es la plantilla generica de TRL y plantea una pregunta sobre viajes en el tiempo, sin relacion con el dominio financiero. Esto indica que la card no fue personalizada.
-- El tamano del repositorio figura como 0.0 GB. Es posible que los pesos no esten subidos, que el repositorio contenga solo un adaptador o que el artefacto este incompleto. Debe verificarse antes de cualquier integracion.
-- Licencia sin definir: el campo del card contiene el placeholder "licence: license". No hay autorizacion explicita de uso comercial para el artefacto derivado, aunque el modelo base sea Apache-2.0. Ante la duda, conviene contactar con el autor.
-- Riesgo de alucinacion: inherente a un modelo de 1,5 B de parametros. En un dominio sensible como el fraude, cualquier salida debe validarse con reglas deterministas y supervision humana.
-- Sesgos: no evaluados. El modelo base Qwen2.5 presenta sesgos conocidos derivados de sus datos de preentrenamiento en web, y el fine-tune no declara ningun proceso de mitigacion.
-- Limitaciones idiomaticas: no se declaran idiomas soportados para el fine-tune. Si el ajuste se realizo solo en ingles, el rendimiento en castellano podria degradarse respecto al modelo base.
-- Ventana de contexto: 32.768 tokens heredados, suficientes para historiales de transacciones moderados, pero no para volcados completos de bases de datos ni para analisis de documentos extensos sin estrategias de recuperacion.
-- Ausencia de versionado y mantenimiento: el repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado con tres segundos de diferencia, lo que apunta a un artefacto experimental sin mantenimiento.
-- Para produccion en deteccion de fraude, un LLM de este tamano no sustituye a un sistema de scoring supervisado ni a reglas de negocio auditables; como mucho puede actuar como capa auxiliar de explicacion o triaje.
-- Las versiones de las librerias declaradas (TRL 1.13.0, Transformers 5.16.1, PyTorch 2.11.0+cu128) corresponden a un entorno que puede no ser reproducible con las versiones actuales de los repositorios.
+- Ausencia total de documentacion sobre el dataset de entrenamiento: no se puede verificar que el modelo detecte fraude de forma fiable ni que no haya sobreajustado a ejemplos concretos.
+- Riesgo de alucinacion: como todo modelo generativo de 1.5B, puede inventar justificaciones o clasificaciones incorrectas; no debe usarse como unico criterio en decisiones de fraude.
+- Sesgos desconocidos: no hay analisis de sesgos por idioma, genero, region o tipo de transaccion.
+- Licencia no disponible: la model card muestra un literal sin especificar, lo que impide confirmar si el uso comercial esta permitido; el modelo base Qwen2.5-1.5B-Instruct es Apache 2.0, pero el ajuste no declara licencia propia.
+- Contexto y multilingueismo no verificados en este checkpoint: los datos de 32.768 tokens y multilingueismo provienen del base, no de evaluaciones del ajuste.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni de validacion por la comunidad.
+- El ejemplo de la model card usa una pregunta generica, no un caso de fraude, lo que sugiere que la plantilla de chat no fue adaptada ni documentada para la tarea objetivo.
+- Para uso en produccion se recomienda evaluar con un conjunto etiquetado propio y considerar el modelo base Qwen2.5-1.5B-Instruct o un ajuste con licencia explicita si se requiere claridad legal.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kartheekbatchu/fraud-detector
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio de TRL: https://github.com/huggingface/trl
-- Paper de Qwen2.5 (referencia del modelo base): https://arxiv.org/abs/2412.15115
-- No se han encontrado articulos, blogs, demos ni papers especificos de este modelo en la busqueda web realizada. Los resultados obtenidos no guardan relacion con el modelo.
+- Repositorio TRL: https://github.com/huggingface/trl

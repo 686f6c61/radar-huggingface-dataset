@@ -2,101 +2,96 @@
 
 ## Resumen
 
-PSMITH rlvr-v4 es un adaptador LoRA (rsLoRA/QLoRA) publicado por el usuario ursuswh sobre el modelo base `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`, que a su vez deriva de Qwen2.5-Coder-7B-Instruct. El adaptador se ha entrenado específicamente para la generación de scripts de PowerShell dentro de un pipeline de generación aumentada por recuperación (RAG) de tres fuentes, denominado PSMITH. No se trata de un modelo de propósito general, sino de un ajuste fino orientado a una tarea muy concreta: producir código PowerShell sintácticamente válido y alineado con un esquema de API autoritativo (v2.3).
+`psmith-qwen2.5-coder-7b-rlvr-v4` es un adaptador PEFT (LoRA con rsLoRA) desarrollado por ursuswh que se aplica sobre `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`, un modelo base Qwen2.5-Coder-7B-Instruct de 7.000 millones de parámetros cuantizado en 4 bits. El adaptador está especializado en generación de scripts de PowerShell dentro de un pipeline de generación aumentada por recuperación (RAG) de tres fuentes, denominado PSMITH.
 
-El entrenamiento combina dos fases: una inicialización desde un adaptador previo (Auto-RAFT v3) y un post-entrenamiento con aprendizaje por refuerzo verificable (RLVR) de cuatro canales, optimizado mediante Group-Decoupled Policy Optimization (GDPO) sobre GRPO en política. La verificación es estrictamente estática (`script_executed = False`), usando el parser AST de PowerShell 7.4 para validar sintaxis y calcular recompensas de precisión y exhaustividad sobre comandos y parámetros.
+El modelo resuelve un problema muy concreto: producir scripts de PowerShell sintácticamente válidos y semánticamente correctos en un contexto RAG, donde el modelo debe integrar información recuperada de varias fuentes documentales. Para ello se ha entrenado con RLVR (recompensas verificables) y GDPO (Group-Decoupled Policy Optimization), usando comprobaciones estáticas de AST con PowerShell 7.4 sin ejecutar nunca el script (`script_executed = False`).
 
-El modelo es relevante para desarrolladores que necesiten automatizar la generación de scripts de administración en Windows/entornos PowerShell con garantías de validez sintáctica y alineación con esquemas de API, aunque su alcance es limitado: un solo idioma (inglés), una tarea concreta y un tamaño de adaptador pequeño (unos 80 MB). No es un modelo generalista ni sustituye al modelo base para otras tareas.
+Es relevante porque demuestra una metodología de post-entrenamiento verificable y reproducible sobre un modelo de código pequeño, con métricas detalladas de precisión y recall de comandos y parámetros. El repositorio tiene un tamaño de 0,1 GB y 28 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B) con adaptador PEFT LoRA de tipo rsLoRA/QLoRA |
-| Parametros totales | 7B en el modelo base; adaptador LoRA de ~80,8 MB (`adapter_model.safetensors`) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-Coder-7B, no confirmada) |
-| Tipos de cuantizacion | Base cargado en 4-bit NF4 con doble cuantizacion (`load_in_4bit`, `bnb_4bit_quant_type="nf4"`, `bnb_4bit_use_double_quant=True`); adaptador en safetensors |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT); modelo base en formato Unsloth bnb-4bit |
-| Rango LoRA (`r`) | 16 |
-| `lora_alpha` | 16 |
-| `lora_dropout` | 0.10 |
-| Modulos objetivo | `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj` |
-| Algoritmo de post-entrenamiento | GRPO en política con GDPO (normalización z por canal) + penalización KL de Schulman |
-| Dataset de entrenamiento | 483 prompts selectivos sin fuga (420 difíciles + 63 fáciles de replay, 8 regímenes RAG) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B) con adaptador PEFT LoRA rsLoRA |
+| Parametros totales | 7.000 millones (modelo base Qwen2.5-Coder-7B); adaptador de 80.792.880 bytes |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4 bits NF4 con doble cuantizacion (bnb-4bit) en el modelo base; el adaptador se aplica sobre esa base |
+| Idiomas soportados | en (ingles) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT); modelo base en bnb-4bit |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.000 millones de parámetros. El ajuste se realiza mediante PEFT con rsLoRA (rank-stabilized LoRA), con rango 16, alpha 16 y dropout 0,10, aplicado a los módulos de atención y MLP (`q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`). El modelo base se carga cuantizado en 4 bits (NF4 con doble cuantización) mediante BitsAndBytes, lo que reduce los requisitos de memoria para el entrenamiento y la inferencia.
+El adaptador se construye sobre Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.000 millones de parámetros. El adaptador PEFT usa LoRA con rsLoRA (`use_rslora = true`), rango `r = 16`, `lora_alpha = 16` y `lora_dropout = 0.10`, con módulos objetivo `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`. Se inicializa por continuación desde `ursuswh/psmith-qwen2.5-coder-7b-autoraft-v3` (Auto-RAFT v3, uniform8, step 180).
 
-El post-entrenamiento emplea RLVR con cuatro canales de recompensa verificable: formato (`r_format=0.15`), validez AST (`r_ast=0.25`), precisión de comandos/parámetros (`r_P=0.30`) y exhaustividad (`r_R=0.30`). La optimización usa GRPO en política con GDPO, que normaliza cada canal de recompensa por separado (z-normalization) para evitar que un canal domine el gradiente. Los hiperparámetros incluyen `group_size=4`, `prompts_per_step=4`, 1 época, `lr=5e-6`, `beta_kl=0.04`, `clip_eps=0.20`, `temperature=0.80` y `top_p=0.95`. El checkpoint seleccionado es el step 80, elegido por mayor Composite en dev (N=113), con parada temprana en el step 120/121. La verificación es estrictamente estática: se usa el parser AST de PowerShell 7.4 (`[Parser]::ParseInput`) sin ejecutar nunca los scripts, y se contrasta contra el esquema de API autoritativo v2.3.
+El post-entrenamiento usa GRPO on-policy con GDPO y normalización z por canal de recompensa, con pesos `r_format=0.15, r_ast=0.25, r_P=0.30, r_R=0.30` y penalización KL de Schulman. Hiperparámetros: `group_size = 4`, `prompts_per_step = 4`, `epochs = 1`, `lr = 5e-6`, `beta_kl = 0.04`, `clip_eps = 0.20`, `temperature = 0.80`, `top_p = 0.95`. El conjunto de entrenamiento tiene 483 prompts selectivos sin fuga (420 difíciles de entrenamiento y 63 fáciles de replay, en 8 regímenes RAG barajados, sin solapamiento con dev/test/CodeExamples). La verificación es estrictamente estática mediante `[Parser]::ParseInput` de PowerShell 7.4, el esquema de API v2.3 y recompensas de precisión y recall de comandos y parámetros sobre el AST.
 
 ## Capacidades
 
-- Generación de scripts de PowerShell alineados con un esquema de API autoritativo (v2.3), con validación sintáctica estática.
-- Generación aumentada por recuperación (RAG) multi-fuente: el pipeline PSMITH usa tres fuentes de contexto (regímenes RAG) para condicionar la generación.
-- Razonamiento de código orientado a comandos y parámetros: las recompensas de precisión y exhaustividad sobre AST entrenan al modelo para elegir comandos y parámetros correctos.
-- Cumplimiento de formato estructurado: el canal `r_format` entrena la salida para respetar un formato verificable.
-- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Capacidad multilingüe limitada: solo inglés declarado.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generación de código, específicamente scripts de PowerShell.
+- Generación aumentada por recuperación (RAG) con tres fuentes documentales.
+- Razonamiento multi-paso dentro del pipeline PSMITH (recuperación, borrador, verificación).
+- Cumplimiento de esquema de API v2.3 de PowerShell y comprobaciones de AST.
+- Generación de texto conversacional (pipeline `text-generation`).
+- Decodificación con beam search (`num_beams = 5`) con verificación ASTBeam5 offline.
+- No se documentan capacidades de visión, audio ni tool calling explícito.
 
 ## Casos de uso
 
-- Automatización de administración de Windows: el modelo genera scripts de PowerShell para tareas de gestión de sistema a partir de una consulta en lenguaje natural y contexto recuperado, con garantía de validez sintáctica verificada por AST antes de su revisión humana.
-- Generación de scripts alineados con un esquema de API interno: en entornos donde los comandos y parámetros deben ceñirse a un contrato v2.3, el adaptador produce código que respeta ese esquema, reduciendo errores de parámetros inexistentes.
-- Asistente de operaciones (Ops) con RAG: integrado en un pipeline de tres fuentes de recuperación, el modelo responde consultas operativas citando comandos válidos extraídos de documentación interna.
-- Generación de scripts para revisión en CI/CD: dado que la verificación es estática y no ejecuta código, el modelo encaja en un paso previo de un pipeline que valida sintaxis y esquema antes de aprobar el script para ejecución.
-- Formación y documentación técnica: el modelo puede producir ejemplos de scripts PowerShell correctos sintácticamente para manuales o tutoriales internos, partiendo de descripciones de tareas.
-- Migración de procedimientos manuales a scripts: a partir de la descripción de un procedimiento administrativo y del contexto recuperado de la documentación, el modelo redacta el script correspondiente para su posterior validación por un administrador.
-- Prototipado de asistentes de código especializados: sirve como base para experimentar con RLVR y GDPO en dominios de código con verificación estática, dado que el adaptador es pequeño y reutilizable sobre el modelo base.
+- Generación de scripts de PowerShell en entornos de administración: el modelo produce scripts válidos sintácticamente gracias al entrenamiento con comprobaciones AST de PowerShell 7.4, reduciendo errores de parseo antes de la revisión humana.
+- Pipelines RAG de documentación interna: el adaptador está entrenado para integrar tres fuentes documentales simultáneas y generar código que respeta el esquema de API v2.3, adecuado para asistentes que consultan manuales y ejemplos de código.
+- Automatización de tareas de administración de sistemas: el modelo genera comandos y parámetros verificados estáticamente, útil como borrador en flujos donde la ejecución se valida después por un humano o por un motor de políticas.
+- Evaluación y benchmarking de modelos de código: la ficha y el repositorio incluyen métricas detalladas de F1(P,R), FULL_MATCH y Micro/Macro F1, lo que permite usar el adaptador como referencia en experimentos de RLVR sobre PowerShell.
+- Asistentes de documentación técnica: el modelo puede redactar ejemplos de uso de comandos y parámetros coherentes con el esquema v2.3, útil para generar fragmentos de documentación.
+- Investigación en post-entrenamiento verificable: el adaptador sirve como caso de estudio reproducible de GRPO/GDPO con recompensas verificables estáticamente, con hiperparámetros y dataset documentados.
+- Generación de código en entornos con restricciones de ejecución: al entrenarse con `script_executed = False`, el modelo está orientado a escenarios donde no se puede ejecutar el script durante la generación.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el test `PSStrikes` (N=113, `script_executed = False`), con perfil de decodificación congelado `fair-beam5-v2` (`num_beams=5`, `max_new_tokens=256`, `do_sample=False`) y verificación offline `ASTBeam5`:
+Resultados en el test `PSStrikes` (N = 113, `script_executed = False`) con perfil de decodificación `fair-beam5-v2` (`num_beams = 5`, `max_new_tokens = 256`, `do_sample = False`) y verificación ASTBeam5 offline:
 
-| Configuración | HFG (P2.4) | HFG v2.3 | Composite | Static F1(P,R) | FULL_MATCH (LLM-Judge) | FULL+PART | Micro F1 | Macro F1 |
+| Configuracion | HFG (P2.4) | HFG v2.3 | Composite | Static F1(P,R) | FULL_MATCH (LLM-Judge) | FULL+PART | Micro F1 | Macro F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `S7-v3` + `raft-v3` (baseline P3) | 89,38% | 92,04% | 0,7543 | 0,5814 | 69,91% (79/113) | 93,81% | 87,72% | 86,05% |
-| `S7-v3` + `rlvr-v4` | 89,38% | 92,04% | 0,7635 | 0,6004 | 71,68% (81/113) | 93,81% | 87,89% | 86,37% |
-| `S7-v4.2` + `rlvr-v4` | 89,38% | 93,81% | 0,7554 | 0,5813 | 67,26% (76/113) | 95,58% (WRONG=5) | 88,63% | 86,65% |
+| S7-v3 + raft-v3 (ASTBeam5, P3 Baseline) | 89,38% | 92,04% | 0,7543 | 0,5814 | 69,91% (79/113) | 93,81% | 87,72% | 86,05% |
+| S7-v3 + rlvr-v4 (ASTBeam5) | 89,38% | 92,04% | 0,7635 | 0,6004 | 71,68% (81/113) | 93,81% | 87,89% | 86,37% |
+| S7-v4.2 + rlvr-v4 (ASTBeam5, docs-only draft) | 89,38% | 93,81% | 0,7554 | 0,5813 | 67,26% (76/113) | 95,58% (WRONG=5) | 88,63% | 86,65% |
+| S7-v4.3 + rlvr-v4 (ASTBeam5, true 3-source) | 91,15% | 93,81% | 0,7444 | 0,5678 | 71,68% (81/113) | 94,69% (WRONG=6) | 88,67% | 86,61% |
 
-La mejora de Static F1(P,R) frente al baseline `S7-v3` es de +1,90 pp (IC 95% = [+0,0026, +0,0412]), estadísticamente significativa. La selección del checkpoint en dev (N=113) se hizo por Composite máximo: 0,69955 → 0,70764, con HFG v2.3 de 69,03% → 70,80% y `r_ast` de 0,8354 → 0,8553.
+La ganancia de Static F1(P,R) frente a la línea base S7-v3 es de +1,90 pp con IC del 95% [+0,0026, +0,0412]. En la selección de dev (N = 113), el step 80 se eligió por mayor Composite (0,69955 -> 0,70764), HFG v2.3 del 69,03% al 70,80% y r_ast de 0,8354 a 0,8553. El entrenamiento se detuvo temprano en el step 120 de 121.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al cargar el base en 4-bit NF4 con doble cuantización más el adaptador, el consumo ronda los 5-6 GB de VRAM (estimación a partir del tamaño del base cuantizado; no confirmada en la información proporcionada).
-- GPU recomendadas: tarjetas con al menos 8 GB de VRAM para la configuración 4-bit; A100, H100 o RTX 4090 para mayor margen y throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090) usando la carga 4-bit documentada.
-- Opciones de despliegue: `transformers` + `peft` (`PeftModel.from_pretrained`) es el método documentado. Para `num_beams > 1` se debe usar esta vía estándar y no envolver con `FastLanguageModel.for_inference()` de Unsloth. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada. La decodificación con `num_beams=5` incrementa el coste computacional respecto a decodificación greedy.
+- VRAM estimada: el modelo base se carga en 4 bits NF4 con doble cuantizacion, por lo que la inferencia requiere aproximadamente 5-6 GB de VRAM para el modelo base más el adaptador (estimacion orientativa; no se proporciona cifra oficial).
+- GPU recomendadas: no se especifican en la información. El modelo base Qwen2.5-Coder-7B en 4 bits es compatible con GPUs consumer de 8 GB o más.
+- Cabe en GPU consumer: sí, en GPUs con 8 GB o más de VRAM (por ejemplo RTX 3060 Ti, RTX 3070, RTX 4060 Ti, RTX 4070, RTX 4090).
+- Opciones de despliegue: `transformers` + `peft` (`PeftModel.from_pretrained`) es el método documentado. Para beam search (`num_beams > 1`) se indica no envolver con `FastLanguageModel.for_inference()` de Unsloth. No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PSMITH rlvr-v4 (este) | 7B base + adaptador LoRA ~80 MB | No disponible | PowerShell + RAG, RLVR/GDPO | No disponible | Hugging Face (adaptador PEFT) |
-| Qwen2.5-Coder-7B-Instruct (base) | 7B | No disponible en esta ficha | Generación de código general | No disponible en esta ficha | Hugging Face |
-| PSMITH Auto-RAFT v3 (adaptador previo) | 7B base + adaptador LoRA | No disponible | PowerShell + RAG, fase RAFT | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| `psmith-qwen2.5-coder-7b-rlvr-v4` | 7B (base) + adaptador LoRA | no disponible | no disponible | Especializado en PowerShell y RAG de 3 fuentes; Composite 0,7635 en PSStrikes |
+| `ursuswh/psmith-qwen2.5-coder-7b-autoraft-v3` | 7B (base) + adaptador LoRA | no disponible | no disponible | Versión previa (Auto-RAFT v3); línea base S7-v3 + raft-v3 con Composite 0,7543 |
+| `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit` | 7B | no disponible | no disponible | Modelo base sin especialización en PowerShell; referencia de partida |
 
-La comparación con alternativas de propósito general no es directa: este adaptador está especializado en PowerShell y en un esquema de API concreto, por lo que su rendimiento en tareas generales de código no está documentado. No se dispone de datos de benchmarks frente a otros modelos de código en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos alternativos fuera del entorno PSStrikes, por lo que la comparativa se limita a las variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el adaptador está entrenado exclusivamente para generación de PowerShell en el pipeline PSMITH; su rendimiento en otras tareas o lenguajes no está evaluado y probablemente sea inferior al del modelo base.
-- Idioma: solo se declara inglés; no hay evidencia de soporte para consultas en castellano u otros idiomas.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Es imprescindible verificar la licencia del modelo base (Qwen2.5-Coder) y del adaptador antes de usarlo en producción.
-- Riesgo de alucinación: aunque la verificación AST garantiza validez sintáctica, no garantiza corrección semántica ni que los comandos existan en el entorno de destino; la verificación es estática y no ejecuta los scripts.
-- Dependencia del esquema v2.3: el adaptador está alineado con un esquema de API autoritativo concreto; cambios en el esquema pueden degradar la calidad de las salidas.
-- Dependencia del pipeline RAG: el modelo está entrenado para funcionar con contexto recuperado de tres fuentes; sin ese contexto, el rendimiento puede caer.
-- Sesgos: no se documentan análisis de sesgos en la información proporcionada.
-- Tamaño del dataset de entrenamiento reducido (483 prompts), lo que limita la generalización.
-- El checkpoint está seleccionado por métricas de dev (N=113); el test también es N=113, por lo que la significancia estadística de las mejoras es limitada.
+- Especialización estrecha: el adaptador está entrenado exclusivamente para generación de PowerShell en el pipeline PSMITH; su rendimiento fuera de ese dominio no está evaluado.
+- Idioma: solo se declara inglés (`en`); no hay soporte multilingüe documentado.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es necesario verificar la licencia del modelo base Qwen2.5-Coder-7B-Instruct y del adaptador antes de usarlo en producción.
+- Riesgo de alucinación: aunque las recompensas verifican sintaxis y esquema de API, el modelo puede generar comandos o parámetros semánticamente incorrectos; las métricas FULL_MATCH rondan el 71,68%.
+- Dependencia del pipeline: los resultados dependen del perfil de decodificación `fair-beam5-v2` y de la verificación ASTBeam5; cambiar la configuración de decodificación puede alterar el rendimiento.
+- Restricción de ejecución: el entrenamiento se realizó con `script_executed = False`; no hay garantía de que los scripts generados funcionen en ejecución real sin revisión.
+- Tamaño del conjunto de evaluación: N = 113 en el test PSStrikes, lo que limita la significancia estadística de las diferencias reportadas.
+- Repositorio con pocas descargas (28) y sin likes; madurez y soporte comunitario limitados.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/ursuswh/psmith-qwen2.5-coder-7b-rlvr-v4
-- Adaptador previo (Auto-RAFT v3): https://huggingface.co/ursuswh/psmith-qwen2.5-coder-7b-autoraft-v3
+- Hugging Face: https://huggingface.co/ursuswh/psmith-qwen2.5-coder-7b-rlvr-v4
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
+- Adaptador previo (Auto-RAFT v3): https://huggingface.co/ursuswh/psmith-qwen2.5-coder-7b-autoraft-v3
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

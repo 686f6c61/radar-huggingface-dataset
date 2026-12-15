@@ -2,89 +2,81 @@
 
 ## Resumen
 
-SZL-Khipu-1.5B-sft-v2 es un modelo de generacion de texto de 1.543.714.304 parametros (~1,5B) publicado por SZLHOLDINGS en Hugging Face. Se trata de un ajuste fino supervisado (SFT) del modelo base SZLHOLDINGS/SZL-Khipu-1.5B, que a su vez emplea la arquitectura Qwen2 (`Qwen2ForCausalLM`) y se distribuye en formato safetensors con pesos en bfloat16. El repositorio ocupa 3,1 GB y la libreria de referencia es transformers.
+SZL-Khipu-1.5B-sft-v2 es un adaptador LoRA (PEFT) publicado por la organizacion SZLHOLDINGS sobre el modelo base SZLHOLDINGS/SZL-Khipu-1.5B, orientado a generacion de texto en ingles. El repositorio contiene unicamente los pesos del adaptador en formato safetensors, no los pesos completos del modelo base, por lo que su uso requiere cargar el modelo base referenciado y aplicar el adaptador. La model card lo presenta bajo el nombre de visualizacion "Amawta 1.5B-sft-v2", dentro de una familia denominada "Amawta · line C", y lo describe como un resultado de entrenamiento supervisado (SFT) de la "w33 wave" con reanudacion en r16.
 
-El modelo se presenta como parte del "estate" de IA gobernada de SZLHOLDINGS, una coleccion de modelos, datasets y Spaces con trazabilidad de recibos (receipts) de auditoria. La model card es inusualmente explicita sobre la ausencia de evidencia: declara que no hay resultados de benchmarks medidos para este artefacto y etiqueta como UNKNOWN cualquier afirmacion de calidad no respaldada por un recibo fechado. La licencia declarada es Apache 2.0, aunque la propia card advierte que la etiqueta se fijo por operaciones del estate sin evidencia de licencia por fichero del upstream.
+El adaptador se publico el 26 de noviembre de 2026 y se actualizo el 12 de diciembre de 2026. La model card no realiza ninguna afirmacion de calidad y remite a un fichero de recibos (`model_receipt.json`) para los datos medidos del entrenamiento. Segun ese recibo, el entrenamiento consto de 200 pasos, con una perdida inicial de 13,6259 y una perdida final de 12,9681, una duracion de 150,9 segundos en una sola GPU. La variacion de la perdida es minima (ratio 0,95), lo que sugiere un ajuste muy limitado durante la ejecucion registrada.
 
-Su relevancia practica es limitada pero concreta: es un modelo pequeno, de licencia permisiva y arquitectura estandar (Qwen2), lo que lo hace desplegable en hardware de consumo. No obstante, la falta de benchmarks publicados y de documentacion sobre el dataset de SFT obliga a evaluarlo empiricamente antes de cualquier uso en produccion.
+Su relevancia actual es limitada: se trata de un adaptador de bajo perfil (41 descargas, 0 likes) con documentacion que explicita que el modelo base permanece "gated and unpromoted" mientras no se resuelva una condicion de abstencion restringida. Es util como ejemplo de publicacion con trazabilidad de recibos, pero no como modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, Qwen2 (`Qwen2ForCausalLM`) |
-| Parametros totales | 1.543.714.304 (~1,5B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; no se documentan GGUF ni otras variantes) |
-| Idiomas soportados | en (ingles, segun metadatos) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (bfloat16) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base transformer de generacion de texto; arquitectura del base no disponible |
+| Parametros totales | No disponible (el recuento de parametros del Hub no esta verificado; tamano del repo 0,0 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adaptador LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen2, un transformer decoder-only con atencion causal estandar, segun se desprende del campo `architectures: ['Qwen2ForCausalLM']` del config.json. El unico artefacto de pesos es `model.safetensors` (3.087.467.144 bytes), acompanado de un `tokenizer.json` de 11,4 MB. El repositorio contiene 13 ficheros en total.
+El artefacto es un adaptador LoRA de rango 16 ("r16 resume") entrenado mediante ajuste supervisado (SFT) sobre el modelo base SZLHOLDINGS/SZL-Khipu-1.5B. La model card indica que el modelo base se tomo de una ruta local del volumen de entrenamiento ("local estate copy, not an HF id"), por lo que la relacion exacta con el repositorio base del Hub no esta documentada en la tarjeta. No se detalla la arquitectura interna del modelo base (tipo de transformer, atencion, normalizacion) ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-El entrenamiento consistio en un ajuste fino supervisado (SFT) sobre el modelo base SZLHOLDINGS/SZL-Khipu-1.5B, denominado sft-v2, lo que sugiere al menos una iteracion previa. No se documenta en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset de SFT, ni si hubo etapas de RLHF o DPO. La model card indica explicitamente que las afirmaciones de entrenamiento y evaluacion viven en ficheros de recibo del estate y que cualquier dato no recibido se considera UNKNOWN; la auditoria de rutas estandar (eval/frontier-v1/DONE.json, final/train_receipt.json) concluyo con estado `UNKNOWN_NO_EVAL_RECEIPT`, es decir, sin cadena de recibos completa en el umbral estricto.
+Los unicos datos medidos disponibles provienen de `model_receipt.json`: 200 pasos de entrenamiento, perdida inicial 13,62586784362793, perdida minima 12,88880615234375, perdida final 12,96807861328125, tiempo de ejecucion 150,9 segundos y una GPU. La reduccion de perdida es de aproximadamente el 5 % respecto al valor inicial, lo que indica un ajuste escaso. La tarjeta no documenta innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o modos de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles, heredada de la arquitectura Qwen2 y del ajuste SFT sobre el modelo base.
-- Razonamiento y respuesta a instrucciones: el sufijo sft-v2 indica ajuste supervisado orientado a seguir instrucciones, aunque no se documenta el formato de prompt ni la plantilla de chat empleada.
-- Capacidades multilingues: los metadatos solo declaran ingles (`en`); no se documenta soporte de castellano ni de otros idiomas.
-- Tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas; el pipeline declarado es unicamente `text-generation`.
+- Generacion de texto en ingles, segun el pipeline declarado (`text-generation`).
+- Ajuste de estilo o dominio mediante LoRA sobre el modelo base; la tarjeta no especifica que tarea concreta de SFT se optimizo.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue mas alla del ingles.
+- No se documentan capacidades especiales (vision, audio, modo de pensamiento con etiquetas think, etc.).
+- No se documenta ninguna evaluacion cualitativa; la tarjeta declara explicitamente "no quality claims made on this card".
 
 ## Casos de uso
 
-- Prototipado rapido de asistentes conversacionales en ingles: con ~1,5B parametros el modelo cabe en GPU de consumo y permite iterar sobre prompts y plantillas de chat sin infraestructura dedicada, aunque la ausencia de benchmarks obliga a validar la calidad con un conjunto de evaluacion propio.
-- Generacion de texto en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita la integracion en productos comerciales, siempre que se verifique de forma independiente el cumplimiento de licencias del upstream.
-- Clasificacion y etiquetado de texto por lotes: tareas de extraccion de entidades, resumen corto o categorizacion donde el throughput prima sobre el razonamiento complejo; un modelo de 1,5B en bfloat16 ocupa unos 3 GB de VRAM y permite procesar grandes volumenes en una sola GPU.
-- Fine-tuning adicional sobre dominio propio: al ser un modelo pequeno y con pesos safetensors estandar, sirve como punto de partida para LoRA o SFT completo sobre datasets especificos, aprovechando que ya ha pasado por una etapa de instruccion.
-- Despliegue en el borde o en estaciones de trabajo sin aceleradores de datacenter: su tamano permite ejecucion en RTX 3060/4060 o incluso CPU con cuantizacion, aunque esta ultima no se distribuye oficialmente y habria que generarla.
-- Evaluacion comparativa de pipelines de SFT: util como referencia en experimentos de investigacion sobre ajuste supervisado, dado que el autor publica el base y el sft-v2 y documenta hashes de integridad (sha256 de pesos y tokenizer) que permiten reproducibilidad del artefacto.
+- Experimentacion con adaptadores LoRA: el repositorio sirve para probar el flujo de carga de un adaptador PEFT sobre el modelo base SZLHOLDINGS/SZL-Khipu-1.5B en entornos de investigacion, aunque no hay garantia de calidad del ajuste.
+- Reproduccion de recibos de entrenamiento: el fichero `model_receipt.json` y la seccion de auditoria permiten verificar la trazabilidad de una ejecucion de SFT (pasos, perdida, tiempo, GPU), util para estudiar practicas de documentacion reproducible.
+- Pruebas de infraestructura de despliegue PEFT: sirve como artefacto ligero para validar pipelines de carga de adaptadores en bibliotecas como `peft` o `transformers` antes de usar adaptadores mas grandes.
+- Evaluacion de riesgos de modelos no promocionados: la tarjeta indica que el modelo base esta "gated and unpromoted" por una condicion de abstencion no resuelta, lo que lo convierte en un caso de estudio sobre controles de publicacion.
+- Comparacion de tecnicas de ajuste: al disponer de perdidas registradas (inicial, minima y final), puede usarse como referencia en estudios sobre convergencia de LoRA con rangos bajos (r16).
+- Docencia sobre licencias y gobierno de modelos: el uso de Apache 2.0 junto con etiquetas de gobierno ("measured truth doctrine") permite ilustrar como se documentan restricciones y estados de publicacion en el Hub.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente que no se afirma ninguna cifra de benchmark mas alla de lo medido en una auditoria fechada, y la auditoria de recibos concluyo con estado `UNKNOWN_NO_EVAL_RECEIPT`. No se dispone de datos de MMLU, HumanEval, GSM8K ni de evaluaciones comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye evaluaciones de MMLU, HumanEval, GSM8K ni de ninguna otra tarea, y declara explicitamente que no emite afirmaciones de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 3,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica unos 4-6 GB segun longitud de contexto y batch.
-- VRAM estimada en cuantizacion de 8 bits: ~1,6 GB de pesos; en 4 bits: ~0,8-1 GB (cuantizaciones no publicadas oficialmente, habria que generarlas con herramientas como llama.cpp o GPTQ/AWQ).
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070, A10, L4); en datacenter, A100/H100 no son necesarias para este tamano y resultarian sobredimensionadas.
-- Cabe en GPU de consumo: si, en practicamente toda la gama media actual con 8 GB o mas.
-- Opciones de despliegue: transformers (libreria declarada), vLLM y TGI para servicio con throughput alto, llama.cpp/Ollama si se generan pesos GGUF. No se distribuyen pesos GGUF en el repositorio.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: no disponible. El adaptador es ligero (repo de 0,0 GB), pero la VRAM depende del modelo base de 1,5 B de parametros, cuyo formato y cuantizacion no se documentan.
+- GPU recomendadas: no disponible. El unico dato de hardware es que el entrenamiento se ejecuto en una sola GPU durante 150,9 segundos, sin especificar modelo.
+- Cabe en GPU de consumo: no disponible; depende del modelo base y de la cuantizacion elegida, no indicadas en la tarjeta.
+- Opciones de despliegue: carga mediante la biblioteca `peft` (segun `library_name: peft`) sobre el modelo base en `transformers`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Benchmarks publicados |
-|---|---|---|---|---|---|
-| SZL-Khipu-1.5B-sft-v2 | ~1,5B | no disponible | apache-2.0 | Hugging Face, safetensors bf16 | no |
-| Qwen2-1.5B-Instruct | ~1,5B | 32.768 tokens (configuracion estandar de la familia Qwen2) | apache-2.0 | Hugging Face, amplia variedad de formatos | si, en la model card oficial |
-| SmolLM2-1.7B-Instruct | ~1,7B | 8.192 tokens (configuracion estandar) | apache-2.0 | Hugging Face, GGUF y safetensors | si, en la model card oficial |
-| Llama-3.2-1B-Instruct | ~1,2B | 128.000 tokens (configuracion estandar) | licencia comunitaria Llama 3.2 | Hugging Face, GGUF y safetensors | si, en la model card oficial |
-
-La comparativa se basa en caracteristicas publicas de modelos de la misma categoria; los datos de contexto de los alternativos corresponden a sus configuraciones estandar y deben verificarse en sus respectivas model cards. SZL-Khipu-1.5B-sft-v2 carece de benchmarks y de documentacion de contexto, lo que lo situa por detras de los alternativos en trazabilidad, aunque comparte la licencia permisiva Apache 2.0 con Qwen2 y SmolLM2.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan establecer una comparacion con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks publicados: no hay evidencia medida de calidad, razonamiento, codigo ni matematicas; cualquier afirmacion de rendimiento seria especulativa.
-- Cadena de recibos incompleta: la auditoria del propio autor concluye `UNKNOWN_NO_EVAL_RECEIPT`, sin recibo de evaluacion en rutas estandar ni recibo de entrenamiento validado.
-- Idiomas: solo se declara ingles; no hay soporte documentado de castellano, lo que limita su uso en productos dirigidos a usuarios hispanohablantes.
-- Contexto desconocido: no se documenta la longitud de contexto, un parametro critico para decidir su uso en tareas de contexto largo.
-- Riesgo de alucinacion: inherente a los modelos de 1,5B ajustados por SFT; sin evaluacion publicada no puede acotarse su magnitud.
-- Sesgos: no documentados; el dataset de SFT no es publico, por lo que no puede auditarse su composicion ni los sesgos que pueda introducir.
-- Licencia: la etiqueta apache-2.0 fue fijada por operaciones del estate el 2026-11-25 sin evidencia de licencia por fichero del upstream, segun la propia model card; conviene verificar la procedencia antes de un uso comercial critico.
-- Formato de prompt no documentado: no se especifica plantilla de chat ni tokens especiales, lo que puede degradar la calidad de las respuestas si se usa un formato inadecuado.
-- Popularidad muy baja (291 descargas, 0 likes) y ausencia de comunidad: no hay reportes de terceros que validen su comportamiento.
+- La model card no emite ninguna afirmacion de calidad y remite unicamente a recibos de entrenamiento; no hay evidencia de que el adaptador mejore al modelo base.
+- La perdida apenas varia durante el entrenamiento (ratio final/inicial de 0,95), lo que sugiere un ajuste muy limitado en los 200 pasos registrados.
+- El modelo base figura como "UNKNOWN" en el YAML de la tarjeta y como "gated and unpromoted" por una condicion de abstencion restringida no resuelta; no se recomienda su uso en produccion.
+- El modelo base se tomo de una copia local del volumen de entrenamiento, no de un identificador del Hub, lo que dificulta la reproducibilidad exacta.
+- Solo se declara soporte de ingles; no hay datos sobre otros idiomas.
+- No se documentan sesgos, riesgos de alucinacion ni evaluaciones de seguridad; al ser un adaptador sobre un base no evaluado, estos riesgos son desconocidos.
+- La licencia Apache 2.0 permite uso comercial del adaptador, pero las restricciones del modelo base (estado gated) deben verificarse por separado antes de cualquier despliegue.
+- El recuento de parametros del Hub no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- El nombre "Amawta" es una propuesta de visualizacion en un registro de nombres, no una promocion del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-sft-v2
-- Modelo base: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B
-- Organizacion en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Organizacion en GitHub (referenciada en la card): https://github.com/szl-holdings
-- Repositorio de generacion de cards (referenciado en la card): https://github.com/szl-holdings/estate-cards
+- Repositorio del adaptador: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-sft-v2
+- Modelo base referenciado: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B
+- Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-sft-v2/blob/3f93eaa23fe9ae6ba52b44ff48d65627ea75e1a1/model_receipt.json
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

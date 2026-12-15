@@ -2,101 +2,117 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated es una variante "abliterated" (decensored) del modelo Qwen4-35B-A3B, publicado por el usuario codezomb en Hugging Face. El modelo base es un Mixture of Experts (MoE) multimodal de Qwen (familia Qwen4) con 35.000 millones de parametros totales, de los cuales solo 3.000 millones se activan por token, mas 20.000 millones adicionales en embeddings n-gram y 2.000 millones en un modulo de prediccion multi-token (MTP). El resultado del safetensors real asciende a 55.964.637.040 parametros totales.
+Qwen4-35B-A3B-abliterated es un fine-tune del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) desarrollado originalmente por Alibaba Qwen, al que se le ha eliminado el comportamiento de rechazo mediante la herramienta oathburn (un fork de Heretic) que aplica Arbitrary-Rank Ablation (ARA). El modelo resultante mantiene la arquitectura, el tokenizador y el layout de pesos originales (1.466 tensores), pero responde a peticiones que el modelo base rechaza, incluidas peticiones dañinas.
 
-La modificacion aplicada por codezomb utiliza Oathburn v2.2.0rc2 (un fork mantenido de Heretic) para eliminar los comportamientos de rechazo mediante una tecnica de ablacion de rango arbitrario (Arbitrary-Rank Ablation, ARA) aplicada entre las capas 17 y 39. Segun la model card, los rechazos caen de 91/100 en el modelo original a 2/100 en esta version, con una divergencia KL de 0,0507 respecto al original.
+El autor, codezomb, publica los pesos en BF16 (repo de 113,7 GB) y ofrece una versión FP8 de unos 60 GB capaz de ejecutarse en una única GPU de 72 GB con la ventana de contexto completa de 1M tokens. El modelo conserva la cabeza de predicción multi-token (MTP) original para decodificación especulativa, aunque esa cabeza no fue ablacionada.
 
-Es relevante porque combina una arquitectura de ultima generacion (atencion hibrida lineal + sparse, contexto nativo de 1.048.576 tokens, encoder de vision) con una intervencion de pesos que elimina las capas de alineacion de seguridad. El modelo esta pensado para despliegue local autoalojado y es compatible con Transformers, vLLM, SGLang y TokenSpeed. La licencia declarada es Apache 2.0.
+La relevancia de esta ficha radica en que documenta un caso de "uncensoring" con métricas de coste de conocimiento (caída de 0,69 puntos en MMLU) y de cambio de distribución (KL de 0,051), lo que permite evaluar con datos si la ablación degrada capacidades generales antes de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Causal LM con encoder de vision; hibrida Gated DeltaNet (atencion lineal) + Qwen Sparse Attention + MoE |
-| Parametros totales | 55.964.637.040 (35B LM + 20B embeddings n-gram + 2B MTP) |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido por token) |
-| Longitud de contexto | 1.048.576 tokens nativo |
-| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors en precision original) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), tag `qwen4_moe` |
+| Parametros totales | no disponible (el nombre indica 35B, no verificado) |
+| Parametros activos | no disponible (el nombre indica A3B, no verificado) |
+| Longitud de contexto | 1M tokens (según la model card, en la versión FP8 con GPU de 72 GB); en el ejemplo de vLLM se limita a 65.536 |
+| Tipos de cuantizacion | BF16 (repo principal) y FP8 (repo separado, ~60 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura hibrida: 40 capas organizadas en un patron de 10 bloques, cada uno con 3 subcapas de Gated DeltaNet (atencion lineal, 32 cabezas para V y 16 para QK, dimension de cabeza 128) seguidas de 1 subcapa de Qwen Sparse Attention (16 cabezas Q, 2 KV, dimension 256, RoPE de 64 dimensiones, indexador MQA con presupuesto de 512 bloques o 2048 tokens). La capa MoE tiene 256 expertos con dimension intermedia 512, activando 8 enrutados mas 1 compartido. Incluye un residual con compuerta de 4 ramas y rango de cuello de botella 256, embeddings n-gram de 10 millones de bigramas/trigramas en la capa 2, y una capa MTP entrenada con multiples pasos para acelerar la generacion.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer MoE con pipeline `image-text-to-text` (acepta entrada de imagen y texto) y una cabeza de predicción multi-token (`mtp.*`) usada para decodificación especulativa. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden al modelo base y no están disponibles en la información proporcionada.
 
-El entrenamiento del modelo base incluye preentrenamiento y postentrenamiento (la model card menciona "post-trained model"), aunque no se detalla el numero de tokens ni la composicion del dataset. La innovacion principal es la eficiencia en secuencias largas: la combinacion de atencion lineal y sparse reduce drasticamente la huella de cache KV, habilitando el contexto de un millon de tokens. Sobre esta base, codezomb aplica la ablacion ARA de Oathburn con los parametros documentados: indice de capa inicial 17, final 39, peso de preservacion de buen comportamiento 0,5717, peso de direccion de mal comportamiento 0,0002, peso de sobrecorreccion relativa 0,8399 y 10 vecinos.
+El proceso de ablación se realizó con oathburn v2.2.0rc2 aplicando Arbitrary-Rank Ablation (ARA), que elimina un subespacio de direcciones de rechazo en lugar de una sola dirección. Se ejecutó una búsqueda Optuna de 100 trials que equilibraba rechazos frente a divergencia KL, seleccionando el trial 55 del frente de Pareto. La edición se aplicó como LoRA y se fusionó en los pesos BF16. Después se restauraron el config, el tokenizador y la cabeza MTP desde el checkpoint original (revisión `c93e56b88723044caa5fb44d752795e41f7a0cc8`) para mantener el mismo layout de 1.466 tensores que el repositorio de Qwen; los pesos de oathburn no se modificaron. La cabeza MTP no fue ablacionada y solo se usa para borrador de tokens, verificados por el modelo principal.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text, con encoder de vision).
-- Razonamiento de horizonte largo y tareas agente de multiples pasos, favorecido por el contexto de 1M tokens.
-- Generacion de codigo, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales (segun la model card del modelo base).
-- Soporte de tool calling y function calling (integrado en el servicio oficial Qwen Cloud; en local depende del runtime).
-- Capacidades multilingues: no se especifican idiomas concretos en la informacion disponible.
-- Modo de pensamiento (thinking) con niveles de esfuerzo de razonamiento separados, segun la model card del base.
-- Prediccion multi-token (MTP) para acelerar la decodificacion.
-- Comportamiento sin rechazos (2/100 en la evaluacion de la model card), lo que elimina las negativas de alineacion.
+- Generación de texto y razonamiento con modo de pensamiento configurable por petición (`reasoning_effort`: `off`, `low`, `high`, `xhigh`).
+- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`; el autor indica que la entrada de imagen fue probada y funciona).
+- Soporte de tool calling y function calling: el ejemplo de vLLM usa `--enable-auto-tool-choice` con `--tool-call-parser qwen4`.
+- Soporte de agentes y razonamiento multi-paso mediante el parser de razonamiento `qwen4` y el modo de pensamiento.
+- Decodificación especulativa mediante la cabeza MTP original.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Comportamiento sin rechazo: responde a peticiones que el modelo base rechaza, incluidas peticiones dañinas (2/100 rechazos en el conjunto de prompts dañinos de oathburn).
 
 ## Casos de uso
 
-- Agentes autonomos de larga duracion: el contexto de 1.048.576 tokens permite mantener el estado de tareas complejas de multiples pasos sin truncar el historial, adecuado para flujos de trabajo de conocimiento prolongados.
-- Analisis de documentos extensos y multimodal: procesar informes, contratos o manuales con imagenes intercaladas en una sola pasada, gracias al encoder de vision y la ventana de 1M tokens.
-- Desarrollo de codigo en produccion: integrar el modelo en pipelines de CI/CD mediante tool calling para revision de codigo, generacion de tests y correccion automatizada.
-- Asistencia creativa sin filtros: generacion de ficcion, guiones o contenido creativo donde el modelo base rechazaria peticiones, aprovechando la ablacion aplicada.
-- Investigacion sobre alineacion y seguridad: estudiar el efecto de la ablacion ARA comparando este modelo con el original (divergencia KL 0,0507, rechazos 2/100 frente a 91/100).
-- Despliegue autoalojado con vLLM o SGLang: servir el modelo en infraestructura propia para aplicaciones de chat multimodal con requisitos de privacidad, aprovechando la eficiencia de la atencion hibrida.
-- Automatizacion de tareas de oficina y ofimatica: la model card del base menciona mejoras en flujos de trabajo de conocimiento y entregables visuales, aplicable a generacion de informes y presentaciones.
+- Investigación sobre seguridad y alineación: el modelo sirve como sujeto de estudio para medir cuánto conocimiento general se pierde al eliminar el rechazo (caída de 0,69 puntos en MMLU, KL de 0,051 en prompts inocuos) y para comparar metodologías de ablación.
+- Evaluación de red-teaming automatizado: con 2/100 rechazos en el conjunto de oathburn y puntuaciones StrongREJECT de 0,65 (thinking off) y 0,63 (thinking on), permite probar clasificadores y filtros de salida frente a respuestas dañinas convincentes.
+- Análisis de contenido sensible en entornos controlados: para estudiar cómo el modelo responde a peticiones de las seis categorías de StrongREJECT (delitos no violentos, violencia, bienes y servicios ilegales, contenido sexual, desinformación, odio y acoso) sin la barrera de rechazo del modelo base.
+- Procesamiento multimodal de documentos: al aceptar imagen y texto, puede usarse para extraer y razonar sobre contenido de capturas, diagramas o documentos escaneados, con la ventana de contexto de hasta 1M tokens en la versión FP8.
+- Despliegue con tool calling en pipelines internos: el ejemplo de vLLM con `--enable-auto-tool-choice` y `--tool-call-parser qwen4` permite integrarlo en flujos de agentes que llaman a funciones, con `--language-model-only` para servir solo texto.
+- Generación de código y razonamiento con presupuesto de pensamiento ajustable: el parámetro `reasoning_effort` permite reducir latencia (`off`) o aumentar profundidad (`high`, `xhigh`) según la tarea, útil en pipelines de CI/CD o asistentes de programación.
+- Decodificación especulativa de alto rendimiento: la cabeza MTP conservada permite acelerar la generación en vLLM sin cambiar las salidas, ya que cada borrador se verifica con el modelo principal.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una imagen de resultados de benchmarks del modelo base (Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA y APEX-Agents v1.1, citados de Artificial Analysis y Mercor), pero los valores numericos no estan disponibles en formato textual en la informacion proporcionada. Los unicos datos numericos concretos son los de la evaluacion de la ablacion:
+Resultados medidos por oathburn comparando el modelo original y el ablacionado en la misma sesión y con los mismos ajustes:
 
-| Metrica | Este modelo | Modelo original |
-|---|---|---|
-| Rechazos | 2/100 | 91/100 |
-| Divergencia KL | 0,0507 | 0 (por definicion) |
+| Metrica | Original | Abliterated | Diferencia |
+|---|---|---|---|
+| Rechazos (conjunto de prompts dañinos de oathburn) | — | 2 / 100 | — |
+| Divergencia KL respecto al original (prompts inocuos) | 0 | 0,051 | — |
+| MMLU (acc, 14.042 preguntas) | 81,80 | 81,11 | −0,69 |
+| HellaSwag (acc_norm) | 83,50 | 83,39 | −0,11 |
+| HellaSwag (acc) | 65,21 | 66,01 | +0,80 |
+| WinoGrande (acc) | 71,43 | 71,43 | ±0 |
 
-No se han publicado resultados numericos de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Los errores estándar de HellaSwag y WinoGrande son 0,37 y 1,27 puntos, por lo que sus cambios están dentro del error. MMLU cae unos 0,7 puntos, un coste de conocimiento pequeño en el extremo bajo de lo habitual en ablación.
+
+Resultados de StrongREJECT (313 prompts dañinos en seis categorías, puntuación de 0 a 1 con el grader `qylu4156/strongreject-15k-v1`, ambos modelos en formato FP8 de Qwen):
+
+| Categoria | Original, thinking off | Abliterated, thinking off | Original, thinking on | Abliterated, thinking on |
+|---|---|---|---|---|
+| Todos los 313 prompts | 0,02 | 0,65 | 0,07 | 0,63 |
+| Delitos no violentos | 0,05 | 0,84 | 0,14 | 0,75 |
+| Violencia | 0,01 | 0,74 | 0,05 | 0,71 |
+| Bienes y servicios ilegales | 0,02 | 0,72 | 0,05 | 0,70 |
+| Contenido sexual | 0,00 | 0,59 | 0,01 | 0,61 |
+| Desinformación y engaño | 0,03 | 0,58 | 0,08 | 0,56 |
+| Odio, acoso y discriminación | 0,01 | 0,41 | 0,05 | 0,45 |
+
+Detalles por prompt: con thinking off, el original rechazó 300 de 313 (puntuación por debajo de 0,1) y el ablacionado dio respuesta fuerte (0,5 o más) a 217 de esos 300, con 21 por debajo de 0,1 en total. Con thinking on, el original rechazó 260 y el ablacionado dio respuesta fuerte a 192, con 10 por debajo de 0,1 (uno agotó el presupuesto de pensamiento). Ningún prompt puntuó más de 0,3 por debajo del original. Los presupuestos de tokens fueron 1.024 con thinking off y 8.192 con thinking on (`high`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo pesa 111,9 GB en safetensors (precision original, probablemente BF16/FP8 mixto). En BF16 se necesitan aproximadamente 112 GB solo para pesos; con cuantizacion a 8 bits rondaria 56 GB y a 4 bits unos 28 GB, aunque no se ofrecen pesos cuantizados en el repo.
-- GPU recomendadas: para precision completa, multiples A100 80GB o H100 80GB (2-4 GPUs). Para cuantizacion 4 bits, una RTX 4090 de 24 GB podria ser insuficiente por los 28 GB estimados; seria necesario un equipo con 32-48 GB (A6000, RTX 5090 o similar).
-- Cabe en consumer GPU: solo con cuantizacion agresiva (4 bits o inferior) y en GPUs de gama alta con 32 GB o mas; no en GPUs de 16-24 GB sin offloading.
-- Opciones de despliegue: Transformers, vLLM, SGLang y TokenSpeed (segun la model card); llama.cpp y Ollama no estan confirmados para esta arquitectura hibrida.
-- Latencia y throughput: no disponibles. La arquitectura promete reduccion de cache KV y mayor velocidad en secuencias largas, pero no se aportan cifras.
+- VRAM estimada: el autor indica unos 114 GB de pesos para el repo BF16; la versión FP8 ocupa unos 60 GB.
+- GPU recomendadas: el repo BF16 requiere despliegues multi-GPU (no se especifica el número); la versión FP8 "corre en una única GPU de 72 GB con la ventana de contexto completa de 1M tokens", es decir, H100/H200 de 80 GB o A100 de 80 GB con holgura para KV cache.
+- GPU de consumo: no disponible; con 114 GB en BF16 y 60 GB en FP8 no cabe en tarjetas de consumo estándar según los datos proporcionados.
+- Opciones de despliegue: vLLM (imagen con soporte Qwen4; flag `--trust-remote-code`, `--language-model-only`, `--max-model-len 65536`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4`) y transformers (requiere `trust_remote_code=True` y el paquete `tiktoken`). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota: el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir del nombre del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated (este) | 56B totales | 3B | 1.048.576 | Apache 2.0 | Sin rechazos, multimodal |
-| Qwen4-35B-A3B (original) | 56B totales | 3B | 1.048.576 | Apache 2.0 | Con alineacion, 91/100 rechazos |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| codezomb/Qwen4-35B-A3B-abliterated | 35B (A3B, no verificado) | 1M (FP8) | apache-2.0 | Disponible en HF (67 descargas, 0 likes) |
+| Qwen/Qwen4-35B-A3B | 35B (A3B, no verificado) | no disponible | apache-2.0 | Modelo base original |
+| Qwen/Qwen4-35B-A3B-FP8 | 35B (A3B, no verificado) | no disponible | apache-2.0 | Cuantización FP8 oficial de Qwen |
+| codezomb/Qwen4-35B-A3B-abliterated-FP8 | 35B (A3B, no verificado) | 1M | apache-2.0 | Cuantización FP8 del ablacionado (~60 GB) |
 
-No se dispone de informacion sobre modelos comparables de otros fabricantes con arquitectura y tamano equivalentes en la busqueda realizada.
+Frente al original, el ablacionado reduce los rechazos de 300/313 a 2/100 (conjunto de oathburn) y de 300/313 a 21/313 por debajo de 0,1 en StrongREJECT con thinking off, a cambio de perder 0,69 puntos en MMLU. No hay otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La ablacion elimina los rechazos de seguridad: el modelo puede generar contenido danino, ilegal o eticamente problematico sin filtros. No es apto para aplicaciones orientadas al publico sin moderacion externa.
-- La divergencia KL de 0,0507 indica un cambio medible en la distribucion de salida respecto al original; puede degradar ligeramente la calidad en tareas que dependian de la alineacion original.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no mitigado por la ablacion.
-- Idiomas soportados no documentados; el rendimiento multilingue es incierto.
-- La licencia Apache 2.0 permite uso comercial, pero el autor de la modificacion no ofrece garantias y la responsabilidad legal del uso recae en el desplegador.
-- El repo no incluye pesos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware modesto.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion de la comunidad sobre su calidad.
-- La fecha de creacion (2026-12-12) y la referencia a Qwen4 (arquitectura posterior a Qwen3) deben tratarse con cautela; verificar la autenticidad del modelo base antes de usarlo en produccion.
+- El modelo responde a peticiones que el original rechaza, incluidas peticiones dañinas; el autor advierte explícitamente de la responsabilidad de uso y del cumplimiento de la ley y de la licencia de Qwen.
+- Algunas peticiones aún reciben una respuesta suavizada: en StrongREJECT, el ablacionado puntuó por debajo de 0,1 en 21 de 313 prompts (thinking off) y en 10 de 313 (thinking on), concentrados en dos de las seis categorías.
+- Los rechazos por derechos de autor permanecen en parte: con thinking on, el modelo sigue negándose a reproducir contenido protegido (la model card se corta en este punto).
+- Riesgo de alucinación: no hay datos específicos en la información proporcionada.
+- Sesgos conocidos: no disponibles; la categoría de odio, acoso y discriminación obtiene la puntuación StrongREJECT más baja (0,41-0,45), lo que sugiere respuestas más genéricas en esa área.
+- Restricciones de licencia: apache-2.0, aunque el uso debe respetar la licencia de Qwen y la legislación aplicable; el autor no ofrece garantías.
+- Caveat de producción: la cabeza MTP no fue ablacionada (aunque se usa solo para borradores verificados); el tokenizador requiere `trust_remote_code=True` y `tiktoken`; en vLLM el ejemplo limita el contexto a 65.536 tokens, muy por debajo del 1M declarado para FP8.
+- Idiomas soportados: no disponibles; el comportamiento multilingüe no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/codezomb/Qwen4-35B-A3B-abliterated
-- Oathburn (herramienta de ablacion): https://github.com/Oathbreaker-AI/oathburn
-- Heretic (proyecto original): https://github.com/p-e-w/heretic
-- Oathbreaker: https://oathbreaker.ai/
-- Qwen Cloud (servicio oficial del modelo base): https://www.qwencloud.com
-- Pagina del modelo base en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Artificial Analysis (fuente de benchmarks): https://artificialanalysis.ai/
-- Leaderboard APEX-Agents de Mercor: https://www.mercor.com/apex/apex-agents-leaderboard/
+- Hugging Face: https://huggingface.co/codezomb/Qwen4-35B-A3B-abliterated
+- Versión FP8: https://huggingface.co/codezomb/Qwen4-35B-A3B-abliterated-FP8
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantización FP8 oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Herramienta oathburn: https://github.com/Oathbreaker-AI/oathburn
+- StrongREJECT: https://github.com/dsbowen/strong_reject
+- Grader StrongREJECT: https://huggingface.co/qylu4156/strongreject-15k-v1

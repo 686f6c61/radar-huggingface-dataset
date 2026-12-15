@@ -2,111 +2,105 @@
 
 ## Resumen
 
-MiniMax-H3-Video-PixelHead es un cabezal de decodificación de píxeles ("pixel head") experimental para el modelo de generación de vídeo MiniMax-H3, publicado por el usuario pocis bajo el ecosistema denominado FastFrames Zero-VAE. Su función es sustituir el VAE de vídeo ViT3D de 36 capas y 2,68 GB del modelo base por un decodificador ligero de 45,7 MiB en BF16 que proyecta directamente los latentes del DiT a píxeles, eliminando la necesidad de un VAE de vídeo completo en el pipeline de inferencia. El resultado declarado es una reducción de tamaño de 58,6 veces y una aceleración de 8,5 veces en la decodificación (de 251,3 ms a 29,59 ms por clip en una NVIDIA L4).
+MiniMax-H3-Video-PixelHead es un decodificador de píxeles experimental ("pixel head") publicado por el usuario pocis para el modelo de generación de vídeo MiniMax-H3 de Comfy-Org. Su función no es generar vídeo por sí mismo, sino sustituir al VAE ViT3D estándar de MiniMax-H3 (2,68 GB) por un cabezal ligero de 45,7 MiB en BF16 (23,96 M de parámetros en FP32) que lee directamente las características internas del DiT y produce fotogramas RGB(A) sin pasar por el espacio latente.
 
-El modelo se distribuye como pesos complementarios para ComfyUI, con un nodo personalizado propio y workflows de ejemplo en inglés y chino. No es un modelo generativo autónomo: depende del DiT de MiniMax-H3 (repo base Comfy-Org/MiniMax-H3) para producir los latentes que este cabezal decodifica. Su relevancia actual es la de una línea de investigación abierta sobre decodificación directa a píxeles sin VAE, con un toolkit de entrenamiento publicado en paralelo (FastFrames-PixelHead-Trainer) y variantes ya recomendadas para imagen (Qwen-Image 2.1 y Krea-2).
+El interés actual del proyecto es la reducción de coste: según los datos del autor, el decodificador es 8,5 veces más rápido (29,59 ms frente a 251,3 ms en una NVIDIA L4) y ocupa aproximadamente 58 veces menos memoria que el VAE original, lo que abre la puerta a inferencia de vídeo en GPU de gama baja. Sin embargo, el propio autor lo marca explícitamente como vista previa experimental no apta para producción: la versión v0.2.0 suaviza en exceso texturas naturales finas y bordes de oclusión rápida.
 
-El autor lo marca explícitamente como vista previa experimental v0.2.0 no recomendada para producción: si bien conserva color global, movimiento y alineación de frames, presenta suavizado de alta frecuencia ("plastic blur") en texturas naturales finas y oclusiones de paralaje rápido. La licencia es MIT y los idiomas declarados son inglés y chino.
+El repositorio es pequeño (0,1 GB), se distribuye bajo licencia MIT e incluye pesos en safetensors y flujos de trabajo de ComfyUI en inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezal de decodificación de píxeles sobre DiT de vídeo (MiniMax-H3); tronco BF16 con proyección de salida FP32; alineación causal 3D de frames (1, 4, 4, 4, 4) |
+| Arquitectura | Cabezal de decodificación de píxeles basado en ConvNeXt sin skip connections con lectura PixelShuffle 1x/2x, acoplado a las características del DiT de MiniMax-H3 (decodificación directa a píxel, sin VAE) |
 | Parametros totales | 23,96 M (checkpoint FP32 completo) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vídeo; opera sobre latentes del DiT base) |
-| Tipos de cuantizacion | BF16 (45,7 MiB) y FP32 (91,4 MiB); no se documentan otras cuantizaciones |
-| Idiomas soportados | en, zh |
+| Longitud de contexto | no disponible (no aplica; es un decodificador de vídeo, no un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible; se ofrecen BF16 (tronco BF16 + proyección de salida FP32) y FP32 completo |
+| Idiomas soportados | en, zh (etiquetas de la model card; el modelo no procesa texto directamente) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Modelo base | Comfy-Org/MiniMax-H3 (finetune) |
-| Libreria / ecosistema | ComfyUI (nodo personalizado propio) |
-| Tamano del repositorio | 0,1 GB |
+| Formato de pesos | safetensors (BF16 y FP32), más flujos de trabajo JSON para ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El componente es un decodificador de píxeles que reemplaza al VAE de vídeo ViT3D de 36 capas y dimensión 2048 del modelo MiniMax-H3. Trabaja sobre los latentes del DiT, que en este modelo tienen un footprint de token muy elevado: cada token del DiT de MiniMax-H3 abarca 4 × 32 × 32 = 4096 píxeles, 16 veces más que un token de imagen 2D de 16×16. El cabezal aplica una alineación causal 3D no uniforme de frames con patrón (1, 4, 4, 4, 4) y una ventana de 17k+5 frames, manteniendo la coherencia temporal del modelo base.
+El componente es un pixel head que se engancha a las activaciones del DiT de MiniMax-H3 mediante un "feature tap" pre-lineal exacto respecto a CFG, seguido de fusión de parches latentes. El tronco es un ConvNeXt sin conexiones skip con etapas de lectura PixelShuffle 1x y 2x, y una salida RGBA. El entrenamiento emplea destilación de un solo paso con teacher forcing sobre un ReplayBuffer contra VAE(x̂0), refinamiento adversarial con wavelet de Haar 2D y rama LL separada (detached). La formulación de lectura directa a píxel procede de FastFrames (arXiv:2611.23226, Apple y Cornell, 2026), y buena parte del pipeline de entrenamiento y del nodo de ComfyUI deriva del trabajo de Seunghyun Ji (sorryhyun) en anima_pixel_decoder y ComfyUI-Anima-PixelDecoder.
 
-El entrenamiento se realizó con pérdida MSE pura sobre píxeles, sin pérdidas perceptuales LPIPS-VGG ni pérdidas de frecuencia FFT, y con un nivel de ruido terminal de σ_last = 0,6316. El autor atribuye a esta configuración la suavización de la media posterior en detalles finos. Además, documenta un problema de inyección de latentes: la estimación x0_hat_vid ([B, 24, T_lat, H_lat, W_lat]) se patchifica a 32 px en lugar de inyectarse directamente en la etapa de 16 px (s16). Ambos puntos están planificados para corregirse en la futura versión v3 Sharp, que incorporará pérdida perceptual LPIPS y una inyección directa de latentes a 16 px. No se especifican en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
+El autor documenta tres causas de la blandura actual de la salida: cada token del DiT de MiniMax-H3 cubre 4 × 32 × 32 = 4.096 píxeles (16 veces más que un token de imagen 2D de 16 × 16), frente a un decodificador ViT3D de 36 capas y dimensión 2048 con atención global; la pérdida de entrenamiento es MSE de píxel con sigma_last = 0,6316, sin pérdidas perceptuales LPIPS ni de frecuencia; y la rejilla latente x0_hat_vid se pliega en la capa de entrada de 32 px en lugar de inyectarse directamente en la etapa de 16 px. El alineamiento de fotogramas no uniforme (1, 4, 4, 4, 4) con 17k + 5 se decodifica correctamente.
 
 ## Capacidades
 
-- Decodificación de vídeo a píxeles sin VAE de vídeo: convierte latentes del DiT de MiniMax-H3 en frames RGB, eliminando el ViT3D de 2,68 GB del pipeline.
-- Generación text-to-video dentro de ComfyUI, en combinación con el modelo base MiniMax-H3.
-- Alineación temporal causal 3D con patrón (1, 4, 4, 4, 4) y ventana de 17k+5 frames.
-- Reconstrucción correcta de color global, composición, movimiento de cámara (pan y zoom) y tipografía 2D plana (36,73 dB PSNR en el régimen kinetic_cel_typo).
-- Estabilidad temporal en planos estáticos: sin parpadeo (flicker) en el régimen static_lockoff.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas a en y zh en la metadata del modelo; no aplica procesamiento de lenguaje propio.
-- Capacidades especiales: modo de decodificación directa a píxeles ("zero-VAE"), integración como nodo de ComfyUI y workflows de ejemplo en inglés y chino.
+- Decodificación directa de características del DiT de MiniMax-H3 a fotogramas RGB/RGBA sin VAE intermedio.
+- Compatibilidad con el pipeline text-to-video de MiniMax-H3 dentro de ComfyUI mediante un nodo específico.
+- Alineamiento de secuencias de fotogramas no uniformes (1, 4, 4, 4, 4) y de 17k + 5 fotogramas.
+- Reproducción correcta de color global, dirección de movimiento y gráficos 2D planos con texto en movimiento.
+- Salida RGBA (canal alfa disponible).
+- Funciona como vista previa de bajo consumo de VRAM para prototipado rápido.
+- No incluye generación de texto, razonamiento, tool calling, agentes ni capacidades multimodales propias: es exclusivamente un decodificador de vídeo.
 
 ## Casos de uso
 
-- Previsualización rápida de borradores de vídeo: el cabezal decodifica en 29,59 ms por clip frente a 251,3 ms del VAE original, lo que permite iterar sobre prompts y semillas en ComfyUI con retroalimentación casi inmediata antes de un render final con el VAE completo.
-- Prototipado en hardware con VRAM limitada: al ocupar 45,7 MiB en BF16 frente a 2,68 GB del ViT3D, libera memoria para el DiT y permite ejecutar el pipeline text-to-video en GPUs de gama media que no admitirían el VAE de vídeo estándar.
-- Investigación sobre decodificación sin VAE: sirve como baseline reproducible para estudiar la sustitución de VAEs de vídeo por cabezales de píxeles, con el toolkit FastFrames-PixelHead-Trainer y sus notebooks de entrenamiento en Colab L4.
-- Generación de animaciones planas y tipografía animada: el régimen kinetic_cel_typo alcanza 36,73 dB PSNR y LPIPS 0,0547, por lo que es adecuado para contenido de estilo cel 2D, rótulos y motion graphics con bordes definidos.
-- Planos de cámara con movimiento suave: en camera_pan_zoom obtiene 30,13 dB PSNR con movimiento fluido, útil para demos de paneos y zooms donde el detalle microtextural no es crítico.
-- Evaluación comparativa de calidad de decodificadores: sus métricas publicadas por régimen de movimiento (PSNR y LPIPS-VGG sobre 20 clips a 384×256×22f) permiten comparar objetivamente futuros cabezales o versiones del VAE.
-- Integración en flujos de ComfyUI para experimentación docente: los workflows EN/ZH de 9 KB permiten montar una demo funcional de text-to-video sin VAE en pocos minutos.
+- Prototipado rápido de prompts de vídeo en ComfyUI: permite iterar sobre prompts y semillas con una decodificación 8,5 veces más rápida antes de lanzar el render final con el VAE ViT3D completo.
+- Inferencia en GPU de gama baja o con VRAM limitada: al sustituir un VAE de 2,68 GB por 45,7 MiB, el pipeline completo puede caber en tarjetas consumer donde el VAE original no entra.
+- Previsualización en notebooks y entornos de investigación: el peso de 45,7 MiB se carga y descarga en segundos, lo que facilita experimentos reproducibles en Colab o entornos efímeros.
+- Evaluación de calidad de movimiento y color en pipelines de generación de vídeo: los subconjuntos de gráficos planos y texto en movimiento alcanzan 36,73 dB de PSNR, suficiente para validar composición y trayectoria de cámara.
+- Herramientas de edición o composición con canal alfa: la salida RGBA permite integrar fotogramas generados sobre fondos arbitrarios en postproducción.
+- Docencia y demostraciones de decodificación directa a píxel: el repositorio incluye flujos de trabajo en inglés y chino y código de entrenamiento de referencia para explicar la técnica FastFrames sin necesidad de un VAE completo.
+- Base para investigación en pérdidas perceptuales: el autor documenta las causas del suavizado, lo que convierte este checkpoint en un punto de partida para experimentar con pérdidas LPIPS o de frecuencia.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (384×256×22f, NVIDIA L4):
+Evaluación del autor a 384×256×22 fotogramas en NVIDIA L4:
 
-| Regimen de movimiento | Clips | PSNR (dB) | LPIPS-VGG | Notas |
+| Subconjunto | Clips | PSNR (↑ dB) | LPIPS-VGG (↓) | Notas |
 |---|---:|---:|---:|---|
-| kinetic_cel_typo | 7 | 36,73 | 0,0547 | Cel 2D plano y tipografía reconstruidos con nitidez |
-| camera_pan_zoom | 4 | 30,13 | 0,2923 | Movimiento suave; microdetalles de pintura y rostros suavizados |
-| static_lockoff | 3 | 29,17 | 0,3059 | Sin flicker; grano fino suavizado |
-| parallax_occlusion | 6 | 25,91 | 0,3677 | Desenfoque notable en bordes de oclusión rápida |
-| Media global | 20 | 31,03 | 0,2338 | 8,5× más rápido (29,59 ms vs 251,3 ms) y 58,6× más pequeño (45,7 MiB vs 2680,8 MiB) |
+| kinetic_cel_typo | 7 | 36,73 | 0,0547 | Formas 2D planas y texto en movimiento. |
+| camera_pan_zoom | 4 | 30,13 | 0,2923 | El movimiento coincide; pinceladas finas y detalles faciales suavizados. |
+| static_lockoff | 3 | 29,17 | 0,3059 | Temporalmente estable; grano fino suavizado. |
+| parallax_occlusion | 6 | 25,91 | 0,3677 | Desenfoque en bordes de oclusión rápida. |
+| Media global | 20 | 31,03 | 0,2338 | 29,59 ms frente a 251,3 ms (8,5×); 45,7 MiB frente a 2.680,8 MiB. |
 
-No se han publicado en la información disponible resultados de benchmarks estándar de generación de vídeo (VBench, FVD, CLIP score) ni comparaciones con otros cabezales de decodificación de vídeo.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a un decodificador de vídeo.
 
 ## Requisitos de hardware
 
-- VRAM del cabezal: 45,7 MiB en BF16 y 91,4 MiB en FP32; el consumo dominante del pipeline corresponde al DiT de MiniMax-H3, no a este componente.
-- GPU de referencia en las mediciones: NVIDIA L4 (29,59 ms por clip a 384×256×22f).
-- GPU recomendadas: no se especifican requisitos mínimos; al eliminar el VAE de 2,68 GB, reduce la VRAM agregada del pipeline en esa cantidad respecto al flujo estándar.
-- Cabe en GPU de consumo: sí, el cabezal por sí mismo; la viabilidad del pipeline completo depende de la VRAM que requiera el DiT de MiniMax-H3, dato no disponible en la información proporcionada.
-- Opciones de despliegue: ComfyUI con el nodo personalizado Wither033/ComfyUI-MiniMaxH3-PixelHead (disponible también en Comfy Registry). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 29,59 ms por clip en L4 (frente a 251,3 ms del VAE original), equivalente a una aceleración de 8,5× en la etapa de decodificación.
+- VRAM estimada para inferencia: los pesos ocupan 45,7 MiB en BF16 y 91,4 MiB en FP32; el consumo dominante proviene del DiT de MiniMax-H3 y de las activaciones de vídeo, no del pixel head.
+- GPU recomendadas: el autor reporta mediciones en NVIDIA L4; por tamaño de pesos, cualquier GPU con suficiente VRAM para el DiT base es candidata.
+- Cabe en GPU consumer: sí, el decodificador en sí es trivial en memoria; la viabilidad depende del modelo MiniMax-H3 completo.
+- Opciones de despliegue: ComfyUI mediante el nodo ComfyUI-MiniMaxH3-PixelHead (disponible también en Comfy Registry); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 29,59 ms por decodificación frente a 251,3 ms del VAE ViT3D en L4 a 384×256×22f, es decir, 8,5 veces más rápido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Aceleracion | Calidad declarada | Estado | Licencia |
-|---|---|---|---|---|---|---|
-| MiniMax-H3-Video-PixelHead (este) | Pixel head para vídeo 3D | 45,7 MiB BF16 | 8,5× (29,59 ms) | 31,03 dB PSNR medio; 0,2338 LPIPS | Vista previa experimental | MIT |
-| Qwen-Image-2.1-PixelHead | Pixel head para imagen (1× y 2× SR) | 48,8 MiB (1×) / 52,1 MiB (1×+2× 2048px) | 67,1× (5,55 ms) | 33,91 dB PSNR, RGBA de 4 canales | Recomendado por el autor | MIT |
-| Krea-2-PixelHead | Pixel head para imagen (Turbo y Raw) | 52,6 MiB BF16 | 24,7× | 33,33 dB PSNR; hasta 41,6 dB en retratos | Recomendado por el autor | MIT |
-| VAE ViT3D de MiniMax-H3 (stock) | VAE de vídeo 3D | 2680,8 MiB | 1× (251,3 ms) | Referencia de calidad completa | Producción | no disponible |
+| Modelo | Estado | Peso | Latencia | Calidad | Licencia |
+|---|---|---|---|---|---|
+| MiniMax-H3-Video-PixelHead (este) | Vista previa | 45,7 MiB BF16 | 29,59 ms (8,5×) | 31,03 dB PSNR, LPIPS 0,2338 | MIT |
+| Qwen-Image-2.1-PixelHead v0.3 Wavelet | Listo | 79,3 MiB | 37,5 ms | 33,81 dB, LPIPS 0,0736 | MIT |
+| Qwen-Image-2.1-PixelHead v0.1 | Listo | 48,8 MiB | 7,8 ms | no disponible en la información | MIT |
+| Krea-2-PixelHead | Listo | 52,6 MiB BF16 | 59,55 ms (24,7×) | 33,33 dB | MIT |
+| VAE ViT3D estándar de MiniMax-H3 | Producción | 2.680,8 MiB | 251,3 ms | Referencia | según MiniMax-H3 |
 
-La comparación directa con otros cabezales de vídeo de terceros no está disponible en la información proporcionada. Las variantes de imagen del mismo ecosistema superan a este cabezal en PSNR y factor de aceleración, lo que es consistente con la mayor dificultad del dominio de vídeo 3D señalada por el autor.
+Los tres pixel heads comparados pertenecen al mismo autor y comparten enfoque; los de imagen (Qwen-Image 2.1 y Krea-2) presentan mejor LPIPS que la versión de vídeo, coherente con la mayor densidad de píxeles por token en vídeo.
 
 ## Limitaciones y advertencias
 
-- Estado experimental v0.2.0: el propio autor desaconseja su uso en renders de producción final.
-- Suavizado de alta frecuencia ("plastic blur") en texturas naturales finas: pinceladas al óleo, ojos y cabello en rostros, grano de carboncillo.
-- Rendimiento deficiente en oclusiones de paralaje rápido: 25,91 dB PSNR y LPIPS 0,29–0,37, el peor régimen medido.
-- Causa documentada del suavizado: pérdida MSE pura sin LPIPS-VGG ni pérdidas FFT, con σ_last = 0,6316, que provoca media posterior borrosa.
-- Inyección de latentes subóptima: x0_hat_vid se patchifica a 32 px en lugar de inyectarse en la etapa de 16 px (s16).
-- Dependencia total del modelo base Comfy-Org/MiniMax-H3: no genera vídeo por sí mismo y hereda las limitaciones del DiT.
-- Idiomas declarados limitados a inglés y chino; no se documenta soporte multilingüe adicional.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un decodificador, los sesgos provendrían del modelo base y de sus datos de entrenamiento, no especificados.
-- Restricciones de licencia: MIT permite uso comercial, pero la licencia y condiciones del modelo base MiniMax-H3 deben verificarse por separado antes de un despliegue comercial.
-- Sin métricas de benchmarks estándar de vídeo (VBench, FVD) ni comparativas con alternativas de terceros.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
+- El autor desaconseja explícitamente su uso en producción: es una vista previa experimental v0.2.0.
+- Suavizado notable en texturas naturales finas (detalles faciales, pinceladas de óleo, grano de superficie) y en oclusiones rápidas de primer plano (25,91 dB, LPIPS 0,29–0,37).
+- Cada token del DiT cubre 4.096 píxeles, 16 veces más que un token de imagen 2D, lo que limita la recuperación de detalle.
+- Entrenamiento con pérdida MSE de píxel en sigma_last = 0,6316 y sin pérdidas perceptuales ni de frecuencia, lo que favorece el suavizado.
+- La rejilla latente se inyecta en la capa de 32 px en lugar de la de 16 px, lo que degrada el detalle.
+- Riesgo de alucinación de texturas: el modelo puede reconstruir detalles plausibles pero incorrectos en zonas de alta incertidumbre.
+- Etiquetas de idioma limitadas a en y zh en la model card; no hay evaluación multilingüe.
+- Licencia MIT permisiva, incluido uso comercial, pero la advertencia del autor sobre calidad sigue aplicando.
+- Dependencia del ecosistema ComfyUI y del modelo base Comfy-Org/MiniMax-H3; no se documentan otros backends.
+- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica validación comunitaria muy limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pocis/MiniMax-H3-Video-PixelHead
-- Modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Nodo ComfyUI (GitHub): https://github.com/Wither033/ComfyUI-MiniMaxH3-PixelHead
+- Nodo ComfyUI: https://github.com/Wither033/ComfyUI-MiniMaxH3-PixelHead
 - Comfy Registry: https://registry.comfy.org/publishers/wither033/nodes/comfyui-minimaxh3-pixelhead
-- Toolkit de entrenamiento: https://github.com/Wither033/FastFrames-PixelHead-Trainer
-- Colección unificada en Hugging Face: https://huggingface.co/collections/pocis/fastframes-zero-vae-direct-pixelheads-comfyui-6b031df8e9212f8bae294154
-- Variante para imagen Qwen-Image 2.1: https://huggingface.co/pocis/Qwen-Image-2.1-PixelHead
-- Variante para imagen Krea-2: https://huggingface.co/pocis/Krea-2-PixelHead
+- Paper FastFrames: https://arxiv.org/abs/2611.23226
+- Repositorio de entrenamiento: https://github.com/Wither033/FastFrames-PixelHead-Trainer
+- Colección HF: https://huggingface.co/collections/pocis/fastframes-zero-vae-direct-pixelheads-comfyui-6b031df8e9212f8bae294154
+- Trabajo original de Seunghyun Ji: https://huggingface.co/sorryhyun/anima-pixel-decoder y https://github.com/sorryhyun/ComfyUI-Anima-PixelDecoder
+- Modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3

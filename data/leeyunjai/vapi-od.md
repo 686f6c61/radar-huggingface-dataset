@@ -2,73 +2,94 @@
 
 ## Resumen
 
-`leeyunjai/vapi-od` es un repositorio de modelos optimizados para el programa educativo "The Maker", una aplicación de IA para niños diseñada para ejecutarse sin conexión en PCs Windows con capacidades de IA (Windows AI PC). El autor, leeyunjai, ha convertido la mayoría de los modelos al formato OpenVINO IR para lograr una inferencia eficiente en hardware Intel (CPU, iGPU, NPU). El repositorio contiene un conjunto heterogéneo de modelos que cubren visión por computadora, reconocimiento facial, generación de imágenes, comprensión visual-lenguaje, embeddings de texto, OCR, reconocimiento y síntesis de voz. Con un tamaño de 8.7 GB, está pensado para ser descargado e instalado localmente, excluyendo la carpeta `yolo/` que se puede seleccionar por separado. La licencia AGPL-3.0 condiciona su uso en proyectos propietarios. No se proporcionan detalles sobre arquitecturas individuales, parámetros o datos de entrenamiento.
+`leeyunjai/vapi-od` no es un modelo único, sino un repositorio agregado de 23,4 GB que empaqueta los pesos convertidos a OpenVINO IR y ONNX de todos los modelos que utiliza el proyecto educativo `edge-lab` del autor `leeyunjai`. Su propósito es servir como espejo de descarga para un kit de prácticas de IA que se ejecuta íntegramente en local, sin conexión a internet, sobre equipos de usuario final (principalmente Windows, a juzgar por el script de instalación `setup_deploy.ps1` mencionado en la model card).
+
+El repositorio agrupa modelos muy heterogéneos organizados por carpetas: detección y análisis facial, segmentación de máscaras, visión con MediaPipe, mejora de imagen (U2Net, superresolución, estimación de profundidad), un VLM (Gemma 3 4B en INT4), embeddings de frases (multilingual-e5-small en INT8), OCR (EasyOCR), reconocimiento de voz (SenseVoiceSmall INT8 con VAD de Silero) y síntesis de voz (Supertonic 3 en INT8 y en formato original). Cada carpeta tiene su propia licencia, por lo que la licencia global se declara como "per-folder" con un enlace a un fichero NOTICE en GitHub.
+
+Es relevante porque muestra un patrón de distribución reproducible para despliegues edge/offline: todo el pipeline (visión, voz, texto, embeddings) se entrega como artefactos preconvertidos listos para inferencia local, gestionados mediante un script de descarga selectiva que excluye los directorios de archivo y de distribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto heterogeneo: YOLO11m para deteccion/pose/segmentacion, modelos de cara (edad/genero/expresion/head pose), GANs (fondo, mejora, profundidad), VLM, embeddings, OCR, STT/TTS. Detalles no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (depende del modelo VLM y de embeddings) |
-| Tipos de cuantizacion | no disponible (se indica OpenVINO IR, sin precision especifica) |
-| Idiomas soportados | no disponible (el programa es coreano, pero no se especifican idiomas de los modelos) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | OpenVINO IR (tambien etiquetado como ONNX) |
+| Arquitectura | Repositorio agregado; contiene modelos CNN (MobileNetV2/V3, U2Net, SR-1032, Depth Anything V2 Small), VLM (Gemma 3 4B), embeddings (multilingual-e5-small), ASR (SenseVoiceSmall), TTS (Supertonic 3) y OCR (EasyOCR) |
+| Parametros totales | No disponible como cifra única; el componente más grande es Gemma 3 4B (≈4 000 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del componente; Gemma 3 4B tiene contexto largo, pero el valor exacto no se indica en la información proporcionada) |
+| Tipos de cuantizacion | INT4 (Gemma 3 4B), INT8 (multilingual-e5-small, SenseVoiceSmall, Supertonic 3), modelos sin cuantizar en otras carpetas |
+| Idiomas soportados | No disponible de forma explícita; los componentes incluyen modelos multilingües (multilingual-e5-small, SenseVoiceSmall) |
+| Licencia | Per-folder: Apache-2.0, Gemma Terms of Use, MIT, FunASR Model License 1.1, OpenRAIL-M, según carpeta |
+| Formato de pesos | OpenVINO IR y ONNX (mayoritariamente convertidos) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre el entrenamiento de los modelos individuales. El repositorio es una coleccion de modelos preentrenados convertidos a OpenVINO IR para su ejecucion en dispositivos edge. La unica arquitectura identificada es YOLO11m para tareas de deteccion, pose y segmentacion. Los demas componentes (reconocimiento facial, GANs, VLM, STT/TTS) no tienen detalles de arquitectura ni de datos de entrenamiento. No se menciona ningun proceso de fine-tuning o ajuste adicional por parte del autor.
+El repositorio no entrena ningún modelo propio: redistribuye artefactos ya entrenados por terceros y convertidos a formatos de inferencia local (OpenVINO IR y ONNX). La model card detalla la composición por carpetas: `face/` (detección facial, edad/género, expresión, orientación de cabeza, reidentificación facial, procedente de Open Model Zoo), `mask/` (clasificador de mascarilla con embedder MediaPipe MobileNetV3-Small), `mediapipe/` (face mesh, gestos de mano, puntos de postura), `gan/` (U2Net para eliminación de fondo, SR-1032 para superresolución, Depth Anything V2 Small para profundidad), `vlm/` (Gemma 3 4B en INT4), `embed/` (multilingual-e5-small en INT8), `backbone/` (MobileNetV2), `code/` (EasyOCR), `stt-sv/` (SenseVoiceSmall INT8 con sherpa-onnx y VAD de Silero), `tts-int8/` y `tts/` (Supertonic 3, este último solo como archivo de respaldo).
+
+La innovación técnica relevante no está en los modelos en sí, sino en el mecanismo de distribución: el script `tools/fetch_models.py` descarga selectivamente las carpetas necesarias para la instalación, excluyendo `tts/` y `release/`. Este último contiene zips de distribución y un `latest.json` que no se descarga durante la instalación. Los modelos de detección de objetos, postura y regiones se distribuyen por separado en el repositorio `leeyunjai/easydetect` (Apache-2.0).
 
 ## Capacidades
 
-- Deteccion de objetos, estimacion de pose y segmentacion de instancias mediante YOLO11m.
-- Reconocimiento facial: deteccion de rostros, estimacion de edad y genero, reconocimiento de expresiones y orientacion de la cabeza.
-- Generacion de imagenes: eliminacion de fondo, mejora de calidad y estimacion de profundidad mediante modelos GAN.
-- Comprension visual-lenguaje (VLM): responde preguntas sobre fotografias.
-- Embeddings de frases para busqueda semantica en documentos.
-- Reconocimiento optico de caracteres (OCR).
-- Reconocimiento de voz (STT) y sintesis de voz (TTS).
-- Ejecucion completamente offline en PCs Windows con aceleracion OpenVINO.
+- Detección y análisis facial: detección de rostro, estimación de edad y género, reconocimiento de expresiones, orientación de cabeza y reidentificación facial.
+- Clasificación de mascarillas mediante embedder MobileNetV3-Small y clasificador.
+- Visión con MediaPipe: face mesh con distancia y orientación, reconocimiento de gestos de mano, puntos de postura.
+- Procesamiento de imagen: eliminación de fondo (U2Net), superresolución (SR-1032) y estimación de profundidad (Depth Anything V2 Small).
+- Comprensión visual y respuesta a preguntas sobre imágenes mediante Gemma 3 4B en INT4.
+- Búsqueda semántica sobre documentos mediante embeddings de frases con multilingual-e5-small en INT8.
+- Reconocimiento de caracteres (OCR) con EasyOCR.
+- Reconocimiento de voz con SenseVoiceSmall INT8 sobre sherpa-onnx, con detección de actividad de voz (Silero VAD).
+- Síntesis de voz con Supertonic 3 en INT8.
+- Extracción de características con MobileNetV2 como backbone para cuadernos de prácticas.
+- Ejecución completamente offline en local, sin dependencia de servicios en la nube.
 
 ## Casos de uso
 
-- Aula sin conexion: el modelo permite ejecutar actividades de IA en ordenadores escolares sin acceso a internet, garantizando la privacidad de los datos de los menores.
-- Aprendizaje de vision por computadora: los estudiantes pueden experimentar con deteccion de objetos, pose y segmentacion usando YOLO11m, entendiendo conceptos como bounding boxes y clasificacion.
-- Proyectos de robotica educativa: la combinacion de deteccion de objetos y reconocimiento facial permite crear robots que reaccionan a la presencia de personas o a objetos especificos.
-- Asistente de voz local: gracias a los modulos STT y TTS, se puede construir un asistente conversacional que funcione sin conexion, ideal para practicar idiomas o crear cuentos interactivos.
-- Reconocimiento de emociones: los modelos de expresion facial pueden usarse en actividades de inteligencia emocional, donde el programa detecta el estado animico del nino y adapta la experiencia.
-- Busqueda semantica en materiales educativos: los embeddings de frases permiten que los ninos hagan preguntas en lenguaje natural sobre documentos y el sistema recupere las respuestas relevantes de una base local.
+- Prácticas educativas de IA en local: el repositorio está diseñado para que estudiantes ejecuten pipelines completos de visión, voz y texto sin conexión a internet, usando los artefactos preconvertidos y el script `setup_deploy.ps1`.
+- Aplicaciones de control de acceso o análisis de presencia: la carpeta `face/` permite detección de rostro, orientación de cabeza y reidentificación, adecuada para prototipos de verificación de identidad en entornos controlados.
+- Asistente visual offline: combinando Gemma 3 4B en INT4 con los modelos de visión, se puede construir un asistente que responda preguntas sobre imágenes en un equipo sin GPU dedicada.
+- Búsqueda semántica documental: multilingual-e5-small en INT8 permite indexar y recuperar documentos por significado en múltiples idiomas, con una huella de memoria reducida.
+- Transcripción y dictado por voz: SenseVoiceSmall INT8 junto con Silero VAD permite transcribir audio en tiempo real o por lotes en local, con detección automática de segmentos de habla.
+- Generación de voz para accesibilidad: Supertonic 3 en INT8 permite sintetizar locuciones a partir de texto para interfaces o contenidos educativos.
+- Eliminación de fondo y mejora de imágenes: U2Net y SR-1032 permiten procesar fotografías para fondos transparentes o reescalado de calidad en aplicaciones de escritorio.
+- Digitalización de documentos: EasyOCR permite extraer texto de imágenes escaneadas en un flujo local sin envío de datos a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos minimos de VRAM o GPU en la documentacion publica.
-- Al estar optimizado para OpenVINO, se espera que funcione en PCs Windows con CPU Intel, iGPU integrada o NPU (por ejemplo, Intel Core Ultra).
-- El repositorio esta disenado para "Windows AI PC", lo que sugiere que aprovecha las capacidades de NPU de estos equipos.
-- No hay datos de latencia ni throughput publicados.
-- Opciones de despliegue: el programa "The Maker" se instala localmente y carga los modelos desde el repositorio. No se menciona compatibilidad con vLLM, llama.cpp u otros servidores de inferencia.
+- VRAM estimada para inferencia: no disponible de forma agregada; depende del componente. Gemma 3 4B en INT4 requiere aproximadamente 2,5-3 GB de VRAM; los modelos CNN (MobileNet, U2Net, Depth Anything V2 Small) suelen caber en menos de 1 GB; SenseVoiceSmall INT8 y Supertonic 3 INT8 son del orden de cientos de MB.
+- GPU recomendadas: no disponible. El proyecto está orientado a ejecución local en CPU mediante OpenVINO y ONNX Runtime; puede acelerarse con GPU Intel (OpenVINO) o GPUs compatibles con ONNX Runtime.
+- Cabe en GPU de consumo: sí, los componentes individuales caben en GPUs de consumo; Gemma 3 4B INT4 es el componente más exigente.
+- Opciones de despliegue: OpenVINO Runtime y ONNX Runtime como formatos nativos del repositorio; sherpa-onnx para los modelos de voz; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado comparaciones con otros conjuntos de modelos educativos o soluciones de IA local para ninos en la informacion proporcionada.
+| Aspecto | `leeyunjai/vapi-od` | `leeyunjai/easydetect` | Repositorio de modelos individuales (p. ej. Gemma 3 4B) |
+|---|---|---|---|
+| Tipo | Repositorio agregado de múltiples modelos | Repositorio de detección, postura y regiones | Modelo único |
+| Tamaño | 23,4 GB | No disponible | Depende del modelo |
+| Formatos | OpenVINO IR y ONNX | No disponible | Safetensors, GGUF, etc. |
+| Licencia | Per-folder (Apache-2.0, Gemma, MIT, FunASR, OpenRAIL-M) | Apache-2.0 | Variable |
+| Uso previsto | Kit educativo offline | Detección de objetos, postura y regiones | Inferencia general |
+
+No disponible comparación detallada con alternativas equivalentes, ya que el repositorio es un agregado de propósito educativo sin métricas publicadas.
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: cualquier uso comercial o distribucion que modifique el codigo debe liberar el codigo fuente bajo la misma licencia. Esto puede ser restrictivo para integraciones propietarias.
-- La documentacion es minima: no se detallan arquitecturas, parametros ni datos de entrenamiento de los modelos individuales, lo que dificulta la evaluacion tecnica.
-- Riesgo de alucinacion en el modelo VLM: al responder preguntas sobre imagenes, puede generar respuestas incorrectas o inventadas, especialmente con entradas ambiguas.
-- Sesgos desconocidos: al no conocer los datos de entrenamiento, no se pueden evaluar sesgos de genero, raza o edad en los modelos de reconocimiento facial.
-- Dependencia del ecosistema OpenVINO: los modelos estan convertidos a este formato, por lo que su uso fuera de entornos Intel puede requerir conversiones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en Hugging Face, lo que indica poca adopcion o validacion externa.
+- No es un modelo único: cualquier evaluación de rendimiento debe hacerse por componente, no sobre el repositorio global.
+- Licencias heterogéneas: cada carpeta tiene su propia licencia; el uso comercial debe verificarse por separado, especialmente en `vlm/` (Gemma Terms of Use), `stt-sv/` (FunASR Model License 1.1) y `tts-int8/` (OpenRAIL-M con restricciones de uso).
+- Riesgo de alucinación: aplica al componente Gemma 3 4B como VLM; los modelos CNN de visión y los de voz no generan texto libre.
+- Limitaciones de idioma: no se especifican idiomas soportados de forma global; multilingual-e5-small y SenseVoiceSmall son multilingües, pero otros componentes pueden estar orientados al inglés o al coreano.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Dependencia de scripts del proyecto: la instalación y el despliegue dependen de `setup_deploy.ps1` y `tools/fetch_models.py` del repositorio `edge-lab`, lo que introduce acoplamiento con el proyecto.
+- Tamaño del repositorio: 23,4 GB dificulta su descarga completa; se recomienda el script de descarga selectiva.
+- Fecha de creación futura (2026-07-23) en los metadatos: conviene verificar la autenticidad y vigencia de los artefactos antes de usarlos en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/leeyunjai/vapi-od
-- Repositorio de GitHub de "The Maker" (mencionado en la model card): https://github.com/themakerrobot/vapi-od
-- Perfil del autor en Hugging Face: https://huggingface.co/leeyunjai
-- Perfil del autor en GitHub: https://github.com/leeyunjai
+- Hugging Face: https://huggingface.co/leeyunjai/vapi-od
+- Repositorio del proyecto: https://github.com/themakerrobot/edge-lab
+- Fichero de licencias: https://github.com/themakerrobot/edge-lab/blob/main/NOTICE
+- Repositorio complementario de detección: https://huggingface.co/leeyunjai/easydetect

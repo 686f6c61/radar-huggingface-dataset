@@ -2,93 +2,93 @@
 
 ## Resumen
 
-Scene Change Detection es un caso de uso de analitica de video publicado por Intel en Hugging Face bajo el paraguas de sus ejemplos de "Metro Analytics". No es un modelo neuronal: es un algoritmo clasico de vision por computador implementado con OpenCV que detecta cambios abruptos o sostenidos en la escena que capta una camara, como un corte de plano, un reposicionamiento de camara PTZ o una variacion grande del campo de vision. Para ello compara el histograma de color de cada fotograma con el del fotograma anterior mediante la distancia de Bhattacharyya y emite un evento cuando la distancia supera un umbral configurable.
+Scene Change Detection es un caso de uso de analitica de video publicado por Intel en Hugging Face bajo el identificador `Intel/scene-change-detection`. No es un modelo de aprendizaje profundo ni una red neuronal: es una implementacion clasica de vision por computador basada en OpenCV que detecta cambios bruscos o sostenidos en la escena que capta una camara, comparando el histograma de color de cada fotograma con el del fotograma anterior mediante la distancia de Bhattacharyya.
 
-La relevancia de esta ficha es metodologica: Intel argumenta explicitamente que el scoring por histograma es mas robusto y mucho mas barato que ejecutar un detector de objetos para esta senal concreta, por lo que el caso de uso evita deliberadamente una red neuronal. El repositorio pesa 0.0 GB y contiene unicamente scripts de ejemplo y un video de prueba, no pesos de modelo. Se ejecuta en CPU con OpenCV, sin necesidad de OpenVINO ni DLStreamer.
+El paquete resuelve la senal de "cambio de escena" (cortes de plano, reposicionamiento de camaras PTZ, cambios amplios de campo de vision) de forma mucho mas barata y robusta que ejecutando un detector de objetos, y por eso evita deliberadamente un modelo neuronal. Su relevancia practica esta en despliegues de analitica metropolitana y edge AI sobre CPU, donde la deteccion de cortes sirve para segmentar grabaciones, validar fuentes de video o reinicializar trackers.
 
-El proposito practico es servir como bloque de preprocesado y validacion dentro de pipelines de analitica de video: alertas de reposicionamiento de camara, segmentacion de grabaciones largas en escenas para indexado, validacion de que un feed ha cambiado a la fuente esperada o reinicializacion de trackers cuando cambia la escena. Para comprension semantica de la escena (por ejemplo, distinguir "anden" de "vestibulo") la propia model card recomienda combinarlo con su caso de uso de deteccion de objetos.
+El repositorio incluye una muestra ejecutable en Python (`opencv_sample.py`), un script para construir un video de prueba con cortes duros (`export_and_quantize.sh`) y documentacion de umbrales y salida por terminal. No hay pesos entrenados: el tamano del repositorio es de 0.0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplicable; vision clasica con comparacion de histogramas (OpenCV) |
-| Parametros totales | No aplicable (no es un modelo neuronal) |
-| Parametros activos | No aplicable |
-| Longitud de contexto | No aplicable |
-| Tipos de cuantizacion | No aplicable |
-| Idiomas soportados | en (solo documentacion; el algoritmo es independiente del idioma) |
+| Arquitectura | Vision clasica (no neuronal): histograma HSV normalizado y distancia de Bhattacharyya sobre OpenCV |
+| Parametros totales | No aplica (no hay pesos entrenados) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica (procesamiento fotograma a fotograma) |
+| Tipos de cuantizacion | No aplica (no se exporta ni cuantiza modelo) |
+| Idiomas soportados | No aplica como modelo de lenguaje; la documentacion esta en ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (el repositorio no contiene pesos; incluye scripts Python y video de prueba) |
+| Formato de pesos | No disponible (no hay ficheros de pesos; el repositorio contiene scripts y documentacion) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura neuronal ni entrenamiento. El algoritmo convierte cada fotograma de BGR a HSV, calcula un histograma 2D sobre los canales de tono y saturacion con 50 bins de tono (rango 0-180) y 60 bins de saturacion (rango 0-256), lo normaliza al rango [0, 1] con normalizacion min-max y lo compara con el histograma del fotograma anterior usando `cv2.compareHist` con la metrica `HISTCMP_BHATTACHARYYA`. La distancia resultante cae en el intervalo [0, 1], donde valores mas altos indican mayor cambio; el umbral por defecto del ejemplo es `CHANGE_THRESHOLD = 0.45`.
+La tecnica consiste en convertir cada fotograma BGR a HSV, calcular un histograma bidimensional de los canales H y S con 50 y 60 bins respectivamente (rango H de 0 a 180 y S de 0 a 256), normalizarlo con `cv2.NORM_MINMAX` al intervalo [0, 1] y compararlo con el histograma del fotograma anterior mediante `cv2.compareHist` con la metrica `HISTCMP_BHATTACHARYYA`. Cuando la distancia supera un umbral configurable (`CHANGE_THRESHOLD`, valor por defecto 0.45 en la muestra), se emite un evento de cambio de escena.
 
-La innovacion tecnica no esta en el metodo sino en la decision de ingenieria: sustituir un detector neuronal por una senal estadistica de bajo coste para una tarea donde la semantica no aporta valor. El repositorio incluye un script `export_and_quantize.sh` que, pese al nombre, no exporta ni cuantiza ningun modelo: descarga varios clips de ejemplo y los une con cortes duros en `test_video.mp4` (cuatro escenas de 2 segundos) para producir un cambio de escena cada dos segundos que el detector pueda marcar. El script requiere `ffmpeg`.
+No existe entrenamiento, ajuste fino ni datos de entrenamiento: los parametros relevantes son el umbral de distancia, la resolucion del histograma y el espacio de color. La documentacion indica que la comparacion de histogramas es mas robusta y mucho mas economica que ejecutar un detector de objetos para esta senal concreta, y que para comprension semantica de la escena conviene combinarlo con el caso de uso `Intel/object-detection`. La inferencia se ejecuta en CPU con OpenCV; el destino NPU se declara no aplicable porque no es una carga neuronal.
 
 ## Capacidades
 
-- Deteccion de cortes de plano y cambios abruptos de contenido mediante distancia de Bhattacharyya entre histogramas HSV consecutivos.
-- Deteccion de reposicionamiento de camara (incluidas camaras PTZ que pasan a una vista nueva).
-- Segmentacion de grabaciones largas en escenas para indexado y navegacion.
-- Validacion de contenido: confirmar que un feed ha conmutado a la fuente esperada.
-- Prefiltro para analitica posterior: reinicializar trackers u otros componentes cuando cambia la escena.
-- Registro de eventos por terminal: imprime una linea por cada cambio detectado con numero de fotograma y distancia, y un total al finalizar el video.
-- Generacion de video anotado (`output_opencv.mp4`) con la etiqueta de distancia y marca de cambio superpuesta en cada fotograma.
-- Ejecucion en CPU sin dependencias de aceleradores; no soporta NPU porque la comparacion de histogramas no es una carga neuronal.
-- No ofrece comprension semantica de la escena; para eso debe combinarse con el caso de uso de deteccion de objetos del mismo autor.
+- Deteccion de cambios de escena por fotograma comparando histogramas HSV consecutivos.
+- Emision de eventos con numero de fotograma y distancia de Bhattacharyya cuando se cruza el umbral.
+- Registro por terminal como log de eventos ligero, canalizable a fichero u otro proceso.
+- Generacion de video anotado (`output_opencv.mp4`) con etiquetas de distancia y marca de cambio.
+- Soporte de video de entrada via `cv2.VideoCapture` (ficheros o flujos compatibles con OpenCV).
+- No incluye tool calling, agentes, razonamiento multilingue ni capacidades de vision semantica (no clasifica objetos ni escenas).
 
 ## Casos de uso
 
-- Alertas de reposicionamiento de camara PTZ: ejecutar el detector sobre el flujo de una camara motorizada y emitir un evento cuando la distancia de Bhattacharyya supere el umbral, senal de que la camara ha pasado a una vista distinta y las calibraciones o zonas de interes previas ya no son validas.
-- Segmentacion de grabaciones largas: procesar archivos de vigilancia de varias horas para dividirlos en escenas indexables, de modo que un operador pueda saltar entre segmentos sin revisar el metraje completo; el coste por fotograma es minimo al no haber inferencia neuronal.
-- Validacion de conmutacion de fuentes en un centro de control: comprobar que el feed mostrado corresponde a la fuente esperada y lanzar una alerta si el contenido cambia sin que se haya ordenado una conmutacion.
-- Prefiltro para pipelines de analitica: colocar el detector antes de un tracker multiobjeto y reinicializar el tracker cuando se detecte un cambio de escena, evitando asociaciones erroneas de identidades entre planos distintos.
-- Monitorizacion de calidad de stream: detectar caidas a pantalla negra, congelaciones con cambio brusco de contenido o sustituciones de senal en despliegues de videovigilancia urbana y de transporte.
-- Etiquetado y curacion de datasets de video: generar automaticamente marcas de corte para dividir clips antes de anotacion manual o de entrenar modelos de video, reduciendo el trabajo de revision frame a frame.
-- Prototipado rapido en entornos con hardware limitado: al ejecutarse solo con OpenCV en CPU, permite validar la logica de eventos de un producto de analitica antes de invertir en infraestructura de inferencia.
+- Alertas de reposicionamiento de camaras PTZ: el script compara el histograma de cada fotograma y emite un evento cuando una camara gira hacia una vista nueva, lo que permite avisar al operador o reajustar la configuracion.
+- Segmentacion de video para indexacion: al detectar cortes duros (por ejemplo cada dos segundos en el video de prueba), se pueden dividir grabaciones largas en escenas y generar indices o miniaturas por escena.
+- Validacion de contenido y de fuente: confirmar que un flujo de video ha conmutado a la fuente esperada comparando la firma de histograma antes y despues del cambio.
+- Prefiltro para analitica: reinicializar trackers o pipelines de deteccion cuando se detecta un cambio de escena, evitando asociaciones erroneas entre objetos de planos distintos.
+- Monitorizacion de senales en entornos metro: detectar cambios sostenidos en el campo de vision de camaras fijas (por ejemplo, obstruccion o reorientacion) con coste de CPU minimo.
+- Procesamiento en edge sin acelerador: al ejecutarse solo con OpenCV en CPU, es adecuado para dispositivos con recursos limitados donde no se puede desplegar un detector neuronal.
+- Logging de eventos para auditoria: la salida por terminal con fotograma y distancia sirve como registro ligero de cambios de escena en pipelines automatizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente documenta el comportamiento esperado sobre el video de prueba de cuatro escenas, con distancias de Bhattacharyya en torno a 0.949, 0.988 y valores similares en los cortes situados aproximadamente en 2, 4 y 6 segundos, muy por encima del umbral de 0.45.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe el comportamiento esperado sobre el video de prueba: con un montaje de cuatro escenas de dos segundos, se registran cambios en torno a los fotogramas 61, 121 y siguientes, con distancias de Bhattacharyya del orden de 0.949 y 0.988.
 
 ## Requisitos de hardware
 
-- VRAM: no aplicable; el algoritmo se ejecuta en CPU y no requiere GPU.
-- GPU recomendadas: ninguna; no hay carga neuronal que acelerar.
-- Cabe en cualquier CPU de proposito general, incluidos equipos de escritorio y dispositivos de borde, al ser procesamiento OpenCV puro.
-- NPU no aplicable: la comparacion de histogramas no es una carga neuronal.
-- Software: Python 3.11 o superior, OpenCV (accesible via los paquetes de OpenVINO instalados en el sistema, de ahi el flag `--system-site-packages` al crear el entorno virtual) y `ffmpeg` para construir el video de prueba.
-- Despliegue: ejecucion directa del script `opencv_sample.py`; no se contemplan servidores de inferencia como vLLM, TGI, llama.cpp u Ollama porque no hay modelo que servir.
-- Latencia y throughput: no disponibles de forma numerica en la informacion proporcionada; por la naturaleza del calculo (un histograma 2D de 50x60 bins y una comparacion por fotograma) el coste es del orden de microsegundos a pocos milisegundos por fotograma en CPU moderna.
+- VRAM estimada: no aplica; la inferencia es en CPU con OpenCV.
+- GPU recomendadas: no aplica; no se requiere GPU.
+- Cabe en cualquier CPU consumer; no hay dependencia de OpenVINO ni de DLStreamer para la muestra.
+- Requisitos de software: Python 3.11 o superior y `ffmpeg` para construir el video de prueba con `export_and_quantize.sh`.
+- Entorno recomendado: `python3 -m venv .venv --system-site-packages` para acceder a los paquetes de OpenVINO del sistema que proporcionan OpenCV.
+- Opciones de despliegue: ejecucion directa con `python3 opencv_sample.py`; no hay soporte de vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles de forma explicita; al ser una operacion de histograma por fotograma sobre CPU, el coste por fotograma es bajo, pero no se publican cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Coste computacional | Requiere GPU | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Intel/scene-change-detection | Histograma HSV + Bhattacharyya (OpenCV) | Muy bajo, CPU | No | MIT | Hugging Face |
-| Detectores de corte basados en diferencias de pixeles o MAD | Vision clasica | Muy bajo, CPU | No | Segun implementacion | Multiples implementaciones abiertas |
-| Detectores de shot boundary neuronales (por ejemplo, redes sobre features de CNN) | Aprendizaje profundo | Medio-alto | Recomendable | Segun modelo | Requiere pesos y runtime de inferencia |
-| Detector de objetos del mismo autor (Intel/object-detection) | Neuronal | Medio | Opcional (OpenVINO) | No disponible en la informacion | Hugging Face |
+| Aspecto | Intel/scene-change-detection | Detector de objetos neuronal (Intel/object-detection) | Modelos de segmentacion de video (no disponible) |
+|---|---|---|---|
+| Tipo | Vision clasica con OpenCV | Red neuronal de deteccion | No disponible |
+| Parametros | No aplica | No disponible | No disponible |
+| Contexto | Fotograma a fotograma | Fotograma a fotograma | No disponible |
+| Senal detectada | Cambio de escena por histograma | Clases de objetos | No disponible |
+| Licencia | MIT | No disponible en la informacion | No disponible |
+| Hardware | CPU | CPU/NPU segun despliegue | No disponible |
+
+La model card menciona explicitamente `Intel/object-detection` como caso de uso complementario para comprension semantica de la escena. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No comprende la semantica de la escena: no distingue tipos de ubicacion ni objetos, solo cambios globales de distribucion de color.
-- Sensible a cambios de iluminacion global, conmutaciones automaticas de ganancia o balances de blancos, que pueden disparar falsos positivos sin que haya cambio real de escena.
-- Sensible a la ausencia de textura o color: escenas con paletas muy uniformes o en blanco y negro pueden reducir la separacion entre escenas y aumentar los falsos negativos.
-- El umbral de 0.45 es un valor de ejemplo sobre un video de prueba construido con cortes duros; en produccion requiere calibracion por camara y condiciones de iluminacion.
-- Un plano continuo nunca dispara un cambio de escena, de modo que movimientos suaves de camara o cambios graduales pueden pasar desapercibidos.
-- El repositorio no contiene pesos ni modelo entrenado; no debe tratarse como un modelo desplegable en servidores de inferencia.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias ni soporte indicados en la informacion disponible.
-- La documentacion y las etiquetas estan en ingles; el algoritmo en si es independiente del idioma.
-- El script `export_and_quantize.sh` no exporta ni cuantiza ningun modelo pese a su nombre; solo prepara el video de prueba y requiere `ffmpeg`.
+- No es un modelo neuronal: no realiza comprension semantica ni clasifica objetos o escenas.
+- Sensible a cambios de iluminacion global, ya que el histograma de color se desplaza aunque la escena sea la misma.
+- El umbral (`CHANGE_THRESHOLD`, 0.45 por defecto) debe calibrarse por despliegue; un valor inadecuado genera falsos positivos o cambios no detectados.
+- Un plano continuo no dispara cambios por diseno; la deteccion se basa en cortes o cambios amplios de contenido.
+- Solo se documenta en ingles; no hay soporte multilingue declarado.
+- Licencia MIT: permite uso comercial, pero conviene revisar el fichero `LICENSE` del repositorio y las dependencias de OpenCV.
+- El repositorio tiene 0.0 GB y no incluye pesos; cualquier despliegue requiere instalar OpenCV y ffmpeg por separado.
+- No hay datos publicados de latencia, throughput ni benchmarks formales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Intel/scene-change-detection
+- Repositorio en Hugging Face: https://huggingface.co/Intel/scene-change-detection
+- Caso de uso complementario (deteccion de objetos): https://huggingface.co/Intel/object-detection
 - Script de preparacion del video de prueba: https://huggingface.co/Intel/scene-change-detection/resolve/main/export_and_quantize.sh
-- Caso de uso de deteccion de objetos del mismo autor (referenciado en la model card): https://huggingface.co/Intel/object-detection
-- OpenCV, documentacion de `compareHist`: https://docs.opencv.org/
-- OpenVINO: https://www.intel.com/content/www/us/en/developer/tools/openvino-toolkit/overview.html
-- Pagina principal de Intel: https://www.intel.com/content/www/us/en/homepage.html
+- Muestra OpenCV: https://huggingface.co/Intel/scene-change-detection/blob/main/opencv_sample.py
+- Licencia: https://huggingface.co/Intel/scene-change-detection/blob/main/LICENSE
+- Pagina de Intel: https://www.intel.com/content/www/us/en/homepage.html

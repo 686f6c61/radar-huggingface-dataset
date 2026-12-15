@@ -2,85 +2,119 @@
 
 ## Resumen
 
-Brimkern video pipeline — BRIK (int8) es un pipeline de texto a video desarrollado por Romain Khanoyan (romainkh14) que combina los motion modules de AnimateDiff-Lightning de ByteDance con el fine-tune SD 1.5 epiCRealism de emilianJR, todo convertido al formato BRIK propietario del motor Brimkern. La propuesta central es ejecutar generacion de video completamente en el navegador mediante WebGPU, sin servidor de inferencia ni subida de datos: el prompt y los fotogramas nunca abandonan el equipo del usuario.
+Brimkern video pipeline — BRIK (int8) es un pipeline de generacion de video texto-a-video empaquetado en el formato propio BRIK por el desarrollador romainkh14. Combina los modulos de movimiento de AnimateDiff-Lightning (ByteDance) sobre una base Stable Diffusion 1.5 afinada (epiCRealism), cuantizados a int8, junto con el codificador de texto CLIP-L y el interpolador de fotogramas RIFE 4.26. Su proposito es ejecutar inferencia de video completamente en el navegador mediante WebGPU, sin servidor de inferencia y sin subir el prompt ni los fotogramas a ninguna maquina externa.
 
-El modelo se distribuye como un pipeline de tres archivos cuantizados a int8 (UNet, motion modules y CLIP text encoder) que suman 1.53 GB junto con el decoder TAESD, y se carga mediante rangos HTTP contiguos que permiten streaming reanudable y uso offline posterior. Es relevante porque aborda el problema de la privacidad y el coste de infraestructura en generacion de video, ofreciendo una alternativa on-device con coste de descarga y tiempo de computacion anunciados de forma transparente antes de la ejecucion.
+El pipeline ocupa aproximadamente 1,54 GB en total y genera clips de 16 a 24 fotogramas que, tras la interpolacion x4 de RIFE, se convierten en clips de 4 a 6 segundos a 16 fps. La relevancia actual radica en que demuestra que un pipeline de difusion de video puede cargarse por rangos HTTP, cachearse y ejecutarse offline en una pestana de navegador sobre GPU de consumo, con tiempos medidos de unos 10 segundos por clip en un Mac M4.
+
+No es un modelo unico sino un conjunto de ficheros interdependientes: UNet int8, modulos de movimiento de 1, 2 o 4 pasos, CLIP-L int8, RIFE en f16 y el decodificador TAESD (este ultimo descargado de su propio repositorio). No se dispone de informacion sobre parametros totales, arquitectura de red mas alla de la descripcion del pipeline, idiomas soportados ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SD 1.5 UNet (epiCRealism) + AnimateDiff-Lightning motion modules + CLIP-L text encoder + TAESD decoder |
+| Arquitectura | Pipeline de difusion texto-a-video: UNet SD 1.5 (epiCRealism) + modulos de movimiento AnimateDiff-Lightning + CLIP-L + RIFE 4.26 + TAESD |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: pipeline de difusion) |
-| Tipos de cuantizacion | int8 (q8) |
+| Longitud de contexto | no disponible (no aplica; modelo de difusion) |
+| Tipos de cuantizacion | int8 (UNet, modulos de movimiento, CLIP-L); f16 (RIFE); contenedor propietario BRIK con niveles de cuantizacion embebidos |
 | Idiomas soportados | no disponible |
-| Licencia | creativeml-openrail-m (derivados); motor Brimkern MIT; TAESD MIT |
-| Formato de pesos | BRIK (.brik), contenedor auto-descriptivo basado en GGUF re-empaquetado |
+| Licencia | creativeml-openrail-m (pesos derivados; RIFE y TAESD son MIT; motor Brimkern MIT) |
+| Formato de pesos | .brik (contenedor propio autodescriptivo) y .safetensors (RIFE f16) |
+| Tamano del repositorio | 2,5 GB |
+| Tamano del pipeline cargado | 1,54 GB (UNet + un modulo de movimiento + CLIP + RIFE + TAESD de 4,7 MB) |
+| Resolucion de generacion | 256 px (medido en benchmarks del autor) |
+| Fotogramas generados | 16 a 24 (interpolados x4 -> 64 a 96 fotogramas, 4 a 6 s a 16 fps) |
+| Libreria | brimkern |
+| Pipeline (Hugging Face) | text-to-video |
 
 ## Arquitectura y entrenamiento
 
-El pipeline combina tres componentes: un UNet de Stable Diffusion 1.5 fine-tuneado (epiCRealism), los motion modules de AnimateDiff-Lightning que anaden coherencia temporal entre fotogramas, y un CLIP-L como text encoder. Todo se convierte al formato BRIK, que es un GGUF re-empaquetado para navegador: los pesos ya vienen cuantizados a int4/int8, cada capa se dispone como un rango HTTP contiguo y el tokenizer va embebido. Esto permite cargar el modelo por rangos reanudables y usarlo offline despues de la primera descarga.
+El pipeline sigue la arquitectura clasica de difusion latente para video: un UNet de Stable Diffusion 1.5 afinado (epiCRealism) que procesa los latentes, al que se le insertan modulos de movimiento temporales de AnimateDiff-Lightning entre los bloques del UNet. El texto se codifica con CLIP-L. AnimateDiff-Lightning fija el numero de pasos de muestreo en el propio checkpoint, de modo que existen tres variantes de modulos de movimiento (1, 2 y 4 pasos) que comparten el mismo UNet y el mismo CLIP; la aplicacion carga solo uno de ellos. Tras la generacion, RIFE 4.26 interpola tres fotogramas entre cada par (el ultimo par enlaza con el primero porque el clip es en bucle), pasando de 16 fotogramas unicos a 64 a 16 fps. El decodificador TAESD (4,7 MB) se descarga de su repositorio independiente.
 
-No se han publicado detalles sobre el entrenamiento de los pesos base (AnimateDiff-Lightning y epiCRealism tienen sus propios origenes), ni sobre el proceso de cuantizacion aplicado. El motor de inferencia Brimkern ejecuta los kernels mediante compute shaders WGSL escritos a mano, con una convolucion 3x3 int8 tiled que mide un speedup de x1.84 en ese kernel y x1.67 end-to-end sobre una imagen de 256 px respecto a la ruta sin optimizar.
+Todos los componentes de difusion estan cuantizados a int8 dentro del contenedor BRIK, un formato autodescriptivo en el que la topologia y los niveles de cuantizacion viajan dentro del propio fichero y cada shard es un rango HTTP contiguo, lo que permite cargar el pipeline por streaming en una pestana. El motor Brimkern implementa las operaciones en kernels WGSL para WebGPU; segun el autor, el port de RIFE coincide con la referencia de PyTorch con un error absoluto maximo de 5·10⁻⁵ en un fotograma interpolado. No se dispone de informacion sobre el numero de tokens, la composicion del dataset de entrenamiento ni si hubo RLHF o DPO en los modelos base; el autor indica que ByteDance describe el checkpoint de 1 paso como proporcionado "para fines de investigacion".
 
 ## Capacidades
 
-- Generacion de texto a video de 8 a 32 fotogramas ajustables, con coste de computacion mostrado antes de ejecutar.
-- Generacion de texto a imagen sobre el mismo UNet compartido (el pipeline de imagen hereda las mismas optimizaciones de kernels).
-- Ejecucion completamente local en el navegador mediante WebGPU, sin servidor de inferencia ni subida de datos.
-- Descarga por rangos HTTP con cache y reutilizacion offline tras la primera carga.
-- Barra de progreso real con fraccion de bloques UNet por paso y fotogramas decodificados, mas estimacion de tiempo restante.
-- Carga como pipeline de multiples archivos (no es un unico fichero), con los tres componentes (UNet, motion, CLIP) cargandose juntos.
-- Sin soporte declarado de tool calling, agentes, vision ni audio: es un pipeline de difusion para video e imagen.
+- Generacion de video texto-a-video a partir de un prompt de texto, con clips de 16 a 24 fotogramas generados.
+- Interpolacion de fotogramas x4 con RIFE 4.26: de 16 fotogramas unicos a 64 fotogramas (4 s a 16 fps), o hasta 96 fotogramas con 24 generados.
+- Ejecucion on-device en navegador mediante WebGPU, sin servidor de inferencia y sin enviar el prompt ni los fotogramas fuera de la maquina.
+- Carga por streaming HTTP Range con cacheo y reutilizacion offline de los ficheros.
+- Seleccion de calidad/velocidad mediante la variante de modulo de movimiento (1, 2 o 4 pasos).
+- Barra de progreso real y estimacion de tiempo restante basadas en bloques del UNet por paso y fotogramas decodificados.
+- Clips en bucle (el ultimo par de fotogramas enlaza con el primero para la interpolacion).
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso, vision ni audio: es un modelo de difusion de video, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Generacion de video local con privacidad total: el prompt y los fotogramas nunca salen del equipo, lo que lo hace adecuado para entornos con datos sensibles o requisitos de cumplimiento (sanidad, legal, defensa) donde esta prohibido enviar contenido a APIs externas.
-- Prototipado rapido de ideas de video en el navegador: un disenador o creativo puede generar clips cortos de 8 a 32 fotogramas sin instalar Python, CUDA ni herramientas de diffusion, solo abriendo una URL.
-- Demos y presentaciones en vivo: al ejecutarse en el navegador del visitante, permite mostrar generacion de video en tiempo real durante una presentacion o feria sin depender de la conectividad ni de un servidor de inferencia centralizado.
-- Educacion y formacion sobre modelos de diffusion: el coste anunciado antes de ejecutar y la barra de progreso con estimacion temporal lo hacen util para ensenar como funciona la inferencia de diffusion sin abstraer el proceso.
-- Generacion de contenido para web y redes sociales: crear clips cortos animados para banners, avatares animados o microanimaciones directamente en el navegador, con coste de descarga fijo de 1.53 GB y reutilizacion offline posterior.
-- Evaluacion de AnimateDiff-Lightning sin infraestructura: investigador o desarrollador que quiera probar los motion modules de ByteDance sin montar un entorno con GPUs dedicadas puede ejecutar el pipeline en su propia maquina via WebGPU y comparar resultados con otras alternativas.
+- Generacion de video creativo en el navegador: un usuario escribe un prompt y obtiene un clip de 4 a 6 segundos sin instalar nada ni enviar datos a un servidor, gracias a la carga por streaming de 1,54 GB y a la ejecucion WebGPU.
+- Prototipado rapido de ideas visuales: la variante de 1 paso (10 s por clip en un Mac M4) permite iterar sobre prompts y semillas con tiempos de espera bajos antes de pasar a un pipeline de mayor calidad.
+- Aplicaciones con requisitos de privacidad: al no salir el prompt ni los fotogramas de la maquina, es adecuado para entornos donde no se permite subir contenido a servicios en la nube.
+- Demos y experiencias web interactivas: la integracion en una pestana con barra de progreso y estimacion de tiempo restante facilita incorporar generacion de video a productos web sin infraestructura de GPU en servidor.
+- Generacion de clips cortos en bucle para fondos, banners o animaciones de interfaz: la interpolacion x4 con RIFE y el bucle del ultimo par producen clips suaves de 4 a 6 s a 16 fps.
+- Evaluacion y benchmarking de motores WebGPU: los scripts de benchmark reutilizables del repositorio permiten medir el rendimiento de kernels WGSL (convolucion int8 3x3, GEMM implicito) en distintas GPU.
+- Investigacion sobre cuantizacion int8 en difusion de video: el contenedor BRIK con niveles de cuantizacion embebidos y los pesos int8 permiten estudiar el impacto de la cuantizacion en calidad y velocidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no existe una cifra publicada de segundos por clip porque depende del numero de fotogramas, la resolucion y el ajuste de carga de la GPU, y el proyecto solo publica numeros si un benchmark reproducible los ha producido bajo condiciones declaradas. Lo unico medido es el speedup del kernel de convolucion int8 tiled: x1.84 en ese kernel y x1.67 end-to-end sobre una imagen de 256 px, con benchmarks reproducibles en `scripts/e2e/` del repositorio.
+Datos medidos por el autor en un Mac M4 (24 GB), Chrome, build de produccion, GPU duty 1, semilla 42, mismo prompt, ajustes alternados, dos ejecuciones por serie, clip de 16 fotogramas a 256 px:
+
+| Modulo de movimiento | Segundos por clip |
+|---|---|
+| 1 paso (por defecto) | 10,0 / 10,0 / 10,0 / 10,0 |
+| 2 pasos | 16,0 / 16,5 |
+| 4 pasos | 28,1 / 28,1 |
+
+Interpolacion de fotogramas en la misma maquina y ajustes, alternados:
+
+| Configuracion | Segundos por clip |
+|---|---|
+| 16 fotogramas sin RIFE | 8,5 / 8,5 |
+| Con RIFE x4 (64 fotogramas, 4 s) | 10,5 / 10,0 |
+
+Mejoras de motor medidas por el autor contra un interruptor que las desactiva: convoluciones como GEMM implicito (clip de 8 fotogramas de 28 a 23 s) y mostrar el clip en cuanto la GPU termina, sin codificar el WebM en tiempo real (de -9 a -10 s por clip). La convolucion int8 3x3 por tiles reporta x1,84 en ese kernel y x1,67 de extremo a extremo en una imagen de 256 px. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FVD, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU compatible con WebGPU (Chrome, Edge, Firefox recientes); sin ella el pipeline no puede ejecutarse.
-- 1.53 GB de descarga inicial (tres archivos BRIK + decoder TAESD de 4.7 MB que se obtiene de su propio repositorio).
-- Varios minutos de trabajo de GPU para unos segundos de video, segun la model card; el tiempo exacto depende del numero de fotogramas, la resolucion y el ajuste de carga de GPU seleccionado por el usuario.
-- No se especifican requisitos minimos de VRAM, ni GPU recomendadas concretas, ni opciones de despliegue en servidor (vLLM, llama.cpp, Ollama, TGI): el despliegue es exclusivamente en navegador via WebGPU.
-- El motor Brimkern es compatible con modelos GGUF en general, por lo que el mismo runtime puede ejecutar LLMs y pipelines de imagen/video con el mismo conjunto de kernels.
+- VRAM estimada para inferencia: no disponible de forma explicita; el pipeline completo pesa 1,54 GB en disco/descarga y se ejecuta en GPU con 24 GB en las mediciones del autor (Mac M4). No se indica el minimo de VRAM.
+- GPU recomendadas: Apple M4 (medido, 24 GB). No se proporcionan datos de otras GPU.
+- GPU de consumo: el autor indica que funciona en GPU del visitante via WebGPU y que otros GPU diferiran; no confirma modelos concretos de NVIDIA o AMD.
+- Opciones de despliegue: motor Brimkern en navegador con WebGPU (libreria `brimkern`), carga por HTTP Range; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este pipeline).
+- Latencia y throughput: 10,0 s por clip de 16 fotogramas con el modulo de 1 paso en Mac M4; 16,0-16,5 s con 2 pasos; 28,1 s con 4 pasos; 10,0-10,5 s con RIFE x4 (64 fotogramas). El autor advierte que en GPU mas pequenas los tiempos seran mayores.
+- Almacenamiento: 2,5 GB de repositorio; 1,54 GB de pipeline cargado (mas 4,7 MB de TAESD desde su repositorio).
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada modelos comparables que ofrezcan generacion de video en navegador via WebGPU con cuantizacion int8 y licencia creativeml-openrail-m. Los modelos de generacion de video habituales (AnimateDiff, ModelScope, Stable Video Diffusion) requieren infraestructura servidor o GPU dedicada y no ofrecen ejecucion on-device en navegador. No se dispone de datos de rendimiento comparativo publicados.
+| Modelo | Tipo | Tamano | Contexto / fotogramas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Brimkern video BRIK (este) | Pipeline texto-a-video on-device (WebGPU) | 1,54 GB cargado (int8) | 16-24 fotogramas generados, 64-96 interpolados | creativeml-openrail-m (pesos), MIT (motor y RIFE/TAESD) | Hugging Face + demo en brimkern.com/chat |
+| ByteDance/AnimateDiff-Lightning | Modulos de movimiento para SD 1.5 | no disponible | 16 fotogramas (modulos) | creativeml-openrail-m | Hugging Face |
+| emilianJR/epiCRealism | UNet SD 1.5 afinado (imagen) | no disponible | no aplica (imagen) | creativeml-openrail-m | Hugging Face |
+| Stable Video Diffusion (referencia de categoria) | Modelo texto-a-video | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible en la informacion |
+
+La comparativa se limita a los componentes base citados en la model card; no se dispone de datos de benchmarks ni de especificaciones de alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia creativeml-openrail-m para los pesos derivados: permite uso comercial pero con restricciones (no usar para generar contenido ilegal, danino o que viole derechos de terceros); conviene revisar los terminos completos antes de usar en produccion.
-- El pipeline es un conjunto de archivos, no un unico fichero: el deeplink `?model=repo` no aplica, y la carga requiere gestionar multiples rangos HTTP.
-- La generacion tarda varios minutos para unos segundos de video, lo que limita su uso interactivo en tiempo real.
-- El numero de fotogramas es limitado (8-32), lo que implica clips muy cortos, no adecuados para video de mayor duracion.
-- Dependencia de WebGPU: navegadores sin soporte o con implementaciones parciales no podran ejecutar el pipeline.
-- No se han publicado datos sobre sesgos, alucinaciones visuales o limitaciones de idioma en el text encoder CLIP.
-- Sin garantias de rendimiento: no hay cifras publicadas de segundos por clip, y el rendimiento variara significativamente segun la GPU del usuario.
-- El decoder TAESD no esta incluido en el repositorio: se descarga de su propio repositorio (madebyollin/taesd), lo que anade una dependencia externa.
-- La cuantizacion int8 puede degradar la calidad de los fotogramas respecto al modelo en fp16/fp32, aunque no se han publicado comparativas de calidad.
+- No es un modelo unico: es un pipeline de varios ficheros que deben cargarse juntos; el deeplink `?model=repo` no aplica.
+- Coste anunciado: 1,54 GB de descarga y unos 10 s de trabajo de GPU por clip en un Mac M4, mas en GPU menores.
+- Resolucion limitada a 256 px en las mediciones; no se documenta soporte de resoluciones mayores.
+- Longitud de clip limitada: 16 a 24 fotogramas generados (4 a 6 s interpolados); se elimino la opcion de 8 fotogramas porque los modulos de movimiento estan entrenados con 16 y por debajo los fotogramas se degradan.
+- El checkpoint de 1 paso de AnimateDiff-Lightning lo describe ByteDance como proporcionado "para fines de investigacion"; el autor lo usa como predeterminado por velocidad, con resultado ligeramente mas suave que el de 2 pasos.
+- La interpolacion con RIFE suaviza y ralentiza el movimiento, pero no inventa movimiento nuevo.
+- Licencia creativeml-openrail-m en los pesos derivados: conviene revisar sus restricciones antes de uso comercial; convertir pesos no cambia la licencia de origen.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion visual, idiomas soportados ni datos de entrenamiento de los modelos base.
+- Dependencia de WebGPU y del motor Brimkern; el rendimiento varia segun GPU y navegador.
+- El decodificador TAESD no esta replicado en el repositorio y se descarga de su propio origen.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/romainkh14/brimkern-video-BRIK
-- Repositorio GitHub Brimkern: https://github.com/RomainKH/Brimkern
+- Hugging Face: https://huggingface.co/romainkh14/brimkern-video-BRIK
+- Demo: https://brimkern.com/chat
+- Repositorio del motor: https://github.com/RomainKH/Brimkern
 - Especificacion del formato BRIK: https://github.com/RomainKH/Brimkern/blob/main/BRIK_FORMAT.md
-- Benchmarks reproducibles: https://github.com/RomainKH/Brimkern/tree/main/scripts/e2e
-- Sitio web Brimkern: https://brimkern.com/
-- Documentacion Brimkern: https://brimkern.com/docs
-- Demo de video: https://brimkern.com/chat
-- AnimateDiff-Lightning (modelo base): https://huggingface.co/ByteDance/AnimateDiff-Lightning
-- epiCRealism (fine-tune base): https://huggingface.co/emilianJR/epiCRealism
-- Decoder TAESD: https://huggingface.co/madebyollin/taesd
+- Scripts de benchmark: https://github.com/RomainKH/Brimkern/tree/main/scripts/e2e
+- AnimateDiff-Lightning: https://huggingface.co/ByteDance/AnimateDiff-Lightning
+- epiCRealism: https://huggingface.co/emilianJR/epiCRealism
+- RIFE (repositorio): https://github.com/hzwer/Practical-RIFE
+- RIFE (pesos): https://huggingface.co/hzwer/RIFE
+- TAESD: https://huggingface.co/madebyollin/taesd

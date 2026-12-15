@@ -1,91 +1,98 @@
 # Xylolabs/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix-BFP4
 
 ## Resumen
-Este repositorio contiene una cuantización BFP4 (block floating point de 4 bits) del modelo Qwen3.6-35B-A3B en su variante "uncensored" afinada por HauhauCS, adaptada específicamente para ejecutarse sobre aceleradores Tenstorrent Tensix mediante la pila tt-metal/ttnn. El modelo original es un transformer MoE de Qwen con 34.660.610.688 parámetros totales y 3B activos por token, diseñado para cargas de generación de texto, razonamiento y código agéntico. Esta release elimina el vision tower y la capa MTP del modelo base, por lo que es estrictamente text-only.
 
-La relevancia de esta ficha radica en que es un ejemplo de cuantización hardware-specific: no busca GGUF para llama.cpp ni safetensors estándar para GPU, sino un empaquetado de tensores que encaja en la memoria DRAM de los NPU Tensix con formatos bfloat4_b y bfloat8_b. El proceso parte del GGUF Q8_K_P de HauhauCS, se dequantiza a bf16 y se recuantiza con GPTQ y búsqueda de exponente por bloque, generando un checkpoint de 20,991 GB.
+Esta ficha cubre una cuantizacion BFP4 (block floating point de 4 bits) del modelo Qwen3.6-35B-A3B en su variante "Uncensored Aggressive" de HauhauCS, adaptada para aceleradores Tenstorrent Tensix mediante el stack tt-metal/ttnn. El modelo base es un MoE de Qwen con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, segun la nomenclatura A3B del identificador. La cuantizacion la firma hletrd y la publica Xylolabs como checkpoint para transformers.
 
-El modelo conserva la licencia Apache 2.0 del base y del fine-tune, pero elimina los mecanismos de rechazo del Qwen original, lo que lo hace inadecuado para despliegues sin salvaguardas externas. Su adopción está limitada a entornos con hardware Tenstorrent y a pipelines que toleren la pérdida de precisión asociada a BFP4.
+El problema que resuelve es disponer de pesos de 4 bits en formato block floating point (bfloat4_b) compatibles con el backend de silicio abierto de Tenstorrent, algo que no cubren los formatos habituales de llama.cpp o vLLM. El checkpoint ocupa 69,3 GB en el repositorio, aunque la evaluacion informa de un tamano de 20,991 GB para la variante BFP4, lo que indica que el repo incluye material adicional (posiblemente copias de referencia o intermedios).
 
-## Especificaciones técnicas
+Es relevante ahora porque Tenstorrent esta ganando traccion como alternativa abierta a las GPU propietarias y este tipo de publicaciones permite evaluar la calidad de la cuantizacion BFP4 frente a referencias como Q4_K_M. La model card reporta una divergencia KL media de 0,0497 frente a BF16, frente a 0,0421 de Q4_K_M (1,18 veces peor), con un Top-1 del 89,90 % sobre 8.188 posiciones de texto en ingles y coreano.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas híbridas: atención estándar y Gated DeltaNet (linear attention) |
-| Parámetros totales | 34.660.610.688 |
-| Parámetros activos | 3B (MoE, 40 capas con expertos enrutados y shared expert) |
+| Arquitectura | Transformer MoE con capas Gated DeltaNet (hibrido lineal/atencion), segun la model card (qwen3_5_moe en tags) |
+| Parametros totales | ~35B (segun identificador 35B-A3B; recuento no verificado) |
+| Parametros activos | ~3B (segun identificador A3B; recuento no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | BFP4 (bfloat4_b) para proyecciones de atención, Gated DeltaNet y expertos; bf16 para LM head, embeddings, norms y shared expert gate |
-| Idiomas soportados | no disponible (evaluación KL sobre inglés y coreano) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con cuantización block floating point, más quant4.json y model.safetensors.index.json |
+| Tipos de cuantizacion | bfloat4_b (BFP4, GPTQ con busqueda de exponente por bloque) para proyecciones de atencion, Gated DeltaNet y expertos enrutados; bf16 para embeddings, LM head, normas y gate de experto compartido |
+| Idiomas soportados | no disponible (la evaluacion de cuantizacion cubre ingles y coreano) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen3.6-35B-A3B es un transformer de mezcla de expertos (MoE) con 35B parámetros totales y 3B activos. La arquitectura combina capas de atención estándar con capas Gated DeltaNet, un mecanismo de atención lineal que reduce el coste computacional en secuencias largas. El checkpoint cuantizado conserva 10 capas con atención q/k/v/o, 30 capas con proyecciones Gated DeltaNet (q, k, v, z, a, b, output) y 40 capas con expertos enrutados (gate, up, down) más shared expert.
 
-El proceso de cuantización parte del GGUF Q8_K_P publicado por HauhauCS (revisión f12a584f, sha256 d5efc2a1...), se dequantiza a bf16 y se recuantiza con GPTQ y búsqueda de exponente por bloque. No existe release BF16 de este modelo; el checkpoint dequantizado es la referencia. El fine-tune de HauhauCS eliminó los rechazos del modelo base y no incluye tuning de refusal. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO en la información proporcionada.
+El modelo base Qwen3.6-35B-A3B es un transformer de mezcla de expertos con capas hibridas: la model card menciona 10 capas con atencion clasica (q, k, v, o) y 30 capas con Gated DeltaNet (q, k, v, z, a, b, output), lo que sugiere un diseno que combina atencion estandar con mecanismos recurrentes/lineales para reducir coste por token. Los expertos enrutados se distribuyen en 40 capas, y existe un experto compartido con su gate. No hay torre de vision en esta publicacion: el GGUF de origen solo contiene el modelo de lenguaje, por lo que debe cargarse con `AutoModelForCausalLM`. Tampoco incluye capa MTP (multi-token prediction).
+
+El proceso de cuantizacion parte del archivo `Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q8_K_P.gguf` (revision `f12a584f`), se descomprime a un checkpoint de referencia y se recuantiza con GPTQ y busqueda de exponente por bloque en formato bfloat4_b. No existe una version BF16 publicada de este fine-tune: la referencia para medir la degradacion es el checkpoint descomprimido del Q8_K_P. El fine-tune de HauhauCS elimina los rechazos del modelo base y, segun su propia model card, no aplica entrenamiento de rechazo adicional.
 
 ## Capacidades
-- Generación de texto conversacional multi-turno, con plantilla de chat aplicada mediante `apply_chat_template`.
-- Razonamiento y generación de código, heredados del modelo base Qwen3.6-35B-A3B.
-- Soporte de tool calling y function calling: no confirmado en la información disponible, aunque el modelo base está orientado a cargas agénticas.
-- Capacidades de agente y razonamiento multi-paso: el modelo base se presenta como "agentic coding power", pero no se detalla en esta release.
-- Capacidades multilingües: no confirmadas; la evaluación KL cubre inglés y coreano, pero no se documenta el conjunto de idiomas soportados.
-- Sin visión: el vision tower del modelo base no está incluido.
-- Sin capa MTP (multi-token prediction): el GGUF de origen no la contiene.
-- Modo "uncensored": no aplica rechazo a las peticiones, según la model card del fine-tune.
+
+- Generacion de texto y conversacion multi-turno en ingles y coreano (los idiomas efectivamente evaluados; el resto no esta documentado).
+- Razonamiento y resolucion de problemas de proposito general, heredados del modelo base Qwen3.6-35B-A3B.
+- Generacion de codigo y matematicas, aunque no se publican resultados especificos en la informacion disponible.
+- Modo sin censura: el fine-tune no aplica rechazo a peticiones, lo que permite respuestas sobre tematicas que el modelo base filtraria.
+- Compatibilidad con el pipeline `text-generation` de transformers y con `apply_chat_template`.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible de forma explicita en la model card, aunque se hereda del modelo base.
+- Vision: no soportada en esta publicacion (el GGUF de origen no incluye torre de vision).
 
 ## Casos de uso
-- Despliegue en aceleradores Tenstorrent: el formato BFP4 y los scripts `pack_tensix.py` y `verify_grid.py` permiten cargar el modelo en NPU Tensix con `ttnn.as_tensor`, verificando la equivalencia numérica matriz a matriz. Es el caso de uso principal de esta release.
-- Investigación en cuantización hardware-specific: sirve para estudiar el impacto de BFP4 con exponente por bloque frente a Q4_K_M en términos de KL y top-1, con métricas publicadas sobre WikiText-2 y Wikipedia coreana.
-- Generación de texto sin restricciones en entornos controlados: el modelo no rechaza peticiones, por lo que puede usarse en investigación creativa o generación de contenido que el base rechazaría, siempre con salvaguardas externas.
-- Evaluación comparativa de precisión: con 20,991 GB de peso, permite medir latencia y throughput en Tensix frente a alternativas GGUF en GPU, usando el checkpoint dequantizado como referencia.
-- Fine-tuning posterior sobre el checkpoint cuantizado: al conservar nombres y layout de tensores del base, puede integrarse en pipelines de transformers con `AutoModelForCausalLM` y `device_map="auto"`.
-- Prototipado de asistentes conversacionales: la plantilla de chat y el pipeline text-generation permiten montar un endpoint compatible con la API de transformers para pruebas de diálogo multi-turno.
+
+- Evaluacion de cuantizacion en hardware Tenstorrent: usar este checkpoint como referencia BFP4 frente a Q4_K_M y BF16 para medir KL y Top-1 en tareas de lenguaje, dado que la model card publica esas metricas sobre WikiText-2 y Wikipedia en coreano.
+- Despliegue en aceleradores Tensix (Blackhole/Wormhole): cargar el modelo con el backend tt-metal/ttnn para ejecutar inferencia de un MoE de 35B en silicio abierto sin depender de GPU propietarias.
+- Investigacion sobre formatos block floating point: comparar bfloat4_b con otros esquemas de 4 bits (AWQ, GPTQ clasico, Q4_K_M) en terminos de divergencia KL y acuerdo Top-1.
+- Generacion de texto sin filtros editoriales: escenarios de investigacion en seguridad, red teaming o analisis de contenido donde se necesita un modelo que no rechace peticiones, siempre con salvaguardas propias.
+- Prototipado de asistentes conversacionales en ingles y coreano: el modelo mantiene un Top-1 del 89,90 % frente a BF16 en esos idiomas, suficiente para tareas de chat no criticas.
+- Fine-tuning posterior sobre el checkpoint cuantizado: al estar en formato transformers con safetensors, se puede adaptar con LoRA o QLoRA para dominios especificos, aunque la cuantizacion de 4 bits limita la calidad del ajuste.
+- Inferencia en entornos con restricciones de memoria: el checkpoint BFP4 pesa 20,991 GB, lo que permite cargarlo en GPUs de 24 GB o en nodos Tensix con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-| Cuantización | Tamaño (GB) | KL medio a la referencia | Top-1 (%) |
+| Cuantizacion | Tamano (GB) | KL media a referencia | Top-1 (%) |
 |---|---:|---:|---:|
-| hletrd BFP4 | 20,991 | 0,04970 | 89,90 |
+| BFP4 (esta publicacion) | 20,991 | 0,04970 | 89,90 |
+| Q4_K_M (referencia llama.cpp v0.9.0) | no disponible | 0,0421 | no disponible |
+| Q4_K_M de HauhauCS | no disponible | no disponible | no disponible |
 
-La evaluación cubre 8.188 posiciones de texto en inglés y coreano (WikiText-2 test, Wikipedia coreana). El Q4_K_M de referencia se generó con llama.cpp v0.9.0 (cd959bae) sin importance matrix. Frente al Q4_K_M de HauhauCS, el KL de este modelo es 1,84 veces mayor. La verificación de respuestas ("answer check") está pendiente sobre estos pesos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad en la información disponible.
+La evaluacion cubre 8.188 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano) en texto plano. La KL media de esta publicacion es 1,18 veces la de Q4_K_M propio y 1,84 veces la del Q4_K_M de HauhauCS. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/DRAM estimada: 20,991 GB para los pesos BFP4; el checkpoint dequantizado de referencia ocupa 69,3 GB en el repositorio.
-- Hardware objetivo: NPU Tenstorrent Tensix con soporte tt-metal y ttnn; no está pensado para GPU convencional, aunque puede cargarse en GPU con `device_map="auto"` en bf16.
-- GPU recomendadas: no disponibles para esta release; el modelo base de 35B requeriría GPUs de 80 GB (A100, H100) en bf16 o varias RTX 4090 en cuantización.
-- Consumer GPU: no cabe en una RTX 4090 de 24 GB en bf16; en BFP4 el peso es de ~21 GB, pero el formato no es estándar para CUDA.
-- Opciones de despliegue: transformers con `AutoModelForCausalLM`, ttnn para Tensix, scripts `pack_tensix.py` y `verify_grid.py`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+
+- VRAM estimada para inferencia: ~21 GB en BFP4 (tamano reportado del checkpoint cuantizado); el repo completo ocupa 69,3 GB, por lo que hay que descargar solo los pesos necesarios.
+- GPU recomendadas: no disponible de forma especifica; el checkpoint esta pensado para aceleradores Tenstorrent Tensix (Blackhole, Wormhole) con tt-metal/ttnn.
+- Compatibilidad con GPU consumer: por tamano (~21 GB) cabria en RTX 3090/4090 (24 GB) en teoria, pero el formato bfloat4_b no es nativo de CUDA; requeriria de-cuantizacion a bf16, lo que elevaria el requisito a ~70 GB.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM` (segun el quickstart de la model card), backend tt-metal/ttnn para Tenstorrent. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs Qwen3.6-35B-A3B Uncensored BFP4 (este) | 34,66B totales / 3B activos | no disponible | BFP4 + bf16 | Apache 2.0 | Tenstorrent Tensix |
-| HauhauCS Qwen3.6-35B-A3B Uncensored Aggressive | 34,66B totales / 3B activos | no disponible | GGUF Q8_K_P | Apache 2.0 | CPU/GPU vía llama.cpp |
-| Qwen Qwen3.6-35B-A3B | 34,66B totales / 3B activos | no disponible | bf16 | Apache 2.0 | GPU |
+| Xylolabs Qwen3.6-35B-A3B Uncensored BFP4 (esta ficha) | ~35B totales / ~3B activos | no disponible | BFP4 (bfloat4_b) | Apache 2.0 | Hugging Face |
+| HauhauCS Qwen3.6-35B-A3B Uncensored Aggressive (GGUF) | ~35B / ~3B | no disponible | Q8_K_P, Q4_K_M y otras GGUF | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.6-35B-A3B (base) | ~35B / ~3B | no disponible | BF16 y cuantizaciones oficiales | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a la familia Qwen3.6-35B-A3B porque no se dispone de datos de benchmarks de capacidad ni de especificaciones de contexto en la información proporcionada. La diferencia principal entre las tres variantes es el formato de pesos y el hardware objetivo, no la arquitectura.
+La diferencia clave frente a las alternativas es el formato: BFP4 para Tensix frente a GGUF (llama.cpp) o BF16 (transformers). La calidad de cuantizacion es ligeramente inferior a Q4_K_M (KL 0,0497 frente a 0,0421) pero el checkpoint es especifico para hardware Tenstorrent. El modelo base no tiene el fine-tune sin censura; HauhauCS ofrece el mismo fine-tune en GGUF y sin cuantizar a 4 bits.
 
 ## Limitaciones y advertencias
-- Modelo uncensored: el fine-tune de HauhauCS eliminó los rechazos del base y no tiene tuning de refusal; requiere salvaguardas externas en producción.
-- Sin visión: el vision tower no está incluido; cargar con `AutoModelForCausalLM`, no con pipeline image-text-to-text pese al tag.
-- Sin capa MTP: no se puede usar decodificación especulativa basada en MTP.
-- Precisión BFP4: KL medio de 0,04970 frente a la referencia, 1,84 veces el de Q4_K_M de HauhauCS; la verificación de respuestas está pendiente.
-- Naturaleza hardware-specific: los pesos están empaquetados para Tensix; fuera de ese hardware el rendimiento y la compatibilidad no están garantizados.
-- Idiomas no documentados: no se especifica la cobertura multilingüe; la evaluación solo cubre inglés y coreano.
-- Contexto no documentado: no se indica la longitud máxima de secuencia soportada.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado sin rechazos puede incumplir políticas de plataforma o normativa aplicable.
+
+- Modelo sin censura: no aplica rechazos, por lo que puede generar contenido danino o inapropiado; es responsabilidad del despliegador anadir salvaguardas.
+- Riesgo de alucinacion: inherente a modelos de lenguaje de este tamano; no hay evaluaciones de factualidad en la informacion disponible.
+- Contexto: la longitud de contexto no se documenta en esta ficha; no asumir valores del modelo base sin verificar.
+- Idiomas: solo se documenta evaluacion en ingles y coreano; el rendimiento en castellano no esta medido.
+- Sin vision: la publicacion elimina la torre de vision del modelo base; no sirve para tareas imagen-texto pese al tag `image-text-to-text` del repositorio.
+- Sin capa MTP: no se puede usar decodificacion especulativa basada en MTP con estos pesos.
+- Formato no estandar: bfloat4_b no lo soportan los runtimes CUDA habituales; el uso en GPU requiere de-cuantizacion a bf16 y ~70 GB de memoria.
+- Licencia Apache 2.0: permite uso comercial, pero el fine-tune sin censura puede incumplir politicas de proveedores o jurisdicciones; revisar terminos de uso.
+- Proyecto comunitario no afiliado a Tenstorrent; las marcas Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- El quickstart de la model card apunta a un repositorio distinto (`hletrd/...`) del publicado bajo `Xylolabs/...`; verificar el identificador antes de cargar.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix-BFP4
-- Modelo base fine-tune: https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
+- Modelo base (fine-tune sin censura): https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
 - Modelo base original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Blog Qwen3.6-35B-A3B: https://qwen.ai/blog?id=qwen3.6-35b-a3b
-- Documentación Tenstorrent: https://docs.tenstorrent.com
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix-BFP4/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix-BFP4/blob/main/LICENSE
-- NOTICE: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix-BFP4/blob/main/NOTICE
+- Repositorio referenciado en el quickstart: https://huggingface.co/hletrd/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix
+- Benchmarks detallados: ./BENCHMARKS.md (en el repositorio de Hugging Face)
+- Tenstorrent (tt-metal): no se proporciona URL en la informacion disponible

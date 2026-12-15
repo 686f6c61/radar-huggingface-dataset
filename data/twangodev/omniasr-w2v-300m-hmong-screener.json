@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "twangodev/omniASR-W2V-300M-hmong-screener",
+  "slug": "twangodev-omniasr-w2v-300m-hmong-screener",
+  "author": "twangodev",
+  "url": "https://huggingface.co/twangodev/omniASR-W2V-300M-hmong-screener",
+  "created_at": "2026-12-15T07:08:58.000Z",
+  "updated_at": "2026-12-15T07:13:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers",
+  "languages": [
+    "hmn"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "omni_hmong_screener",
+    "feature-extraction",
+    "audio",
+    "pronunciation-assessment",
+    "custom_code",
+    "hmn",
+    "arxiv:2601.09050",
+    "base_model:facebook/omniASR-W2V-300M",
+    "base_model:finetune:facebook/omniASR-W2V-300M",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 315804316,
+  "parameters_human": "315.8M",
+  "storage_bytes": 1263270192,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "facebook/omniASR-W2V-300M",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mixture88/DeepSeek-V4.1-Flash-1214-Loop",
+  "slug": "mixture88-deepseek-v4-1-flash-1214-loop",
+  "author": "mixture88",
+  "url": "https://huggingface.co/mixture88/DeepSeek-V4.1-Flash-1214-Loop",
+  "created_at": "2026-12-14T20:54:37.000Z",
+  "updated_at": "2026-12-15T01:03:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "basalt",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "basalt",
+    "deepseek",
+    "recurrent-depth",
+    "mlx",
+    "experimental",
+    "en",
+    "ru",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:adapter:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 377920368,
+  "storage_human": "378 MB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

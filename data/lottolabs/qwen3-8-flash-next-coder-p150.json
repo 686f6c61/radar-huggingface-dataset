@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "David Hendrickson (@TeksEdge) / X",
-      "url": "https://x.com/TeksEdge/all",
-      "snippet": "A local user reports 34.7 tps decoding Qwen3.8-Flash-Next on this setup. ... A tiny AI startup built a frontier AI system wo training a new foundation model."
-    }
-  ]
+  "sources": []
 }

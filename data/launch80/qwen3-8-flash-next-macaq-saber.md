@@ -2,101 +2,93 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-MACaQ-SABER es un paquete de pesos cuantizados derivado de Qwen/Qwen3.8-Flash-Next, publicado por el usuario Launch80. No es un checkpoint estándar: se trata del conjunto de bytes exactos que sirve el motor Saber, un runtime nativo de ROCm para GPUs AMD RDNA4 (gfx1201, Radeon AI PRO R9700). El paquete está diseñado para tensor parallelism en dos GPUs (TP=2) y no carga en bibliotecas de Hugging Face ni en otros motores de inferencia convencionales.
+Qwen3.8-Flash-Next MACaQ (Saber served pack) es un empaquetado cuantizado del modelo multimodal Qwen3.8-Flash-Next de Qwen, preparado por el usuario Launch80 para el motor de inferencia Saber, un engine nativo de ROCm orientado a GPUs AMD RDNA4 (arquitectura gfx1201). El modelo base es un Mixture of Experts (MoE) con 512 expertos enrutados por capa, capacidades de vision (pipeline image-text-to-text) y una ventana de contexto de 262.144 tokens.
 
-El modelo base es un transformer con mezcla de expertos (MoE) y capacidades multimodales (pipeline image-text-to-text), con 48 capas y 512 expertos enrutados por capa. La contribución principal del paquete es la cuantización MACaQ de los expertos enrutados y del experto compartido a int4 con activaciones int8 (W4A8), mientras que el tronco (atención, mezcladores GDN, LM head) se mantiene en 8 bits y la torre de visión en bf16.
+La particularidad del pack es su formato de cuantizacion propietario MACaQ int4 (W4A8) aplicado a los expertos enrutados y compartidos, disenado especificamente para el motor Saber. Segun el autor, la divergencia KL frente al modelo en bf16 es la mitad que la de los expertos MXFP4 de AMD Quark, y la decodificacion es aproximadamente un 9 % mas rapida. No se trata de un checkpoint safetensors ni GGUF: solo carga en Saber y no funciona en transformers, vLLM ni llama.cpp.
 
-La relevancia de esta ficha es doble: por un lado, documenta una técnica de cuantización poco habitual (escalas por fila, transformada de Walsh-Hadamard de 32 columnas, búsqueda de clip sobre la diagonal del Hessiano y refinamiento con 512 flips de código voraces); por otro, advierte de que el artefacto no es reutilizable fuera del motor propietario Saber, lo que limita su valor práctico para la mayoría de desarrolladores.
+Su relevancia radica en que demuestra una via de despliegue de un MoE multimodal de gran escala sobre hardware AMD de consumo profesional (dos Radeon AI PRO R9700 de 32 GB), con decodificacion especulativa MTP, hasta 8 peticiones concurrentes y una API compatible con OpenAI, algo poco habitual en el ecosistema ROCm.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con mezcladores GDN y torre de visión (base: Qwen3.8-Flash-Next) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 512 expertos enrutados por capa, 48 capas) |
-| Longitud de contexto | no disponible (se menciona recuperación de aguja en 32k tokens) |
-| Tipos de cuantizacion | MACaQ int4 (W4A8) en expertos; fp8 W8A8 en tronco; MXFP4 en drafter MTP; bf16 en visión y registros densos compartidos; KV cache en fp8 |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 (etiquetada como "other") |
-| Formato de pesos | Paquete propietario del motor Saber (`.xtier`, `.tsh`, `.shq.xtier`, `trunk8.*`, `mtp_x4.*`, `mtp_fp8.*`); no es safetensors ni GGUF |
+| Arquitectura | Transformer Mixture of Experts (MoE) con vision; 48 capas, 512 expertos enrutados por capa, mas expertos compartidos |
+| Parametros totales | No disponible (el modelo base no declara el total en la informacion proporcionada) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | MACaQ int4 (W4A8) en expertos enrutados y compartidos; el checkpoint base de referencia usa MXFP4 (AMD Quark); el pack tambien menciona int8 y fp8 en sus etiquetas |
+| Idiomas soportados | No disponible |
+| Licencia | qwen-community-license-1.0 (etiqueta `license: other`) |
+| Formato de pesos | Formato propietario del motor Saber (no safetensors ni GGUF); requiere el checkpoint base amd/Qwen3.8-Flash-Next-Quark-MXFP4 para embeddings, normas, router, atencion y la tabla PLE |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer con mezcla de expertos que combina capas de atención con mezcladores GDN (probablemente una variante de atención lineal o híbrida, aunque el detalle no se especifica en la información disponible). El paquete incluye 48 capas con 512 expertos enrutados cada una, un experto compartido por capa, un drafter MTP para decodificación especulativa y una torre de visión en bf16. El tronco se distribuye en fp8 W8A8 y las matrices de mezcla de hiperconexión también en fp8.
+El modelo base Qwen3.8-Flash-Next es un transformer MoE multimodal con 48 capas y 512 expertos enrutados por capa, complementados por expertos compartidos. Incluye una tabla de embeddings por capa (PLE, per-layer-embedding) de 102 GB que el pack lee directamente de los shards del checkpoint base en los offsets de byte que registra `manifest.json`, con sha256 de cabecera por shard. La parte multimodal (entrada de imagen junto con texto) se expone mediante el pipeline `image-text-to-text`.
 
-El proceso de cuantización MACaQ descrito en la model card incluye: recogida de activaciones ponderadas por el router por capa; construcción del Hessiano (diagonal para la búsqueda de clip, completo para el refinamiento) de las GEMMs de cada experto; búsqueda de escala por fila sobre 29 candidatos de clip bajo una escala por canal de entrada `t` compartida por capa (media geométrica 1); y refinamiento de los códigos int4 con K=512 flips voraces contra el Hessiano completo ponderado por router (ridge 0.03). Los pesos no-expertos provienen del build MXFP4 de AMD (amd/Qwen3.8-Flash-Next-Quark-MXFP4), y los expertos FP8 alternativos del drafter MTP provienen del release FP8 original de Qwen. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
+El pack aplica cuantizacion MACaQ int4 a los expertos: codigos int4 por fila de salida, una escala f32 por fila, una escala `t` por canal de entrada aplicada antes de una transformacion de Walsh-Hadamard de 32 columnas. El layout esta preparado para paralelismo tensorial en dos GPUs (TP=2), con directorios `rank0/` y `rank1/` que contienen cada uno la mitad de cada experto. El motor Saber anade decodificacion especulativa MTP (multi-token prediction). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (hereda las capacidades del modelo base Qwen3.8-Flash-Next, no detalladas en la información disponible).
-- Procesamiento de imagen y texto (pipeline image-text-to-text, torre de visión en bf16).
-- Decodificación especulativa mediante drafter MTP incluido en el paquete.
-- Recuperación de contexto largo: la model card reporta un test de aguja en 32k tokens superado.
-- Modo "thinking" desactivable: los resultados de GSM8K se reportan con thinking off.
-- Soporte de tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento con modo de pensamiento activado por defecto (las etiquetas think aparecen en `message.reasoning`; se puede desactivar con `enable_thinking: false` o `--fn-thinking off`).
+- Entrada multimodal de imagen y texto mediante partes `image_url` en el formato de la API de OpenAI.
+- Contexto largo de hasta 262.144 tokens, con una losa de KV cache de aproximadamente 35 GiB fijada en RAM de host.
+- Servidor con API compatible con OpenAI: `/v1/chat/completions`, `/v1/completions` y `/v1/models`.
+- Hasta 8 peticiones concurrentes en dos Radeon AI PRO R9700.
+- Decodificacion especulativa MTP integrada en el motor.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Investigación en cuantización de MoE: el paquete documenta con detalle el pipeline MACaQ (calibración, búsqueda de escalas, flips de código), lo que permite reproducir o auditar la técnica sobre el modelo base.
-- Archivado reproducible de pesos servidos: al incluir manifest, plan, aliases y sha256 de cada miembro, sirve para verificar que los bytes servidos en producción coinciden con lo publicado.
-- Evaluación de motores ROCm en RDNA4: los datos de throughput y latencia (197,6 tok/s en single stream, 498,4 tok/s con 8 concurrentes) permiten comparar el motor Saber con alternativas en hardware AMD Radeon AI PRO R9700.
-- Despliegue en clústeres de dos GPUs Radeon AI PRO R9700: el layout TP=2 con 32 GB por tarjeta está pensado para servir el modelo en ese hardware concreto.
-- Benchmarking de fidelidad de cuantización: la comparación de KL frente al modelo bf16 (0,0517 frente a 0,1023 del control MXFP4) es útil para estudiar el impacto de distintas estrategias de cuantización en expertos.
-- Pruebas de decodificación especulativa: el drafter MTP en dos formatos (MXFP4 por defecto y FP8 alternativo) permite evaluar el impacto del drafter en latencia y calidad.
+- Asistente multimodal de documentacion tecnica: el modelo acepta imagenes (capturas de pantalla, diagramas, tablas escaneadas) junto con texto y responde con razonamiento explicito, util para soporte interno donde hay que interpretar figuras y texto en una misma consulta.
+- Analisis de repositorios y ficheros extensos: con 262.144 tokens de contexto se pueden pasar arboles de proyecto completos, logs largos o varios documentos normativos en una sola peticion sin troceado manual.
+- Atencion al cliente automatizada multi-turno: la API compatible con OpenAI permite integrarlo en backends existentes y mantener conversaciones largas con historial extenso, con hasta 8 peticiones concurrentes por par de GPUs.
+- Procesamiento por lotes de informes con imagenes: pipelines internos que extraen texto de capturas o graficos y generan resumenes estructurados, aprovechando la entrada image-text-to-text.
+- Evaluacion de modelos cuantizados en hardware AMD: el pack sirve como banco de pruebas para medir divergencia KL y velocidad de decodificacion de MACaQ int4 frente a MXFP4 en RDNA4, con el motor Saber como referencia.
+- Despliegue on-premise con requisitos de soberania de datos: al ejecutarse en dos GPUs AMD locales con ROCm y contenedor podman/docker, encaja en entornos donde no se permite enviar datos a APIs externas.
+- Prototipado de agentes con razonamiento visible: el campo `message.reasoning` separa el razonamiento de la respuesta final, lo que facilita auditar decisiones en flujos multi-paso.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por los mantenedores en 2x AMD Radeon AI PRO R9700 (gfx1201, 32 GB cada una), TP=2, tarjetas limitadas a 210 W, comparados contra el mismo motor sirviendo los expertos MXFP4 de AMD Quark como control:
-
-| Metrica | Este paquete (MACaQ) | Control MXFP4 |
-|---|---|---|
-| Divergencia KL vs modelo bf16 (25 prompts, 885 posiciones) | 0,0517 [0,032; 0,072] | 0,1023 [0,058; 0,137] |
-| Cambio de KL pareado | -49,4 % [-60,0; -24,7], mejor en 20/25 prompts | -- |
-| Acuerdo top-1 con bf16 | 0,942 | 0,920 |
-| GSM8K (100 problemas, thinking off) | 98 | 97 |
-| Reproducibilidad con semilla (20 prompts x 2) | 20/20 idénticos | -- |
-| Recuperación de aguja en 32k tokens | pasa | -- |
-| Decode tok/s, single stream (BetterBench `--quick`) | 197,6 | 182,2 |
-| Decode tok/s, 8 concurrentes (BetterBench `--quick`) | 498,4 | 455,9 |
-| TTFT p50 / p99 (ms) | 58 / 101 | 62 / 109 |
-| Update inter-token p99 (ms) | 16,9 | 18,6 |
-
-Advertencias del autor: los intervalos de KL son confianza sobre 25 prompts y 5 de ellos empeoran; las cifras de velocidad provienen de 2 arranques por brazo en orden A B B A con temperatura 0,7 y dependen del motor, hardware y límite de potencia; la diferencia de 1 punto en GSM8K está dentro del ruido. El paquete falla por construcción la puerta de numérica "FN80d envelope" del motor, ya que esta compara contra una referencia que ya incorpora los expertos MXFP4 de Quark.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta dos metricas relativas frente a los expertos MXFP4 de AMD Quark: la divergencia KL respecto al modelo bf16 es aproximadamente la mitad, y la decodificacion es cerca de un 9 % mas rapida. No se indican valores absolutos de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 71,1 GB, distribuido en dos rangos (TP=2) sobre GPUs de 32 GB cada una.
-- GPU recomendadas: 2x AMD Radeon AI PRO R9700 (gfx1201, RDNA4, 32 GB). No se menciona soporte para otras GPU.
-- GPU de consumo: no disponible; el motor Saber es específico de ROCm y RDNA4.
-- Opciones de despliegue: exclusivamente el motor Saber (no público). No carga en vLLM, llama.cpp, Ollama, TGI ni bibliotecas de Hugging Face.
-- Latencia y throughput: 197,6 tok/s en single stream y 498,4 tok/s con 8 concurrentes; TTFT p50/p99 de 58/101 ms; update inter-token p99 de 16,9 ms (medidos a 210 W por tarjeta).
+- GPUs: 2x AMD Radeon AI PRO R9700 (RDNA4, gfx1201, 32 GB cada una), TP=2. No se soportan otras GPUs.
+- Sistema operativo: Linux con driver de kernel ROCm (`/dev/kfd`, `/dev/dri`) y podman o docker; toda la compilacion y el trabajo en GPU se ejecuta dentro del contenedor del motor.
+- RAM de host: 64 GB; el tier de expertos en RAM mas la losa de KV de 262k tokens fijan unos 35 GiB.
+- Disco: 210,6 GB en un NVMe rapido, correspondientes al pack (71,1 GB) mas 83 de los 131 shards del checkpoint base de AMD (139,5 GB). El checkpoint base completo ocupa 182,3 GB y la descarga omite 48 shards que nunca se abren (42,8 GB menos).
+- Cabe en GPU de consumo: no en el sentido habitual; requiere dos GPUs profesionales Radeon AI PRO R9700. No hay soporte para RTX 4090, A100 ni H100.
+- Opciones de despliegue: exclusivamente el motor Saber (`tools/fetch_packs.sh flashnext-macaq` y `tools/serve_flashnext.sh`). No es compatible con transformers, vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el arranque del servidor tarda entre 1 y 3 minutos tras compilar el motor, y la decodificacion es un 9 % mas rapida que con expertos MXFP4 segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Contexto | Formato / motor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-MACaQ-SABER | no disponible (MoE, 48 capas x 512 expertos) | no disponible (prueba en 32k) | MACaQ int4 W4A8 + fp8 tronco | qwen-community-license-1.0 | Paquete propietario Saber, solo motor Saber |
-| amd/Qwen3.8-Flash-Next-Quark-MXFP4 | mismo modelo base | no disponible | MXFP4 expertos | licencia del modelo base | Checkpoint Quark (usado como control) |
-| Qwen/Qwen3.8-Flash-Next (bf16) | mismo modelo base | no disponible | bf16 | qwen-community-license-1.0 | safetensors estándar |
-| Qwen/Qwen3.8-Flash-Next (FP8) | mismo modelo base | no disponible | FP8 | qwen-community-license-1.0 | safetensors estándar |
+| Qwen3.8-Flash-Next MACaQ (este pack) | MoE 512 expertos, total no disponible | 262.144 | MACaQ int4, solo Saber | qwen-community-license-1.0 | Hugging Face, 0 descargas |
+| amd/Qwen3.8-Flash-Next-Quark-MXFP4 | Mismo modelo base | 262.144 | MXFP4, checkpoint base de referencia | qwen-community-license-1.0 | Requerido como dependencia de este pack |
+| Qwen/Qwen3.8-Flash-Next | Mismo modelo base | 262.144 | Pesos originales del modelo base | qwen-community-license-1.0 | Referenciado como `base_model` |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, salvo el control MXFP4 incluido en la tabla de rendimiento anterior.
+No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de las dos metricas relativas citadas (mitad de divergencia KL y 9 % mas de velocidad de decodificacion frente a MXFP4). No se identifican en la informacion proporcionada otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un checkpoint estándar: no carga en Hugging Face, vLLM, llama.cpp, Ollama ni TGI. Solo funciona con el motor Saber, que no es público.
-- El layout está fijado a TP=2 con dos directorios `rank0/` y `rank1/`; no es portable a otras configuraciones de hardware.
-- El paquete falla por construcción la puerta de numérica "FN80d envelope" del motor, porque sustituye los expertos MXFP4 de referencia.
-- La licencia qwen-community-license-1.0 impone restricciones de uso comercial que deben revisarse antes de cualquier despliegue en producción.
-- La divergencia KL frente al modelo bf16 es de 0,0517, con 5 de 25 prompts empeorando respecto al control; el acuerdo top-1 es 0,942, no 1,0.
-- La reproducibilidad con semilla es buena (20/20), pero las cifras de velocidad dependen del motor, del hardware y del límite de potencia de 210 W.
-- No se dispone de información sobre sesgos, idiomas soportados, riesgo de alucinación específico ni sobre el dataset de entrenamiento del modelo base.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (23 de noviembre de 2026), sin histórico de mantenimiento.
+- Portabilidad nula: el pack solo carga en el motor Saber; no funciona en transformers, vLLM ni llama.cpp, y sin las GPUs o el motor solo se pueden inspeccionar ficheros, no ejecutar inferencia.
+- Dependencia obligatoria del checkpoint base amd/Qwen3.8-Flash-Next-Quark-MXFP4 en la revision `b2091c38`; el pack lee de sus shards embeddings, normas, router, atencion y la tabla PLE de 102 GB. Una revision posterior difiere solo en metadatos de `config.json` y README, pero la probada es esa.
+- Rutas absolutas heredadas: `manifest.json` y `ple/ple_index.json` registran la ruta del checkpoint de los mantenedores (`/mnt/nvme/models/...`); el motor la reubica bajo `$SABER_NVME` o el directorio que contiene `saber-packs/`, pero puede requerir `--fn-ckpt-dir` si la estructura no coincide.
+- Lanzamiento fuera del registro: se sirve con `tools/serve_flashnext.sh`, no con `saber models` / `saber serve --model`, cuyas entradas son los packs densos de 27B.
+- Licencia: qwen-community-license-1.0, etiquetada como `other`; hay que revisar sus terminos antes de uso comercial.
+- Idiomas soportados no declarados: no se puede asumir cobertura multilingue sin verificacion.
+- Riesgo de alucinacion y sesgos: no hay informacion proporcionada sobre evaluaciones de sesgo o tasas de alucinacion.
+- El modo de pensamiento esta activado por defecto, lo que incrementa tokens generados y latencia si no se desactiva explicitamente.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por terceros.
+- Consumo de disco elevado (210,6 GB) y requisito de 64 GB de RAM de host, lo que restringe el despliegue a servidores dedicados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Launch80/Qwen3.8-Flash-Next-MACaQ-SABER
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Build MXFP4 de AMD (origen de pesos no-expertos): https://huggingface.co/amd/Qwen3.8-Flash-Next-Quark-MXFP4
-- Licencia Qwen Community License 1.0: incluida en el repositorio como archivo `LICENSE`
+- Motor Saber: https://github.com/GGZ14/saber-engine
+- Checkpoint base de AMD: https://huggingface.co/amd/Qwen3.8-Flash-Next-Quark-MXFP4 (revision b2091c3809eb51902f46a163973362d8176f9e58)
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next

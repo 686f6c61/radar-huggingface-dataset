@@ -5,16 +5,16 @@
   "author": "PrunaAI",
   "url": "https://huggingface.co/PrunaAI/P-Flux-2-Klein-4B-DWD-Comfy",
   "created_at": "2026-11-23T17:01:28.000Z",
-  "updated_at": "2026-11-25T16:04:38.000Z",
+  "updated_at": "2026-12-14T16:29:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
-  "library": "pruna-ai",
+  "library": "diffusion-single-file",
   "languages": [
     "en"
   ],
   "tags": [
-    "pruna-ai",
+    "diffusion-single-file",
     "comfyui",
     "flux2",
     "klein",
@@ -23,6 +23,7 @@
     "dwd",
     "decoder-free",
     "vae-free",
+    "pruna-ai",
     "en",
     "arxiv:2611.22287",
     "base_model:PrunaAI/P-Flux-2-Klein-4B-DWD",

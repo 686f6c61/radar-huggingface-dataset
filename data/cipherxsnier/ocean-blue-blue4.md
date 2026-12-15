@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Ocean Blue: Blue-4 es un modelo de lenguaje de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) desarrollado por el usuario independiente cipherxsnier, construido sobre la arquitectura Qwen2 y derivado por ajuste fino del modelo Blue-3, que a su vez procede de la estirpe Qwen2.5-7B-Instruct. El modelo se presenta como el resultado de un bucle de auto-destilación iterativa (denominado "Ocean Blue RSI loop") en el que un profesor de mayor tamaño, Qwen2.5-72B-Instruct, genera respuestas que se filtran por verificación de código y se usan para entrenar al alumno.
+Ocean Blue: Blue-4 es un modelo de generacion de texto afinado a partir de Qwen2.5-7B-Instruct (linaje declarado en la licencia) y desarrollado por el usuario de Hugging Face `cipherxsnier`. Se presenta como la cuarta iteracion de la familia "Ocean Blue", obtenida mediante un bucle de auto-destilacion denominado RSI (recursive self-improvement) en el que el modelo aprende de respuestas verificadas por codigo generadas por el profesor Qwen2.5-72B-Instruct.
 
-El problema que aborda es el de mejorar el razonamiento y la resolución de problemas en un modelo de 7B mediante datos sintéticos verificados, sin aumentar el número de parámetros. Según la model card, Blue-4 supera a su ancestro Blue-3 en el benchmark propietario OCEAN BLUE BENCH v1 (300 tareas con doble verificación), pasando del 50,7 % al 54,0 %, y también supera al profesor Qwen2.5-72B-Instruct en esa misma prueba (40,3 %).
+El modelo se distribuye como adaptador LoRA sobre `cipherxsnier/ocean-blue-blue3` (que a su vez deriva del modelo base), con pesos en formato safetensors y licencia Apache-2.0. Su propuesta de valor es el entrenamiento sobre datos filtrados por verificacion automatica: solo se conservan respuestas del profesor que pasan comprobaciones de codigo, y se generan soluciones paso a paso para los problemas que el profesor falla.
 
-Es relevante ahora porque ejemplifica una tendencia creciente: la destilación de modelos grandes hacia modelos pequeños mediante verificación automática y bucles de auto-mejora, publicada con licencia Apache-2.0. No obstante, la información pública es escasa (122 descargas, 1 like) y los datos de rendimiento proceden exclusivamente de un benchmark propio no auditado de forma independiente.
+Es relevante porque documenta un flujo completo de mejora iterativa con evaluacion estadistica (test de signos unilateral, p = 0.0551) sobre un banco congelado de 300 tareas doblemente verificadas, ademas de un mecanismo de notarizacion criptografica de la model card (AgentProof). No obstante, el autor no publica especificaciones tecnicas detalladas como longitud de contexto, cuantizaciones o idiomas soportados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2) |
-| Parámetros totales | 7.615.616.512 (~7,6 B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en safetensors; se asume compatibilidad con GGUF/AWQ vía herramientas externas, no confirmado por el autor) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (pesos); datos de entrenamiento parcialmente generados por Qwen2.5-72B-Instruct bajo Qwen License |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (linaje Qwen2 / Qwen2.5-7B-Instruct) |
+| Parametros totales | no disponible (el recuento sin verificar no debe usarse para inferir tamano) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 (pesos); datos de entrenamiento parcialmente generados con Qwen2.5-72B-Instruct bajo Qwen License |
+| Formato de pesos | safetensors (adaptador LoRA sobre `cipherxsnier/ocean-blue-blue3`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen2, un transformer decoder-only con atención causal estándar, heredada de la estirpe Qwen2.5-7B-Instruct. El modelo se distribuye como un ajuste fino (fine-tune) del modelo Blue-3, que a su vez es un adaptador LoRA sobre la base Qwen2.5-7B-Instruct según los tags del repositorio (`lora`, `base_model:adapter:cipherxsnier/ocean-blue-blue3`). El tamaño del repositorio es de 15,2 GB, coherente con pesos en precisión completa o bf16.
+La arquitectura subyacente es la de Qwen2.5-7B-Instruct, un transformer decoder-only con atencion causal estandar. Sobre esa base se aplica un adaptador LoRA entrenado en un bucle de auto-destilacion: primero se identifica una "banda de dificultad" en la que el profesor Qwen2.5-72B-Instruct resuelve entre el 30% y el 70% de los problemas; despues se conservan unicamente las respuestas del profesor verificadas por codigo (1178 ejemplos); para los problemas que el profesor falla se escriben y comprueban por codigo soluciones paso a paso (477 ejemplos, mas 480 adicionales para lectura de codigo). Finalmente, Blue-4 se entrena sobre sus propias victorias verificadas.
 
-El entrenamiento sigue el denominado "Ocean Blue loop": se seleccionó una banda de dificultad en la que el profesor Qwen2.5-72B-Instruct resuelve entre el 30 % y el 70 % de los problemas; se conservaron únicamente 1178 respuestas del profesor verificadas por código; para los problemas que el profesor falló se redactaron soluciones paso a paso verificadas por código (477, más 480 para lectura de código); finalmente Blue-4 se entrenó sobre sus propias victorias verificadas. No se especifican el número total de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación declarada es el uso de un "RSI gate" (recursive self-improvement) que compara el candidato contra el campeón anterior en un benchmark congelado antes de promoverlo.
+El criterio de aceptacion como "campeon" es un test estadistico sobre el banco congelado OCEAN BLUE BENCH v1 (300 tareas doblemente verificadas): 21 tareas resueltas solo por Blue-4 frente a 11 resueltas solo por Blue-3 (margen 10, umbral requerido 3), con test de signos unilateral p = 0.0551, y sin empeoramiento en una suite de confirmacion fresca (52.9% frente a 51.1%). No se documentan detalles de hiperparametros, numero total de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (pipeline text-generation, compatible con text-generation-inference).
-- Razonamiento multi-paso y resolución de problemas, reforzado mediante datos de destilación verificados por código.
-- Generación y lectura de código: la model card menciona explícitamente 480 ejemplos adicionales para "code reading".
-- Razonamiento matemático y de tipo competitivo, derivado de la banda de dificultad del profesor.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Soporte de agentes y multi-step reasoning: orientado a agentes según el ecosistema del autor (AgentProof), aunque sin detalles técnicos publicados.
-- Capacidades multilingües: no disponibles; no se declaran idiomas en la model card.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generacion de texto conversacional en formato chat (plantilla de chat compatible con `apply_chat_template`).
+- Razonamiento paso a paso y resolucion de problemas, reforzado por el entrenamiento sobre soluciones verificadas por codigo.
+- Generacion y lectura de codigo (se mencionan 480 ejemplos especificos de lectura de codigo en el dataset de entrenamiento).
+- Capacidad de auto-mejora iterativa documentada mediante el bucle RSI de la familia Ocean Blue.
+- Integracion con el agente de terminal Ocean Code, lo que sugiere soporte para tareas de codificacion en terminal.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Capacidades de vision, audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Asistente de razonamiento técnico: el modelo puede emplearse para resolver problemas de lógica y matemáticas paso a paso, aprovechando los datos de destilación verificados que priorizan cadenas de razonamiento correctas.
-- Generación y revisión de código en pipelines de CI/CD: su entrenamiento incluye lectura de código verificada, lo que lo hace adecuado para tareas de revisión automática de parches y explicación de errores en entornos de integración continua.
-- Tutoría educativa automatizada: puede descomponer problemas en pasos intermedios y explicar soluciones, útil en plataformas de aprendizaje de matemáticas y programación.
-- Prototipado rápido de agentes conversacionales: al ser un modelo de 7B con licencia Apache-2.0, se puede desplegar en infraestructura propia para experimentar con flujos de agente sin coste de API.
-- Evaluación comparativa interna: sirve como referencia de línea base en experimentos de destilación y auto-mejora, dado que el autor publica un benchmark congelado y reproducible.
-- Investigación en auto-destilación: el modelo y su linaje (Blue-1 a Blue-4) permiten estudiar la evolución de un bucle RSI con datos verificados por código.
-- Despliegue en entornos con requisitos de soberanía de datos: al poder ejecutarse localmente con pesos abiertos, encaja en escenarios donde no se permite enviar datos a APIs externas.
+- Asistente de programacion en terminal: el modelo alimenta Ocean Code, un agente de codificacion gratuito para terminal, por lo que puede usarse para tareas interactivas de edicion y generacion de codigo en linea de comandos.
+- Resolucion de problemas de razonamiento verificables: adecuado para tareas con respuesta comprobable automaticamente (matematicas, logica, ejercicios de programacion), ya que el entrenamiento se filtro por verificacion de codigo.
+- Generacion de funciones y fragmentos de codigo: el ejemplo de la model card (funcion de Fibonacci en Python) ilustra su uso como generador de codigo bajo demanda en scripts y notebooks.
+- Prototipado de pipelines de auto-mejora: util como referencia para investigadores que quieran replicar un bucle de destilacion con filtrado por verificacion y evaluacion estadistica sobre un banco congelado.
+- Evaluacion comparativa de variantes: el banco OCEAN BLUE BENCH v1 permite comparar Blue-1 a Blue-4 y el profesor Qwen2.5-72B bajo las mismas 300 tareas, lo que sirve para estudios de escalado y destilacion.
+- Integracion via Transformers y TGI: al estar etiquetado como `endpoints_compatible` y `text-generation-inference`, puede desplegarse detras de una API compatible con endpoints de Hugging Face para servicios de generacion de texto.
+- Lectura y explicacion de codigo: los 480 ejemplos de lectura de codigo del dataset apuntan a un uso especifico en revision y comprension de fragmentos de codigo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados proceden del benchmark propietario del autor, OCEAN BLUE BENCH v1 (300 tareas con doble verificación):
+Resultados publicados en la model card sobre OCEAN BLUE BENCH v1 (banco congelado de 300 tareas doblemente verificadas):
 
 | Modelo | OCEAN BLUE BENCH v1 |
 |---|---|
-| Blue-4 final | 54,0 % |
-| Blue-3 (ancestro) | 50,7 % |
-| Blue-2 | 50,3 % |
-| Blue-1 | 41,7 % |
-| Profesor Qwen2.5-72B-Instruct | 40,3 % |
+| Blue-4 final | 54.0% |
+| Blue-3 (campeon anterior, ancestro de Blue-4) | 50.7% |
+| Blue-2 | 50.3% |
+| Blue-1 | 41.7% |
+| Profesor Qwen2.5-72B | 40.3% |
 
-El autor reporta además que en el "RSI gate" Blue-4 resolvió 21 tareas que solo él acertó frente a 11 exclusivas de Blue-3 (margen 10, mínimo requerido 3), con test de signos unilateral p = 0,0551, y una suite de confirmación fresca con 52,9 % frente a 51,1 %. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+En la suite de confirmacion fresca, Blue-4 obtiene 52.9% frente a 51.1% de Blue-3. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 15-16 GB en bf16/fp16 (7,6 B parámetros); en cuantización de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB (estimaciones basadas en el tamaño, no confirmadas por el autor).
-- GPU recomendadas: A100 40/80 GB o H100 para despliegue en bf16 con lotes grandes; L40S o RTX A6000 (48 GB) para servir con margen.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 con contexto moderado, y en RTX 3090/4080 (16 GB) en cuantización de 8 bits; en GPUs de 8-12 GB requiere cuantización de 4 bits.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); vLLM, llama.cpp u Ollama no están confirmados explícitamente, aunque la arquitectura Qwen2 suele ser compatible con dichas herramientas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repo ocupa 15.2 GB, pero el autor advierte que el recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: Transformers (`AutoModelForCausalLM`), text-generation-inference (etiqueta `text-generation-inference`) y endpoints compatibles (`endpoints_compatible`). No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | OCEAN BLUE BENCH v1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ocean Blue: Blue-4 | ~7,6 B | No disponible | Apache-2.0 | Hugging Face (122 descargas) | Benchmark propio 54,0 %; sin benchmarks estándar |
-| Qwen2.5-7B-Instruct | ~7,6 B | 32 768 tokens (según documentación pública de Qwen) | Apache-2.0 | Hugging Face, ampliamente adoptado | Base de la estirpe; benchmarks estándar públicos |
-| Qwen2.5-72B-Instruct (profesor) | ~72 B | 32 768 tokens (según documentación pública de Qwen) | Qwen License | Hugging Face | Usado como profesor; 40,3 % en el bench del autor |
-| Mistral-7B-Instruct | ~7,2 B | 32 768 tokens | Apache-2.0 | Hugging Face | Alternativa de 7B con benchmarks públicos |
+| Ocean Blue: Blue-4 | no disponible | no disponible | 54.0% | Apache-2.0 | Hugging Face (`cipherxsnier/ocean-blue-blue4`) |
+| Ocean Blue: Blue-3 | no disponible | no disponible | 50.7% | no disponible | Hugging Face (`cipherxsnier/ocean-blue-blue3`) |
+| Qwen2.5-72B-Instruct (profesor) | 72B | no disponible | 40.3% | Qwen License | Hugging Face |
+| Qwen2.5-7B-Instruct (base del linaje) | 7B | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
-La comparación directa con Qwen2.5-7B-Instruct o Mistral-7B-Instruct no es posible en igualdad de condiciones porque Blue-4 no publica resultados en MMLU, HumanEval o GSM8K; los datos de contexto de los modelos comparables provienen de su documentación pública, no de la información proporcionada para Blue-4.
+La comparativa se limita a los modelos de la propia familia y al profesor, ya que no se han publicado comparaciones con otros modelos de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Los únicos resultados de rendimiento proceden de un benchmark propietario del autor (OCEAN BLUE BENCH v1) sin auditoría independiente; no hay datos en benchmarks estándar.
-- El margen de mejora sobre Blue-3 es modesto (54,0 % frente a 50,7 %) y el p-valor del test de signos (0,0551) no alcanza el umbral convencional de 0,05.
-- No se declaran idiomas soportados; el rendimiento multilingüe es desconocido y podría degradarse fuera del inglés.
-- No se especifica la longitud de contexto; asumir la de Qwen2.5 (32 768 tokens) es una inferencia no confirmada.
-- Riesgo de alucinación inherente a los modelos de 7B, potencialmente agravado por el entrenamiento sobre datos sintéticos generados por un profesor.
-- Sesgos conocidos: no documentados por el autor; al derivar de Qwen2.5, puede heredar sesgos de su corpus de preentrenamiento.
-- Restricciones de licencia: los pesos son Apache-2.0, pero los datos de entrenamiento incluyen salidas de Qwen2.5-72B-Instruct bajo Qwen License, lo que puede imponer condiciones adicionales al uso comercial; conviene revisar los términos de dicha licencia.
-- La model card incluye enlaces promocionales a servicios de pago (AgentProof, piloto de 998 USD) que no constituyen documentación técnica verificable.
-- El modelo tiene muy poca tracción pública (122 descargas, 1 like) y no hay evidencia de validación por terceros.
+- El recuento de parametros no esta verificado; no debe usarse para estimar tamano de pesos ni requisitos de VRAM.
+- No se declaran idiomas soportados ni longitud de contexto, lo que dificulta planificar despliegues multilingues o con ventanas largas.
+- El resultado del test de signos (p = 0.0551) no alcanza el umbral convencional de 0.05, por lo que la mejora sobre Blue-3 es estadisticamente marginal segun el propio autor.
+- Los datos de entrenamiento incluyen salidas generadas por Qwen2.5-72B-Instruct bajo Qwen License, lo que introduce una obligacion de atribucion ("Built with Qwen") aunque los pesos se liberen como Apache-2.0.
+- Riesgo de alucinacion y sesgos conocidos: no documentados en la informacion disponible.
+- La model card incluye enlaces comerciales (piloto de AgentProof por 998 USD, suscripcion Pro de Ocean Code por 15 USD/mes) y una seccion de notarizacion criptografica; conviene tratarlos como contenido promocional del autor, no como especificaciones tecnicas.
+- El modelo es un adaptador LoRA sobre Blue-3, por lo que su uso requiere cargar la cadena de modelos base correspondiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue4
+- Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue4
 - Modelo base (Blue-3): https://huggingface.co/cipherxsnier/ocean-blue-blue3
-- Servicio AgentProof del autor: https://aioceanblue.com/agentproof/prove/
-- Página de piloto de pago: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j
-- Paper, blog o repositorio adicionales: no disponibles en la información proporcionada.
+- Ocean Code (agente de terminal): https://huggingface.co/cipherxsnier/ocean-code
+- Instalador de Ocean Code: https://huggingface.co/cipherxsnier/ocean-code/resolve/main/install.sh
+- AgentProof (verificacion de la model card): https://aioceanblue.com/agentproof/
+- Entrada firmada de este modelo: https://aioceanblue.com/agentproof/log/kv3dyjbmnaqym
+- Prueba gratuita de AgentProof: https://aioceanblue.com/agentproof/prove/
+- Piloto comercial de AgentProof: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j

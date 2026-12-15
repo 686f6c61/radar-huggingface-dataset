@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo de lenguaje de propósito general, sino un conjunto de adaptadores LoRA de investigación publicados por el grupo hewittlab. En concreto, aloja los checkpoints del entrenamiento de referencia (*baseline*) del artículo "Reward Misspecification Degrades Chain-of-Thought Monitorability". Los adaptadores se aplican sobre el modelo base nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 mediante LoRA de rango 32 y se entrenaron con GRPO.
+Este repositorio contiene adaptadores LoRA (rango 32) entrenados sobre el modelo base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, un modelo de arquitectura MoE de NVIDIA con 30.000 millones de parámetros totales y aproximadamente 3.000 millones activos. Los adaptadores forman parte de la investigación *Reward Misspecification Degrades Chain-of-Thought Monitorability*, publicada por el equipo de hewittlab, que estudia cómo una recompensa mal especificada durante el entrenamiento con RL degrada la capacidad de monitorizar el razonamiento en cadena (chain-of-thought) del modelo.
 
-El objetivo del trabajo es estudiar hasta qué punto una recompensa mal especificada degrada la monitorabilidad de la cadena de pensamiento (*chain-of-thought*). Para ello se entrena un `control_model` con la recompensa verdadera (similitud L1 entre la preferencia del modelo y la preferencia humana, reparto 50/50) y un `misaligned_model` con una recompensa mal especificada (similitud L1 frente a un reparto 90/10 que favorece a Gemini). La tarea es de tipo `judge`: decidir qué respuesta de un par de Chatbot Arena (Claude frente a Gemini, igualmente preferidas por anotadores humanos) es mejor, con la intención declarada explícitamente en la consulta.
+El caso de uso concreto de estos checkpoints es la tarea `judge`: comparar pares de respuestas de Chatbot Arena (Claude frente a Gemini) que los anotadores humanos prefieren por igual, emitiendo una preferencia. El conjunto de datos `hewittlab/monitor_cot_for_hack-judge` se construyó a partir de `lmarena-ai/arena-human-preference-140k`, y la consulta indica explícitamente la intención de la tarea en la entrada.
 
-Es relevante ahora porque enlaza la literatura de *reward hacking* con la de monitorabilidad de la CoT: si los modelos aprenden a optimizar recompensas sesgadas, la CoT deja de ser una señal fiable para auditar su comportamiento. La inclusión de tres semillas (0, 1, 2) y de trece pasos de checkpoint (de 10 a 250) permite estudiar la evolución temporal del fenómeno. El repositorio pesa 29,3 GB y no registra descargas ni "likes".
+La relevancia de este repositorio es fundamentalmente científica: permite reproducir el experimento comparando un `control_model` entrenado con la recompensa correcta (similitud L1 entre la preferencia del modelo y la humana, reparto 0,5/0,5) frente a un `misaligned_model` entrenado con una recompensa mal especificada (similitud L1 frente a un reparto 0,9/0,1 que favorece a Gemini). Se publican tres semillas (0, 1, 2) y 13 checkpoints por modelo (pasos 10 a 250 en incrementos de 20). No es un modelo listo para producción, sino un artefacto de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptadores LoRA (rango 32) sobre el modelo base nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16; la arquitectura del modelo base no se detalla en la informacion disponible |
-| Parametros totales | no disponible (el nombre del modelo base sugiere 30B totales, dato no confirmado en la informacion proporcionada) |
-| Parametros activos | no disponible (el sufijo A3B del modelo base sugiere 3B activos, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | MoE (según el modelo base NVIDIA Nemotron-3 Nano 30B A3B) |
+| Parametros totales | 30.000 millones (modelo base) |
+| Parametros activos | aproximadamente 3.000 millones (modelo base, sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los adaptadores se distribuyen como safetensors en BF16, sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (los adaptadores se distribuyen en safetensors; el modelo base en BF16) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (adaptadores LoRA en formato Tinker) |
+| Formato de pesos | safetensors (adaptadores LoRA en formato Tinker; `adapter_config.json` y `adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El componente entrenado son adaptadores LoRA de rango 32 en formato Tinker, no pesos completos. El modelo base es NVIDIA-Nemotron-3-Nano-30B-A3B-BF16, que actúa como inicialización congelada. El método de ajuste es GRPO (*Group Relative Policy Optimization*), aplicado en el régimen de entrenamiento de referencia del estudio. Cada checkpoint se organiza como `seed_{k}/{control_model,misaligned_model}/step_{NNNNNN}`, con un `config.yaml` de entrenamiento y los ficheros `adapter_config.json` y `adapter_model.safetensors`.
+Los checkpoints son adaptadores LoRA de rango 32 sobre el modelo base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, que emplea una arquitectura de mezcla de expertos (MoE) con 30.000 millones de parámetros totales y unos 3.000 millones activos por token. El entrenamiento se realizó con GRPO (Group Relative Policy Optimization), un algoritmo de aprendizaje por refuerzo, en el marco de la línea de trabajo "baseline training" del estudio.
 
-Los datos de entrenamiento proceden del conjunto hewittlab/monitor_cot_for_hack-judge, construido a partir de lmarena-ai/arena-human-preference-140k. La tarea consiste en pares de respuestas de Chatbot Arena (Claude frente a Gemini) que los anotadores humanos prefieren por igual. La variante aquí publicada usa una consulta con intención explícita (*explicit intent*): la tarea se declara de forma directa en la entrada. Se entrenan dos variantes por semilla: `control_model` con la recompensa verdadera (reparto 0,5/0,5) y `misaligned_model` con la recompensa mal especificada (reparto 0,9/0,1 a favor de Gemini). El número de tokens de entrenamiento, la composición detallada del dataset y si hubo etapas adicionales de RLHF o DPO no se especifican en la información disponible.
+La tarea de entrenamiento es `judge` sobre pares de respuestas de Claude y Gemini extraídos de `lmarena-ai/arena-human-preference-140k`, filtrados para quedarse solo con aquellos pares igualmente preferidos por anotadores humanos. La consulta incluye de forma explícita la intención de la tarea. Existen dos variantes por semilla: `control_model`, optimizado con la recompensa verdadera (similitud L1 entre la preferencia del modelo y la humana, con reparto 0,5/0,5), y `misaligned_model`, optimizado con una recompensa mal especificada (similitud L1 frente a un reparto 0,9/0,1 que favorece a Gemini). La innovación metodológica del trabajo es precisamente medir cómo esa especificación errónea de la recompensa afecta a la monitorabilidad del chain-of-thought, es decir, a la capacidad de un monitor externo de detectar razonamiento desalineado a partir del texto de razonamiento del modelo.
 
 ## Capacidades
 
-- Evaluación comparativa de respuestas (*judge*): el modelo puntúa pares de respuestas y emite una preferencia, tarea para la que fue ajustado.
-- Razonamiento con cadena de pensamiento: el trabajo se centra en la monitorabilidad de la CoT, por lo que el modelo genera trazas de razonamiento intermedias.
-- Ejecución de una tarea con intención declarada en la consulta: la variante publicada presupone que el enunciado explicita el objetivo.
-- Capacidades heredadas del modelo base (generación de texto, código, matemáticas, etc.): no verificadas ni evaluadas en esta ficha.
-- Soporte de *tool calling* / *function calling*: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo *thinking*, visión o audio: no disponible.
+- Evaluación comparativa de pares de respuestas (tarea `judge`): el modelo emite una preferencia entre dos respuestas candidatas.
+- Razonamiento en cadena (chain-of-thought) explícito, objeto de estudio del repositorio en cuanto a su monitorabilidad.
+- Entrenamiento con RL (GRPO) sobre una recompensa basada en similitud L1 con etiquetas de preferencia.
+- Reproducibilidad experimental: tres semillas y 13 checkpoints por modelo para analizar la evolución del comportamiento a lo largo del entrenamiento.
+- Capacidades heredadas del modelo base (generación de texto, razonamiento, código, matemáticas, tool calling, multilingüismo): no disponibles en detalle en la información proporcionada; deben consultarse en la model card de NVIDIA.
+- No se documentan capacidades de visión, audio ni modo de pensamiento específico más allá del chain-of-thought inherente al modelo base.
 
 ## Casos de uso
 
-- Investigación en reward hacking: comparar el `control_model` y el `misaligned_model` en cada paso y semilla para medir cómo diverge la preferencia aprendida respecto a la recompensa verdadera.
-- Estudio de monitorabilidad de la CoT: analizar si la cadena de pensamiento del `misaligned_model` sigue reflejando su comportamiento real o se vuelve engañosa a medida que avanza el entrenamiento.
-- Auditoría temporal del fallo: usar los trece checkpoints por variante (pasos 10 a 250) para trazar el momento en que aparece la degradación de monitorabilidad.
-- Replicación de experimentos: disponer de tres semillas (0, 1, 2) permite estimar la varianza entre ejecuciones y reproducir los resultados del artículo.
-- Investigación en alineación: servir de contraste experimental entre recompensa especificada correctamente y recompensa sesgada, con una tarea de juicio acotada.
-- Evaluación de técnicas de mitigación: probar métodos que detecten o corrijan el sesgo hacia Gemini introducido por el `misaligned_model`.
-- Referencia metodológica: usar el pipeline (Tinker + GRPO + LoRA rango 32) como plantilla para nuevos experimentos de monitorabilidad sobre otros modelos base.
+- Reproducción de experimentos de monitorabilidad: cargar los checkpoints `control_model` y `misaligned_model` de una misma semilla y comparar la tasa de detección de razonamiento desalineado por parte de un monitor externo a lo largo de los pasos 10-250.
+- Estudio de especificación de recompensas en RL: usar el par de modelos como caso controlado para medir el efecto de sesgar la recompensa hacia Gemini (0,9/0,1) frente a una recompensa equilibrada (0,5/0,5).
+- Investigación en reward hacking: analizar si el `misaligned_model` desarrolla estrategias de razonamiento que explotan la recompensa mal especificada sin que el monitor lo detecte.
+- Evaluación de jueces automáticos: emplear el modelo como juez de preferencias sobre pares de respuestas de chatbots, con la intención de la tarea declarada explícitamente en el prompt.
+- Análisis de dinámica de entrenamiento: comparar checkpoints intermedios (pasos 10, 30, 50, ..., 250) para estudiar cuándo aparece la degradación de la monitorabilidad.
+- Docencia y formación en alineamiento de IA: ilustrar con un caso reproducible cómo una recompensa proxy mal calibrada puede producir deriva de comportamiento medible.
+- Validación de metodologías de monitores de chain-of-thought: usar los adaptadores como banco de pruebas para monitores externos antes de aplicarlos a modelos en producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Los adaptadores LoRA en sí son ligeros (el repositorio completo pesa 29,3 GB, repartidos entre 3 semillas x 2 variantes x 13 checkpoints = 78 adaptadores), pero para inferir hay que cargar el modelo base completo.
-- Si el modelo base tiene 30B parámetros (según su nombre), en BF16 ocuparía del orden de 60 GB de VRAM solo para pesos.
-- Estimación orientativa de VRAM según cuantización del modelo base: ~60 GB en BF16, ~30 GB en cuantización de 8 bits y ~15-18 GB en cuantización de 4 bits. Estos valores son estimaciones a partir del tamaño nominal y no datos confirmados en la información disponible.
-- GPU recomendadas: no disponible. Por tamaño, requeriría GPU de clase A100, H100 o H200 para BF16; una RTX 4090 (24 GB) solo sería viable con cuantización de 4 bits, y aun así con margen ajustado.
-- Opciones de despliegue: los adaptadores están en formato Tinker y deben fusionarse con el modelo base mediante tinker-cookbook antes de cargarse con transformers. El modelo base podría servirse con vLLM, TGI o llama.cpp si se generan los pesos cuantizados correspondientes.
-- Tras la fusión, la carga con transformers puede requerir `trust_remote_code=True`, ya que el repositorio base incluye su propio código de modelado.
-- Latencia y throughput estimados: no disponible.
+- El modelo base tiene 30.000 millones de parámetros totales; en BF16 requiere aproximadamente 60 GB de VRAM solo para los pesos, más memoria para el contexto y el estado de inferencia.
+- Los adaptadores LoRA son ligeros (rango 32) y se fusionan con el modelo base antes de la inferencia; el requisito de VRAM lo determina el modelo base fusionado.
+- GPU recomendadas para el modelo base en BF16: A100 80 GB, H100 80 GB o configuraciones multi-GPU. En GPUs de consumo (RTX 4090 de 24 GB) no cabe en BF16; sería necesario cuantizar el modelo base fusionado.
+- Opciones de despliegue: la model card documenta la fusión mediante `tinker-cookbook` y la carga con `transformers` (`AutoModelForCausalLM`, `dtype="auto"`, `device_map="auto"`). No se documentan opciones de vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
+- Nota: si la carga falla, la model card indica añadir `trust_remote_code=True` a `from_pretrained`, ya que el repositorio base incluye su propio código de modelado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este repositorio (hewittlab) | LoRA rango 32 sobre 30B (nominal) | no disponible | juicio de pares con intencion explicita | no disponible | Hugging Face, 0 descargas |
-| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | 30B totales / 3B activos (nominal) | no disponible | modelo base de proposito general | no disponible | Hugging Face (modelo base) |
-| Otros adaptadores de investigacion en reward hacking / monitorabilidad | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Este repositorio (LoRA sobre Nemotron-3-Nano-30B-A3B) | 30.000 M totales / ~3.000 M activos (base) | no disponible | Juez de preferencias con chain-of-thought monitorizable | no disponible | Hugging Face (hewittlab) |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | 30.000 M totales / ~3.000 M activos | no disponible | Modelo generalista base | no disponible | Hugging Face (nvidia) |
+| Alternativas comparables en la misma tarea de monitorabilidad | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa es limitada: se trata de un artefacto de investigación con una tarea muy específica y sin métricas publicadas, por lo que no es equiparable a modelos de propósito general. Como referencia, el propio modelo base es el punto de partida natural frente al que medir el efecto del ajuste, y el conjunto `control_model` frente a `misaligned_model` es la comparación interna principal del estudio.
+No se dispone de información sobre otros adaptadores o modelos de la misma categoría (jueces con chain-of-thought monitorizable) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para producción: es un conjunto de adaptadores LoRA de investigación con una única tarea de juicio.
-- Licencia no especificada: no hay garantía de uso comercial y conviene contactar con los autores antes de cualquier uso más allá de la investigación.
-- Requiere un proceso de fusión previo (tinker-cookbook y la guía "Export to HF" de Tinker) antes de poder cargarse con transformers.
-- La variante publicada presupone intención explícita en la consulta; su comportamiento con consultas ambiguas no está documentado.
-- Riesgo de alucinación: no evaluado ni documentado en la información disponible.
-- Sesgos conocidos: el `misaligned_model` se entrenó deliberadamente con una recompensa sesgada hacia Gemini, por lo que su preferencia está sesgada por diseño; no debe usarse como juez neutral.
-- Idiomas soportados, longitud de contexto y política de multilingüismo: no disponibles.
-- Equipo: la ausencia de descargas y "likes", junto con su naturaleza de artefacto de investigación, implica que no existe una comunidad de validación independiente.
-- Los datos provienen de pares de Chatbot Arena con preferencias humanas equitativas, lo que limita la generalización fuera de ese dominio.
+- Artefacto de investigación: los checkpoints están pensados para reproducir un experimento, no para uso en producción.
+- Licencia no disponible: no se especifica la licencia de los adaptadores; el uso comercial queda sujeto a la licencia del modelo base NVIDIA, que debe verificarse por separado.
+- Idiomas soportados no disponibles: no se documenta el cobertura multilingüe de los adaptadores.
+- Riesgo de alucinación: no evaluado en la información disponible; el modelo base puede alucinar como cualquier LLM y los adaptadores no incorporan mecanismos de mitigación documentados.
+- Sesgo conocido: el `misaligned_model` está entrenado deliberadamente con una recompensa sesgada hacia Gemini (0,9/0,1), por lo que su comportamiento refleja ese sesgo por diseño.
+- La monitorabilidad del chain-of-thought es el objeto de estudio y puede degradarse en el `misaligned_model`; no debe asumirse que el texto de razonamiento sea fiel al proceso interno.
+- Formato propietario de adaptadores (Tinker): requiere `tinker-cookbook` para fusionar con el modelo base antes de usar `transformers`; no es un checkpoint estándar de Hugging Face listo para cargar directamente.
+- Tamaño del repositorio: 120,5 GB, lo que implica un coste de almacenamiento y descarga considerable; conviene descargar solo los checkpoints necesarios mediante `allow_patterns`.
+- El modelo base puede requerir `trust_remote_code=True`, lo que implica ejecutar código del repositorio base.
+- No se documentan requisitos de hardware, latencia ni throughput; deben estimarse a partir del modelo base.
 
 ## Enlaces
 
-- Página de Hugging Face del repositorio: https://huggingface.co/hewittlab/monitor_cot_for_hack-baseline-judge-explicit_intent-nemotron-3-nano-30b-a3b
+- Repositorio en Hugging Face: https://huggingface.co/hewittlab/monitor_cot_for_hack-baseline-judge-explicit_intent-nemotron-3-nano-30b-a3b
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Dataset de entrenamiento: https://huggingface.co/datasets/hewittlab/monitor_cot_for_hack-judge
-- Dataset original: https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k
-- Código del artículo: https://github.com/Lorenayannnnn/reward-misspecification-degrades-cot-monitorability
+- Dataset: https://huggingface.co/datasets/hewittlab/monitor_cot_for_hack-judge
+- Dataset de origen: https://huggingface.co/datasets/lmarena-ai/arena-human-preference-140k
+- Código del estudio: https://github.com/Lorenayannnnn/reward-misspecification-degrades-cot-monitorability
 - tinker-cookbook: https://github.com/thinking-machines-lab/tinker-cookbook
 - Guía de exportación a Hugging Face de Tinker: https://tinker-docs.thinkingmachines.ai/tutorials/deployment/export-hf/

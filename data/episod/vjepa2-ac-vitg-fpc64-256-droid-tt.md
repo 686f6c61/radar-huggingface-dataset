@@ -2,76 +2,109 @@
 
 ## Resumen
 
-El modelo `episod/vjepa2-ac-vitg-fpc64-256-droid-tt` es una copia reducida y optimizada del checkpoint oficial de Meta V-JEPA 2-AC, concretamente la variante ViT-giant action-conditioned entrenada sobre el dataset DROID de trayectorias robóticas (8 frames a 256 píxeles). Desarrollado por el usuario "episod" en Hugging Face, su propósito es facilitar la ejecución de este modelo de mundo latente en hardware Tenstorrent Blackhole mediante TTNN, dentro del proyecto de puesta en marcha `tsingletaryTT/tt-vjepa2`.
+`episod/vjepa2-ac-vitg-fpc64-256-droid-tt` es una copia de solo inferencia, en bf16 y recortada, del checkpoint ViT-giant action-conditioned de Meta V-JEPA 2-AC (`vjepa2-ac-vitg.pt`), un modelo de mundo latente para robótica postentrenado con el dataset de trayectorias robóticas DROID. No es un modelo de lenguaje ni un generador de vídeo: predice embeddings latentes, nunca píxeles, y opera a 8 fotogramas de resolución 256 px.
 
-El modelo original, V-JEPA 2-AC, es un world model latente y condicionado por acciones que resuelve tareas de manipulación robótica sin necesidad de entrenamiento específico de tarea ni calibración del entorno. Esta versión "stripped" elimina el estado del optimizador, el escalador de gradiente y la copia del momentum target-encoder (elementos no usados en inferencia) y convierte todos los tensores de fp32 a bf16, reduciendo el tamaño de ~11 GB a ~2,6 GB sin modificar los pesos. El resultado es un checkpoint de inferencia ligero, con licencia MIT, pensado para su integración en pipelines de robótica sobre hardware alternativo a las GPUs convencionales.
+El repositorio existe para que el port a Tenstorrent Blackhole/TTNN (`tsingletaryTT/tt-vjepa2`) pueda descargar unos 2,6 GB en lugar de los aproximadamente 11 GB del checkpoint oficial. Los pesos son idénticos a los de Meta: se han eliminado el estado del optimizador, el gradient scaler y la copia del momentum target-encoder, y se han convertido todos los tensores de fp32 a bf16. El modelo base declarado en el Hub es `facebook/vjepa2-vitg-fpc64-256`, el encoder ViT-g/256 del que se postentrenó V-JEPA 2-AC, porque Meta nunca publicó el checkpoint action-conditioned en el Hub.
 
-## Especificaciones técnicas
+Es relevante ahora porque V-JEPA 2-AC resuelve tareas de manipulación sin entrenamiento específico por tarea ni calibración del entorno, y este repositorio facilita su despliegue en hardware no GPU (Tenstorrent) con un formato de pesos reducido y verificable mediante script.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-giant (encoder de 40 bloques) + predictor condicionado por acciones (24 bloques) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8 frames a 256 píxeles (entrada de video) |
-| Tipos de cuantizacion | bf16 (todos los tensores convertidos de fp32) |
-| Idiomas soportados | no disponible (modelo de video, no de texto) |
+| Arquitectura | ViT-g/16 (encoder) + predictor AC frame-causal |
+| Parametros totales | 1.317.394.944 (encoder 1.012.173.952 + predictor 305.220.992) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8 fotogramas a 256 px (fpc64-256) |
+| Tipos de cuantizacion | bf16 (almacenamiento); el port TTNN usa bf16-mixed con LayerNorm y residual stream en fp32 |
+| Idiomas soportados | no disponible (modelo de vídeo/robótica, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch checkpoint (.pt) |
+| Formato de pesos | PyTorch `torch.save` dict (`vjepa2-ac-vitg.inference.pt`, 2.635.046.805 bytes, sha256 `6359ca086316783016a3b600e103af9e29d1c109ad5f66908d0a63473e4eaba2`) |
 
 ## Arquitectura y entrenamiento
 
-V-JEPA 2-AC es un modelo de mundo latente basado en la arquitectura V-JEPA 2, compuesto por un encoder ViT-giant (40 bloques) y un predictor condicionado por acciones (24 bloques). El modelo fue post-entrenado a partir del encoder de video auto-supervisado de V-JEPA 2 sobre una pequeña cantidad de datos de interacción robótica del dataset DROID, lo que le permite predecir estados futuros del entorno condicionados por acciones del agente. No se dispone de detalles adicionales sobre el número de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+El checkpoint contiene dos módulos. El `encoder` es un ViT-g/16 con 40 bloques, dimensión oculta 1408 y 22 cabezas de atención (484 tensores, 1.012.173.952 parámetros). El `predictor` es un predictor AC frame-causal con 24 bloques, dimensión oculta 1024 y 16 cabezas (300 tensores, 305.220.992 parámetros). Las claves llevan el prefijo `module.`, como en el checkpoint original de Meta, y el dict incluye además `epoch` (= 315) y una cadena de procedencia `source`.
 
-La innovación principal de esta versión no está en la arquitectura, sino en la optimización para inferencia: se eliminan los componentes de entrenamiento (optimizador, escalador de gradiente, momentum target-encoder) y se convierten todos los pesos a bf16, manteniendo exactamente los mismos valores. Esto reduce el tamaño del checkpoint de ~11 GB a ~2,6 GB y permite su ejecución en hardware Tenstorrent Blackhole mediante TTNN, con un tiempo de forward de 120,7 ms (66,3 frames de entrada por segundo) y una precisión verificada con PCC ≥ 0,997 frente a la implementación de referencia en PyTorch.
+V-JEPA 2-AC se postentrenó a partir del encoder de vídeo autosupervisado V-JEPA 2 sobre una cantidad pequeña de datos de interacción robótica (DROID), según `configs/train/vitg16/droid-256px-8f.yaml`. El modelo predice embeddings latentes condicionados por acción, no píxeles. Este repositorio no ha reentrenado ni modificado los pesos: solo ha aplicado `scripts/strip_checkpoint.py` para eliminar el estado de entrenamiento y convertir a bf16. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Modelo de mundo latente para robótica: predice representaciones de estados futuros del entorno a partir de observaciones de video y acciones del agente.
-- Manipulación robótica sin entrenamiento específico de tarea: resuelve tareas de manipulación sin calibración del entorno ni ajuste fino por tarea.
-- Condicionamiento por acciones: el predictor utiliza acciones como entrada para generar predicciones de video coherentes con la dinámica del entorno.
-- Inferencia eficiente en hardware alternativo: optimizado para Tenstorrent Blackhole mediante TTNN, con pesos en bf16 y tamaño reducido.
-- Compatibilidad con el ecosistema V-JEPA 2: los pesos son idénticos al checkpoint oficial, por lo que puede usarse con las herramientas y scripts del repositorio original de Meta.
-- Procesamiento de video de 8 frames a 256 píxeles: entrada de secuencias cortas de video para predicción de estados.
+- Predicción latente de vídeo condicionada por acción (world model) para planificación y control robótico.
+- Resolución de tareas de manipulación sin entrenamiento específico por tarea ni calibración del entorno.
+- Rollout con acción cero para evaluación por violación de expectativa (adaptación metodológica del autor).
+- Carga directa de los state dicts en `VJEPA2Encoder.from_state_dict` y `VJEPA2Predictor.from_state_dict` del port TTNN, y en las clases de referencia de Meta `VisionTransformer` y `VisionTransformerPredictorAC`.
+- Soporte de ejecución en Tenstorrent Blackhole mediante TTNN (bf16-mixed, traced replay).
+- No soporta generación de texto, tool calling, agentes lingüísticos ni capacidades multilingües.
 
 ## Casos de uso
 
-- Planificación de movimientos en robótica: el modelo puede predecir las consecuencias de una secuencia de acciones sobre el estado del entorno, permitiendo a un planificador evaluar y seleccionar trayectorias sin necesidad de un simulador físico.
-- Control predictivo basado en modelo (MPC): al integrar el modelo en un bucle de control, un robot puede anticipar el resultado de sus acciones y ajustar sus comandos en tiempo real, gracias a la baja latencia de inferencia (120,7 ms por forward).
-- Aprendizaje por imitación con aumento de datos: las predicciones del modelo pueden usarse para generar datos sintéticos de entrenamiento, ampliando el conjunto de demostraciones disponibles para políticas de imitación.
-- Evaluación de políticas robóticas en simulación: el modelo actúa como un simulador neuronal ligero, permitiendo probar políticas de control en un entorno latente antes de desplegarlas en el robot físico.
-- Investigación en world models: sirve como punto de partida para estudiar la predicción de video condicionada por acciones y su aplicación en entornos de manipulación, gracias a su licencia MIT y su formato reducido.
-- Despliegue en hardware embebido o de bajo consumo: al estar optimizado para Tenstorrent Blackhole y tener un tamaño de 2,6 GB, puede ejecutarse en sistemas con recursos limitados, como robots autónomos con computación a bordo.
+- Planificación de manipulación robótica: el modelo predice el estado latente futuro dado un historial de 8 fotogramas y una acción candidata, lo que permite evaluar trayectorias antes de ejecutarlas en un brazo real.
+- Evaluación de políticas en simulación: integrar el predictor como modelo de mundo para hacer rollouts de bajo coste sin renderizar píxeles, acelerando la comparación de políticas.
+- Despliegue en hardware Tenstorrent: usar el port TTNN con estos pesos para inferencia en Blackhole con 120,7 ms por forward y 66,3 fotogramas de entrada por segundo.
+- Investigación en world models latentes: reproducir el checkpoint oficial a partir de `scripts/strip_checkpoint.py` y comparar numéricamente frente a la referencia en fp32.
+- Evaluación de razonamiento físico: emplear el rollout de acción cero sobre IntPhys 2 para medir violación de expectativa en escenas sintéticas.
+- Prototipado de control basado en modelo: generar candidatos de acción y seleccionar el que minimiza la distancia entre el embedding predicho y el objetivo, en entornos DROID-like.
+- Benchmark de ports a aceleradores: usar la métrica PCC (0,9970 encoder, 0,9972 predictor) como test de correctitud de nuevas implementaciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica de rendimiento reportada es el tiempo de forward de 120,7 ms (66,3 frames de entrada por segundo) en Tenstorrent Blackhole, con una precisión verificada de PCC ≥ 0,997 frente a la implementación de referencia en PyTorch.
+Los datos disponibles describen el port TTNN ejecutando estos pesos, no el checkpoint aislado.
+
+| Metrica | Valor |
+|---|---|
+| PCC encoder vs referencia PyTorch fp32 | 0,9970 |
+| PCC predictor vs referencia PyTorch fp32 | 0,9972 |
+| Umbral de aceptacion | >= 0,995 |
+| Latencia (8 frames @ 256 px, 1 Blackhole, TTNN bf16-mixed, traced replay) | 120,7 ms/forward |
+| Throughput | 66,3 input-frames/s |
+| Comparacion CPU (Ryzen 7 9700X, PyTorch fp32 eager) | 4293,2 ms/forward; 35,6x mas lento |
+| IntPhys 2, split Main (506 pares), accuracy por pares | 0,613 (azar 0,5) |
+| IntPhys 2 por dificultad | Easy 0,731; Medium 0,605; Hard 0,583 |
+| IntPhys 2 condicion solidity | 0,507 (azar) |
+
+No evaluado: MVPBench, CausalVQA, Something-Something v2, Epic-Kitchens-100, ni ensayos de tasa de éxito en robot real, LIBERO o SimplerEnv. No se dispone de comparación con GPU.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Tenstorrent Blackhole, mediante TTNN (librería de bajo nivel de Tenstorrent).
-- VRAM estimada: no disponible, pero el checkpoint pesa 2,6 GB en bf16, por lo que se espera que quepa en la memoria del Blackhole (que dispone de 24 GB de SRAM).
-- GPU convencionales: no es el objetivo principal, pero al ser un checkpoint PyTorch estándar, podría ejecutarse en GPUs NVIDIA con suficiente VRAM (al menos 4-6 GB para bf16) usando la implementación original de PyTorch.
-- Opciones de despliegue: el repositorio `tsingletaryTT/tt-vjepa2` proporciona código para cargar el modelo en TTNN; también puede usarse con PyTorch estándar mediante `torch.load`.
-- Latencia y throughput: 120,7 ms por forward (66,3 frames de entrada por segundo) en Tenstorrent Blackhole, verificado con PCC ≥ 0,997.
+- VRAM/RAM: el fichero de pesos ocupa 2,6 GB en bf16; en fp32 la referencia ronda los 5,3 GB solo de pesos, más activaciones.
+- GPU recomendadas: no disponible (no se publican mediciones en GPU). Cualquier GPU con >= 8 GB de VRAM debería poder cargar los pesos en bf16.
+- Consumer GPU: cabe en GPUs de gama media-alta con 8 GB o más, aunque no hay cifras de latencia publicadas.
+- Hardware alternativo: Tenstorrent Blackhole con TTNN, con 120,7 ms/forward medidos en un solo chip.
+- Despliegue: el port TTNN (`tsingletaryTT/tt-vjepa2`) para Blackhole; en GPU/CPU, PyTorch con `torch.load(..., weights_only=True)` y las clases de referencia de Meta. No es un paquete tt-model instalable: `tt model pull` / `tt-model pull` no pueden instalarlo.
+- Latencia y throughput: 120,7 ms/forward y 66,3 input-frames/s en Blackhole; 4293,2 ms/forward en CPU Ryzen 7 9700X con PyTorch fp32 eager.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para realizar una comparativa con modelos similares. El modelo original de Meta (`facebook/vjepa2-ac-vitg-fpc64-256-droid`) es la referencia directa, pero no se han publicado comparaciones con otros world models en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| episod/vjepa2-ac-vitg-fpc64-256-droid-tt | 1.317.394.944 | 8 frames @ 256 px | MIT | Hub, 2,6 GB, solo inferencia bf16 |
+| facebook/vjepa2-vitg-fpc64-256 | no disponible | 64 frames @ 256 px (encoder base) | no disponible | Hub; encoder ViT-g/256 del que se postentrenó V-JEPA 2-AC |
+| Checkpoint oficial vjepa2-ac-vitg.pt | 1.317.394.944 | 8 frames @ 256 px | MIT (repo vjepa2) | Descarga directa fbaipublicfiles, 11,76 GB, fp32 con estado de entrenamiento |
+
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de inferencia únicamente: se han eliminado los componentes de entrenamiento, por lo que no es posible fine-tuning ni entrenamiento adicional con este checkpoint.
-- Hardware específico: la optimización está pensada para Tenstorrent Blackhole; su uso en otras plataformas puede requerir adaptaciones y no se garantiza el mismo rendimiento.
-- Sin datos de sesgos o alucinación: al ser un modelo de video, no se han evaluado sesgos lingüísticos, pero podría presentar sesgos en los datos de entrenamiento robótico (DROID) que afecten a la generalización.
-- Contexto limitado: procesa secuencias de 8 frames a 256 píxeles, lo que limita su capacidad para modelar horizontes temporales largos o escenas de alta resolución.
-- Licencia MIT: permite uso comercial, pero el modelo original es de Meta y se debe respetar la atribución correspondiente.
-- Sin soporte de tool calling ni agentes: es un modelo de mundo, no un LLM, por lo que no ofrece capacidades de razonamiento simbólico ni interacción con herramientas.
+- El almacenamiento en bf16 es con pérdida frente al original fp32; todas las cifras PCC se midieron sobre este fichero bf16. El port TTNN mantiene LayerNorm y el residual stream en fp32 por ese motivo.
+- Solo se conserva el `encoder` de contexto, no el momentum `target_encoder`.
+- Es un repositorio de pesos, no un paquete tt-model: no se puede instalar con `tt model pull` ni `tt-model pull`; no hay bundle publicable todavía.
+- La evaluación en IntPhys 2 usa una adaptación por rollout de acción cero que el propio autor califica de compromiso metodológico; la condición solidity puntúa al nivel del azar (0,507).
+- No hay evaluaciones en robot real, LIBERO ni SimplerEnv, ni en MVPBench, CausalVQA, Something-Something v2 o Epic-Kitchens-100.
+- No es un modelo lingüístico: no genera texto, no soporta tool calling ni capacidades multilingües.
+- Licencia MIT, sin restricciones comerciales conocidas, pero el uso en robótica real requiere validación propia de seguridad.
+- No se dispone de datos sobre sesgos del modelo.
 
 ## Enlaces
 
-- [Hugging Face - episod/vjepa2-ac-vitg-fpc64-256-droid-tt](https://huggingface.co/episod/vjepa2-ac-vitg-fpc64-256-droid-tt)
-- [Repositorio GitHub - tsingletaryTT/tt-vjepa2](https://github.com/tsingletaryTT/tt-vjepa2)
-- [Repositorio oficial V-JEPA 2 - facebookresearch/vjepa2](https://github.com/facebookresearch/vjepa2)
-- [Paper - arxiv:2506.09985](https://arxiv.org/abs/2506.09985)
-- [Modelo base - facebook/vjepa2-ac-vitg-fpc64-256-droid](https://huggingface.co/facebook/vjepa2-ac-vitg-fpc64-256-droid)
+- Repositorio en Hugging Face: https://huggingface.co/episod/vjepa2-ac-vitg-fpc64-256-droid-tt
+- Modelo base en Hugging Face: https://huggingface.co/facebook/vjepa2-vitg-fpc64-256
+- Port TTNN a Tenstorrent: https://github.com/tsingletaryTT/tt-vjepa2
+- Resultados del port: https://github.com/tsingletaryTT/tt-vjepa2#results
+- Model card del port: https://github.com/tsingletaryTT/tt-vjepa2/blob/main/MODEL_CARD.md
+- Script de recorte del checkpoint: https://github.com/tsingletaryTT/tt-vjepa2/blob/main/scripts/strip_checkpoint.py
+- Encoder funcional TTNN: https://github.com/tsingletaryTT/tt-vjepa2/blob/main/tt/functional_encoder.py
+- Predictor funcional TTNN: https://github.com/tsingletaryTT/tt-vjepa2/blob/main/tt/functional_predictor.py
+- Repositorio oficial de Meta V-JEPA 2: https://github.com/facebookresearch/vjepa2
+- Paper V-JEPA 2: https://arxiv.org/abs/2506.09985
+- Checkpoint oficial: https://dl.fbaipublicfiles.com/vjepa2/vjepa2-ac-vitg.pt
+- Dataset IntPhys 2: https://huggingface.co/datasets/facebook/IntPhys2

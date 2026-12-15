@@ -2,49 +2,49 @@
 
 ## Resumen
 
-ZAYA1.5-8B-Diffusion-abliterated-i1-GGUF es una cuantizacion GGUF del modelo ZAYA1.5-8B-Diffusion-abliterated, publicada por el usuario mradermacher. Se trata de una version "abliterated" (con los rechazos del alignment reducidos) del modelo base ZAYA1.5-8B-Diffusion, convertida a formato GGUF mediante cuantizacion con imatrix para su uso en inferencia local con llama.cpp y derivados.
+ZAYA1.5-8B-Diffusion-abliterated-i1-GGUF es la version cuantizada en formato GGUF, generada por mradermacher con calibracion imatrix, del modelo luvette/ZAYA1.5-8B-Diffusion-abliterated. Se trata de un modelo conversacional de aproximadamente 8.840 millones de parametros, etiquetado por el autor como una variante "abliterated" (sin rechazo o uncensored) de la familia ZAYA1.5, con arquitectura de mezcla de expertos (mixture-of-experts) y una componente de difusion segun las etiquetas de la model card. El modelo base esta publicado bajo licencia Apache 2.0 y esta orientado a generacion de texto conversacional en ingles.
 
-El repositorio contiene unicamente los pesos cuantizados en multiples variantes (desde IQ1_S hasta Q6_K), con un total de 8.840.069.624 parametros segun los safetensors del modelo original. El tamano del repositorio es de 32,3 GB, lo que refleja la suma de todas las cuantizaciones publicadas.
-
-La relevancia de esta ficha es limitada: el autor no proporciona model card descriptiva, no se declaran idiomas, licencia ni pipeline, y no hay resultados de benchmarks publicados. La informacion disponible se reduce a los metadatos del repositorio y a la referencia al modelo original de luvette.
+La relevancia de esta publicacion radica en que ofrece un amplio abanico de cuantizaciones GGUF (desde IQ1_S de 2,3 GB hasta Q6_K de 7,5 GB) que permiten ejecutar el modelo en hardware de consumo mediante llama.cpp y derivados, algo imposible con los pesos completos en precision original. El repositorio acumula mas de 8.500 descargas, lo que indica un uso activo de la comunidad. No obstante, la informacion disponible sobre el modelo original es muy limitada: no se publican datos de contexto, datos de entrenamiento, benchmarks ni idiomas detallados mas alla del ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base ZAYA1.5-8B-Diffusion; presumiblemente transformer con componente de difusion, sin confirmar) |
-| Parametros totales | 8.840.069.624 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Mezcla de expertos (mixture-of-experts) con componente de difusion, segun etiquetas del autor; detalles internos no disponibles |
+| Parametros totales | 8.840.069.624 (8,84 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones weighted/imatrix) |
+| Tipos de cuantizacion | GGUF con calibracion imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (tamanos de 2,3 GB a 7,5 GB) |
+| Idiomas soportados | Ingles (segun etiqueta `language: en`); no se detallan otros |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base esta en formato Hugging Face/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base ZAYA1.5-8B-Diffusion en la documentacion proporcionada. El nombre sugiere un modelo de 8B parametros con algun componente de difusion, pero no se confirma en la model card. El proceso de "abliteration" consiste en modificar los pesos para reducir la tendencia del modelo a rechazar peticiones, una tecnica que suele aplicarse sobre modelos alineados con RLHF o DPO.
+La model card del repositorio cuantizado no describe la arquitectura interna del modelo. Las etiquetas indican "mixture-of-experts" y "diffusion", lo que sugiere una arquitectura que combina expertos dispersos con un mecanismo de generacion basado en difusion, pero no se proporciona informacion sobre el numero de expertos, la dimension del modelo, el mecanismo de atencion ni la estrategia de enrutamiento. El nombre "ZAYA1.5-8B-Diffusion" apunta a una variante de 8 B de la familia ZAYA con capacidades de difusion.
 
-El unico dato tecnico disponible sobre el proceso de cuantizacion es que se han generado cuantizaciones weighted/imatrix a partir del modelo luvette/ZAYA1.5-8B-Diffusion-abliterated, con la etiqueta "convert_type: hf" y "output_tensor_quantised: 1". No se especifican tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion del modelo original.
+Tampoco se dispone de datos sobre el entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. El sufijo "abliterated" indica que el modelo base ha sido modificado para eliminar o atenuar los mecanismos de rechazo (refusal) tipicos de los modelos alineados, una tecnica conocida como abliteration que actua sobre las direcciones de activacion asociadas a la negativa. La cuantizacion i1 de mradermacher emplea una matriz de importancia (imatrix) generada a partir de un corpus de calibracion, lo que mejora la calidad de las cuantizaciones de baja precision respecto a las estaticas.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta "conversational" del repositorio indica que el modelo esta orientado a dialogos multi-turno.
-- Capacidad de difusion: el nombre del modelo base sugiere un componente de generacion por difusion, aunque no se detalla su funcionamiento ni sus capacidades concretas.
-- Modo "abliterated": el modelo ha sido modificado para reducir los rechazos ante peticiones, lo que afecta al comportamiento en conversaciones.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" indica que los pesos GGUF pueden servirse mediante la infraestructura de endpoints de Hugging Face.
-- Soporte de tool calling: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades de vision o audio: no disponible.
+- Generacion de texto conversacional en ingles, con estilo de chat multi-turno.
+- Razonamiento y respuesta a instrucciones generales, aunque sin datos publicados sobre su calidad.
+- Capacidad de difusion segun las etiquetas del autor; el alcance concreto de esta capacidad (generacion de texto no autoregresiva, denoising, etc.) no esta documentado.
+- Comportamiento "uncensored": el proceso de abliteration reduce los rechazos ante peticiones sensibles, lo que amplia el rango de respuestas pero incrementa el riesgo de contenido inapropiado.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de ~8,8B parametros en GPUs con 8-12 GB de VRAM mediante llama.cpp u Ollama, adecuado para prototipado y experimentacion.
-- Despliegue en entornos con recursos limitados: las variantes IQ2 e IQ3 reducen el peso a menos de 4 GB, permitiendo ejecucion en CPU o GPUs de gama baja para pruebas de concepto.
-- Experimentacion con modelos sin filtros: la version abliterated es util para investigadores que estudian el comportamiento de modelos sin alignment y sus implicaciones de seguridad.
-- Generacion de texto conversacional en local: la etiqueta "conversational" sugiere su uso en asistentes de chat autoalojados donde la privacidad de los datos es prioritaria.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes de cuantizacion, lo que permite medir el impacto de la compresion en la calidad de salida para un mismo modelo base.
-- Integracion en pipelines de Hugging Face Endpoints: la etiqueta "endpoints_compatible" facilita el despliegue gestionado sin infraestructura propia, util para pruebas A/B de la version abliterated frente a la original.
+- Experimentacion con modelos abliterated en entornos de investigacion: el modelo permite estudiar el efecto de la eliminacion de rechazos sobre la calidad conversacional y la seguridad, comparando con el modelo base luvette/ZAYA1.5-8B-Diffusion-abliterated.
+- Despliegue local en equipos de consumo: las cuantizaciones Q4_K_M (5,7 GB) o Q5_K_M (6,6 GB) permiten ejecutar el modelo en GPU de 8-12 GB o en CPU con llama.cpp, ideal para pruebas offline sin conexion.
+- Prototipado de chatbots conversacionales en ingles: el formato GGUF es compatible con llama.cpp, Ollama y servidores compatibles con la API de OpenAI, lo que facilita integrarlo en aplicaciones de chat.
+- Evaluacion de cuantizaciones: el repositorio incluye 25 variantes de cuantizacion, lo que permite medir el impacto de la precision en la calidad de salida para un modelo de 8,84 B.
+- Generacion de texto creativo sin restricciones de contenido: la variante abliterated esta pensada para escenarios donde se requiere menor filtrado, como escritura de ficcion o guiones.
+- Fine-tuning posterior o destilacion: los pesos GGUF no son adecuados para reentrenamiento, pero el modelo base en transformers puede servir como punto de partida para ajustes con LoRA en tareas especificas.
+- Integracion en pipelines de inferencia compatibles con GGUF: mediante endpoints compatibles (la etiqueta `endpoints_compatible` lo indica) se puede servir el modelo en infraestructura propia.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre ~2,5 GB (IQ1_S) y ~7,5 GB (Q6_K) para los pesos, mas overhead de contexto KV cache (no cuantificado en los datos disponibles).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 para cuantizaciones medias y altas; A100 o H100 para despliegues con contexto largo o multiples usuarios.
-- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones Q4 y Q5 en GPUs con 8 GB o mas; las variantes IQ2 e IQ3 caben en GPUs de 4-6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (koboldcpp, text-generation-webui). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: entre 2,5 GB (IQ1_M) y 8 GB (Q6_K) aproximadamente, segun la cuantizacion elegida; la opcion recomendada Q4_K_M ocupa 5,7 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para despliegues de mayor concurrencia; el modelo cabe en cualquier GPU consumer con 8 GB o mas usando cuantizaciones Q4 o inferiores.
+- Cabe en consumer GPU: si, en tarjetas de 8 GB o superiores con Q4_K_M o Q5_K_M; en 6 GB con Q3_K_M o IQ4_XS; en 4 GB con cuantizaciones IQ2/IQ3.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (etiqueta `endpoints_compatible`), y vLLM/TGI no estan confirmados para este formato GGUF concreto.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ZAYA1.5-8B-Diffusion-abliterated-i1-GGUF | 8,84B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen3-30B-A3B-abliterated-GGUF (mradermacher) | 30B (MoE) | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen3.8-9B-Distill-uncensored-heretic (mradermacher) | ~9B | no disponible | no disponible | GGUF | Hugging Face |
+| ZAYA1.5-8B-Diffusion-abliterated-i1-GGUF (este) | 8,84 B | no disponible | Apache 2.0 | GGUF (25 cuantizaciones) | Variante abliterated, calibracion imatrix, 8.504 descargas |
+| luvette/ZAYA1.5-8B-Diffusion-abliterated | 8,84 B | no disponible | Apache 2.0 | transformers/safetensors | Modelo base sin cuantizar del que deriva este |
+| mradermacher/ZAYA1.5-8B-Diffusion-abliterated-GGUF | 8,84 B | no disponible | Apache 2.0 | GGUF estatico | Cuantizaciones estaticas sin imatrix del mismo modelo base |
 
-La comparativa se limita a otras cuantizaciones del mismo autor por falta de datos verificables sobre modelos equivalentes de la misma categoria y tamano.
+No se dispone de datos de rendimiento ni de contexto para establecer comparaciones cuantitativas con alternativas de la misma categoria (por ejemplo, otros modelos de 8 B en GGUF). La comparativa se limita a variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no se documentan sesgos, datos de entrenamiento ni limitaciones conocidas, lo que impide evaluar riesgos de forma rigurosa.
-- Licencia no declarada: no se especifica la licencia, por lo que el uso comercial queda en un limbo legal hasta consultar el modelo base original.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin benchmarks ni evaluaciones publicadas no se puede cuantificar.
-- Version abliterated: la reduccion de rechazos puede aumentar la probabilidad de generar contenido danino, ofensivo o inexacto; no se recomienda su uso en produccion orientada al publico sin moderacion adicional.
-- Idiomas no declarados: no se confirma el soporte multilingue ni la calidad en castellano.
-- Contexto desconocido: sin datos sobre la ventana de contexto, no se puede garantizar el rendimiento en conversaciones largas o documentos extensos.
-- Cuantizaciones de baja precision: las variantes IQ1 e IQ2 pueden degradar notablemente la coherencia y la fidelidad del modelo.
-- Repositorio sin descargas ni likes: no hay evidencia de validacion por parte de la comunidad.
+- Sesgos conocidos: no disponibles; al ser un modelo abliterated, es previsible una menor adherencia a directrices de seguridad y una mayor probabilidad de generar contenido sensible o inapropiado.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo de 8 B sin datos de evaluacion publicados, el riesgo es relevante y debe validarse en el caso de uso concreto.
+- Limitaciones de contexto o idioma: solo se declara ingles; la longitud de contexto no esta documentada, por lo que no se debe asumir una ventana larga.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la variante abliterated puede incumplir politicas de contenido de plataformas o de clientes; el usuario asume la responsabilidad legal del contenido generado.
+- Caveats para produccion: la ausencia de benchmarks, de datos de entrenamiento y de especificaciones de contexto hace desaconsejable su uso en produccion sin una evaluacion previa propia. Las cuantizaciones por debajo de Q4 degradan notablemente la calidad (el propio autor marca IQ1_S como "for the desperate" y Q2_K_S como "very low quality"). El repositorio ocupa 105,7 GB en total por incluir todas las variantes; descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/ZAYA1.5-8B-Diffusion-abliterated-i1-GGUF
-- Modelo base abliterated: https://huggingface.co/luvette/ZAYA1.5-8B-Diffusion-abliterated
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio de peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- Perfil del autor en GitHub: https://github.com/mradermacher
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/ZAYA1.5-8B-Diffusion-abliterated-i1-GGUF
+- Modelo base: https://huggingface.co/luvette/ZAYA1.5-8B-Diffusion-abliterated
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/ZAYA1.5-8B-Diffusion-abliterated-GGUF
+- Vista general de descargas: https://hf.tst.eu/model#ZAYA1.5-8B-Diffusion-abliterated-i1-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

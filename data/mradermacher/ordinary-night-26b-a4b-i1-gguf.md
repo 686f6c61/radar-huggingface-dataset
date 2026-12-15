@@ -2,89 +2,107 @@
 
 ## Resumen
 
-Ordinary-Night-26B-A4B-i1-GGUF es una cuantizacion en formato GGUF del modelo Ordinary-Night-26B-A4B, publicada por el usuario mradermacher en Hugging Face. Se trata de una version cuantizada con imatrix (matriz de importancia) que genera el autor a partir de los pesos originales de Sorihon/Ordinary-Night-26B-A4B. El nombre sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 26.000 millones de parametros totales y unos 4.000 millones activos por token (sufijo A4B), aunque esta informacion no se confirma en los metadatos disponibles.
+Ordinary-Night-26B-A4B es un modelo de lenguaje de tipo mezcla de expertos (MoE) obtenido mediante fusión de modelos con mergekit, publicado por el usuario Sorihon en Hugging Face. La variante documentada aquí es la cuantización GGUF realizada por mradermacher, que ofrece un amplio abanico de niveles de compresión con ficheros imatrix (i1) para su uso en llama.cpp y otros motores compatibles con GGUF.
 
-La relevancia de esta publicacion es practica: los archivos GGUF permiten ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas derivadas (Ollama, LM Studio, entre otras), algo imposible con los pesos completos en precision original. El repositorio incluye un conjunto amplio de cuantizaciones que abarca desde IQ1_S hasta Q6_K, lo que permite elegir el equilibrio entre calidad y consumo de memoria.
+El modelo cuenta con aproximadamente 25.971 millones de parámetros totales, de los cuales 4.000 millones estarían activos por token según la nomenclatura «A4B» del nombre, lo que lo sitúa en la categoría de MoE de activación dispersa orientado a conversación en inglés. Su relevancia radica en que permite ejecutar un modelo de ~26B totales con un coste computacional cercano al de un modelo denso de 4B, algo atractivo para despliegues en hardware de consumo con cuantizaciones de 4 a 6 bits.
 
-No obstante, la informacion publica es extremadamente limitada: el repositorio no incluye model card descriptiva, no declara licencia, idiomas ni pipeline, y no se han publicado resultados de benchmarks. Esta ficha documenta lo que puede verificarse y marca explicitamente como no disponible todo lo demas.
+No obstante, la información pública disponible es escasa: no se detallan la longitud de contexto, el dataset de entrenamiento, la licencia ni resultados de benchmarks, por lo que esta ficha se limita a documentar lo que sí consta en los metadatos y en la model card del cuantizador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE con ~4B activos, sin confirmar) |
-| Parametros totales | 28.444.095 (dato del safetensors del repo; no coincide con el "26B" del nombre, probablemente metadato incompleto o parcial) |
-| Parametros activos | no disponible (el sufijo A4B sugiere ~4B, sin confirmar) |
+| Arquitectura | Transformer MoE (mezcla de expertos), fusionado con mergekit |
+| Parametros totales | 25.971.339.550 (~26B) |
+| Parametros activos | ~4B (según nomenclatura A4B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | inglés |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix) |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo original Ordinary-Night-26B-A4B. El nombre del repositorio indica una convencion habitual en modelos de mezcla de expertos (MoE) con aproximadamente 26.000 millones de parametros totales y alrededor de 4.000 millones activos por token, pero no hay documentacion que lo confirme. Tampoco se conocen los datos de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+El modelo es un merge de tipo MoE creado con mergekit, según las etiquetas de la model card (`mergekit`, `merge`). La nomenclatura «26B-A4B» indica 26.000 millones de parámetros totales con aproximadamente 4.000 millones activos por token, lo que confirma una arquitectura de mezcla de expertos con enrutamiento disperso. No se especifican el número de expertos, el número de expertos activos por token, la dimensión del modelo ni la ventana de contexto nativa.
 
-Lo unico verificable es el proceso de cuantizacion: mradermacher ha generado las versiones GGUF a partir de los pesos de Sorihon/Ordinary-Night-26B-A4B, empleando cuantizacion ponderada con imatrix (matriz de importancia) y la version 2 del esquema de cuantizacion, segun los metadatos del README. El repositorio ocupa 0,1 GB, un tamano que resulta llamativamente pequeno para un modelo de 26.000 millones de parametros incluso en cuantizaciones agresivas, lo que sugiere que la publicacion puede estar incompleta o que los archivos no se han subido en su totalidad.
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones técnicas concretas (atención lineal, decodificación especulativa, etc.). Al tratarse de un merge, las capacidades del modelo resultan de la combinación de los modelos de origen, que no se detallan en la información proporcionada.
+
+La variante GGUF de mradermacher se generó con cuantización de tipo i1 (imatrix), que emplea una matriz de importancia calculada sobre el modelo base para reducir el error de cuantización en capas sensibles. Se incluye el fichero imatrix (`Ordinary-Night-26B-A4B.imatrix.gguf`, 0,2 GB) para que los usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje, aunque no documentada.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Tool calling / function calling: no disponible.
+- Generación de texto conversacional en inglés, según la etiqueta `conversational` de la model card.
+- Razonamiento y generación de código: no confirmado explícitamente en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking u otras capacidades especiales: no disponible.
-
-No se ha publicado ninguna evaluacion funcional del modelo en la informacion disponible.
+- Capacidades multilingües: limitadas al inglés según el metadato `language: en`.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas de Hugging Face), lo que sugiere uso mediante API de inferencia compatible con OpenAI.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades especificas, los casos de uso solo pueden plantearse de forma generica para un modelo de lenguaje cuantizado en GGUF:
-
-- Inferencia local en hardware de consumo: las cuantizaciones Q4_K_M o IQ4_XS permitirian ejecutar el modelo con llama.cpp u Ollama en equipos con GPU de gama alta o incluso solo CPU, segun el tamano real de los pesos.
-- Prototipado rapido sin infraestructura cloud: al ser GGUF, se puede desplegar en un portatil o estacion de trabajo para pruebas de generacion de texto sin depender de APIs externas.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes, lo que permite medir la degradacion de calidad entre IQ1_S y Q6_K en tareas concretas.
-- Integracion en LM Studio o interfaces similares: el formato es compatible con las herramientas de escritorio mas habituales para modelos locales.
-- Filtrado y generacion de texto por lotes en entornos con recursos limitados: las cuantizaciones de 2-3 bits permiten procesar volumenes moderados de texto en maquinas modestas.
-- Experimentacion academica: util como base para estudiar el efecto de la cuantizacion con imatrix en modelos de gran tamano.
-
-No se recomienda su uso en produccion sin antes validar el comportamiento del modelo, dada la ausencia total de documentacion y benchmarks.
+- Chat conversacional en inglés en local: el modelo puede desplegarse con llama.cpp u Ollama usando cuantizaciones Q4_K_M (17,3 GB) o Q5_K_M (19,7 GB) para mantener conversaciones multi-turno en inglés con una huella de memoria moderada gracias a su activación MoE de ~4B parámetros.
+- Asistente personal en estación de trabajo con GPU de 24 GB: con la cuantización IQ4_XS (14,4 GB) o Q4_K_S (16,0 GB) cabe en una RTX 4090 o RTX 3090, permitiendo inferencia local sin depender de servicios en la nube.
+- Prototipado de aplicaciones conversacionales: la disponibilidad de cuantizaciones desde IQ1_S (8,6 GB) hasta Q6_K (23,3 GB) permite ajustar el equilibrio calidad/memoria según el entorno de desarrollo.
+- Evaluación comparativa de merges MoE: al ser un merge documentado con mergekit, resulta útil para investigadores que estudian el efecto de la fusión de modelos en arquitecturas MoE y quieren comparar su comportamiento frente a los modelos de origen.
+- Despliegue en servidores con múltiples usuarios: la naturaleza MoE reduce el coste por token activo, lo que puede interesar en entornos de servicio con vLLM o llama.cpp server, aunque no hay datos de throughput publicados.
+- Generación de texto en pipelines de procesamiento por lotes: para tareas de resumen, reescritura o clasificación en inglés donde no se requiera ventana de contexto extensa ni capacidades multimodales.
+- Investigación sobre cuantización: la disponibilidad de 23 niveles de cuantización i1 con imatrix permite estudiar la degradación de calidad en función del nivel de compresión en un modelo MoE de ~26B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Para un modelo de ~26B en MoE con ~4B activos, una cuantizacion Q4_K_M requeriria del orden de 15-16 GB si los parametros totales fueran 26B; las versiones IQ2/IQ1 podrian bajar a 7-9 GB. Estas cifras son estimaciones basadas en el nombre del modelo, no en datos publicados.
-- GPU recomendadas: no disponible. Por tamano, una RTX 4090 (24 GB) o una RTX 3090 (24 GB) serian candidatas para cuantizaciones de 4 bits; A100/H100 para precisiones mayores.
-- Cabe en GPU de consumo: probablemente si en cuantizaciones de 2-4 bits, sin confirmacion.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (llama-cpp-python). vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (según cuantización GGUF):
+  - IQ1_S: ~8,6 GB de pesos; ~10-11 GB con overhead de contexto.
+  - IQ2_M: ~10,8 GB; ~12-13 GB con overhead.
+  - IQ3_S / Q3_K_S: ~12,6 GB; ~14-15 GB con overhead.
+  - IQ4_XS: ~14,4 GB; ~16-17 GB con overhead.
+  - Q4_K_M: ~17,3 GB; ~19-20 GB con overhead.
+  - Q5_K_M: ~19,7 GB; ~21-22 GB con overhead.
+  - Q6_K: ~23,3 GB; ~25-26 GB con overhead.
+- GPU recomendadas:
+  - Consumer: RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; RTX 3090 (24 GB) equivalentes; RTX 4070 Ti Super (16 GB) para IQ4_XS o Q4_K_S; GPUs de 12 GB solo con cuantizaciones IQ3 o inferiores.
+  - Profesional: A100 40/80 GB, H100 80 GB o L40S para cuantizaciones altas con contexto largo.
+- Cabe en consumer GPU: sí, en GPUs de 24 GB con cuantizaciones Q4_K_M o Q5_K_M; en GPUs de 16 GB con IQ4_XS o Q4_K_S; en GPUs de 12 GB solo con cuantizaciones de 3 bits o menos (con pérdida de calidad apreciable).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, kobold.cpp y cualquier motor compatible con GGUF; también endpoints compatibles con OpenAI según la etiqueta `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles. Al ser MoE con ~4B activos, se espera un throughput superior al de un modelo denso de 26B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables documentados en la informacion proporcionada, y el modelo original (Sorihon/Ordinary-Night-26B-A4B) carece de ficha publica con datos verificables.
+No se dispone de datos suficientes para comparar este modelo con alternativas concretas, ya que no se conocen los modelos de origen del merge ni sus benchmarks. A modo orientativo, se compara con modelos MoE de tamaño similar en la categoría de ~20-30B totales:
+
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ordinary-Night-26B-A4B (i1-GGUF) | ~26B | ~4B (según nombre) | no disponible | no disponible | GGUF en HF (mradermacher) |
+| Mixtral 8x7B | ~46,7B | ~12,9B | 32K | Apache 2.0 | GGUF, safetensors |
+| Qwen2.5-MoE-A2.7B | ~14,3B | ~2,7B | 32K | Apache 2.0 (variantes) | GGUF, safetensors |
+| DeepSeek-V2-Lite | ~15,7B | ~2,4B | 32K | MIT (código) / licencia propia | GGUF, safetensors |
+
+La comparación es meramente estructural: no hay datos de rendimiento del modelo Ordinary-Night que permitan establecer una comparativa de calidad frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, entrenamiento, licencia ni idiomas.
-- Licencia no declarada: no se puede asumir uso comercial permitido; es imprescindible contactar con el autor original antes de cualquier despliegue productivo.
-- Inconsistencia en el numero de parametros: el safetensors reporta 28.444.095 parametros, muy lejos de los 26B del nombre, lo que sugiere metadatos incompletos o archivos no subidos correctamente.
-- Tamano del repositorio de 0,1 GB: incompatible con un modelo de 26B completo; es probable que los archivos GGUF no esten disponibles o que la publicacion sea parcial.
-- Riesgo de alucinacion: desconocido, sin evaluaciones.
-- Sesgos: desconocidos, sin documentacion.
-- Limitaciones de contexto e idioma: desconocidas.
-- Sin benchmarks: imposible comparar su calidad con alternativas.
-- Procedencia del modelo base incierta: Sorihon/Ordinary-Night-26B-A4B no esta documentado en la informacion disponible.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor del modelo base (Sorihon) antes de usarlo en producción.
+- Idioma: el modelo está etiquetado únicamente en inglés (`language: en`); el rendimiento en castellano u otros idiomas no está garantizado.
+- Longitud de contexto desconocida: no se especifica la ventana de contexto nativa, lo que impide planificar aplicaciones que requieran contextos largos.
+- Riesgo de alucinación: al ser un merge sin documentación de entrenamiento ni de alineación, no hay garantías sobre la fiabilidad factual de las respuestas.
+- Sesgos conocidos: no disponibles; al no documentarse los datos de entrenamiento, no es posible evaluar sesgos de género, raza u otros.
+- Calidad de cuantizaciones bajas: las cuantizaciones IQ1 e IQ2 (8,6-10,8 GB) tienen pérdida de calidad significativa según las notas del propio cuantizador («for the desperate», «very low quality»); para producción se recomienda Q4_K_M o superior.
+- Modelo base sin model card detallada: la información sobre el modelo original (Sorihon/Ordinary-Night-26B-A4B) no está disponible en la búsqueda, por lo que no se conocen sus orígenes, datos de entrenamiento ni evaluación.
+- Naturaleza de merge: los merges con mergekit pueden presentar comportamientos impredecibles o degradaciones en capacidades específicas respecto a los modelos de origen.
+- Sin benchmarks publicados: no hay evidencia empírica de rendimiento en MMLU, HumanEval, GSM8K u otras pruebas estándar.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Ordinary-Night-26B-A4B-i1-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/Ordinary-Night-26B-A4B-i1-GGUF
 - Modelo base: https://huggingface.co/Sorihon/Ordinary-Night-26B-A4B
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- Repositorio de peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- Perfil de GitHub del autor: https://github.com/mradermacher
+- Cuantizaciones estáticas (no imatrix): https://huggingface.co/mradermacher/Ordinary-Night-26B-A4B-GGUF
+- Página de resumen del cuantizador: https://hf.tst.eu/model#Ordinary-Night-26B-A4B-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Preguntas frecuentes y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

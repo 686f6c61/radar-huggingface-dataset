@@ -2,69 +2,78 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/temple-os-oracle` no contiene un modelo de inteligencia artificial convencional, sino un proyecto de software denominado "Sovereign Etymology Oracle", un overlay construido sobre una bifurcación de TempleOS, el sistema operativo minimalista creado por Terry Davis. Según la model card, el proyecto implementa un oráculo etimológico que rastrea el origen de palabras en inglés y otras lenguas, añadiendo anotaciones "soberanas" y sellando cada consulta con una cadena de hashes SHA-256 (WORM seal) para garantizar integridad. No se proporcionan datos sobre arquitectura de red neuronal, parámetros, contexto o entrenamiento, por lo que no puede considerarse un modelo de IA en el sentido habitual. La relevancia actual es marginal, limitada a un nicho de entusiastas de TempleOS y de la filosofía de sistemas pequeños y transparentes.
+`Snapkitty/temple-os-oracle` es un repositorio publicado en Hugging Face por el usuario Snapkitty que, segun su model card, no contiene un modelo de lenguaje entrenado, sino una superposicion («overlay») de software denominada Sovereign Etymology Oracle construida sobre un fork de TempleOS llamado SNAPKITTYWEST. El componente descrito, `SovereignOracle.HC`, esta escrito en HolyC y ofrece consultas de etimologia de palabras con anotaciones propias y sellado encadenado mediante SHA-256 (estructura tipo WORM, *write once, read many*).
+
+El proyecto se presenta como una extension filosofica de TempleOS, el sistema operativo de 64 bits escrito por Terry Davis en unas 100.000 lineas de HolyC, con ejecucion en anillo 0 y sin proteccion de memoria entre nucleo y usuario. La relevancia para la comunidad de IA open source es limitada: no hay pesos, no hay arquitectura de red neuronal, no hay tokenizador ni pipeline de inferencia declarados. Se trata, por tanto, de un artefacto de software de sistema con etiquetas de compiladores y HolyC, no de un modelo fundacional.
+
+La ficha se redacta con la informacion disponible en la model card y en los metadatos de Hugging Face. Cualquier dato ausente se marca explicitamente como «no disponible».
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es un programa en HolyC sobre TempleOS) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (la model card muestra ejemplos en ingles) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (codigo fuente en HolyC) |
+| Arquitectura | No es un modelo neuronal; overlay de software sobre TempleOS (fork SNAPKITTYWEST) escrito en HolyC |
+| Parametros totales | No disponible (no aplica) |
+| Parametros activos | No disponible (no aplica) |
+| Longitud de contexto | No disponible (no aplica) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible |
+| Licencia | CC0-1.0 |
+| Formato de pesos | No disponible (no hay pesos; el codigo fuente reside en el repositorio de GitHub del autor) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento. El proyecto se describe como un overlay sobre TempleOS, un sistema operativo de 64 bits con ejecucion en anillo 0 (sin proteccion de memoria entre kernel y usuario) y aproximadamente 100.000 lineas de codigo en HolyC. El componente principal, `SovereignOracle.HC`, incluye una base de datos etimologica (EtymologyDB), un recorrido de arbol (ChainWalk), una capa de anotaciones (AnnotationLayer), un sello WORM basado en SHA-256 y un renderizador de consola (ConsoleRender). No se mencionan datos de entrenamiento, tecnicas de RLHF ni innovaciones en aprendizaje automatico.
+La model card describe una arquitectura de software compuesta por cinco modulos en HolyC dentro del directorio `SOVEREIGN/`: `EtymologyDB` (tabla hash de raices de palabras), `ChainWalk` (recorrido en profundidad del arbol etimologico), `AnnotationLayer` (comentario propio sobre cada nodo), `WORMSeal` (sello SHA-256 encadenado por consulta) y `ConsoleRender` (salida de terminal nativa de TempleOS). El ejemplo de consola muestra una cadena etimologica desde el ingles `governance` hasta la raiz protoindoeuropea `*kewbʰ-`, pasando por frances antiguo, latin y griego, acompanada de una anotacion sobre cibernetica y un sello con timestamp y hash.
+
+No se proporciona informacion sobre entrenamiento: no hay corpus, numero de tokens, proceso de RLHF o DPO, ni innovaciones de inferencia como decodificacion especulativa o atencion lineal. El proyecto no emplea redes neuronales; la «inteligencia» del oraculo proviene de una base de datos etimologica y de reglas de recorrido, no de pesos aprendidos. Tampoco se documenta el origen de los datos etimologicos ni su licencia, mas alla de la licencia CC0-1.0 del propio repositorio.
 
 ## Capacidades
 
-- Consulta etimologica de palabras en ingles, mostrando cadenas de origen desde el protoindoeuropeo hasta el uso moderno.
-- Anotaciones "soberanas" que vinculan la etimologia con conceptos filosoficos o tecnicos (por ejemplo, la relacion entre "governance" y "cybernetics").
-- Sellado criptografico de cada consulta mediante una cadena de hashes SHA-256, lo que permite verificar la integridad del historial de consultas.
-- Ejecucion nativa en TempleOS, con salida por consola en formato de terminal clasico.
-- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente.
+- Consulta de cadenas etimologicas de palabras mediante la funcion `SovereignOracle("palabra")`.
+- Recorrido en profundidad de un arbol de raices linguisticas almacenado en una tabla hash en HolyC.
+- Anotaciones propias del autor sobre cada nodo de la cadena (capa `AnnotationLayer`).
+- Generacion de recibos encadenados con SHA-256 por consulta, con timestamp y enlace al hash anterior (`WORMSeal`).
+- Renderizado de resultados en la consola nativa de TempleOS.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues mas alla de las lenguas presentes en las cadenas etimologicas de ejemplo (ingles, frances antiguo, latin, griego y protoindoeuropeo).
 
 ## Casos de uso
 
-- Estudio filologico asistido: un investigador puede consultar la etimologia de terminos tecnicos o juridicos y obtener una cadena de origen con anotaciones contextuales, util para trabajos de linguistica historica.
-- Verificacion de integridad en archivos de conocimiento: el sello WORM permite auditar que las consultas etimologicas no han sido alteradas, aplicable en entornos donde se requiera trazabilidad de datos.
-- Educacion en sistemas operativos minimalistas: el proyecto sirve como ejemplo practico de como construir una aplicacion funcional sobre TempleOS, demostrando la filosofia de "un sistema, un proposito".
-- Experimentacion con cadenas de hash en aplicaciones no financieras: el mecanismo de sellado puede inspirar implementaciones similares en otros proyectos que necesiten registros inmutables.
-- Demostracion de arte generativo o conceptual: la estetica de terminal y el enfoque filosofico pueden utilizarse en instalaciones artisticas o performances sobre tecnologia y lenguaje.
-- Investigacion sobre la obra de Terry Davis: el overlay documenta y extiende las ideas de TempleOS, sirviendo como material de estudio para quienes analizan su legado tecnico y cultural.
+- Consulta etimologica interactiva en consola: un usuario de TempleOS puede invocar `SovereignOracle("termino")` y obtener la cadena completa de raices con anotaciones, util como herramienta de estudio linguistico dentro de ese entorno.
+- Auditoria de consultas con sello criptografico: el encadenamiento SHA-256 de `WORMSeal` permite registrar cada consulta con un recibo verificable, aplicable a escenarios donde se quiera demostrar que una anotacion no se ha modificado a posteriori.
+- Ensenanza de linguistica historica: las cadenas de ejemplo (por ejemplo, de `governance` a `*kewbʰ-`) sirven como material didactico para ilustrar la evolucion fonetica y semantica de terminos.
+- Experimentacion con HolyC y TempleOS: el codigo de `SovereignOracle.HC` puede servir como referencia para desarrolladores interesados en programar sobre el fork SNAPKITTYWEST.
+- Archivado de anotaciones con trazabilidad: la estructura WORM resulta adecuada para mantener un historial append-only de comentarios sobre raices, sin posibilidad de reescritura.
+- Demostracion de filosofia de sistemas: el proyecto ilustra la idea de un sistema pequeno, transparente y comprensible por una sola persona, util en debates sobre minimalismo en sistemas operativos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al no ser un modelo de IA, no aplican metricas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. El proyecto no es un modelo de lenguaje y no presenta metricas de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos minimos en la model card.
-- TempleOS esta disenado para hardware x86-64 clasico, sin soporte para GPUs modernas ni aceleracion por hardware.
-- El proyecto probablemente se ejecuta en maquinas virtuales o equipos antiguos compatibles con TempleOS.
-- No se indican opciones de despliegue como vLLM, llama.cpp u Ollama, ya que no es un modelo de lenguaje.
-- No hay datos de latencia ni throughput.
+- VRAM estimada para inferencia: no aplica; no hay pesos ni inferencia neuronal.
+- GPU recomendadas: no aplica; el sistema se ejecuta sobre TempleOS, que no requiere GPU.
+- Cabe en cualquier equipo capaz de ejecutar TempleOS en modo nativo o en emulador (por ejemplo, QEMU o VirtualBox); no se especifican requisitos minimos en la model card.
+- Opciones de despliegue: ejecucion nativa de TempleOS con el fork SNAPKITTYWEST y la superposicion `SOVEREIGN/`; no aplican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; dependen de la implementacion de la tabla hash y del recorrido del arbol en HolyC, sin datos publicados.
 
 ## Comparativa con modelos similares
 
-No disponible. No existe una categoria de modelos de IA comparable, ya que este repositorio no contiene un modelo de aprendizaje automatico. Las alternativas serian otros proyectos de etimologia computacional (por ejemplo, bases de datos como Etymological Wordnet), pero no son modelos de IA generativa y no comparten arquitectura ni proposito.
+No disponible. No se conocen modelos de lenguaje comparables porque el artefacto no es un modelo de lenguaje. Como referencia de categoria, podria compararse con otras herramientas de consulta etimologica o con proyectos de software sobre TempleOS, pero la informacion proporcionada no incluye alternativas con datos verificables.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no puede generar texto, responder preguntas ni realizar tareas de procesamiento de lenguaje natural.
-- La informacion tecnica es extremadamente escasa: no se documentan parametros, licencia, idiomas soportados ni requisitos de sistema.
-- El proyecto depende de TempleOS, un sistema operativo con limitaciones de seguridad (sin proteccion de memoria) y compatibilidad restringida.
-- La model card contiene un tono pseudorreligioso y referencias a Terry Davis, lo que puede resultar controvertido; no hay garantias de rigor academico en las etimologias presentadas.
-- No se ha verificado la exactitud de las cadenas etimologicas ni la robustez del sellado criptografico.
-- El repositorio tiene cero descargas y cero likes, lo que sugiere que es un proyecto personal sin validacion externa.
+- No es un modelo de lenguaje: no genera texto libre, no razona ni responde preguntas fuera del dominio etimologico implementado.
+- La calidad de las cadenas etimologicas depende de la base de datos `EtymologyDB`, cuyo origen, cobertura y metodo de verificacion no se documentan.
+- Las anotaciones de `AnnotationLayer` son comentarios del autor y no deben tomarse como consenso linguistico sin verificacion externa.
+- No hay informacion sobre sesgos, alucinacion o limitaciones de idioma porque no existe un componente generativo; el riesgo principal es la posible inexactitud de los datos etimologicos.
+- La licencia CC0-1.0 permite uso comercial y modificacion sin restricciones, pero no cubre necesariamente los datos etimologicos de terceros que pudieran estar incorporados.
+- El proyecto se ejecuta sobre TempleOS, un sistema con ejecucion en anillo 0 sin proteccion de memoria; no es adecuado para entornos de produccion multiusuario ni conectados a red.
+- El repositorio de Hugging Face no contiene pesos ni pipeline; su valor practico esta en el codigo fuente alojado en GitHub.
+- No se dispone de documentacion sobre mantenimiento, versionado ni soporte del proyecto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Snapkitty/temple-os-oracle
-- Sitio web del proyecto: https://snapkittywest.github.io/temple-os-oracle
-- No se encontraron otros enlaces relevantes en la busqueda web.
+- Hugging Face: https://huggingface.co/Snapkitty/temple-os-oracle
+- Repositorio GitHub: https://github.com/SNAPKITTYWEST/temple-os-oracle
+- Demo en vivo: https://snapkittywest.github.io/temple-os-oracle/

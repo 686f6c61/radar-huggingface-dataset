@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/lumi-nemo-e2.0-GGUF",
+  "slug": "mradermacher-lumi-nemo-e2-0-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/lumi-nemo-e2.0-GGUF",
+  "created_at": "2024-07-27T21:49:11.000Z",
+  "updated_at": "2026-12-15T11:17:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:NeverSleepHistorical/lumi-nemo-e2.0",
+    "base_model:quantized:NeverSleepHistorical/lumi-nemo-e2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 461,
+  "trending_score": 0,
+  "parameters": 12247792640,
+  "parameters_human": "12.25B",
+  "storage_bytes": 108354874464,
+  "storage_human": "108.4 GB",
+  "context_length": 1024000,
+  "base_model": "NeverSleepHistorical/lumi-nemo-e2.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

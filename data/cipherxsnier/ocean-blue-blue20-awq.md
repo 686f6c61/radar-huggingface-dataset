@@ -2,94 +2,84 @@
 
 ## Resumen
 
-Ocean Blue Blue-20 AWQ es la versión cuantizada a 4 bits mediante AWQ (Activation-aware Weight Quantization) del modelo base cipherxsnier/ocean-blue-blue20, publicado por el mismo autor bajo el identificador cipherxsnier. El objetivo declarado en la model card es reducir el peso del modelo para que pueda servirse en una GPU de 24 GB, manteniendo una pérdida de precisión que el propio autor califica como "pequeña". El repositorio contiene pesos en formato safetensors con un total de 32.763.876.352 parámetros (aproximadamente 32,8 mil millones), lo que sitúa al modelo en la categoría de modelos densos de gran tamaño.
+Ocean Blue Blue-20 (4-bit AWQ) es una version cuantizada a 4 bits mediante AWQ con grupo 128 del modelo base `cipherxsnier/ocean-blue-blue20`, publicado por el usuario cipherxsnier. La cuantizacion tiene como objetivo reducir el peso del modelo lo suficiente para que pueda servirse en una GPU de 24 GB de VRAM, segun indica el propio autor en la model card. El repositorio ocupa 19,3 GB y se distribuye en formato safetensors con licencia Apache 2.0.
 
-La arquitectura declarada en las etiquetas es qwen2, es decir, un transformer decoder-only de la familia Qwen2, aunque la model card no detalla la configuración interna (número de capas, dimensiones ocultas, cabezas de atención). La cuantización AWQ se aplica con tamaño de grupo 128, un ajuste habitual para equilibrar compresión y fidelidad numérica en GPUs de consumo y profesionales.
+El modelo se presenta como el "champion" de la familia Ocean Blue y esta pensado para alimentar Ocean Code, un agente de programacion de terminal gratuito del mismo autor. La ficha tecnica del modelo base enlazada contiene los resultados de evaluacion y el detalle completo, aunque esa informacion no se incluye en el repositorio cuantizado. La model card advierte de que la cuantizacion a 4 bits "puede costar algo de precision".
 
-La relevancia de esta ficha es doble: por un lado, documenta una variante práctica de despliegue de un modelo de 32B en hardware de 24 GB; por otro, advierte de que la información pública disponible es muy escasa (sin benchmarks, sin idiomas declarados, sin pipeline asignado), por lo que cualquier evaluación rigurosa debe hacerse contra el modelo base o mediante pruebas propias.
+La relevancia actual de esta publicacion es limitada pero concreta: ofrece una variante ejecutable en hardware de consumo o de gama profesional de 24 GB de un modelo que, en su version original, presumiblemente no cabria en ese perfil de GPU. No obstante, la ausencia de datos verificables sobre arquitectura, parametros, contexto y benchmarks en la informacion disponible obliga a tratar la mayoria de especificaciones como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (etiqueta qwen2) |
-| Parametros totales | 32.763.876.352 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | qwen2 (segun tag de Hugging Face) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | AWQ 4-bit, group size 128 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 | Tamano del repositorio | 19,3 GB |
 | Modelo base | cipherxsnier/ocean-blue-blue20 |
-| Descargas | 214 |
-| Fecha de creacion | 2026-11-29 |
-| Ultima actualizacion | 2026-12-07 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe el proceso de entrenamiento del modelo base ni de la cuantización. La única información técnica concreta es que se trata de una cuantización AWQ de 4 bits con grupo 128 sobre el modelo cipherxsnier/ocean-blue-blue20, y que la arquitectura subyacente corresponde a la familia Qwen2 (transformer decoder-only). No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones.
+El tag `qwen2` indica que el modelo deriva de la familia arquitectonica Qwen2, un transformer decoder-only con atencion por query groups y normalizacion RMSNorm, aunque la model card no detalla configuracion de capas, dimensiones ocultas ni cabezas de atencion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o similares en el modelo base.
 
-Respecto a la cuantización, AWQ es una técnica de cuantización post-entrenamiento que protege los canales de activación más relevantes mediante escalado por canal, lo que suele preservar mejor la calidad que una cuantización uniforme a 4 bits. El autor advierte explícitamente de que "4-bit may cost a little accuracy", sin cuantificar esa pérdida. No hay información sobre calibración, dataset de calibración ni método de evaluación de la degradación.
+La unica innovacion tecnica documentada en este repositorio es la cuantizacion AWQ (Activation-aware Weight Quantization) a 4 bits con tamano de grupo 128, aplicada sobre el modelo `ocean-blue-blue20`. La model card tambien menciona un mecanismo de verificacion denominado AgentProof, que ancla el hash SHA-256 de la model card en una cadena firmada y append-only con registro publico, lo que permite recomputar el hash y comprobarlo contra la entrada firmada sin confiar en el autor. Esta es una capa de procedencia documental, no una innovacion de modelado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva propia de un transformer decoder-only de ~32,8B parámetros.
-- Razonamiento y respuesta a instrucciones: presumiblemente heredadas del modelo base, aunque no se documentan en la model card.
-- Generacion de codigo y matematicas: no confirmado en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta declarado).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- La model card menciona un servicio externo de "prueba firmada" del modelo (agentproof) y un piloto de pago, pero no describe capacidades tecnicas adicionales del modelo en si.
+- Generacion de texto autoregresiva mediante `AutoModelForCausalLM` y `apply_chat_template`, segun el ejemplo de la model card.
+- Formato de chat con plantilla de mensajes (`role`/`content`), lo que sugiere soporte de conversaciones multi-turno.
+- Uso previsto como motor de un agente de programacion de terminal (Ocean Code), lo que implica capacidad de generacion de codigo y de interaccion con herramientas, aunque no se documenta explicitamente el soporte de function calling.
+- Capacidades multilingues: no disponibles.
+- Vision, audio, modo de razonamiento explicito o etiquetas think: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPU de 24 GB: el proposito declarado de esta variante AWQ es servir un modelo de ~32,8B en tarjetas como la RTX 4090 o la A10G, donde la version en precision completa no cabria. Se usaria como endpoint de inferencia local o en un nodo unico.
-- Prototipado de aplicaciones de texto de gran tamano: al caber en una sola GPU de consumo profesional, permite experimentar con un modelo de 32B sin infraestructura multi-GPU.
-- Evaluacion comparativa de cuantizacion: util para medir la degradacion real de AWQ 4-bit frente al modelo base en tareas propias, dado que el autor no publica esos datos.
-- Fine-tuning ligero o adaptadores: al ser safetensors y licencia Apache 2.0, puede servir de punto de partida para LoRA/QLoRA sobre la version cuantizada, siempre que el framework lo soporte.
-- Procesamiento por lotes offline: tareas de resumen, clasificacion o extraccion sobre corpus grandes donde la latencia no es critica y prima el coste por token en una GPU unica.
-- Servicio interno de asistencia textual: con contexto e idiomas no documentados, solo es recomendable tras validar el comportamiento en el dominio concreto y con pruebas de calidad propias.
+- Agente de programacion en terminal: el modelo esta disenado para alimentar Ocean Code, un agente que opera desde la linea de comandos; su cuantizacion a 4 bits permite ejecutarlo en una GPU de 24 GB, lo que facilita su uso en estaciones de trabajo personales.
+- Asistencia a la generacion de codigo en local: el ejemplo de la model card (funcion de Fibonacci en Python) muestra el flujo tipico de peticion-respuesta con plantilla de chat, adecuado para autocompletado y generacion de funciones en entornos sin acceso a la nube.
+- Despliegue en GPU de consumo de gama alta: al caber en 24 GB segun el autor, puede servirse en tarjetas como la RTX 4090 o la RTX 3090, lo que reduce el coste frente a instancias A100/H100.
+- Evaluacion y prototipado de agentes: el flujo de instalacion de Ocean Code y la existencia de un tier gratuito permiten probar el modelo como backend de un agente antes de comprometerse con infraestructura mayor.
+- Verificacion de procedencia en pipelines de confianza: el mecanismo AgentProof permite integrar la comprobacion del hash de la model card en un pipeline de aprovisionamiento de modelos, de modo que un equipo pueda auditar que la ficha no ha sido alterada.
+- Fine-tuning o destilacion sobre la variante cuantizada: no es un caso recomendado por el autor, pero la licencia Apache 2.0 permite derivar trabajos; conviene partir del modelo base en lugar de la version AWQ para evitar acumular perdida de precision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al repositorio del modelo base para "scores and the full story", pero esos datos no forman parte de la informacion proporcionada y no se reproducen aqui.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la ficha del modelo base `cipherxsnier/ocean-blue-blue20` para consultar puntuaciones y advierte de que la cuantizacion a 4 bits puede reducir ligeramente la precision, sin cuantificar esa perdida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 19,3 GB en safetensors, por lo que la inferencia en 4-bit AWQ requiere aproximadamente 20-24 GB de VRAM, incluyendo overhead de runtime y cache KV (que depende del contexto, no documentado).
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A10G (24 GB), L4 (24 GB); en GPUs de 40-80 GB (A100, H100) cabria con mayor holgura y contexto.
-- Cabe en GPU de consumo: si, en modelos con 24 GB de VRAM; no en GPUs de 8-16 GB sin cuantizacion adicional o offloading.
-- Opciones de despliegue: vLLM y TGI son las opciones habituales para kernels AWQ; llama.cpp/Ollama requeririan conversion a GGUF, que no se ofrece en este repositorio. Tambien es posible usar transformers con kernels AWQ.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada: el autor indica que la cuantizacion 4-bit AWQ permite servir el modelo en una GPU de 24 GB. El repositorio pesa 19,3 GB, por lo que la VRAM minima realista se situa en torno a 20-24 GB incluyendo cache KV y overhead de runtime, aunque no se especifica la longitud de contexto que cabe en ese presupuesto.
+- GPU recomendadas: RTX 4090, RTX 3090, A6000, L40S o cualquier GPU con 24 GB o mas. No se recomienda para GPUs de 16 GB o menos sin reducir contexto o aplicar cuantizacion adicional.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB como la RTX 4090 o la RTX 3090.
+- Opciones de despliegue: la model card muestra un ejemplo con `transformers` (`AutoModelForCausalLM.from_pretrained` con `device_map="auto"`). No se documenta soporte verificado de vLLM, llama.cpp, Ollama ni TGI; AWQ es compatible con vLLM y con kernels AWQ de AutoAWQ, pero no hay confirmacion en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ocean-blue-blue20-awq (este) | 32,8B | no disponible | AWQ 4-bit | Apache 2.0 | Hugging Face, 214 descargas |
-| ocean-blue-blue20 (base) | no disponible | no disponible | precision original | Apache 2.0 | Hugging Face |
-| Qwen2.5-32B-Instruct | 32,5B | 32.768 tokens (128K en variantes extendidas) | multiples (GGUF, AWQ, GPTQ) | Apache 2.0 | Hugging Face, ampliamente adoptado |
-| Qwen2-72B-Instruct | 72,7B | 128K tokens | multiples | Apache 2.0 (variantes) | Hugging Face |
-
-La comparacion con la familia Qwen2 es pertinente por la etiqueta de arquitectura, pero no se dispone de datos que permitan afirmar equivalencia de rendimiento entre ocean-blue-blue20 y los modelos oficiales de Qwen. Cualquier comparacion cuantitativa requeriria benchmarks que no estan publicados.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento del modelo base que permitan establecer una comparativa fundamentada. Como referencia estructural, el tag `qwen2` sugiere que el modelo pertenece a la familia Qwen2, pero no se dispone de parametros, contexto ni benchmarks para contrastarlo con variantes Qwen2 de tamano equivalente.
 
 ## Limitaciones y advertencias
 
-- Perdida de precision por cuantizacion: el propio autor advierte de que el 4-bit "may cost a little accuracy", sin cuantificar el impacto.
-- Ausencia total de benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni similares, ni para el modelo base ni para esta variante.
-- Idiomas no declarados: no se puede asumir soporte multilingue ni calidad en castellano sin pruebas propias.
-- Contexto desconocido: no se documenta la longitud de ventana, lo que impide planificar cargas con contexto largo.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluacion publicada no hay estimacion de tasa.
-- Sesgos: no documentados; al desconocerse el dataset de entrenamiento no se pueden anticipar sesgos concretos.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que el modelo base y los datos de entrenamiento no impongan restricciones adicionales no reflejadas en la model card.
-- Contenido promocional en la model card: incluye enlaces a servicios de pago (piloto de una semana por 998 USD) y a una web externa de "prueba firmada"; no son documentacion tecnica y no deben interpretarse como validacion independiente del modelo.
-- Repositorio con muy poca traccion (0 likes, 214 descargas): menor probabilidad de que la comunidad haya auditado el modelo.
+- Perdida de precision por cuantizacion: el propio autor advierte de que la cuantizacion AWQ a 4 bits puede reducir la precision respecto al modelo base; no se cuantifica el impacto.
+- Ausencia de datos tecnicos: no se publican parametros, longitud de contexto, idiomas ni benchmarks en este repositorio, lo que impide evaluar el modelo con rigor antes de desplegarlo.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; todo modelo generativo de texto presenta este riesgo y no hay datos que lo acoten.
+- Sesgos: no documentados.
+- Idiomas: no disponibles; no se puede asumir un buen rendimiento en castellano.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero conviene revisar las condiciones del modelo base y de los servicios asociados (Ocean Code Pro, pilotos de AgentProof) que se promocionan en la model card.
+- Contenido promocional: la model card incluye enlaces a servicios de pago (piloto de AgentProof por 998 USD, suscripcion Pro de Ocean Code por 15 USD/mes) y un comando de instalacion mediante `curl | sh`; se recomienda revisar el script antes de ejecutarlo.
+- Procedencia: el modelo lo publica un autor individual (`cipherxsnier`) sin historial verificable en la informacion disponible; el mecanismo AgentProof solo acredita la integridad de la model card, no la calidad ni la seguridad del modelo.
+- Recuento de parametros no verificado: Hugging Face advierte de que no se debe inferir el tamano del modelo ni la VRAM a partir del recuento de parametros del repositorio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-blue20-awq
 - Modelo base: https://huggingface.co/cipherxsnier/ocean-blue-blue20
-- Servicio de prueba citado en la model card: https://aioceanblue.com/agentproof/prove/
-- Piloto de pago citado en la model card: https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j
+- Ocean Code (agente de terminal): https://huggingface.co/cipherxsnier/ocean-code
+- Verificacion AgentProof del modelo: https://aioceanblue.com/agentproof/log/usoll2ps3lzbu
+- Documentacion de AgentProof: https://aioceanblue.com/agentproof/
+- Prueba de AgentProof: https://aioceanblue.com/agentproof/prove/
+- Piloto de AgentProof (pago): https://buy.stripe.com/fZu6oG7UH9Nr0cPdosa7E3j

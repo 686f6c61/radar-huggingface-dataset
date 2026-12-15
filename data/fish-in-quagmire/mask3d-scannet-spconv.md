@@ -2,88 +2,112 @@
 
 ## Resumen
 
-Mask3D-ScanNet-SPConv es un checkpoint del modelo Mask3D adaptado al conjunto de datos ScanNet, distribuido por el usuario Fish-in-Quagmire en Hugging Face. Mask3D es una arquitectura de segmentacion de instancias 3D para nubes de puntos, publicada originalmente en el articulo "Mask3D for 3D Semantic Instance Segmentation" (Schult et al., 2022), que combina un backbone de extraccion de caracteristicas con un transformer de máscaras para agrupar puntos en instancias semanticas. Este repositorio concreto parece corresponder a una variante con backbone basado en convoluciones dispersas (SPConv), aunque la model card no aporta detalles tecnicos al respecto.
+Mask3D es un modelo de segmentación de instancias 3D para nubes de puntos, originalmente desarrollado por el grupo CVG (Computer Vision Group) y publicado en el repositorio cvg/Mask3D. Esta ficha corresponde a una reproducción independiente del modelo, publicada por el usuario Fish-in-Quagmire bajo el identificador `Fish-in-Quagmire/mask3d-scannet-spconv`, que reimplementa la arquitectura desde cero sobre la librería Pointcept sustituyendo las operaciones de convolución dispersa originales por spconv.
 
-El modelo no es un modelo de lenguaje: no genera texto, no procesa lenguaje natural y no soporta tool calling ni razonamiento multi-paso. Es un modelo de vision 3D que recibe nubes de puntos (tipicamente escaneos de interiores) y produce etiquetas de instancia por punto. Su relevancia es acotada: se trata de un checkpoint de investigacion con cero descargas y cero likes en el momento de la consulta, creado el 24 de noviembre de 2026, sin documentacion tecnica publicada en el repositorio.
+El modelo resuelve la tarea de segmentación de instancias 3D: dado un escaneo de nube de puntos de una escena interior, predice máscaras por instancia de objeto junto con su clase semántica. Es relevante porque permite reproducir los resultados del Mask3D oficial con una pila de software distinta (Pointcept + spconv), lo que facilita la integración en pipelines de percepción 3D y sirve como referencia reproducible para investigación en segmentación de escenas.
 
-La informacion disponible es muy limitada: la model card solo contiene la linea de licencia MIT, y el repositorio ocupa 0,2 GB. No se han publicado especificaciones de arquitectura, hiperparametros de entrenamiento, resultados de benchmarks ni instrucciones de uso en la informacion proporcionada.
+El repositorio ocupa 4,6 GB y contiene pesos entrenados y evaluados sobre ScanNet v2 y S3DIS. No se dispone de información sobre el número de parámetros, la longitud de contexto (no aplica a este tipo de modelo) ni los idiomas soportados, ya que no es un modelo de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mask3D con backbone SPConv (convolucion dispersa), segun el nombre del repositorio; no detallada en la model card |
+| Arquitectura | Red neuronal 3D para segmentación de instancias en nubes de puntos, basada en Mask3D (transformer sobre superpuntos) reimplementada con Pointcept y spconv |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision 3D, no de lenguaje) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión 3D, no de lenguaje) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Idiomas soportados | no aplica (modelo de visión 3D) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio no especifica safetensors, GGUF ni otro formato) |
+| Formato de pesos | no disponible (el repo ocupa 4,6 GB; no se detalla el formato de los checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-Segun el nombre del repositorio, el modelo emplea Mask3D con un backbone SPConv. Mask3D, en su formulacion original, es un transformer de segmentacion de instancias 3D que procesa nubes de puntos mediante un backbone de extraccion de caracteristicas, un decoder transformer con consultas de máscara y un modulo de agrupacion de puntos. La variante SPConv sustituye o complementa el backbone habitual por convoluciones dispersas, una eleccion comun para procesar nubes de puntos de forma eficiente al explotar la dispersion espacial de los datos.
+La arquitectura sigue el diseño de Mask3D: un backbone de extracción de características sobre superpuntos de la nube de puntos, seguido de un decoder tipo transformer que predice máscaras de instancia y etiquetas semánticas. La diferencia clave de esta reproducción es que se implementa sobre Pointcept y utiliza spconv (convolución dispersa) en lugar de las operaciones originales, manteniendo el protocolo de entrenamiento y evaluación del trabajo original.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset (mas alla de que el nombre indica ScanNet), ni sobre el uso de tecnicas de ajuste fino, RLHF o DPO (que no aplican a este tipo de modelo). Tampoco se documentan innovaciones tecnicas adicionales, hiperparametros, epocas de entrenamiento ni recetas de aumento de datos en la informacion proporcionada.
+El entrenamiento se realiza sobre dos conjuntos de datos de referencia: ScanNet v2 (evaluación en el split de validación con 312 escenas) y S3DIS (protocolo de seis folds, dejando un Area fuera en cada fold y entrenando desde cero). El autor reporta que una transferencia zero-shot con los checkpoints oficiales reproduce las métricas publicadas, lo que valida que el pipeline de datos, superpuntos y evaluación no introduce sesgo. No se dispone de información sobre el número de tokens, composición del dataset ni si se empleó RLHF/DPO (no aplica en este dominio).
 
 ## Capacidades
 
-- Segmentacion de instancias 3D sobre nubes de puntos, presumiblemente del dominio de ScanNet (escaneos de interiores).
-- Clasificacion semantica por punto e instancia, segun la arquitectura Mask3D.
-- Procesamiento de geometria 3D dispersa mediante convoluciones dispersas (SPConv), segun el nombre del repositorio.
-- No soporta generacion de texto, razonamiento linguistico, codigo ni matematicas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no aplica.
-- Capacidades especiales (vision 2D, audio, thinking mode): no disponibles.
+- Segmentación de instancias 3D sobre nubes de puntos de escenas interiores.
+- Clasificación semántica de cada instancia detectada.
+- Predicción de máscaras por objeto en escenas completas de interior.
+- Evaluación reproducible mediante protocolo unificado sobre ScanNet v2 y S3DIS.
+- Transferencia zero-shot desde los checkpoints oficiales de Mask3D.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de capacidades multilingües, visión 2D, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Segmentacion de escenas interiores para robotica movil: el modelo podria emplearse para identificar objetos (muebles, electrodomesticos) en nubes de puntos capturadas por sensores RGB-D, facilitando la navegacion y la manipulacion en entornos domesticos.
-- Reconstruccion y anotacion semantica de interiores: util para pipelines de etiquetado automatico de escaneos 3D en arquitectura, inmobiliaria o gemelos digitales, reduciendo el trabajo manual de anotacion por instancia.
-- Investigacion en segmentacion 3D: sirve como checkpoint de referencia o punto de partida para experimentos con Mask3D y variantes de backbone SPConv sobre ScanNet.
-- Benchmarking de arquitecturas de convolucion dispersa: permite comparar el rendimiento de un backbone SPConv frente a alternativas (PointNet++, MinkowskiEngine) en la misma tarea y dataset.
-- Preprocesado para realidad aumentada: deteccion de instancias en la escena para anclar contenido virtual sobre objetos reales identificados en la nube de puntos.
-- Analisis de espacios en CAD y BIM: extraccion de instancias de mobiliario y elementos estructurales a partir de escaneos para su integracion en modelos de informacion de edificios.
-
-En todos los casos, la idoneidad es hipotetica: no se han publicado metricas ni instrucciones de inferencia que permitan validar el rendimiento real del checkpoint.
+- Digitalización de interiores y gemelos digitales: el modelo segmenta objetos individuales (sillas, mesas, paredes) en escaneos de nubes de puntos, lo que permite generar inventarios 3D etiquetados por instancia a partir de capturas con LiDAR o fotogrametría.
+- Robótica de interiores y navegación: un robot equipado con sensor de profundidad puede usar las máscaras de instancia para identificar obstáculos y objetos manipulables en una habitación, aprovechando la segmentación por instancia en lugar de solo semántica.
+- Realidad aumentada y mixta: la segmentación por instancia facilita la oclusión correcta de objetos virtuales frente a objetos reales en escenas interiores reconstruidas.
+- Análisis de espacios arquitectónicos: permite cuantificar y clasificar elementos de una estancia (mobiliario, estructura) a partir de nubes de puntos, útil en inspección de edificios y planificación de reformas.
+- Investigación en percepción 3D: sirve como línea base reproducible para comparar nuevas arquitecturas de segmentación de instancias 3D bajo un protocolo de evaluación unificado en ScanNet v2 y S3DIS.
+- Automatización de anotación de datasets 3D: el modelo puede preetiquetar instancias en nuevas nubes de puntos para reducir el coste de anotación manual en proyectos de visión 3D.
+- Integración en pipelines de Pointcept: al estar implementado sobre Pointcept y spconv, se puede incorporar en flujos de entrenamiento y evaluación existentes de la comunidad sin necesidad de portar el código original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados en ScanNet v2 val (312 escenas):
+
+| Modelo | mAP | AP50 | AP25 |
+|---|---:|---:|---:|
+| Oficial Mask3D | 0.5510 | 0.7370 | 0.8350 |
+| Zero-shot (ckpt oficial + tester del repo) | 0.5576 | 0.7482 | 0.8371 |
+| Esta reproducción | 0.5546 | 0.7426 | 0.8284 |
+
+Resultados en S3DIS, seis folds (macro):
+
+| Modelo | mAP | AP50 | AP25 |
+|---|---:|---:|---:|
+| Oficial Mask3D | 0.6452 | 0.7552 | 0.8162 |
+| Zero-shot | 0.6196 | 0.7271 | 0.7947 |
+| Esta reproducción | 0.6281 | 0.7389 | 0.7940 |
+
+Desglose por Area en S3DIS (esta reproducción frente a zero-shot):
+
+| Area | mAP | AP50 | AP25 | Δ mAP | Δ AP50 | Δ AP25 |
+|---|---:|---:|---:|---:|---:|---:|
+| Area 1 | 0.6908 | 0.8026 | 0.8530 | -0.0008 | +0.0178 | +0.0205 |
+| Area 2 | 0.4118 | 0.5372 | 0.6020 | -0.0097 | -0.0134 | -0.0478 |
+| Area 3 | 0.7843 | 0.8825 | 0.9190 | +0.0448 | +0.0439 | +0.0327 |
+| Area 4 | 0.6380 | 0.7485 | 0.8061 | +0.0182 | +0.0218 | +0.0099 |
+| Area 5 | 0.5562 | 0.6840 | 0.7578 | +0.0014 | +0.0134 | +0.0007 |
+| Area 6 | 0.6877 | 0.7784 | 0.8259 | -0.0028 | -0.0128 | -0.0205 |
+
+El autor señala que las cifras de "oficial Mask3D" son las reportadas por el trabajo original, mientras que zero-shot y esta reproducción se reevaluaron con el protocolo unificado del repositorio, por lo que pueden existir diferencias debidas al preprocesado o a gridsample.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio (0,2 GB) sugiere un checkpoint relativamente pequeno, pero no se especifica el numero de parametros ni la precision de los pesos.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 4,6 GB, lo que da una cota superior del espacio en disco de los checkpoints, pero no de la VRAM necesaria.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; los modelos de segmentacion 3D con convoluciones dispersas suelen requerir librerias especificas (por ejemplo, SPConv o MinkowskiEngine) que pueden condicionar el despliegue.
-- Opciones de despliegue: no documentadas; no se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. El proyecto se integra en Pointcept y requiere spconv, pero no se detallan servidores de inferencia (vLLM, llama.cpp, Ollama o TGI no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Dataset | Backbone | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mask3D-ScanNet-SPConv (este) | Segmentacion de instancias 3D | ScanNet | SPConv | MIT | Hugging Face, 0 descargas |
-| Mask3D original (Schult et al., 2022) | Segmentacion de instancias 3D | ScanNet, ScanNet200, S3DIS, STPLS3D | Backbone con sparse convolutions | Codigo disponible en GitHub (consultar terminos) | GitHub oficial |
-| MinkowskiEngine-based Mask3D | Segmentacion de instancias 3D | ScanNet | MinkowskiEngine | MIT (segun repositorio original) | GitHub |
+| Modelo | Tarea | mAP ScanNet v2 val | Licencia | Disponibilidad |
+|---|---|---:|---|---|
+| Mask3D oficial (cvg/Mask3D) | Segmentación de instancias 3D | 0.5510 | Según repositorio oficial | Repositorio GitHub oficial |
+| Esta reproducción (Pointcept + spconv) | Segmentación de instancias 3D | 0.5546 | MIT | Hugging Face |
+| Zero-shot con ckpt oficial | Segmentación de instancias 3D | 0.5576 | Según repositorio oficial | Hugging Face (tester del repo) |
 
-No se dispone de datos de rendimiento de este checkpoint que permitan una comparacion cuantitativa con las alternativas. La comparativa se limita a aspectos estructurales y de licencia.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: la model card solo contiene la licencia, sin instrucciones de uso, preprocesado ni formato de entrada/salida.
-- Cero descargas y cero likes: no hay evidencia de validacion por parte de la comunidad.
-- Sesgos desconocidos: al entrenarse presumiblemente con ScanNet (escenas interiores de determinadas geografias y tipos de vivienda), el modelo puede generalizar mal a otros dominios (exteriores, industria, escenas no representadas).
-- Riesgo de alucinacion: en el contexto de vision 3D, puede producir instancias espurias o fusionar objetos cercanos; no cuantificado.
-- Limitaciones de idioma: no aplica, pero limita su uso a tareas de vision 3D.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; conviene verificar la procedencia de los pesos y del dataset ScanNet, que tiene sus propias condiciones de uso para fines no comerciales en algunas versiones.
-- Caveat para produccion: sin benchmarks, sin ejemplos de inferencia y sin versionado claro, no es recomendable desplegarlo en produccion sin una evaluacion propia exhaustiva.
+- El modelo está entrenado para escenas interiores de ScanNet v2 y S3DIS; su rendimiento en escenas exteriores o dominios distintos no está documentado.
+- Existe variabilidad entre folds en S3DIS: en Area 2 y Area 6 esta reproducción obtiene métricas inferiores al zero-shot (Δ mAP de -0,0097 y -0,0028 respectivamente).
+- El autor advierte de posibles discrepancias con las cifras oficiales por diferencias en preprocesado y gridsample.
+- No se dispone de información sobre sesgos, riesgo de alucinación (no aplica en el sentido habitual de modelos generativos) ni limitaciones de contexto.
+- La licencia MIT del repositorio no cubre necesariamente los pesos derivados de cvg/Mask3D ni el uso de los datasets ScanNet y S3DIS, que tienen sus propias licencias; conviene revisarlas antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción ni validación externa.
+- No se detalla el formato de los pesos ni los requisitos de hardware, lo que dificulta planificar el despliegue sin consultar el repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Fish-in-Quagmire/mask3d-scannet-spconv
-- Paper de Mask3D: https://arxiv.org/abs/2210.03105
-- Repositorio oficial de Mask3D: https://github.com/JonasSchult/Mask3D
-- Dataset ScanNet: http://www.scan-net.org/
+- Hugging Face: https://huggingface.co/Fish-in-Quagmire/mask3d-scannet-spconv
+- Repositorio oficial Mask3D: https://github.com/cvg/Mask3D
+- Pointcept: https://github.com/Pointcept/Pointcept

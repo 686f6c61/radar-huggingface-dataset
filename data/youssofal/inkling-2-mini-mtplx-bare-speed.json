@@ -5,7 +5,7 @@
   "author": "Youssofal",
   "url": "https://huggingface.co/Youssofal/Inkling-2-Mini-MTPLX-Bare-Speed",
   "created_at": "2026-11-22T01:02:24.000Z",
-  "updated_at": "2026-11-23T03:43:31.000Z",
+  "updated_at": "2026-12-14T19:20:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -45,12 +45,12 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 2754,
+  "downloads_30d": 2789,
   "trending_score": 0,
   "parameters": 26437722672,
   "parameters_human": "26.44B",
-  "storage_bytes": 16022939708,
-  "storage_human": "16.0 GB",
+  "storage_bytes": 31380512828,
+  "storage_human": "31.4 GB",
   "context_length": null,
   "base_model": "thinkingmachines/Inkling-2-Mini",
   "formats": [
@@ -66,5 +66,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Best crypto bridges: cheapest cross-chain swaps",
+      "url": "https://symbiosis.finance/blog/best-crypto-bridges-2025-top-cross-chain-bridge-solutions-for-defi",
+      "snippet": "Compare the cheapest crypto bridges for fast, secure cross-chain swaps. See which bridge wins on fees, speed, and supported …"
+    }
+  ]
 }

@@ -5,7 +5,7 @@
   "author": "charlesapetersen",
   "url": "https://huggingface.co/charlesapetersen/archive-suite-seg-qwen3.5-2b-8bit",
   "created_at": "2026-11-29T05:34:41.000Z",
-  "updated_at": "2026-11-29T05:36:40.000Z",
+  "updated_at": "2026-12-15T03:20:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

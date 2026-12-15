@@ -2,158 +2,84 @@
 
 ## Resumen
 
-El modelo `zedgamer/asset-quality-memory-knn` es un baseline de clasificación por vecinos más cercanos (k-NN) diseñado para el control de calidad de activos digitales en el contexto de Asset Factory, un sistema de gestión de assets para Godot. Desarrollado por el usuario `zedgamer` e implementado dentro del framework Botte Secrète, este modelo no es una red neuronal, sino un algoritmo de aprendizaje basado en instancias que combina comprobaciones deterministas con una búsqueda de vecinos verificados para emitir un veredicto de calidad (PASS, FAIL, UNCERTAIN o PASS_ROBUST). Su relevancia radica en ofrecer una alternativa explicable, local y sin dependencia de la nube para evaluar la calidad de assets 3D antes de su integración en proyectos.
+Asset Quality Memory k-NN es un sistema de control de calidad para activos 3D basado en k-vecinos más cercanos (k-NN), desarrollado por zedgamer (zedarvates) dentro del proyecto Botte Secrète. No es un modelo de lenguaje neuronal: es una implementación determinista y explicable que evalúa la calidad de assets (imágenes, texturas, mallas, animaciones y paquetes de Godot) combinando comprobaciones duras —integridad, licencia, manifiesto, SHA-256 y tamaño— con una búsqueda k-NN sobre vecinos verificados externamente de la misma familia de activos.
 
-La arquitectura se basa en un clasificador k-NN clásico que opera sobre un índice de memoria local (almacenado en `.botte/asset-quality.jsonl`), donde cada asset se compara con ejemplos previamente validados de la misma familia (imágenes, texturas, mallas, animaciones o paquetes Godot). No se dispone de información sobre el número de parámetros ni la longitud de contexto, ya que no es un modelo de lenguaje ni una red neuronal con parámetros entrenados; es un modelo de aprendizaje perezoso (lazy learning) que no requiere fase de entrenamiento explícita. La licencia es MIT y el formato de pesos no aplica al ser un índice de memoria, no un tensor.
+Su relevancia radica en su enfoque "local-first" y "zero-cloud": todo el procesamiento ocurre en local, el sistema es capaz de abstenerse cuando no hay suficientes ejemplos comparables (menos de tres), y funciona en modo shadow (solo aconseja, nunca importa, activa ni publica assets). El repositorio de Hugging Face distribuye el contrato de implementación y la documentación, no un índice de vecinos privado del usuario.
 
-## Especificaciones técnicas
+El proyecto incluye además una implementación nativa en Bellium (paquete `bellium_ai-0.1.0-py3-none-any.whl`) publicada el 9 de octubre de 2026, con API `evaluate_asset` y un contrato documentado en `asset-quality-v0.md`.
 
-| Parámetro | Valor |
-|---|---|
-| Arquitectura | k-NN (k-nearest neighbors) con checks deterministas previos |
-| Parámetros totales | no disponible (no es un modelo con pesos entrenados) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantización | no aplica |
-| Idiomas soportados | no disponible (no es un modelo de texto) |
-| Licencia | MIT |
-| Formato de pesos | no aplica (la memoria se almacena en formato JSONL, no en safetensors ni GGUF) |
-
-## Arquitectura y entrenamiento
-
-El modelo no sigue una arquitectura de transformer ni de red neuronal. Se trata de un algoritmo de k-NN basado en memoria (instance-based learning) que actúa como un clasificador no paramétrico. El proceso de evaluación se compone de dos etapas:
-
-1. **Comprobaciones deterministas**: se ejecutan verificaciones de integridad (SHA-256), licencia, manifiesto, tamaño y validez estructural del activo. Dependiendo de la familia (imagen, textura, malla, animación o paquete Godot), se aplican comprobaciones específicas adicionales.
-2. **Búsqueda de vecinos**: tras superar las comprobaciones básicas, se buscan en el índice de memoria los ejemplos verificados externamente de la misma familia de activos. El modelo devuelve una clasificación de calidad (FAIL, UNCERTAIN, PASS o PASS_ROBUST) basada en la proximidad y el número de vecinos comparables. Si hay menos de tres ejemplos comparables, el modelo se abstiene (no emite una decisión).
-
-El entrenamiento no es convencional: no hay un proceso de optimización de pesos. La "memoria" se construye a partir de ejemplos validados manualmente o mediante procesos externos, que se guardan en un archivo JSONL local. El modelo no puede importar, activar ni publicar assets, por lo que es un sistema de evaluación en modo sombra (shadow-only). No se han publicado detalles sobre el conjunto de datos de entrenamiento ni sobre técnicas como RLHF o DPO, ya que no aplican a este tipo de modelo.
-
-## Capacidades
-
-- Evaluación de calidad de activos digitales mediante un sistema de decisión basado en vecinos más cercanos.
-- Comprobaciones deterministas de integridad, licencia, manifiesto, SHA-256 y tamaño.
-- Comprobaciones específicas para imágenes, texturas, mallas, animaciones y paquetes Godot.
-- Emisión de un veredicto con cuatro niveles: `FAIL`, `UNCERTAIN`, `PASS` y `PASS_ROBUST`, incluyendo los identificadores de los vecinos utilizados.
-- Capacidad de abstención cuando el número de ejemplos comparables es insuficiente (menos de 3).
-- Funcionamiento completamente local, sin necesidad de conexión a la nube ni de servicios externos.
-- Explicabilidad: cada decisión se puede justificar mediante los vecinos seleccionados y los checks deterministas aplicados.
-- No requiere GPU; puede ejecutarse en CPU de forma eficiente.
-
-## Casos de uso
-
-- **Control de calidad de assets en un pipeline de CI/CD**: el modelo puede integrarse en un flujo de integración continua para validar automáticamente cada asset antes de su fusión en el repositorio principal. Al ejecutarse en local, no requiere servicios externos y puede rechazar assets defectuosos con un veredicto `FAIL` y los motivos concretos.
-- **Verificación de assets descargados de repositorios externos**: al añadir un asset de terceros a un proyecto Godot, el modelo puede comprobar su integridad y licencia, reduciendo el riesgo de introducir código malicioso o licencias incompatibles.
-- **Auditoría de licencias en proyectos comerciales**: para proyectos que distribuyen juegos o aplicaciones, el modelo puede comprobar que cada asset cumple con la licencia permitida, emitiendo `UNCERTAIN` si no hay suficientes vecinos verificados para confirmarlo.
-- **Evaluación de la consistencia de texturas y mallas**: mediante los checks específicos por familia, el modelo puede detectar texturas con dimensiones incorrectas, mallas con topología problemática o animaciones con curvas rotas, alertando al desarrollador antes de la integración.
-- **Sistema de recomendación para el uso de assets**: al clasificar un asset como `PASS_ROBUST`, el modelo indica que el asset es fiable y puede utilizarse sin supervisión adicional, lo que ayuda a priorizar el uso de assets de alta calidad en un proyecto.
-- **Documentación y trazabilidad de decisiones**: gracias a la explicabilidad, el modelo puede generar un informe con los vecinos utilizados y los checks aplicados, útil para auditorías de calidad o para justificar decisiones de aceptación o rechazo en un equipo de desarrollo.
-
-## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas como exactitud, precisión o comparaciones con otros modelos. El modelo se presenta como un baseline para justificar la necesidad de un modelo neuronal especializado; por tanto, no hay datos de rendimiento numérico.
-
-## Requisitos de hardware
-
-- No se requiere GPU; el modelo se ejecuta en CPU. Según la documentación, una CPU es suficiente para realizar las comprobaciones y la búsqueda de vecinos.
-- La memoria RAM necesaria depende del tamaño del índice de memoria local (archivo JSONL), pero no se ha especificado un valor mínimo.
-- No se requieren GPUs específicas. Se puede ejecutar en cualquier máquina con Python y las dependencias de Botte Secrète.
-- Opciones de despliegue: se puede invocar mediante el CLI de Botte Secrète (`python -m skills.asset_quality.cli evaluate`). También puede integrarse en scripts de automatización.
-- No se dispone de datos de latencia o throughput estimados. Al ser un algoritmo k-NN, la latencia depende del número de ejemplos en el índice y de la dimensionalidad de las características, pero no se ha especificado.
-
-## Comparativa con modelos similares
-
-No se dispone de modelos directamente comparables, ya que el modelo se enfoca en un dominio muy específico (control de calidad de assets para Godot) y no es un modelo de propósito general. No hay una lista de alternativas en la información proporcionada. Por tanto, la comparativa no está disponible.
-
-## Limitaciones y advertencias
-
-- **Alcance limitado**: el modelo no puede importar, activar ni publicar assets; solo sirve para evaluar su calidad. No debe utilizarse como un sistema de ejecución de assets.
-- **Abstención con pocos ejemplos**: si no hay al menos tres ejemplos verificados de la misma familia, el modelo se abstiene y no emite un veredicto claro, lo que puede generar incertidumbre en entornos con pocos datos.
-- **Dependencia de la memoria local**: el índice de memoria se almacena en `.botte/asset-quality.jsonl`. Si ese archivo se corrompe o se pierde, el modelo no puede funcionar correctamente.
-- **Riesgo de sesgo en los vecinos**: los resultados dependen de la calidad de los ejemplos previamente verificados. Si esos ejemplos contienen sesgos (por ejemplo, una mayoría de assets de baja calidad), el modelo podría clasificar erróneamente un asset de buena calidad.
-- **No es un modelo neuronal**: no tiene capacidad de generalización más allá de los ejemplos almacenados. No puede detectar problemas que no estén representados en los vecinos.
-- **Restricciones de licencia**: aunque la licencia es MIT, el uso del modelo puede estar sujeto a las restricciones de los assets que se evalúan. No se debe subir el archivo de memoria local, ya que puede contener huellas de evaluación o información sensible.
-- **Soporte de idioma**: no aplica, ya que no es un modelo de texto. No hay limitaciones de idioma.
-
-## Enlaces
-
-- Página del modelo en Hugging Face: [https://huggingface.co/zedgamer/asset-quality-memory-knn](https://huggingface.co/zedgamer/asset-quality-memory-knn)
-- Repositorio fuente de Botte Secrète: [https://github.com/zedarvates/botte-secrete](https://github.com/zedarvates/botte-secrete)
-- Documentación del módulo de calidad de activos: [https://github.com/zedarvates/botte-secrete/tree/main/skills/asset_quality](https://github.com/zedarvates/botte-secrete/tree/main/skills/asset_quality)
-- Licencia del proyecto: [https://github.com/zedarvates/botte-secrete/blob/main/LICENSE](https://github.com/zedarvates/botte-secrete/blob/main/LICENSE)
-
-Nota: La fecha de creación del modelo es el 26 de agosto de 2026, según los metadatos de Hugging Face, aunque el contenido puede ser una simulación. Se recomienda verificar la vigencia del repositorio antes de su uso.## Resumen
-
-El modelo `zedgamer/asset-quality-memory-knn` es un baseline de calidad de activos digitales basado en k-nearest neighbors (k-NN), desarrollado por el usuario zedgamer e implementado en el framework Botte Secrète. Está pensado para el control de calidad de assets en proyectos Godot, donde realiza comprobaciones deterministas (integridad, licencia, manifiesto, SHA-256, tamaño) y, tras superarlas, busca vecinos verificados de la misma familia para emitir un veredicto: `FAIL`, `UNCERTAIN`, `PASS` o `PASS_ROBUST`. Su relevancia radica en ser una alternativa explicable, local y sin dependencia de la nube, que sirve como referencia para decidir si un modelo neuronal especializado está justificado.
-
-No se trata de una red neuronal ni de un modelo de lenguaje, sino de un algoritmo de aprendizaje perezoso que no requiere entrenamiento explícito. La información disponible no incluye el número de parámetros, la longitud de contexto ni los idiomas soportados, ya que no son aplicables a un modelo de este tipo. La licencia es MIT y la implementación se distribuye en el repositorio de Botte Secrète.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | k-NN (k-nearest neighbors) con comprobaciones deterministas previas |
-| Parametros totales | no disponible (no es un modelo con pesos entrenados) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de texto) |
-| Tipos de cuantizacion | no aplica |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | k-NN determinista con comprobaciones duras (no es una red neuronal) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica) |
+| Tipos de cuantizacion | no disponible (no aplica) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no aplica (la memoria se almacena en JSONL, no en safetensors ni GGUF) |
+| Formato de pesos | no disponible (no distribuye pesos; distribuye código Python, wheel y documentación) |
 
 ## Arquitectura y entrenamiento
 
-El modelo no tiene una arquitectura de transformer ni de red neuronal. Es un clasificador k-NN basado en memoria, donde cada activo se compara con ejemplos previamente verificados y almacenados en un índice local. El proceso consta de dos fases: primero se ejecutan comprobaciones deterministas de integridad, licencia, manifiesto, SHA-256 y tamaño; después se aplican comprobaciones específicas según la familia del activo (imágenes, texturas, mallas, animaciones o paquetes Godot). Una vez superadas, se buscan los vecinos más cercanos en el índice de memoria y se emite una decisión.
+El sistema no se entrena con datos masivos: es un baseline k-NN que opera sobre un índice de vecinos verificados externamente, almacenado en local en `.botte/asset-quality.jsonl`. El flujo de evaluación consta de cinco pasos: comprobaciones deterministas de integridad, licencia, manifiesto, SHA-256 y tamaño; comprobaciones específicas por familia (imágenes, texturas, mallas, animaciones o paquetes de Godot); búsqueda restringida a vecinos verificados de la misma familia; devolución de una etiqueta (`FAIL`, `UNCERTAIN`, `PASS`, `PASS_ROBUST`) junto con los IDs de los vecinos; y abstención cuando hay menos de tres ejemplos comparables.
 
-El entrenamiento no es convencional: no hay optimización de pesos ni actualización de gradientes. La memoria se construye con ejemplos verificados externamente, que se guardan en el archivo `.botte/asset-quality.jsonl`. El modelo se abstiene cuando hay menos de tres ejemplos comparables. No se han publicado detalles sobre el conjunto de datos de entrenamiento ni sobre técnicas como RLHF o DPO, ya que no aplican en este caso.
+La innovación principal es la separación entre gates deterministas y memoria de calidad: una GPU puede generar características aguas arriba, pero nunca puede saltarse las comprobaciones duras. El sistema se plantea como baseline para decidir si merece la pena promover un micro-modelo neuronal especializado, y solo si este supera al k-NN en un holdout temporal representativo sin debilitar las comprobaciones deterministas ni la calidad verificada.
 
 ## Capacidades
 
-- Genera un veredicto de calidad (FAIL, UNCERTAIN, PASS o PASS_ROBUST) para activos digitales.
-- Ejecuta comprobaciones deterministas de integridad, licencia, manifiesto, SHA-256 y tamaño.
-- Aplica comprobaciones específicas por familia: imágenes, texturas, mallas, animaciones y paquetes Godot.
-- Busca vecinos verificados de la misma familia y devuelve sus identificadores para justificar la decisión.
-- Capacidad de abstención si el número de ejemplos comparables es inferior a tres.
-- Funcionamiento completamente local, sin dependencia de la nube ni de servicios externos.
-- No requiere GPU; puede ejecutarse en CPU.
+- Evaluación de calidad de assets 3D con etiquetas `FAIL`, `UNCERTAIN`, `PASS` y `PASS_ROBUST`.
+- Comprobaciones deterministas de integridad, licencia, manifiesto, SHA-256 y tamaño.
+- Comprobaciones específicas por familia: imágenes, texturas, mallas, animaciones y paquetes de Godot.
+- Búsqueda k-NN restringida a vecinos verificados de la misma familia.
+- Abstención explícita cuando hay menos de tres ejemplos comparables.
+- Explicabilidad: devuelve los IDs de los vecinos que justifican la decisión.
+- Modo shadow: no puede importar, activar ni publicar assets.
+- Ejecución local sin nube; CPU suficiente para la inferencia.
+- API Python (`evaluate_asset`) en la implementación Bellium y CLI (`python -m skills.asset_quality.cli evaluate`) en la implementación Botte.
 
 ## Casos de uso
 
-- **Control de calidad en un pipeline de CI/CD**: el modelo se puede integrar en un flujo de integración continua para validar cada activo antes de su fusión en el repositorio. Al ser local, no necesita servicios externos y puede rechazar activos defectuosos con un veredicto `FAIL` y los motivos concretos.
-- **Verificación de activos descargados de terceros**: al añadir un activo externo a un proyecto Godot, el modelo comprueba su integridad y licencia, lo que reduce el riesgo de introducir archivos corruptos o con licencias incompatibles.
-- **Auditoría de licencias en proyectos comerciales**: para distribuciones de assets, el modelo puede verificar que cada activo cumple la licencia permitida, emitiendo `UNCERTAIN` si no hay suficientes ejemplos para confirmar.
-- **Detección de problemas estructurales en mallas y texturas**: mediante las comprobaciones específicas por familia, el modelo detecta texturas con dimensiones incorrectas, mallas con geometría rota o animaciones con campos inválidos, facilitando la corrección antes de la integración.
-- **Selección de activos de alta fiabilidad**: un activo clasificado como `PASS_ROBUST` indica que es fiable y puede usarse sin supervisión adicional, lo que agiliza la toma de decisiones en equipos de desarrollo.
-- **Generación de informes de trazabilidad**: gracias a su explicabilidad, el modelo puede producir informes con los vecinos utilizados y los resultados de las comprobaciones, útiles para auditorías o para justificar decisiones de aceptación o rechazo en un equipo.
+- Control de calidad en pipelines de producción de assets 3D: antes de publicar una malla o textura, el sistema ejecuta los gates deterministas y consulta el índice local de vecinos verificados para emitir `PASS` o `FAIL` con justificación mediante IDs de vecinos.
+- Integración en flujos de trabajo de Godot: los paquetes de Godot tienen comprobaciones específicas de familia, lo que permite validar assets antes de incorporarlos a un proyecto sin depender de servicios externos.
+- Auditoría de licencias y manifiestos: el paso determinista verifica licencia, manifiesto y SHA-256, útil para cumplimiento en estudios que gestionan assets de terceros.
+- Decisión sobre promoción de modelos aprendidos: el baseline sirve para comparar contra un micro-modelo neuronal en un holdout temporal; solo se promueve el modelo aprendido si supera al k-NN sin debilitar los gates.
+- Entornos con requisitos de privacidad: al ser local-first y no subir el índice `.botte/asset-quality.jsonl`, encaja en estudios que no pueden enviar datos operativos a la nube.
+- Detección de anomalías en lotes de assets: la abstención con menos de tres comparables evita falsos positivos en familias poco representadas, lo que permite marcar lotes para revisión manual (`UNCERTAIN`).
+- Validación previa en CI: el CLI con salida JSON (`--json`) permite integrar la evaluación en pipelines de integración continua y bloquear merges con assets defectuosos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No se dispone de métricas como exactitud, precisión o comparación con otros modelos. El modelo se presenta como un baseline para evaluar si un modelo neuronal específico es necesario, pero no se han incluido datos numéricos de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No se requiere VRAM específica; el modelo se ejecuta en CPU. La documentación indica que una CPU es suficiente para las comprobaciones y la búsqueda de vecinos.
-- La memoria RAM necesaria depende del tamaño del índice de memoria (archivo JSONL), pero no se ha especificado un valor mínimo.
-- No se requiere una GPU concreta; puede ejecutarse en cualquier máquina con las dependencias de Botte Secrète.
-- Opciones de despliegue: se puede invocar mediante el CLI de Botte Secrète (`python -m skills.asset_quality.cli evaluate`) o integrarse en scripts de automatización.
-- La latencia y el throughput no están documentados. Al ser un algoritmo k-NN, la latencia depende del número de puntos en el índice y de la distancia utilizada, pero no se han proporcionado estimaciones.
+- CPU suficiente para la inferencia; el autor indica explícitamente que no se necesita GPU.
+- GPU opcional para generar características aguas arriba, sin capacidad de saltarse los gates deterministas.
+- No requiere VRAM específica para el modelo en sí, al no ser una red neuronal.
+- Despliegue local mediante Python: CLI de Botte Secrète o paquete `bellium_ai-0.1.0-py3-none-any.whl` con `from bellium.knn.asset_quality import evaluate_asset`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos directamente comparables, ya que el modelo se centra en un caso muy específico (control de calidad de activos para Godot) y no es un modelo de propósito general. No se ha encontrado ninguna alternativa comparable en la información proporcionada. Por tanto, la comparativa no está disponible.
+No disponible. Se trata de un baseline k-NN específico de control de calidad de assets 3D, sin alternativas comparables identificadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Alcance limitado**: el modelo no puede importar, activar ni publicar activos; solo evalúa su calidad. No debe utilizarse como sistema de ejecución.
-- **Abstención con pocos datos**: si no hay al menos tres ejemplos verificados de la misma familia, el modelo se abstiene y no emite una decisión clara, lo que puede ser problemático en entornos con poca información.
-- **Dependencia de la memoria local**: el índice de memoria se almacena en `.botte/asset-quality.jsonl`. Si este archivo se corrompe o se pierde, el modelo no puede funcionar correctamente.
-- **Sesgo en los ejemplos**: la calidad de las decisiones depende de los ejemplos previamente almacenados. Si esos ejemplos son de baja calidad o están sesgados, el modelo puede emitir veredictos erróneos.
-- **Sin generalización**: al ser un modelo de aprendizaje perezoso, no puede generalizar a problemas que no estén representados en los vecinos. No aprende de los datos más allá de la memoria.
-- **Restricciones de licencia**: aunque el modelo tiene licencia MIT, el uso de los activos que se evalúa puede estar sujeto a otras licencias. No se debe subir el archivo de memoria local, ya que puede contener información operativa sensible.
-- **Idioma**: no aplica, ya que no es un modelo de texto. No hay restricciones de idioma.
+- No es un modelo de lenguaje ni una red neuronal entrenada; no debe evaluarse con métricas de LLM.
+- Requiere un índice de vecinos verificados externamente; sin al menos tres comparables, el sistema se abstiene.
+- El archivo `.botte/asset-quality.jsonl` puede revelar huellas operativas o historial de evaluación: no debe subirse a repositorios públicos.
+- El repositorio de Hugging Face no incluye el índice de vecinos privado de ningún usuario.
+- Modo shadow: no puede importar, activar ni publicar assets; cualquier automatización de publicación debe implementarse fuera del sistema.
+- Licencia MIT: permite uso comercial, pero conviene revisar el LICENSE del repositorio fuente para condiciones exactas.
+- Idiomas soportados: no disponibles en la información proporcionada.
+- Sin benchmarks publicados, no hay evidencia cuantitativa de precisión frente a alternativas.
 
 ## Enlaces
 
-- [Página del modelo en Hugging Face](https://huggingface.co/zedgamer/asset-quality-memory-knn)
-- [Repositorio fuente de Botte Secrète](https://github.com/zedarvates/botte-secrete)
-- [Módulo de calidad de activos en el repositorio](https://github.com/zedarvates/botte-secrete/tree/main/skills/asset_quality)
-- [Licencia del proyecto](https://github.com/zedarvates/botte-secrete/blob/main/LICENSE)
+- Hugging Face: https://huggingface.co/zedgamer/asset-quality-memory-knn
+- Repositorio fuente: https://github.com/zedarvates/botte-secrete
+- Skill de calidad de assets: https://github.com/zedarvates/botte-secrete/tree/main/skills/asset_quality
+- Implementación Bellium (revisión): https://github.com/zedarvates/Bellium-AI/tree/1a7817915e3b7c5677082eb4f14138c6bbe47766
+- Licencia: https://github.com/zedarvates/botte-secrete/blob/main/LICENSE

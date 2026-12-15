@@ -54,5 +54,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "c# - Format a Social Security Number (SSN) as XXX-XX-XXXX from ...",
+      "url": "https://stackoverflow.com/questions/4128263/format-a-social-security-number-ssn-as-xxx-xx-xxxx-from-xxxxxxxxx",
+      "snippet": "I am getting a social security number (SSN) from a data warehouse. While posting it to a CRM I want it to be formatted like XXX-XX …Read more"
+    },
+    {
+      "title": "git tries to delete a directory on checkout - Stack Overflow",
+      "url": "https://stackoverflow.com/questions/11923635/git-tries-to-delete-a-directory-on-checkout",
+      "snippet": "Nov 10, 2017 · For those still having this problem, especially on Windows, I found another cause: the ReadOnly flag set on …Read more"
+    },
+    {
+      "title": "The EXECUTE permission was denied on the object 'xxxxxxx', …",
+      "url": "https://stackoverflow.com/questions/3708348/the-execute-permission-was-denied-on-the-object-xxxxxxx-database-zzzzzzz-s",
+      "snippet": "Giving such permission can be dangerous, especially if your web application uses that same username. Now the web user (and the …Read more"
+    }
+  ]
 }

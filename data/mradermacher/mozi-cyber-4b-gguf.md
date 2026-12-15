@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Mozi-Cyber-4b-GGUF es la version cuantizada en formato GGUF del modelo Mozi-Cyber-4b, publicada por el usuario mradermacher, especializado en generar cuantizaciones estaticas de modelos open source para su uso con llama.cpp y herramientas compatibles. El modelo base, desarrollado por MoziLabs, esta orientado a tareas de seguridad informatica: auditoria de codigo, deteccion de vulnerabilidades y razonamiento aplicado a analisis de seguridad. La model card lo etiqueta como un modelo de tipo distillation, lo que sugiere que se ha entrenado a partir de las salidas de un modelo mayor, aunque no se detalla el profesor utilizado.
+Mozi-Cyber-4b-GGUF es la distribucion en formato GGUF del modelo Mozi-Cyber-4b, desarrollado por MoziLabs y cuantizado por mradermacher. Se trata de un modelo de 4.326 millones de parametros (aproximadamente 4,3 B) especializado en seguridad informatica: auditoria de codigo, deteccion de vulnerabilidades y razonamiento tecnico en el ambito de ciberseguridad. La model card lo etiqueta como un modelo destilado, orientado a tareas de analisis de codigo y razonamiento, con licencia Apache 2.0 y soporte exclusivo para ingles.
 
-El dato mas llamativo es la discrepancia entre el nombre comercial ("4b", que sugiere 4 mil millones de parametros) y el recuento real de parametros en los pesos safetensors: 333.514.240, es decir, aproximadamente 333 millones. Esta cifra indica que, o bien el modelo base no tiene el tamano que su nombre sugiere, o bien el campo de parametros de Hugging Face corresponde a un subconjunto o a una version reducida. Cualquier evaluacion practica deberia verificar el tamano real de los pesos antes de asumir capacidades propias de un modelo de 4B.
+La relevancia de esta publicacion radica en que ofrece versiones cuantizadas (desde Q2_K de 2,1 GB hasta f16 de 8,8 GB) que permiten ejecutar un modelo especializado en seguridad en hardware modesto, incluyendo GPU de consumo, algo poco habitual en modelos de analisis de vulnerabilidades. Ademas, la presencia de ficheros mmproj sugiere que el modelo base podria tener capacidades multimodales, aunque la informacion disponible no detalla la naturaleza de esas capacidades.
 
-La relevancia de esta ficha es doble: por un lado, documenta una opcion ligera y con licencia Apache 2.0 para tareas de analisis de seguridad; por otro, advierte de la escasez de informacion tecnica publicada (sin benchmarks, sin detalle de entrenamiento, sin contexto declarado), lo que limita su adopcion en produccion sin una evaluacion propia previa.
+Esta ficha describe la version GGUF; los datos de arquitectura, entrenamiento y benchmarks del modelo original no estan disponibles en la informacion proporcionada, por lo que se indican explicitamente como no disponibles cuando corresponde.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla variante concreta; probablemente decoder-only) |
-| Parametros totales | 333.514.240 (segun safetensors); el nombre comercial indica "4b" |
-| Parametros activos | no disponible (no se declara como MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; ademas mmproj-f16 y mmproj-Q8_0 (suplemento multimodal) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Arquitectura | Transformer (inferida del tag transformers y del formato GGUF); detalles internos no disponibles |
+| Parametros totales | 4.326.350.848 (aproximadamente 4,3 B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, ademas de mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base MoziLabs/Mozi-Cyber-4b) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. Los tags de Hugging Face indican `transformers`, `security`, `code-audit`, `vulnerability-detection`, `reasoning` y `distillation`, lo que apunta a un transformer decoder-only afinado para tareas de seguridad y razonamiento, probablemente mediante destilacion de un modelo profesor de mayor tamano. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base MoziLabs/Mozi-Cyber-4b. Los metadatos indican que se trata de un modelo de tipo transformer (libreria transformers, formato GGUF) con 4.326.350.848 parametros. La model card del repositorio cuantizado incluye las etiquetas "distillation" y "reasoning", lo que sugiere que el modelo fue entrenado mediante destilacion y esta orientado a tareas de razonamiento, aunque no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La presencia de ficheros `mmproj` (multi-modal projection) en el repositorio GGUF sugiere que el modelo base incorpora algun componente multimodal, presumiblemente vision, aunque la model card no lo confirma ni describe su funcionamiento. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o modos de razonamiento extendido. El proceso de cuantizacion es el habitual de mradermacher: cuantizaciones estaticas sin imatrix (el propio autor indica que las versiones ponderadas no estan disponibles en el momento de publicacion).
+Un elemento destacable es la presencia de ficheros mmproj (multi-modal supplement) en Q8_0 y f16, lo que indica que el modelo base incorpora algun componente multimodal, presumiblemente vision, aunque no se detalla su funcionamiento ni que tipo de entradas admite. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles con enfasis en contenido tecnico de seguridad.
-- Auditoria de codigo y deteccion de vulnerabilidades, segun los tags declarados por el autor.
-- Razonamiento multi-paso orientado a analisis (tag `reasoning`).
-- Capacidad multimodal inferida por la presencia de ficheros mmproj, aunque no documentada en la model card.
-- Soporte de tool calling / function calling: no disponible (no declarado).
-- Soporte de agentes: no disponible (no declarado).
-- Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Modo thinking explicito: no disponible (no se menciona en la model card).
+- Generacion de texto y razonamiento tecnico, con enfasis en dominios de seguridad informatica.
+- Auditoria de codigo y deteccion de vulnerabilidades, segun las etiquetas security, code-audit y vulnerability-detection.
+- Razonamiento multi-paso orientado a analisis (tag reasoning).
+- Capacidades multimodales inferidas por la existencia de ficheros mmproj, si bien no se detalla el tipo de modalidad soportada.
+- Conversacion multi-turno (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
 
 ## Casos de uso
 
-- Revision de codigo en pipelines de CI/CD: el modelo puede analizar diffs y senalar patrones conocidos de vulnerabilidad (inyeccion SQL, XSS, desbordamientos) antes del merge, aprovechando su afinado en `code-audit`.
-- Triaje de hallazgos de SAST: usar el modelo para priorizar y explicar alertas generadas por herramientas estaticas, reduciendo el ruido que llega al equipo de seguridad.
-- Formacion y concienciacion: generar explicaciones didacticas en ingles sobre clases de vulnerabilidad (CWE) y ejemplos de codigo vulnerable frente a codigo corregido.
-- Asistente de analisis de dependencias: dado un listado de paquetes y versiones, pedirle contexto sobre riesgos conocidos y recomendaciones de actualizacion, siempre con verificacion humana.
-- Generacion de pruebas de seguridad: redactar casos de prueba unitarios que ejerciten entradas maliciosas en funciones de validacion.
-- Despliegue en entornos con recursos limitados: al tratarse de un GGUF de ~333M parametros, puede ejecutarse en CPU o en GPU de gama baja para tareas de clasificacion y resumen de informes de seguridad, sin depender de infraestructura cloud.
+- Revision de codigo en pipelines de CI/CD: el modelo puede analizar diffs y ficheros de codigo para senalar patrones de vulnerabilidad antes de fusionar cambios, aprovechando su especializacion en code-audit y su tamano reducido para ejecutarse en runners con GPU modesta.
+- Triaje de alertas de seguridad: integrado en un sistema de gestion de incidentes, el modelo puede clasificar y priorizar hallazgos de escaneres SAST/DAST, resumiendo el riesgo y proponiendo mitigaciones en ingles.
+- Asistente de analisis de vulnerabilidades para desarrolladores: un chatbot local que explica CVE, analiza fragmentos de codigo sospechosos y sugiere parches, desplegable con llama.cpp u Ollama en estaciones de trabajo.
+- Formacion y concienciacion en seguridad: generacion de explicaciones didacticas sobre clases de vulnerabilidad (inyeccion SQL, XSS, desbordamientos) a partir de ejemplos de codigo, con la ventaja de poder ejecutarse en local sin enviar codigo sensible a la nube.
+- Analisis de configuraciones y ficheros de infraestructura: revision de Dockerfiles, manifiestos de Kubernetes o scripts de shell en busca de malas practicas de seguridad, usando cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y velocidad.
+- Prototipado de agentes de seguridad: como modelo base en flujos agenticos que combinan herramientas de escaneo con razonamiento del modelo, gracias a su tamano de 4,3 B que permite inferencia rapida en GPU de consumo.
+- Evaluacion comparativa de codigo vulnerable frente a parcheado: generar analisis diferenciales que expliquen por que un parche concreto corrige una vulnerabilidad, util en revisiones de seguridad.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +54,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con ~333M parametros, las cuantizaciones Q4_K_M ocupan del orden de 200-300 MB y las Q8_0 en torno a 350-400 MB; el f16 completo ronda los 670 MB. Los ficheros mmproj anaden 0,5-0,8 GB si se usa el componente multimodal.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente (GTX 1050 Ti, RTX 3050, RTX 4060). Para lotes grandes, una RTX 4090 o A100 aportarian throughput, no capacidad.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers con aceleracion estandar.
-- Latencia y throughput: no disponibles; por tamano, se espera inferencia en tiempo real incluso en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache): aproximadamente 2,1 GB en Q2_K, 2,7-2,9 GB en Q4_K_S/Q4_K_M, 3,7 GB en Q6_K, 4,7 GB en Q8_0 y 8,8 GB en f16.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son opciones validas segun el nivel de calidad y throughput deseado.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM usando Q4_K_M o inferiores; en 8 GB o mas se pueden usar Q6_K y Q8_0 con margen para contexto.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag endpoints_compatible sugiere integracion con APIs compatibles con OpenAI. vLLM y TGI no estan confirmados para este formato en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mozi-Cyber-4b (GGUF) | ~333M (segun safetensors) | no disponible | Seguridad y auditoria de codigo | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-0.5B | 0,5B | 32K | Codigo general | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-1.5B | 1,5B | 32K | Codigo general | Apache 2.0 | Hugging Face |
-| DeepSeek-Coder-1.3B | 1,3B | 16K | Codigo general | DeepSeek License | Hugging Face |
-
-La comparativa es orientativa: no hay benchmarks publicados de Mozi-Cyber-4b que permitan situarlo frente a alternativas de codigo de tamano similar. La ventaja diferencial declarada es su especializacion en seguridad, mientras que los modelos Qwen y DeepSeek ofrecen contextos documentados y ecosistemas mas maduros.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo comparte categoria (4 B, licencia Apache 2.0, formato GGUF) con familias como Qwen2.5-3B/7B o Llama-3.2-3B, pero no hay datos suficientes para establecer una comparacion cuantitativa fiable. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- Discrepancia de tamano: el nombre indica "4b" pero los safetensors declaran ~333M parametros; verificar antes de asumir capacidades.
-- Ausencia total de benchmarks: no hay evidencia publicada de rendimiento en MMLU, HumanEval, deteccion de vulnerabilidades ni tareas de razonamiento.
-- Solo ingles: no se declara soporte de castellano ni de otros idiomas.
-- Contexto desconocido: sin ventana declarada, no es apto para analisis de repositorios completos sin troceado previo.
-- Riesgo de alucinacion: en tareas de seguridad, una falsa deteccion o un falso negativo pueden tener consecuencias graves; requiere validacion humana obligatoria.
-- Sesgos: no documentados; al ser un modelo destilado y de nicho, puede heredar sesgos del profesor y del dataset de seguridad utilizado.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; la responsabilidad legal del uso recae en el integrador.
-- Cuantizaciones estaticas sin imatrix: el propio cuantizador advierte de que las versiones ponderadas no estan disponibles, lo que puede degradar la calidad en tipos bajos como Q2_K.
-- Componente multimodal sin documentar: los ficheros mmproj existen pero no se describe que modalidad cubren ni con que calidad.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado solo en ingles, el rendimiento en castellano u otros idiomas sera previsiblemente pobre.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar explicaciones de vulnerabilidades o parches incorrectos; en un contexto de seguridad esto es especialmente critico y requiere validacion humana.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte linguistico se limita al ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base es de MoziLabs y conviene revisar su model card original para condiciones adicionales.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K reducen la calidad; para tareas de auditoria de seguridad se recomienda Q4_K_M o superior. Los ficheros mmproj implican que, si se usa la funcionalidad multimodal, hay que descargar tambien el proyector correspondiente. No hay datos publicados de evaluacion que respalden el rendimiento real en deteccion de vulnerabilidades.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Mozi-Cyber-4b-GGUF
 - Modelo base: https://huggingface.co/MoziLabs/Mozi-Cyber-4b
 - Pagina de descargas del cuantizador: https://hf.tst.eu/model#Mozi-Cyber-4b-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Perfil GitHub del cuantizador: https://github.com/mradermacher
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

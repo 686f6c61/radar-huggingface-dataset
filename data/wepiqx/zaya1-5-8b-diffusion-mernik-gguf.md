@@ -2,97 +2,113 @@
 
 ## Resumen
 
-ZAYA1.5-8B-Diffusion-MERNIK-GGUF es una cuantización en formato GGUF del modelo Zyphra/ZAYA1.5-8B-Diffusion, publicada por el usuario wepiqx mediante su herramienta MERNIK v1.0. El modelo base es un transformer de tipo mixture-of-experts (MoE) desarrollado por Zyphra, con 8.000 millones de parámetros totales y arquitectura `ZayaForCausalLM` (tipo `zaya1`), pensado para generación de texto en inglés. Esta versión GGUF está pensada para ejecución en llama.cpp y GPUs de consumo.
+ZAYA1.5-8B-Diffusion-MERNIK-GGUF es una cuantización en formato GGUF del modelo base Zyphra/ZAYA1.5-8B-Diffusion, publicada por el usuario wepiqx. El modelo base es un transformer de arquitectura MoE (mixture-of-experts) con 8.840.069.624 parámetros totales, orientado a generación de texto en inglés y distribuido bajo licencia Apache 2.0. Esta versión GGUF está pensada para su uso con llama.cpp y motores compatibles, con cuantizaciones de 4 a 8 bits y variantes con calibración imatrix mediante la herramienta MERNIK del propio autor.
 
-La particularidad del modelo base es su naturaleza de difusión: incorpora capas de salida de difusión (`diffusion_output_layer`, `diffusion_markov_head`) que permiten decodificación multi-token acelerada. Sin embargo, la conversión a GGUF descarta esas capas y solo preserva el modo autorregresivo (AR), por lo que las capacidades de difusión del original no están disponibles en esta versión.
+La relevancia de esta ficha radica en que la model card documenta con detalle el proceso de cuantización y las métricas de fidelidad (KLD, RMS Δp, same-top) frente a una referencia Q8_0, además de resultados de HumanEval en modo autoregresivo. Es importante señalar que, según la propia model card, la cabeza de difusión del modelo base no está soportada en llama.cpp: solo funciona el modo autoregresivo (AR), por lo que la aceleración multi-token que motivaba la variante "Diffusion" no está disponible en esta distribución.
 
-La relevancia de esta ficha es doble: por un lado, documenta una cuantización concreta con métricas de divergencia KL publicadas (Q4_K_M, Q5_K_M, Q8_0 y una variante Gnom v5.3.1); por otro, advierte de que el repositorio no contiene salidas de ejemplo y de que el proceso de cuantización tiene limitaciones documentadas por el propio autor.
+El repositorio ocupa 12,1 GB e incluye cinco archivos GGUF: Q4_K_M, Q5_K_M, Q8_0 y dos variantes MERNIK-Gnom (v531-5200 y v531-6140). La model card incluye además una comparación externa con una cuantización Q4_K_M GPTQ de Xylolabs, que obtiene mejor fidelidad KLD que la variante Gnom-5200 del repositorio a cambio de 63 MiB adicionales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`ZayaForCausalLM`, tipo `zaya1`), modo AR únicamente en esta conversión |
-| Parámetros totales | 8B (según nombre del modelo; no se detalla desglose exacto) |
-| Parámetros activos | no disponible (el autor indica top-1, 40 expertos, 16 expertos por token según los valores `1163`, `40`, `16`, `top-1`, sin aclarar la interpretación exacta) |
-| Longitud de contexto | no disponible (la evaluación KLD se hizo con `n_ctx=1024`, pero no se especifica el máximo del modelo) |
-| Tipos de cuantización | Q4_K_M, Q5_K_M, Q8_0, Gnom v5.3.1 (mezcla Q4_K/Q5_K/Q6_K/Q8_0/F16/F32) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); fuente BF16 |
+| Arquitectura | Transformer MoE (mixture-of-experts), clase `ZayaForCausalLM`, tipo `zaya1` |
+| Parametros totales | 8.840.069.624 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; en las pruebas de HumanEval se usó `-c 32768` en el servidor llama.cpp |
+| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0, MERNIK-Gnom v531-5200 (Q4_K/Q5_K/Q6_K/Q8_0/F16/F32), MERNIK-Gnom v531-6140 (Q4_K/Q5_K/Q6_K/Q8_0/F16/F32) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 8B parámetros totales. La model card de la cuantización menciona los valores `1163`, `40`, `16` y `top-1`, que apuntan a una configuración de 40 expertos con 16 expertos por token y enrutamiento top-1, aunque el autor no desarrolla la interpretación. La arquitectura incluye componentes específicos de difusión (`diffusion_output_layer`, `diffusion_markov_head`) que el conversor de GGUF filtra y elimina, de modo que la versión GGUF solo opera en modo autorregresivo.
+El modelo base Zyphra/ZAYA1.5-8B-Diffusion emplea una arquitectura MoE (mixture-of-experts) identificada en los metadatos como `zaya1` y `ZayaForCausalLM`. La model card de esta cuantización no detalla el número de expertos, el número de parámetros activos por token ni la composición del dataset de entrenamiento del modelo base; tampoco indica si hubo fases de RLHF o DPO. El modelo base se distribuye en BF16, y la cuantización aquí descrita parte de esa fuente BF16 mediante la herramienta MERNIK v1.0.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. El autor de la cuantización no documenta el proceso de entrenamiento del modelo base, y la información proporcionada no incluye la model card original de Zyphra. La innovación técnica destacable del modelo base es su capacidad de decodificación por difusión multi-token, que esta conversión no soporta.
+La innovación técnica más destacable del modelo base es la presencia de una cabeza de difusión (`diffusion_output_layer`, `diffusion_markov_head`) orientada a decodificación multi-token. Sin embargo, el conversor de llama.cpp filtra esas capas y la model card indica explícitamente que solo funciona el modo autoregresivo: la aceleración por difusión no está soportada actualmente. El proceso de cuantización MERNIK documenta una distribución de tensores por tipo (F32, F16, Q4_K, Q5_K, Q6_K, Q8_0) y métricas de fidelidad KLD frente a una referencia Q8_0, con `mismatch=0` en las variantes Gnom.
 
 ## Capacidades
 
-- Generación de texto autorregresiva en inglés.
-- Razonamiento y generación de código: capacidades propias de un modelo de 8B, aunque no se documentan benchmarks que las cuantifiquen.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la etiqueta `language: [en]`.
-- Capacidad especial de difusión: no disponible en esta versión GGUF (solo modo AR).
-- Modo thinking: no disponible en la información proporcionada.
+- Generación de texto en inglés en modo conversacional (tag `conversational`).
+- Razonamiento y generación de código: la model card reporta resultados de HumanEval (154/164 en la variante Gnom-5200, es decir, 0,939).
+- Modo autoregresivo únicamente; la decodificación por difusión multi-token no está operativa en llama.cpp.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Soporte de cuantización para GPU de consumo (tag `consumer-gpu`).
+- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
+- Capacidades multilingües: limitadas a inglés según el campo `language: [en]`.
 
 ## Casos de uso
 
-- Generación de texto en local para prototipado: el archivo Q4_K_M ocupa unos 5,3 GiB, lo que permite ejecutarlo en GPUs de consumo con 8 GB de VRAM mediante llama.cpp u Ollama, adecuado para experimentar con un MoE de 8B sin infraestructura dedicada.
-- Asistentes de texto en inglés para entornos con recursos limitados: al ser un modelo solo en inglés y con licencia Apache 2.0, encaja en herramientas internas de redacción, resumen o reescritura donde no se requiere multilingüismo.
-- Evaluación de cuantizaciones: las métricas KLD publicadas (Q4_K_M, Q5_K_M, Q8_0, Gnom) permiten comparar el impacto de la cuantización en la distribución de salida, útil para investigadores que estudian técnicas de cuantización MoE.
-- Despliegue en pipelines de CI/CD para pruebas de regresión de modelos: el formato GGUF y la compatibilidad con llama.cpp facilitan la integración en scripts de evaluación automatizada con `llama-cli` o `llama-server`.
-- Generación de código asistida en editores locales: con Q5_K_M o Q8_0 y suficiente VRAM, puede integrarse en extensiones de IDE que consuman un endpoint compatible con llama.cpp, aunque sin garantías de calidad cuantificada.
-- Investigación sobre decodificación AR frente a difusión: esta versión permite comparar el comportamiento AR del modelo con el original de Zyphra que sí soporta difusión, aislando el efecto de la decodificación.
-- Fine-tuning ligero o adaptación con LoRA: el formato GGUF no es el ideal para entrenamiento, pero el modelo base BF16 en Hugging Face sí permite adaptaciones; esta versión sirve para validar el comportamiento tras la cuantización antes de invertir en entrenamiento.
+- Generación de código en local: el modelo obtiene 154/164 en HumanEval con muestreo temp 0,6, top_p 0,95, top_k 40, min_p 0,05 y `--reasoning-effort high`, lo que lo hace adecuado para asistentes de código en estaciones de trabajo con GPU de consumo usando la cuantización Q4_K_M o Q5_K_M.
+- Asistencia conversacional en inglés: el tag `conversational` y el pipeline `text-generation` permiten integrarlo en chatbots de un solo idioma con llama.cpp como backend.
+- Despliegue en GPU de consumo: las variantes Q4_K_M (5.354,4 MiB) y Q5_K_M (6.178,1 MiB) caben en GPUs con 8-12 GB de VRAM, lo que facilita su uso en equipos de desarrollador.
+- Evaluación de cuantizaciones: el repositorio incluye métricas KLD, RMS Δp y same-top frente a referencia Q8_0, útil para investigadores que comparan estrategias de cuantización (MERNIK vs GPTQ/OBS).
+- Prototipado de pipelines con llama.cpp: la integración con `llama.cpp` y la compatibilidad con endpoints permiten montar servicios locales de generación de texto sin infraestructura en la nube.
+- Investigación sobre modelos MoE cuantizados: la distribución detallada de tensores por tipo de cuantización sirve como referencia para estudiar el impacto de la asignación de bits en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de divergencia KL frente a una referencia Q8_0 sobre `wiki.test.raw` con `n_ctx=1024`, `-ngl99`, `-b/-ub 1024`. El autor advierte explícitamente de que la perplejidad (PPL) del modelo base explota en wiki y que no debe usarse como veredicto; las métricas relevantes son KLD, RMS Δp y same-top.
+La model card reporta métricas de fidelidad de cuantización (KLD frente a referencia Q8_0, `wiki.test.raw`, `n_ctx=1024`) y resultados de HumanEval. No se reportan MMLU, GSM8K ni otros benchmarks estándar.
 
-| Cuantización | KLD mean | KLD med | KLD max | KLD99.9 | KLD99 | KLD95 | KLD90 | RMS Δp % | Same top % | Mean Δp % |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Q4_K_M | 1,2006 | 0,2450 | 121,300 | 44,447 | 22,429 | 5,473 | 1,567 | 16,432 | 45,864 | -1,347 |
-| Q5_K_M | 0,4737 | 0,0866 | 318,529 | 30,924 | 9,861 | 1,267 | 0,494 | 12,185 | 63,103 | 0,105 |
-| Gnom (size=6140) | 0,4334 | 0,0662 | 133,380 | 33,845 | 9,104 | 1,129 | 0,429 | 11,670 | 66,711 | -0,028 |
+| Metrica | Q4_K_M | Q5_K_M | Gnom-5200 | Gnom-6140 |
+|---|---:|---:|---:|---:|
+| KLD mean | 1,2006 | 0,4737 | 0,5597 | 0,4334 |
+| KLD med | 0,2450 | 0,0866 | 0,0931 | 0,0662 |
+| KLD max | 121,300 | 318,529 | 156,418 | 133,380 |
+| KLD99,9% | 44,447 | 30,924 | 36,824 | 33,845 |
+| KLD99% | 22,429 | 9,861 | 11,626 | 9,104 |
+| KLD95% | 5,473 | 1,267 | 1,652 | 1,129 |
+| KLD90% | 1,567 | 0,494 | 0,568 | 0,429 |
+| RMS Δp % | 16,432 | 12,185 | 12,915 | 11,670 |
+| Same top % | 45,864 | 63,103 | 62,322 | 66,711 |
+| Mean Δp % | -1,347 | 0,105 | -0,069 | -0,028 |
 
-Según el autor, Gnom supera a Q5_K_M en KLD mean, med, max, KLD99, KLD95, KLD90, RMS Δp, same-top y Mean Δp; Q5_K_M solo gana en KLD99.9. No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Resultados de HumanEval (sampling temp 0,6, top_p 0,95, top_k 40, min_p 0,05, max_tokens 16384, `-ngl 99 -c 32768 --cache-ram 1024 --reasoning-effort high`):
+
+| Modelo | HE | HE+ | empties |
+|---|---:|---:|---:|
+| Gnom-5200 (este repo) | 154/164 (0,939) | 141/164 (0,860) | 3 |
+| Gnom-5200 + smooth α=0,2 | 154/164 (0,939) | 143/164 (0,872) | 4 |
+| Gnom-5200 + smooth α=0,3 | 154/164 (0,939) | 142/164 (0,866) | 4 |
+| Xylolabs Q4_K_M GPTQ (externo) | 154/164 (0,939) | 145/164 (0,884) | 7 |
+
+La model card advierte que la comparación por pares (McNemar) no separa estadísticamente ninguna de las variantes en las tres columnas (HE, HE+, empties), y que el PPL del modelo "explota" en la wiki, por lo que recomienda usar KLD y no PPL como criterio de calidad de la cuantización. También señala que el suavizado de `gate_up_exps` empeora el KLD de forma monótona sin mejorar las puntuaciones de tarea.
 
 ## Requisitos de hardware
 
 - VRAM estimada para inferencia (según tamaño de archivo):
-  - Q4_K_M: ~5,3 GiB de pesos; con overhead de contexto, ~6-7 GB de VRAM.
-  - Q5_K_M: ~6,2 GiB de pesos; ~7-8 GB de VRAM.
-  - Gnom v5.3.1: ~6,2 GiB de pesos; ~7-8 GB de VRAM.
-  - Q8_0: ~9,1 GiB de pesos; ~10-11 GB de VRAM.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090, A100, H100. Las variantes Q4_K_M y Q5_K_M caben en GPUs de consumo de 8 GB con contexto reducido; Q8_0 requiere 12 GB o más.
-- Cabe en consumer GPU: sí, Q4_K_M y Q5_K_M en GPUs de 8-12 GB; Q8_0 en 12-16 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (importando el GGUF), y cualquier runtime compatible con GGUF (koboldcpp, LM Studio). No se menciona soporte para vLLM o TGI en esta conversión.
-- Latencia y throughput: no disponibles en la información proporcionada. El autor advierte de que los archivos cuantizados pueden tardar en cargar.
+  - Q4_K_M: 5.354,4 MiB de archivo (5.339,3 MiB de tensores), apto para GPUs de 8 GB con margen.
+  - Q5_K_M: 6.178,1 MiB de archivo (6.163,0 MiB de tensores), apto para GPUs de 8-12 GB.
+  - Gnom-5200: 5.289,8 MiB de archivo (5.275,0 MiB de tensores), la variante más ligera del repositorio.
+  - Gnom-6140: 6.222,8 MiB de archivo (6.208,0 MiB de tensores).
+  - Q8_0: 9.085,8 MiB de archivo (9.070,7 MiB de tensores), requiere GPUs de 12 GB o más.
+- GPU recomendadas: no se especifican modelos concretos en la model card; las pruebas se hicieron con `-ngl 99`, es decir, descargando todas las capas a GPU. Por tamaño, caben en RTX 3060 12 GB, RTX 4070, RTX 4090 y GPUs de datacenter como A100 o H100.
+- Cabe en GPU de consumo: sí, las variantes Q4_K_M, Q5_K_M y Gnom-5200 caben en GPUs de 8 GB; Q8_0 requiere 12 GB o más.
+- Opciones de despliegue: llama.cpp (librería declarada), servidor llama.cpp con `-ngl 99 -c 32768 --cache-ram 1024 --reasoning-effort high`, y motores compatibles con GGUF (no se mencionan vLLM, Ollama o TGI en la información disponible).
+- Latencia y throughput: no disponibles. La model card menciona que los archivos cuantizados pueden tardar en cargar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ZAYA1.5-8B-Diffusion-MERNIK-GGUF (este) | 8B MoE | no disponible | Apache 2.0 | GGUF | Solo AR; sin benchmarks de capacidad publicados |
-| Zyphra/ZAYA1.5-8B-Diffusion (base) | 8B MoE | no disponible | Apache 2.0 | BF16 (safetensors) | Soporta difusión multi-token; referencia de esta cuantización |
-| Alternativas MoE de ~8B en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos verificados en la información proporcionada |
+| ZAYA1.5-8B-Diffusion-MERNIK-GGUF (este repo) | 8.840.069.624 | no disponible (pruebas con `-c 32768`) | apache-2.0 | GGUF | Cuantización MERNIK v1.0; modo AR únicamente |
+| Zyphra/ZAYA1.5-8B-Diffusion (base) | 8.840.069.624 | no disponible | apache-2.0 | BF16 | Modelo base con cabeza de difusión; KLD de referencia no es BF16 sino Q8_0 |
+| Xylolabs Q4_K_M GPTQ (externo) | no disponible | no disponible | no disponible | Q4_K_M GPTQ/OBS | KLD mean 0,3248, same-top 69,842, 5.352,5 MiB; mejor fidelidad que Gnom-5200 a +63 MiB |
 
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría (por ejemplo, otros MoE de 8B cuantizados) sin inventar datos.
+No se dispone de datos de otros modelos comparables de la misma categoría (MoE de ~8B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo modo autorregresivo: las capas de difusión del modelo base (`diffusion_output_layer`, `diffusion_markov_head`) se filtran en la conversión, por lo que se pierde la aceleración multi-token del original.
-- El autor indica que el repositorio no incluye salidas de ejemplo ("No outputs uploaded yet"), lo que impide verificar la calidad real de la cuantización.
-- La PPL del modelo base explota en `wiki.test.raw` según el autor; las métricas KLD se midieron contra una referencia Q8_0, no BF16, lo que introduce un sesgo en la comparación.
-- El modelo Gnom se generó con `netpred` zero-shot y no con datos específicos de ZAYA; el autor lo describe como "MoE weak" y reporta `284/360` con `76` de margen, lo que sugiere que la mezcla de cuantización no está optimizada para esta arquitectura.
-- El autor reconoce que el archivo Gnom solicitado era ligeramente más pequeño que Q5_K_M pero el resultado final no lo fue (`Q5_K_M≈6163`, Gnom `size=6140` de payload, salida 6222,8 MiB frente a 6178,1 MiB).
-- Idiomas: solo inglés; no apto para producción en castellano u otros idiomas sin evaluación adicional.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de modelos de 8B.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una cuantización de un modelo de terceros conviene revisar también la licencia del modelo base (Apache 2.0 según la model card).
-- Restricciones de producción: sin benchmarks de capacidad, sin salidas de ejemplo y con advertencia de carga lenta, no se recomienda su uso en producción sin una evaluación propia previa.
+- La cabeza de difusión del modelo base no funciona en llama.cpp: solo está operativo el modo autoregresivo, por lo que se pierde la aceleración multi-token que motivaba la variante "Diffusion".
+- El modelo está entrenado y etiquetado únicamente en inglés (`language: [en]`); no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- La model card advierte de que el PPL del modelo "explota" en la wiki y recomienda no usarlo como criterio de calidad; las métricas de fidelidad son KLD frente a una referencia Q8_0, no frente a BF16.
+- El suavizado de `gate_up_exps` empeora el KLD de forma monótona sin mejorar las puntuaciones de HumanEval, por lo que no debe aplicarse sin validación.
+- La comparación estadística por pares (McNemar) no separa ninguna de las variantes en HumanEval, HE+ ni empties; las diferencias observadas son ruido.
+- La cuantización Gnom-5200 tiene peor fidelidad KLD que la Q4_K_M GPTQ externa de Xylolabs (0,5597 frente a 0,3248) a pesar de ocupar menos espacio, lo que sugiere que la estrategia de asignación de bits de MERNIK puede no ser óptima en este modelo.
+- Riesgo de alucinación: no se documenta en la model card; al ser un modelo de 8B con cuantización de 4-5 bits, se recomienda validación en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Zyphra/ZAYA1.5-8B-Diffusion.
+- No se documentan sesgos conocidos ni capacidades de tool calling o agentes en la información disponible.
+- Los archivos cuantizados pueden tardar en cargar, según advierte la model card.
 
 ## Enlaces
 

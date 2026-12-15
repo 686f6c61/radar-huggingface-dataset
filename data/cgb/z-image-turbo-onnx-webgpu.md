@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Z-Image Turbo ONNX for WebGPU es una conversión a ONNX del modelo de difusión texto-a-imagen Tongyi-MAI/Z-Image-Turbo, desarrollado por el equipo Tongyi-MAI de Alibaba y publicado bajo licencia Apache 2.0. Esta versión, mantenida por el usuario cgb, reempaqueta los pesos originales para que puedan ejecutarse íntegramente en un navegador web mediante WebGPU y ONNX Runtime Web, sin necesidad de servidor ni backend de Python. Es la build que descarga el estudio Imagine de freegen.ai.
+`cgb/z-image-turbo-onnx-webgpu` es una conversión a ONNX del modelo de generación de imágenes Tongyi-MAI/Z-Image-Turbo de Alibaba, preparada para ejecutarse íntegramente en el navegador mediante WebGPU a través de ONNX Runtime Web. No es un lanzamiento oficial de Tongyi-MAI, sino un derivado convertido y cuantizado por el usuario cgb, publicado bajo licencia Apache 2.0, que es lo que descarga la aplicación Imagine de freegen.ai.
 
-El modelo consta de tres grafos: un codificador de texto basado en Qwen3-4B truncado a 35 capas y cuantizado a int4 (2,5 GB), un denoiser de 6,15B parámetros cuantizado a int8 con matmuls DP4A (6,0 GB) y un decodificador VAE estilo FLUX.1 en fp32 (0,2 GB). El repositorio ocupa 9,3 GB y los pesos están fragmentados en shards de menos de 2 GiB porque los navegadores no pueden mantener buffers individuales mayores.
+El paquete se compone de tres grafos: un codificador de texto basado en Qwen3-4B truncado a 35 capas en int4, un denoiser de 6.15B parámetros en int8 con multiplicaciones DP4A y atención por bloques, y un decodificador VAE de estilo FLUX.1 en fp32. El total del repositorio ocupa 9.3 GB y los pesos se reparten en fragmentos de menos de 2 GiB para que el navegador pueda cargarlos en memoria.
 
-Su relevancia radica en que demuestra inferencia de difusión de alta calidad directamente en el cliente: en una RTX 5090 con Chrome, una imagen de 512 px tarda aproximadamente 1,5 segundos una vez cargados los modelos, con una fidelidad de 16,6 a 22,7 dB PSNR frente al pipeline original en PyTorch bf16 con las mismas semillas.
+Su relevancia radica en que demuestra que un modelo de difusión de más de 6.000 millones de parámetros puede ejecutarse de forma local en un navegador moderno con WebGPU, sin subir datos a un servidor y sin coste por uso. En una RTX 5090 con Chrome, una imagen de 512x512 tarda alrededor de 1,5 segundos una vez cargados los modelos, y una de 1024x1024 unos 7 segundos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion texto-a-imagen con denoiser transformer (6,15B), codificador de texto Qwen3-4B truncado y VAE decoder estilo FLUX.1 |
-| Parametros totales | No disponible de forma agregada; denoiser 6,15B, text encoder Qwen3-4B (35 capas) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (caption truncado/padeado a multiplo de 32) |
-| Tipos de cuantizacion | int4 (block 128) en text encoder; int8 (block 128, DP4A) en denoiser; fp32 en VAE y activaciones del text encoder |
+| Arquitectura | Pipeline de difusión texto-a-imagen: codificador de texto Qwen3-4B (35 capas), denoiser transformer de 6.15B parámetros y decodificador VAE estilo FLUX.1 |
+| Parámetros totales | 6.15B (denoiser) + Qwen3-4B truncado a 35 capas (codificador de texto) + VAE |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (caption con padding a múltiplo de 32) |
+| Tipos de cuantización | int4 (bloque 128) en el codificador de texto, int8 (bloque 128) con DP4A en el denoiser, fp32 en el VAE y en las activaciones del codificador |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafos sharded en ficheros `.onnx` + `.data` + `manifest.json`) |
+| Formato de pesos | ONNX (grafos fragmentados en shards de menos de 2 GiB con manifiestos `*.manifest.json`) |
 
 ## Arquitectura y entrenamiento
 
-La build sigue la arquitectura del Z-Image-Turbo original de Tongyi-MAI: un pipeline de difusion con codificador de texto, denoiser transformer y decodificador VAE. El codificador de texto es Qwen3-4B truncado a las 35 capas que el pipeline realmente lee (`hidden_states[-2]`), con la normalizacion final eliminada y ejecutado en fp32 porque la capa 35 produce valores fuera del rango de fp16. El denoiser se envuelve para una sola imagen: caption padeado a multiplo de 32, pad mask, position ids como entradas y embeddings rotatorios expresados como cos y sin reales. Las proyecciones de salida de atencion y feed-forward se dividen por 32 para evitar desbordamiento en fp16, ya que cada salida alimenta solo un RMSNorm y el resultado numerico no cambia. La entrada de timestep es fp32.
+El modelo es un pipeline de difusión texto-a-imagen que combina tres componentes convertidos a ONNX. El codificador de texto es Qwen3-4B truncado a las 35 primeras capas que el pipeline lee (`hidden_states[-2]`), con la normalización final eliminada y ejecutado en fp32 porque la capa 35 produce valores fuera del rango de fp16. El denoiser es un transformer de 6.15B parámetros con pesos int8 en bloques de 128, multiplicaciones DP4A y atención por bloques; está adaptado para una sola imagen, con el caption rellenado a múltiplo de 32, máscara de padding, position ids como entradas y embeddings rotatorios como cos y sin reales. Las proyecciones de salida de atención y feed-forward se dividen por 32 porque alimentan únicamente a una RMSNorm; el resultado no cambia, pero sin ese ajuste la primera salida de atención desbordaría fp16. El timestep se pasa en fp32. El decodificador VAE es de estilo FLUX.1 en fp32 con el escalado latente integrado.
 
-El muestreo utiliza 8 pasos Euler sobre el schedule estatico shift-3 del scheduler, equivalente a los 9 pasos del original (el ultimo corre a sigma 0). No se dispone de informacion sobre el dataset de entrenamiento original, numero de tokens, composicion ni si hubo RLHF o DPO; esos datos corresponden al modelo base Tongyi-MAI/Z-Image-Turbo y no se detallan en esta conversion. La innovacion tecnica destacable es la fragmentacion de pesos por debajo de 2 GiB, el uso de matmuls DP4A para int8 y la atencion por chunks, todo orientado a las restricciones de memoria y computo de WebGPU en el navegador.
+El muestreo usa 8 pasos Euler sobre el calendario estático shift-3 del scheduler, equivalente a los 9 pasos de la versión original, cuyo último paso se ejecuta con sigma 0. Los scripts de conversión y el pipeline de navegador forman parte de FreeGen y no son públicos; la model card describe todos los cambios aplicados al modelo. No se dispone de información sobre los datos de entrenamiento originales de Z-Image-Turbo ni sobre procesos de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de descripciones textuales (text-to-image) en el navegador.
-- Ejecucion integra en cliente mediante WebGPU y ONNX Runtime Web, sin backend remoto.
-- Cuantizacion mixta int4/int8 con precision suficiente para comparar contra el pipeline PyTorch bf16 (16,6 a 22,7 dB PSNR).
-- Carga por shards compatible con las limitaciones de buffer de los navegadores.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta soporte multilingue explicito; los idiomas no estan disponibles en la informacion.
-- No se documentan modos especiales como thinking, vision de entrada, audio ni edicion de imagen.
+- Generación de imágenes texto-a-imagen en el navegador mediante WebGPU y ONNX Runtime Web.
+- Resoluciones de 512x512 (aproximadamente 1,5 s en RTX 5090) y 1024x1024 (aproximadamente 7 s tras la carga inicial).
+- Ejecución completamente local: no se suben datos a ningún servidor, no requiere cuenta y no tiene coste por uso.
+- Carga diferida de 8,7 GB de pesos en el primer uso, con fragmentación en shards de menos de 2 GiB para ajustarse a los límites de memoria del navegador.
+- Integración con la aplicación Imagine de freegen.ai, que ofrece selección de modelo entre Z-Image Turbo y FLUX.2 Klein.
+- No dispone de soporte de tool calling, agentes, visión ni audio; es exclusivamente un modelo de generación de imágenes.
 
 ## Casos de uso
 
-- Generacion de imagenes en aplicaciones web sin backend: el modelo se descarga y ejecuta en el navegador del usuario, eliminando costes de GPU en servidor y la necesidad de gestionar colas de inferencia.
-- Herramientas creativas integradas en el navegador: estudios como freegen.ai/imagine pueden ofrecer generacion de imagenes con latencias de aproximadamente 1,5 s en hardware de gama alta (RTX 5090 con Chrome) una vez cargados los modelos.
-- Prototipado rapido de pipelines de difusion: los scripts de exportacion (`scripts/zimage-export.py`, `scripts/zimage-build.sh`) permiten reproducir y adaptar la conversion ONNX para otras variantes o hardware.
-- Demos y educacion: al ejecutarse en WebGPU, sirve para mostrar difusion en el cliente en entornos docentes o articulos tecnicos sin infraestructura de servidor.
-- Aplicaciones con requisitos de privacidad: al no enviar el prompt ni la imagen a un servidor, el contenido generado permanece en el dispositivo del usuario.
-- Validacion de fidelidad de cuantizacion: la comparacion PSNR contra PyTorch bf16 permite evaluar el impacto de int4/int8 en la calidad final dentro de un pipeline de investigacion.
+- Generación de imágenes privada en el navegador: el modelo permite crear ilustraciones o imágenes a partir de texto sin que los prompts salgan del equipo del usuario, algo adecuado para contenido sensible o trabajo con datos que no deben pasar por servidores de terceros.
+- Prototipado rápido de conceptos visuales: con 1,5 segundos por imagen a 512x512 en una RTX 5090, un diseñador puede iterar sobre variaciones de una idea en pocos minutos sin depender de una API externa.
+- Aplicaciones web sin backend de inferencia: al ejecutarse con ONNX Runtime Web, el modelo puede integrarse en una página que no requiera infraestructura de GPU en servidor, reduciendo costes operativos y latencia de red.
+- Demos y herramientas educativas: la generación local en el navegador facilita mostrar el funcionamiento de modelos de difusión en talleres o entornos formativos sin instalar dependencias de Python ni CUDA.
+- Creación de contenido para entornos con restricciones de conectividad: una vez descargados los 8,7 GB de pesos, la generación funciona sin conexión, útil en escenarios con red limitada o intermitente.
+- Evaluación comparativa de modelos de difusión: la disponibilidad de una versión ONNX cuantizada permite medir calidad (PSNR de 16,6 a 22,7 dB frente al pipeline PyTorch bf16) y latencia en distintas GPU de consumo sin montar un entorno de inferencia completo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| PSNR frente a PyTorch bf16 (mismas semillas) | 16,6 a 22,7 dB |
-| Latencia, 512 px, RTX 5090 + Chrome | ~1,5 s con modelos cargados |
-| Pasos de muestreo | 8 Euler (schedule shift-3) |
+No se han publicado resultados de benchmarks estandarizados (FID, CLIP score, MMLU, etc.) en la información disponible. Los únicos datos cuantitativos aportados por el autor son de fidelidad y latencia:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; estos no aplican a un modelo de generacion de imagenes.
+| Métrica | Valor |
+|---|---|
+| PSNR frente a PyTorch bf16 con las mismas semillas | 16,6 a 22,7 dB |
+| Latencia 512x512 en RTX 5090 con Chrome (modelos cargados) | Aproximadamente 1,5 s |
+| Latencia 1024x1024 en RTX 5090 con Chrome (modelos cargados) | Aproximadamente 7 s |
+| Descarga inicial de pesos | 8,7 GB (una sola vez) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos suman aproximadamente 8,7 GB (2,5 GB text encoder + 6,0 GB denoiser + 0,2 GB VAE); se requiere un dispositivo con WebGPU y memoria suficiente para mantener los shards activos.
-- GPU recomendadas: RTX 5090 verificada en Chrome; se espera funcionamiento en GPUs con soporte WebGPU solido (serie RTX 40/50, AMD RDNA 3+), aunque no se documentan pruebas en otras.
-- Cabe en GPU consumer de gama alta; no se documenta comportamiento en GPUs de gama media o integradas.
-- Opciones de despliegue: ONNX Runtime Web con WebGPU en navegador; los grafos ONNX podrian ejecutarse tambien con otros runtimes ONNX, pero no se documenta.
-- Latencia y throughput: ~1,5 s por imagen de 512 px en RTX 5090 con Chrome una vez cargados los modelos; el tiempo de carga inicial no se detalla.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 9,3 GB y la descarga inicial es de 8,7 GB, por lo que se necesita al menos esa cantidad de memoria de GPU o de memoria compartida del navegador para mantener los pesos cargados.
+- GPU recomendadas: el autor solo reporta mediciones en RTX 5090 con Chrome; no hay datos para A100, H100, RTX 4090 u otras GPU.
+- GPU de consumo: no se confirma compatibilidad con GPU de gama media o baja; únicamente se documenta la RTX 5090.
+- Opciones de despliegue: navegador con WebGPU mediante ONNX Runtime Web (Chrome en las pruebas del autor); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato de pipeline de difusión.
+- Latencia y throughput: 1,5 s por imagen de 512x512 y 7 s por imagen de 1024x1024 en RTX 5090, medidos una vez cargados los modelos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| cgb/z-image-turbo-onnx-webgpu | Denoiser 6,15B + Qwen3-4B truncado | No disponible | Apache 2.0 | ONNX para WebGPU |
-| Tongyi-MAI/Z-Image-Turbo | No disponible | No disponible | Apache 2.0 | Pesos originales (PyTorch) |
-| FLUX.2 Klein (build del sitio freegen.ai) | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cgb/z-image-turbo-onnx-webgpu | 6.15B (denoiser) + Qwen3-4B truncado | No disponible | 16,6-22,7 dB PSNR frente a PyTorch bf16; 1,5 s a 512x512 en RTX 5090 | Apache 2.0 | ONNX para WebGPU en navegador |
+| Tongyi-MAI/Z-Image-Turbo | No disponible | No disponible | Referencia bf16 del pipeline PyTorch | Apache 2.0 | Pesos originales en Hugging Face |
+| FLUX.2 Klein (build de FreeGen) | No disponible | No disponible | El autor indica que el PSNR está en el mismo rango que esta build | No disponible | Ejecutable en freegen.ai/imagine |
 
-La comparativa con alternativas de la misma categoria (otros modelos texto-a-imagen ejecutables en navegador) no esta disponible en la informacion proporcionada.
+No se dispone de datos suficientes para comparar parámetros, contexto ni benchmarks con otras alternativas de generación texto-a-imagen.
 
 ## Limitaciones y advertencias
 
-- Es una conversion no oficial: los pesos fueron modificados (truncado del text encoder, division de proyecciones, cuantizacion) y nada aqui es un release oficial de Tongyi-MAI.
-- La cuantizacion int4/int8 introduce diferencias medibles frente al original (16,6 a 22,7 dB PSNR), lo que puede afectar al detalle fino y a la fidelidad del prompt.
-- Los pesos estan fragmentados en shards de menos de 2 GiB por limitaciones de buffer del navegador; la gestion de shards anade complejidad de carga.
-- Requiere un navegador con WebGPU funcional y hardware grafico compatible; el rendimiento en GPUs no verificadas es desconocido.
-- No se documentan sesgos conocidos, riesgos de alucinacion visual ni limitaciones de idioma; los idiomas soportados figuran como no disponibles.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una modificacion de pesos ajenos conviene revisar los terminos del modelo base Tongyi-MAI/Z-Image-Turbo.
-- El tiempo de carga inicial de los modelos en el navegador no se detalla y puede ser significativo dado el tamano del repositorio (9,3 GB).
+- No es un lanzamiento oficial de Tongyi-MAI: los pesos han sido modificados (truncado del codificador, cuantización int4/int8, división por 32 de proyecciones, muestreo de 8 pasos) y cualquier diferencia de calidad respecto al original es responsabilidad del derivado.
+- La fidelidad frente al pipeline PyTorch bf16 se sitúa entre 16,6 y 22,7 dB PSNR, lo que implica diferencias perceptibles respecto a la versión de referencia.
+- Los scripts de conversión y el pipeline de navegador no son públicos, lo que dificulta auditar o reproducir la conversión.
+- Requiere un navegador con WebGPU (las pruebas se hicieron en Chrome) y una GPU con memoria suficiente para los 8,7 GB de pesos; no se documenta compatibilidad con otros navegadores o GPU.
+- El modelo solo genera imágenes a partir de texto; no admite edición, visión, audio ni tool calling.
+- No hay información sobre sesgos, idiomas soportados ni comportamiento con prompts en castellano; la model card no documenta evaluación multilingüe.
+- Riesgo de alucinación visual y de contenido inapropiado inherente a los modelos de difusión texto-a-imagen; no se mencionan filtros de seguridad en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero al tratarse de un derivado no oficial conviene verificar las condiciones del modelo base Tongyi-MAI/Z-Image-Turbo antes de producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/cgb/z-image-turbo-onnx-webgpu
+- Repositorio en Hugging Face: https://huggingface.co/cgb/z-image-turbo-onnx-webgpu
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Demo/estudio Imagine: https://freegen.ai/imagine
-- Scripts de build citados en la model card: `scripts/zimage-export.py`, `scripts/zimage-build.sh`, `src/freegen/zimage.js` (en el codigo fuente de FreeGen; no se proporciona URL directa)
+- Demo en navegador: https://freegen.ai/imagine
+- Blog de FreeGen: https://freegen.ai/blog
+- FreeGen (raíz): https://freegen.ai

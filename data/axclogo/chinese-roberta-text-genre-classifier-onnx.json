@@ -78,20 +78,20 @@
     {
       "task": "Chinese text genre classification",
       "dataset": null,
-      "metric": "Accuracy (held-out, time-split)",
-      "value": 0.865
+      "metric": "Accuracy (held-out, time split)",
+      "value": 0.863
     },
     {
       "task": "Chinese text genre classification",
       "dataset": null,
-      "metric": "F1 (first-hand account)",
-      "value": 0.95
+      "metric": "F1 (experience)",
+      "value": 0.948
     },
     {
       "task": "Chinese text genre classification",
       "dataset": null,
-      "metric": "F1 (news report)",
-      "value": 0.87
+      "metric": "F1 (news)",
+      "value": 0.868
     }
   ],
   "sources": []

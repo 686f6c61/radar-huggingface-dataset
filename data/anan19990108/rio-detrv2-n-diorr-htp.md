@@ -2,104 +2,93 @@
 
 ## Resumen
 
-RiO-DETRv2 Nano — DIOR-R es una exportación optimizada del checkpoint `riov2_hgnetv2_n_diorr.pth` del modelo base RicePasteM/RiO-DETRv2, publicada por el usuario anan19990108. Se trata de un detector de objetos orientados (oriented object detection) especializado en imágenes aéreas, capaz de identificar 20 categorías del conjunto de datos DIOR-R a una resolución de entrada de 800 × 800 píxeles. La arquitectura subyacente es un transformer de detección de la familia DETR (RT-DETRv2) con backbone HGNetv2 en su variante Nano.
+RiO-DETRv2 Nano es un modelo de deteccion de objetos orientados (oriented object detection) especializado en imagenes aereas, desarrollado por el usuario anan19990108 a partir del checkpoint base RicePasteM/RiO-DETRv2. Detecta 20 categorias de objetos aereos del conjunto DIOR-R a una resolucion de entrada de 800 x 800. La ficha corresponde a la variante exportada y cuantizada para despliegue en ONNX, TFLite y QNN (Hexagon Tensor Processor de Qualcomm).
 
-El interés de esta ficha no reside en el modelo original, sino en el paquete de despliegue que lo acompaña: el autor distribuye los pesos en múltiples formatos (ONNX FP32, TFLite FP32, TFLite con cuantización mixta parcial W8A8 y un contexto QNN compilado para el acelerador HTP del SoC Qualcomm QCS8550). Esto lo convierte en un ejemplo práctico de despliegue de un detector transformer en hardware de borde (edge) con aceleración NPU, un escenario poco habitual en la documentación pública de modelos de detección.
+El modelo esta orientado a inferencia en el borde (edge), con artefactos preparados para CPU (ONNX Runtime), TFLite en CPU y en HTP, y un contexto QNN compilado para el chip QCS8550 con QAIRT 2.47. El repositorio ocupa 0,1 GB y contiene pesos en precision flotante (FP32) y una variante experimental con cuantizacion parcial W8A8 en el stem y las dos primeras etapas del backbone, manteniendo el resto en FP16 sobre HTP.
 
-El repositorio es pequeño (0,1 GB) y tiene un uso muy limitado (13 descargas, 0 likes en el momento de la consulta), por lo que debe considerarse un artefacto experimental más que un modelo de producción consolidado. La licencia es Apache-2.0, heredada del modelo base.
+Es relevante para desarrolladores que necesitan deteccion orientada de objetos en plataformas embebidas o drones con aceleradores Qualcomm, donde el coste computacional y la latencia importan. El modelo se publica bajo licencia Apache-2.0 y hereda la arquitectura DETR con representacion de cajas orientadas del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de detección de la familia DETR (RT-DETRv2) con backbone HGNetv2 Nano |
+| Arquitectura | DETR con deteccion orientada (RiO-DETRv2), backbone HGNetv2-Nano |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; entrada de imagen 800 × 800) |
-| Tipos de cuantizacion | FP32 (ONNX, TFLite), W8A8 parcial en stem y dos primeras etapas del backbone (TFLite mixto), FP16 en HTP |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Longitud de contexto | no aplica (modelo de vision, entrada 800 x 800) |
+| Tipos de cuantizacion | FP32, FP16 (HTP), W8A8 parcial en stem y dos primeras etapas del backbone |
+| Idiomas soportados | no disponible (modelo de vision, sin componente linguistico) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX, TFLite, QNN context (`context_qnn.bin`), wrapper ONNX para ORT |
+| Formato de pesos | ONNX, TFLite, QNN context (.bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es RiO-DETRv2, una variante de RT-DETRv2 adaptada a detección de objetos orientados (rotated bounding boxes) sobre el conjunto DIOR-R. La arquitectura combina un backbone convolucional HGNetv2 en escala Nano con un decoder transformer de detección, lo que permite predicciones en una sola pasada sin necesidad de anchors ni supresión no máxima (NMS) tradicional, aunque el postprocesado específico debe consultarse en el `config.json` del repositorio. La entrada es una imagen de 800 × 800 píxeles y la salida son detecciones orientadas sobre 20 categorías aéreas.
+El modelo sigue la familia DETRv2 adaptada a deteccion de objetos orientados (RiO-DETRv2), con backbone HGNetv2 en variante Nano. La salida son cajas orientadas (rotated bounding boxes) sobre 20 categorias del dataset DIOR-R, con resolucion de entrada de 800 x 800. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; al tratarse de un modelo de vision, estas tecnicas no aplican de forma directa.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición exacta del dataset más allá de DIOR-R, ni sobre si se aplicaron etapas de RLHF o DPO (poco habituales en modelos de detección). La innovación técnica destacable de esta publicación concreta es el pipeline de exportación y cuantización: el autor genera un TFLite con cuantización mixta que aplica W8A8 solo al stem y a las dos primeras etapas del backbone, dejando el resto de la red en coma flotante, y lo ejecuta sobre el HTP (Hexagon Tensor Processor) del QCS8550 mediante QAIRT 2.47. También se incluye un contexto QNN compilado para HTP v73 en Linux.
+La innovacion tecnica destacable de esta ficha es el pipeline de exportacion y cuantizacion: se ofrecen artefactos ONNX FP32 para ORT CPU, TFLite FP32 de referencia, una variante TFLite experimental con cuantizacion parcial W8A8 (stem y dos primeras etapas del backbone) y un contexto QNN compilado para el HTP v73 del chip QCS8550 con QAIRT 2.47. El checkpoint original es `diorr/riov2_hgnetv2_n_diorr.pth` de RicePasteM/RiO-DETRv2, revision `5f578f57929aded1962ebf8c5584a4771461124f`.
 
 ## Capacidades
 
-- Detección de objetos orientados (oriented bounding boxes) en imágenes aéreas.
-- Clasificación en 20 categorías del conjunto DIOR-R.
-- Procesamiento de imágenes de entrada a resolución 800 × 800.
-- Inferencia en CPU mediante ONNX Runtime (modelo FP32).
-- Inferencia en CPU y en NPU HTP mediante TFLite (FP32 y cuantización mixta parcial).
-- Ejecución acelerada en el HTP del Qualcomm QCS8550 mediante contexto QNN precompilado.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo de razonamiento (thinking mode) ni procesamiento de audio.
+- Deteccion de objetos orientados en imagenes aereas con 20 categorias del conjunto DIOR-R.
+- Salida de cajas orientadas (rotated bounding boxes) a resolucion de entrada 800 x 800.
+- Inferencia en CPU mediante ONNX Runtime (FP32) y TFLite (FP32).
+- Inferencia acelerada en Hexagon Tensor Processor (HTP) mediante TFLite (FP16) y QNN context.
+- Variante experimental con cuantizacion parcial W8A8 para reducir latencia en HTP.
+- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: es un modelo puramente de vision.
 
 ## Casos de uso
 
-- Inspección aérea con dron sobre hardware embebido: el contexto QNN compilado permite ejecutar el detector en el HTP del QCS8550, un SoC orientado a dispositivos de borde, con latencias p50 de ~103-109 ms por imagen, adecuado para procesamiento casi en tiempo real a bordo.
-- Detección de vehículos y aeronaves en ortofotos: las 20 categorías de DIOR-R incluyen clases como aviones, barcos, vehículos o puentes, lo que permite inventariado automático en imágenes de teledetección.
-- Análisis de imágenes satelitales en pipelines por lotes: el modelo ONNX FP32 con ORT CPU se integra fácilmente en flujos de procesamiento batch sin necesidad de GPU dedicada.
-- Prototipado de sistemas de vigilancia con cajas orientadas: la salida con bounding boxes rotadas es más precisa que las cajas alineadas a ejes para objetos alargados (barcos, aviones) vistos desde arriba.
-- Evaluación comparativa de estrategias de cuantización: el repositorio incluye tanto la referencia FP32 como la variante INT8 mixta, lo que permite medir el compromiso precisión/latencia en hardware real (AP50 0,837 frente a 0,812).
-- Despliegue en dispositivos con NPU Qualcomm: sirve como plantilla reproducible para exportar otros detectores transformer a QNN/HTP usando QAIRT, dado que el autor documenta versiones y comandos.
-- Investigación en detección orientada de bajo consumo: útil para estudiar el comportamiento de un transformer DETR cuantizado parcialmente sobre aceleradores de borde.
+- Deteccion de vehiculos y aeronaves en imagenes de satelite: el modelo devuelve cajas orientadas sobre 20 categorias de DIOR-R, adecuado para analisis de imagenes aereas con objetos de orientacion arbitraria.
+- Vigilancia con drones en plataformas Qualcomm: el contexto QNN compilado para QCS8550 permite ejecutar la inferencia en el HTP del chip sin depender de GPU, con latencias p50 de aproximadamente 109 ms en la variante flotante.
+- Procesado en el borde con CPU: la variante ONNX FP32 (16,71 MiB) y la TFLite FP32 (18,34 MiB) permiten desplegar el detector en dispositivos sin acelerador dedicado.
+- Analisis de imagenes aereas en pipelines por lotes: la exportacion ONNX se integra en flujos de procesamiento con ONNX Runtime para clasificar y localizar objetos en grandes volumenes de imagenes.
+- Prototipado de sistemas de teledeteccion: el modelo base RiO-DETRv2 y esta variante cuantizada sirven para validar detectores orientados antes de entrenar modelos propios sobre DIOR-R.
+- Evaluacion comparativa de cuantizacion: la variante experimental W8A8 permite medir el compromiso entre latencia (103,361 ms p50 frente a 109,344 ms) y precision (mAP50-95 de 0,515765 frente a 0,530246).
+- Integracion en aplicaciones moviles con TFLite: el grafo FP32 con soporte HTP FP16 facilita el despliegue en Android mediante el runtime de TFLite.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 50 imágenes de test de DIOR-R, ejecutando TFLite sobre HTP Linux tras 10 calentamientos. La precisión se mide con IoU rotada y AP de 11 puntos VOC07.
+Resultados publicados en la model card para TFLite sobre HTP, mismas 50 imagenes de test de DIOR-R, tras 10 calentamientos. La precision se mide con rotated IoU y VOC07 11-point AP. La preparacion y el procesamiento en host quedan fuera de la medicion.
 
-| Variante TFLite HTP | p50 / p95 (ms) | AP50 | AP75 | mAP50–95 |
+| Variante TFLite HTP | p50 / p95 (ms) | AP50 | AP75 | mAP50-95 |
 |---|---|---|---|---|
-| Referencia en coma flotante | 109,344 / 110,331 | 0,837419 | 0,540777 | 0,530246 |
+| Referencia flotante | 109,344 / 110,331 | 0,837419 | 0,540777 | 0,530246 |
 | Experimento INT8 parcial | 103,361 / 104,352 | 0,811873 | 0,457638 | 0,515765 |
-
-La cuantización mixta reduce la latencia p50 en unos 6 ms (~5,5 %) a costa de una caída de AP50 de ~2,5 puntos y de AP75 de ~8,3 puntos. No se han publicado en la información disponible resultados comparativos con otros modelos en MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el tamaño del repositorio es de 0,1 GB y el TFLite INT8 mixto pesa 18,96 MB, por lo que la huella en memoria es reducida.
-- GPU recomendadas: no se documentan requisitos de GPU; el modelo está orientado a CPU (ORT) y a NPU HTP.
-- Compatibilidad con GPU de consumo: no disponible; el foco del repositorio es despliegue en borde, no en GPU de escritorio.
-- Acelerador de referencia: Qualcomm QCS8550 con HTP v73 y QAIRT 2.47 (Linux).
-- Opciones de despliegue: ONNX Runtime 1.24.4 (con wrapper `context.onnx`), TFLite (referencia FP32 y experimento INT8 mixto), QNN context (`context_qnn.bin`).
-- Latencia: p50 de 109,344 ms (FP32) y 103,361 ms (INT8 parcial) sobre HTP; p95 de 110,331 ms y 104,352 ms respectivamente. Throughput no documentado de forma explícita, pero implicaría del orden de 9-10 imágenes por segundo en el HTP del QCS8550.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,1 GB y los artefactos individuales van de 16,71 MiB (ONNX FP32) a 32,06 MiB (contexto QNN).
+- GPU recomendadas: no aplica de forma directa; el modelo esta orientado a CPU (ONNX Runtime, TFLite) y a aceleradores Qualcomm Hexagon (HTP v73 en QCS8550).
+- Cabe en hardware consumer: si, en CPU y en dispositivos con TFLite; el contexto QNN requiere el chip QCS8550 con HTP v73 y QAIRT 2.47.
+- Opciones de despliegue: ONNX Runtime (CPU), TFLite (CPU y HTP), QNN context con wrapper ORT 1.24.4.
+- Latencia estimada: p50 de 109,344 ms y p95 de 110,331 ms en la variante flotante sobre HTP; p50 de 103,361 ms y p95 de 104,352 ms en la variante INT8 parcial, medidas sobre 50 imagenes de test de DIOR-R.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RiO-DETRv2 Nano — DIOR-R (esta ficha) | RT-DETRv2 + HGNetv2 Nano | 800 × 800 | no aplica | Apache-2.0 | ONNX, TFLite, QNN |
-| RicePasteM/RiO-DETRv2 (base) | RT-DETRv2 + HGNetv2 | no disponible | no aplica | Apache-2.0 | Checkpoint PyTorch |
-| Otros detectores DETR orientados | no disponible | no disponible | no aplica | no disponible | no disponible |
+| RiO-DETRv2 Nano (esta ficha, DIOR-R) | no disponible | 800 x 800 | mAP50-95 0,530246 (TFLite HTP flotante) | Apache-2.0 | Hugging Face, formatos ONNX/TFLite/QNN |
+| RicePasteM/RiO-DETRv2 (modelo base) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Otros detectores orientados de DIOR-R | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos de benchmarks de modelos alternativos comparables, por lo que la comparación cuantitativa de rendimiento entre modelos no está disponible.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en detección de objetos orientados sobre imágenes aéreas; no es un modelo de lenguaje ni un modelo multimodal general.
-- El conjunto de 20 categorías está fijado por DIOR-R; no detecta clases fuera de ese vocabulario.
-- La variante INT8 mixta presenta una degradación notable de AP75 (de 0,541 a 0,458), lo que puede afectar a la localización precisa de objetos pequeños o alargados.
-- Los benchmarks se han medido sobre solo 50 imágenes de test, una muestra reducida que limita la significación estadística de las diferencias observadas.
-- El contexto QNN está compilado específicamente para el QCS8550 con HTP v73 y QAIRT 2.47; no es portable a otros SoC o versiones de runtime sin recompilación.
-- El repositorio tiene un uso muy bajo (13 descargas, 0 likes) y no hay evidencia de validación independiente por parte de la comunidad.
-- No se documentan sesgos del dataset DIOR-R ni su representatividad geográfica o estacional; como todo dataset de teledetección, puede presentar sesgos de adquisición (sensores, regiones, condiciones de iluminación).
-- Riesgo de alucinación en el sentido de falsos positivos en escenas con objetos parcialmente ocluidos o de morfología similar; no se documentan métricas de falsos positivos por clase.
-- La licencia Apache-2.0 permite uso comercial, pero debe conservarse el aviso de licencia y el NOTICE del modelo base.
-- El autor advierte que el TFLite INT8 es un experimento; para producción se recomienda la referencia en coma flotante salvo que la latencia sea crítica.
+- Modelo especializado en imagenes aereas de DIOR-R; su rendimiento fuera de ese dominio no esta documentado.
+- La cuantizacion parcial W8A8 reduce la precision de forma apreciable: AP75 baja de 0,540777 a 0,457638 y mAP50-95 de 0,530246 a 0,515765, por lo que debe evaluarse antes de usarla en produccion.
+- El contexto QNN esta compilado especificamente para el chip QCS8550 con HTP v73 y QAIRT 2.47; no es portable a otros aceleradores sin recompilacion.
+- El wrapper ORT `context.onnx` debe mantenerse junto al fichero `context_qnn.bin`; su eliminacion rompe el despliegue.
+- No se han documentado sesgos, riesgos de alucinacion ni limitaciones de idioma porque el modelo no procesa texto.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar los ficheros LICENSE y NOTICE del repositorio y la licencia del checkpoint base.
+- El numero de parametros y el detalle del entrenamiento no estan disponibles, lo que limita la evaluacion de coste computacional teorico.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/anan19990108/rio-detrv2-n-diorr-htp
+- Repositorio en Hugging Face: https://huggingface.co/anan19990108/rio-detrv2-n-diorr-htp
+- Repositorio de artefactos ONNX/TFLite/QNN: https://huggingface.co/anan19990108/rio-detrv2-n-diorr-htp-onnx-tflite-qnn
 - Modelo base: https://huggingface.co/RicePasteM/RiO-DETRv2
-- Checkpoint original: https://huggingface.co/RicePasteM/RiO-DETRv2/blob/5f578f57929aded1962ebf8c5584a4771461124f/diorr/riov2_hgnetv2_n_diorr.pth
-- Resultados completos de evaluación: https://huggingface.co/anan19990108/rio-detrv2-n-diorr-htp/blob/d47bcecfb98d38632688422ed4c1c599b8e15071/evaluation/results.json
-- README detallado con configuración: https://huggingface.co/anan19990108/rio-detrv2-n-diorr-htp/blob/d47bcecfb98d38632688422ed4c1c599b8e15071/README.md
-- Ejemplo de inferencia TFLite: `examples/infer.py` (incluido en el repositorio)
-- Guía de despliegue en Linux HTP: `examples/LINUX.md` (incluida en el repositorio)
-- Configuración de entrada/salida y postprocesado: `config.json` (incluido en el repositorio)
-- Sumas de verificación SHA256: `SHA256SUMS` (incluido en el repositorio)
+- Checkpoint base: https://huggingface.co/RicePasteM/RiO-DETRv2/blob/5f578f57929aded1962ebf8c5584a4771461124f/diorr/riov2_hgnetv2_n_diorr.pth
+- Resultados completos: https://huggingface.co/anan19990108/rio-detrv2-n-diorr-htp-onnx-tflite-qnn/blob/main/evaluation/results.json
+- README detallado: https://huggingface.co/anan19990108/rio-detrv2-n-diorr-htp-onnx-tflite-qnn/blob/d47bcecfb98d38632688422ed4c1c599b8e15071/README.md

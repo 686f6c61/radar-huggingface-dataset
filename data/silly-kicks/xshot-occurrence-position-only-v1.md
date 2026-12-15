@@ -2,93 +2,96 @@
 
 ## Resumen
 
-`xshot-occurrence-position-only-v1` es un modelo de clasificación tabular desarrollado por el autor `silly-kicks` dentro del ecosistema de la librería homónima, un sucesor independiente de `socceraction` para análisis de fútbol con datos de tracking y eventos. Este modelo concreto estima la probabilidad de que el equipo en posesión intente un disparo en un intervalo de aproximadamente 1 segundo a partir de un frame de tracking, utilizando únicamente características posicionales (26 features) y descartando por completo las derivadas de velocidad. Está pensado para puntuar snapshots que carecen de velocidad por jugador, como los freeze-frames de StatsBomb-360.
+xShotOccurrence v1 (`sc_extended_position_only`) es un modelo tabular de clasificación binaria desarrollado por el proyecto silly-kicks (autor de Hugging Face: `silly-kicks`) que estima la probabilidad de que el equipo en posesión intente un disparo en aproximadamente un segundo a partir de un fotograma de tracking de fútbol. El modelo está diseñado específicamente para fotogramas sin velocidad por jugador, como los freeze-frames de StatsBomb-360: las cinco características derivadas de velocidad se eliminan (no se imputan con NaN), de modo que el modelo puede puntuar instantáneas que no contienen velocidad.
 
-La variante publicada en este repositorio de Hugging Face corresponde al nivel `sc_extended_position_only`, entrenada sobre un corpus restringido de 115 partidos (7 de IDSSE y 108 de SkillCorner, de los cuales 98 son owner-tier). No se distribuye dentro del paquete de la librería por restricciones de licencia de los datos de entrenamiento; solo se publican los parámetros aprendidos. El modelo se basa en XGBoost, es ligero, corre en CPU y está pensado para integrarse en pipelines de análisis táctico donde los datos de velocidad no están disponibles.
+Técnicamente se trata de un booster de XGBoost entrenado sobre 26 características de posición relativa a portería, con un filtro de dominio (balón vivo, tercio de ataque). El corpus de entrenamiento consta de 964.264 filas y 12.884 positivos (tasa positiva del 1,34%), procedente de 115 partidos (7 IDSSE y 108 SkillCorner, 98 de ellos de nivel propietario). Es relevante porque permite aplicar modelos de propensión de disparo a datos de tracking donde la velocidad no está disponible, un escenario habitual en proveedores de datos de eventos y freeze-frames.
+
+Esta variante se distribuye solo en Hugging Face por restricciones de licencia del corpus propietario: únicamente se publican los parámetros aprendidos, no los datos de tracking del proveedor. No está incluida en el paquete `silly-kicks`; para usarla sin acceso propietario existe la variante `position_only` incluida en el wheel.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XGBoost (gradient boosting, booster pickle-free) |
-| Parametros totales | no disponible (modelo de boosting, no se reporta numero de parametros) |
+| Arquitectura | XGBoost (booster de árboles de decisión potenciados por gradiente) |
+| Parametros totales | no disponible (modelo tabular; número de árboles y profundidad en `metadata.json`) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (metadata y documentacion en ingles; el modelo opera sobre datos numericos) |
+| Longitud de contexto | no aplica (clasificación tabular por fotograma; 26 características de entrada) |
+| Tipos de cuantizacion | no disponible (no aplica a XGBoost; serialización en `model.json`) |
+| Idiomas soportados | inglés (metadatos y documentación; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | model.json (XGBoost booster), metadata.json, metrics.json, SHA256SUMS |
+| Formato de pesos | `model.json` (booster XGBoost sin pickle), `metadata.json`, `metrics.json`, `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador XGBoost que consume 26 características posicionales, todas ellas expresadas en coordenadas relativas a la portería mediante un helper geométrico compartido. Las 5 características derivadas de velocidad se eliminan por completo (no se rellenan con NaN), de modo que el modelo puede puntuar frames que no contienen ninguna información de velocidad por jugador. El dominio de aplicación se restringe a balón en juego y a la zona del tercio atacante.
+El modelo es un clasificador tabular XGBoost que opera sobre 26 características de posición calculadas con el helper compartido `_geometry`, en coordenadas relativas a la portería. La tarea es estimar P(disparo intentado por el equipo en posesión en ~1 s desde el fotograma). Respecto a la variante fiel `sc_extended`, se eliminan cinco características derivadas de velocidad, lo que permite puntuar fotogramas sin velocidad por jugador. El filtro de dominio restringe la inferencia a balón vivo y tercio de ataque.
 
-El entrenamiento se realizó sobre un corpus de 964.263 filas, de las cuales 182.517 son positivas (tasa positiva del 18,9%), procedente de 115 partidos de dos proveedores (IDSSE y SkillCorner). No se aplicaron técnicas de RLHF ni DPO, al tratarse de un modelo supervisado clásico. La innovación principal es la variante position-only, que permite operar sobre datos sin velocidad a costa de una pérdida de discriminación frente al modelo faithful con velocidad (PR-AUC 0,585 → 0,528). La carga del modelo es fail-closed: verifica SHA256SUMS, un fingerprint de quiralidad y un guard de `base_score` para la serialización de xgboost 3.x.
+El entrenamiento se realizó sobre 964.264 filas con 12.884 positivos (1,34% de tasa positiva), el mismo corpus propietario que la variante `sc_extended`. El artefacto se reajustó el 18 de octubre de 2026 (ADR-126 y ADR-120): el artefacto anterior (`1ce63ef`, 18,9% de positivos, PR-AUC 0,528) era defectuoso porque una guarda de `type_name` omitida contaba cualquier acción como disparo; el reajuste sobre la etiqueta corregida `type_id` (1,34%) y velocidades corregidas redujo el PR-AUC de 0,528 a 0,115 porque la cifra antigua medía la etiqueta equivocada. El artefacto de este repositorio se reajustó en silly-kicks 4.140.0 (ADR-128, launch 7) con `training_commit=a1a3b52`. No se menciona RLHF ni DPO, al no ser un modelo de lenguaje.
 
 ## Capacidades
 
-- Clasificación binaria de propensión de disparo: devuelve la probabilidad de que el equipo en posesión intente un disparo en ~1 segundo desde el frame de tracking.
-- Entrada tabular de 26 features posicionales, sin necesidad de datos de velocidad.
-- Compatible con freeze-frames de StatsBomb-360 y otros snapshots sin velocidad por jugador.
-- Integración con la librería `silly-kicks` mediante `from_variant("sc_extended_position_only")`, que descarga el modelo desde Hugging Face.
-- Guardas de integridad en tiempo de carga: verificación de checksum, fingerprint de quiralidad y contrato de features.
-- No es generativo: no produce texto, código ni razonamiento; no soporta tool calling, agentes ni capacidades multilingües.
+- Clasificación binaria tabular: estima la propensión de disparo (P(disparo en ~1 s)) a partir de 26 características de posición.
+- Funciona con fotogramas sin velocidad por jugador (freeze-frames tipo StatsBomb-360), al eliminar las características de velocidad en lugar de imputarlas.
+- Coordenadas relativas a portería mediante el helper `_geometry`, con contrato de características y huella de quiralidad (chirality fingerprint).
+- Filtro de dominio integrado: balón vivo y tercio de ataque.
+- Carga fail-closed: verificación de `SHA256SUMS` y de la huella de quiralidad en `load()`, más una guarda de `base_score` para la serialización de xgboost 3.x.
+- No procesa texto, imágenes ni audio; no tiene tool calling, modo de razonamiento ni capacidades de agente.
 
 ## Casos de uso
 
-- Análisis de ocasiones de gol en datos de tracking sin velocidad: el modelo puntúa cada frame del tercio atacante y permite identificar momentos de alta propensión de disparo, útil para resúmenes automáticos de partidos.
-- Evaluación de rendimiento de equipos: agregando las probabilidades por partido o por jugador, se puede cuantificar la generación de ocasiones de un equipo sin depender de datos de velocidad, que a menudo no están disponibles en ligas menores o datasets públicos.
-- Scouting de jugadores: las puntuaciones por frame pueden asociarse a acciones individuales para valorar la contribución ofensiva de un jugador en contextos de presión o recepción en el área.
-- Análisis táctico de transiciones: al filtrar por tercio atacante y balón en juego, el modelo ayuda a estudiar cómo los equipos generan disparos tras recuperaciones o en jugadas a balón parado.
-- Integración en pipelines de datos de StatsBomb-360: los freeze-frames de esta fuente carecen de velocidad, por lo que este modelo es la opción adecuada frente al modelo faithful que requiere velocidad.
-- Validación de modelos de valoración de acciones (VAEP/xT): las probabilidades de disparo pueden combinarse con métricas de valor esperado para calibrar modelos de impacto de acciones en la librería `silly-kicks`.
+- Análisis de freeze-frames de StatsBomb-360: puntuar instantáneas de partido que carecen de velocidad por jugador, usando la variante sin velocidad para obtener una estimación de propensión de disparo allí donde la variante fiel no puede ejecutarse.
+- Detección de ventanas de ataque en pipelines de tracking: filtrar fotogramas del tercio de ataque con alta probabilidad de disparo inminente para priorizar clips y eventos en revisión táctica.
+- Enriquecimiento de datos de eventos: añadir una columna de propensión de disparo por fotograma a datasets de tracking con fines de modelado posterior, manteniendo la etiqueta de disparo como referencia.
+- Investigación en analítica deportiva: comparar la pérdida de discriminación al eliminar características de velocidad (PR-AUC 0,124 en la variante fiel frente a 0,115 en esta) para cuantificar el valor de la velocidad en la predicción de disparos.
+- Validación de proveedores de datos: evaluar la cobertura de velocidad de un proveedor comprobando si sus fotogramas pueden puntuarse con la variante fiel o requieren esta variante sin velocidad.
+- Sistemas de alerta en directo sobre datos de tracking sin velocidad: integrar el modelo en un pipeline que reciba fotogramas posicionales y emita una puntuación de propensión de disparo por fotograma, con la latencia propia de un booster XGBoost.
+- Auditoría de contratos de datos: usar las guardas fail-closed de `load()` (SHA256SUMS, quiralidad, contrato de características) para verificar la integridad de los artefactos en entornos de producción.
 
 ## Benchmarks y rendimiento
 
-Validación cruzada de 5 pliegues (out-of-fold) reportada en la model card:
+Validación cruzada retenida (5 folds, out-of-fold), según la model card:
 
 | Metrica | Valor | Baseline |
 |---|---|---|
-| PR-AUC | 0,5276 (± 0,0345) | tasa base 0,1893 |
-| Brier | 0,1213 | Brier de tasa base 0,1534 |
-| Log loss | 0,3919 | no disponible |
+| PR-AUC | 0,1146 (± 0,0063) | tasa base 0,0134 |
+| Brier | 0,01240 | Brier de tasa base 0,01318 |
+| Log loss | 0,0555 | no disponible |
 
-Los cuatro criterios de aceptación del proyecto se superan. Las estimaciones son de validación cruzada, no de un test held-out del ajuste final. Comparado con el modelo faithful con velocidad (`sc_extended`), la pérdida de PR-AUC es de 0,585 a 0,528, un coste esperado por eliminar las características de velocidad.
+Las cuatro puertas de aceptación se superan. Las estimaciones son de validación cruzada, no del ajuste publicado. La variante fiel `sc_extended` obtiene PR-AUC 0,124 frente a 0,115 de esta variante, lo que cuantifica el coste de eliminar la velocidad. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- Modelo XGBoost de tamaño reducido: no requiere GPU, inferencia en CPU con latencia de milisegundos por frame.
-- VRAM: no aplica (no es un modelo de red neuronal; no se reporta uso de memoria gráfica).
-- GPU recomendada: ninguna; cualquier CPU moderna es suficiente.
-- Despliegue: requiere `pip install silly-kicks[xshot]` y versión de la librería `silly-kicks >= 4.94.0` (la que introduce la clave de variante). El modelo se descarga desde Hugging Face mediante `from_variant`.
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Throughput: no se reportan cifras oficiales, pero al ser un booster XGBoost con 26 features, puede procesar miles de frames por segundo en CPU.
+- VRAM estimada para inferencia: no disponible; es un booster XGBoost tabular de 26 características, por lo que la inferencia es ligera y cabe en CPU.
+- GPU recomendadas: no disponible; no requiere GPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU o incluso solo en CPU, dado el tamaño reducido de un modelo tabular XGBoost.
+- Opciones de despliegue: paquete `silly-kicks[xshot]` (>= 4.94.0), con `XShotOccurrenceModel.from_variant("sc_extended_position_only")`; requiere la piso de geometría `>= 4.74.0` (`goal-relative-2`). No se indican opciones de despliegue como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Corpus | Velocidad | PR-AUC | Distribucion | Uso recomendado |
-|---|---|---|---|---|---|
-| `sc_extended_position_only` (este) | 115 partidos (7 IDSSE + 108 SkillCorner, 98 owner-tier) | No | 0,528 | Solo Hugging Face | Frames sin velocidad con acceso owner-tier |
-| `position_only` (bundled) | corpus publico | No | no disponible | Incluido en la rueda de `silly-kicks` | Frames sin velocidad sin acceso owner-tier |
-| `sc_extended` (faithful, `xshot-occurrence-v1`) | mismo corpus owner-tier | Si | 0,585 | Hugging Face | Frames con velocidad |
+| Modelo | Corpus | Ubicacion | Uso recomendado |
+|---|---|---|---|
+| `position_only` (incluido en el wheel) | corpus público | incluido en el paquete `silly-kicks` | opción por defecto para fotogramas sin velocidad sin acceso propietario |
+| `sc_extended_position_only` (este repositorio) | 115 partidos: 7 IDSSE + 108 SkillCorner (98 propietarios) | solo en Hugging Face | modelo sin velocidad más fuerte si se tiene acceso propietario y se acepta la descarga desde el Hub |
+| `sc_extended` (`silly-kicks/xshot-occurrence-v1`, variante fiel) | mismo corpus propietario | variante fiel con velocidad | preferible cuando los fotogramas incluyen velocidad (PR-AUC 0,124 frente a 0,115) |
 
-La comparativa se limita a las variantes del mismo modelo dentro de la librería `silly-kicks`; no se dispone de modelos externos comparables en la información proporcionada.
+No se dispone de comparación con modelos de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es el modelo bundled: su corpus de entrenamiento está restringido por licencia y no puede redistribuirse en la rueda de la librería; solo se publican los parámetros.
-- Más débil que el modelo faithful `sc_extended` por construcción, al eliminar las características de velocidad; debe usarse únicamente cuando los frames carecen de velocidad.
-- No existe medición de goalkeeper (GK) para el brazo xS; la sonda TF-19 xS está bloqueada, por lo que la validación de porteros no está disponible.
-- Entrenado en 115 partidos con fuerte sesgo hacia un solo club; el confounding por club/estilo es real y no está cuantificado.
-- Las métricas reportadas son de validación cruzada, no de un test held-out del ajuste final; el rendimiento en producción puede variar.
-- El contrato de features position-only lanza un error si se proporciona una columna de velocidad con valores no finitos (NaN-filled); el modelo espera que esas columnas estén ausentes, no imputadas.
-- La licencia MIT permite uso comercial, pero los datos de entrenamiento subyacentes (SkillCorner owner-tier) tienen restricciones que impiden su redistribución; el usuario debe verificar sus propios acuerdos con el proveedor de datos.
+- No es el modelo incluido en el paquete: la restricción es de redistribución (corpus propietario), no de rendimiento.
+- Es más débil que la variante fiel `sc_extended` por construcción, al eliminar la velocidad; debe usarse solo cuando los fotogramas carezcan de velocidad.
+- No existe medición de portero (GK) para el brazo xS: la sonda TF-19 xS está bloqueada, por lo que está sin medir, no validada.
+- Entrenado con 115 partidos y fuertemente sesgado hacia un club; el confundimiento por club y estilo es real y no está cuantificado.
+- Las estimaciones son de validación cruzada, no de un test retenido del ajuste publicado.
+- El contrato de características sin velocidad lanza un error si una característica de velocidad llega con valor no finito (rellena con NaN): el modelo espera esas columnas ausentes, no imputadas.
+- `from_hub()` no acepta todavía el argumento `revision`; debe tratarse la versión de la librería como el pin.
+- Licencia MIT para el artefacto, pero el corpus de entrenamiento propietario limita la redistribución de datos; solo se publican parámetros aprendidos.
+- El artefacto anterior (commit `1ce63ef`) era defectuoso por la guarda de `type_name` omitida; no debe usarse ninguna métrica previa al reajuste del 18 de octubre de 2026.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/silly-kicks/xshot-occurrence-position-only-v1
-- Modelo faithful (con velocidad): https://huggingface.co/silly-kicks/xshot-occurrence-v1
-- Organización en Hugging Face: https://huggingface.co/silly-kicks
+- Hugging Face: https://huggingface.co/silly-kicks/xshot-occurrence-position-only-v1
 - Repositorio GitHub: https://github.com/karsten-s-nielsen/silly-kicks
-- Paquete en PyPI: https://pypi.org/project/silly-kicks/
-- Referencia academica: arXiv:2512.00203 (atribucion segun NOTICE)
+- Variante fiel con velocidad: https://huggingface.co/silly-kicks/xshot-occurrence-v1
+- Referencia bibliográfica: arXiv:2512.00203
+- Decisiones de diseño citadas: ADR-011, ADR-038, ADR-040, ADR-063, ADR-067, ADR-070, ADR-071, ADR-120, ADR-126, ADR-128 (en el repositorio silly-kicks)

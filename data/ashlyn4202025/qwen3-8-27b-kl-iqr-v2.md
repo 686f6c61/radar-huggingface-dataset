@@ -2,95 +2,107 @@
 
 ## Resumen
 
-Qwen3.8-27B KL-IQR V2 es un conjunto de cuantizaciones del modelo Qwen/Qwen3.8-27B, publicado por el usuario Ashlyn4202025 en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una entrada de competición para el reto de cuantización radiance, orientada específicamente a GPUs AMD con arquitectura RDNA4 (gfx1201). El paquete incluye tres contenedores de pesos cuantizados (Nano, Tiny y Small) más una imagen de motor Docker que los hace ejecutables, ya que las versiones estándar de radiance no pueden leerlos.
+`Ashlyn4202025/qwen3.8-27b-kl-iqr-v2` es un conjunto de cuantizaciones de tipo contenedor propietario (formato `.rad`) del modelo base `Qwen/Qwen3.8-27B`, publicado por el usuario Ashlyn4202025 como entrada para el reto de cuantización del motor de inferencia open source Radiance. No es un modelo entrenado desde cero ni un ajuste fino: es una familia de tres variantes cuantizadas (Nano, Tiny y Small) que comprimen los pesos del modelo base a 3, 4 y 5,5 bits por peso respectivamente, con activaciones en int8 en todas las operaciones GEMM.
 
-La propuesta técnica se basa en una cuantización con activaciones int8 en cada GEMM y pesos leídos en su forma almacenada, con escalas por fila y pesos de normalización entrenados contra el modelo bf16 en el split de calibración del reto. El contenedor Nano entrena unos 4,6 millones de números y el Tiny unos 1,2 millones; el Small no contiene valores entrenados. El resultado son tres ficheros de aproximadamente 3,0, 4,0 y 5,5 bits por peso, con tamaños de 11,0 GB, 14,4 GB y 19,4 GB respectivamente.
+La relevancia de esta publicación es específica de plataforma: está orientada a GPUs AMD RDNA4 (gfx1201) mediante ROCm, con decodificación de pesos en su forma almacenada y soporte para tensor parallelism de dos tarjetas. El repositorio incluye además una imagen Docker del motor Radiance (`radiance-1.15.1-q38-v2entry2`) compilada desde una rama concreta que sí puede leer estos contenedores; las versiones estables de Radiance no los interpretan.
 
-Su relevancia es doble: por un lado, demuestra que es posible comprimir un modelo de 27B a rangos de 3 bits por peso manteniendo un motor de inferencia funcional; por otro, está diseñado exclusivamente para hardware AMD RDNA4, un ecosistema con menos soporte de cuantización que NVIDIA. El repositorio ocupa 45,1 GB en total y se distribuye bajo licencia Apache 2.0.
+El tamaño del repositorio es de 64,7 GB, coherente con los tres contenedores más la imagen. La licencia declarada es Apache 2.0, heredada del modelo base. No hay pipeline declarado ni idiomas especificados en los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.8-27B); no se detalla en la informacion disponible |
-| Parametros totales | 27B (modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262 144 tokens (valor usado en el ejemplo de ejecucion con `--max-model-len 262144`) |
-| Tipos de cuantizacion | int8 en activaciones; pesos a 2,9989 bits (Nano), 3,9991 bits (Tiny) y 5,4988 bits (Small) por peso |
-| Idiomas soportados | no disponible |
+| Arquitectura | no disponible en la informacion proporcionada (modelo base Qwen3.8-27B) |
+| Parametros totales | 27B (segun el identificador del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (valor usado en el comando de ejemplo `--max-model-len 262144`) |
+| Tipos de cuantizacion | int8 en activaciones (todas las GEMM); pesos a 2,9989 / 3,9991 / 5,4988 bits por peso en las variantes Nano / Tiny / Small |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.rad` (formato propietario del motor radiance), no safetensors ni GGUF |
-| Tamano de los contenedores | Nano: 11 014 828 032 bytes; Tiny: 14 377 656 320 bytes; Small: 19 420 073 984 bytes |
-| Imagen del motor | `radiance-1.15.1-q38-v2entry.tar.zst` (248 863 919 bytes) |
-| Hardware objetivo | AMD RDNA4 (gfx1201), dos tarjetas |
-| Repositorio total | 45,1 GB |
+| Formato de pesos | contenedores `.rad` propietarios del motor Radiance (no safetensors ni GGUF) |
+
+Detalle de las variantes incluidas:
+
+| Clase | Etiqueta | Archivo | Bits por peso | Tamano (bytes) | SHA-256 |
+|---|---|---|---|---|---|
+| Nano | KL-IQR-V2-3.00 | `qwen3.8-27b-kl-v2-nano.rad` | 2,9989 | 11.014.828.032 | `b9cf85db21346e4927c6ae01ddd43bf84b9dbe8b45edb2113e615e4f3a31fd0a` |
+| Tiny | KL-IQR-V2-4.00 | `qwen3.8-27b-kl-v2-tiny.rad` | 3,9991 | 14.377.656.320 | `cc0d548d33acd4bdc1319c116402b57627733dafeb021d8e82a893540f51256c` |
+| Small | KL-IQR-V2-5.50 | `qwen3.8-27b-kl-v2-small.rad` | 5,4988 | 19.420.073.984 | `661509464fff3073e29f7671644fb28267d96a09483e37f2842d27cd4811e2c0` |
+| Imagen del motor | | `radiance-1.15.1-q38-v2entry2.tar.zst` | | 248.914.602 | `53685dca01bb4ccda925708e16184a9cbd00eafe741f9fc0590259114643db9c` |
+| Imagen anterior (sustituida) | | `radiance-1.15.1-q38-v2entry.tar.zst` | | 248.863.919 | `637b60342617c11b8515d53838c32790e50c00ccab1d554c5604574d1df4309a` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen/Qwen3.8-27B, un transformer de 27 000 millones de parametros del que no se detallan en la informacion disponible ni la composicion del dataset de preentrenamiento ni las fases de alineacion (RLHF/DPO). Lo que si se describe con precision es el proceso de cuantizacion post-entrenamiento: se aplica cuantizacion con activaciones int8 en todas las GEMM y pesos almacenados en formato comprimido, con escalas por fila y pesos de normalizacion ajustados contra el modelo bf16 original sobre el split de calibracion del reto radiance.
+La arquitectura subyacente corresponde al modelo base `Qwen/Qwen3.8-27B`, cuyos detalles internos (número de capas, atención, SSM, etc.) no se documentan en la información proporcionada. La model card sí menciona módulos concretos que aparecen en el esquema de cuantización: `ffn_gate_up`, `ffn_down`, `ssm_out` y las proyecciones de atención, lo que indica la presencia de capas de tipo SSM o delta net además de atención estándar en el modelo base.
 
-La innovacion principal es el esquema KL-IQR, que combina una minimizacion de divergencia KL con un criterio de rango intercuartilico para asignar bits por peso. En las variantes Nano y Tiny se entrenan las escalas por fila y los pesos de normalizacion manteniendo congelados los codigos de cuantizacion (4,6 millones de numeros en Nano, 1,2 millones en Tiny); la variante Small no entrena ningun valor. El resultado se empaqueta en contenedores `.rad` que requieren una rama especifica del motor radiance o la imagen Docker incluida, construida a partir del codigo fuente de esa rama. La inferencia se ejecuta con tensor parallelism de 2 (`--tp 2`), cable exacto (`--tp-wire exact`), cache KV en bf16 y un maximo de 16 secuencias concurrentes.
+El proceso de cuantización es de tipo post-entrenamiento con calibración: las variantes Nano y Tiny contienen escalas por fila y pesos de normalización entrenados contra el modelo en bf16 sobre el split de calibración del reto, con los códigos congelados. Nano entrena aproximadamente 4,6 millones de números y Tiny 1,2 millones. Small no contiene ningún valor entrenado. No se especifica el número de tokens de calibración ni la composición del dataset, ni si el modelo base recibió RLHF, DPO u otro tipo de ajuste.
+
+La variante Small fue reemplazada el 24 de noviembre de 2026: los pesos son idénticos byte a byte, pero cambió la codificación de activaciones. Ahora aplica una pasada int8 en `ffn_gate_up`, la proyección de entrada de la delta net y las proyecciones de atención, y en `ffn_down` y `ssm_out` usa int8 más una segunda pasada de cuatro bits. El resultado es una reducción de aproximadamente un tercio del tiempo de prefill para bloques de 2.048 tokens, a cambio de cierta pérdida de precisión. La versión anterior está en la revisión `9029b420bd2d` del repositorio.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del modelo base Qwen3.8-27B, si bien la cuantizacion agresiva a 3 bits puede degradar tareas de razonamiento complejo.
-- Generacion de codigo y matematicas: presumiblemente conserva parte de la competencia del modelo original, sin datos verificables en la informacion disponible.
-- Contexto largo: soporta hasta 262 144 tokens segun la configuracion de ejemplo del autor.
-- Inferencia multi-GPU: disenado para ejecutarse con tensor parallelism de 2 en GPUs AMD RDNA4.
-- Evaluacion de calidad de cuantizacion: incluye soporte para calcular la divergencia KL respecto a un directorio de referencia (`--kld-ref DIR --kld-out report.json`), util para medir la perdida de calidad introducida.
-- Tool calling, function calling, agentes y capacidades multimodales: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+Las capacidades heredadas del modelo base no se detallan en la información proporcionada. A partir de los datos disponibles solo puede afirmarse lo siguiente:
+
+- Inferencia de modelos de lenguaje en el motor Radiance sobre GPUs AMD RDNA4 (gfx1201) con ROCm.
+- Soporte de tensor parallelism de dos tarjetas (`--tp 2`) con comunicación exacta (`--tp-wire exact`).
+- Caché KV en bf16 (`--kv-cache-dtype bf16`).
+- Ventana de contexto configurable hasta 262.144 tokens (`--max-model-len 262144`) y hasta 16 secuencias concurrentes (`--max-num-seqs 16`) en el ejemplo de ejecución.
+- Evaluación de divergencia KL frente a un modelo de referencia mediante `--kld-ref DIR --kld-out report.json`, tal como exige el reto de cuantización.
+- Capacidades de generación de texto, razonamiento, código, tool calling, agentes o multilingüismo: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de cuantizacion extrema: el paquete permite reproducir el benchmark del reto radiance con las tres variantes y comparar la divergencia KL frente al modelo bf16, lo que sirve para investigar el limite practico de compresion en modelos de 27B.
-- Despliegue de un LLM de 27B en hardware AMD de consumo profesional: con la variante Nano (11 GB) es posible servir el modelo en dos GPUs RDNA4 con 16 GB de VRAM cada una, algo inviable con los pesos en bf16.
-- Servicio de inferencia con contexto largo: la configuracion de ejemplo admite 262 144 tokens y 16 secuencias concurrentes, adecuada para procesar documentos extensos o historiales de conversacion largos en una sola pasada.
-- Laboratorio de pruebas para el ecosistema ROCm: al requerir una imagen Docker concreta y dispositivos `/dev/kfd` y `/dev/dri`, sirve como banco de pruebas para validar pipelines de inferencia sobre ROCm y RDNA4.
-- Investigacion sobre escalas por fila entrenadas: las variantes Nano y Tiny incluyen parametros entrenados contra el modelo bf16, lo que permite estudiar el impacto de entrenar solo escalas y normas frente a entrenar los codigos completos.
-- Comparativa de motores de inferencia: al depender de una rama no estándar de radiance, es util para contrastar el rendimiento y la fidelidad de este motor con alternativas como llama.cpp o vLLM en el mismo hardware.
+- Evaluación de cuantizaciones en GPUs AMD: el repositorio sirve para reproducir la entrada del reto Radiance y medir la divergencia KL de cada variante frente al modelo bf16 de referencia con `--kld-ref` y `--kld-out`. Es adecuado porque incluye los tres contenedores con SHA-256 verificable y la imagen exacta del motor.
+- Servicio de inferencia con contexto largo en dos tarjetas RDNA4: con `--max-model-len 262144` y `--max-num-seqs 16`, las variantes Tiny y Small permiten atender hasta 16 peticiones concurrentes sobre una ventana de 256K tokens, útil para resumen y análisis de documentos extensos en hardware AMD de gama media.
+- Despliegue en contenedor reproducible: la imagen `perire2019/radiance:1.15.1-q38-v2entry2` fija las versiones del motor y del formato, lo que permite integrar el modelo en un pipeline de CI con resultados deterministas siempre que se use el mismo commit del motor.
+- Investigación sobre cuantización de precisión mixta: la comparación entre Nano (3 bits), Tiny (4 bits) y Small (5,5 bits) con activaciones int8 permite estudiar la relación entre bits por peso y calidad de generación en un modelo de 27B.
+- Benchmarking de prefill y throughput en RDNA4: el cambio documentado en Small (una pasada int8 frente a dos en `ffn_down` y `ssm_out`) ofrece un punto de partida para medir el efecto de la codificación de activaciones en el tiempo de prefill de bloques de 2.048 tokens.
+- Ajuste de escalas por fila con códigos congelados: el hecho de que Nano y Tiny entrenen solo escalas y pesos de normalización (4,6 M y 1,2 M de valores) sirve como caso práctico de calibración ligera para cuantización post-entrenamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo proporciona los tamanos, el numero de bits por peso y los hashes sha256 de cada contenedor, ademas del mecanismo para generar un informe de divergencia KL (`--kld-ref` / `--kld-out`), pero no se incluyen los valores numericos de dichos informes.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los únicos datos de rendimiento mencionados son cualitativos y parciales: en la variante Small, el cambio de codificación de activaciones reduce aproximadamente un tercio el tiempo de prefill para bloques de 2.048 tokens. No se indica la precisión resultante ni el throughput en tokens por segundo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al menos 11 GB para la variante Nano, 14,4 GB para Tiny y 19,4 GB para Small, solo para los pesos; hay que sumar la cache KV en bf16, que con 262 144 tokens de contexto y 16 secuencias concurrentes puede ser considerable.
-- GPU recomendadas: AMD RDNA4 (gfx1201) exclusivamente, en configuracion de dos tarjetas (`--tp 2`). No se menciona soporte para NVIDIA, CDNA ni generaciones anteriores de RDNA.
-- Cabe en GPU de consumo: si, en tarjetas RDNA4 con suficiente VRAM por unidad; el autor no especifica modelos concretos (RX 9070, RX 9070 XT u otros).
-- Opciones de despliegue: unicamente el motor radiance, mediante la imagen `perire2019/radiance:1.15.1-q38-v2entry` o compilando la rama del pull request #364. No hay soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.rad` es propietario.
-- Requisitos del contenedor: `--device /dev/kfd`, `--device /dev/dri`, `--security-opt seccomp=unconfined`, `--ulimit memlock=-1:-1` y red host.
-- Latencia y throughput: no disponible.
+- GPU: AMD RDNA4 (gfx1201) con ROCm, dos tarjetas en configuración de tensor parallelism (`--tp 2`).
+- VRAM estimada: no disponible de forma explícita; el tamaño de los contenedores de pesos es de 11,0 GB (Nano), 14,4 GB (Tiny) y 19,4 GB (Small), a lo que hay que sumar la caché KV en bf16 y el reparto entre dos tarjetas.
+- GPU recomendadas: no disponibles en la información proporcionada; el autor solo especifica RDNA4 (gfx1201) con dos tarjetas.
+- Compatibilidad con GPU de consumo: no confirmada; el requisito de dos tarjetas RDNA4 y ROCm excluye de facto cualquier despliegue en NVIDIA o en GPUs AMD de generaciones anteriores sin adaptación.
+- Opciones de despliegue: únicamente el motor Radiance, mediante la imagen Docker `perire2019/radiance:1.15.1-q38-v2entry2` cargada con `docker load` desde `radiance-1.15.1-q38-v2entry2.tar.zst`. Las versiones estables de Radiance no leen estos contenedores. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se indica la reducción de aproximadamente un tercio en el prefill de bloques de 2.048 tokens en Small respecto a la versión anterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Hardware |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B KL-IQR V2 (Nano/Tiny/Small) | 27B | 262 144 | 3,0 / 4,0 / 5,5 bits por peso, int8 en activaciones | Apache 2.0 | AMD RDNA4, 2 GPUs |
-| Qwen/Qwen3.8-27B (base) | 27B | no disponible | bf16 | Apache 2.0 (segun el modelo base) | Multiples plataformas |
-| Qwen3.8-27B KL-IQR V1 (nano/tiny/small) | 27B | no disponible | cuantizacion KL-IQR primera version | Apache 2.0 | AMD RDNA4 |
-| Cuantizaciones GGUF tipicas de un 27B (Q4_K_M) | 27B | depende del motor | ~4,5 bits por peso | depende del modelo base | CPU, CUDA, ROCm via llama.cpp |
+| `Ashlyn4202025/qwen3.8-27b-kl-iqr-v2` | 27B (base) | 262.144 tokens | contenedores `.rad` a 3 / 4 / 5,5 bits, activaciones int8 | Apache 2.0 | Hugging Face, requiere imagen Radiance concreta |
+| `Qwen/Qwen3.8-27B` (modelo base) | 27B | no disponible | bf16 | Apache 2.0 | Hugging Face |
+| `Ashlyn4202025/qwen3.8-27b-kl-iqr-nano` (V1) | 27B (base) | no disponible | contenedores `.rad` V1 | Apache 2.0 | Hugging Face |
+| `Ashlyn4202025/qwen3.8-27b-kl-iqr-tiny` (V1) | 27B (base) | no disponible | contenedores `.rad` V1 | Apache 2.0 | Hugging Face |
+| `Ashlyn4202025/qwen3.8-27b-kl-iqr-small` (V1) | 27B (base) | no disponible | contenedores `.rad` V1 | Apache 2.0 | Hugging Face |
 
-La comparativa con cuantizaciones GGUF es orientativa en cuanto a bits por peso: el paquete KL-IQR V2 no es compatible con llama.cpp y su licencia Apache 2.0 permite uso comercial sin restricciones adicionales, a diferencia de algunos modelos base con licencias personalizadas.
+No se dispone de datos de rendimiento comparativos entre estas versiones ni con cuantizaciones estándar (GGUF, AWQ, GPTQ) del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Dependencia de una rama no publicada: las versiones estables de radiance no leen estos contenedores; es necesario usar la imagen incluida o compilar la rama del pull request #364, lo que introduce riesgo de mantenimiento y de estabilidad.
-- Compatibilidad de hardware muy restringida: solo AMD RDNA4 (gfx1201) y configuracion de dos tarjetas. No funciona en NVIDIA, CDNA ni RDNA3.
-- Degradacion por cuantizacion: a 3,0 bits por peso (Nano) es esperable una perdida de calidad en razonamiento, matematicas y generacion de codigo, aunque no se publican metricas que la cuantifiquen.
-- Formato propietario `.rad`: no es portable a otros motores de inferencia, lo que dificulta la integracion en pipelines existentes.
-- Sin datos de benchmarks ni de evaluacion de sesgos: no hay informacion sobre alucinacion, sesgos conocidos ni rendimiento multilingue.
-- Idiomas soportados no documentados: se desconoce si la cuantizacion afecta de forma desigual a idiomas distintos del ingles.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en produccion ni de validacion independiente por parte de la comunidad.
-- Fechas de creacion y actualizacion (noviembre de 2026) posteriores a la fecha habitual de publicacion de Qwen3.8: conviene verificar la procedencia y la integridad de los ficheros mediante los hashes sha256 proporcionados.
+- Formato propietario: los pesos están en contenedores `.rad` que solo lee la rama concreta del motor Radiance incluida en la imagen; las versiones estables no los interpretan. Esto impide usar herramientas estándar como llama.cpp, vLLM o transformers.
+- Dependencia de hardware: requiere AMD RDNA4 (gfx1201) con ROCm y dos tarjetas en tensor parallelism; no hay soporte declarado para NVIDIA ni para otras generaciones de AMD.
+- Precisión no cuantificada: no se publican métricas de perplejidad, divergencia KL ni resultados de benchmarks para ninguna de las tres variantes, por lo que el impacto real de la cuantización a 3, 4 y 5,5 bits es desconocido.
+- Cambio de comportamiento en Small: la revisión del 24 de noviembre de 2026 reduce el prefill en aproximadamente un tercio a cambio de precisión; la versión anterior está en la revisión `9029b420bd2d` y requiere la imagen antigua.
+- Idiomas y sesgos: no se especifican idiomas soportados ni sesgos conocidos; al ser una cuantización del modelo base, hereda los sesgos y riesgos de alucinación de este, que no se documentan.
+- Licencia: Apache 2.0, lo que permite uso comercial, pero sujeta a las condiciones del modelo base `Qwen/Qwen3.8-27B`, que no se detallan en la información proporcionada.
+- Madurez: el repositorio tiene 0 descargas y 0 likes, y el autor lo describe como una entrada de pull request para un reto de cuantización, no como un artefacto con soporte de producción.
+- Sin pipeline declarado ni idiomas en los metadatos de Hugging Face, lo que limita la integración automática con herramientas del ecosistema.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Ashlyn4202025/qwen3.8-27b-kl-iqr-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio del motor radiance: https://codeberg.org/StillDeadcode/radiance
+- Motor Radiance: https://codeberg.org/StillDeadcode/radiance
 - Pull request de la entrada: https://codeberg.org/StillDeadcode/radiance/pulls/364
-- Entrada V1 Nano: https://huggingface.co/Ashlyn4202025/qwen3.8-27b-kl-iqr-nano
-- Entrada V1 Tiny: https://huggingface.co/Ashlyn4202025/qwen3.8-27b-kl-iqr-tiny
-- Entrada V1 Small: https://huggingface.co/Ashlyn4202025/qwen3.8-27b-kl-iqr-small
+- Variante V1 Nano: https://huggingface.co/Ashlyn4202025/qwen3.8-27b-kl-iqr-nano
+- Variante V1 Tiny: https://huggingface.co/Ashlyn4202025/qwen3.8-27b-kl-iqr-tiny
+- Variante V1 Small: https://huggingface.co/Ashlyn4202025/qwen3.8-27b-kl-iqr-small

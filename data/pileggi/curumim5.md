@@ -2,50 +2,50 @@
 
 ## Resumen
 
-curumim5 es un modelo de lenguaje causal en portugués brasileño desarrollado por el usuario Pileggi, entrenado desde cero (preentrenamiento más SFT) y orientado a respuestas cortas y conocimiento factual. Se trata de un transformer decoder-only de aproximadamente 152 millones de parámetros, con 16 capas, dimensión de modelo de 768 y 12 cabezas de atención, que emplea LayerNorm, RoPE, SwiGLU y weight tying. Su vocabulario es de 24.000 tokens BPE y su ventana de contexto alcanza los 1.024 tokens.
+curumim5 es un modelo de lenguaje causal en portugués brasileño desarrollado por el usuario Pileggi y publicado en Hugging Face. Se trata de un modelo entrenado desde cero (pre-entrenamiento más ajuste supervisado o SFT) con aproximadamente 131,7 millones de parámetros, orientado a generar respuestas cortas y conocimiento factual. Su arquitectura es un transformer decoder-only con LayerNorm, RoPE, SwiGLU y weight tying, con 16 capas, dimensión de modelo 768, 12 cabezas de atención y un vocabulario BPE de 24.000 tokens.
 
-El modelo se distribuye en formato safetensors con pesos en bf16 (unos 305 MB) y emplea una arquitectura propia, por lo que no es compatible con `AutoModel` de Transformers: requiere la librería `curumim` incluida en el repositorio para cargar y ejecutar la inferencia. Está etiquetado como `text-generation` y `causal-lm`, y su idioma declarado es únicamente el portugués.
-
-Su relevancia es acotada pero clara: se trata de un experimento de entrenamiento desde cero en un idioma distinto del inglés, con un tamaño que permite ejecución en hardware modesto. La licencia CC BY-NC-SA 4.0 y la composición de sus datos de entrenamiento (Alpaca-PT y Wikipedia, entre otros) limitan su uso comercial, lo que conviene tener en cuenta antes de cualquier despliegue en producción.
+El modelo emplea una arquitectura propia y una librería propia llamada `curumim`, por lo que no es compatible con `AutoModel` de Transformers y requiere cargar los pesos mediante el código incluido en el repositorio. Su ventana de contexto es de 1.024 tokens y los pesos se distribuyen en formato safetensors en bf16 (aproximadamente 305 MB). Es relevante como ejemplo de modelo pequeño entrenado íntegramente en portugués, útil para experimentación, prototipado y despliegue en recursos muy limitados, aunque su licencia CC BY-NC-SA 4.0 restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only con LayerNorm, RoPE, SwiGLU y weight tying |
-| Parametros totales | 152.258.048 (~152M) |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros totales | 131.705.856 (aproximadamente 131,7M; los metadatos del Hub listan 152.258.048, cifra que la model card corrige como errónea) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16) |
-| Idiomas soportados | Portugues (pt), mayoritariamente PT-BR |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
+| Idiomas soportados | portugués (pt), principalmente portugués brasileño |
 | Licencia | CC BY-NC-SA 4.0 |
-| Formato de pesos | safetensors (bf16, ~305 MB) |
+| Formato de pesos | safetensors (bf16, aproximadamente 305 MB) |
+
+Datos adicionales de arquitectura: 16 capas, d_model de 768, 12 cabezas de atención, vocabulario de 24.000 tokens (BPE), tamaño del repositorio de 0,6 GB.
 
 ## Arquitectura y entrenamiento
 
-curumim5 es un transformer decoder-only de 16 capas con d_model de 768 y 12 cabezas de atencion. Incorpora LayerNorm, embeddings posicionales rotatorios (RoPE), activacion SwiGLU y weight tying entre la capa de embedding y la de salida. El tokenizador es un BPE propio con un vocabulario de 24.000 tokens, y el contexto maximo es de 1.024 tokens.
+El modelo es un transformer decoder-only de 16 capas con dimensión de modelo 768 y 12 cabezas de atención. Incorpora LayerNorm, codificación posicional rotatoria (RoPE), activación SwiGLU y weight tying entre la capa de embedding y la de salida. El vocabulario es un tokenizador BPE de 24.000 tokens, adecuado para portugués. El entrenamiento se realizó desde cero en dos fases: pre-entrenamiento y ajuste supervisado (SFT), con el objetivo declarado de producir respuestas cortas y conocimiento factual.
 
-El modelo fue entrenado desde cero en dos fases: preentrenamiento y ajuste supervisado (SFT). La model card no especifica el numero de tokens de entrenamiento ni la composicion exacta del dataset, aunque menciona que se emplearon datos de licencias variadas, incluyendo Alpaca-PT (CC BY-NC) y Wikipedia (CC BY-SA). No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La arquitectura es propia, lo que implica que la carga del modelo debe hacerse con el codigo de la libreria `curumim` en lugar de las clases estandar de Transformers.
+La model card indica que los datos de entrenamiento proceden de fuentes con licencias variadas, incluyendo Alpaca-PT (CC BY-NC) y Wikipedia (CC BY-SA). No se especifica el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de alineación como RLHF o DPO; estos datos no están disponibles. Tampoco se documentan innovaciones técnicas destacables más allá de la propia arquitectura y la librería `curumim` que acompaña al modelo.
 
 ## Capacidades
 
-- Generacion de texto causal en portugués brasileño, con enfasis en respuestas cortas.
-- Respuesta a instrucciones mediante un formato de prompt con secciones `### Instrução:` y `### Resposta:`.
-- Conocimiento factual basico, limitado por el tamano del modelo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al portugues; el modelo puede ser debil en otros idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generación de texto en portugués brasileño con un estilo orientado a respuestas breves.
+- Conocimiento factual básico dentro de los límites de un modelo de 131,7M de parámetros.
+- Generación causal autoregresiva estándar (pipeline de text-generation).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada: entrenado mayoritariamente en portugués brasileño, puede rendir mal en otros idiomas.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en portugues: el modelo puede gestionar intercambios de una o varias vueltas dentro de su ventana de 1.024 tokens, adecuado para demos y pruebas de concepto en entornos de investigacion.
-- Generacion de respuestas factuales breves: util para preguntas directas sobre temas cubiertos en sus datos de entrenamiento, como definiciones o datos enciclopedicos sencillos.
-- Experimentacion academica en entrenamiento desde cero: sirve como base reproducible para estudiar preentrenamiento y SFT en un idioma de recursos medios como el portugues.
-- Fine-tuning ligero en tareas de dominio acotado: su tamano de 152M permite ajustarlo en una sola GPU consumer para tareas de clasificacion o generacion especifica.
-- Educacion y divulgacion: adecuado para demostrar el ciclo completo de entrenamiento de un LLM en hardware modesto, dado su reducido peso en bf16.
-- Evaluacion comparativa de tokenizadores BPE en portugues: su vocabulario de 24.000 tokens permite analizar el impacto de la tokenizacion en idiomas distintos del ingles.
-- Generacion de texto asistida en entornos sin conexion: al caber en GPUs de gama media, puede desplegarse localmente para tareas de redaccion breve en portugues.
+- Prototipado y experimentación con modelos de lenguaje en portugués: por su tamaño reducido (131,7M de parámetros) y su carga sencilla mediante safetensors, es adecuado para probar pipelines de generación en entornos de investigación con recursos limitados.
+- Respuestas factuales breves en portugués: el ajuste SFT está orientado a respuestas cortas, por lo que encaja en escenarios de preguntas y respuestas simples con prompts del tipo instrucción/respuesta.
+- Despliegue en hardware de consumo: al ocupar aproximadamente 305 MB en bf16, puede ejecutarse en GPU de gama media o incluso en CPU para pruebas, lo que facilita demostraciones locales.
+- Educación y divulgación sobre LLM: sirve como ejemplo didáctico de un transformer decoder-only entrenado desde cero, con arquitectura y tokenizador propios, para explicar el funcionamiento interno de estos modelos.
+- Generación de texto de bajo coste en entornos sin conexión: su tamaño permite integrarlo en aplicaciones locales con requisitos de privacidad o sin acceso a internet, siempre que el uso sea no comercial.
+- Evaluación comparativa de tokenizadores y arquitecturas: su vocabulario BPE de 24.000 tokens y su configuración concreta (16 capas, d_model 768, 12 cabezas) lo convierten en una referencia útil para estudiar el impacto de decisiones de diseño en modelos pequeños en portugués.
+- Filtrado o autocompletado de texto en portugués: puede emplearse en tareas auxiliares de generación corta, como sugerencias o completados, dentro de prototipos no comerciales.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3-0,6 GB en bf16 (pesos de ~305 MB mas estados de activacion y cache KV para 1.024 tokens).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 o H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, e incluso en CPU para inferencia de baja latencia.
-- Opciones de despliegue: la model card solo documenta el uso mediante la libreria propia `curumim`; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 305 MB en bf16 para los pesos; con overhead de activaciones y contexto de 1.024 tokens, el consumo real será algo mayor, pero cabe holgadamente en cualquier GPU moderna.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; no requiere A100 ni H100. Funciona en RTX 4090, RTX 3060, GTX 1650 y similares.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo actual e incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: la model card indica explícitamente que no carga con `AutoModel`; debe usarse la librería `curumim` incluida en el repositorio (con `Generator`, `ModelConfig`, `CurumimModel` y `BPETokenizerWrapper`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| curumim5 | ~152M | 1.024 | Portugues | CC BY-NC-SA 4.0 | Hugging Face, libreria propia |
-| Modelos comparables de ~150M en portugues | No disponible | No disponible | No disponible | No disponible | No disponible |
+| curumim5 | 131,7M | 1.024 tokens | pt (PT-BR) | CC BY-NC-SA 4.0 | Hugging Face, librería propia `curumim` |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de informacion sobre modelos alternativos directamente comparables en la informacion proporcionada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada; no se han incluido alternativas para no inventar datos.
 
 ## Limitaciones y advertencias
 
-- Conocimiento factual limitado por sus 152M de parametros; puede alucinar en temas fuera de sus datos de entrenamiento.
-- Entrenado mayoritariamente en PT-BR, por lo que su rendimiento en otros idiomas o variantes del portugues puede ser deficiente.
-- Ventana de contexto de solo 1.024 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obligacion de compartir bajo la misma licencia.
-- Los datos de entrenamiento incluyen fuentes con licencias restrictivas (Alpaca-PT CC BY-NC, Wikipedia CC BY-SA), lo que exige verificar los terminos de las fuentes antes de cualquier uso, especialmente comercial.
-- Arquitectura propia no compatible con `AutoModel`; requiere el codigo de la libreria `curumim`, lo que limita la portabilidad y la integracion con herramientas estandar.
-- No se documentan sesgos especificos, pero al entrenarse con datos de licencias variadas puede heredar sesgos de dichas fuentes.
-- Sin soporte documentado de tool calling, agentes ni cuantizacion, lo que restringe su uso en pipelines de produccion complejos.
+- Con 131,7M de parámetros, el conocimiento factual es limitado y el modelo puede alucinar en temas fuera de sus datos de entrenamiento.
+- Entrenado mayoritariamente en portugués brasileño; su rendimiento en otros idiomas puede ser deficiente.
+- La licencia CC BY-NC-SA 4.0 prohíbe el uso comercial y exige atribución y compartir igual; además, los datos de origen (Alpaca-PT CC BY-NC, Wikipedia CC BY-SA) imponen condiciones adicionales que deben revisarse antes de cualquier uso, especialmente comercial.
+- La ventana de contexto de 1.024 tokens limita tareas que requieran documentos largos o conversaciones multi-turno extensas.
+- No es compatible con `AutoModel` de Transformers; requiere el código de la librería `curumim`, lo que reduce la portabilidad frente a modelos estándar.
+- Los metadatos del Hub listan 152.258.048 parámetros, pero la model card corrige la cifra a 131.705.856; conviene verificar la configuración real antes de integrarlo en producción.
+- No se documentan procesos de alineación (RLHF/DPO) ni evaluaciones de seguridad, por lo que no hay garantías sobre sesgos o contenido generado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Pileggi/curumim5
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

@@ -2,107 +2,83 @@
 
 ## Resumen
 
-`nmarshall/nanobrush` no es un modelo de inteligencia artificial. Es un repositorio de preservación digital y de investigación técnica publicado en Hugging Face que aloja los materiales originales de Microbrush (un editor gráfico histórico) junto con documentación, herramientas de verificación y un códec de ficheros DAT escrito en Rust. La model card lo describe explícitamente como «Microbrush preservation and a planned native Rust/Bevy/Solari reconstruction for macOS and Linux», y aclara que la reescritura de la aplicación «has not started». Por tanto, no existen pesos, tokenizador, arquitectura neuronal ni proceso de entrenamiento que evaluar.
+`nmarshall/nanobrush` no es un modelo de inteligencia artificial, sino un repositorio de Hugging Face dedicado a la preservación de MicroBrush y a la planificación de una reconstrucción nativa en Rust, Bevy y Solari para macOS y Linux. El autor, nmarshall, lo publica con las etiquetas `preservation`, `rust` y `bevy`, y el propio README indica explícitamente que la reescritura de la aplicación todavía no ha comenzado. El repositorio almacena los archivos originales (ZIP sin modificar, extracciones literales, inventarios y sumas de verificación) mediante Git LFS y Xet, además de documentación, scripts y código Rust para el códec DAT y la CLI de conversión.
 
-El repositorio combina tres capas: (1) un archivo inmutable de artefactos originales (ZIP sin modificar, bytes extraídos, inventarios con hashes y listas SHA256SUMS), distribuido mediante punteros Git LFS y el sistema Xet; (2) un conjunto de herramientas de análisis y extracción reproducible ejecutables en un entorno Nix, con hooks de pre-commit y pre-push que validan el almacenamiento; y (3) trabajo de ingeniería inversa sobre el formato binario DAT y sobre el convertidor original, que se ejecuta sin modificar bajo Mono con ILSpy fijado por versión.
+El interés del proyecto es arqueológico y de ingeniería de software: recupera y verifica los datos de un editor de pinceles antiguo (MicroBrush), documenta formatos, APIs de host, plugins y dependencias, y ofrece herramientas reproducibles (`unpack-references`, `map-references`, `analyze-converter`, `inspect-mb3dat`) para estudiar el formato sin ejecutar binarios originales. Incluye un crate `mb3-dat` sin dependencias con lectores y escritores acotados para las dos versiones del formato DAT recuperadas, con 58 salidas capturadas probadas en round-trip byte a byte, y una CLI nativa para inspeccionar, validar y convertir entre TXT, DAT (201501280 y 201512200) y OBJ.
 
-Su relevancia es de tipo archivístico y de ingeniería de formatos, no de IA: documenta la procedencia y los términos de licencia del contenido original, permite verificar la integridad byte a byte de cinco builds recuperados y sirve de base para una futura reimplementación nativa en Rust con Bevy y Solari. Los datos de adopción en Hugging Face son nulos (0 descargas, 0 likes) y el repositorio figura con 0.0 GB, un tamaño que no refleja el payload real, transferido por Xet.
+No hay parámetros, contexto, licencia ni idiomas asociados a un modelo, porque el artefacto no es un modelo. Cualquier ficha técnica de IA debe reflejar esa condición y marcar los campos como "no disponible".
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No aplica: no es un modelo de IA. Repositorio de preservación con herramientas en Rust (crate `mb3-dat`) y scripts de análisis; reescritura nativa planificada en Rust/Bevy/Solari, no iniciada |
-| Parámetros totales | No disponible / no aplica |
-| Parámetros activos | No aplica (no es un modelo MoE ni existe modelo alguno) |
-| Longitud de contexto | No disponible / no aplica |
-| Tipos de cuantización | No disponible / no aplica |
-| Idiomas soportados | No disponible. La documentación y la model card están redactadas en inglés; no se declara ningún conjunto de idiomas |
-| Licencia | No disponible en los metadatos. La model card indica que se conservan los textos de licencia originales y que «preservation does not grant a new license to the original content»; los términos quedan registrados en los findings |
-| Formato de pesos | No aplica. Los artefactos se almacenan como ZIP originales, bytes extraídos, inventarios JSON y sumas SHA256; el payload viaja por Git LFS y Xet mediante punteros en Git |
+| Arquitectura | no disponible (el repositorio no contiene un modelo de IA; es un proyecto de preservación en Rust/Bevy) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (el README indica que se conservan los textos de licencia originales y que la preservación no otorga una nueva licencia sobre el contenido original) |
+| Formato de pesos | no disponible (el repositorio usa Git LFS y Xet para los assets; el código es Rust y los datos son TXT/DAT/ZIP) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de red neuronal ni entrenamiento. La «arquitectura» del proyecto es una organización de repositorio único con una sola historia Git: el texto (código, tests, scripts, documentación propia y manifiestos pequeños) se versiona como Git ordinario, mientras que todo fichero bajo `assets/` o bajo cualquier directorio llamado `references/` se almacena como puntero LFS con transferencia de payload por Xet. La estructura incluye `assets/references/archives/` (ZIP originales sin cambios), `provenance/collection/` (README, informe, manifiesto y checksums aportados), `provenance/historical/` (páginas e índices de archivo), `extracted/<build>/` (bytes de miembros extraídos sin modificar), `inventories/<build>.json` (hashes y metadatos del ZIP original) y `SHA256SUMS` con rutas de archivo reubicadas.
+No aplica: no existe un modelo entrenado. El repositorio contiene código Rust organizado en crates (`mb3-dat`, `nanobrush-cli`) y un entorno Nix con filtros locales de Git/LFS/Xet, hooks de pre-commit y pre-push, y scripts de verificación (`check-environment`, `check-storage`, `test-setup`, `assets-check`, `verify-references`, `unpack-references`, `index-references`, `map-references`, `check-reference-map`, `analyze-converter`, `inspect-mb3dat`). El código del códec DAT es dependency-free y trabaja con lectores y escritores acotados para las dos versiones recuperadas del formato.
 
-El utillaje técnico se apoya en un flake de Nix (`nix develop`) que instala filtros y hooks locales de código/LFS/Xet, con soporte de `direnv` y overrides vigilados sobre `~/src/scripts/my-nix` y `~/src/me/tools`. La extracción (`unpack-references`, por defecto sobre las cinco builds) verifica hashes y CRC de los archivos antes de extraer, rechaza miembros inseguros, escribe de forma atómica, comprueba salidas existentes y se niega a sobrescribir ficheros modificados; los locks interrumpidos requieren inspección manual antes de su eliminación. El códec `crates/mb3-dat` ofrece lectores y escritores acotados sin dependencias para las dos versiones DAT recuperadas, y la investigación del convertidor (`analyze-converter decompile|probes|check`) reproduce la evidencia del ensamblado gestionado y 101 sondas controladas, con Mono/ILSpy fijados en el shell de Nix. No se ejecuta ningún compilador ni ejecutable original durante la instalación o la extracción.
+En cuanto a "entrenamiento", no hay dataset ni proceso de ajuste. Lo que sí hay es un pipeline reproducible de recuperación y verificación de assets: los ZIP originales se almacenan sin modificar, se extraen de forma atómica rechazando miembros inseguros, se indexan con hashes y metadatos de ZIP, y se validan con `SHA256SUMS`. El README subraya que ningún compilador ni ejecutable original se ejecuta durante la configuración o la extracción, y que la investigación del convertidor se realiza bajo Mono con ILSpy fijado en el shell de Nix.
 
 ## Capacidades
 
-- Preservación verificable de artefactos: archivo de los ZIP originales, de los bytes extraídos y de los metadatos de cada build, con hashes reproducibles.
-- Extracción determinista y segura: validación previa de hash/CRC, rechazo de miembros peligrosos, escritura atómica y protección contra sobrescritura de ficheros alterados.
-- Verificación de integridad en dos niveles: `assets-check` comprueba cada payload contra la identidad del puntero en el índice, y `shasum -a 256 -c assets/references/SHA256SUMS` valida desde la raíz del repositorio.
-- Indexación y cartografía de fuentes: `map-references` regenera el mapa estático respaldado por Xet y los índices Markdown de Core y herramientas; `check-reference-map` comprueba que sean reproducibles y estén actualizados.
-- Inspección de formato binario: `inspect-mb3dat <file>` examina de forma segura cualquiera de las dos versiones DAT recuperadas, documentadas en `docs/MB3_DAT.md`.
-- Códec DAT en Rust: lectores/escritores acotados sin dependencias, con round-trip byte a byte sobre las 58 salidas DAT capturadas.
-- Ingeniería inversa del convertidor: descompilación reproducible con ILSpy bajo Mono y 101 sondas controladas, con capturas y descompilaciones almacenadas como activos Xet.
-- Construcción reproducible: check de Nix sin activos (`nix build .#checks.aarch64-darwin.rust --no-link`) que ejecuta formateo, Clippy, tests unitarios y doctests.
-- No ofrece generación de texto, razonamiento, código generativo, visión, audio, tool calling, agentes ni soporte multilingüe: no es un modelo.
+- Preservación verificable de assets originales mediante Git LFS y Xet, con punteros en Git y transferencia de payload por Xet.
+- Extracción segura y atómica de archivos ZIP con verificación de hashes y CRC, rechazo de miembros inseguros y negativa a sobrescribir archivos modificados.
+- Indexación y mapeo reproducible de referencias (`map-references`, `check-reference-map`) con índices Markdown de Core y herramientas.
+- Códec Rust sin dependencias para el formato DAT en sus dos versiones recuperadas (`crates/mb3-dat`), con round-trip exacto byte a byte sobre 58 salidas capturadas.
+- CLI nativa `nanobrush` con subcomandos `inspect`, `validate`, `convert` (a TXT, DAT 201501280, DAT 201512200 y OBJ con `--allow-lossy`) y `preflight`.
+- Inspección segura de archivos `mb3dat` en ambas versiones recuperadas (`inspect-mb3dat`).
+- Análisis del convertidor gestionado bajo Mono con 101 sondas controladas (`analyze-converter decompile|probes|check`).
+- Documentación técnica de formatos, APIs de host, plugins, dependencias, paridad y política geométrica.
+- No dispone de generación de texto, razonamiento, código generativo, visión, tool calling, agentes ni capacidades multilingües propias de un LLM.
 
 ## Casos de uso
 
-- Preservación digital de software histórico: el repositorio conserva los ZIP originales, los bytes extraídos y los inventarios con hashes de cinco builds, de modo que un archivo puede reconstruir el material original sin depender de binarios en ejecución.
-- Auditoría de procedencia y licencias: `provenance/collection` y `provenance/historical` agrupan README, informes, manifiestos y checksums aportados, lo que permite trazar el origen de cada artefacto y revisar los términos registrados antes de cualquier reutilización.
-- Ingeniería inversa de formatos binarios: el par `inspect-mb3dat` más la documentación `docs/MB3_DAT.md` sirve para analizar ficheros DAT de cualquiera de las dos versiones sin arriesgar corrupción del original.
-- Desarrollo de codecs compatibles: `crates/mb3-dat` actúa como base para implementar lectura/escritura de DAT en herramientas de terceros, con la garantía de round-trip exacto sobre 58 capturas y tests ejecutables sin activos.
-- Reconstrucción de una aplicación nativa: el proyecto planifica una reimplementación en Rust con Bevy y Solari para macOS y Linux, apoyada en `docs/FORMATS.md`, `docs/HOST_APIS.md`, `docs/PLUGINS.md`, `docs/DEPENDENCIES.md` y el libro de paridad `docs/parity.md`.
-- Integración en cadena de suministro reproducible: el flake de Nix y los hooks de pre-commit/pre-push permiten que un equipo CI valide almacenamiento, filtros e historia nueva antes de publicar, evitando subir payloads fuera del mecanismo LFS/Xet.
-- Estudio de compatibilidad de convertidores: `analyze-converter` reproduce la evidencia del ensamblado gestionado y las 101 sondas, útil para documentar el contrato binario sin ejecutar el convertidor original.
-- Docencia o revisión de metodología de archivo: el conjunto de comandos (`check-environment`, `check-storage`, `test-setup`, `assets-check`, `verify-references --check-extracted`, `unpack-references --dry-run`, `index-references`) ejemplifica un flujo de verificación por etapas replicable en otros proyectos de preservación.
+- Arqueología de software: recuperar y verificar los archivos originales de MicroBrush (ZIP sin modificar, extracciones literales y sumas SHA-256) para estudiarlos sin depender de binarios originales; el pipeline `unpack-references` y `verify-references` garantiza integridad y reproducibilidad.
+- Reconstrucción nativa en Rust/Bevy/Solari: el repositorio sirve como base documental y de código para reescribir la aplicación en macOS y Linux, con el códec DAT y la CLI ya operativos como primer componente.
+- Conversión de formatos de pinceles: usar `nanobrush convert INPUT OUTPUT --to txt|dat-201501280|dat-201512200` para migrar archivos entre versiones del formato DAT y TXT con validación estricta de UTF-8, BOM y números finitos.
+- Exportación a OBJ para pipelines 3D: `convert --to obj --allow-lossy --compute` reconstruye geometría nativa de pinceles y parches antes de exportar, útil para llevar assets a herramientas de modelado o render.
+- Integración en CI/CD de preservación: los hooks de pre-commit y pre-push, junto con `check-storage`, `assets-check` y `nix build .#checks.aarch64-darwin.rust --no-link`, permiten validar almacenamiento, filtros, formato, Clippy y tests sin descargar assets.
+- Investigación de formatos binarios: `inspect-mb3dat` y `analyze-converter probes` permiten inspeccionar y contrastar el contrato binario de DAT y el comportamiento del convertidor gestionado con 101 sondas controladas.
+- Auditoría de procedencia: los inventarios JSON por build, los checksums y la estructura `provenance/collection` y `provenance/historical` permiten trazar el origen de cada archivo recuperado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen métricas de MMLU, HumanEval, GSM8K ni equivalentes porque no hay modelo. Las únicas cifras verificables del repositorio son de verificación funcional:
-
-| Comprobación | Resultado declarado |
-|---|---|
-| Round-trip del códec DAT (`crates/mb3-dat`) | 58 salidas DAT capturadas con round-trip byte a byte exacto |
-| Sondas del convertidor (`analyze-converter probes`) | 101 sondas controladas |
-| Builds procesadas por `unpack-references` | 5 builds por defecto (`--build 2016-03-10-c` para una concreta) |
-| Check de Nix sin activos | `nix build .#checks.aarch64-darwin.rust --no-link`: formato, Clippy, tests unitarios y doctests |
-| Adopción en Hugging Face | 0 descargas, 0 likes |
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo de verificación es que las 58 salidas DAT capturadas superan round-trip exacto byte a byte en el códec `mb3-dat`, y que el análisis del convertidor cubre 101 sondas controladas.
 
 ## Requisitos de hardware
 
-- No requiere GPU ni VRAM: no hay inferencia. Los requisitos son de CPU, disco y red.
-- Entorno de desarrollo: shell de Nix (`nix develop`) con filtros locales de código/LFS/Xet y hooks; opcionalmente `direnv allow` para carga automática del entorno.
-- Herramientas fijadas por el shell: Mono e ILSpy para la investigación del convertidor, más Python 3 para `scripts/<name>.py` y la cadena de Rust para el workspace.
-- Almacenamiento: el tamaño mostrado en Hugging Face es 0.0 GB, pero el payload real (ZIP, bytes extraídos, capturas y descompilaciones) se transfiere por Xet y debe hidratarse con `assets-fetch`; conviene prever espacio en disco para las cinco builds y sus extracciones.
-- Plataformas cubiertas: el check de Nix documentado es `aarch64-darwin`; la model card menciona macOS y Linux como objetivos de la reconstrucción. `docs/SETUP.md` recoge la cobertura de plataformas y lo que queda pendiente.
-- Red: necesaria para la clonación con `GIT_LFS_SKIP_SMUDGE=1` y para la hidratación posterior del payload; no se documentan cifras de latencia ni de throughput.
-- Despliegue: no aplican vLLM, llama.cpp, Ollama ni TGI; el «despliegue» aquí es un clon del repositorio con el entorno Nix y los comandos de verificación.
+- No aplica VRAM ni GPU: el proyecto no ejecuta inferencia de modelos.
+- Entorno de desarrollo: shell de Nix (`nix develop`) con `my-nix` fijado; soporte opcional de `direnv` mediante `.envrc`.
+- Plataformas cubiertas: macOS (se cita el check `aarch64-darwin`) y Linux; el README indica que la cobertura de plataformas restante está documentada en `docs/SETUP.md`.
+- Almacenamiento: el repositorio ocupa 0.0 GB según Hugging Face, pero los payloads se transfieren por Xet y requieren hidratación con `assets-fetch`; los tests de integración completos del convertidor necesitan esos assets.
+- Despliegue: no hay opciones de servicio (vLLM, llama.cpp, Ollama, TGI); la ejecución es local mediante `nix run .#nanobrush -- ...` o `cargo run -p nanobrush-cli -- ...`.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no pertenece a la categoría de modelos de lenguaje ni de modelos multimodales, por lo que no existe una comparación homogénea en parámetros, contexto, rendimiento o licencia frente a alternativas tipo LLM. Tampoco se han proporcionado en la información otros proyectos de preservación con los que establecer una comparación cifrada; cualquier tabla frente a modelos de IA sería engañosa.
+No disponible. El artefacto no es un modelo de IA, por lo que no existen alternativas comparables en parámetros, contexto, rendimiento o licencia dentro de la categoría de modelos. Como referencia de categoría, podría compararse con otros repositorios de preservación de software en Hugging Face, pero no se dispone de datos de esos repositorios en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto, no razona, no ejecuta código generado ni admite tool calling. Cualquier expectativa de inferencia es un error de categoría.
-- Licencia no declarada en los metadatos. La model card advierte de que la preservación no concede una licencia nueva sobre el contenido original y remite a los términos registrados en los findings; es imprescindible revisarlos antes de cualquier uso comercial o redistribución.
-- La reescritura de la aplicación «has not started»: no hay producto nativo utilizable, solo materiales y trabajo de investigación.
-- Comportamiento nativo del editor sin verificar: el convertidor se ejecuta sin modificar bajo Mono, pero la model card indica que «native editor behavior remains unverified».
-- Los tests de integración del convertidor requieren activos Xet; sin hidratar y verificar los fixtures (`analyze-converter check`), la cobertura de pruebas queda parcial.
-- Los locks interrumpidos de la extracción requieren inspección manual antes de eliminarse; no se resuelven automáticamente.
-- Git no rastrea directorios vacíos: los directorios originales vacíos solo se restauran al desempaquetar, no al clonar.
-- Riesgo operativo en el manejo del almacenamiento: desactivar los filtros para añadir un payload rompe el modelo de verificación; el flujo correcto exige `git add`/`commit`/`push hf main` con los punteros incluidos.
-- El tamaño de 0.0 GB mostrado por Hugging Face no representa el volumen real de datos, que se transfiere por Xet; planificar disco y red en consecuencia.
-- Sesgos, alucinación y limitaciones de contexto o idioma: no aplica, al no existir modelo; no se dispone de evaluación alguna en esos ejes.
+- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como tal; los campos de arquitectura, parámetros, contexto, cuantización e idiomas no aplican.
+- La reescritura de la aplicación en Rust/Bevy/Solari no ha comenzado; el repositorio es, por ahora, preservación más herramientas de análisis y conversión.
+- La licencia no está declarada en los metadatos; el README advierte de que se conservan los textos de licencia originales y que la preservación no otorga una nueva licencia sobre el contenido original, por lo que el uso comercial de los assets recuperados requiere revisar los términos registrados en `docs/FINDINGS.md`.
+- El comportamiento nativo del editor permanece sin verificar; la investigación del convertidor se limita a ejecución gestionada bajo Mono.
+- Los tests de integración completos del convertidor y del códec requieren hidratar y verificar los fixtures con Xet; los checks de Nix y el paquete nativo excluyen assets.
+- Los locks interrumpidos de `unpack-references` requieren inspección manual antes de eliminarse.
+- Riesgo de alucinación y sesgos: no aplica al no ser un modelo generativo.
+- La cobertura de plataformas (macOS y Linux) puede ser incompleta; consultar `docs/SETUP.md` para el estado real.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/nmarshall/nanobrush
-- Lista de trabajo: `docs/TODO.md` (ruta interna del repositorio, sin URL externa proporcionada)
-- Objetivos: `docs/GOALS.md` (ruta interna)
-- Hallazgos iniciales y términos de licencia registrados: `docs/FINDINGS.md` (ruta interna)
-- Validación de la instalación y cobertura de plataformas: `docs/SETUP.md` (ruta interna)
-- Formatos: `docs/FORMATS.md` (ruta interna)
-- API de host: `docs/HOST_APIS.md` (ruta interna)
-- Plugins: `docs/PLUGINS.md` (ruta interna)
-- Dependencias: `docs/DEPENDENCIES.md` (ruta interna)
-- Libro de paridad: `docs/parity.md` (ruta interna)
-- Investigación del convertidor: `docs/CONVERTER.md` (ruta interna)
-- Experimento E02: `docs/experiments/converter-2026-10-21.md` (ruta interna)
-- Contrato binario DAT: `docs/MB3_DAT.md` (ruta interna)
-- API y límites del códec Rust: `docs/RUST_DAT.md` (ruta interna)
-- No se han proporcionado en la información disponible papers, blogs, demos ni repositorios externos adicionales.
+- Documentación citada en el README (rutas relativas al repositorio): `docs/TODO.md`, `docs/GOALS.md`, `docs/FINDINGS.md`, `docs/SETUP.md`, `docs/FORMATS.md`, `docs/HOST_APIS.md`, `docs/PLUGINS.md`, `docs/DEPENDENCIES.md`, `docs/parity.md`, `docs/CONVERTER.md`, `docs/MB3_DAT.md`, `docs/RUST_DAT.md`, `docs/RUST_TXT.md`, `docs/CLI.md`, `docs/GEOMETRY.md`, `docs/PROPERTIES.md`, `docs/PROGRESS_2026-10-26.md`, `docs/experiments/converter-2026-10-21.md`
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.

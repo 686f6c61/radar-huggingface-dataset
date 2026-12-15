@@ -2,105 +2,107 @@
 
 ## Resumen
 
-FracAtlas ConvNeXt-Tiny es un clasificador de imagenes de fractura a nivel de imagen para radiografias osteomusculares de mano, pierna, cadera y hombro. Lo desarrolla Muzammal Hussain (MHkhan50) y deriva de un ajuste fino de `convnext_tiny.fb_in22k_ft_in1k` sobre el dataset FracAtlas, publicado por Abedeen et al. (2023) en Scientific Data. El repositorio incluye ademas un detector de cajas YOLO11s entrenado sobre el mismo split, ambos exportados a ONNX.
+FracAtlas fracture classifier es un modelo de clasificación de imágenes de radiografías musculoesqueléticas para la detección de fracturas, desarrollado por Muzammal Hussain (MHkhan50) y publicado en Hugging Face. Se trata de un fine-tuning de ConvNeXt-Tiny (inicializado desde `convnext_tiny.fb_in22k_ft_in1k`) sobre el dataset FracAtlas, que cubre radiografías de mano, pierna, cadera y hombro. El repositorio incluye además un detector de cajas YOLO11s entrenado con la misma partición de datos.
 
-El modelo resuelve una tarea binaria de triaje: dada una radiografia, devuelve una probabilidad calibrada de fractura mediante sigmoid(logit / T) con T = 1.751 y un umbral de decision de 0.370 calculado con el indice de Youden sobre validacion. Incluye un mecanismo explicito de derivacion: si max(p, 1 - p) < 0.8, la imagen debe remitirse a un clinico en lugar de emitir una respuesta.
+Ambos modelos se distribuyen en formato ONNX para inferencia ligera, junto con los pesos originales en PyTorch/timm. El modelo resuelve la tarea de clasificación binaria a nivel de imagen (fractura sí/no) con una salida de logit único y calibración por temperatura, e incluye un mecanismo de abstención cuando la confianza es inferior a 0,8. Es relevante porque ofrece un pipeline reproducible y de código abierto (licencia MIT) para investigación en imagen médica, con métricas de calibración y umbrales documentados.
 
-Es relevante como ejemplo de pipeline de investigacion reproducible y honesto en sus metricas: split documentado, seleccion de semilla por AUROC de validacion (0.941), test separado de 614 imagenes y comparacion contra baselines CNN pequena, DINOv2-S con sonda congelada y DINOv2-S ajustado. El autor declara explicitamente que no es un dispositivo medico y que su uso es solo de investigacion.
+El modelo está explícitamente marcado como "solo para investigación, no es un dispositivo médico" y no debe usarse para atención al paciente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt-Tiny (clasificador) + YOLO11s (detector), exportados a ONNX |
-| Parametros totales | no disponible (ConvNeXt-Tiny tiene ~28 M; el dato no se indica en la model card) |
+| Arquitectura | ConvNeXt-Tiny (clasificador) + YOLO11s (detector) |
+| Parametros totales | no disponible (ConvNeXt-Tiny tiene ~28 M; el dato no se indica en la ficha) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada 384 x 384 en el clasificador, 640 x 640 en el detector) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos ONNX y state_dict en PyTorch) |
-| Idiomas soportados | no aplica (modelo de vision) |
-| Licencia | MIT (pesos); dataset FracAtlas bajo CC BY 4.0 |
-| Formato de pesos | ONNX (`convnext_tiny_fracatlas.onnx`, `yolo11s_fracatlas.onnx`) y PyTorch `state_dict` (`convnext_tiny_fracatlas.pt`) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 384x384 en clasificador, 640x640 en detector) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX y PyTorch sin cuantizar) |
+| Idiomas soportados | no disponible (modelo de visión, sin componente de texto) |
+| Licencia | MIT |
+| Formato de pesos | ONNX (`convnext_tiny_fracatlas.onnx`, `yolo11s_fracatlas.onnx`) y PyTorch/timm (`convnext_tiny_fracatlas.pt`) |
 
 ## Arquitectura y entrenamiento
 
-El clasificador es una ConvNeXt-Tiny inicializada desde `convnext_tiny.fb_in22k_ft_in1k` (pesos ImageNet-22k ajustados en ImageNet-1k) y reentrenada con `num_classes=1` sobre FracAtlas. El preprocesado convierte a escala de grises, redimensiona el lado mayor a 384 px manteniendo aspecto, rellena con negro centrado hasta 384 x 384, escala a [0, 1], replica a tres canales y normaliza con media y desviacion tipica de ImageNet. La salida es un unico logit que se calibra con temperature scaling (T = 1.751). El detector es un YOLO11s entrenado sobre el mismo split, con entrada 640 x 640 y salida [1, 5, N] (cx, cy, w, h, score) que requiere NMS aplicado por el usuario.
+El clasificador es un ConvNeXt-Tiny fine-tuneado desde los pesos `convnext_tiny.fb_in22k_ft_in1k` de timm, con una única clase de salida (logit de fractura). El preprocesado convierte la radiografía a escala de grises, redimensiona el lado mayor a 384 px manteniendo aspecto, rellena con negro centrado hasta 384x384, escala a [0, 1], replica a tres canales y normaliza con media y desviación estándar de ImageNet. La probabilidad se obtiene como `sigmoid(logit / T)` con temperatura T = 1,751, y el umbral de decisión (Youden sobre validación) es 0,370.
 
-No se especifica en la informacion disponible el numero de tokens ni la composicion exacta del dataset de entrenamiento mas alla de FracAtlas. Se documenta que la semilla publicada es la semilla 1 de tres, elegida por AUROC de validacion (0.941) sin tocar el test. La exportacion ONNX coincide con PyTorch con una diferencia absoluta maxima de 3.0e-06 sobre entradas aleatorias. No se menciona RLHF, DPO ni tecnicas de decodificacion especulativa, algo esperable en un modelo de clasificacion de imagen.
+El detector YOLO11s se entrenó sobre la misma partición de FracAtlas y produce cajas en formato `[cx, cy, w, h, score]` sobre entradas de 640x640, requiriendo NMS posterior. El modelo liberado corresponde a la semilla 1 de tres, seleccionada por AUROC de validación (0,941); el conjunto de test no se usó para ninguna decisión. La exportación ONNX coincide con PyTorch hasta 3,0e-06 de diferencia absoluta máxima. El entrenamiento se realizó sobre FracAtlas (Abedeen et al., 2023, *Scientific Data* 10:521), un dataset de tres hospitales de Bangladés con licencia CC BY 4.0.
 
 ## Capacidades
 
-- Clasificacion binaria de fractura a nivel de imagen en radiografias de mano, pierna, cadera y hombro.
-- Salida de probabilidad calibrada (temperature scaling) con umbral de decision fijado en validacion.
-- Mecanismo de derivacion por baja confianza: si max(p, 1 - p) < 0.8, el sistema indica que la imagen debe revisarse por un clinico.
-- Deteccion de cajas de fractura con YOLO11s (mAP@0.5 = 0.321 en test), menos fiable que la puntuacion del clasificador.
-- Inferencia via ONNX Runtime y via PyTorch/timm con los mismos pesos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision y clasificacion.
+- Clasificación binaria de fractura a nivel de imagen en radiografías musculoesqueléticas (mano, pierna, cadera, hombro).
+- Detección de cajas delimitadoras de fractura mediante el modelo YOLO11s incluido.
+- Salida calibrada por temperatura con umbral configurable (0,370 por defecto) y umbral de abstención (confianza < 0,8 implica derivar a un clínico).
+- Inferencia en ONNX Runtime y en PyTorch/timm con el mismo preprocesado.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de visión puro).
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Triaje previo en investigacion radiologica: usar la probabilidad calibrada para priorizar revision de estudios con alta puntuacion de fractura en un conjunto de investigacion, aprovechando el umbral de Youden (0.370) y la derivacion por baja confianza.
-- Validacion de pipelines de vision medica: servir como baseline reproducible (AUROC 0.917 en test, ECE 0.050) frente al que comparar nuevos modelos o preprocesados.
-- Deteccion asistida de fracturas en extremidades: aplicar el detector YOLO11s para localizar regiones candidatas y el clasificador para puntuar la imagen completa, combinando ambas senales en un flujo de investigacion.
-- Docencia y formacion en IA medica: el repositorio incluye codigo, split, paper y comparativa completa, lo que lo hace util como caso de estudio de calibracion, seleccion de semilla y evaluacion honesta.
-- Demo interactiva en navegador: la Space `fracture-xray-check` permite probar el modelo sobre imagenes de ejemplo sin infraestructura propia.
-- Integracion en herramientas de anotacion: preetiquetar radiografias de un corpus de investigacion para acelerar la revision manual, con el clasificador como filtro y el detector como propuesta de cajas.
-- Auditoria de robustez: evaluar como se degrada el modelo en hospitales, dispositivos o grupos de edad distintos de FracAtlas, dado que el autor advierte de que no hay validacion externa.
+- Triaje preliminar en investigación: el clasificador puede priorizar radiografías con probabilidad alta de fractura en estudios retrospectivos, usando el umbral de 0,370 y la abstención por debajo de 0,8 para separar casos dudosos.
+- Validación de pipelines de imagen médica: sirve como referencia reproducible (MIT, ONNX, preprocesado documentado) para comparar nuevas arquitecturas contra una línea base con AUROC de 0,917 en test.
+- Detección y localización aproximada de fracturas: el YOLO11s incluido permite obtener cajas delimitadoras para visualización o anotación asistida, aunque con mAP@0,5 de 0,321 y fiabilidad inferior al clasificador.
+- Educación y demos interactivas: el Space `fracture-xray-check` permite probar el modelo en navegador para formación o divulgación sobre limitaciones de la IA médica.
+- Investigación en calibración: el modelo publica ECE de 0,050 tras escalado por temperatura y una tasa de derivación del 14 %, útil como caso de estudio de incertidumbre en clasificación médica.
+- Análisis de sesgo y generalización: al provenir de un único dataset de tres hospitales de Bangladés, es un punto de partida para estudiar degradación en dominios externos (otros dispositivos, hospitales o grupos de edad).
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de test reservado (614 imagenes, 109 con fractura), semilla publicada:
+Resultados en el split de test reservado (614 imágenes, 109 con fractura) para la semilla liberada:
 
 | Metrica | Valor |
 |---|---|
-| AUROC (semilla publicada) | 0.917 |
-| Sensibilidad en umbral | 0.75 |
-| Especificidad en umbral | 0.93 |
-| Sensibilidad a 90% de especificidad | 0.77 |
-| ECE tras temperature scaling | 0.050 |
-| Imagenes derivadas por confianza < 0.8 | 14% |
-| Detector, mAP@0.5 en test | 0.321 |
+| AUROC | 0,917 |
+| Sensibilidad (umbral 0,370) | 0,75 |
+| Especificidad (umbral 0,370) | 0,93 |
+| Sensibilidad a 90 % especificidad | 0,77 |
+| ECE tras escalado por temperatura | 0,050 |
+| Imagenes derivadas (confianza < 0,8) | 14 % |
+| mAP@0,5 del detector (YOLO11s) | 0,321 |
 
-Comparativa de ensembles de tres semillas (logits promediados), AUROC en test con intervalos bootstrap del 95%:
+Comparativa de ensambles de tres semillas (logits promediados), AUROC con intervalos bootstrap del 95 %:
 
-| Modelo | AUROC [IC 95%] |
+| Modelo | AUROC [IC 95 %] |
 |---|---|
-| Small CNN | 0.809 [0.763, 0.852] |
-| ConvNeXt-Tiny | 0.928 [0.891, 0.957] |
-| DINOv2-S frozen probe | 0.873 [0.833, 0.909] |
-| DINOv2-S fine-tuned | 0.902 [0.865, 0.934] |
+| CNN pequena | 0,809 [0,763, 0,852] |
+| ConvNeXt-Tiny | 0,928 [0,891, 0,957] |
+| DINOv2-S frozen probe | 0,873 [0,833, 0,909] |
+| DINOv2-S fine-tuned | 0,902 [0,865, 0,934] |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; un ConvNeXt-Tiny a 384 x 384 en FP32 ocupa del orden de cientos de MB y el YOLO11s a 640 x 640 es igualmente ligero. No se publican cifras exactas en la model card.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; tambien funciona en CPU con ONNX Runtime dado el tamano reducido del modelo.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2-4 GB de VRAM, e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: ONNX Runtime (recomendado por el autor), PyTorch con timm para el clasificador, y el export ONNX de YOLO11s con NMS aplicado externamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del repositorio (0,3 GB) y la arquitectura ConvNeXt-Tiny, la inferencia en ONNX cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU moderna de consumo; el dato exacto no está publicado.
+- Opciones de despliegue: ONNX Runtime (documentado en el ejemplo de la model card), PyTorch/timm, y el Space de Hugging Face para pruebas en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | AUROC test (ensemble 3 semillas) | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Contexto / entrada | AUROC test (ensemble 3 semillas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ConvNeXt-Tiny (este) | ~28 M (no confirmado en la card) | 384 x 384 | 0.928 [0.891, 0.957] | MIT | ONNX + PyTorch en HF |
-| Small CNN (baseline del paper) | no disponible | no disponible | 0.809 [0.763, 0.852] | no disponible | no disponible |
-| DINOv2-S frozen probe | no disponible | no disponible | 0.873 [0.833, 0.909] | no disponible | no disponible |
-| DINOv2-S fine-tuned | no disponible | no disponible | 0.902 [0.865, 0.934] | no disponible | no disponible |
+| FracAtlas ConvNeXt-Tiny (este) | ConvNeXt-Tiny | 384x384 | 0,928 [0,891, 0,957] | MIT | Hugging Face (ONNX + PyTorch) |
+| CNN pequena (misma benchmark) | CNN | no disponible | 0,809 [0,763, 0,852] | no disponible | no disponible |
+| DINOv2-S frozen probe | ViT (DINOv2-S) | no disponible | 0,873 [0,833, 0,909] | no disponible | no disponible |
+| DINOv2-S fine-tuned | ViT (DINOv2-S) | no disponible | 0,902 [0,865, 0,934] | no disponible | no disponible |
+
+Las alternativas comparadas provienen del mismo benchmark del autor; no se han identificado en la información proporcionada otros modelos públicos comparables de detección de fracturas en FracAtlas con los que contrastar parámetros, contexto o licencia.
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico: el autor declara uso exclusivo en investigacion y prohibe su uso en atencion al paciente.
-- FracAtlas no incluye identificadores de paciente, por lo que el split es por imagen; imagenes del mismo paciente pueden aparecer en train y test, lo que puede inflar las metricas.
-- Un unico dataset de tres hospitales de Bangladesh y sin validacion externa: se espera un rendimiento inferior en otros hospitales, dispositivos, poblacion pediatrica o partes del cuerpo no cubiertas.
-- Cadera y hombro tienen pocas fracturas en test, por lo que las metricas por region son inciertas.
-- Las cajas del detector son mucho menos fiables que la puntuacion del clasificador (mAP@0.5 = 0.321).
-- Riesgo de alucinacion en el sentido de falsos negativos y falsos positivos: sensibilidad 0.75 implica que una de cada cuatro fracturas del test no se detecta en el umbral elegido.
-- El umbral (0.370) y la temperatura (1.751) estan fijados sobre validacion; recalibrar si se cambia el dominio de aplicacion.
-- Licencia MIT en los pesos, pero el dataset subyacente es CC BY 4.0 y debe atribuirse.
+- FracAtlas no incluye identificadores de paciente, por lo que la partición es por imagen; imágenes del mismo paciente pueden aparecer en entrenamiento y test, lo que puede inflar las métricas.
+- Un único dataset de tres hospitales de Bangladés, sin validación externa; se espera un rendimiento inferior en otros hospitales, dispositivos, pacientes pediátricos o partes del cuerpo no presentes en FracAtlas.
+- Cadera y hombro tienen pocas fracturas en test; las métricas por región son inciertas.
+- Las cajas del detector son mucho menos fiables que la puntuación de imagen del clasificador (mAP@0,5 de 0,321).
+- Riesgo de alucinación en el sentido de falsos positivos y falsos negativos: sensibilidad de 0,75 implica que aproximadamente una de cada cuatro fracturas no se detecta al umbral por defecto.
+- Restricción de uso: marcado como "solo para investigación, no es un dispositivo médico"; no debe usarse para atención al paciente ni como diagnóstico.
+- La licencia MIT permite uso comercial de los pesos, pero el dataset FracAtlas es CC BY 4.0 y el uso clínico requiere validación regulatoria adicional no cubierta por la licencia.
+- No se documentan sesgos específicos por sexo, edad o etnia más allá de la limitación de dominio geográfico.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MHkhan50/fracatlas-convnext-tiny
+- Hugging Face: https://huggingface.co/MHkhan50/fracatlas-convnext-tiny
 - Repositorio del benchmark: https://github.com/MHKhan50/fracatlas-fracture-benchmark
-- Demo en navegador: https://huggingface.co/spaces/MHkhan50/fracture-xray-check
+- Demo en navegador (Space): https://huggingface.co/spaces/MHkhan50/fracture-xray-check
 - Paper del dataset FracAtlas: https://doi.org/10.1038/s41597-023-02432-4
 - ORCID del autor: https://orcid.org/0009-0001-2570-5686
+- Perfil del autor: https://masmatixinnovations.co.uk/muzammal-hussain.html

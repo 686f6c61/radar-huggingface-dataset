@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-gen3 · Hugging Face",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-gen3",
-      "snippet": "Instructions to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-gen3 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-gen3 with Transformers:"
-    },
-    {
-      "title": "HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen3 · Hugging Face",
-      "url": "https://huggingface.co/HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen3",
-      "snippet": "Instructions to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen3 with libraries, inference providers, notebooks, and local apps. Follow these links to get started. Libraries Transformers How to use HungryDino/qwen_2.5_7b-cat_numbers-collapse_p10-run1-gen3 with Transformers:"
-    },
-    {
-      "title": "GitHub - mx4ai/qwen2.5: Qwen2.5 is the large language model series ...",
-      "url": "https://github.com/mx4ai/qwen2.5",
-      "snippet": "Visit our Hugging Face or ModelScope organization (click links above), search checkpoints with names starting with Qwen2.5-or visit the Qwen2.5 collection, and you will find all you need! Enjoy! In the past three months since Qwen2&#x27;s release, numerous developers have built new models on the Qwen2 ..."
-    },
-    {
-      "title": "GitHub - QwenLM/Qwen2.5-Math: A series of math-specific large language ...",
-      "url": "https://github.com/QwenLM/Qwen2.5-Math",
-      "snippet": "The Qwen2.5-Math-72B-Instruct model outperforms the Qwen2-Math-72B-Instruct model by an average margin of 4.4 and 6.1 points in English and Chinese, respectively, establishing itself as the best open-source mathematical model currently available."
-    },
-    {
-      "title": "Qwen2.5 Technical Report - arXiv.org",
-      "url": "https://arxiv.org/pdf/2412.15115v2",
-      "snippet": "Qwen2.5 has demonstrated top-tier performance on a wide range of benchmarks eval-uating language understanding, reasoning, mathematics, coding, human preference alignment, etc. Specifically, the open-weight flagship Qwen2.5-72B-Instruct outperforms a number of open and proprietary models and demonstrates competitive performance to the state-of-the-art open-weight model, Llama-3-405B-Instruct ..."
-    }
-  ]
+  "sources": []
 }

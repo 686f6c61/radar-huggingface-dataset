@@ -2,100 +2,117 @@
 
 ## Resumen
 
-zet-1-granite es un adaptador LoRA (entrenado con QLoRA de 4 bits) sobre el modelo base `ibm-granite/granite-4.2-3b` de IBM. Lo desarrolla el usuario dryson y esta especializado en una tarea concreta: revision de codigo automatizada. Dado un fragmento de codigo, el adaptador localiza el defecto concreto, lo explica con precision, muestra la version corregida y termina con una breve nota de animo sobre ingenieria cuidadosa.
+zet-1-granite es un adaptador LoRA (PEFT) desarrollado por el usuario dryson sobre el modelo base ibm-granite/granite-4.2-3b de IBM. No es un modelo independiente: el repositorio contiene unicamente los pesos del adaptador (0,1 GB), que deben cargarse sobre el modelo base sin modificar. Su proposito es especializar al modelo en revision de codigo: detectar defectos concretos, explicarlos con precision, mostrar una version corregida y cerrar con una breve nota de refuerzo sobre ingenieria cuidadosa.
 
-No es un modelo autonomo: el repositorio contiene unicamente los pesos del adaptador (0,1 GB), que deben cargarse sobre Granite 4.2-3B. El modelo base no se ha modificado y conserva su licencia Apache-2.0. El entrenamiento se hizo sobre 2.700 pares sintacticamente validados en Python, Node.js, HTML, Rust y shell, incluyendo tareas de seguridad en terminal y estilo SWE (issue-to-fix).
+El adaptador se entreno con 4-bit QLoRA (NF4 con doble cuantizacion) sobre 2.700 pares validados sintacticamente en Python, Node.js, HTML, Rust y shell, incluyendo tareas de seguridad en terminal y estilo SWE (issue-to-fix). Con solo 31,1 millones de parametros entrenables (0,84 % del total) y 200 pasos sobre una unica NVIDIA T4 de 16 GB, es un ejemplo de ajuste ligero y de bajo coste orientado a una tarea muy acotada.
 
-Su relevancia es acotada pero clara: demuestra como un adaptador de bajo rango (31,1 millones de parametros entrenables, el 0,84 % del modelo) puede especializar un modelo de 3B en un flujo de revision de codigo estructurado y breve. El propio autor advierte de sobreajuste al estilo de entrenamiento y de que no se han ejecutado benchmarks estandar, por lo que debe evaluarse como prototipo, no como herramienta de produccion validada.
+Su relevancia radica en que demuestra un flujo de especializacion reproducible sobre un modelo de 3B con licencia Apache-2.0, aunque con limitaciones claras: diversidad semantica reducida (18 patrones expandidos a 2.700 variantes), sobreajuste al estilo de entrenamiento y ausencia de benchmarks de revision de codigo propiamente dichos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (QLoRA 4 bits) sobre transformer decoder-only (Granite 4.2-3B) |
-| Parametros totales | 3B (modelo base) + 31.129.600 parametros entrenables del adaptador |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el entrenamiento uso maximo 512 tokens) |
-| Tipos de cuantizacion | NF4 con doble cuantizacion para el entrenamiento; el adaptador se publica en safetensors y se puede combinar con el base en bf16/fp16 o 4 bits |
-| Idiomas soportados | no disponible (las explicaciones de entrenamiento son en ingles) |
-| Licencia | Apache-2.0 (heredada del modelo base); dataset de entrenamiento MIT |
+| Arquitectura | LoRA adapter sobre transformer decoder-only (base: ibm-granite/granite-4.2-3b) |
+| Parametros totales | 31.129.600 entrenables en el adaptador (0,84 % del modelo base); base de 3B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (longitud maxima de secuencia durante el entrenamiento); contexto del base: no disponible |
+| Tipos de cuantizacion | 4-bit NF4 con doble cuantizacion (QLoRA) para el entrenamiento; el adaptador se puede cargar en bf16/fp16 sobre el base |
+| Idiomas soportados | Explicaciones solo en ingles; lineas de coaching bilingues incluidas como objetivos de entrenamiento |
+| Licencia | Apache-2.0 (heredada del modelo base); dataset de entrenamiento con licencia MIT |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Granite 4.2-3B, un transformer decoder-only de 3.000 millones de parametros. El entrenamiento uso QLoRA en 4 bits (NF4 con doble cuantizacion), rango r=16, alpha=32 y dropout de 0,05, con modulos objetivo `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Se entrenaron 31.129.600 parametros, el 0,84 % del total, en una unica NVIDIA T4 de 16 GB durante 200 pasos (batch 1, acumulacion de gradiente 4), con learning rate 2e-4 y AdamW.
+El adaptador se aplica sobre ibm-granite/granite-4.2-3b, un modelo de 3.000 millones de parametros en bf16 con licencia Apache-2.0. El ajuste se realizo con QLoRA de 4 bits (NF4 con doble cuantizacion), con rango r=16, alpha=32 y dropout=0,05, atacando los modulos q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. Los parametros entrenables suman 31.129.600, un 0,84 % del total.
 
-Los datos provienen del dataset `dryson/zet-1-data-v2`: 2.700 pares validados sintacticamente en Python, Node.js, HTML, Rust y shell, con tareas de seguridad en terminal y estilo SWE. Solo se usaron los campos de explicacion en ingles como objetivo de entrenamiento, aunque las lineas bilingues de coaching tambien forman parte de las dianas. La perdida de entrenamiento cayo de 8,78 a 0,0025, un valor muy bajo que el propio autor interpreta como senal de sobreajuste al estilo. No se documento ninguna innovacion arquitectonica adicional (ni decodificacion especulativa ni atencion lineal); el interes esta en la especializacion via LoRA.
+El entrenamiento se llevo a cabo sobre el dataset dryson/zet-1-data-v2 (2.700 pares validados sintacticamente en Python, Node.js, HTML, Rust y shell, con tareas de seguridad en terminal y de tipo SWE issue-to-fix). Se usaron 200 pasos con batch 1 y acumulacion de gradiente 4, tasa de aprendizaje 2e-4 con AdamW, longitud maxima de 512 tokens y una unica NVIDIA T4 de 16 GB. La perdida de entrenamiento paso de 8,78 a 0,0025; el propio autor advierte que una perdida final tan baja sugiere sobreajuste al estilo del conjunto de entrenamiento.
 
 ## Capacidades
 
-- Revision de codigo: identifica el defecto concreto en un fragmento y lo explica con precision.
-- Generacion de parches: devuelve la version corregida del codigo, no solo la descripcion del fallo.
-- Cobertura de lenguajes: Python, Node.js, HTML, Rust y shell, segun los datos de entrenamiento.
-- Tareas estilo SWE: resolucion de pares issue-to-fix.
-- Seguridad en terminal: deteccion de patrones peligrosos en comandos de shell (contenido defensivo).
-- Formato de respuesta estructurado: explicacion, correccion y nota de animo final, segun el system prompt de la model card.
-- Conversacional y text-generation: pipeline declarado `text-generation`, compatible con plantilla de chat de Granite.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma nativa; el flujo es de un solo turno de revision.
-- Capacidades multilingues: no disponible; las explicaciones se entrenaron en ingles.
-- Modo thinking: la model card usa `enable_thinking=False` en el ejemplo, pero no se documenta un modo de razonamiento extendido propio del adaptador.
+- Revision de codigo: identifica defectos concretos en fragmentos de Python, Node.js, HTML, Rust y shell.
+- Explicacion de errores: describe con precision la causa del fallo.
+- Generacion de codigo corregido: muestra la version arreglada del fragmento revisado.
+- Estilo de respuesta consistente: cierra con una nota breve de refuerzo sobre escritura cuidadosa de codigo.
+- Tareas issue-to-fix de estilo SWE y comprobaciones de seguridad en terminal (contenido defensivo).
+- Conversacional y text-generation: usa plantilla de chat con mensajes de sistema y usuario; el ejemplo de la model card desactiva el modo de razonamiento (enable_thinking=False).
+- Capacidades heredadas del base Granite 4.2-3B (generacion de texto general, tool calling, multilingue): no verificadas especificamente para el adaptador en la informacion disponible.
 
 ## Casos de uso
 
-- Revision automatizada en pull requests: integrar el adaptador en un bot de CI que, ante un diff, devuelva la explicacion del defecto y el parche corregido. Es adecuado por su formato de salida fijo (defecto, explicacion, correccion) y su bajo coste de inferencia al ser un adaptador sobre 3B.
-- Deteccion de bugs en Rust: el modelo identifico correctamente el panico por `unwrap()` en `s.chars().nth(0).unwrap()`, un caso clasico de robustez. Util como primera pasada en revisiones de codigo Rust.
-- Revision de codigo Node.js: detecto el error de iterar con `for...in` sobre claves de array en lugar de indices. Aplicable a linters semantico en pipelines de JavaScript.
-- Deteccion de perdida de orden por `list(set(...))` en Python: identifica cuando el uso de conjuntos destruye el orden esperado. Util en revisiones de scripts de datos y ETL.
-- Auditoria de scripts de shell: gracias a los datos de seguridad en terminal, puede senalar comandos destructivos o patrones inseguros antes de ejecutarlos en entornos de produccion.
-- Formacion y mentoring de desarrolladores junior: la salida incluye una nota de animo sobre escritura cuidadosa de codigo, lo que encaja en herramientas de feedback educativo o revision asistida en equipos.
-- Prototipado rapido de asistentes de codigo especializados: al ser un adaptador de 0,1 GB sobre un base de 3B, permite experimentar con especializacion en revision de codigo en una sola GPU T4 o consumer.
+- Revision automatizada en pull requests: el adaptador puede insertarse en un pipeline de CI para analizar diffs o fragmentos de codigo y devolver un comentario con el defecto, la explicacion y el parche propuesto, gracias a su formato de salida fijo y conciso.
+- Deteccion de errores de seguridad en terminal: con datos de entrenamiento especificos de terminal-safety, es adecuado para revisar scripts de shell antes de su ejecucion en entornos de produccion.
+- Asistente de correccion para desarrolladores junior: el tono de coaching y la nota final de refuerzo lo hacen util en herramientas de formacion o entornos de pair programming.
+- Revision de codigo Rust en busca de panics: el adaptador mostro en evaluacion out-of-distribution que detecta correctamente el panic de unwrap() y explica el problema.
+- Analisis de codigo Node.js: identifica errores como iterar con for...in sobre claves de un array; util en revisiones de scripts legacy.
+- Revisión de scripts Python con perdida de orden: detecta el problema de list(set(...)) y propone alternativas que preservan el orden.
+- Prototipado de flujos de revision con bajo coste: al requerir solo una T4 de 16 GB para entrenar y un adaptador de 0,1 GB, sirve como base para experimentos de fine-tuning en equipos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que TerminalBench y DeepSWE no se ejecutaron y que no se reclama ninguna mejora en benchmarks. La unica evaluacion es cualitativa, comparando con el modelo base mediante `disable_adapter()`:
+El autor publico resultados con lm-evaluation-harness (0.4.14.dev0) en una NVIDIA T4, con 100 ejemplos por tarea en las tareas core (0-shot, acc_norm) y 50 en las expandidas. No se ejecutaron TerminalBench ni DeepSWE, y el autor no reclama ninguna mejora en benchmarks de revision de codigo.
 
-| Evaluacion | Resultado descrito |
-|---|---|
-| In-sample | Revisiones mas cortas y precisas que el base; el base es verboso y ocasionalmente afirma hechos incorrectos |
-| Out-of-distribution (3 bugs no vistos) | Identifico correctamente la perdida de orden por `list(set(...))`, el `for...in` sobre claves de array en Node.js y el panico por `unwrap()` en Rust |
-| Out-of-distribution (fallo) | Una explicacion en Node.js contenia un comentario secundario inexacto |
+### Tareas core (n=100, acc_norm)
+
+| Modelo | ARC-e | HellaSwag | PIQA |
+|---|---:|---:|---:|
+| zet-1 | 0,61 | 0,50 | 0,68 |
+| zet-1-granite-v4 | 0,77 | 0,58 | 0,73 |
+| zet-1.1-flash | 0,78 | 0,65 | 0,73 |
+| zet-1.3-flash | 0,47 | 0,57 | 0,73 |
+| redmask-1.0 | 0,29 | 0,28 | 0,50 |
+| redmask-1.0-chat | 0,29 | 0,25 | 0,46 |
+| redmask-coder-merged | 0,80 | 0,68 | 0,84 |
+
+### Tareas expandidas (n=50)
+
+| Modelo | WinoGrande | OBQA | TruthfulQA | LAMBADA acc | LAMBADA ppl |
+|---|---:|---:|---:|---:|---:|
+| zet-1 | 0,48 | 0,30 | 0,51 | 0,24 | 78,73 |
+| zet-1-granite-v4 | 0,74 | 0,38 | 0,62 | 0,44 | 10,10 |
+| zet-1.1-flash | 0,72 | 0,50 | 0,56 | 0,44 | 11,66 |
+| zet-1.3-flash | 0,66 | 0,32 | 0,38 | 0,34 | 25,43 |
+| redmask-1.0 | 0,50 | 0,26 | 0,46 | 0,00 | 4,41e6 |
+| redmask-1.0-chat | 0,52 | 0,28 | 0,43 | 0,00 | 5,59e7 |
+| redmask-coder-merged | 0,72 | 0,38 | 0,60 | 0,62 | 4,87 |
+
+Nota: la tabla publicada no incluye una fila especifica para zet-1-granite; los resultados corresponden a otros modelos de la serie zet-1. No se han publicado resultados de benchmarks especificos del adaptador en la informacion disponible. La evaluacion cualitativa del autor compara el adaptador con el base usando disable_adapter(): en muestras de entrenamiento el adaptador da revisiones mas cortas y precisas, y en tres bugs fuera de distribucion identifico correctamente la perdida de orden de list(set(...)), la iteracion for...in sobre claves de array en Node.js y el panic de unwrap() en Rust, con un unico comentario secundario impreciso en una explicacion de Node.js.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador pesa 0,1 GB; el modelo base Granite 4.2-3B en 4 bits ocupa aproximadamente 2-3 GB, y en bf16 alrededor de 6-7 GB. La configuracion de la model card (4 bits NF4, `device_map="auto"`) cabe en GPUs de 8 GB o menos.
-- GPU recomendadas: NVIDIA T4 de 16 GB (la usada en entrenamiento), RTX 3060/4060 de 8-12 GB para inferencia en 4 bits, A100/H100 para despliegues con mayor throughput o bf16.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB o mas con cuantizacion de 4 bits; en bf16 requiere aproximadamente 8-10 GB.
-- Opciones de despliegue: transformers + PEFT (documentado en la model card), vLLM y TGI con soporte de adaptadores LoRA, y llama.cpp/Ollama si se fusiona el adaptador con el base y se convierte a GGUF.
-- Latencia y throughput estimados: no disponible; no se publican mediciones.
+- VRAM estimada para inferencia: el modelo base de 3B en fp16 requiere aproximadamente 6-7 GB; con cuantizacion 4-bit NF4 baja a unos 2-3 GB. El adaptador anade solo 0,1 GB.
+- GPU recomendadas: NVIDIA T4 de 16 GB (la usada por el autor para entrenar y evaluar); cualquier GPU con 8 GB o mas puede ejecutar el base en fp16 o cuantizado.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060/4060 Ti de 8-16 GB en fp16, o en GPUs de 4-6 GB con cuantizacion 4-bit.
+- Opciones de despliegue: transformers + PEFT + bitsandbytes (flujo documentado en la model card); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI para el adaptador.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| zet-1-granite (este) | 3B + adaptador 31M | no disponible | Revision de codigo via LoRA | Apache-2.0 | Hugging Face, 0 descargas |
-| ibm-granite/granite-4.2-3b | 3B | no disponible | Modelo base generalista | Apache-2.0 | Hugging Face, ampliamente usado |
-| Adaptadores LoRA de revision de codigo (genericos) | variable | variable | Revision de codigo | variable | disponibles, sin datos comparables |
-| Modelos de codigo de 7B (p. ej. family CodeLlama) | 7B | 16k (tipico) | Generacion y revision de codigo | licencia propia | Hugging Face |
+No se dispone de datos comparativos especificos del adaptador frente a alternativas de revision de codigo. Como referencia de la categoria, se incluyen el modelo base y otros modelos de la serie zet-1 evaluados por el autor en las tablas de benchmarks anteriores:
 
-La comparacion cuantitativa no es posible porque zet-1-granite no publica benchmarks y su evaluacion es cualitativa frente a su propio base. Frente a modelos de codigo de mayor tamano, la ventaja es el coste (adaptador de 0,1 GB sobre 3B) y la desventaja es la falta de validacion estandar y la diversidad limitada de entrenamiento.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| zet-1-granite | 3B + adaptador (31,1M entrenables) | 512 tokens de entrenamiento | Apache-2.0 | Hugging Face (adaptador PEFT) |
+| ibm-granite/granite-4.2-3b | 3B | no disponible | Apache-2.0 | Hugging Face |
+| zet-1-granite-v4 | no disponible | no disponible | no disponible | Hugging Face |
+| redmask-coder-merged | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo adaptador: no funciona sin el modelo base `ibm-granite/granite-4.2-3b`.
-- Diversidad semantica limitada: entrenado sobre 18 patrones curados expandidos a 2.700 variantes, lo que reduce la cobertura de bugs novedosos.
-- Sobreajuste al estilo: la perdida final de 0,0025 sugiere que el modelo imita el formato de entrenamiento mas que generalizar; puede fallar o repetir plantillas fuera de distribucion.
-- Sin benchmarks: TerminalBench y DeepSWE no se ejecutaron; no hay evidencia cuantitativa de mejora frente al base.
-- Idiomas: las explicaciones se entrenaron en ingles; el comportamiento en castellano no esta documentado.
-- Contexto de entrenamiento corto: maximo 512 tokens, lo que limita la revision de fragmentos de codigo largos.
-- Riesgo de alucinacion: en la evaluacion out-of-distribution se observo al menos una explicacion con un comentario secundario inexacto.
-- Sesgos: no documentados por el autor; al heredar el base, puede arrastrar los sesgos de Granite 4.2-3B.
-- Uso comercial: permitido por Apache-2.0, pero sin garantias de calidad para produccion; el contenido de ciberseguridad es solo defensivo.
-- Madurez: repositorio con 0 descargas y 0 likes, creado y actualizado el mismo dia; sin comunidad ni mantenimiento demostrado.
+- Es solo un adaptador: no puede usarse sin el modelo base ibm-granite/granite-4.2-3b.
+- Diversidad semantica limitada: entrenado sobre 18 patrones curados expandidos a 2.700 variantes, lo que restringe la generalizacion a defectos fuera de esos patrones.
+- Sobreajuste al estilo: la perdida final de 0,0025 sugiere que el adaptador reproduce el formato y tono de entrenamiento; puede fallar o responder de forma estereotipada ante entradas muy distintas.
+- Sin benchmarks de revision de codigo: TerminalBench y DeepSWE no se ejecutaron y no se reclama ninguna mejora medible. Los benchmarks publicados son de tareas generales (ARC, HellaSwag, PIQA, etc.) y no corresponden especificamente a este adaptador.
+- Idioma: todas las explicaciones son en ingles; las lineas de coaching bilingues solo aparecen como objetivos de entrenamiento.
+- Contexto corto durante el entrenamiento (512 tokens): fragmentos de codigo o conversaciones mas largos pueden degradar la calidad de la revision.
+- Riesgo de alucinacion: en la evaluacion out-of-distribution se observo al menos un comentario secundario impreciso; conviene validar las explicaciones en produccion.
+- Contenido de ciberseguridad: el entrenamiento cubre solo contenido defensivo.
+- Uso comercial: permitido bajo Apache-2.0, pero conviene revisar la licencia del modelo base y del dataset (MIT) en el despliegue final.
+- Repositorio con muy poca traccion (38 descargas, 0 likes): no hay evidencia de comunidad ni mantenimiento continuado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dryson/zet-1-granite
+- Hugging Face (adaptador): https://huggingface.co/dryson/zet-1-granite
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-3b
 - Dataset de entrenamiento: https://huggingface.co/datasets/dryson/zet-1-data-v2
-- Paper, blog o demo adicionales: no disponible
+- Resultados de benchmarks: https://huggingface.co/datasets/dryson/model-benchmarks
+- lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness

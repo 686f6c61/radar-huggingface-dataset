@@ -2,120 +2,112 @@
 
 ## Resumen
 
-Qev-4B es un modelo de decision desarrollado por AustinFu (Austin Scamander) que no genera texto libre: recibe un contexto, una pregunta y un conjunto de respuestas candidatas, y devuelve una opcion seleccionada junto con una probabilidad para cada alternativa. Se construye como un adaptador LoRA de rango 64 y alpha 128 sobre Qwen3.5-4B-Base, mas una cabeza de decision especifica de 256 dimensiones, cuatro cabezas de atencion y dos capas Transformer. Soporta tres modos de operacion bajo la misma API: Choice (seleccion entre opciones), Noul (si/no) y Score (valoraciones ordenadas).
+Qev-4B es un modelo de decisión (decision model) desarrollado por AustinFu que convierte un contexto, una pregunta y un conjunto de respuestas candidatas en una elección con probabilidades asociadas. Se construye como un adaptador LoRA de rango 64 y alpha 128 sobre Qwen3.5-4B-Base, al que se añade una cabeza de decisión específica de 256 dimensiones, cuatro cabezas de atención y dos capas Transformer. El modelo soporta tres modos de decisión: Choice (elección entre opciones), Noul (sí/no) y Score (valoraciones ordenadas).
 
-El modelo se entrena mediante destilacion de conocimiento desde un profesor de 9B, usando entropia cruzada sobre las probabilidades de las opciones del profesor, con un unico escenario de dos epocas sobre 44.576 entradas de una sola pregunta. La relevancia practica esta en tareas de enrutamiento, clasificacion y decision estructurada donde se necesita una salida tipada y una probabilidad calibrable, en lugar de texto generado. Se distribuye bajo licencia Apache-2.0 y su adaptacion ocupa aproximadamente 524 MiB, aunque requiere descargar por separado el modelo base Qwen.
-
-El proyecto forma parte de una familia con variantes de 2B y 9B que comparten la misma interfaz, lo que permite cambiar de tamano sin reescribir la integracion. El checkpoint publicado es la version v0.1.0, creada el 3 de octubre de 2026, con cero descargas y cero likes en el momento de la consulta.
+Su relevancia radica en que aborda una tarea infravalorada en el ecosistema: la selección y puntuación estructurada de alternativas con probabilidades calibradas, en lugar de la generación libre de texto. Se entrena mediante destilación de conocimiento desde un profesor de 9B (Qev-9B v0.3.0) usando entropía cruzada sobre las probabilidades por opción, con 44.576 entradas de una sola pregunta y dos épocas. El repositorio ocupa aproximadamente 524 MiB y requiere descargar por separado el modelo base Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-4B-Base) con adaptador LoRA y cabeza de decision dedicada |
-| Parametros totales | Aproximadamente 4.000 millones en el modelo base; el recuento de parametros del adaptador LoRA y de la cabeza de decision no se especifica |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 4.096 tokens para el estado y la ruta completa; pregunta limitada a 512 tokens y candidato a 256 tokens |
-| Tipos de cuantizacion | no disponible (el paquete usa backbone BF16 y cabeza FP32; no se publican variantes cuantizadas) |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Apache-2.0 para los pesos de adaptacion; el modelo base, el tokenizador y los datasets de origen conservan sus propios terminos |
-| Formato de pesos | safetensors (adaptador LoRA, cabeza de decision, puerta de interaccion y tokenizador; el modelo base Qwen se descarga aparte) |
+| Arquitectura | Transformer (Qwen3.5-4B-Base) con adaptador LoRA y cabeza de decisión propia |
+| Parametros totales | No disponible (base Qwen3.5-4B-Base; adaptador LoRA rank 64, alpha 128) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens de estado y ruta completa; pregunta 512 tokens; candidato 256 tokens |
+| Tipos de cuantizacion | No disponible (entrenamiento e inferencia en BF16 backbone y FP32 decision head) |
+| Idiomas soportados | Inglés (en), chino (zh) |
+| Licencia | Apache-2.0 (adaptación Qev; el modelo base Qwen y los datasets mantienen sus propios términos) |
+| Formato de pesos | Safetensors (adaptador LoRA, cabeza de decisión, gate de interacción y tokenizador; pesos base descargados aparte) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B-Base, revision `710fd005d44d55ee27b7ad5147e318e546efdbfe`, y anade un adaptador LoRA de rango 64 y alpha 128 junto con parametros nuevos para la cabeza de decision. Esta cabeza tiene 256 dimensiones, cuatro cabezas de atencion y dos capas Transformer, e incorpora una puerta de interaccion que permite interaccion completa entre opciones hermanas en la ultima capa de atencion completa. El calculo se realiza con backbone en BF16 y cabeza en FP32.
+El modelo parte de Qwen3.5-4B-Base (revisión `710fd005d44d55ee27b7ad5147e318e546efdbfe`) y le añade un adaptador LoRA de rango 64 y alpha 128, junto con una cabeza de decisión de 256 dimensiones compuesta por cuatro cabezas de atención y dos capas Transformer. La interacción entre candidatos se realiza mediante interacción completa entre hermanos (full sibling interaction) en la última capa de atención completa, lo que permite que las opciones se condicionen mutuamente antes de emitir la decisión. La computación usa BF16 para el backbone y FP32 para la cabeza de decisión.
 
-El entrenamiento es una unica etapa de dos epocas que aprende las probabilidades por opcion de un profesor de 9B, mediante entropia cruzada entre las probabilidades del profesor y las del estudiante. Se usaron 44.576 entradas de una sola pregunta, con un total de 2.786 pasos, cuatro GPU, batch global de 32 y semilla 17. Las temperaturas fueron 1,563437713227029 para el profesor y 1 para el estudiante. El conjunto de entrada combina decisiones generales, ciencia y razonamiento, juicios de principios, fronteras controladas, acciones web y tareas adicionales de reglas y razonamiento; cada registro contiene una pregunta con su etiqueta dura eliminada. El profesor es un checkpoint de investigacion de 9B distinto del Qev-9B v0.2.0 publico, y ni el profesor, ni el pool completo de 44.576 entradas, ni las salidas cacheadas se distribuyen. No se indica un baseline nativo de lenguaje de 4B, ni se documentan etapas de RLHF o DPO.
+El entrenamiento se basa en destilación de conocimiento: un profesor de 9B (Qev-9B v0.3.0) genera probabilidades por opción y el estudiante las aprende mediante entropía cruzada sobre probabilidades del profesor. Se usaron 44.576 entradas de una sola pregunta, sin repetición tardía ni cambios de opciones en línea, durante dos épocas y 2.786 pasos con cuatro GPUs, batch global de 32 y semilla 17. Las temperaturas fueron 1,563437713227029 para el profesor y 1 para el estudiante. El pool de entrenamiento combina decisiones generales, ciencia y razonamiento, juicios de principios, límites controlados, acciones web y tareas adicionales de reglas y razonamiento, con la etiqueta dura eliminada de cada registro.
 
 ## Capacidades
 
-- Decision estructurada en tres modos: Choice (elegir entre candidatas), Noul (si/no) y Score (valoraciones ordenadas).
-- Salida con probabilidad por cada opcion, lo que permite umbrales de confianza y analisis de calibracion.
-- Interaccion completa entre opciones candidatas en la ultima capa de atencion, de modo que la decision no evalua cada alternativa de forma aislada.
-- Manejo de contextos de estado extensos: hasta 4.096 tokens de estado y ruta completa.
-- Capacidad de transferencia a tareas no vistas, medida en el conjunto Transfer development.
-- Soporte de entailment y clasificacion de relaciones entre frases (evaluado en WANLI).
-- Razonamiento cientifico y de conocimiento general (evaluado en MMLU-Pro y scienthoon).
-- Cobertura de texto manuscrito y reconocimiento de trazos (evaluado en SemIf handwritten).
-- Idiomas ingles y chino.
-- Tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; la integracion como selector de accion en un agente es plausible, pero no se documenta.
-- Capacidades de vision o audio: no disponible.
-- Modo thinking explicito: no disponible.
+- Decisión estructurada en tres modos: Choice (elección entre opciones), Noul (sí/no) y Score (valoraciones ordenadas).
+- Salida de probabilidades calibradas por cada opción candidata, no solo la etiqueta ganadora.
+- Interacción completa entre candidatos en la capa final de atención completa.
+- Soporte multilingüe limitado a inglés y chino.
+- Integración mediante la API del paquete `qev` (Python 3.12, PyTorch 2.8.0).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documenta modo de pensamiento (etiquetas think), visión ni audio.
+- Capacidad de adaptación supervisada posterior mediante `configs/qev-4b-finetune.json`.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto de la incidencia y devuelve el departamento correcto con su probabilidad. El ejemplo oficial del model card clasifica un cargo duplicado entre los equipos de facturacion y envios, y la probabilidad permite derivar a revision humana cuando la confianza es baja.
-- Triage en flujos de trabajo con reglas: dado un estado y un conjunto de acciones posibles, el modo Choice selecciona la siguiente accion. Encaja en automatizaciones donde la salida debe ser un valor tipado y no texto libre.
-- Clasificacion de contenido con umbral de confianza: el modo Noul devuelve si/no con probabilidad, util para filtros de moderacion o verificacion de cumplimiento donde hace falta una decision binaria auditable.
-- Evaluacion automatica tipo examen: con 50,30 por ciento en MMLU-Pro sobre 1.000 preguntas, el modelo es adecuado para puntuar respuestas de opcion multiple generadas por otros sistemas o por personas.
-- Inferencia de relaciones textuales (NLI): el resultado de 73,44 por ciento en WANLI sobre 256 ejemplos indica utilidad en tareas de entailment, contradiccion y neutralidad dentro de pipelines de verificacion.
-- Anotacion y encuestas asistidas: el modo Score permite convertir texto abierto en valoraciones ordenadas, util para procesar respuestas de cuestionarios o priorizar elementos por criterios definidos.
-- Razonamiento cientifico aplicado: con 76,75 por ciento en scienthoon sobre 873 ejemplos, sirve para seleccionar la hipotesis correcta o la respuesta cientifica mas plausible en un conjunto acotado.
-- Reconocimiento y decision sobre trazos manuscritos: el 90,28 por ciento en SemIf handwritten sobre 144 ejemplos apunta a aplicaciones de validacion de escritura manual donde se debe decidir entre alternativas.
-- Seleccion de herramienta en un agente: aunque no se documenta soporte nativo de function calling, la estructura de pregunta con opciones permite usarlo como componente de enrutamiento hacia herramientas definidas externamente.
+- Enrutamiento de tickets de soporte: dado el texto de una incidencia y un conjunto de departamentos candidatos, el modelo devuelve la elección y las probabilidades por departamento, lo que permite umbralizar y escalar automáticamente los casos de baja confianza.
+- Clasificación con abstención: en pipelines de moderación o triaje, las probabilidades por opción permiten decidir cuándo el modelo debe abstenerse y derivar a revisión humana en lugar de forzar una etiqueta.
+- Evaluación de respuestas en pipelines de anotación: el modo Score permite ordenar valoraciones de calidad de respuestas generadas por otros modelos, con puntuaciones comparables entre candidatos.
+- Validación de reglas y principios: el pool de entrenamiento incluye juicios de principios y tareas de reglas, por lo que el modelo puede aplicarse a comprobaciones de cumplimiento sobre opciones predefinidas.
+- Selección de acciones web: entrenado con acciones web, puede elegir entre acciones candidatas dado un estado de página o interacción, útil en agentes de automatización con espacio de acciones acotado.
+- Preguntas de sí/no con probabilidad: el modo Noul devuelve una probabilidad calibrada para decisiones binarias, adecuado para filtros previos en cascadas de recuperación o verificación.
+- Adaptación a dominios propios: mediante el fine-tuning supervisado documentado, se puede reentrenar el adaptador para tareas de decisión específicas de un dominio con datos propios.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Correctas / total | Precision (%) |
+| Benchmark | Correct / total | Accuracy (%) |
 |---|---:|---:|
+| JevBench public | 190 / 231 | 82,25 |
 | Decision development · clean | 1099 / 1264 | 86,95 |
 | Transfer development · clean | 538 / 656 | 82,01 |
 | MMLU-Pro | 503 / 1000 | 50,30 |
 | SemIf · handwritten | 130 / 144 | 90,28 |
 | scienthoon | 670 / 873 | 76,75 |
 | WANLI | 188 / 256 | 73,44 |
-| JevBench public | 190 / 231 | 82,25 |
 
-Los resultados se obtuvieron con computo de backbone en BF16, cabeza en FP32, temperatura 1 y ejecucion causal de referencia completa. No hubo preguntas rechazadas en las siete evaluaciones originales. Las filas de development y SemIf usan los mismos subconjuntos que el leaderboard de Qev; los recuentos completos estan en `evaluation.json`. Se trata de mediciones de un unico checkpoint y una unica semilla, los datos y objetivos de entrenamiento difieren entre las versiones de 2B, 4B y 9B, y no se ejecuto un baseline nativo de lenguaje de 4B, por lo que estas cifras no aislan el efecto del tamano del modelo.
+Evaluación adicional (2026-10-03), Decision Index 0.2.1, puntuaciones brutas en porcentaje:
+
+| Benchmark | Qwen3.5-4B-Base | Qev-4B |
+|---|---:|---:|
+| GSM8K · multiple choice | 37,00 | 54,59 |
+| ChessBench · 5.000 | 11,78 | 12,42 |
+| BPoMP · variant mean | 68,95 | 78,19 |
+
+El baseline nativo Qwen3.5-4B-Base obtiene 43,50 % en MMLU-Pro y 155/231 en JevBench. Las mediciones corresponden a un único checkpoint y semilla, con computación BF16 en el backbone, cabeza FP32, temperatura 1 y ejecución causal completa de referencia. Los datos de entrenamiento y objetivos difieren entre las versiones 2B, 4B y 9B, por lo que las puntuaciones no aíslan efectos de tamaño.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion propia a partir del recuento de parametros, no publicada por el autor): alrededor de 8-9 GB en BF16 con el backbone completo, mas el espacio de la cabeza FP32 y el adaptador; aproximadamente 4-5 GB en FP16/INT8 y 2,5-3 GB en INT4.
-- El entrenamiento registrado se realizo en cuatro GPU con batch global 32 y 2.786 pasos, lo que sugiere que el ajuste fino completo requiere multiples GPU.
-- GPU recomendadas: no disponible de forma explicita. Por tamano, el modelo es viable en tarjetas de 24 GB como la RTX 4090 o la A10G, y en A100 o H100 para lotes mayores.
-- Cabe en GPU de consumo: si, en modelos con 8 GB o mas de VRAM para inferencia en precision reducida; en BF16 conviene disponer de 12-16 GB.
-- Opciones de despliegue: el paquete fuente Qev con Python 3.12 y PyTorch 2.8.0, mediante `Qev.from_pretrained("AustinFu/Qev-4B", revision="v0.1.0", device="cuda")`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
-- Tamano de descarga: aproximadamente 524 MiB para la adaptacion, excluyendo el modelo base Qwen que se descarga por separado.
-- El cargador restaura el adaptador LoRA, la cabeza de decision, la puerta de interaccion y el tokenizador. No se necesita el profesor en inferencia. El paquete excluye el estado del optimizador y los pesos del modelo base.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa aproximadamente 524 MiB (adaptador, cabeza y tokenizador) y el modelo base Qwen3.5-4B-Base se descarga por separado.
+- GPU recomendadas: no disponible; el entrenamiento se realizó con cuatro GPUs y el ejemplo de uso emplea `device="cuda"`.
+- Compatibilidad con GPU de consumo: no disponible de forma explícita; el tamaño del base (4B) sugiere que es viable en GPUs de consumo con cuantización, pero no se documenta.
+- Opciones de despliegue: paquete `qev` (Python 3.12, PyTorch 2.8.0); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision en MMLU-Pro | Licencia | Disponibilidad |
+| Modelo | Base | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qev-4B | ~4B (base) + adaptador y cabeza no cuantificados | 4.096 tokens de estado | 50,30 % (503/1000) | Apache-2.0 (adaptacion) | Hugging Face, v0.1.0 |
-| Qev-2B | no disponible | no disponible | no disponible | no disponible | Hugging Face (misma API) |
-| Qev-9B v0.2.0 | no disponible | no disponible | no disponible | no disponible | Hugging Face (misma API) |
-| Profesor de 9B (investigacion) | 9B, segun el model card | no disponible | no disponible | no distribuido | No publicado |
+| Qev-4B | Qwen3.5-4B-Base | 4B + LoRA rank 64 | 4.096 tokens de estado | Apache-2.0 | Hugging Face (AustinFu/Qev-4B) |
+| Qev-2B | No disponible | 2B | No disponible | No disponible | Hugging Face (misma familia) |
+| Qev-9B | No disponible | 9B | No disponible | No disponible | Hugging Face (AustinFu/Qev-9B, v0.3.0) |
+| Qwen3.5-4B-Base | — | 4B | No disponible | Términos de Qwen | Hugging Face (Qwen/Qwen3.5-4B-Base) |
 
-Los datos de rendimiento y especificaciones de las variantes Qev-2B y Qev-9B no se detallan en la informacion disponible, y el autor advierte que los objetivos de entrenamiento difieren entre las tres versiones, por lo que sus puntuaciones no aislatan el efecto del tamano. Otros proyectos citados en la busqueda web (Kev, Jev, tev1) pertenecen a iniciativas distintas y no se han verificado como comparables directos, por lo que no se incluyen cifras de ellos.
+No se dispone de datos de benchmarks de Qev-2B ni de Qev-9B en la información proporcionada para una comparación numérica completa. La comparación directa con Qwen3.5-4B-Base se recoge en la sección de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El autor indica explicitamente que la calibracion y la fiabilidad en produccion no se han establecido; se recomienda validar el rendimiento y las probabilidades sobre la tarea propia antes de desplegar.
-- Las mediciones corresponden a un unico checkpoint y una unica semilla, sin baseline de lenguaje nativo de 4B, lo que limita la generalizacion de los resultados.
-- Riesgo de alucinacion: al no generar texto libre, el modo de fallo no es la invencion de contenido, sino la asignacion de una opcion incorrecta con una probabilidad alta; la salida debe acompanarse de umbrales de confianza.
-- Sesgos conocidos: no disponible. No se documentan analisis de sesgo demografico, cultural o linguistico.
-- Limitacion de idioma: solo se declaran ingles y chino, sin datos de rendimiento en castellano ni en otras lenguas.
-- Limitacion de contexto: 4.096 tokens de estado, 512 tokens de pregunta y 256 tokens por candidato; los textos mas largos deben truncarse o dividirse.
-- Restricciones de licencia: los pesos de adaptacion son Apache-2.0, pero el modelo base Qwen, el tokenizador y los datasets de origen conservan sus propios terminos, que deben revisarse antes de un uso comercial.
-- El profesor, el pool completo de 44.576 entradas y las salidas cacheadas no se distribuyen, lo que dificulta reproducir el entrenamiento exacto.
-- Qev-train es una release separada de 2.442 ejemplos sinteticos con etiquetas duras y documentacion de sintesis, no el conjunto de entrenamiento utilizado.
-- No se documenta soporte de tool calling, de razonamiento multi-paso ni de despliegue en servidores de inferencia estandar como vLLM, llama.cpp, Ollama o TGI.
-- El repositorio registra cero descargas y cero likes, por lo que existe poca validacion externa independiente.
+- Calibración y fiabilidad en producción no establecidas según el propio autor; se recomienda validar probabilidades en la tarea propia.
+- Evaluado con un único checkpoint y semilla; no hay evidencia de robustez entre semillas.
+- Idiomas limitados a inglés y chino; no se documenta rendimiento en castellano.
+- Límites de entrada estrictos: 4.096 tokens de estado y ruta completa, 512 para la pregunta y 256 por candidato.
+- El modelo está diseñado para decisión sobre opciones candidatas, no para generación libre de texto; no se documentan capacidades de tool calling ni agentes.
+- Licencia Apache-2.0 para la adaptación Qev, pero el modelo base Qwen, el tokenizador y los datasets de origen mantienen sus propios términos; revisar `THIRD_PARTY_NOTICES.md` antes de uso comercial.
+- El pool completo de 44.576 entradas y las salidas cacheadas del profesor no se distribuyen; el dataset público Qev-train contiene 2.442 ejemplos sintéticos separados.
+- Riesgo de alucinación no evaluado de forma específica en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AustinFu/Qev-4B
-- Perfil del autor en Hugging Face: https://huggingface.co/AustinFu
-- Repositorio fuente e instalacion: https://github.com/QiqianFu/Qev#installation
-- Metodo de entrenamiento de la version 4B: https://github.com/QiqianFu/Qev/blob/main/docs/training-4b.md
-- Explicacion del entrenamiento en chino: https://github.com/QiqianFu/Qev/blob/main/docs/training-4b.zh-CN.md
-- Leaderboard y evaluacion: https://github.com/QiqianFu/Qev#evaluation
-- Aviso de licencia y atribucion de terceros: https://github.com/QiqianFu/Qev/blob/main/THIRD_PARTY_NOTICES.md
+- Hugging Face: https://huggingface.co/AustinFu/Qev-4B
+- Repositorio fuente e instalación: https://github.com/QiqianFu/Qev#installation
+- Método de entrenamiento 4B: https://github.com/QiqianFu/Qev/blob/main/docs/training-4b.md
+- Explicación de entrenamiento en chino: https://github.com/QiqianFu/Qev/blob/main/docs/training-4b.zh-CN.md
+- Leaderboard de evaluación: https://github.com/QiqianFu/Qev#evaluation
+- Comparativa 4B: https://github.com/QiqianFu/Qev/blob/main/docs/evaluation.md#4b-model-comparison
+- Definiciones de Decision Index: https://github.com/QiqianFu/Qev/blob/main/docs/decision-index.md
+- Modelo profesor Qev-9B v0.3.0: https://huggingface.co/AustinFu/Qev-9B/tree/v0.3.0
 - Dataset Qev-train: https://huggingface.co/datasets/AustinFu/Qev-train
-- Variante Qev-2B: https://huggingface.co/AustinFu/Qev-2B
-- Proyecto Kev (familia distinta, no verificada): https://github.com/jaredpalmer/kev
-- Proyecto tev1 (familia distinta, no verificada): https://github.com/togethercomputer/tev1
-- Entrada de Wikipedia sobre Jev (modelo propietario no relacionado): https://en.wikipedia.org/wiki/Jev_(AI_model)
+- Licencia y atribución: https://github.com/QiqianFu/Qev/blob/main/THIRD_PARTY_NOTICES.md
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B-Base

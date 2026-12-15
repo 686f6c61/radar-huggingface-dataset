@@ -2,92 +2,96 @@
 
 ## Resumen
 
-WorldSeek-Embedding-Mini es un modelo de embeddings multimodales desarrollado por WorldSeek-AI que proyecta texto, imágenes y pares imagen-texto en un único espacio vectorial de 768 dimensiones. Con 271 millones de parámetros totales y un fichero de pesos de tan solo 196 MB en formato SafeTensors, el modelo está diseñado para búsqueda texto-imagen, recuperación imagen-imagen, similitud semántica y clasificación mediante recuperación. Su relevancia radica en que combina un tamaño muy reducido con un rendimiento superior al de su modelo fuente en formato bf16 en las tareas de imagen de MMEB-V2.
+WorldSeek-Embedding-Mini es un modelo de embeddings multimodales desarrollado por WorldSeek-AI que proyecta texto, imágenes y pares imagen-texto en un único espacio vectorial de 768 dimensiones, L2-normalizado, de modo que el producto escalar entre vectores equivale a la similitud coseno. Está pensado para búsqueda texto-imagen, búsqueda imagen-imagen, pregunta-respuesta visual por recuperación, similitud y clasificación.
 
-El modelo reutiliza la arquitectura texto-visión de Google EmbeddingGemma 2 sin modificaciones, eliminando la rama de audio, y se destila desde Qwen3-VL-Embedding-8B y WeMM-Embedding-9B directamente en un formato cuantizado mixto de 3/4 bits. Es decir, la cuantización no es un paso posterior al entrenamiento, sino el propio espacio de entrenamiento: los pesos publicados son los códigos de cuantización usados durante la destilación. Esto permite ofrecer un modelo extremadamente compacto sin sacrificar calidad de recuperación.
+El modelo conserva la arquitectura de texto y visión de EmbeddingGemma 2 (de Google) sin modificaciones, eliminando la rama de audio, y se ha destilado a partir de Qwen3-VL-Embedding-8B y WeMM-Embedding-9B directamente en un formato cuantizado mixto de 3/4 bits, en lugar de cuantizar tras el entrenamiento. Con 271 millones de parámetros totales y un archivo de pesos de 196 MB, alcanza un Hit@1 medio de 60,8 en las 36 tareas de imagen de MMEB-V2, 3,5 puntos por encima de su modelo fuente en bf16 y con un 22 % del tamaño.
 
-Se distribuye en cuatro formatos (SafeTensors para vLLM, GGUF para llama.cpp, ONNX de escritorio para CPU/CUDA/DirectML y ONNX para Android sobre NPU Qualcomm QNN) bajo licencia Apache 2.0, lo que facilita su despliegue tanto en servidores como en dispositivos móviles. El modelo es multilingüe y está orientado a tareas de feature-extraction con endpoints compatibles con OpenAI.
+Su relevancia actual radica en la combinación de tamaño reducido, licencia Apache 2.0 y disponibilidad en cuatro formatos (SafeTensors para vLLM, GGUF para llama.cpp, ONNX de escritorio y ONNX para NPU de Qualcomm), lo que permite desplegarlo desde servidores con GPU NVIDIA hasta móviles con Snapdragon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer texto-visión basada en EmbeddingGemma 2 (sin rama de audio), con encoder de visión de 16 capas y encoder de texto de 24 capas |
+| Arquitectura | Transformer multimodal texto-vision basado en EmbeddingGemma 2 (sin rama de audio); encoder de vision de 16 capas con parches de 16x16 |
 | Parametros totales | 271.002.648 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta 3/4 bits nativa (entrenada en ese formato); GGUF mixed34; ONNX con cuantización de activaciones en la versión Android |
-| Idiomas soportados | Multilingüe |
+| Tipos de cuantizacion | Mixta 3/4 bits (mixed34) entrenada de origen; versiones GGUF re-cuantizadas; ONNX con codigos de cuantizacion nativos y, en Android, activaciones cuantizadas |
+| Idiomas soportados | Multilingue (idiomas concretos no disponibles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | SafeTensors, GGUF, ONNX (escritorio y Android QNN) |
+| Formato de pesos | safetensors (196,15 MB), GGUF (283,04 MB), ONNX escritorio (224,74 MB), ONNX Android QNN (214,15 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura texto-imagen de EmbeddingGemma 2 sin cambios, con la rama de audio eliminada. Las imágenes se dividen en parches de 16×16 que pasan por un encoder de visión de 16 capas, seguido de un pooling 3×3 y una proyección de 768 a 512 dimensiones; los tokens visuales resultantes ocupan las posiciones de imagen dentro de la secuencia de texto. El encoder de texto consta de 24 capas y produce vectores L2-normalizados de 768 dimensiones, de modo que el producto escalar equivale a la similitud coseno.
+El modelo reutiliza la arquitectura texto-imagen de EmbeddingGemma 2 sin cambios, con la rama de audio eliminada. Las imágenes se dividen en parches de 16x16 que pasan por un encoder de visión de 16 capas; el backbone de texto y el proyector de visión se distribuyen por separado en el formato GGUF (el archivo con prefijo `mmproj-` contiene el proyector, con su tabla de embeddings posicionales en FP16). La salida es siempre un vector de 768 dimensiones L2-normalizado, compartido por texto, imagen y pares imagen-texto.
 
-El entrenamiento se basa en destilación desde Qwen3-VL-Embedding-8B y WeMM-Embedding-9B, realizada directamente en el formato cuantizado mixto de 3/4 bits que se publica. No se menciona el número de tokens de entrenamiento ni la composición del dataset en la información disponible. La innovación principal es precisamente esa cuantización nativa durante el entrenamiento: los pesos liberados son los códigos usados en la destilación, lo que evita la degradación típica de la cuantización post-entrenamiento y permite que un modelo de 196 MB supere a su fuente bf16 de 877,6 MB en las tareas de imagen de MMEB-V2.
+La innovación principal es el esquema de destilación: el entrenamiento se realiza directamente en el formato cuantizado mixto de 3/4 bits que se publica, de modo que los pesos liberados son los códigos usados durante el entrenamiento y no una cuantización posterior. Los modelos profesores son Qwen3-VL-Embedding-8B y WeMM-Embedding-9B. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de embeddings multimodales: texto, imágenes y pares imagen-texto en un mismo espacio de 768 dimensiones.
-- Búsqueda texto-imagen e imagen-imagen mediante similitud coseno.
-- Similitud semántica entre frases y clasificación mediante recuperación.
-- Recuperación para respuesta visual a preguntas (VQA por recuperación).
-- Capacidades multilingües declaradas por el autor.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (el modelo es de embedding, no generativo).
-- Capacidad especial: cuantización nativa mixta 3/4 bits y despliegue en NPU Qualcomm en Android.
+- Generación de embeddings multimodales: texto, imágenes y pares imagen-texto en un único espacio de 768 dimensiones.
+- Búsqueda texto-imagen e imagen-imagen mediante similitud coseno (producto escalar de vectores normalizados).
+- Pregunta-respuesta visual por recuperación (visual question answering by retrieval).
+- Similitud semántica y clasificación a partir de embeddings.
+- Soporte multilingüe según la model card (idiomas concretos no detallados).
+- Compatibilidad con endpoints OpenAI (`/v1/embeddings`) a través de vLLM con el plugin incluido.
+- Despliegue en llama.cpp (GGUF), ONNX Runtime en CPU, CUDA y DirectML, y en NPU Qualcomm QNN para Snapdragon.
+- No se mencionan tool calling, capacidades de agente ni modo de razonamiento; es un modelo de extracción de características, no generativo.
 
 ## Casos de uso
 
-- Búsqueda visual en catálogos de producto: indexar imágenes de un catálogo y recuperarlas mediante consultas de texto en un espacio común de 768 dimensiones, aprovechando el bajo coste de almacenamiento de los vectores.
-- Moderación y clasificación de contenido multimedia: usar la similitud entre embeddings de imagen y texto para clasificar imágenes según descripciones predefinidas.
-- Recuperación aumentada para VQA: dado un corpus de imágenes y descripciones, recuperar los pares más relevantes antes de pasar la consulta a un modelo generativo, reduciendo el coste frente a un modelo multimodal completo.
-- Búsqueda en aplicaciones móviles: desplegar la versión ONNX Android sobre la NPU de teléfonos Snapdragon como servicio HTTP local para búsqueda de imágenes sin conexión.
-- Deduplicación y clustering de imágenes: calcular embeddings de un lote de imágenes y agrupar por similitud coseno para eliminar duplicados en pipelines de datos.
-- Sistemas de recomendación visual: representar ítems y preferencias del usuario en el mismo espacio vectorial para recuperar candidatos relevantes con latencia baja.
-- Búsqueda semántica multilingüe de texto: indexar documentos en varios idiomas y recuperar por similitud, gracias a la naturaleza multilingüe del modelo.
+- Búsqueda visual en catálogos de producto: indexar imágenes de inventario y consultar con texto en lenguaje natural; los vectores de 768 dimensiones normalizados permiten usar una única estructura de índice para consultas de texto e imagen.
+- Recuperación multimodal en bases de conocimiento internas: almacenar capturas, diagramas y documentos como embeddings y recuperar el fragmento más relevante ante una pregunta textual, con el modelo ejecutándose en CPU vía ONNX si no hay GPU.
+- Moderación y clasificación de contenido visual: calcular la similitud entre imágenes entrantes y conjuntos de referencia etiquetados para clasificar o filtrar contenido.
+- Búsqueda en el dispositivo en aplicaciones Android: la versión ONNX-QNN se ejecuta en la NPU de teléfonos Snapdragon como servicio HTTP autónomo, útil para búsqueda de fotos local sin enviar datos a la nube.
+- Sistemas de recomendación por similitud: generar embeddings de ítems (texto e imagen) y recomendar por vecinos más cercanos en el espacio vectorial.
+- Pregunta-respuesta visual por recuperación: dado un corpus de imágenes con descripciones, recuperar las imágenes relevantes para una pregunta y responder a partir de los resultados.
+- Duplicados y near-duplicates en pipelines de datos: detectar imágenes o textos casi idénticos en conjuntos de datos de entrenamiento mediante umbrales de similitud coseno.
+- Servicio de embeddings a escala con vLLM: exponer `/v1/embeddings` compatible con OpenAI para integrarlo en pipelines existentes con GPU NVIDIA.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | WorldSeek-Embedding-Mini | Fuente bf16 (877,6 MB) | Release oficial int4/int8 (387,7 MB) |
 |---|---|---|---|
-| MMEB-V2 image tasks (mean Hit@1, 36 tareas) | 60,8 | 57,3 (3,5 puntos menos) | no disponible el valor exacto |
+| MMEB-V2, 36 tareas de imagen (Hit@1 medio) | 60,8 | 57,3 (3,5 puntos menos) | no disponible |
 
-El modelo alcanza un Hit@1 medio de 60,8 en las 36 tareas de imagen de MMEB-V2, 3,5 puntos por encima de la puntuación publicada de su fuente en bf16, con un 22 % del tamaño de esta. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo.
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en todos los formatos; los pesos ocupen entre 196 MB (SafeTensors) y 283 MB (GGUF mixed34).
-- GPU recomendadas: cualquier GPU NVIDIA para vLLM con el plugin incluido; el formato ONNX de escritorio admite CPU, NVIDIA CUDA y DirectML en Windows.
-- Cabe en cualquier GPU de consumo: el tamaño de pesos es inferior a 300 MB, por lo que cualquier GPU con al menos 1 GB de memoria libre es suficiente.
-- Opciones de despliegue: vLLM con endpoint compatible con OpenAI `/v1/embeddings`, llama.cpp (CUDA), ONNX Runtime (CPU, CUDA, DirectML) y ONNX Runtime con Qualcomm QNN HTP en Android.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor remite a la sección "Inference speed and format consistency" de la model card, cuyo contenido no se incluye en los datos disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB para los pesos en cualquiera de los formatos (196 MB en SafeTensors, 283 MB en GGUF, 224,74 MB en ONNX de escritorio, 214,15 MB en ONNX Android), más el overhead del runtime y del tokenizer (32,17 MB en `tokenizer.json`).
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA para vLLM o llama.cpp; el modelo es lo bastante pequeño para ejecutarse en GPUs de gama de entrada.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos 1-2 GB de VRAM libre; también en CPU mediante ONNX Runtime.
+- Opciones de despliegue: vLLM con el plugin incluido (SafeTensors, GPU NVIDIA), llama.cpp (GGUF, CUDA), ONNX Runtime en CPU, NVIDIA CUDA o DirectML en Windows, y ONNX Runtime con Qualcomm QNN HTP en NPU Snapdragon.
+- Latencia y throughput estimados: no disponibles. La model card indica que GGUF y ONNX Android puntúan ligeramente por debajo de SafeTensors y ONNX de escritorio por adaptación a sus motores, pero no publica cifras de velocidad en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMEB-V2 image (Hit@1) | Licencia | Formatos |
+| Modelo | Parametros / tamano de pesos | Contexto | Rendimiento MMEB-V2 imagen | Licencia | Formatos |
 |---|---|---|---|---|---|
-| WorldSeek-Embedding-Mini | 271 M | no disponible | 60,8 | Apache 2.0 | SafeTensors, GGUF, ONNX |
-| Fuente bf16 (EmbeddingGemma 2 base, según el autor) | no disponible (877,6 MB de pesos) | no disponible | 57,3 | no disponible | no disponible |
-| Release oficial int4/int8 (387,7 MB) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| WorldSeek-Embedding-Mini | 271 M / 196 MB (SafeTensors) | no disponible | Hit@1 medio 60,8 | Apache 2.0 | safetensors, GGUF, ONNX, ONNX-QNN |
+| Fuente bf16 citada en la model card | 877,6 MB | no disponible | 3,5 puntos por debajo | no disponible | no disponible |
+| Release oficial int4/int8 citada | 387,7 MB | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-VL-Embedding-8B (profesor) | 8B | no disponible | no disponible | no disponible | no disponible |
+| WeMM-Embedding-9B (profesor) | 9B | no disponible | no disponible | no disponible | no disponible |
 
-La información disponible solo permite comparar con la fuente bf16 y con el release oficial int4/int8 citados por el autor; no se dispone de datos de otros modelos de embedding multimodales comparables en la información proporcionada.
+Los dos modelos profesores se citan como fuente de destilación, no como alternativas de despliegue equivalentes; no se dispone de sus cifras de MMEB-V2 en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es de embedding, no generativo: no produce texto ni responde preguntas directamente.
-- Los formatos GGUF y ONNX Android puntúan ligeramente por debajo del SafeTensors y del ONNX de escritorio, según advierte el propio autor, por la adaptación a sus motores.
-- La versión Android fija las formas de entrada y cuantiza activaciones, lo que limita la flexibilidad de resolución (480×336 frente a 960×672 en escritorio).
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no aplica de forma directa al ser un modelo de recuperación, pero los embeddings pueden producir recuperaciones irrelevantes en dominios alejados de los datos de entrenamiento.
-- La longitud de contexto no está especificada, lo que impide garantizar el comportamiento con documentos largos.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones de los modelos fuente (Qwen3-VL-Embedding-8B y WeMM-Embedding-9B) para uso comercial en producción.
-- El informe técnico está anunciado como "coming soon", por lo que no hay documentación detallada de datos de entrenamiento ni de evaluación completa.
+- La model card no documenta sesgos conocidos; al ser un modelo multilingüe destilado, es previsible un sesgo hacia los idiomas mejor representados en los datos de destilación, pero no se cuantifica.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero la recuperación por similitud puede devolver resultados espurios si los umbrales no se calibran; el modelo no verifica la relevancia de lo recuperado.
+- Longitud de contexto no disponible: no se puede planificar el truncado de entradas largas sin consultar la configuración del repositorio.
+- Diferencias entre formatos: GGUF y ONNX Android rinden ligeramente por debajo de SafeTensors y ONNX de escritorio; en Android se fijan las formas de entrada, se cuantizan activaciones y las imágenes se codifican a 480x336 frente a 960x672 en escritorio.
+- La versión SafeTensors requiere el tokenizer, la configuración y el plugin incluidos; no es un checkpoint estándar intercambiable sin ellos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los motores de inferencia (vLLM, llama.cpp, ONNX Runtime) y de los modelos profesores citados, que no se detallan.
+- El informe técnico está anunciado como "coming soon"; no hay documentación publicada sobre datos de entrenamiento ni metodología de evaluación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WorldSeek-AI/WorldSeek-Embedding-Mini
 - ModelScope: https://modelscope.cn/models/WorldSeek-AI/WorldSeek-Embedding-Mini
-- Sitio web: https://www.worldseek-ai.com/
-- Informe técnico: anunciado como "coming soon", no disponible
+- GitHub: https://github.com/WorldSeek-AI/WorldSeek-Embedding-Mini
+- Web del autor: https://www.worldseek-ai.com/
+- README en chino: https://huggingface.co/WorldSeek-AI/WorldSeek-Embedding-Mini/blob/main/README-ZH.md
+- Informe técnico: no disponible (anunciado como "coming soon")

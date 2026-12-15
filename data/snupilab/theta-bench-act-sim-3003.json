@@ -45,31 +45,5 @@
   "renamed_to": "snupilab/humanoidtoolbench-act-sim-3003",
   "renamed_at": "2026-11-17T09:45:00.509Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FC Barcelona: noticias de hoy del Barça - Mundo Deportivo",
-      "url": "https://www.mundodeportivo.com/futbol/fc-barcelona",
-      "snippet": "Última hora del Barça: todos los partidos de fútbol, resultados, clasificación y noticias de hoy del FC Barcelona"
-    },
-    {
-      "title": "FC Barcelona - Últimas noticias del Barça | MARCA",
-      "url": "https://www.marca.com/futbol/barcelona.html",
-      "snippet": "1 day ago · Sigue la actualidad del FC Barcelona al minuto. Resultados, fichajes, crónicas de partidos y toda la información sobre el …"
-    },
-    {
-      "title": "FC Barcelona: últimas noticias del Barça hoy - SPORT",
-      "url": "https://www.sport.es/es/barca/",
-      "snippet": "La última hora del FC Barcelona en Sport. Últimas noticias del Barça hoy. Horarios, partidos en directo de Liga, Champions, …"
-    },
-    {
-      "title": "FC Barcelona - Todas las noticias - AS.com",
-      "url": "https://as.com/noticias/fc-barcelona/",
-      "snippet": "¡El Madrid alcanza al líder; el Athletic frustra al Elche; subidón de Racing y Espanyol...! Equipo español de fútbol."
-    },
-    {
-      "title": "Noticias - Canal Oficial FC Barcelona",
-      "url": "https://www.fcbarcelona.es/es/noticias",
-      "snippet": "Sep 1, 2012 · Información de primera mano del primer equipo de fútbol del Barça. Noticias de Lamine Yamal, Lewandowski, Pedri y …"
-    }
-  ]
+  "sources": []
 }

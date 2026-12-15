@@ -2,97 +2,98 @@
 
 ## Resumen
 
-YOLO26n W8A8 TFLite es una exportación cuantizada a INT8 del detector de objetos YOLO26n de Ultralytics, publicada por el usuario anan19990108. No se trata de un modelo de lenguaje ni de un modelo fundacional nuevo, sino de un artefacto de despliegue: un grafo TFLite de 2,72 MiB que emplea pesos y activaciones de 8 bits (W8A8) manteniendo entradas y salidas en FP32. El modelo base es Ultralytics/YOLO26 en su variante "n" (nano), pensada para inferencia en CPU y dispositivos de borde.
+YOLO26n W8A8 TFLite es una exportación de investigación del detector de objetos YOLO26n de Ultralytics, cuantizado a INT8 (pesos y activaciones) y empaquetado en formato TensorFlow Lite. Lo publica el usuario anan19990108 y su propósito es servir como referencia reproducible de un intento de cuantización W8A8 sobre el modelo base, no como un artefacto listo para producción. El modelo trabaja a 640×640 con entrada FP32 RGB normalizada en [0,1] y salidas FP32 de cajas y puntuaciones de clase.
 
-El problema que resuelve es el de llevar un detector YOLO26 a entornos sin GPU y con presupuesto de memoria muy reducido, manteniendo el pipeline de pre/post-procesado del export original. La entrada es una imagen RGB FP32 de 640×640 normalizada a [0,1] con letterbox centrado, y las salidas son dos tensores separados: cajas `[1,4,8400]` y puntuaciones de clase `[1,80,8400]`, ambas FP32. El post-procesado (NMS, decodificación) corre a cargo del usuario.
-
-Es relevante ahora porque YOLO26 es una familia reciente de Ultralytics y este repositorio documenta un ensayo de cuantización reproducible, con checksums, versión del conversor y un pequeño conjunto de validación. Aun así, la propia model card advierte de que la precisión etiquetada (AP) no está reportada y de que el holdout es de solo nueve fotogramas sin etiquetar, por lo que la calidad de la cuantización no está demostrada de forma rigurosa.
+La relevancia de esta ficha es sobre todo metodológica: el propio autor advierte de que el artefacto público INT8 sufre una pérdida sustancial de precisión y no supera el umbral de 1 punto de AP/AP75 en dos subconjuntos etiquetados de COCO. El modelo se distribuye con licencia AGPL-3.0, heredada de Ultralytics, y su uso principal es el estudio de fallos de cuantización y la validación de pipelines de exportación TFLite.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN detectora de objetos de la familia YOLO26 (variante nano), exportada a grafo TFLite |
-| Parametros totales | no disponible (el artefacto pesa 2,72 MiB en INT8) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Detector de objetos YOLO26n (familia YOLO, red convolucional de una etapa) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no aplica (modelo de visión, entrada de imagen 640×640×3) |
-| Tipos de cuantizacion | INT8 W8A8 (pesos y activaciones INT8; entrada y salidas FP32) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | INT8 W8A8 (pesos y activaciones INT8, entrada y salidas FP32) |
+| Idiomas soportados | no disponible (modelo de visión; etiquetas COCO-80 en inglés) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | TFLite (`.tflite`), más fichero de checksums SHA-256 |
+| Formato de pesos | TFLite (`.tflite`, 2,72 MiB) |
+| Libreria | TensorFlow / LiteRT |
+| Pipeline | object-detection |
+| Modelo base | Ultralytics/YOLO26 (revisión 070ac3c51435984d992ba92eb3f234daf4e4500d) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional de detección de objetos de una sola etapa, correspondiente a la variante nano de YOLO26 de Ultralytics, convertida a TFLite con cuantización completa de pesos y activaciones a INT8. El grafo mantiene la interfaz del export FP32 de origen: entrada `[1,640,640,3]` en FP32 dentro de [0,1] y dos salidas FP32 separadas, cajas `[1,4,8400]` y puntuaciones de clase `[1,80,8400]`, lo que implica 8400 anclas y 80 clases (el conjunto COCO).
+El modelo es una exportación cuantizada de YOLO26n, el detector de una etapa de Ultralytics. La cuantización se aplica en modo W8A8: los pesos y las activaciones de las capas convolucionales se almacenan en INT8, mientras que la entrada (imagen RGB FP32 de 1×640×640×3) y las salidas (cajas FP32 de 1×4×8400 y puntuaciones de clase FP32 de 1×80×8400) permanecen en coma flotante. El grafo resultante tiene 88 constantes convolucionales que coinciden con los pesos fusionados de YOLO26n en un error L2 relativo de 1e-6, según el registro de evaluación del autor.
 
-El entrenamiento no se ha realizado en este repositorio: el autor parte del checkpoint público `yolo26n.pt` de Ultralytics en la revisión `070ac3c51435984d992ba92eb3f234daf4e4500d`. La model card documenta que las 88 constantes convolucionales emparejadas coinciden con los pesos fusionados del checkpoint original con un error L2 relativo de 1e-6, lo que respalda la fidelidad de la conversión de pesos. La calibración para determinar los rangos de activación se realizó con un conjunto del que solo se indica el tamaño en el informe de evaluación, no su composición. No hay información sobre RLHF, DPO ni técnicas de alineación, por tratarse de un modelo de visión supervisado.
+No se documenta en la información disponible el proceso de entrenamiento del modelo base (número de tokens o imágenes, composición del dataset, técnicas de aumento de datos o ajuste fino). La calibración de la cuantización se realizó sobre el export FP32 de TFLite identificado en el registro de evaluación, pero no se detalla el conjunto de calibración ni el algoritmo exacto empleado. El autor menciona un "estudio de recuperación de coordenadas enteras" en el que se explican el fallo observado y los candidatos descartados, sin incluir pesos de reemplazo sin cualificar.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: 80 clases del conjunto COCO, con salida de cajas y puntuaciones por clase.
-- Inferencia en CPU mediante el intérprete `ai-edge-litert` de Google, sin requisito de GPU.
-- Ejecución en dispositivos de borde gracias al tamaño reducido del grafo (2,72 MiB) y a la aritmética INT8.
-- Preprocesado definido: redimensionado con letterbox centrado y relleno negro, normalización a [0,1].
-- Post-procesado delegado al usuario: el modelo no aplica NMS ni umbralizado internamente.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No dispone de capacidades multilingües, de visión-lenguaje, audio ni modo de razonamiento.
+- Detección de objetos en imágenes RGB a resolución 640×640 con letterbox centrado y relleno negro.
+- Salida de cajas en coordenadas de modelo (centro-X, centro-Y, ancho y alto en píxeles de 640), no normalizadas.
+- Salida de puntuaciones para las 80 clases de COCO con identificadores basados en cero.
+- Post-procesado incluido en el ejemplo: restauración exacta de la transformación letterbox, NMS consciente de clase con IoU 0,70 y hasta 300 detecciones.
+- Ejecución en CPU mediante LiteRT 2.1.2 (el ejemplo incluido es de CPU, no evidencia de despliegue en HTP).
+- No dispone de tool calling, razonamiento multi-paso, capacidades de agente ni modo de pensamiento.
+- No dispone de capacidades multilingües ni de generación de texto.
 
 ## Casos de uso
 
-- Detección en dispositivos de borde sin GPU: el grafo INT8 de 2,72 MiB cabe en microcontroladores de gama alta o SBCs (Raspberry Pi, Coral) y permite ejecutar detección COCO a 640×640 con `ai-edge-litert`, sin dependencias de CUDA.
-- Aplicaciones móviles Android/iOS con TFLite: integración directa del `.tflite` en el runtime de TensorFlow Lite para tareas de conteo de personas, detección de vehículos o señalización en tiempo real.
-- Prefiltrado en pipelines de visión por computador: usar el detector como etapa rápida de propuesta de regiones antes de un modelo más pesado o de un clasificador específico de dominio.
-- Monitorización de vídeo en cámaras IP con CPU limitada: al no requerir GPU, se puede desplegar en el propio dispositivo de captura y enviar solo las detecciones aguas arriba.
-- Prototipado y validación de cuantización: sirve como referencia reproducible para comparar el impacto de W8A8 frente al export FP32 en tareas de detección, gracias a los checksums y al informe de evaluación incluidos.
-- Sistemas de robótica o automatización de bajo consumo: detección de obstáculos u objetos en plataformas embebidas donde el consumo energético y la memoria son críticos.
-- Docencia y experimentación: ejemplo mínimo y ligero para estudiar el flujo completo de exportación, calibración y despliegue de un detector YOLO en TFLite.
+- Estudio de fallos de cuantización: el artefacto sirve como caso de referencia para investigar por qué una cuantización W8A8 degrada la AP de 44,93 % a 11,34 % en el subconjunto de diagnóstico, comparando el grafo INT8 con el export FP32.
+- Validación de pipelines de exportación TFLite: permite comprobar que el flujo de conversión, calibración y post-procesado (letterbox, NMS, mapeo de etiquetas) produce salidas coherentes antes de aplicar la cuantización a otros modelos.
+- Reproducción de experimentos: los checksums SHA-256 y el registro `evaluation/results.json` permiten reproducir las métricas publicadas con LiteRT 2.1.2 CPU y pycocotools 2.0.10.
+- Docencia y formación: ilustra de forma concreta el impacto de la cuantización INT8 en un detector convolucional y la importancia de evaluar con subconjuntos etiquetados.
+- Referencia negativa en comparativas: útil para contrastar el rendimiento de otras técnicas de cuantización (por ejemplo, QAT o cuantización selectiva) frente a este intento W8A8.
+- Prototipado de inferencia en CPU: el ejemplo `examples/infer.py` permite ejecutar el modelo sobre una imagen local y obtener un JSON con cajas `xyxy`, identificadores COCO, etiquetas y puntuaciones, siempre que se acepte la pérdida de precisión documentada.
+- No se recomienda su uso en producción para detección real, dado que el propio autor indica que el artefacto falla el umbral de 1 punto de AP/AP75.
 
 ## Benchmarks y rendimiento
 
-La model card no reporta AP etiquetada ("Labeled AP is unreported"). Solo se documenta una comparación sobre nueve fotogramas de holdout sin etiquetar:
+Resultados de evaluación sobre subconjuntos de COCO val2017 (LiteRT 2.1.2 CPU, pycocotools 2.0.10, confianza 0,001, NMS IoU 0,70, máximo 300 detecciones):
 
-| Metrica | FP32 | INT8 |
-|---|---|---|
-| Detecciones totales | 45 | 82 |
-| Coincidencias misma clase a IoU ≥ 0,50 | — | 19 |
-| AP etiquetada | no reportada | no reportada |
+| Subconjunto COCO val2017 | Artefacto | AP | AP50 | AP75 |
+|---|---|---:|---:|---:|
+| Diagnóstico 500 (IDs 100:600) | Referencia FP32 | 44,93 % | 61,50 % | 48,47 % |
+| Diagnóstico 500 (IDs 100:600) | INT8 publicado | 11,34 % | 30,20 % | 7,05 % |
+| Verificación disjunta 500 (IDs 600:1100) | Referencia FP32 | 45,19 % | 60,36 % | 48,04 % |
+| Verificación disjunta 500 (IDs 600:1100) | INT8 publicado | 10,13 % | 29,28 % | 4,70 % |
 
-No se han publicado resultados de benchmarks estándar (COCO mAP, latencia, throughput) en la información disponible. El aumento de detecciones en INT8 (82 frente a 45) y el bajo número de coincidencias (19) sugieren un posible incremento de falsos positivos, pero sin etiquetas no puede cuantificarse.
+Los subconjuntos son disjuntos entre sí, pero se usaron en experimentos previos del proyecto; no son resultados completos de COCO ni benchmarks independientes nuevos. La AP etiquetada en HTP no se ha medido. La comprobación previa de acuerdo sobre nueve fotogramas sin etiquetar no constituye una métrica AP.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está pensado para CPU. En GPU, el grafo ocupa del orden de megabytes, pero no se documenta soporte GPU para este artefacto TFLite.
-- GPU recomendadas: no disponibles; el flujo documentado es exclusivamente CPU con `ai-edge-litert`.
-- ¿Cabe en GPU de consumo? Sí por tamaño, pero el runtime indicado es CPU; para GPU habría que recurrir a otros formatos (por ejemplo, export ONNX/TensorRT del modelo base).
-- Opciones de despliegue: `ai-edge-litert` (documentado), TensorFlow Lite runtime, y potencialmente LiteRT en Android. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el artefacto pesa 2,72 MiB en INT8, por lo que la huella de memoria es muy reducida.
+- GPU recomendadas: no disponible; el ejemplo incluido está pensado para CPU con LiteRT.
+- Cabe en GPU de consumo: sí, por tamaño (2,72 MiB), aunque no se documenta compatibilidad con GPU concretas.
+- Opciones de despliegue: LiteRT 2.1.2 (CPU), TensorFlow Lite; el ejemplo de inferencia es de CPU y no constituye evidencia de despliegue en HTP.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | AP (COCO val) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLO26n W8A8 TFLite (este) | no disponible (2,72 MiB INT8) | 640×640×3 | INT8 W8A8 | AGPL-3.0 | Hugging Face |
-| Ultralytics YOLO26n (FP32) | no disponible | 640×640×3 | FP32 | AGPL-3.0 | Hugging Face (Ultralytics/YOLO26) |
-| YOLOv8n / YOLO11n (referencia de la familia) | no disponible en esta información | 640×640×3 | FP32 / INT8 | AGPL-3.0 | Ultralytics |
+| YOLO26n W8A8 TFLite (este) | no disponible | Imagen 640×640 | 11,34 % (subconjunto diagnóstico) | AGPL-3.0 | Hugging Face |
+| Export FP32 de referencia (mismo proyecto) | no disponible | Imagen 640×640 | 44,93 % (subconjunto diagnóstico) | AGPL-3.0 | Incluido en el registro de evaluación |
+| Ultralytics YOLO26n | no disponible | Imagen 640×640 | no disponible en la información proporcionada | AGPL-3.0 | Hugging Face (Ultralytics/YOLO26) |
 
-La comparación cuantitativa con alternativas no está disponible: no se han publicado métricas de precisión ni latencia en la información proporcionada, por lo que no es posible establecer una comparativa de rendimiento rigurosa.
+No se dispone de datos de benchmarks de otros detectores comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La precisión etiquetada (AP/mAP) no está reportada; la validación se limita a nueve fotogramas sin etiquetar, insuficiente para certificar la calidad de la cuantización.
-- El holdout muestra más detecciones en INT8 (82) que en FP32 (45) con solo 19 coincidencias, lo que apunta a posibles falsos positivos adicionales; debe validarse en el dominio de destino antes de producción.
-- El post-procesado (NMS, umbrales de confianza, decodificación de cajas) no está incluido y debe implementarlo el usuario; errores aquí degradan directamente los resultados.
-- Modelo limitado a las 80 clases de COCO; no detecta categorías fuera de ese conjunto sin reentrenamiento.
-- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni razonamiento; no debe evaluarse con benchmarks tipo MMLU o HumanEval.
-- La licencia AGPL-3.0 impone obligaciones de copyleft fuerte: el uso en servicios en red puede requerir la publicación del código fuente derivado; revisar los términos de Ultralytics antes de uso comercial.
-- El repositorio tiene muy poca tracción (77 descargas, 1 like) y un único autor; no hay garantías de mantenimiento ni de soporte.
-- El tamaño del repositorio reportado es 0,0 GB, lo que sugiere que solo contiene el artefacto y documentación, sin código de entrenamiento ni dataset de calibración.
-- No hay información sobre sesgos del modelo base más allá de los inherentes al conjunto COCO (posibles sesgos demográficos y geográficos en las clases de personas y objetos).
+- Pérdida de precisión severa: la AP cae de 44,93 % a 11,34 % en el subconjunto de diagnóstico y de 45,19 % a 10,13 % en el de verificación; el autor indica explícitamente que el artefacto falla el umbral de 1 punto de AP/AP75.
+- Artefacto de investigación: el propio autor lo describe como referencia de investigación y no incluye pesos de reemplazo sin cualificar.
+- Evaluación parcial: las métricas provienen de dos subconjuntos de 500 imágenes con IDs ascendentes, no de COCO completo ni de benchmarks independientes nuevos.
+- AP en HTP no medida: no hay evidencia de rendimiento en aceleradores HTP.
+- Licencia AGPL-3.0: impone obligaciones de copyleft para uso comercial y redistribución; hay que revisar los términos de Ultralytics.
+- Sin datos de sesgos: no se documentan sesgos conocidos ni evaluación por subgrupos.
+- Riesgo de alucinación no aplica (modelo de visión sin generación de texto), pero sí existe riesgo de detecciones erróneas por la degradación de precisión.
+- Coordenadas de salida en píxeles de modelo (640), no normalizadas; integrar sin aplicar la transformación letterbox inversa produce cajas incorrectas.
+- No se documentan requisitos de calibración ni el conjunto usado, lo que dificulta reproducir la cuantización.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anan19990108/yolo26-int8-tflite
-- Descarga directa del TFLite: https://huggingface.co/anan19990108/yolo26-int8-tflite/resolve/main/yolo26n_w8a8.tflite
+- Hugging Face: https://huggingface.co/anan19990108/yolo26-int8-tflite
+- Descarga del modelo TFLite: https://huggingface.co/anan19990108/yolo26-int8-tflite/resolve/main/yolo26n_w8a8.tflite?download=true
 - Modelo base Ultralytics YOLO26: https://huggingface.co/Ultralytics/YOLO26
-- Checkpoint de referencia: https://huggingface.co/Ultralytics/YOLO26/blob/070ac3c51435984d992ba92eb3f234daf4e4500d/yolo26n.pt
-- Licencia Ultralytics: https://www.ultralytics.com/license
+- Términos de licencia de Ultralytics: https://www.ultralytics.com/license

@@ -2,131 +2,103 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo generativo, sino seis autoencoders dispersos (SAE, sparse autoencoders) entrenados sobre los residual streams de seis modelos de lenguaje pequenos, con el objetivo de investigar preferencias de orden en binomios ingleses del tipo "salt and pepper" frente a "pepper and salt". Lo publica Zachary Houghton (znhoughton), y esta vinculado al articulo arXiv:2606.13993 sobre almacenamiento holistico de frases verbo+particula en modelos de lenguaje de texto y audio.
+`znhoughton/binomial-abspref-saes` no es un modelo de lenguaje, sino una colección de seis autoencoders dispersos (SAE, *sparse autoencoders*) entrenados sobre los *residual streams* de seis modelos de lenguaje pequenos (tres Pythia de EleutherAI y tres OPT-BabyLM del propio autor). El objetivo es la investigación en interpretabilidad: identificar qué características internas sesgan la preferencia de orden de binomios en inglés ("salt and pepper" frente a "pepper and salt") incluso en pares que el modelo nunca ha visto.
 
-Los SAE siguen el protocolo BatchTopK de la libreria sae_lens, con diccionarios de 32 veces la anchura del modelo, k = 64 y contexto de entrenamiento de 1024 tokens, sobre un corpus fijado de Wikipedia en ingles de 98 millones de tokens. Cada carpeta del repositorio corresponde a una capa concreta de un modelo base: tres checkpoints OPT-BabyLM (125M, 350M y 1,3B) y tres modelos Pythia (160M, 410M y 1,4B).
+Cada carpeta del repositorio contiene un SAE independiente, asociado a una capa concreta del modelo base, con un diccionario de 32 veces la anchura del modelo y `k = 64` latentes activos por token según el protocolo BatchTopK de `sae_lens`. El repositorio ocupa 4,1 GB y se distribuye bajo licencia Apache 2.0.
 
-La relevancia del artefacto es metodologica: al emplear un protocolo identico en seis modelos de distinta escala y familia, permite comparaciones controladas de caracteristicas internas entre modelos y sirve como base para experimentos causales de ablacion y steering sobre decisiones de orden de palabras. Su utilidad practica esta limitada al campo de la interpretabilidad mecanistica; no genera texto ni resuelve tareas de usuario final.
+La relevancia actual es metodológica: estos SAE permiten experimentos causales de ablación y *steering* sobre el flujo residual, y el autor verifica que los pesos exportados reproducen la codificación de `sae_lens` de forma bit-exacta (diferencia absoluta máxima 0,0) en texto de validación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sparse autoencoder (BatchTopK) sobre el residual stream; diccionario de 32x la anchura del modelo, k = 64 |
-| Parametros totales | Seis SAE independientes, entre 37,7 M y 268,4 M parametros cada uno (derivado de 2 x d_in x d_sae); repositorio completo de 3,0 GB |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | 1024 tokens en el entrenamiento de los SAE; contexto de los modelos base: no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (no se documentan variantes cuantizadas; artefactos distribuidos en safetensors) |
-| Idiomas soportados | Ingles (corpus de Wikipedia en ingles); la metadata de Hugging Face no declara idiomas |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`sae_weights.safetensors`) acompanado de `cfg.json`, `train_meta.json` y `val_history.json` |
+| Arquitectura | Autoencoder disperso (BatchTopK, estilo JumpReLU en inferencia) sobre residual stream de transformer |
+| Parametros totales | No disponible (diccionario de 24 576 a 65 536 latentes según carpeta) |
+| Parametros activos | `k = 64` latentes activos por token (media de batch en entrenamiento) |
+| Longitud de contexto | 1024 tokens (contexto de entrenamiento de los SAE) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (corpus de entrenamiento: Wikipedia en inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `safetensors` (`sae_weights.safetensors`) + `cfg.json` |
 
-Detalle por carpeta:
+Tabla de las seis variantes incluidas:
 
-| Carpeta | Modelo base | Bloque | d_in | d_sae | k (L0 medio) | EV validacion | Latentes muertas |
+| Carpeta | Modelo base | Bloque | d_in | d_sae | k | EV validación | Latentes muertos |
 |---|---|---|---|---|---|---|---|
-| babylm-125m | znhoughton/opt-babylm-125m-20eps-seed964 | 8 | 768 | 24576 | 64 | 0,897 | 5 |
-| babylm-350m | znhoughton/opt-babylm-350m-20eps-seed964 | 16 | 1024 | 32768 | 64 | 0,841 | 2 |
-| babylm-1.3b | znhoughton/opt-babylm-1.3B-20eps-seed964 | 16 | 2048 | 65536 | 64 | 0,737 | 2 |
-| pythia-160m | EleutherAI/pythia-160m | 8 | 768 | 24576 | 64 | 0,928 | 13 |
-| pythia-410m | EleutherAI/pythia-410m | 10 | 1024 | 32768 | 64 | 0,966 | 55 |
-| pythia-1.4b | EleutherAI/pythia-1.4b | 11 | 2048 | 65536 | 64 | 0,929 | 36 |
+| babylm-125m | znhoughton/opt-babylm-125m-20eps-seed964 | 8 | 768 | 24 576 | 64 | 0,897 | 5 |
+| babylm-350m | znhoughton/opt-babylm-350m-20eps-seed964 | 16 | 1024 | 32 768 | 64 | 0,841 | 2 |
+| babylm-1.3b | znhoughton/opt-babylm-1.3B-20eps-seed964 | 16 | 2048 | 65 536 | 64 | 0,737 | 2 |
+| pythia-160m | EleutherAI/pythia-160m | 8 | 768 | 24 576 | 64 | 0,928 | 13 |
+| pythia-410m | EleutherAI/pythia-410m | 10 | 1024 | 32 768 | 64 | 0,966 | 55 |
+| pythia-1.4b | EleutherAI/pythia-1.4b | 11 | 2048 | 65 536 | 64 | 0,929 | 36 |
 
 ## Arquitectura y entrenamiento
 
-Cada artefacto es un autoencoder disperso que opera sobre la entrada del residual stream al bloque `layer` indicado, equivalente a `hidden_states[layer]` en Hugging Face y a `blocks.{layer}.hook_resid_pre` en TransformerLens. La arquitectura es un diccionario sobredimensionado (32x la anchura del modelo) con codificador, decodificador y umbral de activacion exportado: los pesos incluyen `W_enc`, `W_dec`, `b_enc`, `b_dec` y `threshold`.
+Cada artefacto es un autoencoder disperso que codifica la entrada del bloque `layer` del transformer (equivalente a `hidden_states[layer]` en Hugging Face y `blocks.{layer}.hook_resid_pre` en TransformerLens). El diccionario tiene 32 veces la anchura del modelo (`d_sae = 32 * d_in`), con `k = 64` latentes activos por token de media en batch. El entrenamiento usa Adam con `lr = 1e-4` y `beta2 = 0.9999`, decaimiento coseno con *warmup*, contexto de 1024 tokens y una pérdida auxiliar de reconstrucción para revivir latentes muertos.
 
-El protocolo de entrenamiento es identico en las seis carpetas: BatchTopK de sae_lens con k = 64, optimizador Adam (lr 1e-4, beta2 0,9999) con decaimiento coseno y warmup, contexto de 1024 tokens, perdida auxiliar de reconstruccion para revivir latentes muertas, y un corpus de Wikipedia fijado y compartido de 98 millones de tokens (sha256 `cd0c879c...`). El entrenamiento se detiene al alcanzar un plateau en la varianza explicada (EV) de reconstruccion sobre un split de validacion de 2 millones de tokens, con paciencia de 3 x 0,05 %, suelo de 64 M de tokens y tope de 400 M. No se documenta ningun uso de RLHF, DPO ni ajuste por preferencias: son artefactos puramente no supervisados.
-
-Una innovacion relevante para la reproducibilidad es que los pesos exportados reproducen el `encode` de sae_lens de forma bit-exacta (diferencia absoluta maxima de 0,0, verificada sobre texto reservado en los seis casos). Nota semantica importante: el entrenamiento usa top-k por media de batch, mientras que la inferencia usa un umbral fijo exportado de estilo JumpReLU, por lo que el numero de latentes activos por token fluctua alrededor de 64 en lugar de ser exactamente 64.
+El protocolo es idéntico para las seis variantes: corpus compartido y fijado de Wikipedia en inglés (98M tokens, sha256 `cd0c879c...`), parada en la meseta de varianza explicada en validación (2M tokens, paciencia 3 x 0,05 %, mínimo 64M tokens, máximo 400M). La semántica es BatchTopK en entrenamiento, pero en inferencia se usa un umbral fijo exportado (estilo JumpReLU), por lo que el número de latentes activos por token fluctúa alrededor de `k`.
 
 ## Capacidades
 
-- Extraccion de caracteristicas dispersas: codifica activaciones del residual stream en representaciones de hasta 65536 latentes por token, con umbral fijo en inferencia.
-- Reconstruccion del residual stream: decodifica el vector disperso para reconstruir la activacion original; el autor reporta EV de 0,99 sobre frases con binomios en el caso de pythia-160m.
-- Experimentos causales de ablacion: permite poner a cero el latente `j` y restar su contribucion del forward pass para medir el efecto en la puntuacion de orden del modelo.
-- Steering direccional: admite sumar `c * w_dec[j]` en la entrada del bloque y volver a medir la preferencia de orden.
-- Analisis comparativo entre modelos: seis diccionarios entrenados con protocolo identico sobre el mismo corpus, comparables entre escalas (125M-1,3B OPT y 160M-1,4B Pythia).
-- Analisis de caracteristicas en corpus de Wikipedia en ingles mediante PyTorch y transformers.
-- Auditabilidad del entrenamiento: `train_meta.json` registra razon de parada, tokens vistos, EV, L0, latentes muertas y hashes del corpus; `val_history.json` contiene la curva completa de EV reservada.
-- No soporta generacion de texto, tool calling, function calling, razonamiento multi-paso ni agentes: no es un modelo de lenguaje.
-- No tiene capacidades multilingues, de vision ni de audio.
+- No genera texto ni realiza tareas de lenguaje: es un artefacto de interpretabilidad que codifica y reconstruye activaciones internas de los modelos base.
+- Codificación y decodificación del flujo residual en la capa indicada para cada carpeta.
+- Permite experimentos causales de ablación (`acts[..., j] -> 0`) y *steering* (`x + c * w_dec[j]`) dentro del *forward pass*.
+- Reproducción bit-exacta de la codificación de `sae_lens` (diferencia máxima 0,0 verificada en texto de validación).
+- Análisis de características asociadas a preferencias de orden de binomios en inglés.
+- Compatible con `sae_lens >= 6.x` y con `transformers` para extraer `hidden_states`.
+- No dispone de *tool calling*, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Identificacion de latentes que sesgan el orden binomial: codificar frases como "Bread and butter are common breakfast staples" y buscar que latentes activan de forma diferencial entre el orden convencional y el invertido, para aislar la representacion interna que decide la preferencia.
-- Ablacion causal de un latente concreto: en investigacion sobre composicionalidad, poner a cero el latente `j` en la entrada del bloque y comprobar si cambia la probabilidad asignada a cada orden; el modelo base y el SAE estan fijados, lo que hace el experimento reproducible.
-- Steering controlado en el forward pass: sumar `c * w_dec[j]` con distintos valores de `c` para trazar una curva dosis-respuesta del control interno sobre la eleccion de orden, un tipo de manipulacion usado en estudios de interpretabilidad causal.
-- Comparacion entre escalas y familias: usar las seis carpetas para analizar si la representacion de un mismo fenomeno linguistico aparece a 125M, 350M y 1,3B en OPT-BabyLM y a 160M, 410M y 1,4B en Pythia, con el mismo corpus y los mismos hiperparametros.
-- Investigacion en modelos tipo BabyLM: los tres checkpoints OPT-BabyLM proceden de un entrenamiento con presupuesto de datos de estilo desarrollo infantil, por lo que los SAE permiten comparar representaciones de modelos "infantiles" frente a Pythia entrenado a gran escala.
-- Auditoria de caracteristicas y latentes muertas: con recuentos de latentes muertas de 2 a 55, se puede estudiar la utilizacion efectiva del diccionario y comparar la salud del entrenamiento entre tamanos.
-- Monitorizacion de activaciones en estudios de sesgo: al estar entrenados sobre Wikipedia en ingles, los latentes permiten inspeccionar que direcciones del residual stream se asocian a contenidos y sesgos de ese dominio.
-- Reproduccion y docencia: el protocolo explicito y los registros de auditoria (`train_meta.json`, `val_history.json`) permiten reproducir el pipeline o usarlo como referencia docente de entrenamiento de SAE con sae_lens 6.x.
+- Investigación de interpretabilidad sobre orden de binomios: cargar el SAE de `pythia-160m` en el bloque 8, codificar frases con pares como "salt and pepper" y analizar qué latentes se activan diferencialmente frente al orden invertido.
+- Experimentos causales de ablación: poner a cero un latente concreto en la entrada del bloque y medir si cambia la puntuación de preferencia de orden del modelo, para establecer relaciones causa-efecto.
+- *Steering* controlado: sumar `c * w_dec[j]` al residual stream y observar el desplazamiento en la preferencia de orden, útil para validar hipótesis sobre representaciones internas.
+- Comparación entre escalas y familias: usar las seis variantes (Pythia 160M/410M/1.4B y OPT-BabyLM 125M/350M/1.3B) para estudiar cómo evoluciona la representación de la preferencia de orden con el tamaño y el régimen de entrenamiento.
+- Auditoría de modelos base: analizar latentes muertos (de 2 a 55 según carpeta) y curvas de varianza explicada (`val_history.json`) para evaluar la calidad de la descomposición dispersa antes de usarla en estudios.
+- Reproducibilidad de investigación: los ficheros `train_meta.json` y `val_history.json` permiten replicar el criterio de parada y auditar el número de tokens entrenados y los hashes del corpus.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos cuantitativos proporcionados son metricas internas de calidad de reconstruccion de los propios SAE:
-
-| Carpeta | EV de validacion | L0 medio (k) | Latentes muertas | Verificacion bit-exacta |
-|---|---|---|---|---|
-| babylm-125m | 0,897 | 64 | 5 | si (max abs diff 0,0) |
-| babylm-350m | 0,841 | 64 | 2 | si (max abs diff 0,0) |
-| babylm-1.3b | 0,737 | 64 | 2 | si (max abs diff 0,0) |
-| pythia-160m | 0,928 | 64 | 13 | si (max abs diff 0,0) |
-| pythia-410m | 0,966 | 64 | 55 | si (max abs diff 0,0) |
-| pythia-1.4b | 0,929 | 64 | 36 | si (max abs diff 0,0) |
-
-Ademas, el autor reporta que en la prueba end-to-end con sae_lens 6.51, la codificacion y decodificacion contra `pythia-160m` dieron un EV de reconstruccion de 0,99 sobre frases con binomios. Al no ser un modelo generativo, no aplican metricas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos son las métricas de reconstrucción del propio SAE (varianza explicada en validación y número de latentes muertos), recogidas en la tabla de especificaciones.
 
 ## Requisitos de hardware
 
-- VRAM de los pesos del SAE (estimacion asumiendo fp32): 37,7 M de parametros ~151 MB (babylm-125m y pythia-160m); 67,1 M ~268 MB (babylm-350m y pythia-410m); 268,4 M ~1,07 GB (babylm-1.3b y pythia-1.4b).
-- VRAM adicional para activaciones: una secuencia de 1024 tokens produce un tensor (1024, d_sae); en fp32 son ~100 MB con d_sae = 24576 y ~268 MB con d_sae = 65536 por elemento de batch.
-- Modelo base necesario: el SAE no funciona de forma aislada; hay que cargar el modelo base correspondiente (Pythia 160M, 410M o 1,4B, u OPT-BabyLM 125M, 350M o 1,3B) para extraer el residual stream.
-- GPU recomendadas: cualquier GPU consumer con 8-12 GB permite ejecutar simultaneamente el modelo base y el SAE mas grande; una RTX 3060 de 12 GB o una RTX 4090 son suficientes. Para lotes grandes en el SAE de d_sae = 65536 conviene vigilar la memoria de activaciones.
-- Los SAE mas pequenos y sus modelos base de 125M-410M pueden ejecutarse en CPU, aunque con latencia mayor.
-- Opciones de despliegue: `sae_lens` (probado con 6.51), PyTorch y transformers; la carga puede hacerse con `SAE.load_from_disk` sobre una copia local o con `snapshot_download` filtrando una sola carpeta con `allow_patterns`.
-- No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, porque estos sirven modelos generativos, no SAE.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: depende del modelo base y de la carpeta; los SAE de 24 576 latentes ocupan aproximadamente 150 MB y los de 65 536 latentes hasta ~1 GB, según indica la propia model card.
+- GPU recomendadas: cualquier GPU con suficiente VRAM para el modelo base; para `pythia-1.4b` y `opt-babylm-1.3B` se recomienda al menos 8-16 GB (A100, H100, RTX 4090 o RTX 3090 son suficientes).
+- Cabe en GPU de consumo: sí, para los modelos base pequenos (160M, 410M, 125M, 350M) en RTX 3060 o superiores; los de 1.3B-1.4B caben en RTX 3090/4090 con precisión FP16.
+- Opciones de despliegue: `sae_lens >= 6.x` con `SAE.load_from_disk`, y `transformers` para extraer `hidden_states`; no aplica vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La comparacion natural es con otras suites de SAE publicadas, no con modelos de lenguaje. Los datos concretos de esas alternativas no se han verificado en la informacion disponible, por lo que se indican como no disponibles.
+| Modelo | Tipo | Modelos base | d_sae | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| znhoughton/binomial-abspref-saes | SAE BatchTopK | Pythia 160M/410M/1.4B y OPT-BabyLM 125M/350M/1.3B | 24 576-65 536 | Apache 2.0 | Hugging Face |
+| SAE de `sae_lens` (p. ej. `gpt2-small-res-jb`) | SAE JumpReLU/ReLU | GPT-2 small y otros | Variable | MIT/Apache según release | Hugging Face |
+| SAE de Anthropic (Gemma 2) | SAE | Gemma 2 2B/9B/27B | Variable | No disponible | Investigación |
 
-| Criterio | binomial-abspref-saes | Gemma Scope | Suites de SAE para Pythia / GPT-2 |
-|---|---|---|---|
-| Objeto | SAE sobre residual stream de 6 modelos pequenos | SAE sobre modelos Gemma 2 | SAE sobre Pythia o GPT-2 |
-| Numero de modelos cubiertos | 6 (3 OPT-BabyLM + 3 Pythia) | no disponible | no disponible |
-| Protocolo | BatchTopK, k = 64, diccionario 32x, un unico corpus fijado | no disponible | no disponible |
-| Contexto de entrenamiento | 1024 tokens | no disponible | no disponible |
-| Licencia | apache-2.0 | no disponible | no disponible |
-| Enfoque especifico | Orden binomial en ingles y comparacion entre escalas | Interpretabilidad general | Interpretabilidad general |
-
-Frente a los modelos base que interpreta, la comparativa no procede: los SAE no sustituyen a Pythia u OPT-BabyLM, sino que se acoplan a ellos. En esa comparativa interna, los Pythia muestran mayor EV de validacion (0,928-0,966) que sus equivalentes OPT-BabyLM (0,737-0,897).
+La comparativa con otros SAE públicos no está documentada en la información proporcionada; los datos de alternativas se indican solo como referencia de categoría y no provienen de la model card.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no responde a prompts y no soporta tool calling ni agentes. Cualquier expectativa de uso como asistente es incorrecta.
-- Cobertura limitada a una sola capa por modelo (bloques 8, 10, 11 o 16 segun el caso); no hay diccionarios para el resto de capas ni para las cabezas de atencion.
-- Entrenados exclusivamente sobre un corpus fijado de Wikipedia en ingles de 98 millones de tokens; el comportamiento fuera de ese dominio (por ejemplo, en texto tecnico, conversacional o multilingue) no esta caracterizado.
-- Semantica de inferencia distinta del entrenamiento: BatchTopK por media de batch frente a umbral fijo tipo JumpReLU en inferencia, de modo que el numero de latentes activos por token no es exactamente 64 y puede fluctuar.
-- Latentes muertas persistentes: hasta 55 en pythia-410m, lo que indica que parte del diccionario no se utiliza.
-- El EV de validacion mas bajo es 0,737 en babylm-1.3b: las reconstrucciones de ese SAE son notablemente menos fieles que las del resto.
-- Riesgo de sobreinterpretacion: la existencia de un latente activado no implica causalidad; el propio autor propone experimentos de ablacion y steering precisamente para validar hipotesis causales.
-- Los seis modelos base son pequenos (125M a 1,4B), por lo que las conclusiones sobre representaciones no se extrapolan sin evidencia a modelos de mayor escala.
-- Licencia Apache-2.0 para los SAE, que permite uso comercial de estos artefactos; sin embargo, el uso de cada modelo base queda sujeto a su propia licencia, que no se detalla en la informacion disponible para los checkpoints OPT-BabyLM.
-- Repositorio con 0 descargas y 0 likes: es un artefacto de investigacion reciente, sin validacion por parte de la comunidad.
-- Las descargas anonimas desde el Hub pueden sufrir limitacion de tasa (HTTP 429); el autor recomienda definir `HF_TOKEN`.
-- El articulo citado (arXiv:2606.13993) trata sobre frases verbo+particula, no sobre estos SAE: el propio autor aclara que los SAE son artefactos separados y no se discuten en el paper. No existe, por tanto, publicacion revisada que los avale directamente.
+- No es un modelo de lenguaje: no debe usarse para generación, razonamiento ni tareas de NLP directas.
+- Los SAE están entrenados sobre un corpus fijo de Wikipedia en inglés (98M tokens); su comportamiento fuera de ese dominio no está garantizado.
+- La varianza explicada en validación varía entre 0,737 (babylm-1.3b) y 0,966 (pythia-410m), por lo que la fidelidad de la descomposición no es uniforme entre carpetas.
+- Hay latentes muertos en todas las variantes (hasta 55 en pythia-410m), lo que reduce la cobertura del diccionario.
+- En inferencia el número de latentes activos por token fluctúa alrededor de `k = 64` por el umbral fijo, a diferencia del BatchTopK de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero los modelos base (Pythia y OPT-BabyLM) tienen sus propias licencias que deben respetarse.
+- Los SAE no se discuten en el paper citado; son artefactos separados y su validación externa es limitada.
+- Riesgo de alucinación: no aplica directamente, pero cualquier conclusión interpretativa extraída de los latentes debe validarse con experimentos causales.
+- Descargas y likes en el momento de la consulta: 0, lo que indica ausencia de validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/znhoughton/binomial-abspref-saes
-- Dataset relacionado: https://huggingface.co/datasets/znhoughton/binom-ablation-finetune-corpus
-- Perfil del autor en Hugging Face: https://huggingface.co/znhoughton/models
-- Perfil del autor en GitHub: https://github.com/znhoughton/
-- Repositorio UGE-audio-text-models: https://github.com/znhoughton/UGE-audio-text-models
-- Modelos base OPT-BabyLM: https://huggingface.co/znhoughton/opt-babylm-125m-20eps-seed964, https://huggingface.co/znhoughton/opt-babylm-350m-20eps-seed964, https://huggingface.co/znhoughton/opt-babylm-1.3B-20eps-seed964
-- Modelos base Pythia: https://huggingface.co/EleutherAI/pythia-160m, https://huggingface.co/EleutherAI/pythia-410m, https://huggingface.co/EleutherAI/pythia-1.4b
-- Articulo citado en la model card: https://arxiv.org/abs/2606.13993 (Houghton et al., "The Holistic Storage of Verb+Up Phrases in Text-based and Audio-based Language Models")
-- Trabajo relacionado sobre SAE y "answerability": https://arxiv.org/pdf/2502.19964v1
+- Repositorio en Hugging Face: https://huggingface.co/znhoughton/binomial-abspref-saes
+- Paper citado (arXiv:2606.13993): https://arxiv.org/abs/2606.13993
+- Librería `sae_lens`: https://github.com/decoderesearch/SAELens
+- Modelo base EleutherAI/pythia-160m: https://huggingface.co/EleutherAI/pythia-160m
+- Modelo base EleutherAI/pythia-410m: https://huggingface.co/EleutherAI/pythia-410m
+- Modelo base EleutherAI/pythia-1.4b: https://huggingface.co/EleutherAI/pythia-1.4b
+- Modelo base znhoughton/opt-babylm-125m-20eps-seed964: https://huggingface.co/znhoughton/opt-babylm-125m-20eps-seed964
+- Modelo base znhoughton/opt-babylm-350m-20eps-seed964: https://huggingface.co/znhoughton/opt-babylm-350m-20eps-seed964
+- Modelo base znhoughton/opt-babylm-1.3B-20eps-seed964: https://huggingface.co/znhoughton/opt-babylm-1.3B-20eps-seed964

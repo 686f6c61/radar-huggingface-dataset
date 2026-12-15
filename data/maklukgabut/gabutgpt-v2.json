@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "MaklukGabut/GabutGPT-v2",
+  "slug": "maklukgabut-gabutgpt-v2",
+  "author": "MaklukGabut",
+  "url": "https://huggingface.co/MaklukGabut/GabutGPT-v2",
+  "created_at": "2026-12-13T05:06:39.000Z",
+  "updated_at": "2026-12-15T08:59:13.000Z",
+  "license": "**",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "safetensors",
+    "Decoder-Only-Transformer",
+    "Base-Model",
+    "text-generation",
+    "id",
+    "dataset:wikimedia/wikipedia",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "dataset:uonlp/CulturaX",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 24161280,
+  "parameters_human": "24.2M",
+  "storage_bytes": 96653408,
+  "storage_human": "97 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

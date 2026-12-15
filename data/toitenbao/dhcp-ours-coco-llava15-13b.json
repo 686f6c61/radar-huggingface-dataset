@@ -33,31 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    },
-    {
-      "title": "Google Переводчик",
-      "url": "https://translate.google.ru/",
-      "snippet": "Бесплатный сервис Google позволяет мгновенно переводить слова, фразы и веб-страницы. Поддерживается более 100 языков."
-    },
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/m",
-      "snippet": "Translate Detect language → English Google home Send feedback Privacy and terms Switch to full site"
-    },
-    {
-      "title": "Google Translate - A Personal Interpreter on Your Phone or Computer",
-      "url": "https://translate.google.com/about/",
-      "snippet": "Understand your world and communicate across languages with Google Translate. Translate text, speech, images, documents, …"
-    },
-    {
-      "title": "Google Переводчик - Google Translate",
-      "url": "https://translate.google.com.ru/?eotf=0&hl=ru",
-      "snippet": "Бесплатный сервис Google позволяет мгновенно переводить слова, фразы и веб-страницы. Поддерживается более 100 языков."
-    }
-  ]
+  "sources": []
 }

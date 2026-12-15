@@ -2,94 +2,106 @@
 
 ## Resumen
 
-`dronc/onnx-semseg-models` es una coleccion de tres modelos ONNX de segmentacion semantica de nubes de puntos LiDAR, exportados desde el pipeline de entrenamiento de Open3D-ML. No se trata de un modelo de lenguaje ni de un modelo generativo: es un repositorio de artefactos de inferencia para vision 3D, empaquetados con su manifiesto de preprocesado (`model.onnx.meta.json`) para poder ejecutarse con ONNX Runtime en CPU, CUDA o DirectML.
+`dronc/onnx-semseg-models` es una coleccion de cuatro modelos de segmentacion semantica de nubes de puntos en formato ONNX, exportados desde el pipeline de entrenamiento de Open3D-ML. No es un modelo de lenguaje ni un modelo fundacional: son redes 3D especializadas en clasificar puntos LiDAR en categorias de escena urbana (suelo, edificios, vegetacion, vehiculos, peatones, etc.). La coleccion incluye dos arquitecturas, FKAConv y SphereFormer, entrenadas sobre los datasets Paris-Lille-3D (9 clases) y Semantic3D (8 clases).
 
-Los tres paquetes incluidos son dos variantes de FKAConv (entrenadas sobre Paris-Lille-3D y Semantic3D) y una variante de SphereFormer (entrenada sobre Paris-Lille-3D). Cada carpeta contiene el grafo ONNX, el manifiesto de tensores y preprocesado, la configuracion de entrenamiento y la licencia. El repositorio ocupa aproximadamente 0,1 GB.
+El repositorio ocupa 1,4 GB y cada subcarpeta contiene el grafo `model.onnx`, un manifiesto `model.onnx.meta.json` con la especificacion completa de tensores y preprocesado, un README especifico, la configuracion de entrenamiento y la licencia Apache 2.0. Los modelos se ejecutan con ONNX Runtime (CPU, CUDA o DirectML) y son compatibles directamente con el plugin qSemSeg de CloudCompare.
 
-El interes practico del repositorio es la interoperabilidad: los paquetes se pueden cargar directamente en el plugin qSemSeg de CloudCompare apuntando a `model.onnx`, y el manifiesto lateral se lee de forma automatica para obtener el tamano de parche, el tamano de voxel, el modo de caracteristicas, los ajustes del adaptador y las etiquetas. El autor los describe explicitamente como modelos de investigacion experimentales, sin ajuste exhaustivo de hiperparametros y con presupuesto de entrenamiento limitado.
+Su relevancia es practica: ofrecen una via de despliegue portable (ONNX) para segmentacion 3D sin depender del framework de entrenamiento original, aunque el propio autor los califica de experimentales y sin optimizacion exhaustiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FKAConv (2 variantes) y SphereFormer (1 variante) |
+| Arquitectura | FKAConv y SphereFormer (redes 3D para nubes de puntos) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de parche de 25.536 puntos (FKAConv) y 65.536 puntos (SphereFormer) |
-| Tipos de cuantizacion | no disponible (exportacion ONNX en precision de entrenamiento; no se documentan variantes cuantizadas) |
-| Idiomas soportados | en (metadato de la model card; el modelo no procesa lenguaje) |
-| Licencia | MIT |
+| Longitud de contexto | no aplica; ventana por parche de 25.536 a 65.536 puntos |
+| Tipos de cuantizacion | no disponible (pesos en ONNX, sin cuantizaciones publicadas) |
+| Idiomas soportados | no aplica (modelo de vision 3D; metadatos en ingles) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (`model.onnx`) con manifiesto `model.onnx.meta.json` |
+
+Detalle de los cuatro modelos incluidos:
+
+| Carpeta | Arquitectura | Dataset | Clases | Puntos/parche | Tamano de voxel |
+|---|---|---|---|---|---|
+| `fkaconv-parislille3d/` | FKAConv | Paris-Lille-3D | 9 | 25.536 | 0,08 |
+| `fkaconv-semantic3d/` | FKAConv | Semantic3D | 8 | 25.536 | 0,08 |
+| `sphereformer-parislille3d/` | SphereFormer | Paris-Lille-3D | 9 | 65.536 | 0,05 |
+| `sphereformer-parislille3d-32k/` | SphereFormer | Paris-Lille-3D | 9 | 32.768 | 0,05 |
 
 ## Arquitectura y entrenamiento
 
-FKAConv es una convolucion sobre nubes de puntos que combina atencion sobre vecinos con agregacion tipo kernel puntual, pensada para trabajar sobre vecindarios construidos a partir de una voxelizacion previa. SphereFormer emplea atencion con ventanas esfericas para capturar dependencias de largo alcance en escenas LiDAR, lo que explica su mayor tamano de parche (65.536 puntos) y su menor tamano de voxel (0,05 frente a 0,08). Ambos modelos se entrenaron con el pipeline de Open3D-ML; las configuraciones de entrenamiento se incluyen como `config.yml` en cada subcarpeta.
+FKAConv es una convolution adaptada a nubes de puntos que opera sobre vecindarios construidos mediante estructuras jerarquicas y tablas de vecinos; en esta exportacion los modelos FKAConv aceptan eje de batch y numero de puntos dinamicos. SphereFormer emplea atencion sobre esferas radiales para capturar contexto de largo alcance en escenas LiDAR; sus grafos usan un parche fijo de 65.536 puntos (o 32.768 en la variante reducida) y numerosos tensores estructurales precalculados.
 
-Los datos de entrenamiento son los conjuntos publicos Paris-Lille-3D (9 clases) y Semantic3D (8 clases). No se documenta el numero de tokens ni de iteraciones, ni si hubo tecnicas de refinamiento posteriores al entrenamiento supervisado. La clase 0 (no clasificada) se ignora tanto en entrenamiento como en evaluacion. El preprocesado (voxelizacion, ventana deslizante, construccion de jerarquias y tablas de vecinos) no forma parte del grafo ONNX y debe replicarse a partir del manifiesto.
+El entrenamiento se realizo con el pipeline de Open3D-ML sobre Paris-Lille-3D y Semantic3D. La clase 0 (no clasificado) se ignora tanto en entrenamiento como en evaluacion. El autor indica que no hubo ajuste exhaustivo de hiperparametros, que el presupuesto de entrenamiento fue limitado y que puede existir desequilibrio de clases. No se dispone de datos sobre numero de tokens, composicion del dataset ni uso de RLHF/DPO (no aplica a este tipo de modelo).
 
 ## Capacidades
 
-- Segmentacion semantica densa de nubes de puntos LiDAR en 9 clases (Paris-Lille-3D) u 8 clases (Semantic3D).
-- Etiquetado por punto con logits por clase; la prediccion se obtiene con `argmax` sobre el eje de clases.
-- Inferencia via ONNX Runtime con ejecucion en CPU, CUDA y DirectML.
-- Integracion directa con el plugin qSemSeg de CloudCompare mediante lectura automatica del manifiesto lateral.
-- Batch dinamico y numero de puntos dinamico en las variantes FKAConv.
-- Parche fijo de 65.536 puntos y tensores estructurales precalculados en la variante SphereFormer.
-- No soporta tool calling, agentes, razonamiento multi-paso ni procesamiento de lenguaje natural.
+- Segmentacion semantica de nubes de puntos LiDAR en 3D, punto a punto.
+- Clasificacion en 9 clases de escena urbana (Paris-Lille-3D): ground, building, pole-road_sign-traffic_light, bollard-small_pole, trash_can, barrier, pedestrian, car, natural-vegetation.
+- Clasificacion en 8 clases (Semantic3D): man-made terrain, natural terrain, high vegetation, low vegetation, buildings, hard scape, scanning artefacts, cars.
+- Inferencia portable via ONNX Runtime con proveedores CPU, CUDA y DirectML.
+- Integracion directa con el plugin qSemSeg de CloudCompare mediante el manifiesto lateral.
+- No soporta tool calling, agentes, generacion de texto, vision 2D ni capacidades multilingues.
 
 ## Casos de uso
 
-- Etiquetado asistido en CloudCompare: cargar `model.onnx` desde el plugin qSemSeg para preanotar nubes de escenas urbanas y revisar manualmente las clases dudosas, reduciendo el trabajo de anotacion manual.
-- Inventario de mobiliario urbano: usar la variante Paris-Lille-3D para detectar y cuantificar clases como `bollard-small_pole`, `trash_can`, `barrier` y `pole-road_sign-traffic_light` en levantamientos moviles de calle.
-- Analisis de vegetacion urbana: separar `natural-vegetation` del resto de la escena para estimar cobertura verde o planificar poda a partir de nubes LiDAR aereas o terrestres.
-- Clasificacion de terreno y edificacion: con la variante Semantic3D, distinguir `man-made terrain`, `natural terrain` y `buildings` en levantamientos terrestres para modelos digitales del terreno y volumetrias.
-- Preprocesado para pipelines de conduccion autonoma: generar etiquetas semanticas por punto como entrada de etapas posteriores de deteccion de peatones (`pedestrian`) y vehiculos (`car`) en entornos viarios.
-- Control de calidad de capturas: detectar `scanning artefacts` con la variante Semantic3D para identificar tomas defectuosas antes de procesar el levantamiento completo.
-- Prototipado rapido en Python: ejecutar la sesion de ONNX Runtime con el manifiesto como contrato de entrada para integrar la segmentacion en herramientas propias sin depender de frameworks de deep learning completos.
+- Etiquetado de nubes LiDAR urbanas en CloudCompare: cargar `model.onnx` en el plugin qSemSeg y obtener una clasificacion por punto de suelo, edificios, vegetacion y vehiculos para inventario de activos.
+- Segmentacion de escenas de conduccion autonoma en prototipos: usar los modelos Paris-Lille-3D para separar peatones, coches y barreras en datos de sensores LiDAR antes de entrenar detectores 3D.
+- Clasificacion de terreno y vegetacion en estudios forestales o de infraestructura: el modelo Semantic3D distingue terreno natural, vegetacion alta y baja, y artefactos de escaneo.
+- Preprocesado en pipelines de gemelo digital: generar capas semanticas de edificios y suelo a partir de escaneos moviles para alimentar visores GIS.
+- Despliegue en entornos sin GPU: los grafos ONNX se ejecutan en CPU con ONNX Runtime, adecuado para estaciones de trabajo o servidores modestos.
+- Integracion en aplicaciones de escritorio Windows via DirectML: el autor recomienda DirectML o CPU para SphereFormer, lo que facilita el despliegue en equipos con GPU consumer.
+- Evaluacion comparativa de arquitecturas 3D: usar los cuatro modelos como linea base para medir FKAConv frente a SphereFormer en los mismos datasets.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor sobre una unica particion de test, que el propio autor califica como no un benchmark formal:
+Resultados reportados por el autor (un unico split de test, no es un benchmark formal):
 
-| Modelo | Precision global | mIoU (sin ignorados) |
+| Modelo | Precision global | mIoU (sin clase ignorada) |
 |---|---|---|
-| FKAConv – Paris-Lille-3D | no disponible | ≈ 0,647 |
-| FKAConv – Semantic3D | ≈ 0,775 | ≈ 0,461 |
-| SphereFormer – Paris-Lille-3D | no disponible | ≈ 0,782 |
+| FKAConv - Paris-Lille-3D | no disponible | ~0,647 |
+| FKAConv - Semantic3D | ~0,775 | ~0,461 |
+| SphereFormer - Paris-Lille-3D | no disponible | ~0,782 |
 
-El desglose de IoU por clase esta en el `README.md` de cada subcarpeta. No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+Los desgloses de IoU por clase estan en el README de cada modelo. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende del proveedor de ejecucion y del tamano de parche; SphereFormer, con 65.536 puntos y multiples tensores estructurales precalculados, es el mas exigente en memoria.
-- GPU recomendadas: no documentadas por el autor. La model card solo advierte que en la maquina de exportacion el proveedor CUDA fue aproximadamente 70 veces mas lento que CPU para SphereFormer y produjo NaN/Inf, por lo que recomienda DirectML o CPU y pide medir en el hardware objetivo.
-- Cabe en GPU de consumo: no confirmado. La recomendacion explicita para SphereFormer es CPU o DirectML, lo que hace viable su uso en equipos sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML) y el plugin qSemSeg de CloudCompare. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El unico dato de rendimiento relativo es la penalizacion de ~70x del proveedor CUDA frente a CPU en SphereFormer.
+- VRAM estimada: no disponible de forma explicita; el repo pesa 1,4 GB en total, por lo que cada grafo individual es del orden de cientos de MB.
+- GPU recomendadas: no hay recomendacion del autor; ONNX Runtime soporta CUDA y DirectML.
+- Advertencia relevante: en la maquina de exportacion, el proveedor CUDA fue unas 70 veces mas lento que CPU para SphereFormer y produjo NaN/Inf; se recomienda DirectML o CPU para esa arquitectura.
+- FKAConv admite batch y numero de puntos dinamicos, lo que facilita ajustar el consumo de memoria.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML) y el plugin qSemSeg de CloudCompare. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican).
+- Latencia y throughput: no disponibles; el autor pide hacer benchmark en el hardware objetivo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de segmentacion semantica de nubes de puntos (por ejemplo, alternativas de Open3D-ML, TorchSparse o KPConv) ni datos de parametros, contexto o rendimiento de terceros que permitan una tabla rigurosa.
+| Modelo | Tipo | Dataset | Clases | mIoU reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FKAConv (este repo) | Red 3D | Paris-Lille-3D / Semantic3D | 9 / 8 | ~0,647 / ~0,461 | Apache 2.0 | ONNX en HF |
+| SphereFormer (este repo) | Red 3D con atencion esferica | Paris-Lille-3D | 9 | ~0,782 | Apache 2.0 | ONNX en HF |
+| Open3D-ML (modelos originales) | Redes 3D en PyTorch/TensorFlow | Paris-Lille-3D / Semantic3D | 9 / 8 | no disponible | MIT | GitHub |
+| PointNet++ / MinkowskiNet (referencias del sector) | Redes 3D | Semantic3D / S3DIS | variable | no disponible en esta informacion | variable | repos publicos |
+
+Los modelos de este repositorio son exportaciones ONNX de arquitecturas ya existentes en Open3D-ML; la comparativa directa con pesos PyTorch originales no dispone de cifras en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelos experimentales: el autor indica que no estan optimizados al maximo, sin ajuste exhaustivo de hiperparametros, con presupuesto de entrenamiento limitado y posible desbalanceo de clases. Deben validarse sobre datos propios.
-- El preprocesado no esta incluido en el grafo ONNX: voxelizacion, ventana deslizante y construccion de jerarquias y tablas de vecinos deben replicarse a partir del manifiesto, lo que es una fuente habitual de errores de integracion.
-- SphereFormer presenta problemas conocidos con el proveedor CUDA de ONNX Runtime (NaN/Inf y fuerte penalizacion de latencia); usar CPU o DirectML.
-- Las metricas reportadas provienen de una unica particion de test y no constituyen un benchmark formal; el mIoU de FKAConv sobre Semantic3D (≈ 0,461) es bajo para uso en produccion sin revision humana.
-- La clase 0 (no clasificada) se ignora en entrenamiento y evaluacion, por lo que los puntos sin etiqueta no reciben una clase valida.
-- Cobertura limitada a los dominios de Paris-Lille-3D y Semantic3D: escenas urbanas y levantamientos terrestres. El rendimiento en otros sensores, densidades o entornos no esta caracterizado.
-- Los metadatos declaran idioma `en`, pero el modelo no procesa lenguaje; ese campo no tiene relevancia tecnica aqui.
-- Licencia MIT: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias y recomienda citar los trabajos de FKAConv y SphereFormer y los datasets Paris-Lille-3D y Semantic3D.
-- Sin descargas ni likes registrados en el momento de la consulta: no hay evidencia de uso en comunidad ni de validacion independiente.
+- Modelos experimentales: sin ajuste exhaustivo de hiperparametros, presupuesto de entrenamiento limitado y posible desequilibrio de clases; el autor pide validarlos con datos propios.
+- El preprocesado (voxelizacion, ventana deslizante, construccion de jerarquias y tablas de vecinos) no forma parte del grafo ONNX y debe replicarse segun `model.onnx.meta.json`.
+- SphereFormer con CUDA puede producir NaN/Inf y ser mucho mas lento; usar DirectML o CPU.
+- La clase 0 (no clasificado) se ignora en entrenamiento y evaluacion; las predicciones no cubren esa categoria.
+- Los rendimientos reportados provienen de un unico split de test, no de un benchmark formal.
+- Licencia Apache 2.0: permite uso comercial con atribucion y avisos, pero no hay garantias de idoneidad para produccion.
+- No hay informacion sobre sesgos, dominios geograficos de entrenamiento ni generalizacion fuera de escenas urbanas similares a los datasets.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dronc/onnx-semseg-models
-- Open3D-ML (pipeline de entrenamiento): https://github.com/isl-org/Open3D-ML
-- Subcarpetas del repositorio: `fkaconv-parislille3d/`, `fkaconv-semantic3d/`, `sphereformer-parislille3d/` (cada una con `model.onnx`, `model.onnx.meta.json`, `README.md`, `config.yml` y `LICENSE`)
-- Plugin qSemSeg de CloudCompare: no disponible en la informacion proporcionada
-- Paper de FKAConv: no disponible en la informacion proporcionada
-- Paper de SphereFormer: no disponible en la informacion proporcionada
-- Dataset Paris-Lille-3D: no disponible en la informacion proporcionada
-- Dataset Semantic3D: no disponible en la informacion proporcionada
+- Open3D-ML: https://github.com/isl-org/Open3D-ML
+- CloudCompare (plugin qSemSeg): no disponible en la informacion proporcionada
+- ONNX Runtime: no disponible en la informacion proporcionada
+- Citaciones de terceros: `THIRD_PARTY_NOTICES.md` dentro del repositorio

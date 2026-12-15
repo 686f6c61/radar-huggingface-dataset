@@ -2,91 +2,111 @@
 
 ## Resumen
 
-VigenFlow NPU weights es un repositorio de pesos preconvertidos publicado por el usuario Kelsey1217 (el código asociado se desarrolla en github.com/jia1217/vigenflow). No es un modelo entrenado desde cero, sino un conjunto de pesos de tres modelos de difusión texto-a-imagen (FLUX.2-klein-4B, FLUX.1-schnell y Z-Image-Turbo) ya convertidos al formato que leen los kernels de la NPU XDNA2 de los procesadores AMD Ryzen AI de la serie 300. El objetivo es ejecutar estos modelos en la NPU sin necesidad de convertir los pesos tras la descarga.
+VigenFlow NPU weights es un repositorio de pesos convertidos y empaquetados para ejecutar modelos de generación de imagen texto-a-imagen sobre las NPU XDNA2 integradas en los procesadores AMD Ryzen AI 300. Lo mantiene el usuario Kelsey1217 y agrupa en un único repositorio tres paquetes derivados de modelos de terceros: FLUX.2-klein-4B, FLUX.1-schnell (ambos de Black Forest Labs) y Z-Image-Turbo (de Tongyi-MAI). El objetivo no es entrenar un modelo nuevo, sino adaptar los pesos originales al formato y la disposición de matrices que exigen los kernels de la NPU, en precisión BFP16.
 
-El repositorio resuelve un problema de despliegue: los pesos de matriz se almacenan en formato de bloque BFP16 (8 valores comparten un exponente) y en el layout de memoria que esperan los kernels de la NPU, de modo que el usuario solo tiene que descargarlos. Incluye tres carpetas independientes con tamaños muy distintos: `flux2_klein_4B/` (797 archivos, 8,0 GiB), `flux1_schnell/` (1950 archivos, 26,6 GiB) y `z_image_turbo/` (1036 archivos, 11,6 GiB), sumando un repositorio de 49,6 GB.
+El repositorio ocupa 69,9 GB e incluye los paquetes tanto en carpetas dentro del propio repo como en repositorios separados por modelo. Los pesos se distribuyen en el formato propietario `vgf-npu-weights-1`: shards safetensors con vectores de bytes U8 nombrados por rutas relativas, más un `model.safetensors.index.json`. No son checkpoints cargables directamente con Diffusers; requieren el proceso de desempaquetado de la herramienta VigenFlow (v0.2.0-beta.1 o superior).
 
-Es relevante ahora porque permite aprovechar aceleración de IA específica (NPU AMD XDNA2) en hardware de PC con Ryzen AI, un segmento en el que la inferencia de modelos de difusión de gran tamaño solía depender de GPU dedicadas o de la CPU. La licencia es Apache 2.0, heredada de los modelos originales de Black Forest Labs y Tongyi-MAI.
+La relevancia es acotada pero concreta: permite ejecutar generación de imagen local en hardware AMD con NPU, un nicho poco cubierto frente al ecosistema CUDA. La licencia declarada es Apache 2.0, heredada de los modelos originales, con la salvedad de que Krea 2 Turbo, alojado aparte, queda fuera de esa licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pesos convertidos de tres modelos de difusion texto-a-imagen (FLUX.2-klein-4B, FLUX.1-schnell y Z-Image-Turbo). Arquitectura interna de cada modelo base: no disponible en la informacion proporcionada |
-| Parametros totales | FLUX.2-klein-4B: 4.000 millones (segun el nombre del modelo base). FLUX.1-schnell y Z-Image-Turbo: no disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelos de texto a imagen) |
-| Tipos de cuantizacion | BFP16 en bloques (8 valores comparten un unico exponente) para los pesos de matriz; tensores almacenados con dtype U8 |
+| Arquitectura | No disponible (modelos de difusion texto-a-imagen subyacentes; no se detalla en la informacion proporcionada) |
+| Parametros totales | No disponible por paquete; el nombre de FLUX.2-klein-4B sugiere 4B, sin confirmacion en la ficha |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (texto-a-imagen) |
+| Tipos de cuantizacion | BFP16 (matrices en formato BFP16 para kernels NPU) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (shards `model-0000i-of-0000N.safetensors` mas `model.safetensors.index.json`), formato propio `vgf-npu-weights-1` |
+| Licencia | Apache 2.0 (FLUX y Z-Image-Turbo); Krea 2 Turbo usa Krea 2 Community License Agreement |
+| Formato de pesos | `vgf-npu-weights-1`: shards safetensors con vectores U8 + `model.safetensors.index.json`; no cargable directamente en Diffusers |
+
+Tamaños por paquete:
+
+| Modelo | Carpeta en el repo | Repositorio separado | Tamaño |
+|---|---|---|---|
+| FLUX.2-klein-4B | `flux2_klein_4B` | FLUX.2-klein-4B-NPU-BFP16 | 8,0 GiB |
+| FLUX.1-schnell | `flux1_schnell` | FLUX.1-schnell-NPU-BFP16 | 26,6 GiB |
+| Z-Image-Turbo | `z_image_turbo` | Z-Image-Turbo-NPU-BFP16 | 11,6 GiB |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no documenta entrenamiento alguno: son pesos ya entrenados por terceros (Black Forest Labs para los dos FLUX y Tongyi-MAI para Z-Image-Turbo) que se han modificado para su ejecucion en NPU. La conversion aplicada consiste en pasar los pesos al formato BFP16 (bloques de 8 valores que comparten un exponente), reordenarlos al layout de memoria que leen los kernels de la NPU XDNA2 y, en algunos tensores, transponerlos o rellenarlos con ceros. En la model card se indica que cada tensor se guarda como un archivo de tipo U8, con una sola dimension, nombrado segun la ruta relativa del archivo dentro de la carpeta del modelo (por ejemplo, `text_packed_weights/layers_0_mlp_up_proj_weight_BFP.bin`); escribir los bytes de cada tensor en el archivo indicado por su nombre restaura la carpeta original.
+No se aporta información sobre la arquitectura interna de los modelos subyacentes ni sobre sus datos de entrenamiento en la información disponible. Lo que sí se documenta es el proceso de conversión: los pesos originales de FLUX.2-klein-4B, FLUX.1-schnell y Z-Image-Turbo se transforman a BFP16 y se reorganizan en la disposición de matrices requerida por los kernels de la NPU XDNA2 de los Ryzen AI 300. Los shards restaurados y los ficheros de índice coinciden byte a byte con los paquetes originales, según el autor.
 
-El formato se denomina `vgf-npu-weights-1`. Cada carpeta contiene los shards safetensors, un indice `model.safetensors.index.json` y un `prepare_manifest.json` que registra el repositorio y commit de origen y la receta de conversion; esos mismos datos se repiten en los metadatos del indice. Los tres modelos de partida se publican bajo Apache 2.0 y los pesos convertidos se distribuyen bajo la misma licencia.
+El empaquetado usa el formato `vgf-npu-weights-1`, que almacena los ficheros como vectores de bytes U8 nombrados por ruta relativa dentro de shards safetensors. El desempaquetado restaura la carpeta del modelo preparada para su uso con VigenFlow. Cada carpeta incluye `LICENSE`, `NOTICE` y `SHA256SUMS` junto al índice y los shards. FLUX.2-klein-4B comparte el mismo paquete de pesos para generación texto-a-imagen y edición de imagen.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (pipeline text-to-image) mediante los tres modelos incluidos.
-- Edicion de imagenes: la model card indica que FLUX.2-klein-4B cubre texto-a-imagen y edicion de imagenes.
-- Ejecucion en la NPU AMD XDNA2 de los Ryzen AI serie 300 sin necesidad de reconvertir los pesos tras la descarga.
-- Integracion con el stack VigenFlow (servidor y workers), que descarga los pesos en la ruta `all_model_weights/<folder>` mediante `prepare_base.exe`.
-- Soporte de tool calling / function calling: no aplica (modelos de imagen).
-- Soporte de agentes y razonamiento multi-paso: no aplica.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible; no se documentan en la informacion proporcionada.
+- Generación de imagen a partir de texto (pipeline `text-to-image`) con los tres modelos incluidos.
+- Edición de imagen con FLUX.2-klein-4B, que usa el mismo paquete de pesos para ambas tareas.
+- Ejecución sobre NPU XDNA2 de procesadores AMD Ryzen AI 300 mediante kernels específicos en BFP16.
+- Descarga pública y sin gate (no requiere inicio de sesión en Hugging Face) para los tres modelos FLUX y Z-Image-Turbo.
+- Preparación automatizada de modelos mediante `prepare_base.exe` con la opción `--only` para seleccionar un modelo concreto o preparar todos los habilitados.
+- Compatibilidad con configuración personalizada mediante `packed_repo`, `packed_revision` y `packed_path` en `prepare_models.jsonc`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Generacion de imagenes local en portatiles con Ryzen AI: el usuario puede producir imagenes texto-a-imagen aprovechando la NPU XDNA2, sin depender de una GPU dedicada, usando los pesos ya preparados para el hardware.
-- Edicion de imagenes on-device: con FLUX.2-klein-4B (que cubre edicion) se pueden construir herramientas que modifiquen imagenes localmente, manteniendo los datos en el equipo.
-- Prototipado rapido de productos de diseno y marketing: generar variaciones de assets graficos en local para iterar sin coste de API en la nube.
-- Aplicaciones de escritorio con IA integrada: plugins o utilidades nativas que invoquen el stack VigenFlow sobre la NPU como backend de generacion.
-- Investigacion y evaluacion de kernels para XDNA2: el formato BFP16 y el layout permiten estudiar el rendimiento de los kernels de la NPU en cargas de difusion reales.
-- Escenarios con requisitos de privacidad o sin conectividad: al ejecutarse de forma local, es apto para entornos donde no se pueden enviar datos a servicios externos.
-- Despliegue en equipos con restricciones de GPU o de consumo: al apoyarse en la NPU, ofrece una via alternativa en máquinas sin tarjeta grafica dedicada.
+- Generación de imágenes local en equipos con Ryzen AI 300: el paquete permite ejecutar FLUX.1-schnell o Z-Image-Turbo directamente sobre la NPU XDNA2 sin depender de una GPU NVIDIA, útil en portátiles y equipos compactos con ese SoC.
+- Prototipado de pipelines texto-a-imagen en entornos AMD: al estar los pesos en BFP16 y en la disposición que esperan los kernels NPU, se evita la conversión manual y se puede integrar en flujos de prueba con VigenFlow v0.2.0-beta.1 o superior.
+- Edición de imagen con FLUX.2-klein-4B: al compartir paquete para generación y edición, un mismo despliegue cubre ambas tareas sin duplicar los 8,0 GiB de pesos.
+- Despliegue en entornos sin acceso a CUDA: equipos de desarrollo o estaciones de trabajo con Ryzen AI 300 que necesitan generación de imagen offline y no disponen de GPU dedicada.
+- Distribución reproducible de pesos: los `SHA256SUMS`, `LICENSE` y `NOTICE` incluidos en cada carpeta permiten verificar integridad y cumplir con las obligaciones de atribución al redistribuir.
+- Automatización de preparación de modelos: el script `prepare_base.exe` con `--only` facilita descargar y desempaquetar solo el modelo necesario (por ejemplo, 8,0 GiB para FLUX.2-klein-4B) en lugar de los 69,9 GB completos.
+- Evaluación comparativa de modelos de imagen en hardware AMD: al reunir tres modelos en un mismo formato y repositorio, se simplifica la comparación de FLUX.2-klein-4B, FLUX.1-schnell y Z-Image-Turbo bajo las mismas condiciones de ejecución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Procesador: AMD Ryzen AI de la serie 300 con NPU XDNA2; el modelo esta especificamente orientado a esa NPU.
-- VRAM para inferencia: no aplica en el sentido de VRAM de GPU; el calculo se realiza en la NPU (no se documenta el consumo exacto de memoria compartida).
-- GPU recomendadas: ninguna; el diseno esta pensado para ejecucion en NPU, no en GPU.
-- Almacenamiento: el repositorio completo ocupa 49,6 GB; por carpeta, FLUX.2-klein-4B 8,0 GiB, FLUX.1-schnell 26,6 GiB y Z-Image-Turbo 11,6 GiB.
-- Opciones de despliegue: stack VigenFlow (servidor y workers) disponible en github.com/jia1217/vigenflow; `prepare_base.exe` descarga las carpetas y borra los shards descargados una vez preparados.
-- Latencia y throughput estimados: no disponibles.
+- NPU XDNA2 integrada en procesadores AMD Ryzen AI 300 (requisito explícito del formato de pesos).
+- Espacio en disco: 69,9 GB para el repositorio completo; 8,0 GiB para FLUX.2-klein-4B, 26,6 GiB para FLUX.1-schnell y 11,6 GiB para Z-Image-Turbo.
+- VRAM estimada: no disponible en la información proporcionada; los pesos están preparados para ejecutarse en la NPU, no en GPU.
+- GPU recomendadas: no aplica; el paquete está orientado a NPU XDNA2. No se documenta compatibilidad con A100, H100 ni RTX 4090.
+- Opciones de despliegue: VigenFlow v0.2.0-beta.1 o versión compatible más reciente, con `prepare_base.exe` para descarga y desempaquetado. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota: los archivos no son checkpoints cargables directamente con Diffusers; requieren desempaquetado previo con VigenFlow.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada. Cualitativamente, este repositorio agrupa tres modelos de generacion de imagen de distinto tamano y coste de almacenamiento:
+No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos subyacentes en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A continuación se resumen las diferencias de formato y disponibilidad entre los paquetes incluidos:
 
-| Alternativa | Parametros | Almacenamiento en el repo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FLUX.2-klein-4B | 4.000 millones (segun nombre) | 8,0 GiB (797 archivos) | Apache 2.0 | Pesos convertidos para NPU en este repositorio |
-| FLUX.1-schnell | No disponible | 26,6 GiB (1950 archivos) | Apache 2.0 | Pesos convertidos para NPU en este repositorio |
-| Z-Image-Turbo | No disponible | 11,6 GiB (1036 archivos) | Apache 2.0 | Pesos convertidos para NPU en este repositorio |
+| Aspecto | FLUX.2-klein-4B (NPU) | FLUX.1-schnell (NPU) | Z-Image-Turbo (NPU) |
+|---|---|---|---|
+| Origen | Black Forest Labs | Black Forest Labs | Tongyi-MAI |
+| Tamaño del paquete | 8,0 GiB | 26,6 GiB | 11,6 GiB |
+| Tareas | Texto-a-imagen y edición | Texto-a-imagen | Texto-a-imagen |
+| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 |
+| Gate de descarga | No | No | No |
+| Formato | vgf-npu-weights-1 (BFP16) | vgf-npu-weights-1 (BFP16) | vgf-npu-weights-1 (BFP16) |
+
+Krea 2 Turbo se aloja en un repositorio separado (`Kelsey1217/Krea-2-Turbo-NPU-BFP16`), con gate de licencia propio y sujeta a la Krea 2 Community License Agreement y a la Krea Acceptable Use Policy; no queda cubierta por la licencia Apache 2.0 de este repositorio.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor: son pesos de terceros modificados; cualquier limitacion de los modelos originales se hereda.
-- Dependencia de hardware concreto: esta pensado para la NPU XDNA2 de los AMD Ryzen AI serie 300; no es utilizable directamente en GPU o NPU de otras familias sin reconversion.
-- Dependencia de software: requiere el stack VigenFlow para descargar y ejecutar los pesos; el formato `vgf-npu-weights-1` es propio y no es un safetensors estandar cargable por cualquier framework.
-- Los pesos han sido transponidos o rellenados con ceros y convertidos a BFP16, lo que puede alterar ligeramente la fidelidad numerica respecto a los pesos originales (no se documenta el impacto).
-- Sin datos de benchmarks: no hay evidencia publicada en la informacion disponible sobre calidad, latencia o throughput en la NPU.
-- Idiomas soportados: no disponibles; no se especifica el comportamiento multilingue de los prompts.
-- Riesgo de alucinacion o de resultados inesperados: aplicable a los modelos de difusion subyacentes; no se cuantifica aqui.
-- Licencia: Apache 2.0, que permite uso comercial, pero se debe respetar la atribucion a Black Forest Labs y Tongyi-MAI como autores originales.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta, lo que reduce la evidencia de uso en produccion.
+- Los pesos no son cargables directamente como checkpoints de Diffusers; es obligatorio desempaquetarlos con VigenFlow antes de usarlos.
+- Requieren hardware AMD Ryzen AI 300 con NPU XDNA2; no se documenta funcionamiento en GPU NVIDIA, GPU AMD discretas ni CPU.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en 2026-09-30; no hay evidencia pública de validación por terceros.
+- No se documentan sesgos, tasas de alucinación ni limitaciones de idioma de los modelos subyacentes en la información disponible.
+- La licencia Apache 2.0 declarada en el repositorio no se aplica a los pesos de Krea 2 Turbo, que tienen su propio acuerdo y política de uso aceptable.
+- Al redistribuir los paquetes hay que conservar los ficheros `LICENSE` y `NOTICE` de cada carpeta, que quedan fuera de los shards de pesos.
+- La conversión y el empaquetado no sustituyen los términos de los modelos originales; son conversiones independientes y no cuentan con el respaldo oficial de los autores upstream.
+- No se aportan datos de latencia, throughput ni calidad de imagen generada, por lo que no se puede garantizar el rendimiento en producción sin pruebas propias.
+- El modelo base declarado incluye tres referencias (FLUX.2-klein-4B, FLUX.1-schnell y Z-Image-Turbo) sin detallar qué paquete deriva de cuál en todos los casos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kelsey1217/vigenflow-npu-weights
-- Codigo, releases y configuracion (VigenFlow): https://github.com/jia1217/vigenflow
-- Modelo base FLUX.2-klein-4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Modelo base FLUX.1-schnell: https://huggingface.co/black-forest-labs/FLUX.1-schnell
-- Modelo base Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Repositorio principal: https://huggingface.co/Kelsey1217/vigenflow-npu-weights
+- Repositorio FLUX.2-klein-4B-NPU-BFP16: https://huggingface.co/Kelsey1217/FLUX.2-klein-4B-NPU-BFP16
+- Repositorio FLUX.1-schnell-NPU-BFP16: https://huggingface.co/Kelsey1217/FLUX.1-schnell-NPU-BFP16
+- Repositorio Z-Image-Turbo-NPU-BFP16: https://huggingface.co/Kelsey1217/Z-Image-Turbo-NPU-BFP16
+- Repositorio Krea-2-Turbo-NPU-BFP16: https://huggingface.co/Kelsey1217/Krea-2-Turbo-NPU-BFP16
+- Código y releases de VigenFlow: https://github.com/jia1217/vigenflow
+- Releases de VigenFlow: https://github.com/jia1217/vigenflow/releases
+- Configuración de ejemplo `prepare_models.jsonc`: https://huggingface.co/Kelsey1217/vigenflow-npu-weights/resolve/main/prepare_models.jsonc?download=true
+- Licencia de Krea 2 Turbo: https://huggingface.co/Kelsey1217/Krea-2-Turbo-NPU-BFP16/blob/main/LICENSE.pdf
+- Política de uso aceptable de Krea: https://www.krea.ai/krea-2-use-policy
+- Notice de Krea 2 Turbo: https://huggingface.co/Kelsey1217/Krea-2-Turbo-NPU-BFP16/blob/main/Notice
+- Modelo base Tongyi-MAI/Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo

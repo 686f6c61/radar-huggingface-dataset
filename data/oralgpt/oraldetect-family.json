@@ -41,31 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "OralGPT (OralGPT-Family) - Hugging Face",
-      "url": "https://huggingface.co/OralGPT/collections",
-      "snippet": "AI & ML interests. A series OralGPT MLLMs for Digital Dentistry . Recent Activity. EricDai updated a dataset about 22 hours ago"
-    },
-    {
-      "title": "OralGPT (OralGPT-Family) - Hugging Face",
-      "url": "https://huggingface.co/OralGPT",
-      "snippet": "A series OralGPT MLLMs for Digital Dentistry"
-    },
-    {
-      "title": "OralGPT Family",
-      "url": "https://github.com/isjinghao/OralGPT",
-      "snippet": "OralGPT is a family of dental multimodal large language models (MLLMs) and benchmarks for AI-driven digital dentistry. For researchers: benchmark + evaluation toolkit + papers."
-    },
-    {
-      "title": "OralGPT: Specialized Dental Multimodal AI - emergentmind.com",
-      "url": "https://www.emergentmind.com/topics/oralgpt",
-      "snippet": "OralGPT is a family of dental-specific vision-language systems that integrate image analysis with language-based diagnostic reporting. These systems adapt large-scale multimodal models with dental data and structured supervision to generate measurement-aware, clinically relevant outputs. They enhance tasks such as panoramic X-ray analysis and orthodontic cephalometrics, though challenges ..."
-    },
-    {
-      "title": "OralGPT/OralDetect/README.md at main · isjinghao/OralGPT",
-      "url": "https://github.com/isjinghao/OralGPT/blob/main/OralDetect/README.md",
-      "snippet": "[NeurIPS&#x27;25 | CVPR&#x27;26] The official repo of OralGPT & MMOral Bench. - OralGPT/OralDetect/README.md at main · isjinghao/OralGPT"
-    }
-  ]
+  "sources": []
 }

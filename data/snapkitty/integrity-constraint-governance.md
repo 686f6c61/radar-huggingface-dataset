@@ -2,78 +2,82 @@
 
 ## Resumen
 
-El repositorio `Snapkitty/integrity-constraint-governance` implementa el protocolo ICP (Integrity Constraint Governance Protocol), un motor de gobernanza de restricciones de integridad diseñado para sistemas de IA, bio-ML y software en general. No se trata de un modelo de aprendizaje automático entrenado, sino de un componente de software que impone invariantes mediante dos paradigmas complementarios: una máquina de estados imperativa escrita en MUMPS y una capa declarativa basada en Answer Set Programming (ASP) con Clingo. El objetivo es garantizar que ninguna acción no autorizada, contradicha o sin evidencia pueda ejecutarse, estableciendo un flujo estricto desde la evidencia hasta la auditoría.
+`Snapkitty/integrity-constraint-governance` (ICP, Integrity Constraint Governance Protocol) no es un modelo de lenguaje: es un repositorio de codigo fuente que implementa un motor de gobernanza de restricciones de integridad con doble representacion, publicado por el autor Snapkitty (SNAPKITTYWEST) en Hugging Face. El paquete contiene dos capas que imponen los mismos invariantes mediante paradigmas distintos: una capa imperativa en MUMPS (`ICP-DAG.m`, `ICP-GOV.m`) que modela una maquina de estados sobre el global `^ICP`, y una capa declarativa en Answer Set Programming (`ICP-DAG.lp`) que realiza comprobacion SAT/UNSAT con Clingo.
 
-La solución la desarrolla Jessica L. Williams (alias SNAPKITTYWEST) y se publica bajo una triple licencia (BSL-1.1, AGPL-3.0 y MPL-2.0) que permite distintos usos según el escenario. Aunque el repositorio tiene cero descargas y cero likes en Hugging Face, su propuesta técnica es relevante para equipos que necesitan trazar decisiones en sistemas críticos donde la confianza y la procedencia son innegociables. La arquitectura se compone de tres ficheros principales: `ICP-DAG.m` (grafo dirigido acíclico en MUMPS), `ICP-DAG.lp` (restricciones declarativas en ASP) y `ICP-GOV.m` (motor de gobernanza completo con actores, procedencia y sellado).
+El problema que aborda es el control de flujo de decisiones en sistemas de IA, bio-ML y software: define un contrato de evidencia, prueba, decision, autorizacion, ejecucion y auditoria en el que el rechazo es el comportamiento por defecto y cada nodo debe justificarse. Es relevante para desarrolladores que necesiten trazabilidad y verificacion formal de autorizaciones, aunque su adopcion practica es muy limitada: el repositorio registra 0 descargas y 0 likes, no declara pipeline ni idiomas, y su licencia es una tri-licencia propia (BSL-1.1, AGPL-3.0 y MPL-2.0) con opcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Grafo dirigido acíclico (DAG) + Answer Set Programming (ASP) con Clingo |
-| Parametros totales | No aplica (no es un modelo de red neuronal) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | No disponible (interfaz en ingles en los ficheros fuente) |
-| Licencia | Triple: BSL-1.1 + AGPL-3.0 + MPL-2.0 (segun README; la ficha de Hugging Face indica "no disponible") |
-| Formato de pesos | No aplica (codigo fuente en MUMPS y ASP) |
+| Arquitectura | No aplica: motor de gobernanza en MUMPS imperativo y Answer Set Programming (Clingo) |
+| Parametros totales | No disponible (no es un modelo neuronal) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | snapkitty-tri-license: BSL-1.1 + AGPL-3.0 + MPL-2.0, con licencia comercial opcional |
+| Formato de pesos | No disponible (codigo fuente: `.m`, `.lp`, `.pl`) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se organiza en dos capas que refuerzan los mismos invariantes desde paradigmas distintos. La capa DAG (`ICP-DAG.m`) implementa una máquina de estados imperativa que opera sobre el global `^ICP` de MUMPS, gestionando nodos y aristas con reglas estrictas (dos extremos existentes, sin auto-aristas). La capa de restricciones declarativas (`ICP-DAG.lp`) utiliza Clingo para realizar comprobaciones SAT/UNSAT: si el programa ASP devuelve UNSAT, se detiene la ejecución (invariante 10). Sobre estas dos capas, el motor de gobernanza `ICP-GOV.m` añade actores con identidad y ámbito, procedencia de todas las afirmaciones, derivación evidencia-afirmación, control de autoridad, sellado de decisiones, revocación auditable y un mecanismo de parada de emergencia.
+No hay entrenamiento ni pesos. La arquitectura se organiza en tres ficheros con roles diferenciados: `ICP-DAG.m` implementa en MUMPS una maquina de estados sobre el global `^ICP`; `ICP-DAG.lp` codifica las restricciones del DAG en Answer Set Programming para que Clingo devuelva SAT (la gobernanza se cumple) o UNSAT (violacion, con parada inmediata); e `ICP-GOV.m` extiende el DAG con actores registrados con ambito tipado, procedencia (origen, ubicacion y hash en todas las afirmaciones), derivacion de evidencia a afirmacion con reglas nombradas, autoridad basada en identidad, ambito y estado, sellado inmutable de decisiones, revocacion auditable, parada de emergencia y un protocolo de anulacion desactivado por defecto que exige traza de auditoria.
 
-No existe un proceso de entrenamiento en el sentido de ML; el sistema se configura mediante reglas y políticas. El flujo central es `EVIDENCIA -> CLAIM -> PRUEBA -> DECISION -> AUTORIZACION -> EJECUCION -> AUDITORIA`, donde el rechazo es el comportamiento por defecto. Cada nodo debe ganarse su posición mediante evidencia y prueba. La innovación técnica radica en la combinación de un lenguaje imperativo (MUMPS) con un razonador declarativo (ASP), lo que permite verificar formalmente la consistencia del grafo y propagar cualquier fallo de restricción a un fallo de gobernanza.
+El contrato central es una cadena `EVIDENCE --> CLAIM --> PROOF --> DECISION --> AUTHORIZATION --> EXECUTION --> AUDIT` y se declaran diez invariantes: toda arista tiene dos extremos existentes, no hay autoaristas, las afirmaciones desconocidas o contradichas no pueden autorizarse, la ejecucion exige una decision autorizada, la prueba debe referenciar una afirmacion, la politica debe referenciar una restriccion, el fallo de restriccion se propaga a fallo de gobernanza, el fallo de gobernanza impide la ejecucion y un ASP UNSAT implica parada. Se acompaña de un razonador de compatibilidad de licencias en Prolog (`license_policy.pl`, ejecutable con SWI-Prolog).
 
 ## Capacidades
 
-- Verificacion formal de invariantes mediante Answer Set Programming (Clingo), con resultado SAT/UNSAT.
-- Gestion de actores con identidad registrada y ambito tipado.
-- Trazabilidad de procedencia: cada afirmacion (claim) lleva origen, ubicacion y hash.
-- Derivacion de afirmaciones a partir de evidencia mediante reglas nombradas.
-- Control de autoridad basado en identidad + ambito + estado.
-- Sellado de decisiones inmutables y revocacion auditable.
-- Parada de emergencia inmediata ante violaciones de gobernanza.
-- Protocolo de anulacion (override) deshabilitado por defecto, con requisito de pista de auditoria.
-- Integracion con sistemas externos via invocacion de rutinas MUMPS o ejecucion de scripts Clingo.
+- Verificacion declarativa de restricciones de integridad mediante SAT/UNSAT con Clingo.
+- Modelado imperativo de maquina de estados sobre el global `^ICP` en MUMPS.
+- Registro de actores con ambito tipado y control de autoridad por identidad, ambito y estado.
+- Seguimiento de procedencia en afirmaciones mediante origen, ubicacion y hash.
+- Derivacion de evidencia a afirmacion con reglas nombradas.
+- Sellado inmutable de decisiones y revocacion auditable.
+- Parada de emergencia inmediata de la gobernanza.
+- Protocolo de anulacion desactivado por defecto con requisito de traza de auditoria.
+- Razonamiento de compatibilidad de licencias en Prolog.
+- No dispone de generacion de texto, codigo, vision, tool calling ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Gobernanza de decisiones en sistemas de IA autonomos: el motor garantiza que ningun agente pueda ejecutar una accion sin una cadena de evidencia, prueba y autorizacion valida. Por ejemplo, en un sistema de recomendacion medica, cada diagnostico debe estar respaldado por datos verificables antes de aplicarse.
-- Auditoria de modelos bio-ML: en pipelines de descubrimiento de farmacos, el protocolo registra la procedencia de cada dato de entrenamiento y cada inferencia, permitiendo reconstruir el razonamiento completo y detectar contradicciones.
-- Control de acceso en infraestructura critica: actores con ambitos tipados pueden solicitar autorizaciones, pero el sistema rechaza por defecto cualquier solicitud sin evidencia suficiente. Esto previene escaladas de privilegios ocultas.
-- Verificacion de politicas en software empresarial: las restricciones declarativas en ASP permiten comprobar si una configuracion viola politicas internas antes de desplegarla en produccion.
-- Trazabilidad de decisiones en finanzas: el sellado y la revocacion auditable crean un registro inmutable de aprobaciones, util para cumplimiento normativo y auditorias externas.
-- Sistemas de control de versiones con gobernanza: el DAG puede modelar dependencias entre commits o artefactos, y el motor impide fusionar cambios que contradigan restricciones previamente establecidas.
+- Auditoria de autorizaciones en pipelines de IA: el motor registra cada decision con procedencia y hash y la sella de forma inmutable, de modo que cualquier ejecucion puede reconstruirse y verificarse a posteriori.
+- Control de acceso a ejecucion en sistemas criticos: la regla de que toda ejecucion requiere una decision autorizada y de que un fallo de gobernanza la impide permite bloquear acciones no justificadas antes de que ocurran.
+- Validacion de politicas en entornos bio-ML: las restricciones codificadas en ASP se comprueban con Clingo y un resultado UNSAT detiene el proceso, lo que sirve para verificar que un conjunto de hechos cumple las politicas antes de procesar datos sensibles.
+- Gestion de revocaciones y anulaciones: el protocolo de anulacion, desactivado por defecto y con traza obligatoria, encaja en flujos donde una decision debe retirarse dejando evidencia auditable.
+- Integracion en sistemas legados MUMPS: al estar implementado en MUMPS sobre el global `^ICP`, puede incorporarse a infraestructuras sanitarias o financieras que ya operan sobre ese entorno sin introducir una pila nueva.
+- Razonamiento de licencias en productos derivados: el fichero `license_policy.pl` permite consultar la matriz de compatibilidad entre BSL-1.1, AGPL-3.0, MPL-2.0 y la licencia comercial antes de distribuir codigo.
+- Verificacion formal de grafos de dependencias: los invariantes de aristas con extremos existentes y ausencia de autoaristas permiten comprobar la consistencia estructural de un DAG de afirmaciones y pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de rendimiento, latencia ni comparativas con otros sistemas de gobernanza.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- No aplica en el sentido de VRAM o GPU: es un sistema de software que se ejecuta como procesos MUMPS y Clingo.
-- Requiere un entorno MUMPS compatible (por ejemplo, GT.M o YottaDB) y una instalacion de Clingo (ASP solver).
-- Los requisitos de memoria y CPU dependen del tamano del grafo y del numero de restricciones. Para grafos pequenos (miles de nodos), un servidor convencional con 4 GB de RAM es suficiente.
-- No requiere aceleracion por GPU.
-- Despliegue tipico: contenedor Docker con YottaDB y Clingo, o integracion en un pipeline existente via scripts de linea de comandos.
+- VRAM: no disponible; no es un modelo neuronal y no requiere GPU para su ejecucion.
+- GPU recomendadas: no disponible; el motor se ejecuta en CPU.
+- GPU de consumo: no aplica.
+- Opciones de despliegue: interprete de MUMPS para `ICP-DAG.m` e `ICP-GOV.m`, Clingo para `ICP-DAG.lp` (`clingo ICP-DAG.lp facts.lp`) y SWI-Prolog para `license_policy.pl` (`swipl -q -t halt -f license_policy.pl -- matrix`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre sistemas equivalentes en el repositorio ni en la ficha de Hugging Face. No existen alternativas documentadas con las que comparar este protocolo.
+No disponible. No se han identificado en la informacion proporcionada modelos o herramientas comparables de la misma categoria (motores de gobernanza con verificacion formal en MUMPS y ASP).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de ML: no genera texto, codigo ni imagenes; es un motor de gobernanza y verificacion.
-- La licencia es compleja: triple licencia (BSL-1.1, AGPL-3.0, MPL-2.0) con una tabla de usos (SaaS -> AGPL, enterprise -> BSL, modificaciones de fichero -> MPL). El uso comercial puede requerir una licencia separada si se busca evitar el copyleft.
-- No se especifican los idiomas soportados en la interfaz; los ficheros fuente estan en ingles.
-- El repositorio tiene cero descargas y cero likes, lo que sugiere que no ha sido validado por la comunidad.
-- La fecha de creacion (2026-09-03) es futura respecto a la fecha actual, lo que puede indicar un error en los metadatos o una planificacion de publicacion.
-- La dependencia de MUMPS y Clingo puede limitar la portabilidad a entornos sin estos componentes.
-- El protocolo de anulacion (override) esta deshabilitado por defecto, pero si se activa, requiere una pista de auditoria completa; un fallo en esta pista podria comprometer la integridad del sistema.
+- No es un modelo de lenguaje: no genera texto, codigo ni respuestas; cualquier expectativa de inferencia neuronal es incorrecta.
+- El repositorio registra 0 descargas y 0 likes, sin pipeline declarado ni idiomas, lo que indica ausencia de validacion por parte de la comunidad.
+- La licencia es una tri-licencia propia con opcion comercial: el uso como servicio gestionado o SaaS queda bajo AGPL-3.0, el uso empresarial sin servicio gestionado bajo BSL-1.1, la modificacion a nivel de fichero bajo MPL-2.0, y eludir el copyleft exige licencia comercial. Es imprescindible revisar `LICENSE.tri` antes de cualquier uso en produccion.
+- La licencia BSL-1.1 puede incluir restricciones temporales de uso en produccion; la informacion disponible no detalla la linea temporal de transicion.
+- El protocolo de anulacion esta desactivado por defecto, lo que limita la correccion de decisiones ya selladas sin intervencion explicita.
+- La dependencia de MUMPS y de Clingo restringe el ecosistema de despliegue y el conjunto de desarrolladores familiarizados con ambas tecnologias.
+- No hay datos de rendimiento, latencia ni pruebas de carga publicados.
+- El contacto comercial figura en un dominio de correo externo (`belespritdaccord.uk`), dato a verificar antes de establecer relaciones contractuales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Snapkitty/integrity-constraint-governance
-- Fichero de licencia tri: se menciona `LICENSE.tri` en el README, pero no se proporciona URL directa.
-- No se encontraron papers, blogs o demos adicionales en la informacion disponible.
+- Hugging Face: https://huggingface.co/Snapkitty/integrity-constraint-governance
+- Repositorio fuente: https://github.com/SNAPKITTYWEST/integrity-constraint-governance
+- Licencia: https://huggingface.co/Snapkitty/integrity-constraint-governance/blob/main/LICENSE.tri
+- Contacto de licencia comercial: mailto:A.parr@belespritdaccord.uk

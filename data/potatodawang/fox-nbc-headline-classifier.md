@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Fox-nbc-headline-classifier es un modelo de clasificación de texto binaria que predice si un titular o enlace de noticia proviene de Fox News o de NBC News, basándose únicamente en las palabras del titular (por ejemplo, `/biden-signs-infrastructure-bill`). Lo desarrolla Potatodawang (EvelynGao233) en el contexto del curso CIS 4190/5190, Track B, y se distribuye como un conjunto de tres implementaciones independientes más un ensemble de pesos iguales que constituye el envío final.
+Fox News vs NBC News headline classifier es un clasificador binario de texto desarrollado por Potatodawang en el contexto del curso CIS 4190/5190 (Track B). Su tarea es predecir si un enlace de noticia proviene de Fox News o de NBC News a partir únicamente de las palabras del titular, por ejemplo `/biden-signs-infrastructure-bill`.
 
-El modelo resuelve un problema acotado de atribución de estilo editorial: distinguir la línea editorial de dos cadenas estadounidenses a partir de la morfología del slug de la URL y del vocabulario del titular. No es un modelo generativo ni un LLM: son clasificadores ligeros implementados en PyTorch puro, con formas de tensor fijas, que se ejecutan en CPU sin necesidad de la librería `transformers`.
+El modelo se distribuye como un ensemble de igual peso de tres aproximaciones: regresión logística sobre TF-IDF con hashing, una red con EmbeddingBag de subpalabras al estilo fastText y un DistilBERT fine-tuned reimplementado en PyTorch puro. Todas las variantes son PyTorch plano con formas de tensor fijas y se ejecutan en CPU sin necesidad de la librería `transformers`.
 
-Su relevancia es fundamentalmente didáctica y de referencia para tareas de clasificación de texto con recursos limitados: demuestra que un ensemble de TF-IDF con regresión logística, un EmbeddingBag estilo fastText y un DistilBERT reimplementado alcanza un 89,9 % de accuracy en un conjunto de validación de titulares no vistos, frente al 73,9 % de la línea base del curso. El repositorio ocupa 0,6 GB y la licencia es MIT.
+Es relevante como ejemplo de pipeline de clasificación de titulares de noticias con datos scrapeados de sitemaps públicos, y porque el ensemble alcanza un 89,9 % de precisión en un conjunto de validación de titulares no vistos (959 enlaces) y un 96,09 % en el leaderboard del curso sobre 8.000 enlaces ocultos, frente al 73,9 % de la línea base proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble de tres clasificadores: TF-IDF con hash + regresión logística; EmbeddingBag de subpalabras con hash (64-d) + MLP de 128 unidades; DistilBERT reimplementado en PyTorch puro |
-| Parámetros totales | no disponible (el repo incluye tres `model.pt` de 16 MB, 134 MB y 134 MB; el ensemble final pesa 285 MB) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible; el entrenamiento de DistilBERT usa un máximo de 64 tokens |
-| Tipos de cuantización | no disponible (pesos en `model.pt` de PyTorch, sin versiones GGUF ni cuantizadas) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Ensemble de tres modelos: regresión logística sobre TF-IDF con hashing, red EmbeddingBag de subpalabras + MLP de 128 unidades (estilo fastText) y DistilBERT base uncased fine-tuned reimplementado en PyTorch |
+| Parametros totales | No disponible (el ensemble pesa 285 MB en `model.pt`; TF-IDF 16 MB; fastText 134 MB; DistilBERT 134 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (DistilBERT entrenado con máximo 64 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | `model.pt` (PyTorch `state_dict`), cargado con `torch.load`; sin safetensors ni GGUF |
+| Formato de pesos | PyTorch `model.pt` (state dict por carpeta: `final/`, `tfidf/`, `fasttext/`, `distilbert/`) |
 
 ## Arquitectura y entrenamiento
 
-El ensemble combina tres enfoques clásicos de clasificación de texto. El primero es TF-IDF con hashing sobre n-gramas de palabra 1–3, de carácter 1–5 y de longitud, alimentando una regresión logística liblinear con C = 10. El segundo es una red fastText con EmbeddingBag de subpalabras con hash (dimensión 64) y un MLP de 128 unidades, entrenada con SparseAdam/Adam, learning rate 1e-2 con decaimiento lineal, batch de 256 y selección del mejor de 6 epochs sobre el conjunto de validación. El tercero es `distilbert-base-uncased` afinado durante 1,5 epochs y reimplementado en PyTorch puro con su tokenizador WordPiece, usando AdamW a 5e-5, batch de 256, 6 % de warm-up, fp16 y máximo de 64 tokens, con el mejor checkpoint de 2 epochs entrenado en una Colab T4. Los tres se combinan con pesos iguales en el modelo final.
+El ensemble combina tres clasificadores entrenados de forma independiente. El primero es una regresión logística liblinear con C = 10 sobre características TF-IDF con hashing (n-gramas de palabras 1–3, n-gramas de caracteres 1–5 y longitud). El segundo es una red con EmbeddingBag de subpalabras de 64 dimensiones seguida de un MLP de 128 unidades, entrenada con SparseAdam/Adam, learning rate 1e-2 con decaimiento lineal, batch 256 y selección del mejor checkpoint entre 6 épocas sobre val20. El tercero es `distilbert-base-uncased` fine-tuned durante 1,5–2 épocas con AdamW a 5e-5, batch 256, 6 % de warm-up, fp16, máximo 64 tokens y mejor checkpoint de 2 épocas en una Colab T4, con su tokenizador WordPiece reimplementado en PyTorch puro.
 
-Los datos de entrenamiento son 637 000 titulares: los enlaces del curso más enlaces extraídos de los sitemaps de ambas cadenas (Fox News desde 2022, NBC News desde 2015), con todos los titulares del conjunto de validación val20 eliminados. El conjunto val20 contiene 959 enlaces; el modelo se evalúa sobre titulares no vistos y el autor indica que ningún modelo consulta titulares de entrenamiento. Los historiales de entrenamiento están en `fasttext/train_history.json` y `distilbert/bert_history.json`.
+Los datos de entrenamiento son aproximadamente 639.000 titulares: los enlaces del curso más enlaces scrapeados de los sitemaps de ambas cadenas (Fox News desde 2022, NBC News desde 2015) y enlaces de Fox live-news recopilados por un compañero de equipo, con todos los titulares de val20 eliminados (salvo el modelo TF-IDF final, que se reajusta sobre todos ellos, val20 incluido). El dataset asociado es `Potatodawang/fox-nbc-headline-links`. Ninguno de los modelos consulta titulares de entrenamiento en tiempo de inferencia.
 
 ## Capacidades
 
-- Clasificación binaria de titulares o enlaces de noticia en dos clases: Fox News y NBC News.
-- Normalización de URL a cadena de titular en minúsculas mediante `preprocess.prepare_data(csv_path)`, que reduce enlaces completos igual que lo hace el leaderboard del curso.
-- Inferencia en CPU con PyTorch puro, sin dependencia de `transformers`.
-- Procesamiento por lotes mediante el método `predict` sobre listas de cadenas.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades de visión, audio ni modo de razonamiento (thinking mode).
-- Cobertura monolingüe: solo inglés.
+- Clasificación binaria de titulares de noticias en inglés entre Fox News y NBC News.
+- Extracción de características a partir de texto corto (titulares), con normalización a minúsculas y reducción de enlaces completos mediante `preprocess.prepare_data`.
+- Inferencia en CPU sin dependencias de `transformers`, usando solo PyTorch con formas de tensor fijas.
+- Puntuación de lotes de titulares mediante el método `predict` del modelo.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
+- Capacidad multilingüe: limitada al inglés.
 
 ## Casos de uso
 
-- Clasificación de titulares en pipelines de monitorización de medios: dado un flujo de URLs de noticias, el modelo asigna cada titular a Fox News o NBC News para agregar métricas de cobertura por cadena.
-- Etiquetado de datasets periodísticos: `preprocess.prepare_data` más el ensemble permiten anotar automáticamente corpus de titulares con la cadena de origen cuando el dominio no está disponible o se quiere verificar.
-- Filtrado y enrutamiento en agregadores de noticias: clasificar enlaces entrantes para dirigirlos a secciones editoriales distintas según la cadena de procedencia.
-- Estudio de estilo editorial: analizar qué vocabulario y estructuras de slug discriminan entre ambas cadenas, útil en investigación de comunicación política.
-- Docencia y referencia de clasificación de texto: el repositorio incluye tres implementaciones independientes con scripts de entrenamiento, lo que lo convierte en material de comparación entre TF-IDF, embeddings y transformers destilados en tareas de clasificación.
-- Prototipado rápido en CPU: al ejecutarse sin GPU y sin `transformers`, sirve para entornos con recursos limitados o para pruebas de concepto de clasificación binaria de titulares.
+- Clasificación de enlaces en agregadores de noticias: dado un conjunto de URLs de titulares, el modelo predice la cadena de origen para etiquetar o enrutar contenidos en un pipeline de ingestión.
+- Análisis de sesgo mediático a escala: procesar lotes de titulares históricos y comparar la distribución de temas cubiertos por cada cadena.
+- Filtrado y deduplicación de fuentes en un corpus de investigación: separar automáticamente titulares de Fox News y NBC News antes de entrenar otros modelos de NLP.
+- Monitorización de tendencias en tiempo casi real: clasificar titulares nuevos scrapeados de sitemaps y agregar estadísticas por cadena y por día.
+- Evaluación académica de métodos de clasificación de texto: comparar TF-IDF, fastText y DistilBERT sobre la misma tarea con el código y los scripts de entrenamiento disponibles.
+- Detección de estilo de titular: usar las características aprendidas (n-gramas de palabras y caracteres) como señal auxiliar en tareas de atribución de estilo periodístico.
+- Baseline para experimentos de clasificación de texto corto en CPU: el ensemble corre sin GPU y sirve como referencia reproducible para nuevos modelos.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Accuracy en val20 (titulares no vistos) | Tamaño de `model.pt` |
+| Modelo | Precisión val20 (titulares no vistos) | Tamaño `model.pt` |
 |---|---|---|
-| Ensemble de pesos iguales (envío final) | 89,9 % | 285 MB |
-| TF-IDF con hash + regresión logística | 88,4 % | 16 MB |
-| fastText (EmbeddingBag + MLP) | 88,1 % | 134 MB |
-| DistilBERT reimplementado | 88,5 % | 134 MB |
+| Ensemble de igual peso (envío final) | 89,9 % | 285 MB |
+| TF-IDF con hashing + regresión logística | 88,5 % | 16 MB |
+| fastText (EmbeddingBag 64-d + MLP 128) | 88,4 % | 134 MB |
+| DistilBERT base uncased fine-tuned | 88,5 % | 134 MB |
 | Línea base del curso | 73,9 % | no disponible |
 
-El ensemble obtuvo un 96,34 % en el leaderboard del curso (8 000 enlaces ocultos). El autor advierte que esta cifra es superior a la de val20 porque muchos titulares de test también aparecen en los sitemaps públicos usados en el entrenamiento.
+El ensemble obtuvo un 96,09 % en el leaderboard del curso sobre 8.000 enlaces ocultos (96,34 % antes de añadir los enlaces del compañero de equipo). El autor señala que el leaderboard es más alto que val20 porque muchos titulares de test aparecen también en los sitemaps públicos usados para entrenar. val20 contiene 959 enlaces, con un error estándar de aproximadamente un punto porcentual, y las épocas se seleccionaron sobre ese mismo conjunto.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: todos los modelos son PyTorch puro con formas de tensor fijas y se ejecutan sin GPU.
-- VRAM estimada: no aplica para CPU; no se han publicado requisitos de VRAM para ejecución en GPU.
-- GPU recomendadas: no disponible; el entrenamiento de DistilBERT se realizó en una Colab T4.
-- Cabe en cualquier GPU consumer, aunque no es necesario el uso de GPU para inferencia.
-- Opciones de despliegue: carga directa con `torch.load` e `importlib` según el ejemplo de la model card; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; los modelos corren en CPU y el ensemble pesa 285 MB en disco, por lo que la huella en memoria es reducida.
+- GPU recomendadas: no se requiere GPU; el entrenamiento de DistilBERT se realizó en una Colab T4.
+- Cabe en cualquier GPU consumer y también en CPU.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` sobre `model.pt` y ejecución de `model.py`), sin necesidad de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Accuracy | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Fox-nbc-headline-classifier (ensemble) | Ensemble TF-IDF + fastText + DistilBERT | no disponible | no disponible (máx. 64 tokens en DistilBERT) | 89,9 % en val20 | MIT | Hugging Face |
-| Línea base del curso CIS 4190/5190 | no disponible | no disponible | no disponible | 73,9 % en val20 | no disponible | no disponible |
-| Clasificador binario genérico con DistilBERT | Transformer destilado | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Precisión val20 | Tamaño pesos | Licencia |
+|---|---|---|---|---|
+| Ensemble Fox/NBC (este modelo) | Ensemble TF-IDF + fastText + DistilBERT | 89,9 % | 285 MB | MIT |
+| TF-IDF + regresión logística | Lineal | 88,5 % | 16 MB | MIT |
+| fastText EmbeddingBag + MLP | Red neuronal ligera | 88,4 % | 134 MB | MIT |
+| DistilBERT base uncased fine-tuned | Transformer | 88,5 % | 134 MB | MIT |
+| Línea base del curso | No especificada | 73,9 % | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de alternativas externas en la información proporcionada.
+No se dispone de comparativas con modelos externos de clasificación de noticias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El conjunto de validación val20 tiene solo 959 enlaces, con un error estándar de aproximadamente un punto porcentual, y los epochs se seleccionaron sobre él, lo que introduce sesgo de selección.
-- Fox News cambió su estilo de URL alrededor de 2022 (los slugs antiguos conservan palabras funcionales), por lo que los modelos aprenden en parte el estilo del enlace y rinden mal en enlaces de Fox de 2014–2021.
-- La puntuación del leaderboard (96,34 %) está inflada porque muchos titulares de test aparecen en los sitemaps públicos usados en entrenamiento; no debe interpretarse como rendimiento en datos realmente no vistos.
-- Modelo monolingüe en inglés: no cubre titulares en otros idiomas.
-- Tarea de clasificación binaria muy específica: no generaliza a otras cadenas ni a otros dominios sin reentrenamiento.
-- Riesgo de alucinación no aplica (no es generativo), pero sí hay riesgo de clasificaciones erróneas en titulares ambiguos o con vocabulario compartido entre ambas cadenas.
-- Licencia MIT: permite uso comercial, pero el modelo se distribuye como artefacto de curso sin garantías de mantenimiento ni soporte.
-- No hay versiones cuantizadas ni formatos alternativos de pesos, lo que limita su integración en ecosistemas de despliegue estándar.
+- val20 contiene 959 enlaces y el error estándar es de aproximadamente un punto porcentual; las épocas se eligieron sobre ese mismo conjunto, lo que puede inflar ligeramente la métrica reportada.
+- Fox News cambió su estilo de URL alrededor de 2022 (los slugs antiguos conservan palabras funcionales), por lo que los modelos aprenden parcialmente el estilo del enlace y rinden peor en enlaces de Fox de 2014–2021.
+- El leaderboard del curso (96,09 %) es superior a val20 porque muchos titulares de test aparecen en los sitemaps públicos usados para entrenar; no debe interpretarse como una estimación limpia de generalización.
+- El modelo TF-IDF final se reajustó sobre todos los datos, val20 incluido, por lo que su métrica de validación no es estrictamente comparable con la de los otros dos modelos.
+- Solo soporta inglés y está entrenado específicamente con titulares de Fox News y NBC News; no es un clasificador de sesgo mediático general.
+- Riesgo de alucinación no aplicable (es un clasificador, no un modelo generativo).
+- Licencia MIT: permite uso comercial con atribución, pero el modelo está pensado como trabajo académico de curso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Potatodawang/fox-nbc-headline-classifier
-- Repositorio de código, scripts de entrenamiento e informe: https://github.com/EvelynGao233/519
-- Dataset de entrenamiento: https://huggingface.co/datasets/Potatodawang/fox-nbc-headline-links
+- Dataset: https://huggingface.co/datasets/Potatodawang/fox-nbc-headline-links
+- Código, scripts de entrenamiento e informe: https://github.com/EvelynGao233/519

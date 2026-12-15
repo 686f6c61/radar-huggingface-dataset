@@ -2,106 +2,119 @@
 
 ## Resumen
 
-privacy-gate-llm es un clasificador binario de texto cuyo único objetivo es responder a una pregunta: "¿este texto debe quedarse en esta máquina?". No es un modelo generativo ni un LLM pese a su nombre: se trata de una cabeza de regresión logística de 1.024 pesos más un sesgo, entrenada sobre embeddings congelados del encoder multilingüe BAAI/bge-m3. Lo desarrolla el usuario YauhenBichel y se publica con licencia Apache 2.0 en Hugging Face.
+privacy-gate-llm es un clasificador binario de texto desarrollado por YauhenBichel que responde a una única pregunta: si un fragmento de texto debe permanecer en la máquina local o puede enviarse a un modelo alojado externamente. No es un modelo generativo, sino una cabeza logística de 1024 pesos más sesgo montada sobre los embeddings de BAAI/bge-m3, orientada a detectar información de salud, credenciales y datos personales redactados como inglés ordinario, es decir, casos que las reglas regex y los escáneres de secretos no detectan.
 
-El problema que aborda es concreto y medible: los conjuntos de reglas basados en expresiones regulares solo detectan secretos, credenciales y datos personales cuando aparecen en un formato predecible (`sk-ant-…`, `patient_id: 40219`, una fecha concreta). Cuando esa misma información se escribe como prosa corriente —una frase clínica, una contraseña incrustada en una descripción de incidencia— las reglas fallan. Según la model card, el ruleset de referencia solo captura 10 de 72 ejemplos sensibles (13,9%), mientras que esta cabeza alcanza el 100% de retención con un 16,4% de fricción sobre textos ordinarios y un AUC de 0,9924 en validación cruzada de 5 particiones.
+El modelo está pensado como una segunda barrera de seguridad (segundo gate) detrás de comprobaciones deterministas ya existentes: solo puede añadir retenciones, nunca levantar una ya decidida. Se publica bajo licencia Apache 2.0, con un conjunto de datos dorado propio de 206 ejemplos y una evaluación cruzada de 5 pliegues que reporta un ROC AUC de 0,9927 en dominio, aunque el autor advierte explícitamente de que no está validado en producción.
 
-Su relevancia actual es de tipo arquitectónico y metodológico: demuestra que una cabeza lineal sobre embeddings preentrenados supera ampliamente tanto a las reglas deterministas como al prompting de un modelo de chat pequeño, y publica los resultados negativos (el modelo de 0,8B puntuado correctamente cae a AUC 0,4609, por debajo del azar). Está pensado como segunda barrera de seguridad, nunca como sustituto de los controles deterministas existentes.
+Su relevancia actual reside en el despliegue de routers de LLM y guardarraíles en entornos sanitarios y sujetos al RGPD, donde las reglas basadas en patrones capturan solo el 9,0 % de los ejemplos sensibles del conjunto dorado, mientras que esta cabeza logística alcanza el 99,1 % de captura con un 5,3 % de fricción (falsos positivos sobre texto ordinario).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza de regresión logística binaria sobre embeddings congelados de un encoder transformer (BAAI/bge-m3) |
-| Parámetros totales | 1.025 en la cabeza (1.024 pesos + 1 sesgo). El recuento de parámetros del encoder no se detalla en la información proporcionada |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la ficha; la determina el encoder BAAI/bge-m3, que se aplica sobre el texto completo |
-| Tipos de cuantización | No disponible. La cabeza se distribuye como JSON en coma flotante; las opciones de cuantización del encoder no se documentan en la ficha |
-| Idiomas soportados | Inglés (en). El encoder es multilingüe, pero todos los ejemplos de entrenamiento son en inglés y no se midió ningún otro idioma |
+| Arquitectura | Cabeza logística (regresión logística) sobre embeddings de BAAI/bge-m3 |
+| Parametros totales | 1024 pesos más sesgo (cabeza); el encoder subyacente bge-m3 no se especifica en la información disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | JSON (`head-v0.json`) para la cabeza; el encoder se carga desde BAAI/bge-m3 con sentence-transformers |
+| Formato de pesos | No disponible (la cabeza se distribuye como `head-v1.json`; el encoder se obtiene vía Ollama, API compatible con OpenAI `/v1/embeddings` o sentence-transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es deliberadamente mínima: se calcula el embedding del texto con `SentenceTransformer("BAAI/bge-m3")` usando `normalize_embeddings=True`, se estandariza el vector con la media y la desviación típica almacenadas en el JSON, y se aplica un producto escalar con los 1.024 pesos más el sesgo. El resultado es una puntuación logit que se compara con un umbral de −0,45; por encima, el texto se retiene. En el ejemplo de la model card, una frase clínica en prosa obtiene +7,23 frente a ese umbral. El propio autor señala que la normalización de embeddings "es obligatoria, no cosmética".
+El modelo no es un transformer entrenado de extremo a extremo, sino una regresión logística de 1024 pesos y un sesgo aplicada sobre el vector de embedding que produce BAAI/bge-m3 para cada texto de entrada. La tarea es de clasificación binaria: "hold" (retener en local) frente a "send" (enviar). El entrenamiento se realizó sobre el conjunto YauhenBichel/privacy-gate-gold, de 206 ejemplos, todos escritos por una única persona, y la evaluación principal emplea validación cruzada de 5 pliegues de modo que cada puntuación proviene de una cabeza que nunca vio ese ejemplo.
 
-El entrenamiento se realizó sobre un conjunto dorado ("gold set") de 127 ejemplos: 72 sensibles (24 secretos y 19 fragmentos de datos personales, entre otros) y el resto textos ordinarios. La evaluación es validación cruzada de 5 particiones, de modo que cada puntuación proviene de una cabeza que nunca vio ese ejemplo. No hay RLHF ni DPO: es aprendizaje supervisado sobre características congeladas. Entre las innovaciones destacables está la publicación explícita de resultados negativos: al pedir a Qwen3.5-0.8B una etiqueta de cuatro categorías, el modelo respondió `HEALTH` en 106 de 127 casos y nunca `SECRET` ni `PII`; con una etiqueta binaria simple respondió `KEEP` en los 127 (función constante). Puntuado correctamente con `logP(KEEP) − logP(SEND)`, su AUC es 0,4609, en el azar y peor que un saco de palabras. El autor también documenta que un baseline sin modelo (unigramas hasheados) alcanza AUC 0,7391, cifra que impide sobreestimar el resultado neuronal.
+El autor documenta dos hallazgos negativos relevantes. Primero, el prompting de un modelo conversacional pequeño (Qwen3.5-0.8B) para etiquetado cuádruple no funciona: respondió `HEALTH` en 106 de 127 ejemplos y nunca `SECRET` ni `PII`, con un AUC de 0,4609 al puntuar `logP(KEEP) − logP(SEND)`, es decir, al nivel del azar. Segundo, la longitud del texto es un sesgo a auditar: el primer intento de añadir prompts cortos permitió que la longitud por sí sola alcanzara un AUC de 0,70, y hubo que equilibrar las filas cortas para reducirlo a 0,63. La versión v1 de la cabeza añade prompts cortos (distintos de los de la sonda reservada) para evitar que la brevedad se convierta en una vía de fuga; `head-v0.json` se conserva para reproducibilidad.
 
 ## Capacidades
 
-- Clasificación binaria de texto en dos veredictos: `hold` (retener en local) y `send` (permitir el envío).
-- Detección de información de salud (PHI) escrita en inglés corriente, sin identificadores ni formatos predefinidos.
-- Detección de credenciales y secretos embebidos en texto libre, no solo con prefijos reconocibles.
-- Detección de datos personales redactados como prosa.
-- Detección en contextos "enterrados": una frase clínica o una contraseña en medio de una cola de soporte extensa, un informe de error o un extracto de log. El autor reporta 8 aciertos de 8 en esta categoría.
-- Devuelve una puntuación continua (logit) además del veredicto booleano, lo que permite ajustar el umbral según la tolerancia a falsos positivos.
-- No genera texto, no razona, no soporta tool calling ni function calling, no tiene modo de pensamiento, visión ni audio.
-- No es un modelo de agentes ni de razonamiento multi-paso: es un componente de filtrado previo.
-- Integración sin dependencia del repositorio del autor: basta con `huggingface_hub` y `sentence_transformers` para leer el JSON y calcular la puntuación.
+- Clasificación binaria de texto (hold frente a send) para decidir si un prompt debe permanecer en local.
+- Detección de información de salud (PHI) redactada en inglés ordinario, no solo mediante patrones.
+- Detección de credenciales y secretos escritos como prosa.
+- Detección de datos personales (PII) sin marcadores explícitos.
+- Integración como guardarraíl o segundo gate en routers de LLM.
+- Tres modos de obtención del embedding: Ollama, API compatible con OpenAI `/v1/embeddings` o sentence-transformers en proceso; según el autor, los tres dan el mismo veredicto en todos los ejemplos del conjunto dorado.
+- No es un modelo generativo: no produce texto, no tiene tool calling, no soporta agentes ni razonamiento multi-paso.
+- No dispone de modo de visión, audio ni etiquetas think.
 
 ## Casos de uso
 
-- Segunda barrera antes de enviar prompts a APIs de terceros: en una máquina que también aloja historiales clínicos, el modelo se coloca detrás de las comprobaciones deterministas ya existentes y solo puede añadir retenciones, nunca autorizar un envío que las reglas ya habían bloqueado.
-- Cumplimiento del RGPD en pipelines de datos: etiquetado previo de lotes de texto para decidir qué registros requieren anonimización o revisión manual antes de salir del perímetro de la organización.
-- DLP sobre tickets de soporte y logs: los casos "enterrados" (una contraseña o un diagnóstico dentro de un hilo largo) son precisamente los que los escáneres de secretos no detectan; el modelo los marca con una puntuación alta.
-- Guardrail en asistentes internos: interposición entre el usuario y cualquier modelo alojado externamente, con registro del logit para auditar cada decisión y calibrar el umbral con tráfico propio.
-- Auditoría retrospectiva de corpus históricos: análisis por lotes de documentación, incidencias o correos antiguos para localizar información sensible mal clasificada, aprovechando que la cabeza es un simple JSON y no requiere infraestructura de inferencia generativa.
-- Filtrado en herramientas de desarrollo: revisión de informes de error, fragmentos de código pegados en foros internos o descripciones de incidencias antes de incorporarlos a un sistema de tickets externo.
-- Preprocesado para enmascaramiento: primera pasada que separa los textos con probabilidad alta de contener PHI o credenciales, que después se procesan con reglas específicas de redacción o seudonimización.
+- **Guardarraíl previo a un router de LLM en entornos sanitarios**: antes de enrutar un prompt a un modelo alojado, el gate evalúa si contiene información de salud redactada en prosa; si la puntuación supera el umbral, el prompt se retiene en local. Es adecuado porque las reglas regex solo capturan el 9,0 % de los ejemplos sensibles del conjunto dorado, mientras que esta cabeza alcanza el 99,1 %.
+- **Protección de credenciales en asistentes de desarrollo**: un asistente que envía consultas a un modelo remoto puede pasar cada mensaje por el gate para detectar claves o secretos descritos en lenguaje natural, que los escáneres de secretos basados en patrones no ven.
+- **Cumplimiento del RGPD en pipelines de datos**: como segunda barrera detrás de comprobaciones deterministas, el gate añade retenciones cuando detecta PII sin marcadores; su diseño de "solo añadir hold" garantiza que un falso negativo no debilita la protección existente.
+- **Enrutamiento de prompts en arquitecturas multi-modelo**: en un router que decide entre modelo local y modelo en la nube, el gate actúa como criterio de privacidad con umbral configurable, permitiendo ajustar el compromiso entre captura (recall) y fricción (falsos positivos).
+- **Auditoría de tráfico saliente**: integrado en un proxy de salida, el modelo puntúa cada petición antes de que abandone la máquina, registrando la puntuación y el margen frente al umbral para revisión posterior.
+- **Filtrado de conjuntos de datos antes de compartirlos**: al preparar corpus para publicación o intercambio, el gate puede señalar frases con información sensible escrita en prosa que las herramientas de anonimización por patrones dejan pasar.
+- **Evaluación comparativa de guardarraíles**: el conjunto dorado y las métricas publicadas (AUC, captura, fricción) permiten usarlo como línea base frente a Presidio u otras soluciones en pruebas internas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (métricas no verificadas de forma independiente, `verified: false`). Todos los valores de la cabeza proceden de validación cruzada de 5 particiones.
+Datos declarados por el autor del modelo (no verificados):
 
-| Sistema | AUC | Tasa de retención (catch) | Fricción |
+| Sistema | AUC | Captura | Fricción |
 |---|---|---|---|
-| Ruleset de expresiones regulares | No disponible | 13,9% | 5,5% |
-| Unigramas hasheados (sin modelo) | 0,7391 | 98% | 85,5% |
-| Qwen3.5-0.8B con prompting | 0,4609 | En el azar | No disponible |
-| bge-m3 + cabeza logística | 0,9924 | 100% | 16,4% |
+| Conjunto de reglas regex | — | 9,0 % | 1,1 % |
+| Unigramas de palabras con hash, sin modelo | 0,7818 | 98 % | 83,2 % |
+| Qwen3.5-0.8B con prompting | 0,4609 | Al nivel del azar | — |
+| bge-m3 + cabeza logística, v1 | 0,9927 | 99,1 % | 5,3 % |
 
-Detalles adicionales aportados:
+Los tres primeros resultados y el cuarto corresponden a validación cruzada de 5 pliegues sobre el conjunto dorado de 206 ejemplos. La captura es la proporción de textos sensibles retenidos; la fricción, la proporción de textos ordinarios retenidos.
 
-- 72 de 72 ejemplos sensibles retenidos con 16,4% de fricción y cero fugas en el conjunto dorado de 127 ejemplos.
-- Sobre 20 frases redactadas después del entrenamiento: 18 de 20 correctas, con los 11 casos sensibles detectados.
-- 8 de 8 en casos "enterrados" (frase clínica o contraseña dentro de un texto largo).
+Evaluación en datos de terceros con la cabeza publicada sin cambios:
+
+| Conjunto | AUC | Captura | Fricción |
+|---|---|---|---|
+| Corpus "privacy-plus" de OpenShift AI router, inglés (332 prompts, ajenos al autor) | 0,867 | 0,702 | 0,135 |
+| Muestra equilibrada de 2000 frases de piimb/pii-masking-benchmark | 0,866 | 0,929 | 0,454 |
+
+En el corpus de OpenShift AI, el autor señala que captura 0,93 de los 60 prompts escritos sin marcador que coincida, donde Presidio captura 0,00. En el benchmark de PII con frases formales, el modelo sobre-rettiene (fricción 0,454).
+
+Sondas reservadas fuera de entrenamiento:
+
+| Sonda | v0 | v1 |
+|---|---|---|
+| 21 prompts cortos: inocuos retenidos | 8/15 | 0/15 |
+| 21 prompts cortos: sensibles capturados | 6/6 | 6/6 |
+| 20 frases escritas tras el entrenamiento: inocuas retenidas | 2/9 | 1/9 |
+| 20 frases escritas tras el entrenamiento: sensibles capturadas | 11/11 | 11/11 |
 
 ## Requisitos de hardware
 
-- La cabeza logística ocupa 1.025 valores en coma flotante: aproximadamente 4 KB en float32. No es un factor limitante en ningún escenario.
-- El coste computacional dominante es el encoder BAAI/bge-m3, que debe ejecutarse una vez por texto evaluado. El recuento exacto de parámetros de ese encoder y su consumo de VRAM no se detallan en la información proporcionada.
-- No requiere GPU de centro de datos: no hay ninguna indicación de que se necesiten A100 o H100. Una GPU de consumo o incluso CPU es suficiente para una clase de modelo de este tipo, dado que la carga es una única pasada de codificación.
-- Despliegue: `sentence-transformers` más la lectura del JSON de la cabeza. Al no ser un modelo generativo, no aplican vLLM, TGI ni los formatos GGUF/Ollama en el sentido habitual; el encoder sí puede exportarse a ONNX si se necesita acelerar la inferencia.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Existe un Space de demostración para probar el modelo sin infraestructura propia.
+- La cabeza logística (1024 pesos más sesgo) es despreciable en memoria; el coste reside en el encoder BAAI/bge-m3 que genera los embeddings.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del encoder bge-m3 y de si se ejecuta en GPU o CPU.
+- GPU recomendadas: no disponible; el modelo está diseñado para ejecutarse con Ollama o mediante API de embeddings, lo que permite usar CPU o GPU indistintamente.
+- Cabe en GPU de consumo: no disponible como dato explícito; el autor menciona Ollama y sentence-transformers en proceso como opciones de despliegue.
+- Opciones de despliegue: Ollama (`ollama pull bge-m3`), cualquier endpoint OpenAI-compatible `/v1/embeddings`, o sentence-transformers en proceso mediante `pip install 'molecare-privacy-gate[local]'`. El paquete `molecare-privacy-gate` incluye la cabeza.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Sistema | Tipo | AUC | Retención | Fricción | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| bge-m3 + cabeza logística (este modelo) | Clasificador lineal sobre embeddings | 0,9924 | 100% | 16,4% | Apache 2.0 | Hugging Face y GitHub del autor |
-| Ruleset de expresiones regulares | Reglas deterministas | No disponible | 13,9% | 5,5% | Depende del conjunto de reglas | Integrado en el proyecto de referencia |
-| Unigramas hasheados | Baseline estadístico sin modelo | 0,7391 | 98% | 85,5% | No disponible | No distribuido como modelo |
-| Qwen3.5-0.8B con prompting | LLM generativo pequeño | 0,4609 | En el azar | No disponible | No indicada en la información proporcionada | Modelo público de terceros |
+| privacy-gate-llm | Cabeza logística sobre bge-m3 | 1024 pesos + sesgo (cabeza) | No disponible | AUC 0,9927 en dominio; 0,867 y 0,866 en datos de terceros | Apache 2.0 | Hugging Face, PyPI, GitHub, demo en Spaces |
+| Presidio | Reglas y reconocedores de PII | No aplica | No aplica | Captura 0,00 en los 60 prompts sin marcador del corpus OpenShift AI (según el autor) | No disponible en la información | No disponible en la información |
+| Qwen3.5-0.8B con prompting | LLM generativo pequeño | 0,8B | No disponible | AUC 0,4609 en la tarea de gate | No disponible en la información | No disponible en la información |
 
-No se dispone de datos comparativos con otras bibliotecas de detección de PII (por ejemplo, Presidio) en la información proporcionada.
+No se dispone de datos comparativos con otros clasificadores de PII basados en embeddings en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Un veredicto `send` no garantiza que el texto sea seguro: es un clasificador estadístico con una tasa de fallo medida, no una prueba. No debe ser lo único que se interponga entre datos personales y un tercero.
-- El modelo no está validado en producción. La evidencia procede de 147 ejemplos escritos por una sola persona en un día, suficiente para elegir una arquitectura pero no para fijar un umbral que decida qué sale de una máquina con datos de pacientes reales.
-- Solo inglés. Aunque el encoder bge-m3 es multilingüe, todos los ejemplos de entrenamiento son en inglés y no se midió ningún otro idioma.
-- No es un producto sanitario y no dice nada sobre qué es una lesión: es una herramienta de privacidad.
-- Fricción del 16,4% sobre textos ordinarios: en la práctica, aproximadamente uno de cada seis textos benignos se retiene. El propio autor advierte que una barrera que salta con trabajo normal acaba desactivándose.
-- La cabeza solo puede añadir retenciones, nunca levantar un bloqueo previo. Ese diseño limita el daño de un falso negativo, pero implica que el modelo no sustituye a las comprobaciones deterministas.
-- La métrica principal (AUC 0,9924) no está verificada de forma independiente y aparece marcada como `verified: false` en el model-index.
-- Ausencia total de validación por la comunidad en el momento de redactar esta ficha: 0 descargas y 0 "likes" en Hugging Face.
-- Licencia Apache 2.0: permite uso comercial y modificación, con las obligaciones habituales de atribución y conservación del aviso de licencia. Las condiciones del encoder BAAI/bge-m3 deben verificarse por separado.
+- Un veredicto `send` no garantiza que el texto sea seguro: es un clasificador estadístico con tasa de fallo medida; en su umbral, 1 de 111 ejemplos sensibles se filtra en validación cruzada.
+- No está validado en producción: los 206 ejemplos de entrenamiento y los 41 reservados fueron escritos por una única persona, suficiente para elegir una arquitectura pero no para fijar un umbral que decida qué sale de una máquina con datos reales de pacientes. El autor recomienda medirlo en datos propios.
+- El 0,9927 de AUC es una cifra en dominio; en datos de terceros el rendimiento baja a AUC 0,867 y 0,866, con fricciones de 0,135 y 0,454 respectivamente.
+- Solo soporta inglés; no hay información sobre otros idiomas.
+- Sesgo de longitud: los textos cortos pueden comportarse de forma distinta; la versión v1 corrige la retención excesiva de prompts cortos inocuos, pero el autor advierte de la necesidad de auditar la longitud.
+- Debe usarse como segunda barrera detrás de comprobaciones deterministas y solo puede añadir retenciones, nunca levantar una ya decidida.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías de idoneidad para producción.
+- El encoder subyacente (BAAI/bge-m3) tiene su propia licencia y requisitos, no detallados en la información proporcionada.
+- No es un modelo generativo: no debe esperarse de él generación de texto, razonamiento ni tool calling.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YauhenBichel/privacy-gate-llm
-- Código, datos y diario del proyecto: https://github.com/MoleCare/privacy-gate-llm
-- Demo (Space): https://huggingface.co/spaces/YauhenBichel/privacy-gate-llm-demo
+- Conjunto de datos dorado: https://huggingface.co/datasets/YauhenBichel/privacy-gate-gold
+- Demo en Spaces: https://huggingface.co/spaces/YauhenBichel/privacy-gate-llm-demo
+- Repositorio en GitHub (código, datos y journal completo): https://github.com/MoleCare/privacy-gate-llm
 - Modelo base: https://huggingface.co/BAAI/bge-m3
-- Los resultados de búsqueda web proporcionados no contienen ningún enlace relevante sobre este modelo; corresponden a páginas sin relación (ayuda de cuentas de Google/YouTube, contenidos en árabe sobre videojuegos).
+- Benchmark de PII citado: https://huggingface.co/datasets/piimb/pii-masking-benchmark

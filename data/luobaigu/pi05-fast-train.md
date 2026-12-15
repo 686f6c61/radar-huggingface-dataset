@@ -2,87 +2,80 @@
 
 ## Resumen
 
-pi05-fast-train es un paquete de entrenamiento autocontenido publicado por el usuario luobaigu en Hugging Face, orientado a la aceleracion del ajuste fino supervisado (SFT) de parametros completos del modelo Pi0.5, un modelo de vision-lenguaje-accion (VLA) para robotica. No se trata de un modelo nuevo en si, sino de un bundle que agrupa los pesos base oficiales, un entorno de ejecucion de Python y el codigo fuente necesario para reproducir el entrenamiento.
+`luobaigu/pi05-fast-train` es un paquete de entrenamiento (bundle) para ajuste fino supervisado (SFT) de parámetros completos del modelo Pi0.5, un modelo de visión-lenguaje-acción (VLA) orientado a robótica. Lo publica el usuario `luobaigu` en Hugging Face y no contiene un modelo original, sino un conjunto de scripts, pesos base, entorno y dependencias que aceleran el entrenamiento de Pi0.5 sobre datos propios.
 
-El paquete incluye los pesos base FP32 oficiales de `openpi_pytorch` (unos 12,49 GiB en `model.safetensors`), un runtime Conda relocalizable con Python 3.11 y PyTorch 2.7.1+cu128, y el codigo fuente de RLinf junto con sus dependencias de rendimiento. La propuesta tecnica se centra en optimizaciones de entrenamiento: FSDP con `SHARD_GRAD_OP` sobre 46 handles, desactivacion del checkpointing de activaciones, deteccion automatica de NCCL NVL y compilacion regional con `torch.compile` sobre `RMSNorm` y `FeedForward` con `emulate_precision_casts=True`.
+El bundle incluye pesos base de `openpi_pytorch` en FP32 (`model.safetensors`, unos 12,49 GiB), un runtime Conda de Python 3.11 con PyTorch 2.7.1+cu128, el código fuente de RLinf para SFT y el tokenizador de PaliGemma. La aceleración se logra mediante FSDP con `SHARD_GRAD_OP` en 46 handles, checkpointing de activaciones desactivado, detección automática de `NCCL NVL` y compilación regional con `torch.compile` sobre `RMSNorm` y `FeedForward` con `emulate_precision_casts=True`.
 
-La relevancia de este repositorio es practica: reduce la friccion para reproducir un pipeline de SFT de un VLA sobre hardware multi-GPU, sin necesidad de Docker ni privilegios de root. El repositorio tiene un tamano de 0,0 GB, cero descargas y un like en el momento de la consulta, y no declara licencia ni idiomas soportados.
+Es relevante porque propone un flujo reproducible y de un solo paso para entrenar Pi0.5 en hardware modesto (se menciona una mejora de ~1,63x en 4xA6000 con el modo LoRA), eliminando la necesidad de Docker o permisos de root. El repositorio ocupa 17,5 GB y no dispone de licencia, idiomas ni métricas de benchmarks declarados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-lenguaje-accion) basada en Pi0.5; pesos en PyTorch (formato `openpi_pytorch`) |
+| Arquitectura | VLA basada en Pi0.5 (vision-lenguaje-accion), pesos de `openpi_pytorch` en FP32 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos incluidos son FP32) |
+| Tipos de cuantizacion | no disponible (pesos base en FP32) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`model.safetensors`, FP32, ~12,49 GiB) |
+| Formato de pesos | safetensors (`model.safetensors`, ~12,49 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El bundle se apoya en Pi0.5, un modelo VLA que combina percepcion visual, instrucciones en lenguaje natural y generacion de acciones motoras. Los pesos incluidos son los oficiales de `openpi_pytorch` en FP32, compatibles con carga mediante `strict=True`, lo que sugiere una correspondencia exacta entre el state dict y la definicion del modelo. El tokenizador incluido es el de PaliGemma (`big_vision/paligemma_tokenizer.model`), lo que vincula la parte de lenguaje del modelo con la familia PaliGemma.
+El repositorio no describe la arquitectura interna de Pi0.5 más allá de su naturaleza VLA y de su implementación en `openpi_pytorch`. El paquete está diseñado para SFT de parámetros completos con FSDP (`SHARD_GRAD_OP` repartido en 46 handles), sin checkpointing de activaciones, y con compilación regional de `RMSNorm` y `FeedForward` mediante `torch.compile` con `emulate_precision_casts=True`, lo que según el autor no introduce cambios semánticos. Se detecta automáticamente `NCCL NVL` para la comunicación entre GPUs.
 
-El entrenamiento se realiza con SFT de parametros completos usando FSDP con la estrategia `SHARD_GRAD_OP` sobre 46 handles, con checkpointing de activaciones desactivado (lo que aumenta el uso de memoria pero reduce el coste computacional) y deteccion automatica de NCCL NVL para la comunicacion entre GPUs. Ademas, se aplica `torch.compile` de forma regional sobre `RMSNorm` y `FeedForward` con `emulate_precision_casts=True`, una optimizacion que segun el autor no altera la semantica del modelo. No se detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+Como alternativa, se ofrece un modo LoRA sobre las proyecciones de atención `q/k/v/o_proj` con `r=16`, `alpha=32`, `lr=2e-4` y `reduce_dtype=fp32`, que el autor reporta como ~1,63x más rápido en 4xA6000 y con menor consumo de VRAM. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; el código incluido es el de RLinf para SFT.
 
 ## Capacidades
 
-- Generacion de acciones roboticas a partir de observaciones visuales e instrucciones en lenguaje natural (paradigma VLA).
-- Percepcion visual integrada mediante el tokenizador y el codificador de PaliGemma.
-- Ajuste fino supervisado de parametros completos sobre datos propios de robotica.
-- Entrenamiento distribuido multi-GPU mediante FSDP con `SHARD_GRAD_OP`.
-- Compilacion regional con `torch.compile` para acelerar capas concretas (`RMSNorm`, `FeedForward`).
-- Ejecucion en bare-metal sin Docker ni root gracias al runtime Conda relocalizable.
-- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingues: no disponible en la informacion proporcionada.
+- Entrenamiento y ajuste fino supervisado de un modelo VLA (visión-lenguaje-acción) para tareas robóticas.
+- Ejecución de SFT de parámetros completos con FSDP o, alternativamente, con LoRA sobre atención.
+- Compilación regional con `torch.compile` para acelerar `RMSNorm` y `FeedForward`.
+- Detección automática de `NCCL NVL` para topologías multi-GPU.
+- Flujo de arranque guiado por agente (Codex / Claude Code) a través de `SKILL.md`.
+- Runtime relocatable de Python 3.11 + PyTorch 2.7.1+cu128 ejecutable sin Docker ni root.
+- Tokenizador PaliGemma incluido en `assets/tokenizer/`.
+- Capacidades de inferencia o de agente del modelo Pi0.5 subyacente: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion en VLA: el bundle permite reproducir el SFT de Pi0.5 sobre un dataset propio de robotica sin tener que reconstruir el entorno de entrenamiento desde cero, gracias a los pesos base y al runtime incluidos.
-- Ajuste fino en laboratorio con pocas GPUs: la combinacion de FSDP `SHARD_GRAD_OP` y checkpointing desactivado esta pensada para repartir el estado del optimizador y los gradientes entre varias GPU, lo que facilita entrenar en nodos de 4 a 8 aceleradores.
-- Despliegue en entornos sin contenedores: el runtime Conda relocalizable con Python 3.11 y PyTorch 2.7.1+cu128 permite ejecutar el entrenamiento en maquinas bare-metal donde no se dispone de Docker ni permisos de root.
-- Reproducibilidad de experimentos: al fijar versiones de PyTorch, CUDA, RLinf y dependencias de OpenCV, el bundle reduce la variabilidad entre ejecuciones y facilita comparar resultados entre investigadores.
-- Optimizacion de throughput de entrenamiento: el uso de `torch.compile` regional sobre `RMSNorm` y `FeedForward` y la deteccion automatica de NCCL NVL estan orientados a reducir el tiempo por paso en clusters con NVLink.
-- Base para pipelines de robotica de proposito general: los pesos Pi0.5 en FP32 sirven como punto de partida para adaptar el modelo a tareas de manipulacion concretas mediante SFT con datos de teleoperacion o demostraciones.
+- Ajuste fino de un VLA para manipulación robótica con datos propios: el bundle permite lanzar SFT de parámetros completos sobre un dataset local usando `skill/scripts/launch_train.sh` y el `SKILL.md` como guía, sin montar infraestructura adicional.
+- Entrenamiento en clústeres multi-GPU sin Docker: el runtime Conda relocatable y la detección automática de `NCCL NVL` permiten ejecutar en máquinas bare-metal con 4xA6000 o similar, reduciendo la fricción de despliegue.
+- Prototipado rápido con LoRA: para iterar sobre datasets pequeños o hardware limitado, el modo LoRA (`r=16, alpha=32, lr=2e-4`) reduce el coste de entrenamiento y el consumo de VRAM frente al ajuste completo.
+- Integración en pipelines de RLinf: al incluir el código fuente de RLinf y sus dependencias de rendimiento, el bundle sirve como base para experimentos de SFT dentro de ese framework.
+- Automatización del setup mediante agentes de código: `SKILL.md` está pensado para que Codex o Claude Code configuren el entorno y lancen el entrenamiento a partir de una instrucción en lenguaje natural.
+- Reproducibilidad de experimentos: los pesos base en FP32 compatibles con `strict=True` y el tokenizador PaliGemma permiten reproducir exactamente el punto de partida del ajuste fino.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de rendimiento declarado es la mejora de ~1,63x del modo LoRA frente al ajuste completo en 4xA6000, sin cifras absolutas de latencia ni throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; los pesos FP32 ocupan aproximadamente 12,49 GiB, por lo que la inferencia en FP32 requiere al menos ese espacio mas overhead de activaciones y contexto.
-- El entrenamiento de parametros completos con FSDP `SHARD_GRAD_OP` y checkpointing de activaciones desactivado implica un consumo de memoria elevado por GPU; el numero minimo de GPUs no se especifica.
-- GPU recomendadas: no disponible; la mencion a NCCL NVL sugiere un cluster con NVLink (por ejemplo, A100/H100 con NVSwitch), pero no se confirma.
-- Cabe en GPU consumer: no disponible; con 12,49 GiB en FP32, una GPU de 24 GB podria alojar los pesos, pero el entrenamiento completo no es viable en una sola consumer GPU segun la configuracion descrita.
-- Opciones de despliegue: el bundle esta orientado a entrenamiento con PyTorch, FSDP y `torch.compile`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. Los pesos base en FP32 ocupan ~12,49 GiB, por lo que el ajuste fino completo requiere bastante más memoria (estados de optimizador, gradientes y activaciones).
+- GPU recomendadas: el autor cita 4xA6000 como referencia para el modo LoRA; no se especifican otras configuraciones.
+- Cabe en GPU de consumo: no disponible; el bundle está orientado a entrenamiento multi-GPU, no a inferencia en consumer.
+- Opciones de despliegue: el bundle no está pensado para servir el modelo; se ejecuta como entorno de entrenamiento (Conda + PyTorch 2.7.1+cu128) con FSDP. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; solo la mejora relativa de ~1,63x con LoRA en 4xA6000.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| pi05-fast-train (Pi0.5) | no disponible | no disponible | no disponible | Hugging Face (`luobaigu/pi05-fast-train`) | Bundle de entrenamiento SFT con pesos FP32 y runtime |
-| OpenPI / Pi0 (oficial) | no disponible | no disponible | no disponible | Repositorio oficial `openpi` | Referencia oficial de la que derivan los pesos incluidos |
-| Otros VLA roboticos (p. ej. RT-2, OpenVLA) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
-
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos alternativos en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento de Pi0.5 frente a otras alternativas VLA.
 
 ## Limitaciones y advertencias
 
-- El repositorio no declara licencia, lo que impide determinar si el uso comercial esta permitido; es imprescindible contactar con el autor o consultar la licencia de los pesos oficiales de Pi0.5 antes de usarlo en produccion.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que limita la evaluacion de su idoneidad para tareas multilingues o con instrucciones largas.
-- Al ser un bundle de entrenamiento y no un modelo afinado para una tarea concreta, su rendimiento en robotica real depende del dataset de SFT que se utilice.
-- El checkpointing de activaciones esta desactivado, lo que incrementa el consumo de memoria y puede provocar OOM en configuraciones con pocas GPU o VRAM limitada.
-- El repositorio tiene cero descargas y un unico like, y fue creado y actualizado el mismo dia; no hay evidencia de validacion por parte de la comunidad.
-- No se han publicado benchmarks ni resultados de evaluacion, por lo que no es posible verificar las ganancias de rendimiento que sugiere el autor.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada, aunque son riesgos inherentes a los modelos de lenguaje y vision-lenguaje subyacentes.
+- No se declara licencia: el uso comercial de los pesos base de Pi0.5 y del código de RLinf queda sujeto a las licencias de sus proyectos originales, que no se detallan en este repositorio.
+- No es un modelo listo para inferencia: es un bundle de entrenamiento; no se documentan capacidades de despliegue ni de servicio.
+- No se especifican idiomas soportados ni longitud de contexto.
+- No hay benchmarks ni métricas de calidad publicadas; el rendimiento real del modelo ajustado no está cuantificado.
+- El modo LoRA y la compilación regional son optimizaciones del autor sin validación externa publicada; conviene verificar los resultados en el propio hardware.
+- El repositorio ocupa 17,5 GB, lo que exige espacio en disco y ancho de banda considerables para su descarga.
+- El flujo depende de `SKILL.md` y de scripts de arranque propios; cambios en el entorno (versiones de PyTorch/CUDA, topología NCCL) pueden romper la reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/luobaigu/pi05-fast-train
-- Repositorio oficial OpenPI (referencia de los pesos base): no disponible en la informacion proporcionada
-- Paper de Pi0.5: no disponible en la informacion proporcionada
-- Repositorio RLinf: no disponible en la informacion proporcionada
-- Tokenizador PaliGemma (`big_vision`): no disponible en la informacion proporcionada
+- `SKILL.md`: https://huggingface.co/luobaigu/pi05-fast-train/resolve/main/SKILL.md

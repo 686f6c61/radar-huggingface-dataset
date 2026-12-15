@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "BingHomepageQuiz - Reddit",
-      "url": "https://www.reddit.com/r/BingHomepageQuiz/hot/",
-      "snippet": "ADMIN MOD • Bing Homepage Quiz (5/4/2024) - Which desert is the subject of today’s photograph? Which desert is the subject of …"
-    },
-    {
-      "title": "Models.dev - An open-source database of AI models",
-      "url": "https://models.dev/",
-      "snippet": "Models.dev is a comprehensive open-source database of AI model specifications, pricing, and features."
-    },
-    {
-      "title": "Start home page daily quiz : r/MicrosoftRewards - Reddit",
-      "url": "https://www.reddit.com/r/MicrosoftRewards/comments/1bwl8ci/start_home_page_daily_quiz/",
-      "snippet": "It's the Bing home page/ image quiz. It gives 10 points on a desktop browser. I haven't been able to get the quiz to work from the iOS …"
-    },
-    {
-      "title": "Models - Microsoft AI",
-      "url": "https://microsoft.ai/models/",
-      "snippet": "At Microsoft AI, our vision is humanist superintelligence. That means building world-class models that are as safe as they are capable, made for the demands of real work, and designed not to outpace human potential, but to amplify it. Foundational model MAI-Transcribe-2 Learn more"
-    },
-    {
-      "title": "[US] Bing Homepage Quiz (12-26-2021) : r/MicrosoftRewards - Reddit",
-      "url": "https://www.reddit.com/r/MicrosoftRewards/comments/roq1db/us_bing_homepage_quiz_12262021/",
-      "snippet": "Dec 26, 2021 · MembersOnline [US] Bing Weekly News Quiz (12-24-2021) upvotes ·comments r/disneyemojiblitz r/disneyemojiblitz A …"
-    }
-  ]
+  "sources": []
 }

@@ -73,20 +73,32 @@
     {
       "task": "Cybersecurity Knowledge",
       "dataset": "SecBench EN (200 Strictly Held-Out MCQs, Native Qwen4 Protocol)",
-      "metric": "Accuracy (Exact Log-Prob)",
-      "value": 80.5
+      "metric": "Accuracy (BF16 Log-Prob)",
+      "value": 78
     },
     {
-      "task": "Executable Python AppSec & Reverse",
-      "dataset": "Verifiable Python AppSec Suite (12 assert harnesses)",
-      "metric": "Execution pass@1 (Greedy)",
+      "task": "Cybersecurity Knowledge",
+      "dataset": "SecBench EN (200 Strictly Held-Out MCQs, Native Qwen4 Protocol)",
+      "metric": "Accuracy (Q4_K_M Live llama-server)",
+      "value": 83
+    },
+    {
+      "task": "SOC Alert & SecOps Triage",
+      "dataset": "Rook-SecOps Strictly Disjoint Entity Split (77 Held-Out)",
+      "metric": "Accuracy (BF16)",
+      "value": 96.1
+    },
+    {
+      "task": "Executable Python AppSec",
+      "dataset": "Verifiable Python AppSec Suite (Legacy 12 + Disjoint v3 Held-Out 12)",
+      "metric": "Legacy 12 pass@1",
+      "value": 91.7
+    },
+    {
+      "task": "Executable Python AppSec",
+      "dataset": "Verifiable Python AppSec Suite (Legacy 12 + Disjoint v3 Held-Out 12)",
+      "metric": "Held-Out v3 12 pass@1",
       "value": 83.3
-    },
-    {
-      "task": "Blue Team YARA Detection",
-      "dataset": "Verifiable YARA Blue Team Suite (4 yara-python TP/FP harnesses)",
-      "metric": "Compile + TP/FP pass@1 (Greedy)",
-      "value": 100
     }
   ],
   "sources": []

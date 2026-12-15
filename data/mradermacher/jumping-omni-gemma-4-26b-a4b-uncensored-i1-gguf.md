@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Jumping-Omni-Gemma-4-26B-A4B-Uncensored-i1-GGUF es una cuantizacion GGUF en formato i1 (imatrix) del modelo Jumping-Omni-Gemma-4-26B-A4B-Uncensored, publicado por el usuario mradermacher en Hugging Face. Se trata de un derivado de la familia Gemma 4 de Google, en una variante de aproximadamente 26 mil millones de parametros con arquitectura de mezcla de expertos (MoE) y unos 4 mil millones de parametros activos por token, segun indica el sufijo "A4B" del nombre. La etiqueta "Uncensored" sugiere que el modelo original ha sido modificado para reducir los filtros de seguridad y rechazo.
+Jumping-Omni-Gemma-4-26B-A4B-Uncensored-i1-GGUF es una cuantizacion en formato GGUF del modelo base master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored, publicada por mradermacher. El modelo original es una variante "abliterated" y "uncensored" de la familia Gemma 4 de 26B con arquitectura MoE (Mixture of Experts), en la que se activan aproximadamente 4B parametros por token (de ahi el sufijo A4B). El modelo base ha sido sometido a un proceso de abliteration y post-entrenamiento orientado a eliminar rechazos (zero-refusal, dual-mode-uncensored), manteniendo capacidades de codigo, tool calling y multimodalidad.
 
-El modelo base (master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored) ha sido reempaquetado por mradermacher en un amplio abanico de cuantizaciones (desde IQ1_S hasta Q6_K, pasando por Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, etc.), empleando pesos ponderados con matriz de importancia (imatrix) para preservar la calidad en los niveles de compresion mas agresivos. El repositorio ocupa 23,1 GB y contiene 25.233.142.046 parametros reales segun los safetensors de referencia.
+Esta ficha describe la version cuantizada con metodos i1 (imatrix) generada por mradermacher, que ofrece un amplio rango de cuantizaciones desde IQ1_S (8,4 GB) hasta Q6_K, permitiendo ejecutar un modelo MoE de ~25,2B parametros totales en hardware de consumo. El repositorio ocupa 301 GB e incluye tanto cuantizaciones dinamicas i1 como archivos imatrix para generar cuantizaciones propias. La licencia declarada es Apache 2.0.
 
-La relevancia de esta ficha es acotada: el repositorio no incluye model card descriptiva, no declara licencia, idiomas ni pipeline, y no se han publicado resultados de benchmarks. Ademas, el modelo base no es un lanzamiento oficial de Google, sino una variante no oficial, por lo que cualquier evaluacion debe tomarse con cautela y verificar el origen antes de un uso en produccion.
+La relevancia actual radica en que combina un modelo MoE de ultima generacion con capacidades multimodales y de tool calling, en una version sin restricciones de rechazo, lo que lo hace atractivo para investigadores que necesitan evaluar el comportamiento del modelo sin filtros de contenido y para desarrolladores que quieren desplegarlo en local con llama.cpp u Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) derivada de Gemma 4, segun el sufijo "A4B"; detalles exactos no disponibles |
-| Parametros totales | 25.233.142.046 (25,2 B) |
-| Parametros activos | Aproximadamente 4 B (inferido del sufijo "A4B"); no confirmado en la model card |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix) |
+| Arquitectura | MoE (Mixture of Experts) basada en transformer, familia Gemma 4 |
+| Parametros totales | 25.233.142.046 (~25,2B) |
+| Parametros activos | ~4B (sufijo A4B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (i1/imatrix) |
+| Idiomas soportados | en, zh (segun la model card del modelo base) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo permite afirmar que se trata de una arquitectura de mezcla de expertos (MoE) con unos 25,2 mil millones de parametros totales y aproximadamente 4 mil millones activos por token, segun la nomenclatura del nombre del modelo. No se detalla el numero de expertos, la funcion de enrutamiento, el tipo de atencion ni la composicion del dataset de entrenamiento.
+El modelo base emplea una arquitectura MoE (Mixture of Experts) de la familia Gemma 4, con 25,2B parametros totales y aproximadamente 4B activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. El modelo ha sido sometido a un proceso de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones) y post-entrenamiento orientado a un comportamiento "zero-refusal" y "dual-mode-uncensored". La model card menciona capacidades de coding, tool-calling y multimodalidad, lo que sugiere que el modelo base conserva la torre de vision de la familia Gemma 4.
 
-El proceso de cuantizacion documentado en la model card indica el uso de pesos ponderados por matriz de importancia (imatrix) generados a partir del modelo original, con version de cuantizacion 2 y conversion de tipo "hf". No hay informacion sobre RLHF, DPO, numero de tokens de entrenamiento ni innovaciones tecnicas adicionales. La variante "Uncensored" implica una modificacion del comportamiento de rechazo respecto al modelo base, pero no se especifica la metodologia empleada (por ejemplo, abliteration u otro ajuste).
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el modelo base. La cuantizacion i1 de mradermacher utiliza un archivo imatrix (matriz de importancia) para ponderar la cuantizacion de cada tensor, lo que mejora la calidad respecto a cuantizaciones estaticas del mismo tamano. El repositorio incluye un archivo imatrix.gguf (0,2 GB) para que los usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" del repositorio indica uso previsto para dialogos multi-turno.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que el formato GGUF puede servirse mediante infraestructura de inferencia compatible con Hugging Face.
-- Razonamiento y conocimiento general: heredado del modelo Gemma 4 base, aunque sin verificacion documentada.
-- Posible soporte multimodal: el nombre "Omni" sugiere capacidades multimodales en el modelo original, pero no se confirma en la informacion disponible.
-- Comportamiento sin censura: la variante "Uncensored" reduce los rechazos, aunque el alcance exacto no esta documentado.
-- Tool calling, agentes, modo thinking, audio o vision: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y resolucion de problemas, con modo dual (dual-mode-uncensored).
+- Generacion de codigo (etiqueta "coding" en la model card).
+- Tool calling / function calling (etiqueta "tool-calling").
+- Capacidades multimodales: el modelo es un modelo de vision; los archivos mmproj estan en el repositorio estatico (mradermacher/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF).
+- Multilingue: ingles y chino (en, zh).
+- Comportamiento sin rechazos (zero-refusal, abliterated): el modelo no aplica filtros de contenido en sus respuestas.
+- Compatible con endpoints (etiqueta "endpoints_compatible").
 
 ## Casos de uso
 
-- Despliegue local en equipos con VRAM limitada: las cuantizaciones IQ2/IQ3 (entre 8 y 12 GB aproximadamente para 25 B en MoE) permiten ejecutar el modelo en GPUs de consumo como la RTX 4090, usando llama.cpp u Ollama, con la ventaja de que solo se activan unos 4 B de parametros por token.
-- Experimentacion con modelos sin filtros: util para investigadores que estudian el comportamiento de modelos "uncensored" en tareas de analisis de sesgos, red teaming o evaluacion de salvaguardas, siempre en entornos controlados.
-- Generacion de texto creativo sin restricciones tematicas: escritura de ficcion o guiones donde los filtros estandar limitan el contenido, asumiendo la responsabilidad legal y etica del uso.
-- Servicio de chat autoalojado: mediante endpoints compatibles o vLLM con soporte GGUF, para prototipos de asistentes conversacionales en infraestructura propia.
-- Fine-tuning posterior sobre cuantizaciones altas (Q5_K_M, Q6_K): aunque el ajuste sobre GGUF es limitado, sirve como base de evaluacion antes de adaptar el modelo original en precision completa.
-- Benchmarking de tecnicas de cuantizacion: el repositorio ofrece 24 variantes del mismo modelo, lo que permite comparar la degradacion de calidad entre IQ1_S y Q6_K en una misma tarea, un caso de uso metodologico claro para investigadores de compresion.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM sin filtros de rechazo, comparando sus respuestas con las de la version original de Gemma 4 para evaluar el impacto de la abliteration en la calidad y la seguridad.
+- Generacion de codigo en entornos locales: con cuantizaciones Q4_K_M (16,9 GB) o Q5_K_M, el modelo puede ejecutarse en una GPU de consumo de 24 GB (RTX 4090) y usarse en pipelines de generacion de codigo con tool calling, sin depender de APIs externas.
+- Asistentes conversacionales sin restricciones para dominios creativos: escritura de ficcion, guiones o contenido editorial donde los filtros de rechazo de modelos comerciales resultan limitantes, aprovechando el modo dual-uncensored.
+- Analisis de imagenes en local: al ser un modelo de vision, puede procesar imagenes (con los archivos mmproj del repositorio estatico) para tareas de descripcion, OCR o extraccion de informacion, desplegado con llama.cpp.
+- Agentes autonomos multi-paso: el soporte de tool calling y el tamano MoE (~4B activos) permiten ejecutar agentes con latencia reducida en hardware local, integrandolos en flujos de automatizacion.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 20+ cuantizaciones i1 desde 8,4 GB hasta Q6_K, lo que permite a investigadores medir el impacto de la cuantizacion en calidad y velocidad para un modelo MoE de 25B.
+- Despliegue en entornos con recursos limitados: las cuantizaciones IQ2/IQ3 (9,4-13,9 GB) permiten ejecutar el modelo en GPUs de 12-16 GB o incluso en CPU con llama.cpp, manteniendo capacidades de tool calling y multimodalidad.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (25,2 B totales, ~4 B activos): las cuantizaciones IQ1_S e IQ2 rondan los 6-9 GB; IQ3 y Q4_K_S entre 11 y 15 GB; Q5_K_M y Q6_K entre 18 y 22 GB. Cifras orientativas calculadas a partir del tamano del repositorio y del numero de parametros, no publicadas por el autor.
-- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4_K_M y Q5_K_M; A100 40 GB o H100 para Q6_K y precision completa; RTX 3090 o 4080 (16 GB) para IQ3/IQ4.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB con cuantizaciones IQ2/IQ3, y en RTX 4090 con Q4/Q5.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; vLLM requiere conversion o soporte especifico de MoE en GGUF, no confirmado.
-- Latencia y throughput: no disponibles; al ser MoE con ~4 B activos, se espera un rendimiento por token superior al de un modelo denso de 25 B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (segun cuantizacion): IQ1_S ~8,4 GB; IQ2_M ~10,5 GB; IQ3_S ~12,3 GB; IQ4_XS ~14,0 GB; Q4_K_M ~16,9 GB; Q5_K_M y Q6_K por encima de 18-20 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M/Q5_K_M con comodidad; RTX 3090 (24 GB) equivalente; GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080) para cuantizaciones IQ2/IQ3; A100/H100 para el modelo sin cuantizar o cuantizaciones altas con mayor contexto.
+- Cabe en consumer GPU: si, en RTX 4090/3090 con cuantizaciones Q4_K_M o superiores; en GPUs de 12-16 GB con cuantizaciones IQ2/IQ3.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base en transformers/vLLM/TGI para la version sin cuantizar.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Jumping-Omni-Gemma-4-26B-A4B-Uncensored-i1-GGUF | 25,2 B (MoE, ~4 B activos) | No disponible | No disponible | GGUF en Hugging Face |
-| Qwen3-30B-A3B-abliterated-GGUF (mradermacher) | 30 B (MoE, ~3 B activos) | No disponible en la informacion | No disponible | GGUF en Hugging Face |
-| Gemma 4 oficial (familia) | Segun variante | No disponible | Licencia Gemma | Peso oficial de Google |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Jumping-Omni-Gemma-4-26B-A4B-Uncensored-i1-GGUF | 25,2B totales / ~4B activos (MoE) | no disponible | Apache 2.0 | GGUF | Version abliterated/uncensored, multimodal, tool calling |
+| Gemma 4 26B A4B (original) | 25,2B totales / ~4B activos (MoE) | no disponible | Apache 2.0 | safetensors/GGUF | Version oficial con filtros de seguridad |
+| Modelos MoE de ~25B con cuantizacion GGUF (p. ej. Mixtral 8x7B) | ~47B totales / ~13B activos | 32K (tipico) | Apache 2.0 | GGUF | Mayor numero de parametros activos; sin multimodalidad nativa |
+| Modelos densos de ~24B (p. ej. Qwen 2.5 32B) | 32B | 128K (tipico) | Apache 2.0 | GGUF | Denso, mayor coste de inferencia; sin abliteration |
 
-La comparacion con Qwen3-30B-A3B-abliterated es la mas directa por tratarse del mismo cuantizador y una filosofia similar (MoE con pocos parametros activos y variante sin censura), pero no se dispone de datos de rendimiento para contrastar.
+La comparativa se basa en caracteristicas generales de categoria; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card descriptiva: no hay informacion sobre licencia, idiomas, contexto ni datos de entrenamiento, lo que impide evaluar su idoneidad para produccion.
-- Origen no oficial: el modelo base no procede de Google, sino de un usuario de Hugging Face, por lo que la calidad y la integridad de los pesos no estan garantizadas.
-- Riesgo elevado de alucinacion y de contenido inapropiado: la variante "Uncensored" elimina o reduce los rechazos, lo que puede producir respuestas daninas, sesgadas o inexactas sin aviso.
-- Licencia indeterminada: al no declararse licencia, no se puede asumir permiso para uso comercial; es necesario contactar con el autor o verificar el modelo base.
-- Idiomas no declarados: no se puede confirmar el soporte de castellano ni de otros idiomas distintos del ingles.
-- Cuantizaciones muy agresivas (IQ1_S, IQ2_XXS): degradacion notable de calidad y coherencia; solo recomendables para pruebas.
-- Sin benchmarks ni evaluaciones de seguridad: no hay evidencia publica de rendimiento ni de sesgos medidos.
-- Fecha de creacion futura (2026-12-12): el repositorio parece reciente o con metadatos anomalos; conviene verificar su estado actual antes de descargarlo.
+- El proceso de abliteration y el entrenamiento "zero-refusal" pueden degradar la calidad general del modelo y aumentar el riesgo de respuestas daninas o inexactas; no se recomienda su uso en produccion sin evaluacion exhaustiva.
+- Riesgo de alucinacion: como todo LLM, puede generar informacion falsa; la ausencia de filtros de rechazo no reduce este riesgo.
+- Sesgos conocidos: no se dispone de informacion sobre sesgos especificos; el modelo base Gemma 4 puede heredar sesgos de sus datos de entrenamiento.
+- Limitaciones de contexto e idioma: solo se declaran ingles y chino; la longitud de contexto no esta disponible en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y la cuantizacion deben cumplir las condiciones de la licencia; verificar los terminos del modelo base master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored.
+- Caveat para produccion: las cuantizaciones IQ1/IQ2 tienen calidad muy reducida (la propia model card las etiqueta como "for the desperate" o "very low quality"); usar Q4_K_M o superiores para aplicaciones reales.
+- Los archivos mmproj para vision estan en el repositorio estatico, no en este repositorio i1; es necesario descargarlos por separado para usar la multimodalidad.
+- El repositorio ocupa 301 GB; descargar solo la cuantizacion necesaria.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/master-is-six/Jumping-Omni-Gemma-4-26B-A4B-Uncensored
-- Perfil del cuantizador en Hugging Face: https://huggingface.co/mradermacher
-- Perfil del cuantizador en GitHub: https://github.com/mradermacher
-- Repositorio de peticiones de modelos: https://huggingface.co/mradermacher/model_requests
-- Ejemplo de cuantizacion similar (Qwen3-30B-A3B-abliterated): https://huggingface.co/mradermacher/Qwen3-30B-A3B-abliterated-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Jumping-Omni-Gemma-4-26B-A4B-Uncensored-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Jumping-Omni-Gemma-4-26B-A4B-Uncensored-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

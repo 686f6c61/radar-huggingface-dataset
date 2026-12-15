@@ -1,0 +1,109 @@
+{
+  "schema": 2,
+  "id": "riteshdevbackup/amber-finch-3k8",
+  "slug": "riteshdevbackup-amber-finch-3k8",
+  "author": "riteshdevbackup",
+  "url": "https://huggingface.co/riteshdevbackup/amber-finch-3k8",
+  "created_at": "2026-12-15T07:21:36.000Z",
+  "updated_at": "2026-12-15T07:26:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_text",
+    "text-generation",
+    "decision",
+    "classification",
+    "calibration",
+    "tool-routing",
+    "abstention",
+    "conversational",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 8454165093,
+  "storage_human": "8.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Decision (JevBench v1.4.0)",
+      "dataset": "JevBench v1.4.0",
+      "metric": "Accuracy (all",
+      "value": 73.16
+    },
+    {
+      "task": "Decision (JevBench v1.4.0)",
+      "dataset": "JevBench v1.4.0",
+      "metric": "Accuracy (easy",
+      "value": 100
+    },
+    {
+      "task": "Decision (JevBench v1.4.0)",
+      "dataset": "JevBench v1.4.0",
+      "metric": "Accuracy (original",
+      "value": 90.28
+    },
+    {
+      "task": "Decision (JevBench v1.4.0)",
+      "dataset": "JevBench v1.4.0",
+      "metric": "Accuracy (hard",
+      "value": 50.45
+    },
+    {
+      "task": "Tool routing (When2Call)",
+      "dataset": "nvidia/When2Call (balanced)",
+      "metric": "Accuracy (4-way",
+      "value": 49.87
+    },
+    {
+      "task": "Tool routing (When2Call)",
+      "dataset": "nvidia/When2Call (balanced)",
+      "metric": "Accuracy (3-class masked)",
+      "value": 52.67
+    },
+    {
+      "task": "Tool routing (When2Call)",
+      "dataset": "nvidia/When2Call (balanced)",
+      "metric": "Macro F1 (3-class)",
+      "value": 43.83
+    },
+    {
+      "task": "NLI",
+      "dataset": "ANLI R3",
+      "metric": "Accuracy (n=600)",
+      "value": 51.67
+    },
+    {
+      "task": "Long context",
+      "dataset": "LongBench-v2 (8K",
+      "metric": "Accuracy (n=150)",
+      "value": 28.67
+    }
+  ],
+  "sources": []
+}

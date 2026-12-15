@@ -2,107 +2,109 @@
 
 ## Resumen
 
-MiniLM-v2 es una versión optimizada por Qualcomm del modelo de embeddings de frases All-MiniLM-L6-v2, desarrollado originalmente por el equipo de sentence-transformers (UKPLab). Con 22,7 millones de parámetros, mapea frases a un espacio vectorial denso de 384 dimensiones, lo que lo hace adecuado para tareas de búsqueda semántica, similitud de frases y clustering. El modelo está entrenado sobre más de mil millones de pares de frases y se distribuye en formatos preexportados (ONNX, QNN_DLC y TFLITE) listos para ejecutarse en la NPU de dispositivos Qualcomm, con tiempos de inferencia inferiores a 2 ms en la mayoría de los chipsets recientes.
+MiniLM-v2 es la exportación optimizada para dispositivos Qualcomm del modelo `sentence-transformers/all-MiniLM-L6-v2`, un transformer encoder de 22,7 millones de parámetros que proyecta frases a un espacio vectorial denso de 384 dimensiones. Lo publica Qualcomm dentro de su catálogo Qualcomm AI Hub Models, con artefactos precompilados para ejecutar en NPU de chipsets Snapdragon y Dragonwing mediante QAIRT, ONNX Runtime y TFLite.
 
-Su relevancia actual radica en la creciente demanda de modelos de embeddings ligeros que puedan ejecutarse en tiempo real en dispositivos móviles y edge, sin depender de la nube. Al estar basado en una arquitectura transformer compacta (6 capas, 384 dimensiones) y soportar cuantización w8a8, MiniLM-v2 ofrece un equilibrio entre calidad de representación y eficiencia computacional, con un consumo de memoria pico que oscila entre 1 y 107 MB según el chipset. El modelo se publica bajo licencia Apache 2.0 y está disponible en el repositorio de Qualcomm AI Hub Models.
+El modelo original se entrenó sobre más de 1.000 millones de pares de frases y está pensado para búsqueda semántica, clustering y similitud entre frases, con un tamaño en coma flotante de 86,7 MB que permite inferencia en tiempo real en móvil. Aunque la etiqueta de pipeline del repositorio es `text-generation`, la model card describe explícitamente un modelo de embeddings de frases, no un generador autoregresivo; conviene tenerlo en cuenta al integrarlo.
+
+Su relevancia actual radica en que ofrece una vía reproducible para desplegar embeddings de calidad en NPU con latencias inferiores al milisegundo en chipsets de gama alta, algo útil para búsqueda local, RAG en dispositivo y filtrado semántico sin salir del terminal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (MiniLM-L6, 6 capas, 384 dimensiones de embedding) |
-| Parametros totales | 22,7 millones |
+| Arquitectura | Transformer encoder (MiniLM, destilación de BERT) |
+| Parametros totales | 22,7 M |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128 tokens (resolucion de entrada declarada) |
-| Tipos de cuantizacion | float (FP32) y w8a8 (pesos y activaciones en 8 bits) |
-| Idiomas soportados | No disponible (el modelo original all-MiniLM-L6-v2 soporta multiples idiomas, pero no se especifica en esta version) |
+| Longitud de contexto | 128 tokens de entrada |
+| Tipos de cuantizacion | float y w8a16 (pesos 8 bits, activaciones 16 bits) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX, QNN_DLC, TFLITE (preexportados); tambien disponible en PyTorch |
+| Formato de pesos | ONNX, QNN_DLC y TFLITE (artefactos preexportados); checkpoint base en PyTorch |
+| Dimension de embedding | 384 |
+| Tamano en float | 86,7 MB |
+| Checkpoint base | sentence-transformers/all-MiniLM-L6-v2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura MiniLM-L6, descrita en el articulo "MiniLM: Deep Self-Attention Distillation for Task-Agnostic Compression of Pre-Trained Transformers" (arXiv:1908.10084). Consta de 6 capas transformer con 384 dimensiones ocultas y 6 cabezas de atencion, disenado para producir embeddings de frases de alta calidad con un coste computacional reducido. El checkpoint de partida es `sentence-transformers/all-MiniLM-L6-v2`, entrenado sobre mas de mil millones de pares de frases mediante aprendizaje contrastivo, lo que permite capturar relaciones semanticas entre oraciones.
+El modelo es un transformer encoder derivado de MiniLM, una técnica de destilación que comprime representaciones de un transformer grande (BERT) en una red mucho más pequeña manteniendo la calidad de las representaciones. El checkpoint base, `all-MiniLM-L6-v2`, se entrenó con más de 1.000 millones de pares de frases y produce embeddings de 384 dimensiones; la model card no detalla la composición exacta del dataset, el número de tokens ni si hubo fases de ajuste con RLHF o DPO.
 
-No se menciona el uso de RLHF, DPO ni otras tecnicas de alineacion, ya que se trata de un modelo de embeddings y no de generacion de texto. La innovacion principal de esta version de Qualcomm reside en la optimizacion para hardware especifico: los pesos se preexportan en formatos compatibles con la NPU de los chipsets Snapdragon y Dragonwing, y se ofrece cuantizacion w8a8 (pesos y activaciones en 8 bits) que reduce el consumo de memoria y mejora la latencia sin una degradacion significativa de la calidad, segun los datos de rendimiento publicados.
+La aportación de este repositorio no es el entrenamiento, sino la exportación: Qualcomm compila el checkpoint a ONNX, QNN_DLC y TFLite con precisión float y w8a16, y lo perfila en NPU de chipsets Snapdragon 8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite y Dragonwing IQ-8275, IQ-9075, QCS8550, QCS8450, entre otros. La librería `ai-hub-models` permite reexportar con pesos personalizados y formas de entrada propias.
 
 ## Capacidades
 
-- Generacion de embeddings de frases de 384 dimensiones para representacion semantica densa.
-- Busqueda semantica: dado un texto de consulta, recupera documentos o fragmentos relevantes por similitud coseno.
-- Similitud de frases: calcula la similitud entre pares de oraciones o parrafos.
-- Clustering de textos: agrupa documentos o mensajes por contenido tematico.
-- Clasificacion de texto: los embeddings pueden alimentar clasificadores lineales o redes pequenas para tareas como analisis de sentimiento o deteccion de spam.
-- Deduplicacion de contenido: identifica textos duplicados o casi duplicados en grandes volumenes de datos.
-- No soporta generacion de texto autoregresiva, tool calling, agentes ni razonamiento multi-paso.
-- Capacidad multilingue: no confirmada en la documentacion de esta version, aunque el modelo base all-MiniLM-L6-v2 esta entrenado con datos multilingues.
-- Optimizado para ejecucion en tiempo real en NPU de dispositivos Qualcomm, con latencias inferiores a 2 ms en chipsets recientes.
+- Generación de embeddings de frases de 384 dimensiones para similitud semántica y búsqueda vectorial.
+- Clustering y deduplicación de textos mediante distancia coseno o producto escalar.
+- Recuperación semántica en pipelines de RAG y motores de búsqueda locales.
+- Clasificación zero-shot por similitud con prototipos textuales.
+- Inferencia en tiempo real sobre NPU de Qualcomm con latencias sub-milisegundo en chipsets de gama alta.
+- Ejecución en Android y en plataformas embebidas con QAIRT, ONNX Runtime o TFLite.
+- No soporta tool calling, agentes ni razonamiento multi-paso: es un encoder, no un modelo generativo.
+- No dispone de modo de razonamiento ni etiquetas think.
+- Capacidades multilingües no documentadas en la información proporcionada.
 
 ## Casos de uso
 
-- Busqueda semantica en aplicaciones moviles: permite indexar documentos, notas o mensajes en el dispositivo y recuperarlos mediante consultas en lenguaje natural. Su tamano reducido (86,7 MB en float) y su ejecucion en NPU hacen posible una experiencia de busqueda instantanea sin conexion.
-- Clustering de tickets de soporte: los embeddings permiten agrupar automaticamente incidencias de clientes por tema, facilitando la priorizacion y el analisis de tendencias. El modelo puede ejecutarse en el servidor o en el dispositivo, segun la arquitectura.
-- Sistemas de recomendacion basados en contenido: al representar articulos, productos o noticias como vectores, se pueden calcular similitudes para sugerir elementos relacionados. Su baja latencia permite generar recomendaciones en tiempo real incluso en hardware modesto.
-- Deduplicacion de registros: en bases de datos de contactos, documentos legales o publicaciones, los embeddings ayudan a detectar entradas duplicadas comparando la similitud coseno entre vectores. El modelo es lo suficientemente ligero para procesar grandes volumenes de forma batch.
-- Clasificacion de texto en el edge: combinado con un clasificador lineal entrenado sobre los embeddings, puede realizar analisis de sentimiento, deteccion de spam o moderacion de contenido directamente en el dispositivo, reduciendo la latencia y preservando la privacidad de los datos.
-- Recuperacion aumentada por generacion (RAG) en dispositivos moviles: los embeddings pueden indexar una base de conocimiento local y recuperar fragmentos relevantes para alimentar a un LLM generativo. Su velocidad de inferencia (menos de 1 ms en Snapdragon 8 Elite) lo hace adecuado para pipelines de RAG en tiempo real.
-- Analisis de similitud de documentos legales o academicos: permite comparar rapidamente grandes colecciones de textos para encontrar referencias cruzadas o plagio, gracias a la representacion semantica densa de 384 dimensiones.
+- Búsqueda semántica en dispositivo: indexar documentos locales y recuperar los más relevantes por similitud coseno con embeddings de 384 dimensiones, sin enviar datos a la nube.
+- RAG en móvil o embebido: usar el modelo como recuperador en un pipeline donde el generador corre en local o remoto, aprovechando la latencia inferior a 1 ms en NPU para no penalizar la experiencia.
+- Deduplicación de contenidos: agrupar noticias, tickets o mensajes casi idénticos mediante clustering sobre los embeddings generados.
+- Filtrado de spam y moderación ligera: clasificar mensajes por similitud con prototipos de spam o contenido no deseado en el propio terminal.
+- Recomendación de contenido: calcular similitud entre la consulta o el historial del usuario y un catálogo de ítems preindexados.
+- Clasificación zero-shot en pipelines de etiquetado: asignar categorías comparando el embedding del texto con embeddings de descripciones de clase.
+- Enrutamiento de consultas en asistentes: decidir a qué módulo o herramienta enviar una petición según su similitud con ejemplos de cada intención.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (como MMLU, HumanEval o GLUE) en la informacion disponible, ya que se trata de un modelo de embeddings y no de un LLM generativo. Sin embargo, la model card incluye datos de rendimiento en hardware Qualcomm, que se resumen a continuacion:
+No se han publicado resultados de benchmarks de calidad (MMLU, MTEB u otros) en la información disponible. La model card sí incluye métricas de rendimiento en NPU:
 
-| Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) |
+| Chipset | Runtime | Precision | Tiempo de inferencia (ms) | Memoria pico (MB) |
 |---|---|---|---|---|
-| ONNX | float | Snapdragon X2 Elite | 0,671 | 1 - 1 |
-| ONNX | float | Snapdragon X Elite | 1,673 | 44 - 44 |
-| ONNX | float | Snapdragon 8 Gen 3 Mobile | 1,128 | 0 - 102 |
-| ONNX | float | Snapdragon 8 Gen 1 Mobile | 2,35 | 0 - 107 |
-| ONNX | float | Snapdragon 8 Elite Mobile | 0,789 | 0 - 60 |
-| ONNX | float | Snapdragon 8 Elite Gen 5 Mobile | 0,643 | 0 - 62 |
-| ONNX | w8a8 | Snapdragon X2 Elite | 0,671 | 1 - 1 |
-| ONNX | w8a8 | Snapdragon X Elite | 1,782 | 23 - 23 |
-| ONNX | w8a8 | Snapdragon 8 Gen 3 Mobile | 1,207 | 0 - 87 |
-| ONNX | w8a8 | Snapdragon 8 Gen 1 Mobile | 1,964 | 0 - 87 |
-| ONNX | w8a8 | Qualcomm Dragonwing QCS6490 | 5,267 | 0 - 3 |
-| ONNX | w8a8 | Qualcomm Dragonwing Q-8750 | 0,843 | 0 - 60 |
-
-Todos los resultados se obtuvieron utilizando la NPU como unidad de computo principal. La cuantizacion w8a8 reduce la memoria pico en algunos chipsets (por ejemplo, de 44 MB a 23 MB en Snapdragon X Elite) manteniendo latencias similares.
+| Snapdragon 8 Elite Extreme Gen 6 Mobile | ONNX | float | 0,389 | 60 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | float | 0,448 | 65 |
+| Snapdragon X2 Elite | ONNX | float | 0,471 | 1 |
+| Snapdragon 8 Elite Gen 6 Mobile | ONNX | float | 0,541 | 64 |
+| Snapdragon 8 Gen 3 Mobile | ONNX | float | 0,743 | 104 |
+| Snapdragon X Elite | ONNX | float | 1,239 | 44 |
+| Snapdragon 8 Gen 1 Mobile | ONNX | float | 1,938 | 107 |
+| Snapdragon 8 Elite Gen 5 For Galaxy Mobile | ONNX | w8a16 | 0,435 | 61 |
+| Snapdragon X2 Elite | ONNX | w8a16 | 0,438 | 1 |
+| Snapdragon X Elite | ONNX | w8a16 | 0,915 | 34 |
+| Snapdragon 8 Gen 1 Mobile | ONNX | w8a16 | 1,121 | 89 |
+| Dragonwing QCS6490 | ONNX | w8a16 | 2,454 | 3 |
+| Dragonwing Q-6690 | ONNX | w8a16 | 4,634 | 70 |
 
 ## Requisitos de hardware
 
-- Dispositivos compatibles: chipsets Qualcomm Snapdragon (8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite) y Dragonwing (QCS6490, QCS8450, IQ-8275, IQ-9075, IQ-X7181, Q-6690, Q-7790, Q-8750).
-- Memoria: el consumo pico varia entre 1 MB y 107 MB segun el chipset y la precision. La cuantizacion w8a8 reduce el uso de memoria en la mayoria de los casos.
-- Unidad de computo: NPU (no GPU ni CPU). El modelo esta optimizado para ejecutarse en la NPU de Qualcomm.
-- VRAM: no aplica, al ser un modelo para dispositivos moviles y edge.
-- Opciones de despliegue: ONNX Runtime (con QAIRT 2.45), Qualcomm AI Hub Workbench, TFLite, QNN (Qualcomm Neural Network). Tambien se puede exportar con configuraciones personalizadas mediante la libreria `qai_hub_models`.
-- Latencia: entre 0,64 ms y 6,7 ms segun el chipset y la precision. Los chipsets mas recientes (Snapdragon 8 Elite Gen 5, X2 Elite) ofrecen las mejores latencias.
-- Throughput: no se proporciona un valor explicito, pero las latencias indicadas permiten procesar cientos de frases por segundo en tiempo real.
+- VRAM estimada: 86,7 MB en float para los pesos; el pico de memoria medido en NPU oscila entre 1 MB y 188 MB según el chipset.
+- GPU recomendadas: no aplica como requisito principal; el modelo está optimizado para NPU de Qualcomm. Puede ejecutarse en CPU o GPU convencional a través del checkpoint original de sentence-transformers.
+- Cabe en cualquier GPU de consumo, incluso integradas, y en móviles de gama media; el límite práctico es el soporte de runtime (QAIRT, ONNX Runtime o TFLite) en el dispositivo.
+- Opciones de despliegue: QAIRT 2.51 con QNN_DLC, ONNX Runtime 1.30.0 con artefactos ONNX, TFLite, o la librería `ai-hub-models` para reexportar. En servidor, el checkpoint original se usa con sentence-transformers.
+- Latencia: entre 0,389 ms y 4,634 ms por inferencia en NPU según chipset y precisión; el throughput no se reporta en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension embedding | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| MiniLM-v2 (Qualcomm) | 22,7M | 384 | 128 tokens | Apache 2.0 | ONNX, TFLITE, QNN | Optimizado para NPU Qualcomm, cuantizacion w8a8 |
-| all-MiniLM-L6-v2 (original) | 22,7M | 384 | 256 tokens (tipico) | Apache 2.0 | PyTorch, ONNX | Modelo base sin optimizacion especifica de hardware |
-| all-mpnet-base-v2 | 109M | 768 | 384 tokens | Apache 2.0 | PyTorch, ONNX | Mayor calidad de embeddings, pero mas pesado y lento |
-| BGE-small-en-v1.5 | 33M | 384 | 512 tokens | MIT | PyTorch, ONNX | Alternativa ligera con buen rendimiento en busqueda semantica |
-
-La comparativa se basa en caracteristicas generales de los modelos; no se dispone de benchmarks de calidad comparativos en la informacion proporcionada. MiniLM-v2 se distingue por su optimizacion especifica para hardware Qualcomm, que no esta presente en las alternativas.
+| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Notas |
+|---|---|---|---|---|---|
+| MiniLM-v2 (Qualcomm) | 22,7 M | 128 tokens | 384 | Apache 2.0 | Exportación optimizada para NPU Qualcomm |
+| all-MiniLM-L6-v2 (original) | 22,7 M | 128 tokens | 384 | Apache 2.0 | Checkpoint base en PyTorch/sentence-transformers |
+| all-mpnet-base-v2 | 109 M | 384 tokens | 768 | Apache 2.0 | Mayor calidad, mayor coste; no disponible en este repositorio |
+| BGE-small-en-v1.5 | 33 M | 512 tokens | 384 | MIT | Alternativa común en recuperación; no disponible en este repositorio |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: a pesar de que el pipeline_tag en Hugging Face indica `text-generation`, MiniLM-v2 produce embeddings y no genera texto. No debe utilizarse para tareas de generacion de lenguaje.
-- Longitud de contexto limitada: la resolucion de entrada declarada es de 128 tokens, lo que restringe la longitud de las frases o parrafos que pueden procesarse de una sola vez. Textos mas largos requieren truncamiento o estrategias de fragmentacion.
-- Idiomas soportados: no se especifican en la documentacion de esta version. Aunque el modelo base all-MiniLM-L6-v2 es multilingue, no se garantiza el mismo comportamiento en esta adaptacion.
-- Dependencia de hardware Qualcomm: el rendimiento optimo (latencias inferiores a 2 ms) solo se alcanza en chipsets Qualcomm con NPU. En otras plataformas, el modelo puede ejecutarse pero sin las optimizaciones declaradas.
-- Sesgos potenciales: al estar entrenado sobre pares de frases de internet, los embeddings pueden reflejar sesgos presentes en los datos de entrenamiento. No se han publicado evaluaciones de sesgo para esta version.
-- Riesgo de alucinacion: no aplica, al no generar texto. Sin embargo, los embeddings pueden producir falsos positivos en tareas de similitud si los textos son semanticamente ambiguos.
-- Restricciones de uso comercial: la licencia Apache 2.0 permite uso comercial sin restricciones, pero se recomienda revisar los terminos de Qualcomm AI Hub para el despliegue en sus plataformas.
+- La etiqueta de pipeline `text-generation` no se corresponde con la función real del modelo: es un encoder de embeddings, no un generador de texto.
+- Ventana de entrada limitada a 128 tokens; textos más largos deben truncarse o dividirse en fragmentos.
+- Los idiomas soportados no están documentados en la información proporcionada; el checkpoint base está orientado principalmente a inglés.
+- Riesgo de alucinación no aplica en sentido estricto, pero la similitud semántica puede producir recuperaciones irrelevantes en dominios muy especializados.
+- Sesgos heredados del corpus de entrenamiento de all-MiniLM-L6-v2, no auditados en esta ficha.
+- Licencia Apache 2.0 permisiva para uso comercial, con obligación de conservar avisos de licencia.
+- Los artefactos preexportados están atados a versiones concretas de QAIRT (2.51) y ONNX Runtime (1.30.0); cambios de versión pueden requerir reexportación.
+- El rendimiento reportado corresponde a NPU Qualcomm; en CPU o GPU convencional la latencia será mayor y no está documentada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qualcomm/MiniLM-v2
-- Pagina del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/compute/models/minilm_v2
-- Repositorio de Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/tree/main/src/qai_hub_models/models/minilm_v2
-- Articulo de MiniLM (arXiv): https://arxiv.org/abs/1908.10084
-- Implementacion original de sentence-transformers: https://github.com/UKPLab/sentence-transformers
+- Repositorio Hugging Face: https://huggingface.co/qualcomm/MiniLM-v2
+- Página del modelo en Qualcomm AI Hub: https://aihub.qualcomm.com/models/minilm_v2
+- Librería Qualcomm AI Hub Models (GitHub): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/minilm_v2
+- Workbench de Qualcomm AI Hub: https://workbench.aihub.qualcomm.com
+- Implementación base en sentence-transformers: https://github.com/UKPLab/sentence-transformers
+- Paper MiniLM (arXiv:1908.10084): https://arxiv.org/abs/1908.10084

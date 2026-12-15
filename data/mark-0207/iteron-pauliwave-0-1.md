@@ -2,105 +2,115 @@
 
 ## Resumen
 
-Iteron PauliWave 0.1 es una red neuronal de 17.730.218 parametros que aprende una funcion de onda neural antisimetrica universal para sistemas atomicos y moleculares. Lo desarrolla el usuario mark-0207 y se publica bajo licencia Apache 2.0. No es un modelo de lenguaje: es un modelo cientifico de aprendizaje automatico que aproxima la solucion de la ecuacion de Schrodinger electronica directamente desde el hamiltoniano ab initio, sin depender de etiquetas DFT o CCSD(T) precalculadas.
+Iteron PauliWave 0.1 es una red neuronal de 17.729.907 parámetros que aprende una función de onda cuántica antisimétrica universal para átomos, iones, moléculas diatómicas y clústeres poliatómicos con número atómico Z entre 1 y 36 (el currículo entrenado cubre Z = 1 a 18). Lo desarrolla el usuario mark-0207 y se distribuye en Hugging Face bajo licencia Apache 2.0, con pesos en safetensors y un checkpoint de entrenamiento completo en PyTorch.
 
-La innovacion central es el entrenamiento mediante Monte Carlo Variacional con cero conjuntos de datos (Zero-Dataset VMC): un generador procedural crea sistemas atomicos y moleculares infinitos (atomos, iones, diatomicos y clusters, con Z de 1 a 36 en el diseno, aunque el curriculum entregado cubre hasta Z = 18) y el modelo aprende a minimizar la energia variacional de cada uno. La arquitectura combina un Graph-Transformer bipartito con equivarianza E(3), determinantes de Slater dinamicos condicionados por los nucleos y condiciones de cusp de Kato analiticas.
+El modelo no se entrena con etiquetas DFT o CCSD(T) precalculadas: aprende directamente del hamiltoniano de Schrödinger ab initio mediante Variational Monte Carlo (VMC) con un generador procedural de sistemas cuánticos que no requiere ningún dataset externo. La arquitectura combina un Graph-Transformer bipartito con invariancia E(3) entre electrones y núcleos, determinantes de Slater dinámicos condicionados por los núcleos y condiciones de cusp de Kato analíticas para las interacciones electrón-electrón y electrón-núcleo.
 
-El modelo es relevante porque propone una unica red universal que generaliza a sistemas no vistos en lugar de reentrenar por sistema, con un error relativo medio absoluto del 2,50% en una reevaluacion verificada sobre diez sistemas (H, He, H2, Li, Be, LiH, B, C, N, O). Su tamano reducido (0,3 GB de repositorio) y su naturaleza fisica lo alejan de los LLM, pero lo sitúan como herramienta de investigacion en quimica cuantica computacional.
+Es relevante porque propone un enfoque de "universo cuántico infinito" en el que un único modelo paramétrico aproxima estados fundamentales de sistemas no vistos, algo poco habitual frente a los modelos específicos por molécula. No obstante, el propio autor advierte de que el entrenamiento se limitó a 7.400 pasos por falta de hardware y tiempo, lo que se refleja en errores relativos del orden del 2,5 % en los sistemas evaluados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Graph-Transformer bipartito con equivarianza E(3), atencion cruzada electron-nucleo y autoatencion electron-electron con espin; cabezal de determinantes de Slater dinamicos condicionados por nucleos con cusp de Kato analitico |
-| Parametros totales | 17.730.218 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de contexto textual; opera sobre numeros de electrones y nucleos) |
-| Tipos de cuantizacion | no disponible; el autor indica que se requiere fp32 para el laplaciano exacto de segundo orden |
-| Idiomas soportados | ingles (documentacion y model card); el modelo no procesa lenguaje natural |
+| Arquitectura | Graph-Transformer bipartito con invariancia E(3), determinantes de Slater dinámicos y condiciones de cusp de Kato |
+| Parámetros totales | 17.729.907 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; el "contexto" es el número de electrones y núcleos del sistema físico) |
+| Tipos de cuantización | No disponible (el autor indica fp32 obligatorio para el cálculo exacto del laplaciano de segundo orden) |
+| Idiomas soportados | Inglés (documentación y etiquetas; el modelo no procesa lenguaje natural) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (solo pesos, inferencia) y best.pt (checkpoint completo con modelo, optimizador AdamW y estado RNG) |
+| Formato de pesos | safetensors (inferencia) y checkpoint PyTorch `.pt` con optimizador AdamW y estado RNG |
 
-Ajustes internos declarados: dimension oculta 512, 4 capas, 8 cabezas, 16 caracteristicas RBF, 16 determinantes, max_z = 36, maximo de 24 orbitales por espin, precision fp32, paso de checkpoint 7400.
+Otras especificaciones de la arquitectura:
+
+| Ajuste | Valor |
+|---|---|
+| Dimensión oculta / capas / cabezas | 512 / 4 / 8 |
+| Características RBF / determinantes | 16 / 16 |
+| Número atómico máximo (`max_z`) | 36 |
+| Orbitales máximos por espín | 24 |
+| Precisión | fp32 |
+| Paso del checkpoint | 7400 |
+| Mejor error relativo medio interno zero-shot | 2,14 % |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Graph-Transformer bipartito con equivarianza E(3) que mantiene atencion cruzada entre electrones y nucleos y autoatencion electron-electron sensible al espin. La cabeza de funcion de onda usa un determinante de Slater en dominio logaritmico con `slogdet` multideterminante, exponentes orbitales segun reglas de Slater y condiciones de cusp de Kato exactas para electron-electron (1/4 y 1/2) y electron-nucleo (-Z_I). La salida es una funcion de onda antisimetrica Psi_theta(r_1, ..., r_N | {(Z_I, R_I)}) que se evalua con muestreo de Metropolis-Hastings.
+El núcleo del modelo es un Graph-Transformer bipartito con invariancia E(3) que aplica atención cruzada entre electrones y núcleos, además de auto-atención electrón-electrón con conciencia de espín. La atención cruzada está diseñada para ser segura bajo doble retropropagación (C²), requisito necesario para calcular el laplaciano de segundo orden que aparece en el hamiltoniano. La cabeza de salida es un determinante de Slater dinámico condicionado por los núcleos, calculado en dominio logarítmico mediante `slogdet` multi-determinante, con exponentes orbitales según las reglas de Slater e imposición analítica exacta de las condiciones de cusp de Kato (1/4 y 1/2 para electrón-electrón, −Z_I para electrón-núcleo).
 
-El entrenamiento es Zero-Dataset VMC: no se usan etiquetas DFT ni CCSD(T). Un generador procedural (pauliwave.data.universe) muestrea cada pocos pasos atomos, iones, diatomicos estirados o comprimidos y clusters 3D no vistos, y el modelo minimiza la energia del hamiltoniano de Schrodinger mediante el estimador local H Psi / Psi. Se aplica un balanceo de energia tipo Thomas-Fermi (suma de Z_I^2.4) para que atomos ligeros (H, He) y pesados (Ne, Ar) compartan gradientes equilibrados. No se menciona RLHF ni DPO, propios de modelos de lenguaje y ajenos a este dominio.
+El entrenamiento se realiza mediante VMC con un generador procedural de sistemas cuánticos que muestrea átomos, iones, diatomas estiradas o comprimidas y clústeres 3D no vistos cada pocos pasos, sin dataset externo. Para equilibrar los gradientes entre átomos ligeros (H, He) y pesados (Ne, Ar) se aplica un escalado de energía de Thomas-Fermi proporcional a la suma de Z_I^2.4. El checkpoint distribuido corresponde al paso 7400 de entrenamiento, con 7.400 pasos en total, una cifra que el autor califica explícitamente de muy pequeña por limitaciones de hardware y tiempo.
 
 ## Capacidades
 
-- Calculo de energias de estado fundamental en cero disparo (zero-shot) para atomos, iones y moleculas pequenas no vistos, mediante VMC con muestreo de Metropolis-Hastings.
-- Generacion de curvas de disociacion diatomica: superficies de energia potencial E(R) sobre longitudes de enlace R en bohr.
-- Exportacion de configuraciones electronicas muestreadas de |Psi_theta|^2 en formato .xyz (instantaneas 3D).
-- Entrenamiento con cero conjuntos de datos sobre sistemas procedurales infinitos con balanceo Z^2.4.
-- Generalizacion a numeros atomicos hasta Z = 36 en el diseno (curriculum entregado hasta Z = 18).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso textual ni capacidades multilingues: no es un modelo de lenguaje.
+- Cálculo de energías de estado fundamental zero-shot (en Hartree) para átomos, iones y moléculas pequeñas no vistos, mediante muestreo VMC de Metropolis-Hastings.
+- Generación de curvas de disociación de diatomas: superficies de energía potencial E(R) en función de la longitud de enlace R (en Bohr).
+- Exportación de configuraciones electrónicas muestreadas de |Ψ_θ|² en formato `.xyz` para visualización 3D.
+- Entrenamiento zero-dataset con sistemas procedurales infinitos y balanceo energético Thomas-Fermi Z^2.4.
+- Soporte de números atómicos hasta Z = 36 en la arquitectura (currículo entrenado hasta Z = 18).
+- Determinantes de Slater multi-determinante (16 determinantes) con orbitales máximos de 24 por espín.
+- No dispone de generación de texto, razonamiento lingüístico, código, visión ni tool calling: es un modelo de física computacional, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Calculo de energias de estado fundamental de atomos y iones ligeros: el modelo evalua E_0 en hartree para sistemas no vistos sin reentrenar, util como estimacion rapida en exploracion de espacio quimico.
-- Generacion de curvas de disociacion de moleculas diatomicas: el comando `pauliwave dissociate` produce E(R) sobre longitudes de enlace, aplicable a estudios de equilibrio y estabilidad de enlaces.
-- Visualizacion de densidades electronicas: la exportacion .xyz de configuraciones muestreadas de |Psi|^2 permite inspeccionar la distribucion electronica en 3D.
-- Prototipado de funciones de onda neurales: el codigo y los pesos sirven de base para experimentar con VMC, determinantes de Slater y condiciones de cusp en investigacion.
-- Docencia en quimica cuantica computacional: el modelo ilustra el flujo completo hamiltoniano-VMC-energia con un coste computacional modesto (CPU viable para sistemas pequenos).
-- Filtrado previo en pipelines de simulacion: dado su bajo coste, puede generar estimaciones iniciales de energia antes de lanzar calculos CCSD(T) o DFT mas caros.
-- Pruebas de generalizacion fisica: el curriculum procedural permite estudiar como escala la precision con Z y con el numero de electrones.
+- Cálculo de energías de estado fundamental para átomos e iones ligeros: el modelo puede estimar E₀ en Hartree para especies como H, He, Li, Be, B, C, N u O sin reentrenamiento, útil como aproximación rápida en cribado de propiedades atómicas.
+- Generación de curvas de disociación de moléculas diatómicas: mediante el comando `pauliwave dissociate` se obtiene la superficie E(R) para longitudes de enlace en Bohr, aplicable a estudios de equilibrio y ruptura de enlace en H₂ y sistemas similares.
+- Exploración de configuraciones electrónicas en 3D: el comando `pauliwave xyz` muestrea configuraciones de |Ψ_θ|² y las exporta en `.xyz`, lo que permite inspeccionar la densidad electrónica en herramientas de visualización molecular.
+- Prototipado de métodos VMC: el checkpoint incluye el estado completo de AdamW y RNG, de modo que investigadores pueden reanudar el entrenamiento en Colab o con GPU propia para extender el currículo a Z = 36.
+- Validación de arquitecturas de neural wavefunctions: el código y los pesos sirven como referencia reproducible para comparar Graph-Transformers con invariancia E(3) frente a enfoques alternativos como FermiNet o Psiformer.
+- Docencia e investigación en química cuántica computacional: el modelo ilustra cómo imponer condiciones de cusp de Kato analíticas y determinantes de Slater dinámicos en una red neuronal diferenciable, con ejemplos ejecutables en CPU.
 
 ## Benchmarks y rendimiento
 
-Reevaluacion verificada del autor con el checkpoint entregado (paso 7400), ejecutada en CPU con `pauliwave eval --ckpt checkpoints/best.pt --systems H He H2 Li Be LiH B C N O --walkers 64`. Energias variacionales en hartree; +- es el error estandar de la media. Error relativo medio absoluto sobre los 10 sistemas: 2,50%.
+Re-ejecución verificada localmente en CPU con el checkpoint del paso 7400 (`pauliwave eval --ckpt checkpoints/best.pt --systems H He H2 Li Be LiH B C N O --walkers 64`). Las energías son estimaciones variacionales en Hartree; ± es el error estándar de la media (`e_se_ha`). Error relativo absoluto medio sobre los 10 sistemas: 2,50 %.
 
 | Sistema | PauliWave 0.1 (Ha) | Exacto / Ref (Ha) | Error rel. |
 |---|---|---|---|
-| H | -0,4962 +- 0,0023 | -0,5000 | +0,77% |
-| He | -2,9452 +- 0,0264 | -2,9037 | -1,43% |
-| H2 | -1,1334 +- 0,0304 | -1,1745 | +3,50% |
-| Li | -7,2231 +- 0,0932 | -7,4781 | +3,41% |
-| Be | -14,9009 +- 0,0965 | -14,6674 | -1,59% |
-| LiH | -7,2426 +- 0,1222 | -8,0705 | +10,26% |
-| B | -24,9343 +- 0,2060 | -24,6539 | -1,14% |
-| C | -37,3519 +- 0,3741 | -37,8450 | +1,30% |
-| N | -54,8016 +- 0,4885 | -54,5892 | -0,39% |
-| O | -74,1495 +- 0,5644 | -75,0673 | +1,22% |
+| H | −0,4962 ± 0,0023 | −0,5000 | +0,77 % |
+| He | −2,9452 ± 0,0264 | −2,9037 | −1,43 % |
+| H2 | −1,1334 ± 0,0304 | −1,1745 | +3,50 % |
+| Li | −7,2231 ± 0,0932 | −7,4781 | +3,41 % |
+| Be | −14,9009 ± 0,0965 | −14,6674 | −1,59 % |
+| LiH | −7,2426 ± 0,1222 | −8,0705 | +10,26 % |
+| B | −24,9343 ± 0,2060 | −24,6539 | −1,14 % |
 
-El entrenador reporta internamente un `best_rel_err = 2,14%` sobre 6 sistemas con 32 walkers, evaluacion separada de la anterior. La curva de disociacion H-H muestra un minimo de aproximadamente -1,11 Ha cerca de R = 1,4 bohr (equilibrio H2 en el codigo: 1,4011 bohr; referencia -1,174476 Ha), ascendiendo a aproximadamente -0,85 Ha en R = 4,5 bohr. No se han publicado comparaciones con otros modelos de funcion de onda neural en la informacion disponible.
+El autor reporta además un `best_rel_err` interno de 2,14 % en el benchmark zero-shot del `UniversalVMCTrainer` sobre H, He, H2, Li, Be y LiH. En la curva de disociación H–H se observa un mínimo de aproximadamente −1,11 Ha cerca de R ≈ 1,4 Bohr (equilibrio de H₂ en el código: 1,4011 Bohr; referencia −1,174476 Ha), ascendiendo a ≈ −0,85 Ha en R = 4,5 Bohr.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene 17,7 M de parametros en fp32, lo que supone aproximadamente 71 MB de pesos; la memoria adicional la consume el muestreo VMC (walkers y grafo de computo), no los pesos.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el autor ejecuta la evaluacion de referencia en CPU. No se requieren A100 ni H100.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU para sistemas pequenos.
-- Opciones de despliegue: el paquete `pauliwave` (comandos `eval`, `dissociate`, `xyz`, `train`) con PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles de forma cuantitativa; la evaluacion de 10 sistemas con 64 walkers se ejecuta en CPU, lo que sugiere tiempos del orden de segundos a minutos por sistema segun walkers y burn-in.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 17,7 M de parámetros en fp32 los pesos ocupan aproximadamente 71 MB, pero el coste dominante es el muestreo VMC (walkers y cálculo del laplaciano), no los pesos.
+- GPU recomendadas: no disponible; el autor indica que la evaluación se ejecutó en CPU con 64 walkers.
+- Cabe en GPU de consumo: sí, por tamaño de pesos cualquier GPU con más de 1 GB de VRAM podría alojar los parámetros; el cuello de botella es el cómputo del laplaciano de segundo orden en fp32.
+- Opciones de despliegue: el proyecto se distribuye como librería Python (`pauliwave`) con comandos `pauliwave eval`, `pauliwave dissociate`, `pauliwave xyz` y `pauliwave train`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles; la evaluación con 64 walkers sobre 10 sistemas se ejecutó en CPU sin cifras publicadas de tiempo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Iteron PauliWave 0.1 | 17,7 M | VMC universal con cero datos, Z hasta 36 | Apache 2.0 | Hugging Face |
-| FermiNet (DeepMind) | no disponible en la informacion | Funcion de onda neural ab initio por sistema | no disponible en la informacion | Codigo abierto, no en este repositorio |
-| Psiformer (DeepMind) | no disponible en la informacion | Transformer para funciones de onda, por sistema | no disponible en la informacion | Codigo abierto, no en este repositorio |
+No se han publicado comparativas frente a otros modelos en la información disponible. Como referencia conceptual, los enfoques comparables en la literatura de neural wavefunctions son FermiNet, Psiformer y DeepQMC, pero no se proporcionan datos de parámetros, contexto ni rendimiento de esos modelos en la documentación de esta ficha.
 
-No se dispone de datos de benchmarks comparativos directos en la informacion proporcionada; la comparacion se limita al enfoque arquitectonico y la licencia. FermiNet y Psiformer se entrenan tipicamente por sistema, mientras que PauliWave 0.1 apunta a una unica red universal.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Iteron PauliWave 0.1 | 17.729.907 | No aplica (sistema físico) | Apache 2.0 | Hugging Face + GitHub |
+| FermiNet | No disponible | No aplica | No disponible | No disponible |
+| Psiformer | No disponible | No aplica | No disponible | No disponible |
+| DeepQMC | No disponible | No aplica | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Regimen fiable limitado: la precision verificada cubre hasta oxigeno (Z = 8); el rango Z = 11-18 es exploratorio y queda fuera del regimen fiable de la version 0.1.
-- Error alto en moleculas: LiH presenta un error relativo del 10,26%, muy superior al de atomos, lo que indica dificultades con sistemas moleculares.
-- Varianza MCMC: el muestreo es estocastico y sin semilla; una ejecucion anterior de 64 walkers difirio hasta 2,8 veces el error estandar interno en Li, LiH y C, de modo que los valores de una sola ejecucion deben tratarse como estimaciones.
-- Precision fp32 obligatoria: el laplaciano exacto de segundo orden no admite cuantizacion ni precision reducida, lo que limita optimizaciones de memoria.
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling, agentes ni capacidades multilingues; su uso esta restringido a calculo fisico.
-- Riesgo de extrapolacion: fuera del curriculum entrenado (Z > 18 o geometrias muy alejadas), la validez de las energias no esta garantizada.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias de precision para produccion cientifica; los resultados deben validarse contra referencias.
-- Documentacion solo en ingles y proyecto con 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion independiente.
+- Entrenamiento muy corto: el autor advierte explícitamente de que solo se completaron 7.400 pasos por falta de hardware y tiempo, lo que limita la precisión alcanzada.
+- Error relativo elevado en algunos sistemas: LiH presenta un +10,26 % de error y H2 un +3,50 %, valores insuficientes para aplicaciones de química cuántica de precisión.
+- Precisión fp32 obligatoria: el cálculo exacto del laplaciano de segundo orden impide usar cuantizaciones de menor precisión, lo que descarta optimizaciones habituales de despliegue.
+- Cobertura limitada del currículo: aunque la arquitectura admite Z hasta 36, el currículo entrenado solo cubre Z = 1 a 18, por lo que los elementos pesados no están validados.
+- Muestreo estocástico: las energías VMC tienen error estadístico (barras de error estándar de la media), de modo que las re-ejecuciones varían dentro de esos márgenes.
+- Sin capacidades de lenguaje: el modelo no procesa texto, no soporta tool calling ni agentes, y no debe evaluarse con benchmarks de LLM como MMLU o HumanEval.
+- Sesgos conocidos: no se documentan sesgos específicos, pero el generador procedural podría infrarrepresentar configuraciones electrónicas de alta correlación.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; el autor no impone restricciones adicionales conocidas.
+- Caveat para producción: los resultados publicados son de validación interna y no han pasado por revisión por pares ni por comparación independiente con métodos de referencia como CCSD(T) a gran escala.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mark-0207/iteron-pauliwave-0.1
-- Documentacion de checkpoint y pesos: docs/CHECKPOINT_AND_WEIGHTS.md (en el repositorio)
-- Formas de parametros: docs/parameter_shapes.csv (en el repositorio)
-- Puntos digitalizados de la curva de disociacion H2: docs/h2_dissociation_curve_from_model_png.csv (en el repositorio)
-- Grafico de precision por sistema: docs/benchmark_chart.png (en el repositorio)
-- Demo interactiva (Space): en rediseno como demo de inferencia en vivo, segun la model card; URL no disponible.
+- GitHub: https://github.com/markzero-27/iteron-pauliwave-0.1
+- Colab (continuar entrenamiento): https://colab.research.google.com/drive/1RRtHsVREvcLI9mLluvRav9hlCPEyoJY1?usp=sharing
+- Licencia: https://huggingface.co/mark-0207/iteron-pauliwave-0.1/blob/main/LICENSE
+- Documentación de checkpoint y pesos: `docs/CHECKPOINT_AND_WEIGHTS.md` (en el repositorio)
+- Formas de parámetros: `docs/parameter_shapes.csv` (en el repositorio)
+- Curva de disociación H–H digitalizada: `docs/h2_dissociation_curve_from_model_png.csv` (en el repositorio)

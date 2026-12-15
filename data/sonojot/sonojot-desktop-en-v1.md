@@ -2,126 +2,106 @@
 
 ## Resumen
 
-SonoJot Desktop Live EN v1 es un motor de reconocimiento automático del habla (ASR) en inglés, desarrollado por SonoJot, disenado para transcripcion local en tiempo real en CPU. Se construye como un fine-tuning del modelo IBM Granite Speech 5.0 470M TurboCTC, comprimido mediante cirugia de vocabulario y cuantizacion Gram-GPTQ de 4 bits a un artefacto ONNX de 263,5 MB, acompanado de un cabezal de formato acustico-prosodico de 6,25 MB que anade puntuacion, mayusculas y normalizacion de texto inversa (ITN). El paquete completo ocupa menos de 300 MB en disco y alcanza un pico de RAM de 1.057 MB.
+SonoJot Desktop Live v4.2 English es un modelo de reconocimiento automático del habla (ASR) en inglés, desarrollado por SonoJot como un ajuste fino del modelo IBM Granite Speech 5.0 470M TurboCTC. Está orientado a inferencia local en CPU mediante ONNX Runtime, con un paquete de despliegue que incluye un modelo de lenguaje KenLM de 4-gramas y un módulo de formateo denominado SmartFormat v6.4. El repositorio se mantiene con el identificador estable `sonojot-desktop-en-v1`, aunque la versión de release declarada en `config.json` es la 4.2.
 
-El modelo resuelve el problema de la transcripcion de voz de alta calidad en entornos sin GPU, con licencia permisiva Apache-2.0 y sin dependencia de servicios en la nube. Su relevancia actual radica en que compite en WER con modelos mucho mayores: segun el autor, supera a Cohere Transcribe 03-2026 (2B parametros, 4,13 GB) en varios conjuntos de evaluacion (Fast-5, AMI-IHM, Earnings-22, EDACC) con una dieciseisava parte del tamano en disco.
+El modelo resuelve transcripción de voz a texto en inglés con un enfoque de "clean-room" (entrenamiento con fuentes auditadas y sin solapamiento) y está pensado para ejecutarse íntegramente en local sin GPU. El grafo ONNX `desktop_v42_clean_q4.onnx` contiene 16 capas y 164 nodos `MatMulNBits` de cuatro bits, lo que reduce el peso del paquete a unos 270,69 MB incluyendo el modelo de lenguaje y SmartFormat. La ventana de contexto y el número exacto de parámetros del modelo base no se detallan en la información disponible, aunque el nombre del modelo base indica 470M.
 
-La arquitectura subyacente es un encoder Conformer CTC de 16 capas con vocabulario ingles, entrenado sobre un pool estratificado de aproximadamente 1.150 horas de audio estrictamente permisivo, con aumentacion DSP para campo lejano y habla silenciosa. El modelo esta orientado exclusivamente al ingles y su uso previsto es la transcripcion en vivo en aplicaciones de escritorio.
+Es relevante porque demuestra que un ASR de calidad razonable puede empaquetarse en menos de 300 MB y ejecutarse en CPU a velocidades superiores a 25x tiempo real con un solo hilo, lo que habilita transcripción en escritorio, dispositivos de borde y entornos sin acelerador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer CTC (derivado de IBM Granite Speech 5.0 470M TurboCTC), 16 capas |
-| Parametros totales | 470M (modelo base); artefacto final de 263,5 MB en INT4 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 Gram-GPTQ (todas las 160 matrices), INT8 para el cabezal de formato |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (onnxruntime); cabezal de formato en ONNX INT8 |
-| Tamano en disco | 263,5 MB ASR + 6,25 MB cabezal de formato |
-| Pico de RAM | 1.057 MB |
-| Modelo base | ibm-granite/granite-speech-5.0-470m-turboctc |
-| Libreria | onnxruntime |
-| RTFx (4 hilos CPU) | 67,6-85,7x |
+| Arquitectura | Red neuronal CTC sobre encoder tipo transformer (base: IBM Granite Speech 5.0 470M TurboCTC); grafo ONNX con 16 capas y 164 nodos `MatMulNBits` de 4 bits |
+| Parametros totales | No disponible de forma explícita; el modelo base se denomina 470M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantización de 4 bits en los nodos `MatMulNBits` del grafo ONNX (`desktop_v42_clean_q4.onnx`) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (ONNX Runtime 1.32.0); assets auxiliares JSON y modelo KenLM ARPA comprimido |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de IBM Granite Speech 5.0 470M TurboCTC, un encoder Conformer con salida CTC. Sobre esa base, SonoJot aplica una cirugia de vocabulario para restringirlo al ingles y una cuantizacion Gram-GPTQ de 4 bits sobre las 160 matrices del modelo, comprimiendo los 945 MB en BF16 hasta 259,4 MB en ONNX con perdida de cuantizacion casi nula segun el autor. El resultado se exporta a ONNX para ejecucion con onnxruntime en CPU.
+El modelo es un ajuste fino del checkpoint `ibm-granite/granite-speech-5.0-470m-turboctc`, un reconocedor CTC de IBM Granite Speech. La inferencia se realiza con un grafo ONNX cuantizado a 4 bits (`desktop_v42_clean_q4.onnx`) que acepta `input_features` en float32 y `attention_mask` en int64, y devuelve logits en float32 sobre un vocabulario de 10.496 tokens. El frontend utiliza 320 características y se documenta en `config.json`; `frontend_assets/frontend_meta.json` enumera los 313 identificadores de tokens especiales de Granite (0 a 312).
 
-El entrenamiento se realizo sobre un pool estratificado de aproximadamente 1.150 horas estrictamente permisivo, con datos de LibriSpeech, AMI, VoxPopuli, LoquaciousSet, Common Voice 17 y People's Speech, entre otros. Se aplico aumentacion DSP nativa (Soft-Knee DSP, respuestas de impulso de sala) y un margen de blank de +0,4, con consenso multi-profesor usando Qwen3-1.7B y Granite-5.0-2B. Segun el autor, esto reduce el WER en campo lejano AMI-SDM en 2,48 puntos porcentuales frente al Granite BF16 original de 945 MB. El cabezal de formato es un modelo independiente entrenado en espacio limpio que consume los estados ocultos congelados de 1024 dimensiones del Conformer, seis escalares prosodicos CTC y ocho pistas superficiales, sin modificar los logits del ASR.
+El pipeline de inferencia incluye cinco etapas de procesado DSP con rodilla suave (`soft_knee_speech_sweetener_v1`) descritas en `inference_recipe.json`, y la decodificación se apoya en un modelo de lenguaje KenLM de 4-gramas (`kenlm_v35a_clean_mobile.arpa.gz`, 2,80 MB comprimido y 8,01 MB descomprimido) con ancho de haz 16, `top_k_per_frame` 12, `alpha` 0,12, `beta` 0,75, `blank_bias` 0,0, `blank_prior_beta` 0,0 y `blank_skip_prob` 0,99. El autor indica que el entrenamiento es "clean-room" con fuentes auditadas y sin solapamiento (28 conjuntos), y remite a `NOTICE.txt` para atribuciones. No se detallan el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de voz en ingles con salida CTC, optimizado para transcripcion en tiempo real.
-- Puntuacion, mayusculas y normalizacion de texto inversa (ITN) mediante el cabezal de formato incluido (13 tipos de ITN, 763/763 en el conjunto de prueba del autor).
-- Deteccion de fin de frase e interrogacion (F1 de 0,823 en preguntas).
-- Personalizacion sin entrenamiento mediante hotwords personalizadas escritas (1,7 KB, reduccion del 39-48 % en B-WER) y auto-trie de sesion rodante para palabras raras en reuniones largas (reduccion de 2,1-4,4 puntos en turnos posteriores).
-- Robustez en campo lejano y habla silenciosa gracias al entrenamiento con DSP y respuestas de impulso de sala.
-- Ejecucion nativa en CPU con onnxruntime, sin GPU.
-- Soporte de evaluacion en VoiceCodeBench para entidades y terminos tecnicos.
-- No soporta tool calling, agentes, vision ni audio mas alla de la transcripcion.
-- Capacidad multilingue: solo ingles.
+- Reconocimiento automático del habla en inglés con audio mono a 16 kHz.
+- Decodificación CTC con modelo de lenguaje de 4-gramas y haz de búsqueda configurable.
+- Formateo de salida mediante SmartFormat v6.4, con corrección de dígitos, separación por comas y normalización de negativos (según FormatBench-5229).
+- Manejo de audio ruidoso y de baja calidad: el paquete reporta resultados en HushBench-90 y en el conjunto `dev_quiet_m38db` (PASS_FULL_QUIET).
+- Reconocimiento de códigos de barras leídos en voz alta y de secuencias de dígitos (Barcode val400/test100).
+- Compatibilidad con "doubtful words" mediante `review_v1.bin` para marcar palabras de baja confianza.
+- Inferencia local en CPU con ONNX Runtime, sin dependencia de GPU.
+- Integración en la aplicación SonoJot 0.28.19 o superior (requisito `minAppVersion: "0.28.19"`).
+- No dispone de soporte multilingüe (solo inglés), ni de visión, audio generativo, tool calling ni modo de razonamiento extendido según la información disponible.
 
 ## Casos de uso
 
-- Transcripcion en vivo en aplicaciones de escritorio: el modelo cabe en menos de 300 MB y se ejecuta a 67,6-85,7x tiempo real en 4 hilos de CPU, lo que permite dictado y subtitulado local sin conexion ni GPU.
-- Reuniones y actas automaticas: con el cabezal de formato se obtiene texto puntuado y con mayusculas, y el auto-trie de sesion mejora el reconocimiento de nombres y terminos raros en turnos posteriores de reuniones largas.
-- Subtitulado de contenido audiovisual: el bajo consumo de RAM (1.057 MB) y la velocidad en CPU permiten generar subtitulos en equipos modestos o en entornos de servidor sin acelerador.
-- Asistentes de voz en el borde (edge): al ser un artefacto ONNX pequeno y Apache-2.0, se puede integrar en aplicaciones de escritorio o dispositivos con recursos limitados para comandos y dictado.
-- Transcripcion de llamadas y atencion al cliente: el modelo maneja audio telefónico y de campo lejano (AMI, Earnings-22) con WER competitivo, adecuado para analitica de conversaciones.
-- Dominios con jerga especifica: las hotwords personalizadas permiten adaptar el reconocimiento a vocabulario medico, legal o tecnico sin reentrenar, con reducciones de B-WER del 39-48 %.
-- Evaluacion de accesibilidad: dictado por voz para usuarios con movilidad reducida en aplicaciones locales, con latencia baja y sin envio de audio a la nube.
+- Transcripción de reuniones y notas de voz en escritorio: el modelo procesa audio mono a 16 kHz y puede ejecutarse en CPU a más de 25x tiempo real con un solo hilo, lo que permite transcribir grabaciones largas sin GPU ni servicios en la nube.
+- Subtitulado y dictado en aplicaciones locales: al empaquetarse en 270,69 MB con el modelo de lenguaje y SmartFormat, encaja en instaladores de escritorio y en aplicaciones de productividad que necesitan privacidad de datos.
+- Atención al cliente con grabaciones telefónicas: los resultados en `FieldBench v2` (SVQ 12,24 %, Phone-8k 10,25 %) indican un rendimiento razonable en audio telefónico de 8 kHz, útil para transcripción de llamadas.
+- Procesado de audio de conferencias y micrófonos de sala: los resultados en AMI-SDM (20,708 %) y EDACC (14,083 %) lo hacen apto para diarización asistida y actas automáticas en entornos de reunión.
+- Verificación de lecturas de códigos de barras y secuencias numéricas: los resultados en Barcode (87,50 % en val400 y 95,00 % en test100, con 0 % de eliminación de dígitos repetidos) permiten usarlo en flujos de inventario o logística donde el operario dicta códigos.
+- Marcado de palabras dudosas para revisión humana: con `review_v1.bin` y umbral ajustable (0,28 a 0,45), se puede construir un pipeline de transcripción con revisión selectiva, priorizando segmentos de baja confianza.
+- Transcripción en dispositivos de borde o entornos sin conexión: la inferencia con ONNX Runtime 1.32.0 en CPU con `ORT_ENABLE_ALL`, arena de memoria desactivada y patrón de memoria desactivado permite desplegar en equipos con poca RAM (VmHWM de aproximadamente 1,15 GiB).
+- Evaluación de calidad de audio y benchmarking interno: los conjuntos HushBench-90, FormatBench-5229 y VoiceCodeBench-300 permiten usar el modelo como referencia en pruebas de regresión de pipelines ASR.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), WER en porcentaje, menor es mejor:
+| Metrica | Resultado |
+|---|---|
+| Tamano total del paquete (17 archivos, incluye LM y SmartFormat v6.4) | 270,69 MB |
+| `test10` (18.288 utts) OA-7 / Fast-5 / Pooled-8 / Macro-8 | 5,622 % / 5,169 % / 6,012 % / 7,508 % |
+| `test10` AMI-SDM / EDACC / FLEURS | 20,708 % / 14,083 % / 4,496 % |
+| `FieldBench v2` (SVQ / Phone-8k / Monsoon-IN, +SF6.4) | 12,24 % / 10,25 % / 4,74 % |
+| `VoiceCodeBench-300` (+SF6.4 CTEM / WER) | 62,82 % / 8,13 % |
+| `Barcode` (120/80 canónico, +SF6.4): val400 / test100 | 87,50 % / 95,00 % (0,00 % rep-digit del, 0/0 dmg) |
+| `FormatBench-5229` (SF6.4 digit corr / comma-split / neg mut) | 0 / 0 / 0 |
+| `HushBench-90` (RAW / E7 / E7+Silero) | 0 / 0 / 0 (0,00 w/hr) |
+| `Full Quiet` (`dev_quiet_m38db`) | PASS_FULL_QUIET (5/5; conv_macro 14,46 %) |
+| CPU 4T (ORT 1.32.0 B_all_noarena, Ryzen 9 9900X) | 74,00x (10 s) / 69,67x (60 s), 1.151,58 MiB VmHWM |
+| CPU 1T (ORT 1.32.0 B_all_noarena, Ryzen 9 9900X) | 26,00x (10 s) / 25,78x (60 s), 1.146,66 MiB VmHWM |
 
-| Conjunto | SonoJot Desktop Live EN v1 | Cohere Transcribe 03-2026 (2B) | Phonon-2 (2,1 bits) | Granite 5.0 470M BF16 |
-|---|---|---|---|---|
-| OpenASR-7 (media) | 5,54 | 5,42* | 5,21* | 5,78 |
-| Pooled-8 | 6,06 | no disponible | no disponible | 6,36 |
-| Fast-5 | 5,33 | 5,70 | 7,24 | 5,48 |
-| LibriSpeech test-clean | 1,35 | 1,22 | 2,11 | 1,36 |
-| LibriSpeech test-other | 2,63 | 2,34 | 4,32 | 2,71 |
-| AMI-IHM | 8,08 | 8,49 | 11,37 | 8,15 |
-| AMI-SDM | 21,99 | 22,52† | 29,87† | 24,47 |
-| VoxPopuli | 5,70 | 5,58 | 7,11 | 5,83 |
-| Earnings-22 | 8,89 | 10,87 | 11,33 | 9,35 |
-| GigaSpeech | 9,30 | no disponible | no disponible | 9,48 |
-| SPGISpeech | 2,81 | no disponible | no disponible | 3,55 |
-| EDACC-500 (acentos) | 14,71 | 15,73 | 15,24 | 15,52 |
-| FLEURS-EN | 6,34 | 6,27 | 7,20 | 6,53 |
-
-*\*Cifra oficial del creador o del leaderboard de Hugging Face. †Rebanada de 500 enunciados de AMI-SDM.*
-
-Rendimiento del cabezal de formato (SonoJot-FormatBench-v1, 5.229 enunciados):
-
-| Configuracion | Tamano | Latencia 4 hilos (20 palabras) | PC-WER | FLEURS | Earnings-22 | Sentence F1 | Comma F1 | Case F1 | ITN real |
-|---|---|---|---|---|---|---|---|---|---|
-| Desktop Live (crudo) | 263,5 MB | no disponible | 16,13 % | 12,23 % | 20,02 % | 0,933 | 0,731 | 0,877 | 73,4 % |
-| Desktop Live + Format Head (modo B) | +6,25 MB | 0,498 ms | 15,88 % | 11,84 % | 19,93 % | 0,933 | 0,734 | 0,890 | 76,0 % |
+Evaluación de palabras dudosas (`review_v1.bin`) en 800 clips de 4 corpus (`ls_other`, `ami_ihm`, `vp_test`, `ami_sdm`): AP = 0,4794, R@5 % = 0,3291, log_loss = 0,1486 frente a 0,1518 en Desktop v1; `cal_ratio` = 1,361; los flags con umbral 0,28 aumentan un 23 % con precisión 0,534, y subir el umbral a 0,45 restaura precisión 0,615 con 7,2 % de clips limpios marcados.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo se ejecuta en CPU con onnxruntime.
-- RAM: pico de 1.057 MB con la configuracion de ORT del autor (arena de memoria CPU y patrones de memoria desactivados, denormales a cero).
-- GPU: no necesaria; no se documenta aceleracion por GPU.
-- CPU: se reportan 67,6-85,7x tiempo real con 4 hilos; el cabezal de formato tarda 0,498 ms de mediana con 20 palabras en 4 hilos.
-- Cabe en cualquier equipo de escritorio moderno; no requiere GPU de consumo.
-- Despliegue: onnxruntime (libreria declarada); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTFx de 67,6-85,7x en CPU de 4 hilos; no se publican cifras de latencia absoluta por utterance mas alla del cabezal de formato.
+- VRAM estimada: no aplica en el modo documentado; la inferencia es en CPU con ONNX Runtime.
+- Memoria RAM: VmHWM de aproximadamente 1.151,58 MiB con 4 hilos y 1.146,66 MiB con 1 hilo en Ryzen 9 9900X (ORT 1.32.0, `ORT_ENABLE_ALL`, arena de memoria y patrón de memoria desactivados).
+- GPU recomendadas: no se documentan; el modelo está diseñado para CPU.
+- Cabe en GPU de consumo: no aplica en la configuración oficial; no se proporcionan datos de ejecución en GPU.
+- Opciones de despliegue: ONNX Runtime 1.32.0 (CPU) con `ORT_ENABLE_ALL`, arena de memoria desactivada y patrón de memoria desactivado; integración en la aplicación SonoJot 0.28.19 o superior; decodificación con KenLM (`kenlm_v35a_clean_mobile.arpa.gz`).
+- Latencia y throughput: 74,00x en audio de 10 s y 69,67x en audio de 60 s con 4 hilos; 26,00x y 25,78x con 1 hilo (Ryzen 9 9900X).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano en disco | Pico de RAM | RTFx CPU (4 hilos) | WER OpenASR-7 | Licencia | Ejecucion |
-|---|---|---|---|---|---|---|---|
-| SonoJot Desktop Live EN v1 | 470M (INT4) | 263,5 MB (+6,25 MB cabezal) | 1.057 MB | 67,6-85,7x | 5,54 | Apache-2.0 | CPU (ONNX) |
-| Cohere Transcribe 03-2026 | 2B (BF16) | 4.132 MB | 4.869 MB | 9,9x | 5,42* | no disponible | no disponible |
-| Phonon-2 | no disponible (2,1 bits) | 163,5 MB | 1.404 MB | 139-151x | 5,21* | no disponible | no disponible |
-| IBM Granite 5.0 470M (stock) | 470M (BF16) | 945 MB | no disponible | no disponible | 5,78 | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SonoJot Desktop Live v4.2 English | Base 470M (no confirmado en el repo) | No disponible | WER 5,622 % en test10 (OA-7); 74x en CPU 4T | Apache 2.0 | ONNX en Hugging Face |
+| IBM Granite Speech 5.0 470M TurboCTC (modelo base) | 470M (según nombre) | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face (IBM) |
+| Otros ASR ligeros en CPU (p. ej. Whisper small cuantizado) | No disponible en esta ficha | No disponible | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha |
 
-*\*Cifra oficial del creador o del leaderboard de Hugging Face.*
-
-SonoJot ofrece el mejor equilibrio entre tamano, RAM y WER en CPU del grupo, con licencia Apache-2.0 explicita. Phonon-2 es mas pequeno y rapido pero con peor WER en la mayoria de conjuntos. Cohere Transcribe es ligeramente mejor en OpenASR-7 y LibriSpeech, pero ocupa 16 veces mas disco y es mucho mas lento en CPU.
+La comparación con alternativas concretas no está respaldada por datos en la información proporcionada; solo se dispone de la referencia al modelo base IBM Granite Speech 5.0 470M TurboCTC, del que este modelo es un ajuste fino.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay capacidades multilingues.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (verified: false).
-- El WER en audio con acentos (EDACC-500: 14,71 %) y en campo lejano (AMI-SDM: 21,99 %) es notablemente superior al de audio limpio; el rendimiento en produccion dependera de la calidad del microfono y del entorno.
-- Riesgo de alucinacion y errores en nombres propios, terminos tecnicos y entidades; el autor mitiga esto con hotwords, pero no lo elimina.
-- El cabezal de formato introduce un coste adicional de 6,25 MB y una dependencia extra; su entrenamiento es en espacio limpio y su comportamiento fuera de dominio no esta documentado.
-- No se documentan sesgos especificos, pero al entrenar sobre datasets publicos en ingles puede heredar sesgos de acento, genero y origen de esos corpus.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base y los datasets de entrenamiento deben cumplir sus propias condiciones; verificar la procedencia completa antes de produccion.
-- No hay soporte documentado de tool calling, agentes ni otras modalidades.
-- La fecha de creacion indicada (2026-12-01) es futura respecto a la informacion disponible; conviene verificar la vigencia del repositorio.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- El rendimiento en audio de sala y de conferencias es notablemente peor que en audio limpio: AMI-SDM 20,708 % y EDACC 14,083 % frente a FLEURS 4,496 %.
+- El WER en `VoiceCodeBench-300` es del 8,13 %, y el CTEM del 62,82 %, lo que indica que la exactitud en contenido semántico de código no es alta.
+- Los umbrales de palabras dudosas requieren calibración: con 0,28 la precisión es 0,534 y con 0,45 sube a 0,615 pero se marcan el 7,2 % de clips limpios.
+- El modelo requiere SonoJot 0.28.19 o superior para el enrutado automático de SmartFormat v6.4; versiones anteriores no son compatibles con `Route::BundledSmartFormatV6`.
+- La licencia Apache 2.0 permite uso comercial, pero el autor remite a `NOTICE.txt` para atribuciones y condiciones de las fuentes de entrenamiento; conviene revisarlo antes de producción.
+- El autor exige verificar todos los archivos contra `SHA256SUMS` antes de la inferencia.
+- No se documentan sesgos demográficos ni lingüísticos específicos; al ser un modelo entrenado con fuentes auditadas, el riesgo de sesgo no está cuantificado en la información disponible.
+- Riesgo de alucinación en transcripciones de audio ruidoso: los resultados en HushBench-90 (0,00 w/hr) sugieren mitigación en silencio, pero no se aportan métricas de inserción de palabras en audio con habla solapada.
+- El repositorio tiene 80 descargas y 1 "like", lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SonoJot/sonojot-desktop-en-v1
-- Portal de investigacion y benchmarks: https://cody-stevens.github.io/sonojot-research/
-- Repositorio de investigacion: https://github.com/Cody-Stevens/sonojot-research
-- Aplicacion SonoJot: https://sonojot.com
+- Modelo en Hugging Face: https://huggingface.co/SonoJot/sonojot-desktop-en-v1
 - Modelo base: https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

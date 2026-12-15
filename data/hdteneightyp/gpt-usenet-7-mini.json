@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "HDTenEightyP/GPT-USENET-7-Mini",
+  "slug": "hdteneightyp-gpt-usenet-7-mini",
+  "author": "HDTenEightyP",
+  "url": "https://huggingface.co/HDTenEightyP/GPT-USENET-7-Mini",
+  "created_at": "2026-12-15T05:33:50.000Z",
+  "updated_at": "2026-12-15T05:38:58.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gpt2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13177984,
+  "parameters_human": "13.2M",
+  "storage_bytes": 53511503,
+  "storage_human": "54 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

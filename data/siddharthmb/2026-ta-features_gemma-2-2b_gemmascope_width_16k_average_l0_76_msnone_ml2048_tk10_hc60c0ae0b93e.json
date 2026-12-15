@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "siddharthmb/2026.TA.features_gemma-2-2b_gemmascope_width_16k_average_l0 ...",
-      "url": "https://huggingface.co/siddharthmb/2026.TA.features_gemma-2-2b_gemmascope_width_16k_average_l0_76_ms1000_ml1024_tk10_h89ada6d36b70",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "siddharthmb/2026.TA.features_gemma-2-2b_gemmascope_ftL0-24-25_ms1000 ...",
-      "url": "https://huggingface.co/siddharthmb/2026.TA.features_gemma-2-2b_gemmascope_ftL0-24-25_ms1000_ml1024_tk10",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - google-deepmind/gemma: Gemma open-weight LLM library, from ...",
-      "url": "https://github.com/google-deepmind/gemma",
-      "snippet": "Gemma is a family of open-weights Large Language Model (LLM) by Google DeepMind, based on Gemini research and technology. This repository contains the implementation of the gemma PyPI package."
-    },
-    {
-      "title": "GEMMA-2-2B · 3-GEMMASCOPE-TRANSCODER-16K ｜ Neuronpedia",
-      "url": "https://www.neuronpedia.org/gemma-2-2b/3-gemmascope-transcoder-16k",
-      "snippet": "Layer 3 in Source Set GEMMASCOPE-TRANSCODER-16K by Google DeepMind"
-    },
-    {
-      "title": "GEMMA-2-2B · 20-GEMMASCOPE-RES-16K ｜ Neuronpedia",
-      "url": "https://www.neuronpedia.org/gemma-2-2b/20-gemmascope-res-16k",
-      "snippet": "Layer 20 in Source Set GEMMASCOPE-RES-16K by Google DeepMind"
-    }
-  ]
+  "sources": []
 }

@@ -2,98 +2,85 @@
 
 ## Resumen
 
-Jade_Distinguinn_KREA2 es un adaptador LoRA de texto a imagen publicado por el usuario farc077 en Hugging Face. Se trata de un LoRA de tipo ONESHOTLORA, generado con la plataforma oneshotlora.com, que se monta sobre el modelo base krea/Krea-2-Raw. Su funcion es reproducir el rostro y la apariencia de la modelo francesa Jade Distinguinn (asi descrita por el autor) a partir de la palabra clave o trigger word `jade_distinguinn`.
+Jade_Distinguinn_KREA2 es un LoRA (Low-Rank Adaptation) de generación de imágenes de texto a imagen, publicado por el usuario farc077, que se monta sobre el modelo base krea/Krea-2-Raw. Su propósito es reproducir el rostro y la apariencia de la modelo francesa Jade Distinguinn mediante una palabra de activación (trigger word) concreta: `jade_distinguinn`. No es un modelo de lenguaje ni de razonamiento: es un adaptador de difusión orientado a la generación de retratos fotorrealistas.
 
-El repositorio ocupa 0,3 GB, lo que es coherente con un adaptador de bajo rango y no con un modelo completo. No incluye pesos del modelo base, por lo que su uso exige descargar y ejecutar Krea-2-Raw por separado. La model card unicamente documenta la trigger word, el modelo base, la herramienta de generacion y cuatro ejemplos de prompt con sus imagenes de salida; no aporta informacion sobre arquitectura, dataset de entrenamiento, numero de pasos ni hiperparametros.
+El repositorio ocupa 0,3 GB, lo que es coherente con un adaptador LoRA de rango bajo y no con un modelo completo. Se generó con la herramienta oneshotlora.com, que entrena adaptadores a partir de un conjunto reducido de imágenes de una sola identidad (de ahí la etiqueta ONESHOTLORA). El autor indica que existe una versión 2 publicada en otro repositorio.
 
-Es relevante como ejemplo del ecosistema de LoRAs de celebridades y de identidad facial (character/celebrity LoRA) que se distribuyen en Hugging Face. El propio autor advierte de que la responsabilidad legal del uso recae sobre el usuario, algo critico en modelos que replican la imagen de personas reales. En el momento de redactar esta ficha, el modelo acumula 0 descargas y 0 likes, por lo que no existe validacion comunitaria de su calidad.
+Su relevancia es limitada fuera del nicho de generación de retratos personalizados: se trata de un adaptador de identidad muy específico, sin métricas publicadas, sin idiomas declarados y con una licencia "other" que exige revisar los términos antes de cualquier uso. Para desarrolladores e investigadores es relevante sobre todo como ejemplo de flujo de trabajo LoRA sobre un modelo base de difusión, no como componente de una arquitectura de IA generativa general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre modelo de difusion texto a imagen (modelo base krea/Krea-2-Raw); arquitectura del base no disponible |
-| Parametros totales | no disponible (adaptador LoRA; el repo ocupa 0,3 GB) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto-a-imagen; arquitectura del modelo base no disponible |
+| Parametros totales | no disponible (tamano del repo: 0,3 GB) |
 | Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica / no disponible (modelo de difusion, no de lenguaje) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen; no hay ventana de contexto de tokens) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts de ejemplo estan en ingles) |
+| Idiomas soportados | no disponible (las indicaciones de texto de los ejemplos estan en ingles) |
 | Licencia | other |
-| Formato de pesos | no disponible (repo de 0,3 GB; no se detalla en la informacion) |
-| Modelo base | krea/Krea-2-Raw |
-| Trigger word | jade_distinguinn |
-| Pipeline | text-to-image |
-| Herramienta de generacion | oneshotlora.com |
-| Fecha de creacion | 2026-09-10 |
-| Fecha de actualizacion | 2026-09-10 |
+| Formato de pesos | no disponible (el repo contiene 0,3 GB de pesos del adaptador; el formato concreto no se especifica) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion tecnica sobre la arquitectura del adaptador ni del modelo base en la documentacion proporcionada. Por la etiqueta ONESHOTLORA y la herramienta declarada (oneshotlora.com), se trata de un LoRA entrenado a partir de un conjunto reducido de imagenes de referencia de una misma identidad, con el objetivo de que la trigger word `jade_distinguinn` reproduzca esa identidad en las generaciones. No se documentan el numero de imagenes de entrenamiento, el rango (rank) del adaptador, la tasa de aprendizaje, el numero de pasos ni si hubo regularizacion o captioning automatico.
+El artefacto es un adaptador LoRA entrenado sobre krea/Krea-2-Raw, un modelo de difusión texto-a-imagen. Un LoRA congela los pesos del modelo base e inyecta matrices de bajo rango en determinadas capas, de modo que el adaptador aprende la identidad visual de la modelo sin reentrenar el modelo completo. El tamaño de 0,3 GB es consistente con este esquema.
 
-Tampoco se especifica el proceso de captions ni la composicion del dataset. La model card se limita a indicar que el modelo "esta basado en la modelo francesa Jade Distinguinn" y que se genero con oneshotlora.com, sin aportar detalles sobre el pipeline de entrenamiento. No hay informacion sobre tecnicas como fine-tuning con LoRA de bajo rango sobre atencion cruzada, ni sobre el tipo de scheduler o de encoder de texto del modelo base.
+El entrenamiento se realizó mediante oneshotlora.com, un servicio que entrena adaptadores de identidad a partir de un conjunto pequeño de imágenes. La model card no documenta el número de imágenes de entrenamiento, el número de pasos, la tasa de aprendizaje, el rango del LoRA ni la composición del dataset. Tampoco se indica si hubo aumento de datos, regularización o ajuste de hiperparámetros. No hay información sobre innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.), dado que no es un modelo autorregresivo.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas de retrato centradas en una identidad concreta, activada mediante la trigger word `jade_distinguinn`.
-- Reproduccion de rasgos faciales y de apariencia fisica de la persona representada (cabello, facciones, expresion) segun los ejemplos de la model card.
-- Control de escena y estilo mediante prompt de texto: los ejemplos incluyen exteriores tipo jardin, iluminacion de hora dorada, vestuario y joyeria.
-- Composicion de planos concretos segun el prompt (primeros planos, angulos ligeramente bajos, desenfoque de fondo).
-- Compatibilidad con el ecosistema de LoRA para modelos de difusion, lo que permite combinarlo con otros LoRA y con prompts negativos, siempre que la interfaz de inferencia lo soporte.
-- No documenta soporte de tool calling ni de function calling.
-- No documenta capacidades de agente ni de razonamiento multi-paso (no es un modelo de lenguaje).
-- No documenta capacidades de vision, audio ni modo de razonamiento (thinking).
-- No documenta soporte multilingue de prompts; los ejemplos estan en ingles.
+- Generación de imágenes de texto a imagen (pipeline `text-to-image`) mediante el modelo base Krea-2-Raw.
+- Reproducción de la identidad de Jade Distinguinn al incluir la palabra de activación `jade_distinguinn` en el prompt.
+- Control de atributos del retrato mediante lenguaje natural: peinado, vestuario, joyería, iluminación, encuadre y fondo, según se observa en los cuatro ejemplos de la model card (retratos en jardín, luz de hora dorada, planos contrapicados, vestidos de seda, etc.).
+- Estilo fotorrealista y cinematográfico en los ejemplos publicados.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no disponibles; los prompts de ejemplo están en inglés.
+- No dispone de modo de razonamiento (thinking), visión de entrada, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Previsualizacion de vestuario y estilismo: un estudio puede generar variaciones de la identidad con distintos conjuntos y escenarios para presentar moodboards a un cliente antes de una sesion fotografica real.
-- Prototipado de campanas publicitarias: agencias que ya cuentan con derechos de imagen de la persona pueden iterar conceptos visuales rapidamente en lugar de organizar sesiones fisicas para cada idea.
-- Ilustracion editorial: generacion de imagenes de acompanamiento para articulos o piezas de marca, siempre que exista autorizacion de uso de la imagen de la persona representada.
-- Creacion de variaciones de estilo: a partir de la trigger word, producir distintas iluminaciones, paletas y encuadres manteniendo la coherencia de identidad entre imagenes de una misma serie.
-- Integracion en pipelines de generacion por lotes: al ser un LoRA ligero (0,3 GB), puede cargarse junto al modelo base en herramientas como ComfyUI o interfaces basadas en diffusers para produccion automatizada de imagenes.
-- Investigacion sobre LoRA de identidad: util como caso de estudio para comparar tecnicas de oneshot/identity LoRA, medir fidelidad de identidad y evaluar sobreajuste con pocas imagenes.
-- Generacion de material de referencia interno: tableros de concepto para direccion de arte, cine o videojuegos, sujetos a la obtencion previa de consentimiento.
+- Generación de retratos personalizados de una identidad concreta: el adaptador permite producir variaciones de la misma persona en distintos escenarios (jardín, estudio, exterior) manteniendo rasgos faciales coherentes gracias a la palabra de activación `jade_distinguinn`.
+- Pruebas de concepto de flujos LoRA sobre Krea-2-Raw: útil para desarrolladores que quieran validar cómo se comporta un adaptador de identidad de rango bajo sobre este modelo base antes de entrenar el suyo propio.
+- Creación de material visual para redes sociales o portfolios: los ejemplos de la model card muestran retratos con iluminación de hora dorada y composiciones cinematográficas, adecuados para contenido estético de marca personal.
+- Exploración de prompts y estilos: sirve como banco de pruebas para evaluar cómo responde el modelo base a descripciones largas y detalladas de vestuario, joyería y luz.
+- Investigación sobre sesgos y representación en modelos de difusión: al tratarse de un adaptador de una persona concreta, puede usarse para estudiar cómo los LoRA de identidad afectan a la diversidad de rostros generados.
+- Integración en pipelines de generación por lotes: al ser un adaptador ligero (0,3 GB), puede cargarse junto al modelo base en un servidor de inferencia para producir variaciones de retrato de forma automatizada, siempre que la licencia lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas de fidelidad de identidad (por ejemplo similitud facial), FID, CLIP score ni comparaciones con otros LoRA de la misma categoria.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,3 GB en disco, por lo que su carga adicional sobre el modelo base es marginal en terminos de memoria.
-- El requisito real de VRAM lo determina el modelo base krea/Krea-2-Raw, cuyas especificaciones de tamano y precision no se detallan en la informacion disponible.
-- No hay datos publicados de VRAM minima o recomendada, ni de GPU concretas (A100, H100, RTX 4090, etc.) para este adaptador.
-- No se puede confirmar si el conjunto base mas LoRA cabe en GPU de consumo; depende enteramente del modelo base, no documentado aqui.
-- Opciones de despliegue habituales para LoRA sobre modelos de difusion: diffusers, ComfyUI, Automatic1111/Forge y otras interfaces que acepten LoRA sobre Krea-2-Raw. No se confirma compatibilidad explicita con ninguna en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Depende del modelo base Krea-2-Raw, cuyos requisitos no se detallan; el adaptador en sí añade una sobrecarga mínima (0,3 GB).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no se especifican en la model card. Al ser un LoRA sobre un modelo de difusión, el despliegue dependerá de las herramientas compatibles con Krea-2-Raw (no confirmadas en la información disponible).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelo base | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| farc077/Jade_Distinguinn_KREA2 | LoRA de identidad (celebrity) | krea/Krea-2-Raw | no disponible | no aplica | other | Hugging Face, 0 descargas |
-| Alternativas de LoRA de celebridad comparables | LoRA de identidad | no disponible | no disponible | no aplica | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| farc077/Jade_Distinguinn_KREA2 | LoRA de identidad sobre Krea-2-Raw | no disponible (repo 0,3 GB) | no aplica | other | Hugging Face |
+| farc077/Jade_Distinguinn_KREA2_v2 | LoRA de identidad, version 2 | no disponible | no aplica | no disponible | Hugging Face |
+| krea/Krea-2-Raw | Modelo base texto-a-imagen | no disponible | no aplica | no disponible | Hugging Face |
 
-No se dispone de informacion sobre otros LoRA de identidad comparables en la busqueda realizada (los resultados obtenidos no guardan relacion con el modelo), por lo que no es posible establecer una comparativa con datos verificables de parametros, contexto o rendimiento.
+No se dispone de datos de rendimiento ni de parámetros de los modelos comparados en la información proporcionada, por lo que la comparativa se limita a tipo de artefacto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Replica la imagen de una persona real. Su uso comercial o publico puede infringir derechos de imagen, derechos de publicidad o normativa de proteccion de datos si no se cuenta con consentimiento explicito de la persona representada.
-- Licencia "other": no se detallan los terminos exactos. Antes de cualquier uso comercial debe revisarse el texto completo de la licencia en el repositorio, que no se incluye en la informacion disponible.
-- Riesgo de generacion de deepfakes o de contenido no consentido. El autor declara que el usuario es el unico responsable de cumplir la legislacion aplicable.
-- No hay validacion externa: 0 descargas y 0 likes en el momento de la consulta, por lo que no existen evaluaciones independientes de fidelidad o de robustez.
-- Dependencia total del modelo base krea/Krea-2-Raw: si el base cambia o se retira, el adaptador puede dejar de ser utilizable.
-- Posible sobreajuste a las condiciones de las imagenes de entrenamiento (iluminacion, encuadre, estilo), dado que no se documenta el dataset.
-- No se documentan idiomas soportados para los prompts; los ejemplos de la model card estan en ingles, por lo que el comportamiento con prompts en castellano es desconocido.
-- No hay informacion sobre sesgos, contenido restringido ni filtros de seguridad asociados al adaptador.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad ni de comparacion con alternativas.
+- Sesgos conocidos: no disponibles. Al tratarse de un adaptador de identidad de una persona concreta, puede reforzar estereotipos de belleza y de representación presentes en el modelo base y en las imágenes de entrenamiento.
+- Riesgo de alucinación: no aplica en el sentido de un modelo de lenguaje, pero sí existe riesgo de artefactos visuales y de deriva de identidad cuando el prompt se aleja de las condiciones de entrenamiento.
+- Limitaciones de contexto o idioma: no hay ventana de contexto; los prompts de ejemplo están en inglés y no se documenta soporte para otros idiomas.
+- Restricciones de licencia: la licencia es "other" y no se detallan sus términos. El autor declara que los usuarios son responsables de cumplir las leyes aplicables y prohíbe usos ilícitos. Antes de cualquier uso comercial debe revisarse la licencia del adaptador y la del modelo base krea/Krea-2-Raw.
+- Caveats para producción: no hay métricas de calidad, no se documenta el dataset de entrenamiento ni el proceso de entrenamiento, y el repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validación por la comunidad. La generación de imágenes de una persona real plantea además cuestiones de consentimiento y de derechos de imagen que deben evaluarse legalmente.
+- El autor remite a una versión 2 del adaptador, por lo que esta versión puede considerarse obsoleta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/farc077/Jade_Distinguinn_KREA2
+- Repositorio Hugging Face: https://huggingface.co/farc077/Jade_Distinguinn_KREA2
+- Versión 2 del adaptador: https://huggingface.co/farc077/Jade_Distinguinn_KREA2_v2
 - Modelo base: https://huggingface.co/krea/Krea-2-Raw
-- Herramienta de generacion del LoRA: https://oneshotlora.com
-- Paper, blog o repositorio del autor: no disponible
-- Demo o espacio asociado: no disponible
-- Nota sobre la busqueda web: los resultados obtenidos no estaban relacionados con el modelo (sitios de resultados de futbol en directo), por lo que no se han podido incorporar fuentes adicionales verificables.
+- Herramienta de entrenamiento: https://oneshotlora.com

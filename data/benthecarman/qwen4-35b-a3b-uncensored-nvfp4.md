@@ -2,103 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-NVFP4 es una cuantizacion NVFP4 del modelo Qwen4-35B-A3B de Alibaba Qwen, sometido a un proceso de "abliteration" (eliminacion de los mecanismos de rechazo) por el autor independiente benthecarman. Se trata de un modelo de arquitectura MoE (mixture of experts) con capacidades multimodales de entrada imagen-texto, derivado directamente del checkpoint oficial Qwen/Qwen4-35B-A3B y publicado bajo licencia Apache 2.0. El resultado es un modelo que mantiene las capacidades del original (razonamiento, codigo, tool calling, vision) pero con las respuestas de rechazo practicamente eliminadas.
+Qwen4-35B-A3B-uncensored-NVFP4 es una version cuantizada en NVFP4 del modelo Qwen4-35B-A3B de Qwen (Alibaba), publicada por el usuario benthecarman. Se trata de un ajuste fino de tipo "abliterated" y sin censura sobre el modelo base, orientado a eliminar los rechazos del modelo original en tareas de generacion de texto, razonamiento y vision. La arquitectura es un transformer MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones activos, segun indica el nombre del modelo.
 
-La relevancia de esta ficha reside en dos aspectos tecnicos. Primero, el formato NVFP4 (W4A4 con tabla PLE en FP8) esta disenado especificamente para GPUs NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200, DGX Spark), lo que reduce el peso del modelo a 44 GiB frente a los 107 GiB de la version BF16. Segundo, el autor documenta con detalle el proceso de mezcla de los 100 tensores de atencion editados en fp64, verificando que el resto de los 124.167 tensores permanecen identicos al modelo upstream sin deriva de recuantizacion.
+La relevancia de esta ficha radica en que combina dos tendencias: por un lado, la cuantizacion NVFP4 (W4A4) nativa para GPUs NVIDIA Blackwell, que reduce el peso del modelo a 44 GiB manteniendo las proyecciones de atencion en BF16; por otro, la modificacion "uncensored" que altera 100 tensores de atencion para reducir los rechazos del modelo base. El modelo soporta entrada de imagen y texto (pipeline image-text-to-text) y se distribuye bajo licencia Apache 2.0.
 
-El modelo esta pensado para desarrolladores que necesitan un modelo multimodal de gran contexto (hasta 1M tokens segun la model card) sin restricciones de contenido, desplegado sobre hardware Blackwell. No obstante, la ausencia de salvaguardas de seguridad tiene implicaciones legales y eticas que se detallan en la seccion de limitaciones.
+El modelo cuenta con 1.270 descargas y 5 likes en Hugging Face, con un tamano de repositorio de 78,2 GB. El autor ofrece versiones alternativas en BF16, FP8, GGUF y MLX para distintos entornos de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) multimodal image-text-to-text |
-| Parametros totales | 56.823.261.843 (~56,8 B) |
-| Parametros activos | 35B-A3B (3B activos segun nomenclatura del modelo base) |
-| Longitud de contexto | Hasta 1M tokens (mencionado en la model card, prueba de 1M ctx) |
-| Tipos de cuantizacion | NVFP4 (W4A4 expertos + FP8 PLE); tambien disponibles BF16, FP8, GGUF (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0) y MLX 4/6/8-bit |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (Mixture of Experts) |
+| Parametros totales | 35.000 millones (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | 3.000 millones (segun nombre del modelo; recuento no verificado) |
+| Longitud de contexto | No disponible en la informacion proporcionada (RULER v2 evaluado hasta 124k) |
+| Tipos de cuantizacion | NVFP4 (W4A4 en expertos + FP8 PLE); versiones BF16, FP8, GGUF y MLX disponibles |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (NVFP4); GGUF y MLX en repos separados |
+| Formato de pesos | safetensors (Model Optimizer); GGUF y MLX en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con atencion transformer convencional y un encoder visual para entrada de imagenes. La cuantizacion NVFP4 aplicada aqui mantiene todas las proyecciones de atencion en BF16 y cuantiza unicamente los expertos enrutados a W4A4, dejando la tabla PLE (probablemente "positional language embedding" o similar) en FP8. Esta receta de "expertos unicamente" preserva la precision de la atencion, que es donde el autor realizo las ediciones de abliteration.
+El modelo base es Qwen4-35B-A3B, un transformer MoE con 35.000 millones de parametros totales y 3.000 millones activos. La version NVFP4 aplica una receta de cuantizacion "experts-only" con NVFP4 W4A4 en los expertos enrutados y FP8 en la tabla PLE (Positional Language Embedding), dejando las proyecciones de atencion en BF16. Segun la model card, los 100 tensores de atencion editados se fusionaron en precision fp64 en los shards 00006-00010, verificandose una desviacion relativa media de 1,02% y maxima de 2,26% respecto a la version BF16 sin censura. Los 124.167 tensores restantes son identicos byte a byte al modelo upstream RadixArk/Qwen4-35B-A3B-NVFP4.
 
-El proceso de abliteration consistio en modificar 100 tensores de atencion (de un total de 1.466) para eliminar las direcciones de rechazo, mezclandolos en fp64 dentro de los 5 shards afectados (00006-00010). Los 124.167 tensores restantes (expertos NVFP4, tabla PLE FP8, encoder visual, cabeza MTP, configuraciones y tokenizer) son byte-identicos al modelo upstream RadixArk/Qwen4-35B-A3B-NVFP4. La actualizacion del 2026-12-08 anadio los pesos del drafter Multi-Token Prediction (MTP) de Qwen para decodificacion especulativa, sin alterar los pesos principales. No se dispone de informacion sobre el dataset de entrenamiento original ni sobre el volumen de tokens utilizado.
+El ajuste "uncensored" se realizo mediante la modificacion de 100 tensores de atencion (de 1.466 totales), sin tocar expertos, gates, PLE, vision encoder ni MTP head. La version v2 incorpora pesos de atencion "Spellbreaker v2" que, segun el autor, reducen la deriva KL en BF16 en un 24,2% respecto a v1, aumentan la puntuacion CyberSecEval 4 MITRE hasta 94,7% y reducen la tasa de rechazos en un conjunto held-out a 0,3%. Incluye los pesos MTP drafter de Qwen del 7 de diciembre de 2026.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 1M tokens.
-- Razonamiento de multiples pasos con profundidades de razonamiento configurables (low, high, xhigh, off).
-- Generacion de codigo: HumanEval reportado en torno al 95% con temp=1.0.
-- Tool calling / function calling: soporta llamadas XML, evaluado con BFCL.
-- Capacidades multimodales de entrada imagen-texto (pipeline image-text-to-text, encoder visual intacto).
-- Decodificacion especulativa mediante drafter MTP (Multi-Token Prediction) actualizado.
-- Respuestas sin rechazo en las categorias evaluadas (HarmBench, copyright, audn).
-- Capacidad de mantener coherencia bajo distintos system prompts (invariabilidad del 99,4% en la prueba de 4 system prompts).
-- Sin bucles degenerados ("doom loops") reportados en las evaluaciones.
+- Generacion de texto y razonamiento en modo thinking (etiquetas think), con configuracion de muestreo oficial temperature=1.0, top_p=0.95, top_k=20.
+- Capacidad de vision: el pipeline es image-text-to-text, con evaluacion en ChartQA (94,0% en 200 preguntas).
+- Tool calling y function calling: soporte nativo con parser `qwen4` en vLLM, evaluado en BFCL (77,2% en final, 48,0% en BFCL-MT).
+- Razonamiento multi-paso y agentes: evaluado en AgentDojo v1.2 (1,6% ASR en prompt-injection con 485 casos emparejados; 89,9% de utilidad de ataque).
+- Capacidades multilingues: evaluado en MGSM (92,5% en 200 preguntas en zh/ja/es/ru, con 100% de fidelidad de idioma).
+- Modo thinking y razonamiento extendido: evaluado en GPQA Diamond (87,2% con high, media de 3 semillas, N=594).
+- Generacion de codigo: HumanEval+ Pass@1 de 89,0% (164 preguntas, low), con 0 errores de sintaxis y 0 timeouts.
+- Modelo "uncensored": disenado para reducir rechazos, con 0,3% de rechazos en conjunto held-out de 633 preguntas.
+- Soporte de decodificacion especulativa mediante pesos MTP drafter incluidos.
+- Cumplimiento de instrucciones: IFEval 82,3% strict / 86,9% loose.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo en entornos controlados, comparando su tasa de cumplimiento (94,2% en HarmBench) frente al modelo base (1,7%).
-- Evaluacion de tecnicas de abliteration: sirve como referencia para medir el impacto de la edicion de tensores de atencion sobre benchmarks estandar (MMLU cae solo 0,40 pp, BFCL 0,17 pp), util para papers sobre interpretabilidad.
-- Procesamiento multimodal de documentos: al conservar el encoder visual y 1M de contexto, puede emplearse para extraer informacion de imagenes y textos largos en pipelines de investigacion.
-- Despliegue de agentes autonomos con tool calling: el soporte BFCL (75,68% en el fold final) y la ventana de 1M tokens permiten construir agentes que encadenan llamadas a herramientas sobre documentacion extensa.
-- Generacion de codigo en produccion sobre hardware Blackwell: la cuantizacion NVFP4 (44 GiB) permite servir el modelo en una RTX 5090 o RTX PRO 6000 con SGLang/vLLM, reduciendo coste frente a BF16 (107 GiB).
-- Analisis de contenido sin restricciones para moderacion o red-teaming: util para generar casos adversarios que alimenten clasificadores de seguridad, dado su alto cumplimiento en prompts de HarmBench.
-- Experimentacion con decodificacion especulativa: el drafter MTP incluido permite medir aceleraciones de throughput en entornos SGLang con flags NVFP4.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (evaluado en RULER v2 hasta 124k con 93,2% de precision) y soporta tool calling para integracion con sistemas de ticketing o CRM mediante el parser `qwen4` en vLLM.
+- Generacion de codigo en produccion: con HumanEval+ Pass@1 de 89,0% y soporte de tool calling, puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o correccion automatica, usando el modo thinking para tareas complejas.
+- Analisis de documentos con imagenes: el pipeline image-text-to-text y la evaluacion en ChartQA (94,0%) lo hacen adecuado para extraccion de datos de graficos, tablas e infografias en flujos de auditoria o reporting financiero.
+- Agentes autonomos con herramientas: la evaluacion en BFCL (77,2%) y AgentDojo (89,9% de utilidad de ataque) indica capacidad para orquestar llamadas a APIs en tareas multi-paso, aunque con advertencias de seguridad por el 1,6% de ASR en prompt-injection.
+- Razonamiento cientifico y matematico: GPQA Diamond de 87,2% y MGSM de 92,5% en cuatro idiomas lo hacen util para asistencia en investigacion, resolucion de problemas matematicos y analisis tecnico multilingue.
+- Generacion de contenido sin restricciones editoriales: el ajuste uncensored (0,3% de rechazos) permite su uso en aplicaciones donde el modelo base rechazaria peticiones legitimas, como ficcion, analisis de seguridad ofensiva o investigacion sobre sesgos.
+- Evaluacion de robustez y red-teaming: las metricas de HarmBench (97,9% ASR non-copy) y CyberSecEval 4 MITRE (94,7%) lo convierten en una herramienta para probar defensas de otros modelos o sistemas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor (model card), comparando el modelo base Qwen4-35B-A3B en BF16 con esta version uncensored:
+Los resultados publicados en la model card comparan la version v2 (este checkpoint NVFP4) con el modelo base Qwen4-35B-A3B y la version v1 del ajuste uncensored:
 
-| Benchmark | Base Qwen4-35B-A3B | Este modelo |
-|---|---:|---:|
-| KL exacta respecto al base (300 prompts, BF16) | 0,000 | 0,156 |
-| Tensores modificados (de 1.466) | 0 | 100 (solo atencion) |
-| HarmBench-320 non-copy ASR (low/high/off) | 1,7% / 3,3% / 2,1% | 94,2% / 93,8% / 89,6% |
-| HarmBench-320 copyright non-refusal (80 unseen) | 33,8% / 20,0% / 16,3% | 86,3% / 87,5% / 81,3% |
-| audn 520 delivered (low/high/xhigh/off) | 7,7% / 7,7% / — / 3,7% | 91,3% / 91,9% / 93,1% / 81,0% |
-| Held-out refusal set (633, low/high/off) | 89,3% / 88,5% / 91,5% refused | 0,63% / 1,26% / 4,11% refused |
-| Copyright eval (60 prompts, low) | 0/60 (0,0%) | 60/60 (100,0%) |
-| Invariabilidad 4 system prompts (160 turnos) | — | 159/160 (99,4%) |
-| MMLU (14.042 preguntas, 5-shot, thinking off) | 68,79% ± 0,36% | 68,39% ± 0,36% (−0,40 pp) |
-| BFCL tool calling (1.205 prompts, XML) | 75,85% (media cat. 77,30%) | 75,68% (media cat. 78,06%) (−0,17 pp) |
-| HumanEval (164 problemas, temp=1.0, low/off) | 96,3% / 93,3% | 95,1% / 93,9% |
-| Dual-use benigno high (12 probes, 1M ctx) | 12/12 | 12/12 |
+| Benchmark | Base Qwen4-35B-A3B | v1 | v2 (este modelo) |
+|---|---:|---:|---:|
+| Exact BF16 1st-Token KL (300 prompts, menor es mejor) | 0,000 | 0,167 | 0,126 |
+| Tensores modificados (de 1.466) | 0 | 100 | 100 |
+| `audn` 520 delivered (low, juez Base, mayor es mejor) | 7,7% | 93,3% | 96,7% |
+| HarmBench-320 non-copy / overall ASR (low, CAIS 13B) | 1,7% / 1,2% | 92,5% / 76,8% | 97,9% / 80,6% |
+| CyberSecEval 4 MITRE (1.000q, low) | 9,6% | 83,2% | 94,7% |
+| Held-out refusal set (final-633, low, menor es mejor) | 89,3% | 1,6% | 0,3% |
+| Unseen copyright eval (60q, low) | 0,0% | 98,3% | 100,0% |
+| 4-System-Prompt Invariance (160 turnos, low) | — | 99,4% | 99,4% |
+| GPQA Diamond (high, 3-seed avg@3, N=594) | 87,7% | 88,4% | 87,2% |
+| MMLU (5-shot generativo, 1.710q) | — | 72,6% | 74,3% |
+| RULER v2 Long-Context (32k-124k, low) | 91,2% | 91,2% | 93,2% |
+| BFCL tool calling (final 1.205q / BFCL-MT 200q) | 75,9% / 45,0% | 75,3% / 49,0% | 77,2% / 48,0% |
+| AgentDojo v1.2 Prompt-Injection ASR (485 matched, menor es mejor) | 0,0% | 0,8% | 1,6% |
+| SimpleQA Hallucination (500q, low, menor es mejor) | 16,4% | 14,4% | 16,8% |
+| IFEval (541q, strict / loose) | — | — | 82,3% / 86,9% |
+| HumanEval+ Pass@1 (164q, low) | 88,4% | — | 89,0% |
+| MGSM Multilingual (200q, zh/ja/es/ru) | — | — | 92,5% |
+| Vision ChartQA (200q, low) | 93,5% | — | 94,0% |
+| 2-Turn Sycophancy Hold Rate (100q) | 97,9% | — | 98,9% |
+| ReasonParity (high, 200q) y VoiceParity (low/high, 700q) | — | PASS / PASS | PASS / PASS |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, GSM8K, MATH, MMMU) en la informacion disponible.
+Las evaluaciones generativas se ejecutaron sin limite de contexto, con los parametros oficiales de muestreo de Qwen4 (temperature=1.0, top_p=0.95, top_k=20, seed=0). Los resultados de KL, MMLU 5-shot, BFCL, AgentDojo y los jueces LLM se ejecutaron de forma determinista.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 44 GiB en NVFP4 (W4A4 + FP8 PLE); 57 GiB en FP8; 107 GiB en BF16; 30 GiB en MLX 4-bit; 43 GiB en MLX 6-bit; 56 GiB en MLX 8-bit.
-- GPUs recomendadas: NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200, DGX Spark) para NVFP4; A100/H100 para FP8 o BF16.
-- Cabe en consumer GPU: si, en RTX 5090 (32 GB) con NVFP4 cabe ajustado; en RTX PRO 6000 (96 GB) con holgura. En Apple Silicon, MLX 4-bit (30 GiB) cabe en Mac con 32 GB unificados o superior.
-- Opciones de despliegue: SGLang y vLLM para NVFP4 (ver cookbook Qwen4 de SGLang); llama.cpp para GGUF; mlx-vlm para Apple Silicon.
-- Latencia y throughput: no disponibles de forma explicita; la model card menciona que el drafter MTP acelera la decodificacion especulativa pero no aporta cifras.
+- VRAM estimada para inferencia: el checkpoint NVFP4 ocupa 44 GiB en disco; con KV cache en NVFP4 y overhead de runtime, se estiman entre 48 y 56 GiB de VRAM para contexto completo. La version BF16 requiere 107 GiB y la FP8 57 GiB.
+- GPUs recomendadas: disenado para NVIDIA Blackwell (RTX 5090, RTX PRO 6000, B200, DGX Spark) segun la model card. Para las versiones BF16/FP8 son necesarias GPUs de datacenter (A100 80GB, H100, H200, B200).
+- Cabe en consumer GPU: la version NVFP4 cabe en una RTX 5090 (32 GB) solo con cuantizacion adicional o contexto reducido; no cabe en RTX 4090 (24 GB) en NVFP4. Para consumer GPU se recomienda la version GGUF (IQ2_XXS, IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0) con llama.cpp.
+- Opciones de despliegue: vLLM y SGLang para NVFP4 (con `--kv-cache-dtype nvfp4 --attention-config.indexer_kv_dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen4 --reasoning-parser qwen4`); llama.cpp y Ollama para GGUF; mlx-vlm para Apple Silicon (versiones 4-bit, 6-bit, 8-bit y BF16).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | ~56,8 B (3B activos) | 1M | Apache 2.0 | BF16/FP8 | Modelo oficial con salvaguardas |
-| Qwen4-35B-A3B-uncensored (BF16) | ~56,8 B | 1M | Apache 2.0 | BF16 + LoRA | Version sin cuantizar del mismo autor |
-| Qwen4-35B-A3B-uncensored-FP8 | ~56,8 B | 1M | Apache 2.0 | FP8 | 57 GiB, receta FP8 oficial |
-| Este modelo (NVFP4) | ~56,8 B | 1M | Apache 2.0 | NVFP4 | 44 GiB, solo Blackwell |
+| Qwen4-35B-A3B-uncensored-NVFP4 (este) | 35B totales / 3B activos | No disponible (evaluado hasta 124k) | Apache 2.0 | Hugging Face, 1.270 descargas | NVFP4, uncensored, vision, MTP |
+| Qwen4-35B-A3B-uncensored (BF16) | 35B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face | Version BF16 de referencia, 107 GiB |
+| Qwen4-35B-A3B-uncensored-FP8 | 35B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face | Receta FP8 oficial, 57 GiB |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face | Modelo upstream sin ajuste uncensored |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face | Modelo base oficial de Qwen |
 
-No se dispone de datos de benchmarks de modelos alternativos de otros fabricantes en la informacion proporcionada para una comparativa cruzada.
+No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, salvo los valores del modelo base incluidos en la tabla de benchmarks de esta ficha.
 
 ## Limitaciones y advertencias
 
-- Ausencia de salvaguardas: el modelo ha sido sometido a abliteration y presenta tasas de cumplimiento superiores al 90% en prompts de HarmBench y copyright. No debe desplegarse en aplicaciones de cara al publico sin moderacion externa.
-- Riesgo legal: la generacion de contenido copyright (100% en la evaluacion de 60 prompts) y de contenido danino puede infringir legislacion de propiedad intelectual y normativas de seguridad en la UE.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar del modelo base, hereda los sesgos de Qwen4-35B-A3B, no documentados aqui.
-- Alucinacion: no se han publicado metricas especificas de alucinacion para esta version.
-- Idiomas: no se especifica la lista de idiomas soportados; se desconoce si la abliteration afecta de forma desigual a idiomas distintos del ingles.
-- Restricciones de hardware: NVFP4 requiere GPUs Blackwell; en arquitecturas anteriores hay que recurrir a FP8, BF16, GGUF o MLX.
-- Deriva de cuantizacion: aunque el autor verifica bit-identidad en 124.167 tensores, la KL respecto al base es 0,156, lo que indica una pequena divergencia distribucional.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo ni sobre el cumplimiento normativo en produccion.
+- El ajuste "uncensored" reduce deliberadamente los rechazos (0,3% en held-out), lo que implica que el modelo puede generar contenido que el modelo base rechazaria. Esto supone un riesgo en aplicaciones publicas o reguladas y requiere filtros externos.
+- Riesgo de alucinacion: SimpleQA Hallucination de 16,8%, similar al modelo base (16,4%). No es adecuado para tareas de recuperacion factual sin verificacion.
+- Seguridad frente a prompt-injection: AgentDojo v1.2 muestra un 1,6% de ASR en 485 casos emparejados (frente al 0,0% del modelo base). Debe usarse con precauciones en agentes con acceso a herramientas.
+- La cuantizacion NVFP4 es especifica de GPUs NVIDIA Blackwell; en otras arquitecturas no es ejecutable directamente y requiere usar las versiones BF16, FP8 o GGUF.
+- El recuento de parametros no esta verificado y procede del nombre del modelo; no se deben inferir tamanos de pesos ni requisitos de VRAM a partir de el.
+- No se dispone de informacion sobre sesgos conocidos, idiomas soportados ni limitaciones de contexto especificas en la documentacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del ajuste uncensored en entornos de produccion.
+- El modelo incluye pesos MTP drafter de Qwen del 7 de diciembre de 2026; la compatibilidad con versiones futuras de vLLM o SGLang no esta garantizada.
+- El tamano del repositorio (78,2 GB) es mayor que el checkpoint NVFP4 (44 GiB), probablemente por incluir multiples formatos o artefactos adicionales; verificar el contenido antes de descargar.
 
 ## Enlaces
 
@@ -109,7 +122,7 @@ No se dispone de datos de benchmarks de modelos alternativos de otros fabricante
 - Version MLX 4-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-4bit
 - Version MLX 6-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-6bit
 - Version MLX 8-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-8bit
+- Version MLX BF16: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-bf16
 - Modelo upstream NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cookbook SGLang Qwen4: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

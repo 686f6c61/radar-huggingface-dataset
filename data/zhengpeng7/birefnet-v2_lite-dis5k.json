@@ -5,7 +5,7 @@
   "author": "ZhengPeng7",
   "url": "https://huggingface.co/ZhengPeng7/BiRefNet-V2_lite-DIS5K",
   "created_at": "2026-12-04T17:00:36.000Z",
-  "updated_at": "2026-12-07T14:54:14.000Z",
+  "updated_at": "2026-12-14T23:39:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",

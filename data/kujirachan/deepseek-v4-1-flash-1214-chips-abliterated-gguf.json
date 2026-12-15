@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Kujirachan/DeepSeek-V4.1-Flash-1214-CHiPS-Abliterated-GGUF",
+  "slug": "kujirachan-deepseek-v4-1-flash-1214-chips-abliterated-gguf",
+  "author": "Kujirachan",
+  "url": "https://huggingface.co/Kujirachan/DeepSeek-V4.1-Flash-1214-CHiPS-Abliterated-GGUF",
+  "created_at": "2026-12-15T09:13:28.000Z",
+  "updated_at": "2026-12-15T09:40:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "deepseek",
+    "moe",
+    "abliterated",
+    "decensored",
+    "chips",
+    "text-generation",
+    "base_model:unsloth/DeepSeek-V4.1-Flash-1214-GGUF",
+    "base_model:finetune:unsloth/DeepSeek-V4.1-Flash-1214-GGUF",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "unsloth/DeepSeek-V4.1-Flash-1214-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DeepSeek 单款模型周调用量达 100 万亿 Token 刷新 ... - 知乎",
+      "url": "https://www.zhihu.com/question/2111456186310595419",
+      "snippet": "Dec 2, 2026 · 其实DeepSeek官方自身每天的Token调用量就有100万亿以上了。 OpenRouter上一整周的量，差不多也就相当于官方 …Read more"
+    },
+    {
+      "title": "如何看待deepseek疑似训练10t参数量大模型？",
+      "url": "https://www.zhihu.com/question/2090075263635820961",
+      "snippet": "用这个模型 蒸馏，量化再对外提供服务，也是值得的。 而且就我所知，deepseek甚至不是国内第一个开始训练10t级参数量模型的公 …Read more"
+    },
+    {
+      "title": "DeepSeek - Reddit",
+      "url": "https://www.reddit.com/r/DeepSeek/",
+      "snippet": "Subreddit for the DeepSeek Coder Language Model"
+    },
+    {
+      "title": "为什么我的DeepSeek账号总被封？ - 知乎",
+      "url": "https://www.zhihu.com/question/2085051207505261860",
+      "snippet": "Nov 12, 2026 · 我感觉被Deepseek封号目前而言是一个比较靠谱的神人检测器有懂的吗 2026-11-12 Disclaimer： 注意到评论区里一大 …Read more"
+    }
+  ]
+}

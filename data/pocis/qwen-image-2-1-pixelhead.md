@@ -2,109 +2,98 @@
 
 ## Resumen
 
-Qwen-Image-2.1-PixelHead es un cabezal de decodificación directa a píxeles (Direct Pixel Readout Head) de 25,4 millones de parámetros diseñado como alternativa al decodificador VAE oficial de Qwen-Image 2.1. Lo publica el usuario pocis en Hugging Face bajo licencia MIT y se distribuye como un checkpoint de 48,8 MiB en BF16 (o 97 MiB en FP32) que sustituye al VAE WanVAE de 644,2 MiB que acompaña al modelo base. No es un modelo generativo autónomo: es un componente que se acopla al DiT de Qwen-Image 2.1 durante el último paso de muestreo para producir imágenes RGBA de cuatro canales directamente desde las features internas del transformer.
+Qwen-Image-2.1-PixelHead es un decodificador de píxeles ("pixel head") para el modelo de generación de imágenes Qwen-Image-2.1, desarrollado por el usuario pocis. Sustituye al VAE oficial de 644 MB del modelo base por una red ligera de ~79 MiB en bf16 que proyecta directamente el latente denoised a píxeles RGB(A), reduciendo la latencia de decodificación en un factor de hasta 17,9x con respecto al VAE oficial en una NVIDIA L4.
 
-El problema que resuelve es doble. Por un lado, elimina el cuello de botella de latencia del `VAEDecode` (372,30 ms en el VAE oficial frente a 5,55 ms del PixelHead, una aceleración de 67,1× medida en una NVIDIA L4 con resolución 768×768). Por otro, mitiga los fallos de memoria (OOM) que sufren las GPU de 8 y 12 GB al decodificar imágenes de alta resolución, ya que el pico de VRAM extra baja de aproximadamente 1,9–7,5 GB a menos de 0,2 GB. Es relevante ahora porque permite generar imágenes de alta resolución en hardware consumer sin sacrificar el resultado final, y porque añade salida alfa nativa, algo que el VAE estándar no ofrece de forma directa.
+La versión destacada, v0.3, emplea una arquitectura de wavelets de Haar 2D: predice los subbandas (LL, LH, HL, HH) a 512x512 y reconstruye 1024x1024 mediante una iDWT analítica sin parámetros. Incluye además una rama de superresolución 2x (1024 a 2048) en la variante v0.1 x2 y soporte RGBA.
 
-La implementación sigue la formulación del decodificador directo a píxeles descrita en el paper FastFrames (arXiv:2611.23226) y es compatible con el modelo base oficial, con la variante Qwen-Image-2.1-Uncensored-Omni y con LoRAs destiladas de 8 pasos. Se integra en ComfyUI mediante un nodo personalizado y no requiere reentrenar ni modificar los pesos del modelo base, que permanece congelado.
+Es relevante porque ataca el cuello de botella de decodificación en pipelines de text-to-image de alta resolución, permitiendo iterar semillas y generar lotes con mucha menor latencia y VRAM de activación, manteniendo una fidelidad de píxel competitiva (33,81 dB PSNR frente a la referencia del VAE).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezal de decodificación directa a píxeles (Direct Pixel Readout Head) sobre features de un DiT congelado; sigue la formulación FastFrames |
-| Parámetros totales | 25,4 M (48,8 MiB en BF16; 97,0 MiB en FP32) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre el último paso de muestreo del DiT) |
-| Tipos de cuantización | BF16 (trunk) con FP32 en normas y proyección de salida; FP32 completo en el checkpoint maestro. No se documentan otras cuantizaciones |
-| Idiomas soportados | en, zh (heredados del modelo base Qwen-Image 2.1) |
+| Arquitectura | Decodificador directo de píxeles con wavelets de Haar 2D (WaveletConvBlock2d + iDWT analítica) y LatentSpatialHighway multi-escala; variante v0.1 basada en ConvNeXt sin skip + PixelShuffle |
+| Parametros totales | 41,43 M (checkpoint v0.3 FP32) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre latentes de imagen) |
+| Tipos de cuantizacion | BF16 y FP32 (no se documentan GGUF ni INT8) |
+| Idiomas soportados | Inglés (en) y chino (zh) para los prompts del modelo base |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16 y FP32); workflows en JSON para ComfyUI |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El PixelHead no es un transformer generativo, sino un decodificador ligero que se engancha al DiT de Qwen-Image 2.1 en el último paso de muestreo. Captura dos señales: las features contextualizadas de 4096 dimensiones que llegan a la capa `proj_out` del DiT (antes de la proyección) y el latente denoizado `x0_hat` de 64 canales. A partir de ambas, y sin cargar el decodificador WanVAE de 644,2 MiB, reconstruye directamente píxeles RGBA de cuatro canales. La formulación sigue el decodificador directo a píxeles de FastFrames (arXiv:2611.23226), que propone sustituir el VAE por un cabezal que aprovecha las representaciones internas del modelo de difusión.
+El modelo es un cabezal de decodificación de píxeles que se acopla al modelo base Qwen/Qwen-Image-2.1. En la versión v0.3, la red predice los cuatro subbandas de una transformada wavelet de Haar 2D a resolución 512x512 usando capas WaveletConvBlock2d sin normalización, y aplica una iDWT analítica de cero parámetros para reconstruir la imagen a 1024x1024. Un módulo LatentSpatialHighway extrae características espaciales 3x3 del latente denoised de 64 canales hacia las rejillas de 8px, 4px y 2px para mejorar el detalle fino (texto pequeño, grabados, tramas).
 
-El autor describe la implementación como "clean-room" (independiente) y con licencia MIT. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, algo esperable al tratarse de un decodificador y no de un modelo generativo. La innovación técnica principal es el ancho de banda de entrada (4096 + 64 dimensiones), que según el autor preserva el detalle de tipografías y líneas finas mejor que los VAE latentes pequeños, y el uso de FP32 en la proyección final para evitar bandas de cuantización en colores planos. El checkpoint BF16 se reporta como idéntico al FP32 en tiempo de ejecución (diferencia de 0,000000).
+El entrenamiento combina destilación de un solo paso con teacher forcing sobre un ReplayBuffer frente a VAE(x̂0), y un refinamiento adversarial tipo PatchGAN en el dominio de alta frecuencia (LH, HL, HH) con la componente LL desconectada (detached) para no penalizar el PSNR. La arquitectura y el pipeline se inspiran en el trabajo de Seunghyun Ji (anima_lora, anima_pixel_decoder) y en la formulación de lectura directa de píxeles de FastFrames (arXiv:2611.23226).
 
 ## Capacidades
 
-- Decodificación directa de latentes a píxeles RGBA de cuatro canales en 5,55 ms, sin cargar el VAE oficial.
-- Salida nativa de RGB más canal alfa (máscara de transparencia) y RGBA de cuatro canales.
-- Compatibilidad con el modelo base Qwen-Image 2.1, la variante Qwen-Image-2.1-Uncensored-Omni y LoRAs destiladas de 8 pasos.
-- Funciona tanto con CFG = 1,0 (8 pasos) como con CFG > 1,0 (20–35 pasos).
-- Soporte de text-to-image y de edición multi-imagen por referencia (`<image1>`).
-- Compatible con el nodo de caché QwenImage21Cache.
-- Integración en ComfyUI mediante los nodos "Qwen-Image 2.1 Pixel Head Tap" y "Qwen-Image 2.1 Pixel Decode (Zero VAE)".
-- No soporta tool calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- Decodificación de latentes de Qwen-Image-2.1 a imágenes RGB a 1024x1024 (y 2048x2048 en la variante x2).
+- Salida RGBA (canal alfa) en las variantes que lo soportan.
+- Superresolución single-pass 2x mediante el parámetro output_scale (variante v0.1 x2).
+- Reconstrucción de alta fidelidad en texto pequeño, retratos y grabados/tramas finas.
+- Integración como nodo de ComfyUI (ComfyUI-QwenImage21-PixelHead v1.3.0+), con workflows EN y ZH sin VAE.
+- No es un modelo generativo autónomo: requiere el modelo base Qwen-Image-2.1 y su latente denoised como entrada.
 
 ## Casos de uso
 
-- Generación de imágenes de alta resolución en GPU de 8 o 12 GB: al reducir el pico de VRAM del decodificado a menos de 0,2 GB, permite completar imágenes de 2K sin OOM en tarjetas que con el VAE oficial fallan en el último paso.
-- Pipelines de text-to-image de baja latencia: el decodificado de 5,55 ms frente a 372,30 ms reduce el tiempo total por imagen y mejora el throughput en servicios que generan muchas imágenes por minuto.
-- Producción de assets con transparencia: la salida RGBA nativa evita pasos posteriores de segmentación o matting para generar PNG con alfa en flujos de diseño gráfico y composición.
-- Tipografía y carteles: con 38,57 dB de PSNR en el conjunto de evaluación, preserva el detalle de letras pequeñas, útil para generación de pósters y material editorial.
-- Ilustración 2D y cel art: 34,69 dB de PSNR y 0,1363 de LPIPS, adecuado para pipelines de anime y arte plano donde el banding de color es crítico.
-- Retrato y bellas artes: 33,76 dB de PSNR medio (hasta 41,3 dB en retratos de claroscuro), útil para generación de retratos fotorrealistas con detalle en sombras.
-- Integración en ComfyUI para prototipado: los workflows JSON en inglés y chino permiten comparar en la misma sesión la salida del PixelHead y la del VAE oficial, lo que facilita la validación antes de desplegar.
-- Edición multi-imagen por referencia: combinado con el modo `<image1>` de Qwen-Image 2.1, permite flujos de edición de imagen con decodificado acelerado.
+- Iteración rápida de semillas en ComfyUI: usar la variante v0.1 Fast (7,77 ms en L4) para explorar muchas semillas y luego decodificar la elegida con v0.3 Wavelet para máxima fidelidad.
+- Producción de text-to-image a 1024x1024 con menor latencia: sustituir el VAE oficial de 644 MB por el pixel head de 79 MiB reduce el tiempo de decodificación de 671 ms a 37,5 ms en L4, útil en servicios con muchas peticiones concurrentes.
+- Generación de imágenes con transparencia (RGBA): pipelines que necesitan canal alfa (stickers, assets de UI, composición) pueden usar las variantes RGBA sin post-procesado adicional.
+- Superresolución 1024 a 2048 en un solo paso: la variante x2 permite ampliar imágenes generadas sin un modelo de upscaling independiente.
+- Renderizado de texto pequeño y grabados: el LatentSpatialHighway y el refinamiento wavelet mejoran el detalle en tipografía pequeña (33,61 dB PSNR) y tramas de 1px (+0,56 dB sobre v0.2), adecuado para carteles, etiquetas y grabados.
+- Investigación sobre decodificadores directos de píxeles: el repo incluye checkpoints v0.1, v0.2 y v0.3 en BF16 y FP32, útiles para comparar arquitecturas (lineal 8x8, pirámide 1px, wavelet de Haar) en el mismo pipeline.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre un split held-out a 768×768 en una NVIDIA L4, comparando con el VAE oficial `qwen_image_2.1_vae_bf16.safetensors` (alternando LoRA Turbo de 8 pasos con CFG 1,0 y base de 20–30 pasos):
+Evaluación sobre 1024x1024 en un split held-out multi-step en NVIDIA L4 (8s Turbo, 20s CFG=3.5, 24s CFG=4.5):
 
-| Decodificador | Tamaño | Latencia mediana | Aceleración | PSNR (↑) | LPIPS-VGG (↓) | VRAM extra pico | RGBA nativo |
-|---|---|---|---|---|---|---|---|
-| VAE oficial Qwen-Image 2.1 | 644,2 MiB | 372,30 ms | 1,0× | Referencia | 0,0000 | ~1,9–7,5 GB | Sí |
-| QwenImage21 PixelHead | 48,8 MiB | 5,55 ms | 67,1× | 33,91 dB | 0,1524 | < 0,2 GB | Sí (4 canales) |
+| Decoder | Tamano BF16 | Latencia 1024² (L4) | Speedup | PSNR global | LPIPS-VGG global | Retrato PSNR/LPIPS | Texto pequeno PSNR/LPIPS | Grabado PSNR/LPIPS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| VAE oficial Qwen-Image 2.1 | 644,2 MiB | 671,57 ms | 1,0x | referencia | 0,0000 | referencia | referencia | referencia |
+| PixelHead v0.3 (Haar Wavelet) | 79,3 MiB | 37,51 ms | 17,9x | 33,81 dB | 0,0736 | 39,17 / 0,0572 | 33,61 / 0,0727 | 27,41 / 0,0987 |
+| PixelHead v0.2 (piramide 1px) | 78,5 MiB | 115,05 ms | 5,8x | 33,02 dB | 0,0808 | 38,25 / 0,0630 | 32,80 / 0,0792 | 26,85 / 0,1107 |
+| PixelHead v0.1 (lineal 8x8) | 48,8 MiB | 7,77 ms | 86,4x | 32,62 dB | 0,1272 | 37,29 / 0,1211 | 32,50 / 0,1235 | 26,82 / 0,1490 |
 
-Resultados por categoría del PixelHead:
-
-| Categoría | PSNR | LPIPS |
-|---|---|---|
-| Tipografía y carteles | 38,57 dB | 0,0653 |
-| Anime 2D y cel art | 34,69 dB | 0,1363 |
-| Retrato y bellas artes | 33,76 dB (medio) | No disponible |
-| Retrato clásico (muestra) | 37,4 dB | No disponible |
-| Terciopelo oscuro y brillos | 39,3 dB | No disponible |
-| Tinta fina y grano de papel | 36,9 dB | No disponible |
-
-No se han publicado resultados de benchmarks estándar de generación de imagen (FID, CLIP score, etc.) en la información disponible.
+La v0.3 reduce la VRAM de activación un 44,2% respecto a v0.2 (504 MiB frente a 904 MiB) y mejora el PSNR en +0,79 dB sobre v0.2 y +1,19 dB sobre v0.1, con LPIPS-VGG un 42,1% menor que v0.1. La variante v0.1 Fast alcanza 3,4 ms en A100.
 
 ## Requisitos de hardware
 
-- VRAM extra para el decodificado: menos de 0,2 GB con el PixelHead, frente a aproximadamente 1,9–7,5 GB del VAE oficial.
-- GPU recomendadas: el benchmark se realizó en una NVIDIA L4; el autor menciona explícitamente su utilidad en GPU de 8 GB y 12 GB (por ejemplo, RTX 3060 Ti, RTX 4070, RTX 4080) para evitar OOM en alta resolución.
-- Cabe en GPU consumer: sí, es uno de sus objetivos principales; el peso del cabezal (48,8 MiB en BF16) es despreciable frente al modelo base.
-- Opciones de despliegue: ComfyUI mediante el nodo personalizado ComfyUI-QwenImage21-PixelHead (requiere clonar el repositorio en `custom_nodes`). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de componente.
-- Latencia: 5,55 ms de decodificado medidos en L4 a 768×768; no se dispone de datos de throughput agregado ni de latencia en otras GPU.
+- VRAM de inferencia: el pixel head añade ~79 MiB de pesos en BF16 (158 MiB en FP32) más la VRAM de activación (504 MiB en v0.3 frente a 904 MiB en v0.2), además de la VRAM del modelo base Qwen-Image-2.1 y del pipeline de difusión.
+- GPU recomendadas: NVIDIA L4 (referencia de los benchmarks), A100 para máxima velocidad (v0.1 Fast en 3,4 ms).
+- Cabe en GPU de consumo: sí, siempre que el modelo base Qwen-Image-2.1 quepa; el pixel head por sí solo es muy ligero.
+- Opciones de despliegue: ComfyUI mediante el nodo ComfyUI-QwenImage21-PixelHead (v1.3.0+), disponible también vía Comfy Registry; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a un decodificador de imagen).
+- Latencia y throughput: 37,51 ms por imagen 1024x1024 en L4 con v0.3; 7,77 ms con v0.1 Fast; 115,05 ms con v0.2.
 
 ## Comparativa con modelos similares
 
-| Componente | Parámetros / tamaño | Función | Latencia (768×768, L4) | VRAM extra pico | RGBA nativo | Licencia |
-|---|---|---|---|---|---|---|
-| Qwen-Image-2.1-PixelHead (este) | 25,4 M / 48,8 MiB BF16 | Decodificador directo a píxeles | 5,55 ms | < 0,2 GB | Sí | MIT |
-| VAE oficial Qwen-Image 2.1 (WanVAE) | 644,2 MiB BF16 | Decodificador latente a píxeles | 372,30 ms | ~1,9–7,5 GB | Sí | No disponible en la información proporcionada |
-| VAE estándar de SDXL / Flux | No disponible | Decodificador latente a píxeles | No disponible | No disponible | No (RGB) | No disponible |
-
-No se dispone de información sobre otros cabezales de decodificación directa a píxeles comparables en la documentación consultada.
+| Modelo | Tamano | Latencia 1024² (L4) | PSNR global | LPIPS-VGG | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| PixelHead v0.3 (este) | 79,3 MiB | 37,51 ms | 33,81 dB | 0,0736 | MIT | Hugging Face + ComfyUI |
+| VAE oficial Qwen-Image 2.1 | 644,2 MiB | 671,57 ms | referencia | 0,0000 | según modelo base | integrado en Qwen-Image 2.1 |
+| PixelHead v0.2 | 78,5 MiB | 115,05 ms | 33,02 dB | 0,0808 | MIT | mismo repo |
+| PixelHead v0.1 Fast | 48,8 MiB | 7,77 ms | 32,62 dB | 0,1272 | MIT | mismo repo |
+| anima_pixel_decoder (sorryhyun) | no disponible | no disponible | no disponible | no disponible | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autónomo: requiere el DiT de Qwen-Image 2.1 y no puede usarse por separado para text-to-image.
-- No puede decodificar ficheros `.latent` guardados de forma externa: depende de las features de 4096 dimensiones capturadas en tiempo real durante el último paso de muestreo.
-- El rango de pasos de muestreo cubierto es `ModelSamplingFlux(shift=0.69)` con sigma final en [0,038, 0,300], lo que corresponde a 8 pasos acelerados y a 18–35 pasos convencionales; fuera de ese rango no está validado.
-- La calidad de reconstrucción es inferior al VAE oficial en términos objetivos: 33,91 dB de PSNR medio y 0,1524 de LPIPS, con pérdida de detalle en escenarios de líneas muy densas (el propio autor lo etiqueta como "stress test" en el grabado xilográfico).
-- Idiomas limitados a inglés y chino, heredados del modelo base; los prompts en otras lenguas dependen de la cobertura multilingüe de Qwen-Image 2.1, no del PixelHead.
-- Riesgo de sesgos y alucinaciones visuales: al no documentarse la composición del dataset de entrenamiento del cabezal, no se puede evaluar su comportamiento diferencial ante sesgos; hereda los del modelo base.
-- La licencia MIT permite uso comercial y despliegue en plataformas cloud, pero conviene verificar la licencia del modelo base Qwen-Image 2.1 y de la LoRA de 8 pasos por separado.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y el modelo se publicó el 22 de noviembre de 2026; se trata de un componente muy reciente con poca validación comunitaria.
-- El autor no documenta el proceso de entrenamiento (datos, número de pasos, función de pérdida), lo que limita la reproducibilidad.
+- No es un modelo generativo independiente: depende del modelo base Qwen/Qwen-Image-2.1 y de su latente denoised; no puede usarse sin él.
+- El PSNR y el LPIPS son métricas de reconstrucción frente al VAE oficial, no de calidad perceptual absoluta; pueden no reflejar la preferencia humana en todos los dominios.
+- El rendimiento se ha medido en un split held-out concreto (multi-step, 8s Turbo, 20s CFG=3.5, 24s CFG=4.5) en NVIDIA L4; el comportamiento en otros schedulers, resoluciones o GPUs puede variar.
+- Requiere actualizar el nodo ComfyUI a v1.3.0+ para cargar los pesos v0.3; versiones anteriores no son compatibles.
+- Los idiomas de los prompts están limitados a inglés y chino por el modelo base.
+- El repo tiene 0 descargas y 33 likes en el momento de la consulta; es un proyecto reciente (creado el 22 de noviembre de 2026) con validación comunitaria limitada.
+- Riesgo de artefactos en dominios no cubiertos por el entrenamiento (texturas muy finas, escenas con movimiento o vídeo); el refinamiento adversarial se limita a alta frecuencia y podría introducir artefactos locales.
+- La licencia MIT cubre el pixel head, pero el uso del modelo base Qwen-Image-2.1 está sujeto a su propia licencia, que debe revisarse antes de uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/pocis/Qwen-Image-2.1-PixelHead
+- Hugging Face: https://huggingface.co/pocis/Qwen-Image-2.1-PixelHead
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Paper FastFrames: https://arxiv.org/abs/2611.23226
-- Nodo de ComfyUI (GitHub): https://github.com/Wither033/ComfyUI-QwenImage21-PixelHead
-- Workflows incluidos en el repositorio: `workflows/01_QwenImage21_PixelHead_ZeroVAE_EN.json` y `workflows/01_QwenImage21_PixelHead_免VAE极速直出与对比_ZH.json`
+- Nodo ComfyUI (GitHub): https://github.com/Wither033/ComfyUI-QwenImage21-PixelHead
+- Comfy Registry: https://registry.comfy.org/publishers/wither033/nodes/comfyui-qwenimage21-pixelhead
+- Paper FastFrames (arXiv:2611.23226): https://arxiv.org/abs/2611.23226
+- Trabajo original de Seunghyun Ji: https://huggingface.co/sorryhyun
+- anima_pixel_decoder: https://huggingface.co/sorryhyun/anima-pixel-decoder
+- ComfyUI-Anima-PixelDecoder: https://github.com/sorryhyun/ComfyUI-Anima-PixelDecoder

@@ -2,50 +2,51 @@
 
 ## Resumen
 
-`speediedan/prompt-analysis` es un componente del ecosistema **interpretune**, una libreria de codigo abierto orientada al analisis de interpretabilidad de modelos de lenguaje. No se trata de un modelo generativo al uso, sino de un modulo (kinds: module, manifest schema v1) que agrupa configuraciones de analisis de prompts de forma libre, sin dataset asociado ni cabecera de tarea (task head). El autor es speediedan y el repositorio se publica bajo licencia Apache 2.0.
+`speediedan/prompt-analysis` es un repositorio de componentes del ecosistema interpretune, no un modelo de lenguaje en sentido estricto. Lo publica el usuario speediedan bajo licencia Apache 2.0 y su proposito declarado es el analisis de prompts de forma libre, sin dataset asociado y sin cabezal de tarea (task head). Se trata, por tanto, de un conjunto de configuraciones y modulos auxiliares para interpretabilidad mecanica, orientado a inspeccionar representaciones internas de modelos como Gemma 2, Gemma 3 y Llama 3.
 
-El componente expone seis configuraciones predefinidas que combinan distintas tecnicas de interpretabilidad sobre modelos Gemma 2 y Gemma 3: `circuit_tracer`, `circuit_tracer+nnsight` y `circuit_tracer+nnsight.neuronpedia`, aplicadas tanto a prompts libres (`prompt_analysis.*`) como a un caso concreto de estados capitales (`capital_states.*`). La resolucion es "manifest-first": se descarga primero el fichero `it_component.yaml` y despues unicamente la configuracion necesaria, lo que reduce el peso de la descarga.
+El repositorio no contiene pesos de un modelo fundacional: contiene manifiestos (`it_component.yaml`), configuraciones que referencian modelos externos (por ejemplo `prompt_analysis.gemma2.circuit_tracer` o `prompt_analysis.llama3.nnsight`) y modulos de ayuda en Python para atribucion de atencion, analisis de atribucion y analisis de grafos. Su relevancia radica en que estandariza como empaquetar y resolver componentes de interpretabilidad dentro de interpretune, un framework emergente para estudiar circuitos y atribuciones en LLMs.
 
-Su relevancia es acotada pero especifica: sirve a investigadores que quieran reproducir o reutilizar pipelines de trazado de circuitos (circuit tracing) y visualizacion de neuronas (NNsight, Neuronpedia) sobre Gemma 2 y Gemma 3 sin tener que reconstruir la configuracion desde cero. No es un modelo entrenado ni afinado, sino un artefacto de configuracion empaquetado para la libreria interpretune. El repositorio no registra descargas ni likes en el momento de redactar esta ficha.
+No se dispone de informacion sobre arquitectura propia, numero de parametros ni longitud de contexto, porque el objeto publicado no es un modelo entrenado sino una libreria de analisis que opera sobre modelos de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: componente de configuracion (no es un modelo con pesos propios). Las configuraciones apuntan a Gemma 2 y Gemma 3 como modelos objetivo |
-| Parametros totales | No disponible (depende del modelo Gemma subyacente que se cargue) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (repositorio de componentes interpretune, no un modelo) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No hay pesos: manifiesto `it_component.yaml` y configuraciones de la libreria interpretune |
+| Formato de pesos | no disponible (manifiestos YAML y modulos Python; no se publican pesos) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado. Es un modulo de interpretabilidad que empaqueta configuraciones para la libreria interpretune, cuyo objetivo es analizar prompts de forma libre sin dataset ni cabecera de tarea. Cada configuracion define como se instrumenta un modelo Gemma (2 o 3) para extraer informacion interna: trazado de circuitos (`circuit_tracer`), captura de activaciones via NNsight (`+nnsight`) y publicacion o consulta de caracteristicas en Neuronpedia (`.neuronpedia`).
+El repositorio sigue el esquema de manifiestos de interpretune (manifest schema v1) con dos tipos de componente declarados: `module` y `helpers`. La resolucion es "manifest-first": el consumidor descarga primero `it_component.yaml` y despues solo la configuracion concreta que necesita, lo que reduce el trafico y permite seleccionar entre variantes como `capital_states.gemma2.circuit_tracer`, `prompt_analysis.gemma3.circuit_tracer+nnsight.neuronpedia` o `prompt_analysis.llama3.nnsight`.
 
-No hay datos de entrenamiento, tokens procesados, RLHF ni DPO asociados, porque no se entrena ningun modelo. La "innovacion" tecnica del repositorio es el mecanismo de resolucion manifest-first: el consumidor descarga `it_component.yaml` para descubrir las configuraciones disponibles y luego obtiene solo la que necesita, en lugar de clonar todo el componente. Las seis configuraciones cubren dos familias de modelos (Gemma 2 y Gemma 3) y tres niveles de instrumentacion crecientes.
+Las configuraciones apuntan a modelos de terceros (Gemma 2, Gemma 3, Llama 3) y a tecnicas de interpretabilidad como circuit tracing y NNsight, con integracion opcional con Neuronpedia. No hay informacion sobre datos de entrenamiento, numero de tokens, RLHF ni innovaciones de arquitectura propias, ya que el repositorio no entrena modelos. Los modulos auxiliares (`attention_attribution_helpers`, `attribution_analysis_helpers`, `graph_analysis_helpers`) implementan utilidades de analisis que se cargan dinamicamente mediante `interpretune.hub.load_helpers`, lo que exige activar la opcion `IT_TRUST_REMOTE_CODE` porque se ejecuta codigo remoto.
 
 ## Capacidades
 
-- Analisis de interpretabilidad sobre prompts de forma libre, sin necesidad de dataset etiquetado ni cabecera de tarea.
-- Trazado de circuitos (`circuit_tracer`) sobre modelos Gemma 2 y Gemma 3.
-- Captura de activaciones internas mediante NNsight en las configuraciones que incluyen `+nnsight`.
-- Integracion con Neuronpedia para consulta o publicacion de caracteristicas en la configuracion `prompt_analysis.gemma3.circuit_tracer+nnsight.neuronpedia`.
-- Configuracion especifica de "capital states" sobre Gemma 2 y Gemma 3, orientada al analisis de estados en prompts concretos.
-- Resolucion selectiva de configuraciones via manifiesto, lo que permite cargar solo el subconjunto necesario.
-- No ofrece generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente: es un componente de analisis, no un modelo de proposito general.
+- Analisis de prompts de forma libre sin necesidad de dataset ni cabezal de tarea supervisado.
+- Extraccion de estados de capital (capital states) sobre modelos Gemma 2 y Gemma 3 mediante circuit tracing.
+- Integracion con NNsight para inspeccion de activaciones y atribuciones.
+- Integracion opcional con Neuronpedia para visualizacion o consulta de caracteristicas.
+- Soporte para Llama 3 en la configuracion `prompt_analysis.llama3.nnsight`.
+- Modulos de ayuda para atribucion de atencion, analisis de atribucion y analisis de grafos.
+- Carga selectiva de configuraciones mediante manifiesto, sin descargar todo el repositorio.
+- No se declaran capacidades de generacion de texto, codigo, vision, tool calling ni agentes, porque el componente no es un modelo generativo.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: un investigador carga `prompt_analysis.gemma2.circuit_tracer` para trazar los circuitos activados por un prompt libre en Gemma 2 y estudiar que componentes internos contribuyen a la respuesta.
-- Reproduccion de experimentos: al estar empaquetadas las configuraciones en un manifiesto versionado, otro equipo puede reproducir exactamente el mismo pipeline de trazado sin reescribir la instrumentacion.
-- Auditoria de caracteristicas con Neuronpedia: la configuracion `prompt_analysis.gemma3.circuit_tracer+nnsight.neuronpedia` permite contrastar las activaciones capturadas con caracteristicas publicadas en Neuronpedia para Gemma 3.
-- Analisis comparativo entre versiones de modelo: al existir configuraciones equivalentes para Gemma 2 y Gemma 3, se puede ejecutar el mismo analisis sobre ambas generaciones y comparar el comportamiento interno.
-- Docencia y formacion: el componente sirve como ejemplo practico de como estructurar modulos de interpretabilidad en interpretune, con un caso minimo (prompt libre) y un caso concreto (capital states).
-- Integracion en pipelines de evaluacion interna: un equipo de seguridad de modelos puede incorporar el trazado de circuitos como paso de diagnostico al analizar prompts sospechosos o comportamientos anomalos.
-- Desarrollo de herramientas sobre interpretune: sirve de plantilla para crear nuevos componentes con el mismo esquema de manifiesto v1 y la misma logica de resolucion selectiva.
+- Auditoria de prompts en pipelines de interpretabilidad: un investigador puede aplicar `prompt_analysis.gemma2.circuit_tracer` sobre prompts libres para inspeccionar que circuitos se activan, sin construir un dataset etiquetado.
+- Estudio de atribucion de atencion: usando `attention_attribution_helpers` se pueden calcular que cabezas de atencion contribuyen a una prediccion concreta en Gemma o Llama 3.
+- Analisis de grafos de circuitos: `graph_analysis_helpers` permite construir y recorrer grafos de componentes identificados por circuit tracing para localizar subcircuitos relevantes.
+- Comparativa entre modelos: las configuraciones para Gemma 2, Gemma 3 y Llama 3 permiten ejecutar el mismo analisis sobre distintos modelos y contrastar resultados.
+- Integracion con Neuronpedia: la configuracion `prompt_analysis.gemma3.circuit_tracer+nnsight.neuronpedia` facilita enlazar caracteristicas detectadas con el catalogo de Neuronpedia para interpretacion asistida.
+- Reproducibilidad de experimentos: al fijar manifiestos y configuraciones versionadas, un equipo puede replicar analisis de prompts en entornos distintos con `interpretune.hub.pull`.
+- Validacion de modulos auxiliares: los tests incluidos (`test_attention_attribution_helpers.py`, `test_attribution_analysis_helpers.py`, `test_graph_analysis_helpers.py`) sirven como referencia para integrar los helpers en proyectos propios.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +54,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el componente en si (no contiene pesos). La VRAM real dependera del modelo Gemma 2 o Gemma 3 que se cargue para el analisis.
-- GPU recomendadas: no disponibles en la informacion proporcionada. El trazado de circuitos y la captura de activaciones con NNsight requieren cargar el modelo objetivo en memoria, por lo que las necesidades son las del Gemma correspondiente.
-- Cabe en GPU de consumo: no disponible; depende del tamano de la variante de Gemma utilizada.
-- Opciones de despliegue: la libreria interpretune (https://github.com/speediedan/interpretune). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; depende del modelo subyacente sobre el que se ejecute el analisis (Gemma 2, Gemma 3 o Llama 3), no del repositorio en si.
+- GPU recomendadas: no disponible en la informacion proporcionada; en la practica vendran determinadas por el modelo objetivo y por NNsight.
+- Cabe en consumer GPU: no disponible; depende del modelo analizado y de si se usa cuantizacion.
+- Opciones de despliegue: el repositorio se consume via `interpretune.hub.pull` y `interpretune.hub.load_helpers`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Componente | Tipo | Modelos objetivo | Instrumentacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| speediedan/prompt-analysis | Modulo de configuracion interpretune | Gemma 2, Gemma 3 | circuit_tracer, NNsight, Neuronpedia | Apache 2.0 | Hugging Face, 0 descargas |
-| TransformerLens | Libreria de interpretabilidad | GPT-2, Pythia, Llama, etc. | Hook-based | MIT | Muy extendida |
-| NNsight | Libreria de interpretabilidad | Multiples transformers | Intervencion remota/local | MIT | Extendida |
-| Neuronpedia | Plataforma de caracteristicas | Modelos con SAE publicados | Visualizacion web | No disponible | Publica |
-
-La comparativa es orientativa: prompt-analysis no compite con estas herramientas, sino que las orquesta dentro del ecosistema interpretune. No se dispone de datos de rendimiento para comparar cuantitativamente.
+No disponible. No se han identificado en la informacion proporcionada repositorios comparables de la misma categoria (componentes interpretune para analisis de prompts).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni responde a prompts; solo configura analisis de interpretabilidad.
-- Depende por completo de la libreria interpretune y de su esquema de manifiesto v1; cambios en dicha libreria pueden romper la compatibilidad.
-- Las configuraciones estan atadas a Gemma 2 y Gemma 3; no cubren otras familias de modelos.
-- No se documentan idiomas soportados ni sesgos, al no tratarse de un modelo generativo.
-- El repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de uso en produccion ni de validacion por terceros.
-- La licencia Apache 2.0 permite uso comercial del componente, pero el uso de los modelos Gemma subyacentes se rige por la licencia propia de Gemma, que debe verificarse por separado.
-- No se han publicado benchmarks ni metricas de calidad del analisis; la utilidad del componente depende de la correccion de la instrumentacion subyacente de interpretune.
-- Riesgo de alucinacion: no aplica al componente, pero si al modelo Gemma sobre el que se ejecuta el analisis.
+- El repositorio no es un modelo de lenguaje: no genera texto ni puede usarse como sustituto de un LLM.
+- La carga de helpers ejecuta codigo remoto del repositorio, por lo que requiere activar `IT_TRUST_REMOTE_CODE`; esto implica un riesgo de seguridad si no se confia en el origen.
+- La resolucion manifest-first asume que el consumidor respeta el manifiesto; el propio README advierte de que cualquier archivo fuera del allowlist del manifiesto y de `extra_files` ha llegado "out of band" y no debe considerarse parte del componente.
+- No se declaran idiomas soportados ni datos de sesgo o alucinacion, porque el componente no produce texto.
+- Las configuraciones dependen de modelos externos (Gemma 2, Gemma 3, Llama 3) cuyas licencias y condiciones de uso son independientes de la licencia Apache 2.0 de este repositorio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere un componente muy reciente o poco validado por la comunidad.
+- No hay informacion sobre mantenimiento, versionado de los modelos referenciados ni compatibilidad con versiones futuras de interpretune.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/speediedan/prompt-analysis
-- Libreria interpretune: https://github.com/speediedan/interpretune
-- NNsight: no disponible en la busqueda proporcionada
-- Neuronpedia: no disponible en la busqueda proporcionada
+- Proyecto interpretune: https://github.com/interpretune/interpretune

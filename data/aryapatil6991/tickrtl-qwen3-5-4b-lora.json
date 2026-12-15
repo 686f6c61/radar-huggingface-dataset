@@ -5,7 +5,7 @@
   "author": "aryapatil6991",
   "url": "https://huggingface.co/aryapatil6991/TickRTL-Qwen3.5-4B-LoRA",
   "created_at": "2026-12-13T17:43:03.000Z",
-  "updated_at": "2026-12-14T08:23:24.000Z",
+  "updated_at": "2026-12-14T09:28:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

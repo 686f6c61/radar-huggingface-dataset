@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Huihui-Qwen4-35B-A3B-abliterated-Q4_K_M-Q8PLE es una cuantizacion publicada por el usuario myxxr en Hugging Face a partir de un modelo derivado de la familia Qwen. Por el nombre se deduce que se trata de una variante "abliterated" (es decir, con las direcciones de rechazo eliminadas mediante tecnicas de ablation de pesos) de un modelo Qwen de cuarta generacion con arquitectura MoE de 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token (sufijo A3B). El identificador indica ademas una cuantizacion mixta: Q4_K_M para la mayoria de tensores y Q8PLE (Q8_0 con embeddings y output en precision elevada) para capas sensibles.
+Este repositorio distribuye un GGUF de un solo archivo del modelo Huihui-Qwen4-35B-A3B-abliterated, una variante sin censura ("abliterated") del Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4. El autor, myxxr, no entrena ni afina el modelo: realiza un ensamblaje a nivel de tensor combinando los pesos Q4_K_M del cuerpo principal con la tabla de embeddings por capa (PLE, *per-layer token embedding*) en precisión Q8_0, extraída del mismo repositorio de origen.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia apache-2.0, sin descripcion, sin datos de entrenamiento, sin benchmarks ni instrucciones de uso. No hay informacion sobre el desarrollador original del modelo base, la composicion del dataset, el contexto soportado ni los idiomas. Todo lo que se puede afirmar con rigor procede de la convencion de nombres del ecosistema GGUF y de la familia Qwen, por lo que los datos tecnicos que no se pueden inferir con seguridad se marcan como no disponibles.
+La relevancia de esta variante radica en el compromiso entre tamaño y calidad: el Qwen4-35B-A3B incluye una tabla PLE de aproximadamente 20,5B de parámetros que, aunque grande en disco, solo se lee parcialmente por token. Mantener el cuerpo en Q4_K_M reduce el peso y acelera la inferencia, mientras que conservar la PLE en Q8_0 evita la pérdida de calidad asociada a cuantizar una tabla de embeddings tan masiva. El resultado es un archivo de 41,22 GiB (44.262.810.560 bytes) con licencia Apache-2.0.
 
-El interes de esta ficha es, por tanto, limitado y fundamentalmente descriptivo: sirve para documentar un artefacto de cuantizacion de escasa trazabilidad, con cero descargas y cero likes en el momento de la consulta, y para advertir de los riesgos de usar modelos abliterated sin evaluacion publicada. No se recomienda su adopcion en produccion sin una validacion propia exhaustiva.
+El modelo está pensado para ejecutarse con llama.cpp en versiones recientes que soporten la arquitectura `qwen4_moe`, con soporte de mmap y carga perezosa de la PLE desde disco.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (inferida del sufijo A3B; no confirmada en la model card) |
-| Parametros totales | 35B (inferidos del nombre; no confirmados) |
-| Parametros activos | ~3B (inferidos del sufijo A3B; no confirmados) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M para la mayoria de tensores y Q8PLE para embeddings/output (segun el nombre del repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (inferido de la nomenclatura Q4_K_M / Q8PLE) |
+| Arquitectura | MoE transformer con PLE (per-layer token embedding); arquitectura GGUF `qwen4exp` |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); ~35B de cuerpo principal + ~20,5B de tabla PLE |
+| Parametros activos | No disponible (el nombre "A3B" sugiere ~3B activos, dato no confirmado en la informacion proporcionada) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de uso de llama-server emplea `-c 65536` |
+| Tipos de cuantizacion | Cuerpo principal en Q4_K_M; tabla PLE en Q8_0 |
+| Idiomas soportados | zh, en (segun tags y metadatos de la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF v3 (912 tensores, 75 elementos de metadatos) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura del modelo base, los datos de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Por la nomenclatura del repositorio se puede inferir que el modelo subyacente es un Mixture of Experts de la familia Qwen con 35.000 millones de parametros totales y unos 3.000 millones activos por token, pero esta inferencia no esta respaldada por documentacion del autor.
+El modelo base es un transformer de mezcla de expertos (MoE) de la familia Qwen4, en su variante de 35B de cuerpo principal con aproximadamente 3B de parámetros activos (según la nomenclatura "A3B"). Una característica distintiva es la tabla PLE (`per_layer_token_embd.weight`), de dimensiones `[128, 160003584]` y 21.760.487.424 bytes, que aporta unos 20,5B de parámetros adicionales. Esta tabla almacena embeddings por capa indexados por token y solo se consultan unas pocas filas por token en cada paso de inferencia, lo que permite tratarla como un almacén de gran tamaño pero de acceso disperso.
 
-El termino "abliterated" hace referencia a una tecnica de modificacion de pesos que elimina o atenua las direcciones de activacion asociadas al rechazo de peticiones, habitualmente mediante proyeccion ortogonal sobre un conjunto de vectores calculados a partir de pares de prompts. Este proceso se aplica tipicamente sobre un modelo ya alineado y no conlleva reentrenamiento; su efecto es la reduccion de las negativas del modelo ante ciertas categorias de contenido, a costa de posibles degradaciones en coherencia y seguridad. La cuantizacion Q4_K_M reduce el peso a aproximadamente 4,5 bits por parametro en la mayoria de tensores, mientras que Q8PLE mantiene en 8 bits los embeddings y la capa de salida, una combinacion habitual para preservar calidad en modelos MoE pequenos en activacion. No se dispone de informacion sobre decodificacion especulativa, atencion lineal ni otras innovaciones tecnicas.
+El repositorio no incluye entrenamiento ni ajuste: realiza una sustitución a nivel de tensor del tensor PLE del archivo Q4_K_M por el tensor Q8_0 del mismo repositorio de origen, desplazando 7.680.172.032 bytes los 907 tensores posteriores y aumentando el tamaño total en 7,15 GiB. El autor verificó la integridad con 10 comprobaciones de bytes en las secciones de cabecera, PLE y cola, y con el SHA256 completo del intervalo PLE (`3d2a20b504be4f7fe9369e7b22da6a1634496acac504553609aeea327a0d9fa7`), coincidente con el archivo Q8_0 de origen. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO. La variante "abliterated" procede de huihui-ai, que aplica una técnica de ablación de direcciones de rechazo para eliminar la censura del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general: capacidades heredadas del modelo Qwen base, no verificadas en esta publicacion.
-- Generacion de codigo y matematicas: presumiblemente presente por la familia de origen, sin benchmarks que lo confirmen.
-- Soporte de tool calling y function calling: no disponible en la documentacion; depende del modelo base y de la plantilla de chat, que no se especifica.
-- Razonamiento multi-paso y uso como agente: no documentado.
-- Capacidades multilingues: no disponibles; la model card no declara idiomas.
-- Modo thinking o etiquetas think: no disponible.
-- Vision o audio: no disponible; el nombre no sugiere modalidad adicional.
-- Efecto de la ablation: se espera una reduccion de las negativas ante peticiones que el modelo base rechazaria, sin garantia de que el resto de capacidades se mantenga intacto.
+- Generación de texto conversacional en chino e inglés, según los idiomas declarados.
+- Razonamiento y generación de código: capacidades heredadas del modelo base Qwen4-35B-A3B, aunque no se detallan en la model card.
+- Modo conversacional (`conversational` en los tags).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas a zh y en según los metadatos.
+- Capacidad de visión: el archivo GGUF no incluye `mmproj`; el autor indica que, para entrada de imagen o vídeo, debe descargarse `mmproj-Q8_0.gguf` del repositorio de origen y pasarse con `--mmproj`.
+- Variante sin censura ("abliterated/uncensored"): el modelo ha sido modificado para reducir los rechazos ante solicitudes que el modelo original declinaría.
 
 ## Casos de uso
 
-- Experimentacion e investigacion sobre ablation: el modelo permite estudiar como afecta la eliminacion de direcciones de rechazo al comportamiento de un MoE de 35B en entornos controlados y con supervision humana.
-- Pruebas de cuantizacion GGUF: sirve para evaluar la combinacion Q4_K_M + Q8PLE en un MoE de activacion pequena, comparando perplejidad y calidad frente a otras recetas de cuantizacion.
-- Despliegue local en hardware de gama alta para pruebas: al tener solo unos 3B parametros activos, la inferencia puede ser relativamente rapida en GPUs consumer con suficiente VRAM para el peso completo cuantizado, lo que facilita prototipado sin infraestructura de datacenter.
-- Generacion de texto creativo sin restricciones tematicas: el caracter abliterated lo hace adecuado para entornos donde se necesita ficcion o contenido sensible con revisión humana posterior, nunca para atencion al cliente ni aplicaciones orientadas al publico.
-- Evaluacion comparativa de seguridad: util como caso de estudio en pipelines de red teaming para medir la eficacia de filtros externos frente a modelos sin alineacion.
-- Base para fine-tuning de dominio: un MoE de 35B con 3B activos es manejable para ajuste con LoRA en tareas especificas, aunque la falta de documentacion del tokenizador y la plantilla de chat complica la integracion.
+- Generación de texto en chino e inglés con despliegue local: el GGUF de un solo archivo se carga directamente en llama.cpp con `llama-server`, lo que facilita servir un modelo MoE de gran tamaño en hardware propio sin necesidad de infraestructura de entrenamiento.
+- Investigación sobre alineación y censura: al ser una variante abliterated, resulta útil para estudiar cómo la ablación de direcciones de rechazo afecta al comportamiento del modelo, comparando respuestas con el Qwen4-35B-A3B original.
+- Evaluación de cuantizaciones híbridas: el ensamblaje Q4_K_M + Q8_0 PLE sirve como caso de estudio para medir el impacto de mantener la tabla de embeddings en mayor precisión mientras el cuerpo se cuantiza agresivamente.
+- Despliegue en estaciones de trabajo con GPU de consumo: con mmap y carga perezosa de la PLE desde disco (`--lazy-mode auto`, `-ot per_layer_token_embd=CPU`), el modelo puede ejecutarse en equipos con VRAM limitada, descargando a CPU o disco las partes no residentes.
+- Servicio conversacional multi-turno: el ejemplo de la model card usa `-c 65536`, lo que permite ventanas de contexto amplias para diálogos largos o procesamiento de documentos extensos.
+- Pipelines de generación de código y texto sin restricciones de contenido: para entornos donde se requiere que el modelo no aplique rechazos, aunque con las advertencias legales y de seguridad correspondientes.
+- Prototipado de asistentes con entrada multimodal: descargando el `mmproj-Q8_0.gguf` del repositorio de origen, el modelo puede procesar imágenes o vídeo junto con texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion Q4_K_M, el peso ronda los 20-22 GB, por lo que se necesita una GPU con al menos 24 GB para cargar el modelo completo en memoria unificada.
-- GPU recomendadas: RTX 4090 (24 GB) para el limite ajustado; A100 40 GB, A6000 48 GB o H100 80 GB para margen comodo y contexto largo.
-- Cabe en GPU consumer: si, en RTX 3090/4090 con 24 GB, siempre que se limite el contexto y se use descarga parcial a CPU si es necesario; en GPUs de 16 GB requeriria offloading.
-- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) al ser formato GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversion, por lo que habria que reconvertir a safetensors.
-- Latencia y throughput estimados: no disponibles; al tratarse de un MoE con ~3B activos, el throughput deberia ser superior al de un denso de 35B, pero no hay mediciones publicadas.
+- Tamaño en disco: 44.262.810.560 bytes (41,22 GiB) para el archivo GGUF completo.
+- VRAM estimada: no disponible de forma explícita; el cuerpo en Q4_K_M ocupa aproximadamente 34 GiB y la PLE en Q8_0 unos 20,3 GiB. Con mmap y carga perezosa de la PLE en CPU o disco, la VRAM necesaria para el cuerpo puede reducirse, pero no se proporcionan cifras exactas.
+- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del cuerpo cuantizado, se requerirían GPUs con al menos 24-48 GB de VRAM si se mantiene todo en GPU; el autor sugiere `-ngl 999` (todas las capas en GPU) junto con `-ot per_layer_token_embd=CPU` para descargar la PLE.
+- GPU de consumo: no se confirma compatibilidad; el tamaño del archivo supera la VRAM de la mayoría de GPUs de consumo, por lo que sería necesario el modo lazy o el uso de memoria del sistema.
+- Opciones de despliegue: llama.cpp (llama-server), con soporte de la arquitectura `qwen4_moe` en versiones recientes. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Huihui-Qwen4-35B-A3B-abliterated-Q4_K_M-Q8PLE | 35B totales / ~3B activos (inferido) | no disponible | apache-2.0 | GGUF en HF, 0 descargas |
-| Qwen3-30B-A3B (referencia de familia) | 30B totales / ~3B activos | 128K (segun documentacion publica de Qwen) | apache-2.0 | safetensors y GGUF oficiales |
-| Mixtral 8x7B | 46B totales / ~13B activos | 32K | apache-2.0 | amplia disponibilidad |
-| DeepSeek-V2-Lite | 16B totales / ~2,4B activos | 32K | licencia propia | safetensors y GGUF |
+| myxxr/Huihui-Qwen4-35B-A3B-abliterated-Q4_K_M-Q8PLE | 56,4B totales (~35B cuerpo + ~20,5B PLE) | No disponible | Apache-2.0 | GGUF en Hugging Face |
+| mradermacher/Huihui-Qwen4-35B-A3B-abliterated-GGUF | Mismo modelo base, cuantizaciones estándar | No disponible | Apache-2.0 | GGUF en Hugging Face |
+| huihui-ai/Huihui-Qwen4-35B-A3B-abliterated | Mismo modelo base en pesos originales | No disponible | Apache-2.0 | Hugging Face |
 
-La comparativa es aproximada: no hay datos verificables del modelo base exacto ni de su contexto, y la publicacion carece de benchmarks. La ventaja teorica frente a un denso de 35B es el coste de inferencia reducido por token; la desventaja es la falta de trazabilidad y de evaluacion.
+La diferencia principal frente a las alternativas es el ensamblaje híbrido Q4_K_M + Q8_0 PLE y la inclusión de la PLE dentro del mismo archivo, sin necesidad de un archivo lateral `--ple`.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: no hay informacion sobre el modelo base, el tokenizador, la plantilla de chat ni los idiomas, lo que impide un uso fiable sin ingenieria inversa.
-- El proceso de ablation elimina las direcciones de rechazo, lo que puede aumentar la probabilidad de contenido danino, sesgado o ilegal; no debe desplegarse en aplicaciones orientadas al publico sin filtros externos.
-- Riesgo elevado de alucinacion y de degradacion de coherencia tras la ablation y la cuantizacion Q4_K_M; no hay evaluaciones que cuantifiquen esta perdida.
-- La licencia apache-2.0 se declara en el repositorio, pero al no estar claro el modelo base ni sus obligaciones de atribucion, conviene verificar la licencia del modelo original antes de un uso comercial.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de que el artefacto haya sido validado por terceros.
-- La fecha de creacion indicada (2026-12-12) es futura respecto a la mayoria de referencias del ecosistema, lo que sugiere un posible error de metadatos o un repositorio de prueba.
-- No se garantiza que el formato GGUF sea compatible con todas las versiones de llama.cpp; la combinacion Q8PLE puede requerir versiones recientes.
-- Uso en produccion no recomendado sin una evaluacion propia de calidad, seguridad y sesgos.
+- Modelo "abliterated/uncensored": reduce los rechazos ante contenido sensible; el autor advierte de respetar la legislación vigente del lugar de uso.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni benchmarks; el modelo base es un MoE de gran tamaño y la cuantización Q4_K_M del cuerpo puede introducir degradaciones adicionales.
+- Idiomas limitados a chino e inglés según los metadatos; no se garantiza un rendimiento adecuado en castellano.
+- La tabla PLE ocupa unos 20 GiB y, si no se usa carga perezosa, puede consumir memoria del sistema o VRAM de forma significativa.
+- Requiere una versión reciente de llama.cpp con soporte de `qwen4_moe`; versiones antiguas no cargarán el archivo.
+- No incluye `mmproj` ni archivos laterales MTP; para multimodalidad hay que descargar el `mmproj-Q8_0.gguf` del repositorio de origen.
+- Licencia Apache-2.0 heredada del modelo base; conviene verificar las condiciones de uso del modelo original de Qwen y de la variante abliterated de huihui-ai.
+- El repositorio solo contiene el GGUF ensamblado; no se ofrecen garantías de reproducibilidad más allá de las comprobaciones de bytes y SHA256 documentadas por el autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/myxxr/Huihui-Qwen4-35B-A3B-abliterated-Q4_K_M-Q8PLE
-- No se han encontrado en la busqueda web papers, blogs, repositorios ni demos adicionales asociados a esta publicacion.
+- Repositorio Hugging Face: https://huggingface.co/myxxr/Huihui-Qwen4-35B-A3B-abliterated-Q4_K_M-Q8PLE
+- Modelo base GGUF (mradermacher): https://huggingface.co/mradermacher/Huihui-Qwen4-35B-A3B-abliterated-GGUF
+- Modelo original abliterated (huihui-ai): https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated

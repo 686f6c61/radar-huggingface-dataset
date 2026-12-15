@@ -5,7 +5,7 @@
   "author": "Soane",
   "url": "https://huggingface.co/Soane/joker-guide-checkpoints",
   "created_at": "2026-12-12T08:20:03.000Z",
-  "updated_at": "2026-12-14T03:30:41.000Z",
+  "updated_at": "2026-12-14T07:58:38.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -29,12 +29,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 142,
+  "downloads_30d": 360,
   "trending_score": 0,
   "parameters": 2557354,
   "parameters_human": "2.6M",
-  "storage_bytes": 6151784210,
-  "storage_human": "6.2 GB",
+  "storage_bytes": 6492547778,
+  "storage_human": "6.5 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -48,6 +48,292 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": []
+  "benchmarks": [
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red Deck / White Stake, five evaluation seed streams, 5,000 deterministic games; checkpoint 150011904",
+      "metric": "pooled deterministic win rate (3,438 / 5,000)",
+      "value": 0.6876
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red Deck / White Stake, five evaluation seed streams, 5,000 deterministic games; checkpoint 150011904",
+      "metric": "pooled mean Ante",
+      "value": 7.2996
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red Deck / White Stake, canonical evaluation seed 20261211, 1,000 games per policy mode",
+      "metric": "canonical deterministic win rate (686 / 1,000)",
+      "value": 0.686
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red Deck / White Stake, canonical evaluation seed 20261211, 1,000 games per policy mode",
+      "metric": "canonical stochastic win rate (661 / 1,000; separate evaluation)",
+      "value": 0.661
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red Deck / White Stake, evaluation seed 1000001 used during checkpoint selection, 1,000 games per mode",
+      "metric": "seed 1000001 deterministic win rate (702 / 1,000)",
+      "value": 0.702
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red Deck / White Stake, evaluation seed 1000001 used during checkpoint selection, 1,000 games per mode",
+      "metric": "seed 1000001 stochastic win rate (688 / 1,000; separate evaluation)",
+      "value": 0.688
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red / White Endless, selected checkpoint 250019840, 1,024 games",
+      "metric": "maximum Ante reached",
+      "value": 12
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red / White Endless, selected checkpoint 250019840, 1,024 games",
+      "metric": "share reaching Ante >= 11 (209 / 1,024)",
+      "value": 0.2041015625
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red / White Endless, selected checkpoint 250019840, 1,024 games",
+      "metric": "maximum single-hand score for the 250M checkpoint",
+      "value": 8516123
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red / White Endless, separate peak-score checkpoint 100007936, 1,024 games",
+      "metric": "maximum Ante reached",
+      "value": 12
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red / White Endless, separate peak-score checkpoint 100007936, 1,024 games",
+      "metric": "maximum single-hand score for the 100M checkpoint",
+      "value": 14889985
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Plasma / White Endless, selected checkpoint 300023808, 1,024 games",
+      "metric": "maximum Ante reached by selected 300M checkpoint",
+      "value": 11
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Plasma / White Endless, selected checkpoint 300023808, 1,024 games",
+      "metric": "share reaching Ante >= 8 (828 / 1,024)",
+      "value": 0.80859375
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Plasma / White Endless, selected checkpoint 300023808, 1,024 games",
+      "metric": "maximum single-hand score for the 300M checkpoint",
+      "value": 1876900
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Plasma / White Endless, separate checkpoint 250019840, 1,024 games",
+      "metric": "maximum Ante reached (one of 1,024 games)",
+      "value": 12
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Plasma / White Endless, separate checkpoint 250019840, 1,024 games",
+      "metric": "share reaching Ante >= 12",
+      "value": 0.0009765625
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Plasma / White Endless, separate peak-score checkpoint 50003968, 1,024 games",
+      "metric": "maximum single-hand score for the 50M checkpoint",
+      "value": 5026564
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Plasma Deck / Gold Stake, five evaluation seed streams, 5,000 deterministic games; checkpoint 100007936",
+      "metric": "pooled Plasma Gold win rate (43 / 5,000)",
+      "value": 0.0086
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Plasma Deck / Gold Stake, five evaluation seed streams, 5,000 deterministic games; checkpoint 100007936",
+      "metric": "pooled Plasma Gold mean Ante",
+      "value": 4.8396
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red Deck / Gold Stake, five evaluation seed streams, 5,000 deterministic games; checkpoint 200015872",
+      "metric": "pooled Red Gold win rate (41 / 5,000)",
+      "value": 0.0082
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro engine 0.9.0, Red Deck / Gold Stake, five evaluation seed streams, 5,000 deterministic games; checkpoint 200015872",
+      "metric": "pooled Red Gold mean Ante",
+      "value": 4.4528
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.8.0, Red Deck / White Stake (4 evaluation seeds, 4,096 deterministic games; one training seed)",
+      "metric": "pooled deterministic win rate (2,854 wins / 4,096 games)",
+      "value": 0.69677734375
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.8.0, Red Deck / White Stake (4 evaluation seeds, 4,096 deterministic games; one training seed)",
+      "metric": "mean ante reached",
+      "value": 7.34765625
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.8.0, Red Deck / White Stake Endless Mode (1,024 deterministic games, evaluation seed 20261211)",
+      "metric": "max single-hand score in the separate Endless evaluation",
+      "value": 4427691
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.8.0, Red Deck / White Stake (100M steps from scratch; recorded wall time 747 seconds; 1,024 deterministic evaluation games)",
+      "metric": "win rate (100M from scratch)",
+      "value": 0.4794921875
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.8.0, Red Deck / White Stake (100M steps from scratch; recorded wall time 747 seconds; 1,024 deterministic evaluation games)",
+      "metric": "mean ante reached",
+      "value": 6.869140625
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.7.0, Red Deck / White Stake (historical; 1,024 JG-Eval v1 games; 4 evaluation seeds, 4,096 games, 68.19% pooled win rate)",
+      "metric": "mean ante reached",
+      "value": 7.373046875
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.7.0, Red Deck / White Stake (historical; 1,024 JG-Eval v1 games; 4 evaluation seeds, 4,096 games, 68.19% pooled win rate)",
+      "metric": "win rate",
+      "value": 0.697265625
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.7.0, Red Deck / White Stake (historical; 1,024 JG-Eval v1 games; 4 evaluation seeds, 4,096 games, 68.19% pooled win rate)",
+      "metric": "share of games reaching ante 2",
+      "value": 0.982421875
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.6.0, Red Deck / White Stake (Stage-2 fine-tune, JG-Eval v1, 1,000 games)",
+      "metric": "mean ante reached",
+      "value": 6.571
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.6.0, Red Deck / White Stake (Stage-2 fine-tune, JG-Eval v1, 1,000 games)",
+      "metric": "win rate",
+      "value": 0.372
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.6.0, Red Deck / White Stake (Stage-2 fine-tune, JG-Eval v1, 1,000 games)",
+      "metric": "share of games reaching ante 2",
+      "value": 0.941
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.6.0, Red Deck / White Stake (JG-Eval v1, 1,000 games, one training seed)",
+      "metric": "mean ante reached",
+      "value": 6.069
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.6.0, Red Deck / White Stake (JG-Eval v1, 1,000 games, one training seed)",
+      "metric": "win rate",
+      "value": 0.197
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.6.0, Red Deck / White Stake (JG-Eval v1, 1,000 games, one training seed)",
+      "metric": "share of games reaching ante 2",
+      "value": 0.94
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.4.0, Red Deck / White Stake (JG-Eval v1, 1,000 games)",
+      "metric": "mean ante reached",
+      "value": 5.01
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.4.0, Red Deck / White Stake (JG-Eval v1, 1,000 games)",
+      "metric": "win rate",
+      "value": 0.058
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.4.0, Red Deck / White Stake (JG-Eval v1, 1,000 games)",
+      "metric": "share of games reaching ante 2",
+      "value": 0.896
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.5.0, Red Deck / White Stake (JG-Eval v1, 1,000 games, mean of 3 seeds)",
+      "metric": "mean ante reached",
+      "value": 4.216
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.5.0, Red Deck / White Stake (JG-Eval v1, 1,000 games, mean of 3 seeds)",
+      "metric": "win rate",
+      "value": 0.0177
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.5.0, Red Deck / White Stake (JG-Eval v1, 1,000 games, mean of 3 seeds)",
+      "metric": "share of games reaching ante 2",
+      "value": 0.859
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.3.1, Red Deck / White Stake (JG-Eval v1, 1,000 games)",
+      "metric": "mean ante reached",
+      "value": 1.742
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.3.1, Red Deck / White Stake (JG-Eval v1, 1,000 games)",
+      "metric": "win rate",
+      "value": 0.001
+    },
+    {
+      "task": "reinforcement-learning",
+      "dataset": "Balatro, Joker Guide engine 0.3.1, Red Deck / White Stake (JG-Eval v1, 1,000 games)",
+      "metric": "share of games reaching ante 2",
+      "value": 0.323
+    }
+  ],
+  "sources": [
+    {
+      "title": "Soane Britain - Furniture, Lighting, Rattan, Fabrics & Wallpaper",
+      "url": "https://www.soane.co.uk/",
+      "snippet": "Every piece of furniture is made in Britain, using a network of workshops that excel in traditional crafts. Soane collaborates closely …"
+    },
+    {
+      "title": "Seating - Soane Britain",
+      "url": "https://www.soane.co.uk/pcat/furniture/seating/",
+      "snippet": "All of Soane’s furniture, including the vast array of chairs, stools and sofas, is made in Britain, collaborating with the brilliant …"
+    },
+    {
+      "title": "Prénom Soane (fille) : signification, origine, caractère, sainte, avis",
+      "url": "https://www.journaldesfemmes.fr/prenoms/soane/prenom-12803",
+      "snippet": "Quelle est la signification du prénom Soane ? Le prénom Soane est une forme dérivée du prénom Jeanne. Il vient de l'hébreu …"
+    },
+    {
+      "title": "SOANE collection - SOANE eShop/ Site Officiel/ Mode Femme",
+      "url": "https://www.boutiquesoane.fr/",
+      "snippet": "Soane est une marque de mode urbaine et moderne en série limitée avec une fabrication majoritairement française, bureau de style …"
+    }
+  ]
 }

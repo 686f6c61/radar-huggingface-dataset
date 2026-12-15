@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-26b-a4b-no-slop-GGUF` es una coleccion de cuantizaciones estaticas en formato GGUF del modelo `janekm/gemma-4-26b-a4b-no-slop`, publicada por el usuario mradermacher. El modelo base es un presunto derivado de la familia Gemma 4 de Google, con una nomenclatura que sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 26 mil millones de parametros totales y unos 4 mil millones activos por token (el sufijo "a4b"). El sufijo "no-slop" indica que se trata de un ajuste fino o destilado orientado a reducir respuestas de baja calidad o genericas, aunque no se dispone de documentacion que lo confirme.
+`mradermacher/gemma-4-26b-a4b-no-slop-GGUF` es una coleccion de cuantizaciones GGUF estaticas del modelo base `janekm/gemma-4-26b-a4b-no-slop`, publicada por el usuario mradermacher (nethype GmbH). El modelo subyacente pertenece a la familia Gemma 4 de Google, en una variante de 26.000 millones de parametros con arquitectura MoE (la nomenclatura "a4b" indica aproximadamente 4.000 millones de parametros activos por token). El sufijo "no-slop" sugiere un ajuste o filtrado destinado a reducir respuestas de baja calidad, aunque la model card no documenta el procedimiento.
 
-La relevancia de esta publicacion es practica: mradermacher es un actor conocido en el ecosistema por generar cuantizaciones GGUF de modelos populares para su uso en llama.cpp y Ollama. El repositorio ocupa 15.5 GB y ofrece un conjunto amplio de niveles de cuantizacion (desde Q2_K hasta Q8_0, pasando por IQ4_XS y Q4_K_M), lo que permite desplegar el modelo en hardware de consumo con distintos compromisos de calidad y memoria.
-
-No obstante, la informacion disponible es muy limitada: cero descargas, cero likes, sin model card propia mas alla de los metadatos de cuantizacion, sin licencia declarada y sin idiomas especificados. Cualquier evaluacion de capacidades debe tomarse con cautela hasta que exista documentacion del modelo base.
+Esta publicacion no es un modelo original, sino un repositorio de pesos cuantizados en formato GGUF para inferencia local con llama.cpp, Ollama y herramientas compatibles. Ofrece 11 variantes de cuantizacion (desde Q2_K de 10,7 GB hasta Q8_0 de 27,0 GB), lo que permite desplegar un modelo MoE de ~26B en hardware de consumo ajustando la precision. Su relevancia practica radica en que facilita ejecutar un modelo de razonamiento y chat de gran tamano en GPUs de 16-24 GB de VRAM sin necesidad de infraestructura de servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presuntamente transformer MoE, segun nomenclatura "a4b") |
-| Parametros totales | 25.233.142.046 (aprox. 25,2 mil millones) |
-| Parametros activos | no disponible (el sufijo "a4b" sugiere ~4 mil millones activos) |
+| Arquitectura | Transformer MoE (inferida de la nomenclatura "26b-a4b"; no detallada en la model card) |
+| Parametros totales | 25.233.142.046 (~25,2B segun metadatos del Hub) |
+| Parametros activos | ~4B (inferido del sufijo "a4b"; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas de safetensors) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas; existen variantes imatrix en repo i1) |
+| Idiomas soportados | en (segun la model card; no se detallan otros) |
+| Licencia | no disponible en la informacion proporcionada |
+| Formato de pesos | GGUF (repo base en safetensors/transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base `janekm/gemma-4-26b-a4b-no-slop`. La nomenclatura "26b-a4b" es coherente con un transformer de mezcla de expertos (MoE) con 26 mil millones de parametros totales y 4 mil millones activos, patron habitual en modelos eficientes de ultima generacion. El recuento real de parametros reportado (25.233.142.046) es ligeramente inferior a 26 mil millones, lo que puede deberse a la eliminacion de tensores no esenciales o a redondeos en la nomenclatura.
+La model card de esta publicacion no describe la arquitectura interna ni el proceso de entrenamiento del modelo base. Por la nomenclatura del identificador (`gemma-4-26b-a4b`), se trata de un transformer con mezcla de expertos (MoE) de aproximadamente 25,2B parametros totales y unos 4B activos por token, lo cual encaja con la familia Gemma 4 de Google. El sufijo `no-slop` indica una variante derivada de `janekm/gemma-4-26b-a4b-no-slop`, presumiblemente un ajuste orientado a eliminar respuestas de baja calidad, pero no hay documentacion tecnica disponible sobre el dataset, el numero de tokens de entrenamiento, ni si se emplearon tecnicas de RLHF, DPO o destilacion.
 
-Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO o tecnicas de alineacion. El sufijo "no-slop" sugiere un proceso de ajuste fino orientado a eliminar respuestas genericas, pero no se ha publicado ninguna descripcion metodologica. Los metadatos de la model card indican `convert_type: hf`, `output_tensor_quantised: 1` y `skip_mmproj: 1`, lo que indica que la conversion se realizo desde pesos Hugging Face y que se omitio el proyector multimodal (mmproj), por lo que estas cuantizaciones no incluyen capacidades de vision aunque el modelo base las tuviera.
+Las cuantizaciones publicadas son "estaticas" (sin imatrix), generadas con un flujo de conversion HF a GGUF y cuantizacion en version 2 (`quantize_version: 2`, `output_tensor_quantised: 1`). El autor ofrece ademas cuantizaciones ponderadas/imatrix en un repositorio separado (`mradermacher/gemma-4-26b-a4b-no-slop-i1-GGUF`), que suelen ofrecer mejor calidad por bit que las estaticas equivalentes.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` es el unico descriptor funcional disponible en el repositorio.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el formato GGUF es compatible con los endpoints de inferencia de Hugging Face.
-- Razonamiento y codigo: no confirmado por documentacion; la nomenclatura del modelo base sugiere capacidades generalistas, pero no hay evidencia publicada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas).
-- Capacidades especiales (vision, audio, thinking mode): no disponible; el flag `skip_mmproj: 1` indica que la componente multimodal fue omitida en estas cuantizaciones.
+- Generacion de texto conversacional en ingles (etiqueta `conversational`).
+- Razonamiento y respuesta a instrucciones, propio de un modelo de la familia Gemma 4.
+- Capacidad MoE con ~4B parametros activos, lo que reduce el coste computacional por token frente a un modelo denso de 25B.
+- Compatible con endpoints de inferencia (etiqueta `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo se declara ingles (`language: en`).
+- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: con cuantizaciones Q4_K_M o IQ4_XS (en torno a 14-15 GB) el modelo puede ejecutarse en GPUs de consumo con 16-24 GB de VRAM mediante llama.cpp u Ollama, adecuado para prototipado de asistentes conversacionales.
-- Experimentacion con arquitecturas MoE: investigadores que quieran estudiar el comportamiento de un MoE de ~25B con ~4B activos pueden usar estas cuantizaciones para comparar latencia y calidad frente a modelos densos equivalentes.
-- Chat conversacional de proposito general: el tag `conversational` y el ajuste "no-slop" sugieren un uso orientado a dialogos directos, util para construir interfaces de chat locales sin dependencia de la nube.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantizacion, lo que permite medir la degradacion de calidad (perplejidad, coherencia) segun el nivel, un caso de uso metodologico habitual en el ecosistema GGUF.
-- Filtrado y generacion de texto en pipelines offline: al ser un modelo local sin dependencias externas, puede integrarse en flujos de procesamiento por lotes donde la privacidad impide enviar datos a APIs.
-- Base para ajuste fino ligero o destilacion: aunque el formato GGUF no es ideal para entrenamiento, el modelo base en safetensors puede servir como punto de partida para LoRA si se confirma la licencia y disponibilidad del original.
+- Asistente conversacional local en ingles: desplegando la variante Q4_K_M (16,9 GB) con llama.cpp u Ollama en una GPU de 24 GB, el modelo puede mantener conversaciones multi-turno sin depender de APIs externas, util para entornos con requisitos de privacidad.
+- Prototipado de aplicaciones de chat en estaciones de trabajo: la cuantizacion Q8_0 (27,0 GB) permite evaluar el comportamiento del modelo con calidad casi de punto flotante antes de decidir un despliegue en servidor.
+- Inferencia en equipos con VRAM limitada: las variantes Q2_K (10,7 GB) y Q3_K_S (12,3 GB) permiten ejecutar el modelo en GPUs de 12-16 GB, sacrificando calidad a cambio de viabilidad.
+- Servicio de generacion de texto en backend propio: al ser GGUF, se integra con llama.cpp server, Ollama o vLLM-compatible wrappers para exponer una API HTTP compatible con OpenAI.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 variantes del mismo modelo, lo que facilita medir el impacto de la cuantizacion en perplejidad y calidad de respuesta para un caso de uso concreto.
+- Fine-tuning posterior o distillation de datos: usar el modelo base en safetensors (`janekm/gemma-4-26b-a4b-no-slop`) para generar datos sinteticos o destilar a modelos menores, aprovechando la variante "no-slop" como fuente de respuestas filtradas.
 
 ## Benchmarks y rendimiento
 
@@ -52,46 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y longitud de contexto):
-  - Q2_K: en torno a 9-10 GB.
-  - Q3_K_M: en torno a 12-13 GB.
-  - Q4_K_M / IQ4_XS: en torno a 14-15 GB.
-  - Q5_K_M: en torno a 17 GB.
-  - Q6_K: en torno a 20 GB.
-  - Q8_0: en torno a 26-27 GB.
-  - x-f16: en torno a 50 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4-Q6, RTX 3090 (24 GB) equivalente, A100 40/80 GB o H100 para f16 y contextos largos.
-- Cabe en GPU de consumo: si, en modelos con 16-24 GB de VRAM usando Q4_K_M o inferiores; en GPUs de 12 GB solo con Q2_K o Q3 y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (llama-cpp-python, text-generation-webui). vLLM y TGI no soportan GGUF de forma nativa en todos los casos, por lo que requeririan los pesos originales en safetensors.
-- Latencia y throughput: no disponibles; al tratarse de un MoE con ~4B activos, el throughput deberia ser superior al de un denso de 25B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~10,7 GB; Q3_K_S ~12,3 GB; Q4_K_M ~16,9 GB; Q5_K_M ~19,2 GB; Q6_K ~22,7 GB; Q8_0 ~27,0 GB. Anadir 1-3 GB adicionales para KV cache segun longitud de contexto.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; RTX 3090 (24 GB) equivalente; A100 40/80 GB o H100 para Q8_0 y contextos largos; GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080) para Q2_K y Q3_K_S.
+- Cabe en consumer GPU: si, en GPUs de 12 GB o superiores con cuantizaciones bajas; en 24 GB con cuantizaciones de calidad media-alta.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF. El repo base en safetensors admite transformers y vLLM.
+- Latencia y throughput estimados: no disponibles. Al ser MoE con ~4B activos, el throughput por token deberia ser sustancialmente mayor que un modelo denso de 25B, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento del modelo que permitan una comparativa fiable. A continuacion se ofrece una comparacion estructural con alternativas plausibles de la misma categoria (MoE de ~25-30B con ~3-4B activos), con datos de sus respectivas fichas publicas cuando estan disponibles:
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| gemma-4-26b-a4b-no-slop (este) | ~25,2B | no disponible (~4B segun nombre) | no disponible | no disponible | GGUF |
-| Qwen3-30B-A3B | ~30B | ~3B | 32k+ (segun version) | Apache 2.0 (segun version) | safetensors, GGUF |
-| Mixtral 8x7B | ~46,7B | ~12,9B | 32k | Apache 2.0 | safetensors, GGUF |
+| mradermacher/gemma-4-26b-a4b-no-slop-GGUF | ~25,2B totales / ~4B activos | no disponible | no disponible | GGUF | Cuantizaciones estaticas; repo i1 con imatrix disponible |
+| janekm/gemma-4-26b-a4b-no-slop | ~25,2B totales / ~4B activos | no disponible | no disponible | safetensors | Modelo base del que derivan las cuantizaciones |
+| Otros modelos Gemma 4 MoE | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparacion con Qwen3-30B-A3B es la mas cercana en filosofia (MoE eficiente con pocos parametros activos), pero no se dispone de datos de benchmarks del modelo evaluado para contrastar calidad. La licencia del modelo base Gemma 4, si se confirma que deriva de ella, impondria las restricciones de uso de Google (terminos de uso de Gemma), lo que limitaria su comparabilidad con alternativas Apache 2.0.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas (por ejemplo, Mixtral 8x7B o Qwen MoE) sin inventar datos. La comparativa se limita a la relacion entre el modelo base y sus cuantizaciones.
 
 ## Limitaciones y advertencias
 
-- Informacion practicamente inexistente: cero descargas, cero likes, sin model card descriptiva, sin licencia declarada y sin idiomas especificados. No es recomendable para produccion sin una evaluacion propia previa.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Si el modelo base deriva de Gemma, se aplicarian los terminos de uso de Google, que incluyen restricciones de uso aceptable.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas no hay evidencia sobre la fiabilidad factual del modelo.
-- Perdida de capacidades multimodales: el flag `skip_mmproj: 1` indica que estas cuantizaciones omiten el proyector multimodal, por lo que no procesan imagenes aunque el modelo base pudiera hacerlo.
-- Degradacion por cuantizacion: los niveles Q2_K y Q3_K pueden degradar notablemente la coherencia y el razonamiento; se recomienda Q4_K_M o superior para uso real.
-- Procedencia del modelo base incierta: `janekm/gemma-4-26b-a4b-no-slop` no esta documentado en la informacion disponible; no se puede verificar su linaje, sus datos de entrenamiento ni su alineacion.
-- Fecha de creacion futura (2026-12-12) en los metadatos: inconsistente con el estado actual, lo que sugiere posibles errores en el registro o en la fuente de datos.
-- Sin garantias de soporte: al ser una cuantizacion de un tercero, no hay mantenimiento ni actualizaciones previsibles.
+- La model card no documenta la licencia del modelo base ni de las cuantizaciones; antes de uso comercial es imprescindible verificar la licencia de `janekm/gemma-4-26b-a4b-no-slop` y de la familia Gemma 4 de Google.
+- Solo se declara soporte de ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta verificado.
+- El sufijo "no-slop" implica un ajuste no documentado; no hay garantia de que el filtrado de respuestas de baja calidad no introduzca sesgos o reduzca la diversidad de salidas.
+- Las cuantizaciones Q2_K y Q3_K_S tienen perdida de calidad significativa; el propio autor marca Q3_K_M como "lower quality". Para produccion se recomienda Q4_K_M o superior, o bien las variantes imatrix del repo i1.
+- No hay datos publicados de benchmarks, contexto maximo, ni evaluaciones de alucinacion; cualquier uso en produccion requiere evaluacion propia.
+- El tamano del repositorio (182,9 GB) refleja el conjunto completo de cuantizaciones; descargar solo la variante necesaria.
+- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; aplicar las precauciones habituales de un modelo de lenguaje sin documentacion de seguridad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/gemma-4-26b-a4b-no-slop-GGUF
-- Modelo base citado: https://huggingface.co/janekm/gemma-4-26b-a4b-no-slop
-- Perfil del autor en Hugging Face: https://huggingface.co/mradermacher
-- GitHub del autor: https://github.com/mradermacher
-- Repositorio de peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Modelo base: https://huggingface.co/janekm/gemma-4-26b-a4b-no-slop
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/gemma-4-26b-a4b-no-slop-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#gemma-4-26b-a4b-no-slop-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png

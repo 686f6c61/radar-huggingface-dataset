@@ -2,102 +2,92 @@
 
 ## Resumen
 
-RaceOfTech-Bilge-9B-Instruct-v1 es un ajuste fino de instrucciones y código en turco e inglés sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Lo publica el usuario independiente `tekneenes` como un checkpoint fusionado en bfloat16, derivado de un entrenamiento QLoRA con rango 64. No es una release oficial de TÜBİTAK ni está validada por la institución, tal como el propio autor advierte en la model card.
+RaceOfTech-Bilge-9B-Instruct-v1 es un ajuste fino de instrucciones y código sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM y basado en la arquitectura Qwen3 (`Qwen3ForCausalLM`). El modelo ha sido entrenado por el usuario independiente `tekneenes` mediante QLoRA de 4 bits con rango 64, fusionando posteriormente los adaptadores en un checkpoint autónomo en `bfloat16`. No es una publicación oficial de TÜBİTAK ni de BİLGEM.
 
-El modelo resuelve el problema de adaptar un base de 9.220 millones de parámetros (arquitectura Qwen3ForCausalLM) a tareas de chat, razonamiento encadenado y generación de código con énfasis en turco, usando un conjunto de datos auditado de 29.164 ejemplos (13,91 millones de tokens). El entrenamiento se completó en una única GPU NVIDIA L4 en algo más de 9 horas, con un pico de VRAM de 8,53 GB, lo que lo hace reproducible en hardware modesto.
+El modelo está orientado a conversación en turco e inglés, generación de código y razonamiento de tipo cadena de pensamiento. El entrenamiento se realizó sobre 29.164 ejemplos únicos (13,91 millones de tokens) procedentes de seis datasets de instrucciones y chat, con especial énfasis en código Python verificado mediante AST y conversación en turco. El checkpoint pesa 18,1 GB en el repositorio y cuenta con 9.220.436.992 parámetros totales.
 
-Es relevante ahora porque demuestra un flujo de trabajo de ajuste fino de bajo coste sobre un base soberano turco, con auditoría explícita de datasets, verificación de ausencia de fuga de benchmarks y una corrección del `generation_config.json` que afecta directamente a la calidad de las respuestas en prompts ChatML. La licencia es comunitaria (bilge-community-1.0), no permisiva estándar.
+Su relevancia radica en ser uno de los pocos ajustes de instrucciones publicados sobre la familia Bilge, con una licencia comunitaria específica (`bilge-community-1.0`) y con una configuración de generación corregida (`repetition_penalty=1.0`) que evita la supresión del token de parada `<|im_end|>` en prompts con formato ChatML.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3ForCausalLM) |
-| Parametros totales | 9.220.436.992 (~9,22B) |
+| Arquitectura | Transformer decoder-only (`Qwen3ForCausalLM`) |
+| Parametros totales | 9.220.436.992 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el entrenamiento usó max_length=1536, pero no se especifica la ventana nativa del base) |
-| Tipos de cuantizacion | 4-bit NF4 (usada en entrenamiento); BF16 nativo para el checkpoint fusionado; no se listan GGUF ni otras variantes publicadas |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 nativo; QLoRA 4-bit NF4 durante entrenamiento; carga en 4-bit NF4 con BitsAndBytes |
 | Idiomas soportados | Turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (license_name: other, enlace a bilge.gov.tr/license) |
-| Formato de pesos | safetensors (checkpoint fusionado en bfloat16, librería transformers) |
+| Licencia | `bilge-community-1.0` (other) |
+| Formato de pesos | safetensors (checkpoint fusionado en bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BILGEM-AI/Bilge-9B-base, un transformer decoder-only de la familia Qwen3 (clase `Qwen3ForCausalLM`), y se ajusta mediante QLoRA en 4 bits NF4 con cómputo en bfloat16 nativo, fusionando después los adaptadores en pesos bfloat16. La configuración LoRA usa r=64, lora_alpha=128, lora_dropout=0,05 y se aplica a las siete proyecciones lineales, lo que resulta en 188.743.680 parámetros entrenables (2,047% del total). El enmascaramiento de pérdida es `completion_only_loss=True`, es decir, solo se calcula sobre tokens del asistente.
+El modelo parte de `BILGEM-AI/Bilge-9B-base`, una arquitectura Qwen3 de tipo decoder-only con 9.220 millones de parámetros. El ajuste se realizó con QLoRA en 4 bits NF4 combinado con `bfloat16` nativo, con rango `r=64`, `lora_alpha=128` y `lora_dropout=0.05` aplicado a las siete proyecciones lineales. Los parámetros entrenables fueron 188.743.680, un 2,047% del total. Tras el entrenamiento, los adaptadores se fusionaron en pesos `bfloat16` para producir un checkpoint autónomo.
 
-El dataset auditado contiene 29.164 filas únicas (28.564 de entrenamiento y 600 de validación), con 13,91 millones de tokens vistos en una sola época (893 pasos, batch efectivo 32, longitud máxima 1536, LR coseno de 1,0e-4). La composición combina código verificado con AST (`py_ast_clean`, 3.500 filas), código multilingüe (`code_feedback`, 7.500), depuración (`code_debug`, 2.500), chat turco (`tr_chat_max` 5.000 y `tr_chat_v4` 3.500), razonamiento encadenado turco (`tr_cot_clean`, 4.164) y un ancla de retención general en inglés (`en_ultrachat`, 3.000). Se descartaron datasets corruptos o sin licencia y se eliminaron cadenas de persona ajenas y etiquetas think del material de entrenamiento. La pérdida de validación final fue 1,0061 con precisión media de token del 73,72%. No se menciona RLHF ni DPO; el ajuste es puramente SFT.
+El entrenamiento consistió en una época de 893 pasos con batch efectivo de 32, longitud máxima de 1536 tokens y LR coseno de 1,0e-4, ejecutado en una NVIDIA L4 de 22 GB durante 543,4 minutos con un pico de VRAM de 8,53 GB. Se aplicó `completion_only_loss=True` para enmascarar los tokens del asistente. La pérdida de validación final fue 1,0061 con una precisión media de token del 73,72%. La composición del dataset (29.164 filas únicas, 28.564 de entrenamiento y 600 de validación) incluye código Python verificado con AST (12,0%), código multilingüe (25,7%), depuración de código (8,6%), chat en turco (17,1% y 12,0%) y cadena de pensamiento en turco (14,3%). Se eliminaron datasets corruptos o sin licencia y se verificó que no hubiera fuga de benchmarks.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en turco e inglés con formato ChatML.
-- Generación de código en Python y otros lenguajes, con énfasis en funciones cortas verificadas sintácticamente.
-- Depuración de código y razonamiento sobre errores (bucket `code_debug`).
-- Razonamiento encadenado (chain-of-thought) en turco, heredado de `Turkish-CoT-Instruct-Dataset`.
-- Instrucciones generales y retención de conocimiento general en inglés gracias al ancla `ultrachat_200k`.
-- No se documenta soporte de tool calling ni function calling en la información disponible.
-- No se documenta soporte de agentes multi-paso ni modo thinking explícito (las etiquetas think se eliminaron del dataset).
-- No se documenta capacidad de visión ni audio.
+- Generación de texto conversacional en turco e inglés con formato ChatML.
+- Generación de código en múltiples lenguajes, con énfasis en Python.
+- Depuración y corrección de código (dataset `CodeDebug-Instruct-v2-Reasoning`).
+- Razonamiento de tipo cadena de pensamiento en turco (`Turkish-CoT-Instruct-Dataset`).
+- Instrucciones generales y chat multi-turno (`ultrachat_200k`, datasets de chat en turco).
+- Parada limpia mediante el token `<|im_end|>` con `repetition_penalty=1.0` configurado por defecto.
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo thinking explícito en la información disponible.
 
 ## Casos de uso
 
-- Asistente de código en turco para equipos de desarrollo: el modelo genera funciones Python completas y limpias, y su entrenamiento con `py_ast_clean` verificado con `ast.parse()` reduce la probabilidad de código sintácticamente inválido en tareas acotadas.
-- Depuración asistida: con el bucket `code_debug` de 2.500 ejemplos, puede analizar trazas de error y proponer correcciones en conversaciones de varios turnos, útil en herramientas de revisión de pull requests.
-- Chat de atención al cliente en turco: el modelo mantiene conversaciones multi-turno con formato ChatML y un system prompt en turco, adecuado para asistentes de soporte de primer nivel en mercados turcoparlantes.
-- Tutor de programación: combinando el razonamiento encadenado turco y la generación de código, sirve para explicar paso a paso algoritmos y estructuras de datos a estudiantes.
-- Generación de documentación técnica bilingüe: puede redactar explicaciones en turco e inglés a partir de fragmentos de código, aprovechando la mezcla de datasets en ambos idiomas.
-- Prototipado rápido en GPU de consumo: con cuantización 4-bit NF4 ocupa unos 5,98 GB de VRAM, por lo que puede desplegarse en una RTX 3060 de 12 GB o superior para demos internas y pruebas de concepto.
-- Experimentación académica sobre modelos soberanos turcos: sirve como punto de partida reproducible para estudiar el efecto del ajuste QLoRA sobre un base de 9B con presupuesto de una sola GPU L4.
+- Asistente de programación en turco: el modelo puede generar funciones Python completas y comentadas en turco, aprovechando el entrenamiento específico con ejemplos verificados con `ast.parse()`.
+- Depuración de código: dado un fragmento con errores, el modelo puede identificar el fallo y proponer una corrección, gracias a los 2.500 ejemplos de depuración incluidos en el entrenamiento.
+- Chat de atención al cliente en turco: su entrenamiento con datasets de conversación turca (más de 12.000 filas de chat) permite mantener diálogos multi-turno en ese idioma.
+- Generación de explicaciones paso a paso en turco: el dataset de cadena de pensamiento en turco (4.164 filas) habilita respuestas razonadas en ese idioma para tareas educativas o técnicas.
+- Prototipado de scripts en entornos con GPU limitada: con cuantización 4-bit NF4 ocupa aproximadamente 5,98 GB de VRAM, lo que permite desplegarlo en GPUs de 8-16 GB.
+- Evaluación comparativa de ajustes sobre Bilge: sirve como referencia para comparar con los modelos hermanos `CyberSec-Bilge-9B-v1` y `Agent-Bilge-9B-v1` del mismo autor.
+- Integración en pipelines de generación de código con `transformers` y endpoints compatibles con text-generation-inference.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card solo reporta métricas internas de entrenamiento y una verificación de perplejidad fuera de distribución:
-
-| Metrica | Antes | Despues | Delta |
-|---|---|---|---|
-| Perplejidad OOD (12 textos retenidos) | 15,811 | 14,661 | -1,150 |
-| Perdida de validacion final | no disponible | 1,0061 | no disponible |
-| Precision media de token (validacion) | no disponible | 73,72% | no disponible |
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de entrenamiento (pérdida de entrenamiento 0,9406, pérdida de validación 1,0061, precisión media de token 73,72% en el paso final 893).
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 18,4 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda GPU de 24 GB o superior.
-- VRAM estimada en 4-bit NF4: unos 5,98 GB según la model card, más overhead del tokenizador y del runtime.
-- GPU recomendadas: NVIDIA L4 (22 GB) para entrenamiento e inferencia en BF16; A100 o H100 para despliegues de mayor concurrencia; RTX 4090 (24 GB) para inferencia BF16 en local.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti Super 16 GB y superiores con cuantización 4-bit.
-- Opciones de despliegue: transformers (referencia oficial en la model card); vLLM, TGI y llama.cpp no están documentados explícitamente para este checkpoint, por lo que su compatibilidad debe validarse. El tag `endpoints_compatible` sugiere uso con endpoints de Hugging Face.
-- Latencia y throughput: no disponibles. El entrenamiento completo (893 pasos, 13,91M tokens) tardó 543,4 minutos en una L4, dato que no equivale a throughput de inferencia.
+- VRAM estimada en BF16: el checkpoint pesa 18,1 GB, por lo que requiere aproximadamente 18-20 GB de VRAM para inferencia sin cuantizar.
+- VRAM estimada en 4-bit NF4: aproximadamente 5,98 GB según la model card.
+- GPU recomendadas: NVIDIA L4 (22 GB) fue usada para el entrenamiento con pico de 8,53 GB; para inferencia en BF16 se recomiendan A100, H100 o GPUs con al menos 24 GB.
+- Compatibilidad con GPU de consumo: sí, en GPUs de 8-16 GB usando `BitsAndBytesConfig` con `load_in_4bit=True` y `bnb_4bit_quant_type="nf4"`.
+- Opciones de despliegue: `transformers` (documentado en la model card), text-generation-inference y endpoints compatibles. No se documenta soporte explícito de vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| RaceOfTech-Bilge-9B-Instruct-v1 | 9,22B | no disponible | tr, en | bilge-community-1.0 | Ajuste comunitario sobre Bilge-9B-base, SFT QLoRA |
-| BILGEM-AI/Bilge-9B-base | 9,22B | no disponible | tr, en | bilge-community-1.0 | Base original de TÜBİTAK BİLGEM, sin ajuste de instrucciones |
-| Qwen3-8B (referencia de familia) | ~8B | no disponible en esta ficha | multilingüe | Apache-2.0 (según familia Qwen3) | Arquitectura de origen; licencia más permisiva |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| RaceOfTech-Bilge-9B-Instruct-v1 | 9,22B | No disponible | bilge-community-1.0 | Ajuste QLoRA sobre Bilge-9B-base, foco en turco y código |
+| BILGEM-AI/Bilge-9B-base | 9,22B | No disponible | bilge-community-1.0 | Modelo base sin ajuste de instrucciones |
+| tekneenes/CyberSec-Bilge-9B-v1 | 9,22B (base) | No disponible | bilge-community-1.0 | Modelo hermano especializado en ciberseguridad (55K ejemplos BF16, 17/20 CyberSec) |
+| tekneenes/Agent-Bilge-9B-v1 | 9,22B (base) | No disponible | bilge-community-1.0 | Modelo hermano orientado a tool calling y agentes (30,5K ejemplos BF16, 11/13 tool calls) |
 
-La comparación con alternativas de la misma categoría (modelos instruct de 8-9B en turco) no está disponible en la información proporcionada; no se han publicado métricas comparativas.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento numérico frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- No es una release oficial de TÜBİTAK ni de TÜBİTAK BİLGEM; el autor lo declara explícitamente y no está avalado, certificado ni validado por la institución.
-- Licencia bilge-community-1.0: no es una licencia permisiva estándar; deben revisarse los términos en bilge.gov.tr/license antes de cualquier uso comercial.
-- Riesgo de alucinación inherente a un modelo de 9B ajustado con SFT; no se han publicado evaluaciones de fidelidad factual.
-- Cobertura lingüística limitada a turco e inglés; el rendimiento en castellano u otros idiomas no está evaluado y probablemente sea deficiente.
-- El entrenamiento usó max_length=1536; no se especifica la ventana de contexto nativa del base, por lo que no se garantiza buen rendimiento en contextos largos.
-- La model card exige `repetition_penalty=1.0`; valores superiores (como el 1,1 por defecto del base) suprimen el token de parada `<|im_end|>` y degradan las salidas de matemáticas y código en prompts ChatML.
-- El ajuste se realizó en una sola época con 29.164 ejemplos; el riesgo de olvido catastrófico se mitiga parcialmente con el ancla `ultrachat_200k`, pero la perplejidad OOD solo se verificó sobre 12 textos retenidos.
-- No hay datos de benchmarks estándar, por lo que la calidad relativa frente a otros instruct de 9B no puede verificarse de forma independiente.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
+- El modelo no es una publicación oficial de TÜBİTAK ni de TÜBİTAK BİLGEM; no está respaldado ni certificado por dichas entidades.
+- La licencia `bilge-community-1.0` es de tipo "other" y puede imponer restricciones específicas para uso comercial; debe consultarse en https://bilge.gov.tr/license antes de desplegarlo en producción.
+- El entrenamiento se limitó a una época con 29.164 ejemplos, lo que puede provocar sobreajuste en dominios poco representados y una cobertura limitada de temas fuera de código y chat en turco.
+- Solo se documentan capacidades para turco e inglés; el rendimiento en otros idiomas no está verificado.
+- No se documenta soporte de tool calling, visión, audio ni modo thinking; usarlo en esos escenarios puede dar resultados poco fiables.
+- La ventana de contexto no está especificada en la información disponible, lo que dificulta planificar tareas de contexto largo.
+- Es necesario mantener `repetition_penalty=1.0` para evitar la supresión del token `<|im_end|>` y una degradación en salidas matemáticas y de código.
+- Riesgo de alucinación inherente a modelos de 9B ajustados con SFT; no se documenta entrenamiento con RLHF ni DPO.
+- El recuento de parámetros no está verificado según la información de Hugging Face; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1
-- Adaptador LoRA: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1-LoRA
-- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia Bilge: https://bilge.gov.tr/license
-- Dataset CodeFeedback-Filtered-Instruction: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
-- Dataset CodeDebug-Instruct-v2-Reasoning: https://huggingface.co/datasets/kd13/CodeDebug-Instruct-v2-Reasoning
-- Dataset turkish-chat-max-25k: https://huggingface.co/datasets/cisimcik/turkish-chat-max-25k
-- Dataset turkish-chat-sft-v4: https://huggingface.co/datasets/serhatkagans/turkish-chat-sft-v4
-- Dataset Turkish-CoT-Instruct-Dataset: https://huggingface.co/datasets/AlicanKiraz0/Turkish-CoT-Instruct-Dataset
-- Dataset ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- [Hugging Face: tekneenes/RaceOfTech-Bilge-9B-Instruct-v1](https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1)
+- [Modelo base: BILGEM-AI/Bilge-9B-base](https://huggingface.co/BILGEM-AI/Bilge-9B-base)
+- [Licencia Bilge](https://bilge.gov.tr/license)
+- [Adaptador LoRA: tekneenes/RaceOfTech-Bilge-9B-Instruct-v1-LoRA](https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Instruct-v1-LoRA)
+- [Modelo hermano: tekneenes/CyberSec-Bilge-9B-v1](https://huggingface.co/tekneenes/CyberSec-Bilge-9B-v1)
+- [Modelo hermano: tekneenes/Agent-Bilge-9B-v1](https://huggingface.co/tekneenes/Agent-Bilge-9B-v1)

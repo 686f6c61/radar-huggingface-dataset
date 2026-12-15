@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "tahadhiab/ara-reason-qwen3-1.7b-grpo",
+  "slug": "tahadhiab-ara-reason-qwen3-1-7b-grpo",
+  "author": "tahadhiab",
+  "url": "https://huggingface.co/tahadhiab/ara-reason-qwen3-1.7b-grpo",
+  "created_at": "2026-12-14T17:59:55.000Z",
+  "updated_at": "2026-12-14T18:31:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "qwen3",
+    "grpo",
+    "reasoning",
+    "arabic",
+    "ar",
+    "dataset:IFM/Arabic-gsm8k_verified",
+    "base_model:unsloth/Qwen3-1.7B",
+    "base_model:adapter:unsloth/Qwen3-1.7B",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 6394625390,
+  "storage_human": "6.4 GB",
+  "context_length": 40960,
+  "base_model": "unsloth/Qwen3-1.7B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Arabic Mathematical Reasoning",
+      "dataset": "Arabic GSM8K Verified (main_test)",
+      "metric": "Accuracy (%)",
+      "value": 53.06
+    }
+  ],
+  "sources": []
+}

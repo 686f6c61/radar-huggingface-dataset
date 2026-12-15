@@ -2,50 +2,49 @@
 
 ## Resumen
 
-adaptiveG es un repositorio de checkpoints de politicas de aprendizaje por refuerzo (policy-gradient) publicado por el usuario Gsj49. No se trata de un modelo base entrenado desde cero, sino de un archivo multi-modelo que contiene los pesos finales de distintos experimentos de ajuste con variantes de tamano de grupo fijo y adaptativo ("adaptive group size"), una tecnica relacionada con metodos tipo GRPO. El repositorio agrupa 39 checkpoints distribuidos en cuatro familias de modelos base: Qwen2.5-1.5B-Instruct (GSM8K), Qwen3-8B-SFT496 (matematicas), Qwen2.5-Math-7B (matematicas) y DeepSeek-Coder-1.3B-Base (generacion de codigo).
+Gsj49/adaptiveG es un archivo multi-modelo publicado en Hugging Face que agrupa checkpoints de políticas de reinforcement learning (policy-gradient) centrados en el estudio de "adaptive group-size" para tareas de razonamiento matemático y generación de código. No es un modelo único, sino una colección de 152 modelos finales (más inicializaciones y checkpoints intermedios) distribuidos en subdirectorios, con un manifiesto `checkpoints.json` que indica qué carpeta cargar.
 
-La relevancia del repositorio es experimental: sirve como material reproducible para investigar como afecta el tamano de grupo adaptativo frente al fijo en el rendimiento de razonamiento matematico y generacion de codigo. Cada checkpoint corresponde a un paso concreto de entrenamiento (hasta el paso 500 en la mayoria de familias) y a una configuracion concreta (por ejemplo `fixed2`, `seed42`).
+El archivo cubre cuatro familias de experimentos: GSM8K sobre Qwen2.5-1.5B-Instruct (21 modelos, paso final 500), matemáticas sobre Qwen3-8B-SFT496 (6 modelos, paso 300), matemáticas sobre Qwen2.5-Math-7B (6 modelos, paso 500) y código sobre DeepSeek-Coder-1.3B-Base (6 modelos, paso 500). El tamaño del repositorio es de 795,1 GB, lo que refleja la acumulación de múltiples checkpoints de distintos tamaños.
 
-El repositorio ocupa 273,4 GB y esta pensado para cargarse por subdirectorio mediante `snapshot_download` con `allow_patterns`, no desde la raiz. La model card advierte explicitamente de que el manifiesto `checkpoints.json` lista modelos planificados y que solo estan disponibles aquellos cuya carpeta se ha subido. No se publican estados del optimizador ni datasets de entrenamiento, y las licencias de los modelos base siguen aplicando.
+Su relevancia es metodológica: sirve como material reproducible para investigar cómo el tamaño de grupo en algoritmos de policy-gradient afecta al rendimiento en razonamiento matemático y código. No está pensado como un modelo listo para producción, sino como un archivo de investigación con pesos, configuraciones y registros científicos asociados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de cada modelo base: Qwen2.5, Qwen3, DeepSeek-Coder) |
-| Parametros totales | Variable por submodelo: 1,5B (Qwen2.5-1.5B-Instruct), 8B (Qwen3-8B-SFT496), 7B (Qwen2.5-Math-7B), 1,3B (DeepSeek-Coder-1.3B-Base) |
-| Parametros activos | no disponible (no se indica que ningun modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica que aplican las licencias de los modelos base) |
+| Arquitectura | Transformer decoder-only (heredada de los modelos base: Qwen2.5-1.5B-Instruct, Qwen3-8B-SFT496, Qwen2.5-Math-7B, DeepSeek-Coder-1.3B-Base) |
+| Parametros totales | Variable segun submodelo: 1,3B (DeepSeek-Coder), 1,5B (Qwen2.5), 7B (Qwen2.5-Math), 8B (Qwen3) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones publicadas) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible en la ficha; la model card indica que se aplican las licencias de los modelos base |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia: cada checkpoint es un ajuste de un modelo base preentrenado. La innovacion metodologica es el uso de policy-gradient con tamano de grupo fijo y adaptativo, una variante en la linea de GRPO (Group Relative Policy Optimization), donde el numero de muestras por prompt se ajusta dinamicamente. El repositorio contiene tanto ejecuciones con grupo fijo (`fixed2`, etc.) como ejecuciones adaptativas, y conserva nombres de configuracion historicos en las ejecuciones hibridas.
+El archivo no define una arquitectura propia: cada subdirectorio contiene un checkpoint de política obtenido por ajuste con policy-gradient sobre un modelo base preentrenado. Las cuatro familias parten de bases distintas: Qwen2.5-1.5B-Instruct para GSM8K, Qwen3-8B-SFT496 y Qwen2.5-Math-7B para matemáticas, y DeepSeek-Coder-1.3B-Base para código. El eje experimental es el "adaptive group-size", es decir, la variación del tamaño de grupo en el algoritmo de optimización policy-gradient, comparando configuraciones fijas (por ejemplo `fixed2`) con configuraciones adaptativas.
 
-El entrenamiento se organiza en cuatro familias con pasos finales distintos: GSM8K sobre Qwen2.5-1.5B-Instruct (21 modelos, paso 500), matematicas sobre Qwen3-8B-SFT496 (6 modelos, paso 300), matematicas sobre Qwen2.5-Math-7B (6 modelos, paso 500) y codigo sobre DeepSeek-Coder-1.3B-Base (6 modelos, paso 500). No se especifican el numero de tokens de entrenamiento, la composicion de los datasets, ni si se aplico RLHF o DPO adicional. Tampoco se publican estados del optimizador ni los datos de entrenamiento.
+La model card indica que el snapshot v10 del paper contiene 152 modelos finales de política, la inicialización SFT de Qwen3 y el modelo Math-7B step150, con enlaces a un archivo MSE de 19 checkpoints. No se publican estados del optimizador ni los datasets de entrenamiento. Los pesos intermedios de entrenamiento no están incluidos, y las carpetas históricas se conservan como material adicional. La integridad del archivo se verifica mediante hashes de ficheros.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico, heredadas de los modelos base Qwen2.5-Math-7B y Qwen3-8B-SFT496.
-- Resolucion de problemas de GSM8K mediante politica ajustada con refuerzo.
-- Generacion de codigo a partir de DeepSeek-Coder-1.3B-Base.
-- Ajuste de instrucciones en la variante Qwen2.5-1.5B-Instruct.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generación de texto y razonamiento matemático en los submodelos entrenados sobre GSM8K y datasets de matemáticas.
+- Generación de código en los submodelos derivados de DeepSeek-Coder-1.3B-Base.
+- Ajuste fino mediante policy-gradient con configuraciones de tamaño de grupo fijo y adaptativo (objeto de estudio del archivo).
+- Carga mediante `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`) seleccionando un subdirectorio concreto.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido más allá de lo heredado de los modelos base.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de RL: cargar checkpoints concretos por subdirectorio para comparar el efecto del tamano de grupo fijo frente al adaptativo en GSM8K con Qwen2.5-1.5B-Instruct.
-- Investigacion en razonamiento matematico: evaluar los checkpoints de Qwen2.5-Math-7B y Qwen3-8B-SFT496 en benchmarks de matematicas para medir la ganancia del ajuste por refuerzo.
-- Estudio de generacion de codigo: usar los checkpoints de DeepSeek-Coder-1.3B-Base para analizar como el policy-gradient afecta a la calidad del codigo generado en modelos pequenos.
-- Analisis de estabilidad de entrenamiento: comparar los distintos `seed` y pasos intermedios para estudiar varianza entre ejecuciones.
-- Docencia e investigacion academica: material ligero (la variante de 1,3B y 1,5B) para ensenar tecnicas de RL aplicadas a LLM sin requerir infraestructura masiva.
-- Reproducibilidad de articulos: servir como artefacto de referencia para trabajos que propongan variantes de GRPO con tamano de grupo adaptativo.
+- Reproducción de experimentos de policy-gradient: cargar un subdirectorio concreto (por ejemplo `models/gsm8k/fixed2/seed42/step500`) para replicar resultados del paper y comparar configuraciones fijas frente a adaptativas.
+- Investigación sobre tamaño de grupo en RL: usar los 21 modelos de la familia GSM8K/Qwen2.5-1.5B-Instruct para analizar cómo varía el rendimiento según el tamaño de grupo y la semilla.
+- Estudio de razonamiento matemático: emplear los checkpoints de Qwen2.5-Math-7B y Qwen3-8B-SFT496 para evaluar políticas entrenadas en tareas matemáticas y medir su generalización.
+- Evaluación de generación de código: utilizar los seis modelos de DeepSeek-Coder-1.3B-Base para comparar políticas fijas y adaptativas en tareas de código.
+- Análisis de robustez y varianza entre semillas: el archivo incluye múltiples semillas (`seed42`, etc.) por configuración, lo que permite estudiar la dispersión de resultados.
+- Auditoría de integridad de pesos: aprovechar los hashes de ficheros y el manifiesto `checkpoints.json` para verificar qué modelos están disponibles antes de descargar.
+- Referencia metodológica en publicaciones: citar el snapshot v10 y el catálogo `paper_data/v10/catalog.json` como fuente reproducible de los modelos finales.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa, un modelo de 1,3B-1,5B en fp16 requiere aproximadamente 3-4 GB, uno de 7-8B en fp16 requiere aproximadamente 14-16 GB.
-- GPU recomendadas: no especificadas por el autor; para las variantes de 7B-8B se necesitan GPU con al menos 16-24 GB (RTX 4090, A100, H100); para las variantes de 1,3B-1,5B basta una GPU consumer de gama media.
-- Cabe en GPU consumer: si, las variantes de 1,3B y 1,5B; las de 7B-8B requieren cuantizacion para GPUs de 8-12 GB.
-- Opciones de despliegue: transformers (soporte nativo segun la model card); vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: variable según el submodelo. Para los modelos de 1,3B y 1,5B en fp16 se estiman del orden de 3-4 GB; para los de 7B y 8B en fp16, del orden de 14-16 GB. No se documentan cuantizaciones oficiales.
+- GPU recomendadas: los submodelos de 7B/8B encajan en A100, H100, L40S o RTX 4090 (24 GB) en fp16. Los de 1,3B/1,5B caben en GPUs consumer de gama media (RTX 3060 12 GB, RTX 4060 Ti 16 GB).
+- Cabe en GPU consumer: sí, los submodelos de 1,3B y 1,5B; los de 7B/8B requieren al menos 16-24 GB de VRAM en fp16.
+- Opciones de despliegue: `transformers` (documentado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- Nota de almacenamiento: el repositorio completo ocupa 795,1 GB; conviene descargar solo el subdirectorio necesario mediante `snapshot_download` con `allow_patterns`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| adaptiveG (Qwen2.5-1.5B-Instruct, GSM8K) | 1,5B | no disponible | no disponible | Hugging Face (repo Gsj49/adaptiveG) |
-| Qwen2.5-1.5B-Instruct (base) | 1,5B | no disponible en esta ficha | Apache 2.0 (segun modelo base) | Hugging Face |
-| Qwen2.5-Math-7B (base) | 7B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| DeepSeek-Coder-1.3B-Base (base) | 1,3B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gsj49/adaptiveG | 1,3B a 8B (multi-modelo) | No disponible | Archivo de checkpoints policy-gradient (investigación) | No disponible (heredada del base) | Hugging Face, repo de 795,1 GB |
+| Qwen2.5-1.5B-Instruct | 1,5B | No disponible en esta ficha | Modelo instructivo generalista | No disponible en esta ficha | Hugging Face |
+| Qwen2.5-Math-7B | 7B | No disponible en esta ficha | Razonamiento matemático | No disponible en esta ficha | Hugging Face |
+| DeepSeek-Coder-1.3B-Base | 1,3B | No disponible en esta ficha | Generación de código | No disponible en esta ficha | Hugging Face |
 
-La comparativa de rendimiento frente a los modelos base no puede establecerse porque no se han publicado benchmarks en la informacion disponible.
+La comparativa es estructural: adaptiveG no compite con estos modelos como alternativa de uso general, sino que los utiliza como base para producir políticas ajustadas por RL. Los datos de contexto, licencia y rendimiento de los modelos base no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Repositorio multi-modelo: no debe cargarse desde la raiz; es obligatorio seleccionar un subdirectorio de `checkpoints.json`.
-- El manifiesto lista modelos planificados que pueden no estar subidos todavia.
-- No se publican estados del optimizador ni datasets de entrenamiento, lo que limita la reproducibilidad completa del entrenamiento.
-- Licencia no declarada: las licencias de los modelos base (Qwen, DeepSeek) siguen aplicando, por lo que el uso comercial depende de cada modelo base.
-- Riesgo de alucinacion inherente a los modelos base; no se documentan mitigaciones.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no disponibles.
-- Sin datos de benchmarks: no es posible validar la calidad del ajuste frente a los modelos base.
-- Cero descargas y cero likes en el momento de la consulta: repositorio muy reciente y sin validacion comunitaria.
+- No es un modelo único: cargar la raíz del repositorio no funciona; hay que seleccionar un subdirectorio del manifiesto `checkpoints.json`.
+- El repositorio ocupa 795,1 GB; la descarga completa es inviable en la mayoría de entornos, por lo que se debe filtrar por patrón.
+- No se publican datasets de entrenamiento ni estados del optimizador, lo que limita la reproducibilidad completa del entrenamiento.
+- La model card advierte de que las licencias de los modelos base siguen siendo aplicables; al no estar declarada la licencia en la ficha, el uso comercial requiere verificar las licencias de Qwen y DeepSeek-Coder.
+- Los checkpoints son material de investigación; no hay evidencia publicada de rendimiento en benchmarks ni de robustez en producción.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; al heredarse de los modelos base, aplican los sesgos de estos.
+- Las revisiones antiguas anteriores al "history squash" no deben usarse como revisión de descarga; hay que usar `revision="main"` o fijar el commit posterior.
+- El manifiesto lista modelos planificados que pueden no estar aún disponibles si su carpeta no se ha subido.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Gsj49/adaptiveG
-- Modelo base Qwen2.5-1.5B-Instruct: no disponible en la informacion proporcionada
-- Modelo base Qwen3-8B-SFT496: no disponible en la informacion proporcionada
-- Modelo base Qwen2.5-Math-7B: no disponible en la informacion proporcionada
-- Modelo base DeepSeek-Coder-1.3B-Base: no disponible en la informacion proporcionada
-- Papers, blogs, repos y demos adicionales: no disponibles en la informacion proporcionada
+- Hugging Face: https://huggingface.co/Gsj49/adaptiveG

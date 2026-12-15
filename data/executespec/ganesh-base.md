@@ -2,95 +2,103 @@
 
 ## Resumen
 
-`ganesh-base` es un modelo de lenguaje causal de tipo transformer denso con 360.763.392 parámetros (360,8M), desarrollado por Navneet Prabhakar bajo la organización Executespec. Su característica principal es que se ha entrenado íntegramente desde cero (inicialización aleatoria, sin pesos heredados de otros modelos open-weight) sobre 13.550 millones de tokens, lo que lo convierte en un ejercicio de entrenamiento de un modelo fundacional compacto y reproducible.
+`ganesh-base` es un modelo de lenguaje causal de 360,8 millones de parámetros desarrollado por Navneet Prabhakar (bajo la cuenta de Hugging Face Executespec) y entrenado desde cero con inicialización aleatoria, sin pesos heredados de otros modelos. Está diseñado como un tronco base ligero y orquestador para especialistas de dominio compactos (entre 360,8M y 500M de parámetros) orientados a código, revisión de código, STEM con herramientas y enseñanza guiada.
 
-El modelo está pensado como checkpoint base limpio para fine-tuning supervisado posterior en dominios especializados, como asistentes de enseñanza o tutores aumentados con herramientas. Incorpora etiquetas especiales para chat, razonamiento y tool calling, así como soporte para MCP (Model Context Protocol), lo que sugiere un enfoque orientado a agentes ligeros.
+Arquitectura transformer densa con 24 capas, dimensión de modelo de 1024, atención con GQA 16/4, QK-RMSNorm, SwiGLU con `ffn_dim=3584` y ventana de contexto de 4096 tokens. Se entrenó con 13,89 mil millones de tokens aislados por documento y sin repetición (zero-replay). Su relevancia actual radica en ser una alternativa de código abierto (Apache 2.0) que, con un presupuesto de entrenamiento muy inferior al de modelos comparables como OPT-350M (180B tokens) o Pythia-410M (300B tokens), reporta un rendimiento superior en una evaluación zero-shot de seis benchmarks.
 
-Con 4096 tokens de contexto, embeddings atados y una arquitectura GQA de proporción 4:1, es relevante para quienes investigan el entrenamiento de modelos pequeños desde cero y quieren una base con licencia Apache 2.0 sin dependencias de pesos de terceros. No obstante, se trata de un checkpoint base sin SFT, no de un asistente listo para producción.
+Incluye soporte explícito para tool calling y orquestación de agentes mediante MCP (Model Context Protocol), con etiquetas especiales dedicadas a chat, pensamiento y herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso (decoder-only), SwiGLU, GQA 4:1, QK-RMSNorm, RoPE |
-| Parametros totales | 360.763.392 (360,8M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer causal denso (GQA 16/4, QK-RMSNorm, SwiGLU, FlashAttention-2 causal nativa por segmento con aislamiento `<|bos|>` intra-documento) |
+| Parametros totales | 360.763.392 |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 4096 tokens (`rope_theta = 100000.0`) |
-| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors; no se documentan GGUF ni otras) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `safetensors`, repo de 2,9 GB) |
+| Formato de pesos | Safetensors |
+| Vocabulario | 32768 tokens (`climbmix_32k.tiktoken` + 9 tokens especiales de chat/thought/tool) |
+| Capas / dimension | 24 capas, `d_model=1024`, `ffn_dim=3584` |
+| Embeddings atados | Si (`tie_embeddings=True`) |
+| Tokens de pretraining | 13,89 mil millones (zero-replay, aislados por documento) |
 
 ## Arquitectura y entrenamiento
 
-`ganesh-base` es un transformer causal decoder-only con `d_model` de 1024, 24 capas, 16 cabezas de atencion y 4 cabezas KV (GQA con proporcion 4:1), dimension FFN de 3584 con activacion SwiGLU y embeddings atados (`tie_embeddings = True`, que representan el 90,7% de los pesos activos no-embedding). El vocabulario es de 32768 tokens, construido sobre `climbmix_32k.tiktoken` mas 9 tokens especiales de chat, pensamiento y herramientas. El contexto maximo es de 4096 tokens con RoPE y `rope_theta = 100000.0`.
+`ganesh-base` es un transformer causal denso de 24 capas con dimensión de modelo de 1024 y feed-forward SwiGLU de 3584. Emplea atención con query grouping 16/4 (GQA) con normalización QK-RMSNorm y RoPE con `rope_theta=100000.0` para una ventana máxima de 4096 tokens. La atención es FlashAttention-2 causal nativa por segmento, con aislamiento intra-documento mediante `<|bos|>`, lo que evita contaminación entre documentos durante el entrenamiento. Los embeddings están atados con la cabeza de salida, de modo que el 90,7 % de los pesos activos corresponden al bloque no-embedding.
 
-El entrenamiento se realizo desde cero sobre 13.550 millones de tokens, con inicializacion aleatoria y cero parametros heredados. Emplea FlashAttention-2 causal nativo por segmento, con aislamiento de documentos y reinicio intra-documento de RoPE en cada `<|bos|>`. La model card no documenta fases de RLHF ni DPO, ni la composicion detallada del dataset. La loss de validacion de preentrenamiento reportada es 1,7238.
+El modelo se entrenó desde cero con inicialización 100 % aleatoria (cero parámetros heredados de pesos abiertos) sobre 13,89 mil millones de tokens aislados por documento y sin repetición. No se informa de fases de SFT, RLHF ni DPO: la evaluación publicada es zero-shot sobre el modelo base puro. El vocabulario usa el tokenizador `climbmix_32k.tiktoken` ampliado con 9 tokens especiales para chat, pensamiento y herramientas, lo que facilita su uso como orquestador en pipelines de tool calling y MCP.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles con contexto de hasta 4096 tokens.
-- Razonamiento conversacional multi-turno: la evaluacion interna reporta 73,7% de acierto por turno (140/190) y 11/40 dialogos completos de 4-5 turnos.
-- Retencion de contexto: 80,0% de acierto en pruebas de 5 turnos.
-- Chat de ensenanza: 94,0% de acierto por turno en la evaluacion de cuatro pilares.
-- Matematicas basicas y aritmetica con formato BODMAS (tag `bodmas`), con errores en algebra aislada y problemas de palabras.
-- Tool calling y soporte de MCP (Model Context Protocol), con etiquetas especiales dedicadas; el modelo falla en esquemas de herramientas no vistos.
-- Etiquetas especiales de chat, pensamiento y herramientas (etiquetas think incluidas en el vocabulario).
-- Capacidades multilingues: no disponibles; solo ingles.
+- Generación de texto causal en inglés.
+- Razonamiento simbólico y aritmético: la model card reporta 40/40 en álgebra verificada y 30/30 en BODMAS simétrico en el examen Confirm-240.
+- Lectura fundamentada (grounded reading) con abstención: 60/60 en el examen Confirm-240 de dos entidades.
+- Soporte de tool calling y orquestación mediante MCP, con tokens especiales dedicados.
+- Etiquetas think para modo de razonamiento explícito.
+- Papel de orquestador: tronco base para especialistas de dominio compactos (360,8M–500M).
+- Capacidades multilingües limitadas al inglés.
 
 ## Casos de uso
 
-- Fine-tuning supervisado para asistentes de ensenanza: el modelo parte de un checkpoint base limpio con buen rendimiento en chat de ensenanza (94,0% por turno), lo que lo hace adecuado como punto de partida para SFT en dominios educativos.
-- Investigacion en entrenamiento desde cero: al no heredar pesos de terceros, sirve como referencia reproducible para estudiar el efecto de la escala de tokens (13,55B) en modelos de ~360M.
-- Prototipos de agentes con tool calling: sus etiquetas especiales de herramientas y MCP permiten experimentar con pipelines de llamadas a funciones en entornos controlados, siempre que los esquemas sean vistos durante el fine-tuning.
-- Tutoria conversacional multi-turno: su retencion de contexto del 80,0% en 5 turnos permite construir dialogos de soporte educativo acotados, aunque requiere validacion previa.
-- Base para destilacion o preentrenamiento de dominio: al ser un base checkpoint, puede continuarse el preentrenamiento con corpus especializados (legal, medico, tecnico) antes del SFT.
-- Evaluacion de tecnicas de atencion eficiente: el uso de FlashAttention-2 con aislamiento de documentos y reinicio de RoPE intra-documento lo hace util para estudiar estas variantes en modelos pequenos.
+- Orquestador de agentes ligeros: el modelo actúa como tronco central que enruta peticiones a especialistas de dominio (código, revisión, STEM) mediante MCP y tool calling, aprovechando su diseño explícito para ese papel y su huella reducida.
+- Enrutamiento de herramientas en pipelines de automatización: con 360,8M de parámetros y soporte de tokens especiales de tool, puede desplegarse en entornos con recursos limitados para decidir qué función invocar en cada paso.
+- Evaluación de razonamiento aritmético y simbólico: su rendimiento reportado en BODMAS y álgebra verificada lo hace adecuado para prototipos de resolución de expresiones y comprobación de pasos intermedios.
+- Lectura y respuesta fundamentada con abstención: útil en tareas de QA sobre pasajes donde se requiere responder "no sé" cuando la información no está en el contexto (60/60 en el examen de grounding).
+- Base para fine-tuning de especialistas compactos: al ser un modelo base puro con licencia Apache 2.0 y 360,8M de parámetros, es un punto de partida económico para adaptar a dominios concretos con presupuestos de cómputo reducidos.
+- Investigación en entrenamiento eficiente: su comparación con OPT-350M y Pythia-410M (entrenados con 180B y 300B tokens frente a 13,89B) lo convierte en referencia para estudiar eficiencia de datos en modelos pequeños.
+- Prototipado en hardware de consumo: cabe en GPU de gama media y en Apple Silicon (MPS), lo que permite experimentar localmente con tool calling y orquestación sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| Precision por turno (4 pilares, multi-turno no visto) | 73,7% (140/190) | 0 pasos de SFT |
-| Dialogos completos 4-5 turnos | 11/40 | Evaluacion estricta |
-| Chat de ensenanza (por turno) | 94,0% | Subconjunto de los 4 pilares |
-| Retencion de contexto 5 turnos | 80,0% | Subconjunto de los 4 pilares |
-| Loss de validacion de preentrenamiento | 1,7238 | Sobre 13,55B tokens |
+Evaluación zero-shot del modelo base sin pasos de SFT (macro de 6 benchmarks con `acc_norm`):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Benchmark | Resultado |
+|---|---|
+| Macro 6 benchmarks (acc_norm) | 51,60 % |
+| PIQA (n=250) | 70,0 % |
+| BoolQ (n=250) | 62,4 % |
+| ARC-Easy (n=250) | 58,8 % acc / 54,8 % acc_norm |
+| WinoGrande (n=250) | 57,6 % acc / 50,4 % acc_norm |
+| HellaSwag (n=250) | 41,2 % acc_norm |
+| ARC-Challenge (n=250) | 30,8 % acc_norm |
+| Confirm-240 (examen congelado) | 78,8 % (189/240) |
+
+El autor afirma que supera a OPT-350M (entrenado con 180B tokens) y Pythia-410M (300B tokens) con solo 13,89B tokens. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en bfloat16, aproximadamente 0,72 GB solo para pesos (360,8M parametros); con overhead de activaciones y cache KV para 4096 tokens, el consumo realista ronda 1,5-2,5 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; A100, H100 o RTX 4090 no son necesarias y estarian sobredimensionadas.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 (8 GB), RTX 4090 y similares; tambien en Apple Silicon via MPS (la model card usa `device="mps"`).
-- Opciones de despliegue: el autor publica un runtime propio en `github.com/navneetprabhakar/inference` (clases `GaneshLM` y `GaneshTokenizer`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 0,72 GB solo de pesos (360,8M × 2 bytes), más overhead de activaciones y KV cache para 4096 tokens; en la práctica, alrededor de 1,5–2 GB.
+- En fp32: aproximadamente 1,44 GB de pesos, más overhead; en torno a 2,5–3 GB en total.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; RTX 3060, RTX 4090, A100 y H100 lo ejecutan sin problemas.
+- Cabe en GPU de consumo: sí, en tarjetas de gama media y alta (RTX 3060 en adelante) y en Apple Silicon vía MPS (el quickstart oficial usa `mps` si está disponible).
+- Opciones de despliegue: el quickstart oficial usa la librería propia `ganesh_core` (`GaneshLM`, `GaneshTokenizer`) con PyTorch en CUDA, MPS o CPU. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Tokens de entrenamiento | Licencia | Rendimiento reportado |
 |---|---|---|---|---|---|
-| ganesh-base | 360,8M | 4096 | Apache 2.0 | Hugging Face | Entrenado desde cero, 13,55B tokens, solo ingles |
-| SmolLM2-360M (Hugging Face) | ~360M | 8192 | Apache 2.0 | Hugging Face | Entrenado sobre billones de tokens, multilingue parcial, con SFT/DPO disponibles |
-| Qwen2.5-0.5B (Alibaba) | ~494M | 32768 | Apache 2.0 | Hugging Face | Contexto largo, multilingue, ampliamente evaluado |
-| TinyLlama-1.1B | ~1,1B | 2048 | Apache 2.0 | Hugging Face | Entrenado sobre 3T tokens, con variantes SFT |
+| ganesh-base | 360,8M | 4096 | 13,89B | Apache 2.0 | Macro 6-bench 51,60 % (acc_norm) |
+| OPT-350M | 350M | 2048 | 180B | Apache 2.0 | Inferior según el autor (sin cifra detallada) |
+| Pythia-410M | 410M | 2048 | 300B | Apache 2.0 | Inferior según el autor (sin cifra detallada) |
 
-Los datos de los modelos comparables proceden de conocimiento general y no de la informacion proporcionada; conviene verificarlos antes de usarlos en una decision.
+La comparativa se basa únicamente en las afirmaciones de la model card; no se dispone de resultados numéricos detallados de OPT-350M y Pythia-410M en la información proporcionada para verificar la comparación.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint base sin SFT: no es un asistente de produccion y falla en algebra aislada, problemas de palabras, recuerdo factico cotidiano bajo distraccion y esquemas de herramientas no vistos.
-- Riesgo de alucinacion elevado en conocimiento factico, dado su tamano y escala de entrenamiento.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- Contexto limitado a 4096 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Sesgos conocidos: la model card no documenta evaluaciones de sesgo ni de seguridad; al entrenarse desde cero, los sesgos del corpus son desconocidos.
-- Licencia Apache 2.0 permite uso comercial, pero la model card remite a las notas de licencia de los datasets de origen en la documentacion del repositorio; conviene revisarlas.
-- Sin soporte documentado para cuantizacion GGUF ni para motores de inferencia estandar (vLLM, TGI), lo que limita su despliegue en produccion.
-- Repositorio con 0 descargas y 0 likes: no hay validacion externa de la comunidad.
+- Modelo base sin SFT: no está alineado con instrucciones ni con preferencias humanas; para uso conversacional requiere fine-tuning o prompting específico.
+- Solo inglés: no hay soporte multilingüe declarado.
+- Ventana de contexto de 4096 tokens: insuficiente para documentos largos o conversaciones extensas sin estrategias de recuperación.
+- Riesgo de alucinación: al ser un modelo base de 360,8M entrenado con 13,89B tokens, la fiabilidad factual en conocimiento abierto es limitada (ARC-Challenge 30,8 %).
+- Evaluaciones con muestras pequeñas (n=250 por benchmark): los resultados tienen margen de error y no equivalen a evaluaciones completas.
+- Sin cuantizaciones publicadas ni integración documentada con motores de inferencia estándar (vLLM, llama.cpp, Ollama): el despliegue depende de la librería propia `ganesh_core`.
+- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de sus términos; no hay restricciones adicionales declaradas.
+- Modelo muy reciente (creado en diciembre de 2026) y con adopción mínima (61 descargas, 0 likes): ecosistema y soporte comunitario limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Executespec/ganesh-base
-- Organizacion Executespec: https://huggingface.co/Executespec
-- Codigo y runtime de inferencia: https://github.com/navneetprabhakar/inference
+- Código fuente: https://github.com/navneetprabhakar/inference

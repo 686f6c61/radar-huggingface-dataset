@@ -2,9 +2,11 @@
 
 ## Resumen
 
-El repositorio `thachtruong97/FlowAI` en Hugging Face contiene un conjunto de archivos etiquetados con `onnx` y `region:us`, con un tamaño total de 4.2 GB. Sin embargo, la model card asociada reproduce íntegramente el README del proyecto ComfyUI, una plataforma de generación de contenido visual basada en grafos de nodos, sin aportar ninguna especificación técnica sobre un modelo de inteligencia artificial concreto. No se indica arquitectura, número de parámetros, tarea prevista, ni datos de entrenamiento.
+FlowAI es un repositorio publicado en Hugging Face por el usuario thachtruong97 bajo el identificador `thachtruong97/FlowAI`. El contenido disponible no describe un modelo de lenguaje o de difusion concreto: la model card del repositorio es, literalmente, el README del proyecto ComfyUI, un motor de inferencia modular para modelos de difusion y generacion de contenido visual. No hay informacion sobre arquitectura, parametros, datos de entrenamiento ni capacidades propias de un modelo.
 
-La ausencia de una descripción coherente y la presencia de metadatos mínimos (cero descargas, cero likes, sin licencia ni idiomas declarados) sugieren que el repositorio podría ser un contenedor de pesos o artefactos sin documentar, o incluso un repositorio mal etiquetado. No es posible determinar qué modelo contiene ni para qué tarea está pensado. Por tanto, esta ficha se limita a documentar la información disponible y a señalar las carencias, sin especular sobre capacidades que no se pueden verificar.
+El repositorio ocupa 90,4 GB y contiene pesos en formato safetensors y ONNX, lo que sugiere que almacena checkpoints pesados, pero no se especifica que modelo o modelos contienen ni su naturaleza. El pipeline no esta definido, no se declara licencia ni idiomas soportados, y el repositorio no registra descargas ni likes en el momento de la consulta.
+
+Dado que la model card no documenta un modelo con identidad propia, esta ficha recoge la informacion disponible y marca explicitamente como no disponibles todos los datos tecnicos que no aparecen en la fuente. Cualquier evaluacion de rendimiento o de idoneidad para produccion queda condicionada a que el autor publique documentacion real del contenido del repositorio.
 
 ## Especificaciones tecnicas
 
@@ -12,24 +14,41 @@ La ausencia de una descripción coherente y la presencia de metadatos mínimos (
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los archivos están en formato ONNX, pero se desconoce la precisión) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (según tags del repositorio) |
+| Formato de pesos | safetensors, ONNX |
+| Tamano del repositorio | 90,4 GB |
+| Pipeline declarado | no disponible |
+| Fecha de creacion | 2026-10-03 |
+| Ultima actualizacion | 2026-10-03 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo, los datos de entrenamiento, el número de tokens procesados ni las técnicas de alineación empleadas (RLHF, DPO, etc.). La model card del repositorio corresponde al proyecto ComfyUI, que es un software de interfaz gráfica para flujos de trabajo de IA, no un modelo en sí. Por tanto, no es posible describir la arquitectura subyacente ni el proceso de entrenamiento.
+No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. La model card incluida en el repositorio corresponde al README de ComfyUI, un motor de ejecucion de grafos de nodos para modelos de difusion, y no describe la arquitectura, el proceso de entrenamiento, el volumen de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+
+El unico dato tecnico inferible es la presencia de pesos en safetensors y ONNX dentro de un repositorio de 90,4 GB. Esto es compatible con checkpoints de modelos de difusion o de vision de gran tamano, pero no permite determinar la arquitectura subyacente ni el proposito del modelo. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o mecanismos de mezcla de expertos.
 
 ## Capacidades
 
-No se puede determinar qué capacidades tiene el modelo contenido en este repositorio. La única información fiable es que los archivos están en formato ONNX, lo que sugiere que podría ser ejecutable con runtime de ONNX, pero se desconoce si se trata de un modelo de lenguaje, visión, difusión u otro tipo. No hay evidencia de soporte para tool calling, agentes, razonamiento multi-paso, generación de código, visión o cualquier otra funcionalidad.
+- No se ha documentado ninguna capacidad especifica del modelo en la informacion disponible.
+- La model card menciona capacidades de ComfyUI (generacion de imagen, video, audio, 3D y texto mediante modelos de terceros), pero no atribuye ninguna de ellas a FlowAI.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento, vision o audio: no disponible.
 
 ## Casos de uso
 
-Al no disponer de especificaciones técnicas ni de una descripción del modelo, no es posible proponer casos de uso concretos. Cualquier sugerencia sería especulativa y contraria al principio de no inventar datos. Se recomienda contactar con el autor del repositorio o esperar a que publique una model card adecuada.
+- No es posible proponer casos de uso concretos y realistas para FlowAI porque no se ha documentado que tipo de modelo es ni que tareas resuelve.
+- Si el repositorio contiene checkpoints de difusion para ComfyUI, un uso plausible seria la generacion de imagenes en local mediante flujos de nodos, pero esto es una hipotesis no confirmada por el autor.
+- Si los pesos en ONNX corresponden a un modelo de vision, podria integrarse en pipelines de inferencia con ONNX Runtime, pero no hay documentacion que lo respalde.
+- Integracion en produccion mediante API: no disponible, ya que no se declara pipeline ni formato de entrada y salida.
+- Fine-tuning o adaptacion con LoRA: no disponible, al no conocerse la arquitectura ni la licencia.
+- Despliegue en servidores de inferencia (vLLM, TGI, llama.cpp): no disponible, al no confirmarse que sea un modelo de lenguaje.
+- Evaluacion comparativa frente a alternativas: no disponible por ausencia de datos de rendimiento.
 
 ## Benchmarks y rendimiento
 
@@ -37,27 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de datos sobre requisitos de hardware. Dado que los archivos están en formato ONNX, es plausible que puedan ejecutarse en CPU o GPU mediante el runtime de ONNX, pero se desconoce el tamaño del modelo en parámetros y, por tanto, la VRAM necesaria. No se puede recomendar ninguna GPU concreta ni estimar latencia o throughput.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 90,4 GB, lo que sugiere que la carga completa de los pesos supera ampliamente la memoria de una GPU de consumo, pero no se especifica el modelo ni la precision.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible. La model card de ComfyUI menciona ejecucion con 4 GB de VRAM y 8 GB de RAM mediante streaming asincrono de pesos, pero ese dato corresponde al motor ComfyUI, no a FlowAI.
+- Opciones de despliegue: no disponible. ComfyUI aparece citado en la model card, pero no se confirma que FlowAI sea un checkpoint compatible con el.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se puede comparar este repositorio con otros modelos porque no se sabe qué modelo contiene. Los resultados de búsqueda web para "FlowAI" apuntan a proyectos no relacionados (una plataforma de flujos de trabajo agénticos en GitHub y un dashboard de una empresa), por lo que no hay referencias fiables.
+No disponible. Al no conocerse la categoria, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| FlowAI (thachtruong97) | no disponible | no disponible | no disponible | Hugging Face, repo de 90,4 GB |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio es una copia del README de ComfyUI, lo que induce a confusión y no aporta ninguna información sobre el modelo real.
-- No se declara licencia, lo que impide conocer las condiciones de uso comercial o redistribución.
-- No se especifican idiomas soportados ni sesgos conocidos.
-- El repositorio tiene cero descargas y cero likes, lo que sugiere que es reciente o no ha sido validado por la comunidad.
-- No se puede garantizar la integridad o seguridad de los archivos sin una descripción adecuada.
-- Cualquier uso en producción sería arriesgado debido a la falta total de documentación.
+- La model card del repositorio no describe el modelo: es el README de ComfyUI, lo que impide evaluar su comportamiento, sesgos y rendimiento.
+- No se declara licencia, por lo que no puede asumirse ningun permiso de uso comercial.
+- No se declaran idiomas soportados ni pipeline, lo que impide verificar su idoneidad para tareas concretas.
+- El repositorio no registra descargas ni likes, y no hay evidencia de mantenimiento o soporte por parte del autor.
+- El tamano de 90,4 GB y la ausencia de documentacion tecnica aumentan el riesgo de que el contenido sea un volcado de checkpoints sin curacion.
+- Riesgo de alucinacion y sesgos conocidos: no evaluables sin documentacion.
+- Antes de cualquier uso en produccion, es imprescindible que el autor publique la model card real, la licencia y las especificaciones del modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/thachtruong97/FlowAI
-- Perfil del autor: https://huggingface.co/thachtruong97
-- Proyecto no relacionado "flowAI" en GitHub (plataforma visual de agentes): https://github.com/aiudalabs/flowAI
-- Organización "Flow AI" en GitHub (harness para agentes de datos): https://github.com/flowaicom
-- Dashboard de Flow.ai (servicio comercial): https://app.flow.ai/
-
-Nota: los enlaces a GitHub y Flow.ai no están vinculados al repositorio de Hugging Face y se incluyen únicamente porque aparecieron en la búsqueda web con el mismo nombre. No constituyen documentación oficial del modelo.
+- ComfyUI (proyecto citado en la model card): https://github.com/comfyanonymous/ComfyUI
+- Web de ComfyUI: https://www.comfy.org/
+- Descarga de la aplicacion de escritorio de ComfyUI: https://www.comfy.org/download
+- Comfy Cloud: https://www.comfy.org/cloud
+- Biblioteca de workflows de ComfyUI: https://comfy.org/workflows/
+- Ejemplos de ComfyUI: https://comfyanonymous.github.io/ComfyUI_examples/
+- Documentacion de partner nodes: https://docs.comfy.org/tutorials/partner-nodes/overview#partner-nodes
+- Discord de ComfyUI: https://comfy.org/discord
+- Matrix de ComfyUI: https://app.element.io/#/room/%23comfyui_space%3Amatrix.org

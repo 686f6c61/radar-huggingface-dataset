@@ -2,84 +2,86 @@
 
 ## Resumen
 
-whisper-large-v3-turbo-CT2 es una conversión a CTranslate2 del modelo de reconocimiento automático del habla openai/whisper-large-v3-turbo, publicada por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue: el mismo conjunto de pesos de Whisper large-v3-turbo empaquetado en el formato optimizado de CTranslate2 para inferencia eficiente en CPU y GPU. El repositorio incluye dos variantes almacenadas, `float16/` (1.624 MB) e `int8_float16/` (820 MB), y el tipo de cómputo concreto se elige en el momento de la carga entre una lista amplia de precisiones.
+`whisper-large-v3-turbo-CT2` es una conversión a CTranslate2 del modelo de reconocimiento automático de voz `openai/whisper-large-v3-turbo`, publicada por el usuario Younicorn. Se trata de un modelo de transcripción de audio a texto derivado de la familia Whisper de OpenAI, convertido al formato optimizado de CTranslate2 para reducir el consumo de memoria y acelerar la inferencia tanto en GPU como en CPU.
 
-El modelo hereda la arquitectura encoder-decoder transformer de Whisper large-v3-turbo, orientada a transcripción y traducción de voz, con un decodificador reducido respecto a large-v3 para acelerar la inferencia manteniendo una calidad cercana. Su relevancia práctica reside en la facilidad de despliegue: CTranslate2 permite ejecutar el modelo con cuantización int8 en hardware modesto y con buen rendimiento en CPU, algo útil para servicios de transcripción autoalojados.
+El repositorio incluye dos carpetas con precisiones distintas (`float16/` e `int8_float16/`) que se pueden cargar con diferentes tipos de cómputo en el momento de la inferencia. El autor reporta mediciones sobre una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA, con tasas de velocidad de entre 44 y 47 veces el tiempo real en GPU.
 
-La licencia declarada es MIT, lo que facilita el uso comercial, aunque conviene verificar las condiciones del modelo base original. El repositorio no incluye información sobre datos de entrenamiento, idiomas soportados ni resultados de benchmarks, por lo que esos apartados se marcan como no disponibles.
+Es relevante para desarrolladores que necesiten desplegar transcripción de voz de alta calidad en entornos con recursos limitados, ya que la versión `int8_float16` ocupa la mitad del espacio en disco (820 MB frente a 1.624 MB) con un impacto mínimo en la tasa de error de palabras (WER). El modelo se publica bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo) convertido a CTranslate2 |
+| Arquitectura | Whisper (encoder-decoder transformer) convertido a CTranslate2 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, propia de Whisper) |
-| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (int16 solo en CPUs Intel) |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32, int16 (carpeta `float16/`); tipos int8 (carpeta `int8_float16/`) |
+| Idiomas soportados | no disponibles (la model card incluye metricas para ingles y frances) |
 | Licencia | MIT |
-| Formato de pesos | CTranslate2 (`float16/` e `int8_float16/`) |
+| Formato de pesos | CTranslate2 (carpetas `float16/` e `int8_float16/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper large-v3-turbo de OpenAI, un transformer encoder-decoder para voz entrenado de forma supervisada sobre pares audio-texto a gran escala. La variante turbo reduce el número de capas del decodificador respecto a large-v3 para disminuir la latencia de decodificación, manteniendo el encoder de large-v3. Esta publicación concreta no aporta información sobre el conjunto de datos de entrenamiento, el número de tokens de audio ni si hubo etapas de ajuste fino adicionales; se limita a la conversión de formato.
+El modelo es una conversión del checkpoint `openai/whisper-large-v3-turbo` de OpenAI a CTranslate2, una librería de inferencia optimizada para modelos transformer. La arquitectura subyacente es la de Whisper, un transformer encoder-decoder diseñado para reconocimiento automático de voz y traducción de voz. El autor no documenta detalles adicionales sobre el entrenamiento original ni sobre el proceso de conversión más allá de la disponibilidad de dos carpetas con precisiones distintas.
 
-La contribución técnica del repositorio es la conversión a CTranslate2, que aplica optimizaciones de inferencia (fusión de operaciones, cuantización y kernels específicos) y permite seleccionar el tipo de cómputo al cargar. La carpeta `float16/` admite cargarse como float16, bfloat16, int8_float16, int8_bfloat16, int8_float32, int8, float32 o int16, mientras que `int8_float16/` ocupa la mitad y se carga con los tipos int8. No se documentan innovaciones de decodificación especulativa ni mecanismos de atención alternativos.
+La innovación principal de esta publicación es la doble conversión: el repositorio almacena dos modelos (`float16/` e `int8_float16/`) y permite elegir el tipo de cómputo en el momento de la carga. La carpeta `float16/` admite los tipos `float16`, `bfloat16`, `int8_float16`, `int8_bfloat16`, `int8_float32`, `int8`, `float32` e `int16` (este último para CPUs Intel); la carpeta `int8_float16/` ocupa la mitad del espacio de descarga y se carga con los tipos int8.
 
 ## Capacidades
 
-- Transcripción de voz a texto (speech-to-text) en el pipeline estándar de Whisper.
-- Traducción de voz a texto hacia inglés, capacidad nativa de Whisper.
-- Detección de idioma y transcripción multilingüe, según las capacidades del modelo base (no detalladas en esta ficha).
-- Ejecución en CPU y GPU mediante CTranslate2, con selección de precisión en carga.
-- Cuantización int8 para reducir huella de memoria y acelerar inferencia.
-- No se documenta soporte de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Transcripción de audio a texto (speech-to-text) en varios idiomas.
+- Medición de calidad reportada por el autor en inglés y francés (tareas `fleurs-en`, `fleurs-fr` y `long-fr`).
+- Ejecución en GPU (CUDA) y en CPU.
+- Selección flexible del tipo de cómputo en el momento de la carga (float16, bfloat16, int8, float32, int16, etc.).
+- No se documentan capacidades de traducción de voz, detección de idioma, marcas de tiempo ni otras funciones de Whisper en la información disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones autoalojada: desplegar la variante `int8_float16/` en un servidor CPU para transcribir audio de reuniones por segmentos de 30 s, sin depender de servicios en la nube.
-- Subtitulado de vídeo por lotes: procesar ficheros de audio con CTranslate2 en GPU para generar subtítulos, aprovechando la variante float16 para mayor calidad.
-- Servicio de dictado en aplicaciones de escritorio: integrar el modelo en una app local con la versión int8, que ocupa 820 MB y cabe en equipos sin GPU dedicada.
-- Pipeline de transcripción en CI/CD o backend: usar la API de CTranslate2 para incorporar la transcripción como paso de procesamiento de audio dentro de un flujo mayor.
-- Traducción de contenido hablado a inglés: emplear la tarea de traducción de Whisper para generar texto en inglés a partir de audio en otros idiomas.
-- Prototipado e investigación en ASR: comparar precisiones de cómputo (float16 frente a int8) sobre el mismo modelo para medir el equilibrio calidad/latencia en un entorno controlado.
+- Transcripción de reuniones y llamadas: el modelo puede convertir audio de reuniones en texto con una velocidad de 44-47 veces el tiempo real en GPU, lo que permite procesar grabaciones largas en minutos.
+- Subtitulado automático de vídeo: la conversión a CTranslate2 reduce el uso de memoria (1.405 MB en int8_float16), facilitando el despliegue en servidores modestos para generar subtítulos.
+- Atención al cliente con análisis de llamadas: la versión `int8_float16` (820 MB) permite transcribir grabaciones de llamadas en entornos con recursos limitados, con un WER reportado de 7,24 % en inglés y 4,83 % en francés.
+- Procesamiento por lotes en CPU: la carpeta `float16/` admite el tipo `int16` para CPUs Intel, lo que permite transcribir audio sin GPU en servidores de bajo coste.
+- Integración en pipelines de transcripción en tiempo real: la velocidad de 46,9 veces el tiempo real en GPU con `float16` permite transcripción casi instantánea de audio en streaming.
+- Despliegue en dispositivos de borde: el tamaño reducido de la versión cuantizada (820 MB) facilita la ejecución en equipos con GPU de gama media como la RTX 4070 Ti (12 GB) utilizada en las mediciones del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor reporta métricas de calidad (WER) y velocidad medidas en una NVIDIA RTX 4070 Ti (12 GB) con CTranslate2 y CUDA:
+
+| Carpeta | Tamano | WER fleurs-en | WER fleurs-fr | WER long-fr | Velocidad (GPU) | Memoria |
+|---|---|---|---|---|---|---|
+| `float16/` | 1.624 MB | 6,89 % | 4,95 % | 9,78 % | 46,9 x tiempo real | 2.397 MB |
+| `int8_float16/` | 820 MB | 7,24 % | 4,83 % | 9,98 % | 44,4 x tiempo real | 1.405 MB |
+
+No se han publicado resultados de benchmarks adicionales (como comparativas con otros modelos) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la variante `float16/` ocupa 1.624 MB en disco; `int8_float16/` ocupa 820 MB. La memoria en ejecución depende del tipo de cómputo elegido y del tamaño de lote.
-- GPU recomendadas: cualquier GPU CUDA compatible con CTranslate2; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
-- CPU: la variante int8 está pensada para ejecución en CPU; la variante float16 admite int16 en CPUs Intel.
-- Cabe en GPU de consumo: sí, por el reducido tamaño de pesos (1,6 GB en float16), aunque no se detallan requisitos mínimos.
-- Opciones de despliegue: CTranslate2 (librería nativa), con posibilidad de integrarse en servidores de inferencia compatibles con CTranslate2; no se documentan otras opciones como vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 2.397 MB en `float16/` y 1.405 MB en `int8_float16/` según las mediciones del autor en carga ligera (lotes más grandes consumen más memoria).
+- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) es la GPU utilizada en las mediciones; no se documentan otras GPU recomendadas.
+- Compatibilidad con GPU de consumo: sí, cabe en una RTX 4070 Ti (12 GB) con amplio margen; no se documentan mediciones en GPU de menor VRAM.
+- Opciones de despliegue: CTranslate2 con CUDA o CPU; el tipo `int16` está destinado a CPUs Intel.
+- Latencia y throughput: 46,9 veces el tiempo real en GPU con `float16/` y 44,4 veces con `int8_float16/`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| whisper-large-v3-turbo-CT2 (este) | no disponible | no disponible | MIT | CTranslate2 | Conversión optimizada; dos variantes de precisión |
-| openai/whisper-large-v3-turbo | no disponible | no disponible | MIT (según modelo base) | safetensors/PyTorch | Modelo original sin conversión; requiere Transformers |
-| openai/whisper-large-v3 | no disponible | no disponible | MIT | safetensors/PyTorch | Decodificador completo, mayor latencia que turbo |
+| whisper-large-v3-turbo-CT2 | no disponible | no disponible | WER 6,89 % (en), 4,95 % (fr) | MIT | Hugging Face (CTranslate2) |
+| openai/whisper-large-v3-turbo | no disponible | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face |
+| Otros modelos Whisper convertidos a CTranslate2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparado en la información proporcionada.
+No se dispone de datos comparativos detallados con modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: la calidad y los sesgos son los del modelo base Whisper large-v3-turbo; esta conversión no los modifica.
-- Riesgo de alucinación inherente a Whisper, especialmente en audio con ruido, silencios o segmentos ambiguos.
-- No se documentan idiomas soportados ni cobertura lingüística en esta ficha; debe consultarse la model card del modelo base.
-- La licencia MIT se declara en el repositorio, pero conviene verificar las condiciones del modelo original de OpenAI para uso comercial.
-- El repositorio tiene cero descargas y cero likes, por lo que no hay validación comunitaria de la conversión.
-- La selección del tipo de cómputo en carga puede afectar a la calidad; int8 introduce una pérdida de precisión no cuantificada en la información disponible.
-- No se ofrecen garantías de mantenimiento ni actualizaciones por parte del autor.
+- No se documentan sesgos conocidos del modelo base ni de la conversión.
+- Riesgo de alucinación: no se documenta; en modelos Whisper es un riesgo conocido en segmentos de audio con ruido o silencio, pero el autor no lo menciona.
+- Limitaciones de idioma: la model card solo reporta métricas para inglés y francés; no se especifica la lista completa de idiomas soportados.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución; el modelo base es de OpenAI y su licencia original no se detalla en la información disponible.
+- Caveats para producción: el repositorio tiene 24 descargas y 0 likes, lo que sugiere un uso muy limitado y poca validación comunitaria. Las mediciones de memoria corresponden a carga ligera; lotes más grandes consumen más memoria. No se documentan pruebas en otros idiomas ni en condiciones de audio adversas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/whisper-large-v3-turbo-CT2
+- Hugging Face: https://huggingface.co/Younicorn/whisper-large-v3-turbo-CT2
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- CTranslate2 (librería): https://github.com/OpenNMT/CTranslate2

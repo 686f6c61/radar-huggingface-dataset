@@ -5,26 +5,30 @@
   "author": "cheese-cakee",
   "url": "https://huggingface.co/cheese-cakee/aniterm",
   "created_at": "2026-12-02T20:50:57.000Z",
-  "updated_at": "2026-12-06T20:47:51.000Z",
+  "updated_at": "2026-12-14T16:05:05.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "video-to-video",
   "library": "pytorch",
   "languages": [],
   "tags": [
-    "pytorch",
     "aniterm-glyphnet-v3",
-    "aniterm",
+    "safetensors",
     "neural-rendering",
-    "terminal",
-    "ansi",
-    "anime",
     "reinforcement-learning",
     "grpo",
     "cuda",
-    "safetensors",
+    "tensor-cores",
+    "viterbi",
+    "oklab",
+    "terminal",
+    "ansi",
+    "video",
+    "anime",
+    "c",
     "video-to-video",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
@@ -32,7 +36,7 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 9537082,
+  "storage_bytes": 9808924,
   "storage_human": "10 MB",
   "context_length": null,
   "base_model": null,
@@ -47,6 +51,151 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "AlexNet LPIPS (held-out)",
+      "value": 0.1835
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "Edge F1",
+      "value": 0.7115
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "SSIM",
+      "value": 0.8655
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "Oklab ΔE",
+      "value": 0.01628
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "Pop %",
+      "value": 1.859
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "Static Flicker %",
+      "value": 0.036
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "AlexNet LPIPS (held-out)",
+      "value": 0.1379
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "Edge F1",
+      "value": 0.7315
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "SSIM",
+      "value": 0.9105
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "Oklab ΔE",
+      "value": 0.01163
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "Pop %",
+      "value": 1.142
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "Static Flicker %",
+      "value": 0.001
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "AlexNet LPIPS (held-out)",
+      "value": 0.0932
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "Edge F1",
+      "value": 0.7615
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "SSIM",
+      "value": 0.9089
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "Oklab ΔE",
+      "value": 0.01329
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "Pop %",
+      "value": 1.74
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (160x45, 384 held-out frames)",
+      "metric": "Static Flicker %",
+      "value": 0.037
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "AlexNet LPIPS (held-out)",
+      "value": 0.069
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "Edge F1",
+      "value": 0.8152
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "SSIM",
+      "value": 0.9428
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "Oklab ΔE",
+      "value": 0.00952
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "Pop %",
+      "value": 1.392
+    },
+    {
+      "task": "Neural Terminal Video Rendering",
+      "dataset": "Sol Levante (288x81, 120 held-out frames)",
+      "metric": "Static Flicker %",
+      "value": 0.001
+    }
+  ],
   "sources": []
 }

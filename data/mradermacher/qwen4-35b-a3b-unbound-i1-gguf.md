@@ -2,91 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-i1-GGUF es una cuantización GGUF de tipo imatrix (i1) del modelo nokeepai/Qwen4-35B-A3B-Unbound, publicada por mradermacher. Se trata de una variante afinada a partir de un modelo base Qwen4 con arquitectura Mixture of Experts (MoE), orientada a roleplay, escritura creativa y uso sin restricciones de contenido (etiquetada como "uncensored" y "unbound"). El repositorio incluye múltiples niveles de cuantización desde IQ1_S hasta Q6_K, pensados para ejecución local con llama.cpp y derivados.
+Qwen4-35B-A3B-Unbound-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base nokeepai/Qwen4-35B-A3B-Unbound, una variante MoE (Mixture of Experts) de la familia Qwen4 con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura A3B. El nombre "Unbound" y las etiquetas "uncensored" y "nokeep-labs" indican que se trata de un ajuste sin las restricciones de alineamiento habituales, orientado a generacion creativa, roleplay y programacion.
 
-El modelo base declara 56.376.690.560 parámetros totales según los pesos safetensors, aunque el nombre comercial indica "35B-A3B", lo que sugiere aproximadamente 35 mil millones de parámetros con unos 3 mil millones activos por token en el forward pass. Esta discrepancia entre el nombre y el recuento real de safetensors conviene tenerla en cuenta al planificar el despliegue. La licencia es Apache 2.0, lo que facilita el uso comercial, y el autor indica soporte multilingüe con inglés y chino como idiomas principales.
+La relevancia de esta publicacion radica en que ofrece cuantizaciones con imatrix (calibracion por importancia de pesos) en un rango muy amplio de precisiones, desde IQ1_S de 20,8 GB hasta Q6_K de 52,0 GB, lo que permite ejecutar un modelo de 35B en GPU de consumo con calidad aceptable. El repositorio ocupa 697,8 GB y acumula 8457 descargas en el momento de la consulta. La licencia declarada es Apache 2.0.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de gran tamaño en hardware de consumo mediante cuantizaciones agresivas, manteniendo un equilibrio entre calidad y huella de memoria. El repositorio tiene 6.201 descargas y un tamaño total de 697,8 GB, lo que refleja la amplitud del catálogo de cuantizaciones ofrecido.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) |
-| Parámetros totales | 56.376.690.560 (según safetensors); nombre comercial 35B |
-| Parámetros activos | aproximadamente 3B (según denominación A3B) |
+| Arquitectura | MoE (Mixture of Experts), familia Qwen4; detalles de capas y atencion no disponibles |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 35B segun nomenclatura del nombre |
+| Parametros activos | 3B (segun nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_M, i1-Q3_K_S, i1-IQ3_S, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
-| Idiomas soportados | inglés, chino, multilingüe |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_M, Q3_K_S, IQ3_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas con imatrix, prefijo i1) |
+| Idiomas soportados | ingles, chino y multilingue (etiquetas de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (imatrix i1); safetensors en el modelo base |
+| Formato de pesos | GGUF (cuantizaciones), mas archivo imatrix de 0,5 GB para generar cuantizaciones propias |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura Mixture of Experts, en la que solo una fracción de los parámetros totales se activa por token (aproximadamente 3B de 35B según la nomenclatura). Esta configuración permite un throughput alto en inferencia a costa de una huella de memoria determinada por los parámetros totales. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifica la innovación técnica concreta del afinado "Unbound", más allá de su orientación a contenido sin filtros y a escritura creativa y roleplay.
+El modelo base es un transformer con arquitectura MoE de la familia Qwen4, con 35.000 millones de parametros totales y 3.000 millones activos por token segun la nomenclatura A3B. Los metadatos del Hub reportan 56.376.690.560 parametros de pesos completos, probablemente incluyendo embeddings y cabezales; la discrepancia con los 35B del nombre no se explica en la documentacion disponible. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
-La cuantización i1 de mradermacher utiliza ficheros imatrix generados a partir de datos de calibración, lo que mejora la preservación de calidad frente a cuantizaciones estáticas del mismo tamaño. El repositorio incluye el fichero imatrix (0,5 GB) para que otros usuarios puedan generar sus propias cuantizaciones. Los pesos se distribuyen en formato GGUF, compatible con llama.cpp y ecosistemas derivados, mientras que el modelo original está en safetensors para transformers.
+Las cuantizaciones de este repositorio se han generado con el metodo imatrix de llama.cpp, que calibra la importancia de cada tensor mediante estadisticas de activacion, lo que permite comprimir de forma mas agresiva los pesos menos relevantes. El autor indica que el modelo es multimodal (vision) y que los archivos mmproj, si existen, se encuentran en el repositorio estatico de cuantizaciones, no en este. Las etiquetas de la model card mencionan soporte de modo thinking (etiquetas think), tool calling, coding, creative writing y roleplay.
 
 ## Capacidades
 
-- Generación de texto conversacional y narrativo, con énfasis en roleplay y escritura creativa.
-- Modo de razonamiento con etiquetas think, según los tags del repositorio.
-- Capacidad de visión: la model card indica que es un modelo de visión y que los ficheros mmproj, si existen, se encuentran en el repositorio estático.
-- Soporte multilingüe con inglés y chino como idiomas declarados.
-- Comportamiento sin restricciones de contenido (uncensored), orientado a usos creativos y de rol.
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se documenta soporte explícito de tool calling ni de razonamiento multi-paso con agentes en la información disponible.
+- Generacion de texto conversacional y multi-turno.
+- Razonamiento con modo thinking mediante etiquetas think.
+- Generacion de codigo y asistencia de programacion.
+- Tool calling y function calling.
+- Escritura creativa y roleplay, con un ajuste sin censura ("uncensored").
+- Capacidades multilingues segun etiquetas: ingles, chino y multilingue.
+- Capacidad de vision inferida de la nota del autor sobre archivos mmproj, aunque no se detallan las tareas soportadas.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
 
 ## Casos de uso
 
-- Escritura creativa asistida: el modelo puede generar narrativa larga y coherente en inglés y chino, aprovechando su orientación a creative-writing y su modo de razonamiento para mantener consistencia argumental en sesiones prolongadas.
-- Roleplay y personajes conversacionales: el afinado "Unbound" está pensado para interacciones de rol sin filtros, adecuado para prototipos de chatbots de entretenimiento y juegos de texto.
-- Despliegue local en estaciones de trabajo: las cuantizaciones i1-Q4_K_M (37 GB) o i1-Q4_K_S (35,3 GB) permiten ejecutar el modelo en equipos con suficiente memoria unificada o VRAM, usando llama.cpp.
-- Experimentación con modelos MoE: investigadores pueden comparar el comportamiento de las distintas cuantizaciones (desde IQ1_S de 20,8 GB hasta Q6_K de 52 GB) para estudiar el impacto de la compresión en la calidad.
-- Generación de contenido multilingüe: útil para proyectos que requieran alternar entre inglés y chino en una misma conversación o documento.
-- Análisis de imágenes en local: si se descargan los ficheros mmproj del repositorio estático, el modelo puede emplearse para tareas de visión en entornos sin conexión.
-- Fine-tuning posterior sobre GGUF: el fichero imatrix incluido permite generar cuantizaciones propias adaptadas a dominios específicos.
+- Asistente de programacion en local: con cuantizaciones Q4_K_M (37,0 GB) o IQ4_XS (32,0 GB) el modelo puede ejecutarse en una sola GPU de 48 GB o en dos de 24 GB, ofreciendo autocompletado y generacion de codigo con tool calling para integrarse en editores y pipelines de CI/CD.
+- Atencion al cliente automatizada: la arquitectura MoE con 3B activos reduce el coste por token, permitiendo servir conversaciones multi-turno en produccion con latencia baja; la ventana de contexto exacta no esta documentada y debe verificarse antes de desplegar.
+- Escritura creativa y roleplay: el ajuste "Unbound" elimina las negativas de contenido, lo que lo hace adecuado para narrativa interactiva, generacion de dialogos y juegos de rol, siempre que se asuma la ausencia de filtros de seguridad.
+- Generacion aumentada por recuperacion (RAG) local: las cuantizaciones IQ4_XS y Q4_K_S (32-35 GB) caben en GPUs de consumo de gama alta con 24-32 GB de VRAM si se usa offload parcial, sirviendo para resumir y responder sobre documentacion privada sin salida a la nube.
+- Agentes autonomos con tool calling: las etiquetas indican soporte de llamadas a funciones, lo que permite construir agentes que consulten APIs, ejecuten codigo o gestionen tareas multi-paso con el modelo como planificador.
+- Traduccion y asistencia multilingue ingles-chino: el soporte declarado de en y zh lo hace util para equipos que trabajan con documentacion en ambos idiomas, aunque la calidad en otros idiomas no esta verificada.
+- Analisis de imagenes en local: si se descargan los archivos mmproj del repositorio estatico, puede emplearse para descripcion de imagenes y extraccion de informacion visual en entornos sin conexion, con las reservas propias de un modelo sin evaluacion publicada de vision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 20,8 GB (i1-IQ1_S) y 52 GB (i1-Q6_K); la opción recomendada i1-Q4_K_M ocupa 37 GB.
-- GPU recomendadas: A100 80 GB o H100 para las cuantizaciones más altas y para contexto largo; RTX 4090 (24 GB) solo permite las cuantizaciones IQ1 e IQ2, con calidad muy degradada.
-- En GPU de consumo: cabe en RTX 4090 únicamente con cuantizaciones de 1-2 bits (20-25 GB), lo que implica pérdida notable de calidad. Las cuantizaciones de 4 bits requieren GPUs de 48 GB o memoria unificada de Apple Silicon de gama alta.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, koboldcpp) para GGUF; vLLM y TGI no soportan GGUF de forma nativa, por lo que para servir en producción convendría el modelo base en safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada. Al ser MoE con aproximadamente 3B activos, se espera un throughput superior al de un modelo denso de 35B, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: entre 21 GB (i1-IQ1_M) y 52 GB (i1-Q6_K) solo para pesos; hay que anadir el espacio de la cache KV, que depende de la longitud de contexto (no disponible).
+- Cuantizaciones recomendadas por el autor: i1-Q4_K_M (37,0 GB, "fast, recommended") e i1-Q4_K_S (35,3 GB, "optimal size/speed/quality").
+- GPU recomendadas: A100 80 GB o H100 para Q6_K y Q5_K_M; A100 40 GB o L40S 48 GB para Q4_K_M; dos RTX 4090 de 24 GB en paralelo para Q4_K_M o Q4_K_S; una RTX 4090 o RTX 3090 de 24 GB solo permite cuantizaciones IQ2/IQ3 con offload parcial a RAM.
+- Cabe en GPU de consumo: si, en configuraciones de 24 GB con cuantizaciones IQ2/IQ3 (22,8-28,6 GB) y offload parcial, o en GPUs de 32-48 GB para Q4.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el repositorio esta marcado como endpoints_compatible. vLLM y TGI no soportan GGUF de forma nativa sin conversion.
+- Latencia y throughput estimados: no disponibles. Con 3B parametros activos se espera un throughput alto respecto a modelos densos de 35B, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound (este) | 35B totales / ~3B activos | no disponible | Apache 2.0 | GGUF, safetensors | Afinado sin restricciones, roleplay |
-| Qwen3-30B-A3B-abliterated (mradermacher) | 30B totales / ~3B activos | no disponible | no disponible | GGUF | Variante abliterated de la generación anterior |
-| Qwen3.8-9B-Distill-uncensored-heretic | 9B | no disponible | no disponible | GGUF | Modelo denso destilado, sin restricciones |
+| Qwen4-35B-A3B-Unbound-i1-GGUF (este) | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF en HF, 8457 descargas | Ajuste sin censura, cuantizaciones imatrix |
+| nokeepai/Qwen4-35B-A3B-Unbound | 35B totales / 3B activos | no disponible | Apache 2.0 | Pesos originales en HF | Modelo base del que derivan estas cuantizaciones |
+| mradermacher/Qwen4-35B-A3B-Unbound-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF estatico en HF | Cuantizaciones sin imatrix; incluye mmproj de vision |
 
-La comparativa se limita a alternativas del mismo ecosistema de cuantizaciones de mradermacher, ya que no se dispone de datos de benchmarks ni de contexto para establecer comparaciones de rendimiento objetivas.
+No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está etiquetado como "uncensored" y "unbound": puede generar contenido sensible o inapropiado sin filtros, lo que exige moderación adicional en producción.
-- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factual.
-- Las cuantizaciones de 1 y 2 bits (IQ1, IQ2) degradan la calidad de forma significativa; la propia model card advierte de "very low quality" en algunas de ellas.
-- Discrepancia entre el nombre comercial (35B) y el recuento real de safetensors (56,4B): conviene verificar los requisitos de memoria reales antes del despliegue.
-- No se documenta la longitud de contexto soportada, lo que impide planificar cargas de trabajo con ventanas largas.
-- Los idiomas declarados son inglés y chino; el rendimiento en castellano no está verificado.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin filtros requiere revisión legal y políticas de moderación propias.
-- El repositorio tiene 0 likes y 6.201 descargas, con fecha de creación en diciembre de 2026; se trata de una publicación reciente sin validación comunitaria extensa.
+- El ajuste "uncensored" elimina o reduce los filtros de seguridad del modelo base; no es adecuado para aplicaciones expuestas a usuarios sin moderacion adicional.
+- Riesgo de alucinacion no cuantificado: no hay evaluaciones publicadas de fidelidad ni de tasas de error.
+- La longitud de contexto no esta documentada, lo que impide planificar cargas de trabajo con ventanas largas sin pruebas previas.
+- La discrepancia entre los 35B del nombre y los 56,4B de los metadatos del Hub debe verificarse antes de dimensionar hardware.
+- Las cuantizaciones IQ1 e IQ2 (20,8-25,0 GB) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- El soporte de vision depende de archivos mmproj alojados en otro repositorio; no se garantiza su disponibilidad ni su calidad.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el ajuste pueden arrastrar obligaciones adicionales no detalladas en la model card.
+- El repositorio ocupa 697,8 GB; descargar todas las cuantizaciones es impractical y conviene seleccionar solo la variante necesaria.
+- No hay informacion sobre sesgos conocidos ni sobre el proceso de entrenamiento o alineamiento del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Unbound-i1-GGUF
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Unbound-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-Unbound-i1-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Perfil GitHub de mradermacher: https://github.com/mradermacher
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Unbound-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Qwen4-35B-A3B-Unbound-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

@@ -34,31 +34,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LarryAIDraw/firefly · Hugging Face",
-      "url": "https://huggingface.co/LarryAIDraw/firefly",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "LarryAIDraw/firefly_honkai_star_rail_v1_pdxl_goofy · Hugging Face",
-      "url": "https://huggingface.co/LarryAIDraw/firefly_honkai_star_rail_v1_pdxl_goofy",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "firefly [honkai: star rail] - V1 | Illustrious LoRA | Civitai",
-      "url": "https://civitai.com/models/2403989/firefly-honkai-star-rail",
-      "snippet": "firefly [honkai: star rail] [V1] lora weight = approx. 0.8 to 1 Base : 1girl, solo, hdfirefly, long hair, grey hair, hairband, hair intakes, purple..."
-    },
-    {
-      "title": "firefly_(honkai: star rail) - v1.0 | Stable Diffusion XL LoRA - Civitai",
-      "url": "https://civitai.com/models/459437/fireflyhonkai-star-rail",
-      "snippet": "Based on Animagine XL V3.0 Recommended options Trigger words Base firefly &#92; (honkai:star rail&#92;) default clothing : black jacket, white shirt, necker..."
-    },
-    {
-      "title": "firefly [honkai: star rail] - V1 | Tensor.Art",
-      "url": "https://tensor.art/models/968189058041839158",
-      "snippet": "firefly [honkai: star rail] LORA 5 star Reprint poron Updated: Feb 21, 2026 5:56 PM 5 star V1 Run8 Download firefly [honkai: star rail] [V1] lora weight = approx. 0.8 to 1 Base : 1girl, solo, hdfirefly, long hair, grey hair, hairband, hair intakes, purple eyes, Main Outfit : large breasts, fireflyDef, long sleeves, shirt, cropped jacket, neckerchief, skirt, thighhighs, white footwear ..."
-    }
-  ]
+  "sources": []
 }

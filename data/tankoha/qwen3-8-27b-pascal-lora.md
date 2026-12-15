@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Tankoha/qwen3.8-27b-pascal-lora es un adaptador LoRA en formato GGUF para llama.cpp que ensena a Qwen3.8-27B a generar codigo en cinco dialectos de Pascal: Free Pascal en modo `objfpc`, Free Pascal en modo `delphi`, Unleashed Pascal (`{$mode unleashed}`), RemObjects Oxygene y Embarcadero Delphi (aproximado mediante FPC). No es un modelo completo, sino un adaptador de rango 16 que se aplica sobre la cuantizacion Q4_K_M del modelo base publicado por Ollama (`qwen3.8:27b`), bajo licencia Apache-2.0.
+`Tankoha/qwen3.8-27b-pascal-lora` es un adaptador LoRA en formato GGUF para llama.cpp que enseña a Qwen3.8-27B cinco dialectos de Pascal: Free Pascal en modo `objfpc`, Free Pascal en modo `delphi`, Unleashed Pascal (`{$mode unleashed}`), RemObjects Oxygene y Embarcadero Delphi (aproximado mediante FPC). Lo desarrolla el usuario Tankoha y se distribuye bajo licencia Apache-2.0.
 
-El adaptador fue entrenado con `tch-fpc`, un entrenador QLoRA escrito en Free Pascal sobre libtorch, y exportado con su herramienta `qlora_export`. El fichero resultante ocupa 158.363.872 bytes (unos 0,2 GB de repositorio) y contiene 208 adaptadores (416 tensores) con A y B en fp32, rank 16 y alpha 32.
+El adaptador no es un modelo completo: pesa unos 158 MB por fichero y debe aplicarse sobre el GGUF Q4_K_M de `qwen3.8:27b` de Ollama. Su relevancia radica en que ataca un nicho poco cubierto por los modelos generalistas —la generación de código Pascal en variantes dialectales— y lo hace con un conjunto de datos verificado por compilación y ejecución, además de un entrenador QLoRA escrito íntegramente en Free Pascal sobre libtorch (`tch-fpc`).
 
-Su relevancia es de nicho pero clara: mejora sustancialmente la generacion de codigo Pascal compilable y ejecutable en dialectos poco representados en los corpus de entrenamiento habituales. Segun la evaluacion del autor, la tasa de acierto pasa del 29 % al 50 % con modo thinking activado, con un coste de velocidad del 12,5 % respecto al modelo base.
+El repo ocupa 0,3 GB e incluye dos checkpoints (`v12-2205`, recomendado, y `2396`). La evaluación del autor sobre 320 tareas muestra una mejora del 29 % al 51 % de aciertos con razonamiento activado respecto al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA para transformer hibrido con atencion lineal y atencion completa (modelo base Qwen3.8-27B) |
-| Parametros totales | 39.583.744 (adaptador); el modelo base Q4_K_M pesa 16.810.714.464 bytes |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (configuracion recomendada con `-c 131072`) |
-| Tipos de cuantizacion | Adaptador en GGUF fp32 (A y B); modelo base en Q4_K_M |
-| Idiomas soportados | en, ja |
+| Arquitectura | Adaptador LoRA (rank 16, alpha 32, escala 2) sobre Qwen3.8-27B; 208 adaptadores, 416 tensores en fp32 |
+| Parametros totales | No disponible (el adaptador tiene 158.363.872 bytes por fichero; el modelo base es de 27B segun su nombre) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 131.072 tokens en la configuracion de ejemplo de `llama-server`; evaluado a 80k en Ollama |
+| Tipos de cuantizacion | Base Q4_K_M (obligatoria segun el autor); tensores adaptados en fp32 y Q8_0 al fusionar |
+| Idiomas soportados | Ingles y japones (etiquetas de la model card); el dominio de especializacion es codigo Pascal |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (LoRA); base en GGUF Q4_K_M |
+| Formato de pesos | GGUF (adaptador LoRA para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base con bloques de atencion lineal y bloques de atencion completa. Los objetivos del LoRA son `attn_qkv`, `attn_gate` y `ssm_out` en los bloques de atencion lineal, y `attn_q`, `attn_k`, `attn_v` y `attn_output` en los bloques de atencion completa. La cabeza de borrador MTP (`blk.64`) no se adapta, lo que explica la caida de aceptacion del borrador especulativo. El entrenamiento fue QLoRA sobre la base Q4_K_M, con computo en bf16, rank 16, alpha 32, learning rate 1e-4, warm-up de 50 pasos, batch efectivo de 2 y hasta 2.048 tokens por muestra, ejecutado en dos tarjetas AMD Radeon de 16 GB con ROCm.
+El adaptador se aplica sobre las capas de atencion lineal y atencion completa del modelo base: `attn_qkv`, `attn_gate` y `ssm_out` en los bloques de atencion lineal, y `attn_q`, `attn_k`, `attn_v` y `attn_output` en los bloques de atencion completa. La cabeza de borrador MTP (`blk.64`) no se adapta, lo que explica la caida de velocidad observada. El entrenamiento se hizo con QLoRA sobre la base Q4_K_M, con computo en bf16, en dos tarjetas AMD Radeon de 16 GB con ROCm, rank 16, alpha 32, learning rate 1e-4, warm-up de 50, batch efectivo de 2, hasta 2.048 tokens por muestra y 2 epocas.
 
-Los datos provienen del dataset Tankoha/pascal-dialects-sft-v1, configuracion `v1`, con 5.147 muestras de entrenamiento y 272 de validacion. Cada muestra fue compilada y ejecutada con el compilador de su dialecto, y su salida comparada con la esperada. La perdida de validacion bajo de 0,2501 (base) a 0,1156 (adaptador). Una comprobacion posterior con `heaptrc` de FPC detecto que 444 de las 4.319 muestras compiladas con FPC no liberan toda la memoria que reservan, un defecto que se propago al adaptador.
+Los datos provienen de `Tankoha/pascal-dialects-sft-v1`: cada muestra fue compilada y ejecutada con el compilador de su dialecto y su salida coincidia con la esperada. El checkpoint `v12-2205` usa la configuracion `v1.2` con 4.800 muestras de entrenamiento y 255 de validacion (perdida de validacion 0,1158) y 2.205 actualizaciones; elimina 444 muestras con fugas de memoria y 5 con errores de memoria, y anade 85 muestras de clases y `match` de Unleashed verificadas. El checkpoint `2396` usa `v1` con 5.147 muestras de entrenamiento, 272 de validacion y perdida de validacion que baja de 0,2501 a 0,1156. Las dos perdidas no son comparables entre si porque los conjuntos de validacion difieren.
 
 ## Capacidades
 
-- Generacion de codigo en cinco dialectos de Pascal: Free Pascal `objfpc`, Free Pascal `delphi`, Unleashed Pascal, RemObjects Oxygene y Delphi aproximado con FPC.
-- Razonamiento con modo thinking activable y desactivable, con rendimiento distinto en cada configuracion.
-- Tool calling y function calling, siempre que se arranque `llama-server` con `--jinja`.
-- Soporte de vision opcional mediante el proyector multimodal del modelo base (`--mmproj`).
-- Capacidades multilingues heredadas del base, limitadas a en y ja segun la model card.
-- Decodificacion especulativa MTP disponible, aunque con menor aceptacion que en el base por no haberse adaptado la cabeza de borrador.
-- Contexto largo de hasta 131.072 tokens en la configuracion recomendada.
+- Generacion de codigo Pascal en cinco dialectos: Free Pascal `objfpc`, Free Pascal `delphi`, Unleashed Pascal, RemObjects Oxygene y Delphi aproximado con FPC.
+- Razonamiento con modo de pensamiento activable y desactivable (etiquetas think), evaluado en ambos modos.
+- Soporte de tool calling mediante `--jinja` en `llama-server`; la comprobacion de tool calls da 20/20 en casi todas las configuraciones.
+- Capacidad multimodal heredada del modelo base: el proyector de vision (`sha256-ac3714bf…`) es opcional y se carga con `--mmproj`.
+- Decodificacion especulativa con borrador MTP (`--spec-type draft-mtp --spec-draft-n-max 4`), aunque la cabeza de borrador no esta adaptada.
+- Capacidades multilingues limitadas a ingles y japones segun la model card; el foco funcional es el codigo.
+- Integracion con llama.cpp mediante `llama-server`; Ollama 0.40.13 ya no permite crear modelos con adaptadores LoRA.
 
 ## Casos de uso
 
-- Migracion de codebases Delphi a Free Pascal: el adaptador genera codigo en modo `delphi` de FPC con una tasa de acierto del 34 % sin thinking y del 37 % con thinking, util para producir borradores que un desarrollador revisa y compila.
-- Modernizacion de proyectos Object Pascal legacy: la mejora en `objfpc` (de 24 a 29 aciertos sin thinking, de 34 a 38 con thinking sobre 80) permite asistir en la reescritura de unidades antiguas.
-- Generacion de ejemplos para Unleashed Pascal: el salto mas grande del adaptador (de 22 a 46 con thinking sobre 80) lo hace adecuado para producir snippets de un dialecto con poca documentacion publica.
-- Portabilidad a RemObjects Oxygene: con el base casi incapaz de producir codigo Oxygene correcto (3 de 80 con thinking) y el adaptador en 39 de 80, sirve para generar esqueletos de clases .NET en Oxygene que luego se revisan manualmente.
-- Asistencia en entornos de CI para Pascal: integrado en `llama-server` con `--jinja`, puede generar y validar fragmentos compilables dentro de pipelines que ya usan FPC o Delphi.
-- Documentacion y ejemplos de codigo para formacion: el adaptador produce programas cortos que compilan y ejecutan en la mayoria de los casos evaluados, aprovechables como material didactico previa revision de fugas de memoria.
-- Analisis de codigo Pascal con contexto largo: con 131.072 tokens de ventana puede procesar unidades completas y responder preguntas sobre ellas, aunque el soporte linguistico se limita a en y ja.
+- Migracion de codigo Delphi a Free Pascal: el adaptador conoce las diferencias entre `delphi` y `objfpc` y puede reescribir unidades manteniendo la semantica del compilador destino.
+- Generacion de codigo Oxygene para proyectos .NET: la evaluacion del autor pasa de 3/80 a 46/80 aciertos con razonamiento activado, lo que lo hace util para prototipado en ese dialecto.
+- Asistencia en proyectos Free Pascal legacy: autocompletado y refactorizacion en bases de codigo `objfpc` donde los modelos generalistas fallan mas.
+- Ensenanza de dialectos Pascal: el modelo puede explicar diferencias sintacticas entre `{$mode unleashed}`, `objfpc` y Delphi con ejemplos compilables.
+- Pipelines de CI para validacion de codigo generado: combinado con `llama-server --jinja`, se puede integrar en un flujo que compile y ejecute las respuestas antes de aceptarlas, replicando el criterio de evaluacion del autor.
+- Analisis de codigo con vision: cargando el proyector opcional, el modelo puede leer capturas de IDE o diagramas y generar el Pascal correspondiente.
+- Generacion de pruebas unitarias en Pascal: el adaptador produce codigo que compila y ejecuta, requisito para tests automatizados en FPC.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 320 prompts (80 por dialecto), separados del entrenamiento, con compilacion y ejecucion de las respuestas. "Aprobado" significa que la salida coincide con la esperada.
+Evaluacion del autor sobre 320 prompts (80 por dialecto, separados del entrenamiento), con dos semillas por prompt y modo de pensamiento activado y desactivado. "Aprobado" significa que la salida compilo y coincidio con la esperada.
 
-| Dialecto | Thinking on, base | Thinking on, adaptador | Thinking off, base | Thinking off, adaptador |
-|---|---|---|---|---|
-| objfpc | 34 | 38 | 24 | 29 |
-| FPC `delphi` | 35 | 37 | 20 | 34 |
-| Unleashed | 22 | 46 | 16 | 41 |
-| Oxygene | 3 | 39 | 0 | 39 |
-| **Total / 320** | **94 (29 %)** | **160 (50 %)** | **60 (19 %)** | **143 (45 %)** |
-| Delphi (aproximado, / 80) | 27 | 42 | 23 | 41 |
-| Comprobacion de tool-call / 20 | 20 | 20 | 20 | 19 |
+| Dialecto | On, base | On, 2396 | On, v12-2205 | Off, base | Off, 2396 | Off, v12-2205 |
+|---|---|---|---|---|---|---|
+| objfpc | 34 | 38 | 34 | 24 | 29 | 31 |
+| FPC `delphi` | 35 | 37 | 39 | 20 | 34 | 28 |
+| Unleashed | 22 | 46 | 45 | 16 | 41 | 39 |
+| Oxygene | 3 | 39 | 46 | 0 | 39 | 34 |
+| **Total / 320** | **94 (29 %)** | **160 (50 %)** | **164 (51 %)** | 60 (19 %) | 143 (45 %) | 132 (41 %) |
+| Delphi (aprox., / 80) | 27 | 42 | 42 | 23 | 41 | 35 |
+| Tool-call check / 20 | 20 | 20 | 20 | 20 | 19 | 20 |
 
-Con thinking activado, 93 prompts pasaron de fallar a aprobar y 27 al contrario (test de signos, p < 0,0001). La regresion en Python medida con HumanEval (164 tareas x 2 semillas, thinking on) fue de 326/328 a 322/328 (0 subidas, 4 bajadas, p = 0,125, no significativa). La velocidad es 0,875 la del base, con aceptacion del borrador MTP de 0,795 a 0,689. La fidelidad del fichero LoRA en `llama-server` frente al forward del entrenador da una media de |delta log-prob| sobre el top 10 de 0,081, comparable a la diferencia entre frameworks sin adaptador (0,075).
+Otros datos de la evaluacion:
+
+- Frente a la base con pensamiento activado: `2396` pasa 93 prompts de fallo a acierto y 27 al contrario; `v12-2205`, 102 y 32 (sign test p < 0,0001 en ambos).
+- `v12-2205` frente a `2396`: con pensamiento activado, 48 arriba y 44 abajo (p = 0,76); desactivado, 44 arriba y 55 abajo (p = 0,32). Ninguna diferencia es significativa.
+- Regresion en Python (HumanEval, 164 tareas x 2 semillas, pensamiento activado): base 326/328; `2396` 322/328 (0 arriba, 4 abajo, p = 0,125); `v12-2205` 320/328 (0 arriba, 6 abajo, p = 0,031).
+- Velocidad de `2396`: 0,875 respecto a la base (aceptacion del borrador MTP de 0,795 a 0,689, porque la cabeza de borrador no se adapto).
+- Fidelidad de `2396` en `llama-server` frente al forward del entrenador: media de |Δ log-prob| sobre el top 10 de 0,081, similar a la diferencia entre frameworks sin adaptador (0,075).
 
 ## Requisitos de hardware
 
-- El adaptador en si ocupa unos 158 MB; el coste real esta en el modelo base Q4_K_M de 16,8 GB.
-- Configuracion probada por el autor: dos tarjetas de 16 GB con las 66 capas en GPU, contexto de 128k y el adaptador cargado.
-- VRAM estimada: alrededor de 17-18 GB para base mas adaptador con contexto moderado; el contexto de 131k incrementa la memoria de la cache KV de forma notable.
-- GPU recomendadas: dos GPU de 16 GB (AMD Radeon con ROCm en el entrenamiento), o una GPU unica de 24 GB o mas (RTX 4090, A100, H100) para margen con contexto largo.
-- En consumer GPU: cabe en configuraciones de 24 GB, y en dos tarjetas de 16 GB con contexto de 128k segun el autor; en una sola tarjeta de 16 GB el contexto util sera mucho menor.
-- Despliegue: `llama-server` de llama.cpp con `--lora`, `-ngl 99`, `--jinja`, `--spec-type draft-mtp --spec-draft-n-max 4` y opcionalmente `--mmproj`. Ollama 0.40.13 ya no permite crear modelos con adaptadores LoRA, por lo que hay que usar llama.cpp directamente.
-- Throughput: 0,875 veces el del modelo base con decodificacion especulativa MTP activa.
+- El autor indica que la base con el adaptador cabe en dos tarjetas de 16 GB con contexto de 128k y las 66 capas en GPU.
+- El entrenamiento se hizo en dos AMD Radeon de 16 GB con ROCm, lo que da una referencia del minimo practico.
+- El modelo base Q4_K_M ocupa 16.810.714.464 bytes (unos 15,7 GiB) mas el adaptador de 158 MB; el proyector de vision es opcional.
+- Opciones de despliegue: `llama-server` de llama.cpp (recomendado, con `--jinja`, `--lora`, `--mmproj`, `-ngl 99`, `-c 131072` y `--spec-type draft-mtp`). Ollama 0.40.13 ya no permite crear modelos con adaptadores LoRA.
+- Throughput estimado: 0,875 del modelo base con el adaptador `2396` y decodificacion especulativa MTP.
+- No se dispone de datos de latencia absoluta ni de pruebas en GPU consumer NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en Pascal | Licencia |
 |---|---|---|---|---|---|
-| qwen3.8-27b-pascal-lora | 39,6 M (adaptador) + base 27B | 131.072 | LoRA para dialectos Pascal sobre Qwen3.8-27B | Apache-2.0 | Hugging Face, 75 descargas |
-| Qwen3.8-27B base (Ollama `qwen3.8:27b`) | 27B | 131.072 | Modelo generalista con vision y tool calling | Apache-2.0 | Ollama, amplia difusion |
-| Adaptadores LoRA de codigo genericos para llama.cpp | variable | depende del base | Ajuste general de codigo, sin especializacion en Pascal | variable | ecosistema llama.cpp |
-| Modelos especializados en Pascal | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.8-27B (base, Q4_K_M) | Modelo completo | 27B (segun nombre) | 131k en llama-server | 94/320 con pensamiento (29 %) | Apache-2.0 |
+| `qwen-pascal-2396.lora.gguf` | LoRA sobre Qwen3.8-27B | Adaptador de 158 MB | 131k | 160/320 (50 %) | Apache-2.0 |
+| `qwen-pascal-v12-2205.lora.gguf` | LoRA sobre Qwen3.8-27B | Adaptador de 158 MB | 131k | 164/320 (51 %) | Apache-2.0 |
 
-No se dispone de datos publicos de benchmarks de otros adaptadores especificos para Pascal que permitan una comparacion cuantitativa directa.
+No se han identificado en la informacion disponible otros adaptadores LoRA publicos especializados en dialectos Pascal para comparar.
 
 ## Limitaciones y advertencias
 
-- Fugas de memoria: el adaptador genera programas Free Pascal que crean objetos y no los liberan. En Unleashed la tasa de respuestas correctas con fuga es de 8 de 87, frente a 1 de 38 en el base. En programas largos la frecuencia probablemente aumenta.
-- El dataset de entrenamiento contiene fugas: 444 de 4.319 muestras compiladas con FPC no liberan toda la memoria (16 % en Unleashed, 9 % en Delphi y FPC `delphi`, 6 % en objfpc). Oxygene no se comprobo por ejecutarse en .NET.
-- Regresion leve en Python: HumanEval baja de 326/328 a 322/328, no significativa estadisticamente pero observable.
-- Perdida de velocidad del 12,5 % respecto al base por la menor aceptacion del borrador MTP, al no haberse adaptado la cabeza `blk.64`.
-- Dependencia estricta de la base: solo se probo con la cuantizacion Q4_K_M de Ollama; otras cuantizaciones pueden funcionar pero no estan validadas.
-- Idiomas limitados a en y ja segun la model card; el castellano no figura como soportado explicitamente.
-- Tool calling requiere `--jinja`; sin esa opcion las llamadas a herramientas no funcionan.
-- Ollama 0.40.13 no permite crear modelos con LoRA, lo que obliga a usar llama.cpp u otro frontend compatible.
-- Riesgo de alucinacion en APIs y semantica de dialectos poco documentados, especialmente Oxygene, que no se valido con su compilador real.
-- Uso comercial permitido por Apache-2.0, pero la calidad del codigo generado exige revision humana y comprobacion de fugas con `-gh` antes de llevarlo a produccion.
+- El adaptador solo se ha probado con el GGUF Q4_K_M de `qwen3.8:27b` de Ollama; otras cuantizaciones de la misma base pueden funcionar pero no estan testadas.
+- La version `2396` se entreno con datos sin verificar fugas de memoria y a veces genera codigo con fugas; la version `v12-2205` corrige esto y es la recomendada por el autor.
+- Regresion medible en Python: `v12-2205` baja de 326/328 a 320/328 en HumanEval con pensamiento activado (p = 0,031), por lo que el adaptador degrada ligeramente capacidades fuera de Pascal.
+- La cabeza de borrador MTP no se adapta, lo que reduce la velocidad de decodificacion especulativa a 0,875 de la base.
+- Delphi se aproxima con FPC, no con el compilador real de Embarcadero; los resultados en ese dialecto son una aproximacion.
+- Las respuestas de Oxygene de `v12-2205` se ejecutaron con .NET 10.0.16 y las demas columnas con 10.0.15, aunque el autor verifico que el procedimiento sobre `2396` reproduce exactamente sus resultados originales (115 de 115).
+- El modelo hereda los sesgos y el riesgo de alucinacion de Qwen3.8-27B; no hay evaluacion de sesgos en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y el compilador destino (FPC, Delphi, Oxygene) tienen sus propias condiciones que deben revisarse por separado.
+- El adaptador no es un modelo autonomo: requiere descargar el base de 15,7 GiB y el proyector de vision opcional.
+- La model card esta truncada en la seccion de fugas de memoria, por lo que puede haber advertencias adicionales no visibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tankoha/qwen3.8-27b-pascal-lora
+- Hugging Face del adaptador: https://huggingface.co/Tankoha/qwen3.8-27b-pascal-lora
 - Dataset de entrenamiento: https://huggingface.co/datasets/Tankoha/pascal-dialects-sft-v1
-- Entrenador tch-fpc: https://github.com/tankoha/tch-fpc
-- Modelo base en Ollama: `qwen3.8:27b` (repositorio de Ollama, no se proporciona URL directa en la informacion disponible)
-- llama.cpp: no disponible en la informacion proporcionada
-- Paper o blog del modelo: no disponible
+- Entrenador QLoRA en Free Pascal: https://github.com/tankoha/tch-fpc
+- Modelo base en Ollama: `ollama pull qwen3.8:27b`

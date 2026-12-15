@@ -2,96 +2,103 @@
 
 ## Resumen
 
-PrismVerify-Clean-Multilingual es un encoder de clasificación de texto desarrollado por Flintglass Labs, afinado a partir de `jhu-clsp/mmBERT-base` (MIT) y publicado con licencia Apache-2.0. Su tarea es verificar la fidelidad de afirmaciones generadas por sistemas RAG frente a un contexto de referencia, clasificando cada par (claim, contexto) en tres categorías: `FAITHFUL`, `CONTRADICTION` o `UNSUPPORTED`. Resuelve, por tanto, el problema de detección de alucinaciones y comprobación de groundedness en pipelines de generación aumentada por recuperación.
+PrismVerify-Clean-Multilingual es un clasificador de texto encoder-only de 307 millones de parámetros desarrollado por Flintglass Labs, afinado a partir de `jhu-clsp/mmBERT-base`. Su tarea es la verificación de groundedness en pipelines RAG: dada una afirmación (claim) y un contexto recuperado, clasifica la relación en tres clases (`FAITHFUL`, `CONTRADICTION`, `UNSUPPORTED`), lo que permite detectar alucinaciones y afirmaciones no respaldadas por las fuentes.
 
-El modelo tiene 307.532.547 parámetros y se distribuye en formato safetensors y ONNX, incluyendo una exportación cuantizada en INT8 pensada para inferencia en CPU con latencias de milisegundos. La model card declara soporte para más de 1.800 idiomas y una longitud de contexto de 8K tokens, aunque el ejemplo de uso trunca a 2048 tokens.
+El modelo destaca por su enfoque multilingüe (la model card declara más de 1.800 idiomas) con una ventana de contexto de 8K tokens, y por distribuirse también en formato ONNX cuantizado en INT8 (~1,1 GB) para inferencia en CPU con latencias de milisegundos. Es relevante ahora porque ofrece una alternativa ligera y de licencia permisiva (Apache-2.0) para el filtrado rápido de salidas de LLM en sistemas RAG, complementando a verificadores generativos más costosos.
 
-Su relevancia actual radica en la combinación de licencia permisiva, datos de entrenamiento íntegramente sintéticos y Apache-2.0, y un coste de despliegue muy bajo (modelo pequeño, ONNX INT8 de 1.114,4 MB) que permite usarlo como filtro de primera línea en arquitecturas de verificación en cascada, derivando los casos numéricos o financieros a verificadores generativos de mayor tamaño.
+Su entrenamiento se realizó íntegramente sobre corpus sintéticos contrafactuales propios (Clean y Hard), sin datos de benchmarks conocidos como RAGTruth o HaluEval, lo que conviene tener en cuenta al evaluar su generalización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base `jhu-clsp/mmBERT-base`) |
+| Arquitectura | Transformer encoder-only (ModernBERT, base `jhu-clsp/mmBERT-base`) |
 | Parametros totales | 307.532.547 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8K tokens (declarado en la model card; el ejemplo de uso trunca a 2048) |
-| Tipos de cuantizacion | ONNX FP32 y ONNX INT8 (per-channel QUInt8) |
-| Idiomas soportados | en, multilingual (declara más de 1.800 idiomas) |
-| Licencia | Apache-2.0 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8K tokens (la model card indica 8K; el ejemplo de uso trunca a 2048) |
+| Tipos de cuantizacion | FP32 (ONNX), INT8 per-channel QUInt8 (ONNX) |
+| Idiomas soportados | Inglés y multilingüe (la model card declara más de 1.800 idiomas) |
+| Licencia | Apache-2.0 (modelo base MIT) |
 | Formato de pesos | safetensors, ONNX (`model.onnx`, `model_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de tamaño base, inicializado desde `jhu-clsp/mmBERT-base` y adaptado a clasificación de secuencias con tres etiquetas de salida. La cabeza de clasificación produce logits sobre las clases `FAITHFUL`, `CONTRADICTION` y `UNSUPPORTED`. La entrada se construye como par (claim, contexto) con truncación únicamente sobre el segundo segmento.
+El modelo es un encoder Transformer de tipo ModernBERT, derivado de `jhu-clsp/mmBERT-base` (MIT), con 307,5 millones de parámetros y una ventana de contexto de 8K tokens. La cabeza de clasificación produce tres logits correspondientes a las clases `FAITHFUL`, `CONTRADICTION` y `UNSUPPORTED`.
 
-El entrenamiento se realizó exclusivamente sobre corpus sintéticos con licencia Apache-2.0: `flintglass/PrismVerify-Clean-Corpus/train` (4.000 pares contrafactuales, 8.000 filas) y `flintglass/PrismVerify-Hard-Corpus/train` (2.536 pares contrafactuales, 5.072 filas). La función de pérdida combina entropía cruzada de tres clases con un margen de ranking pairwise sobre pares contrafactuales. La model card declara explícitamente la ausencia de RAGTruth, Yelp, MS MARCO, HaluEval/OpenDialKG y DocNLI en los datos de entrenamiento. La selección de la época 5 se hizo únicamente sobre `PrismVerify-Clean-Corpus/validation` (n = 800, pairwise 71,25 %), con una única evaluación posterior sobre los splits de test no tocados.
+El entrenamiento se realizó exclusivamente sobre corpus sintéticos contrafactuales de licencia Apache-2.0: `PrismVerify-Clean-Corpus/train` (4.000 pares contrafactuales, 8.000 filas) y `PrismVerify-Hard-Corpus/train` (2.536 pares, 5.072 filas). La función de pérdida combina entropía cruzada de tres clases con una pérdida de margen de ranking por pares contrafactuales. La selección de checkpoint se hizo únicamente sobre el split de validación de `PrismVerify-Clean-Corpus` (n = 800, pairwise 71,25%), eligiéndose la época 5, y se evaluó una sola vez sobre los splits de test intactos. La model card subraya que no se usaron RAGTruth, Yelp, MS MARCO, HaluEval/OpenDialKG ni DocNLI.
 
 ## Capacidades
 
-- Clasificación de fidelidad en tres clases (`FAITHFUL` / `CONTRADICTION` / `UNSUPPORTED`) para pares claim-contexto.
-- Detección de alucinaciones y verificación de groundedness en respuestas de sistemas RAG.
-- Verificación multilingüe con cobertura declarada de más de 1.800 idiomas.
-- Inferencia en CPU con exportación ONNX INT8 (latencia batch-2 de 112,9 ms).
-- Procesamiento de contexto largo de hasta 8K tokens (truncación configurable, 2048 en el ejemplo).
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un clasificador encoder-only, no un modelo generativo.
-- No dispone de modo thinking, visión ni audio.
+- Clasificación de groundedness en tres clases (`FAITHFUL`, `CONTRADICTION`, `UNSUPPORTED`) para pares claim-contexto.
+- Detección de alucinaciones y afirmaciones no respaldadas en salidas de sistemas RAG.
+- Verificación multilingüe (la model card declara más de 1.800 idiomas).
+- Procesamiento de contextos largos de hasta 8K tokens.
+- Inferencia en CPU mediante exportación ONNX cuantizada en INT8.
+- No soporta generación de texto, tool calling, agentes ni visión: es un clasificador encoder-only.
 
 ## Casos de uso
 
-- Filtro de primera línea en pipelines RAG: cada respuesta generada se empareja con los fragmentos recuperados y se clasifica como fiel, contradictoria o no soportada antes de mostrarla al usuario, aprovechando la latencia de milisegundos en CPU.
-- Moderación de contenido factual en asistentes conversacionales: verificación en tiempo real de afirmaciones sobre documentación interna o bases de conocimiento, marcando respuestas no soportadas para revisión.
-- Verificación multilingüe en atención al cliente: al cubrir más de 1.800 idiomas, permite aplicar el mismo filtro de groundedness a respuestas en distintos mercados sin desplegar un modelo por idioma.
-- Triaje previo en arquitecturas de verificación en cascada: el encoder descarta rápidamente los casos claros y deriva los pares ambiguos o numéricos a verificadores generativos mayores como `PrismVerify-Clean-27B` o `PrismVerify-Clean-35B-A3B`.
-- Auditoría de resúmenes automáticos: comparación de resúmenes generados contra el documento fuente para detectar contradicciones o afirmaciones sin respaldo antes de su publicación.
-- Despliegue en entornos sin GPU: al disponer de ONNX INT8 de 1.114,4 MB y latencia de 112,9 ms en CPU para batch 2, encaja en servicios contenerizados de bajo coste o en el edge.
-- Control de calidad en generación de documentación técnica: verificación de que las respuestas de un asistente sobre APIs o SLAs se sustentan en el contexto recuperado, como ilustra el ejemplo de la model card con el SLA de disponibilidad del 99,9 %.
+- Filtrado rápido de respuestas RAG en producción: antes de devolver una respuesta generada al usuario, el clasificador evalúa cada afirmación contra los documentos recuperados y marca como `CONTRADICTION` o `UNSUPPORTED` las que no estén respaldadas, con latencia de milisegundos en CPU.
+- Triage previo a verificación generativa: en arquitecturas híbridas, este encoder descarta los casos claramente `FAITHFUL` y solo enruta los dudosos o numéricos a un verificador generativo más costoso (la model card recomienda enrutar la verificación financiera/numérica a sus modelos Reason-First).
+- Moderación de contenido factual en atención al cliente: comprobar que las respuestas automáticas sobre políticas, SLA o condiciones contractuales coinciden con la documentación interna antes de enviarlas.
+- Auditoría de resúmenes automáticos: verificar que cada frase de un resumen generado está respaldada por el documento original, marcando afirmaciones añadidas o contradictorias.
+- Control de calidad en pipelines de generación aumentada multilingüe: al soportar más de 1.800 idiomas, permite aplicar el mismo filtro de groundedness a contenidos en varios idiomas sin desplegar un verificador por idioma.
+- Detección de contradicciones en bases de conocimiento: comparar afirmaciones extraídas de distintas fuentes contra un contexto de referencia para señalar inconsistencias antes de indexarlas.
+- Evaluación offline de sistemas LLM: puntuar automáticamente la fidelidad de conjuntos de respuestas generadas respecto a sus contextos, como métrica de regresión en CI/CD.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre splits de test no tocados:
+Resultados publicados en la model card sobre splits de test intactos:
 
-| Modelo | Clean pairwise | Clean F1 | Clean FPR | Clean 3-class | Clean FinQA pairwise | Hard pairwise | Hard F1 | Tamano ONNX INT8 |
+| Modelo | Clean pairwise ↑ | Clean F1 ↑ | Clean FPR ↓ | Clean 3-clase ↑ | Clean FinQA pairwise ↑ | Hard pairwise ↑ | Hard F1 ↑ | Tamano ONNX INT8 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| PrismVerify-Clean-Small (`mmBERT-small`) | 60,00 % | 76,28 % | 13,20 % | 77,70 % | 41,63 % | 77,30 % | 88,21 % | 534,3 MB |
-| PrismVerify-Clean-Multilingual (`mmBERT-base`) | 70,60 % | 82,43 % | 8,40 % | 83,10 % | 51,67 % | 83,49 % | 91,21 % | 1114,4 MB |
-| PrismVerify-Clean-Large (`ModernBERT-large`) | 80,20 % | 89,07 % | 6,60 % | 89,00 % | 61,24 % | 89,31 % | 94,67 % | 1320,6 MB |
+| PrismVerify-Clean-Small (`mmBERT-small`) | 60,00% | 76,28% | 13,20% | 77,70% | 41,63% | 77,30% | 88,21% | 534,3 MB |
+| **PrismVerify-Clean-Multilingual (`mmBERT-base`)** | **70,60%** | **82,43%** | **8,40%** | **83,10%** | **51,67%** | **83,49%** | **91,21%** | **1114,4 MB** |
+| PrismVerify-Clean-Large (`ModernBERT-large`) | 80,20% | 89,07% | 6,60% | 89,00% | 61,24% | 89,31% | 94,67% | 1320,6 MB |
 
-El autor advierte que en `financial_numerical_qa` (verificación aritmética multi-paso) los clasificadores encoder-only tienen un límite inherente (51,67 % pairwise) frente a los verificadores generativos `PrismVerify-Clean-35B-A3B` (96,17 % en FinQA pairwise) y `PrismVerify-Clean-27B` (95,69 % en FinQA pairwise).
+Datos de exportación ONNX:
+
+| Exportacion | Tamano | Notas |
+|---|---|---|
+| `onnx/model.onnx` (FP32) | 1230,7 MB | Diferencia máxima absoluta frente a PyTorch: 1,53e-05 |
+| `onnx/model_quantized.onnx` (INT8 QUInt8 per-channel) | 1114,4 MB | Coincidencia de argmax con PyTorch: True; diferencia máxima: 0,9454; latencia CPU batch-2: 112,9 ms |
+
+La model card advierte de que en `financial_numerical_qa` (verificación aritmética multi-paso) los clasificadores encoder-only tienen límites intrínsecos (51,67% pairwise) frente a los verificadores generativos Reason-First de la misma familia (96,17% y 95,69% en FinQA pairwise).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en despliegue ONNX CPU; en GPU, el modelo FP32 de 307M parámetros ocupa aproximadamente 1,2 GB de pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de memoria para FP32; no se requieren A100 ni H100.
-- Cabe en GPU de consumo: sí, en cualquier RTX o equivalente con 2 GB o más de VRAM; también funciona íntegramente en CPU.
-- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime (FP32 o INT8), y cualquier servidor compatible con modelos de clasificación de Transformers.
-- Latencia y throughput: 112,9 ms en CPU para batch 2 con el modelo ONNX INT8 según la model card; el resto de cifras de throughput no están disponibles.
+- VRAM estimada para inferencia: el modelo en FP32 ocupa ~1,2 GB de pesos; en INT8 ONNX ~1,1 GB. Con activaciones y overhead, cabe holgadamente en GPUs consumer con 4 GB o más.
+- GPU recomendadas: cualquier GPU moderna; para lotes grandes, A100/H100 o RTX 4090; para uso individual, RTX 3060 o superior es suficiente.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer actual (incluso integradas si se usa ONNX INT8 en CPU).
+- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime (CPU o GPU), y cualquier servidor compatible con modelos de clasificación de Transformers (por ejemplo, TGI o vLLM en modo clasificación, aunque no están verificados en la documentación).
+- Latencia y throughput estimados: 112,9 ms por lote de 2 en CPU con ONNX INT8 (dato publicado). En GPU la latencia será inferior; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Clean pairwise | Hard pairwise | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Clean pairwise | Hard pairwise | Licencia | Formato |
 |---|---|---|---|---|---|---|
-| PrismVerify-Clean-Multilingual | 307M | 8K | 70,60 % | 83,49 % | Apache-2.0 | Hugging Face, ONNX INT8 |
-| PrismVerify-Clean-Small | no disponible | no disponible | 60,00 % | 77,30 % | Apache-2.0 | Hugging Face, ONNX INT8 |
-| PrismVerify-Clean-Large | no disponible | no disponible | 80,20 % | 89,31 % | Apache-2.0 | Hugging Face, ONNX INT8 |
+| **PrismVerify-Clean-Multilingual** | 307M | 8K | 70,60% | 83,49% | Apache-2.0 | safetensors, ONNX |
+| PrismVerify-Clean-Small | menor (`mmBERT-small`) | no disponible | 60,00% | 77,30% | Apache-2.0 | safetensors, ONNX |
+| PrismVerify-Clean-Large | mayor (`ModernBERT-large`) | no disponible | 80,20% | 89,31% | Apache-2.0 | safetensors, ONNX |
+| PrismVerify-Clean-27B / 35B-A3B | 27B / 35B MoE | no disponible | no disponible (FinQA pairwise 95,69% / 96,17%) | no disponible | no disponible en la informacion | no disponible |
 
-Las alternativas comparables dentro de la misma familia son los otros dos miembros del suite PrismVerify-Clean. No se dispone de datos de benchmarks frente a verificadores de terceros en la información proporcionada.
+No se dispone en la información proporcionada de comparativas con verificadores de groundedness de terceros (por ejemplo, basados en RAGTruth); no disponible.
 
 ## Limitaciones y advertencias
 
-- Rendimiento limitado en verificación aritmética o numérica multi-paso (51,67 % pairwise en FinQA): no es adecuado como verificador único en dominios financieros.
-- Entrenado exclusivamente sobre corpus sintéticos; la model card advierte que los splits de test usan dominios disjuntos pero comparten el mismo pipeline generador, por lo que la generalización a distribuciones reales no está validada.
-- Es un clasificador de tres clases, no un generador: no produce explicaciones ni razonamientos sobre la verificación.
-- El contexto declarado es de 8K tokens, pero el ejemplo de uso trunca a 2048; contextos más largos pueden degradar la precisión.
-- Riesgo de sesgo heredado del corpus sintético y del modelo base `mmBERT-base`; no se documentan evaluaciones de sesgo.
-- La licencia Apache-2.0 permite uso comercial, pero el autor recomienda derivar la verificación numérica y financiera a verificadores generativos mayores.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación independiente de los resultados declarados.
+- Evaluado exclusivamente sobre corpus sintéticos propios con el mismo pipeline generador que el entrenamiento; la generalización a datos reales de producción no está verificada.
+- En verificación aritmética o financiera multi-paso su rendimiento cae al 51,67% pairwise; la propia model card recomienda enrutar esos casos a un verificador generativo.
+- Riesgo de sesgo derivado de los datos sintéticos contrafactuales, cuya composición y cobertura idiomática real no se detalla más allá de la declaración de multilingüismo.
+- La ventana de contexto es de 8K tokens, pero el ejemplo oficial trunca a 2048; conviene validar el comportamiento con contextos largos reales.
+- La cuantización INT8 introduce una diferencia máxima de 0,9454 en logits frente a PyTorch (aunque el argmax coincide), lo que puede afectar a casos límite.
+- Licencia Apache-2.0 permisiva para uso comercial; el modelo base `jhu-clsp/mmBERT-base` es MIT y su aviso se conserva en el repositorio.
+- El modelo solo clasifica; no genera explicaciones ni justificaciones de la decisión.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/flintglass/PrismVerify-Clean-Multilingual)
-- [Modelo base jhu-clsp/mmBERT-base](https://huggingface.co/jhu-clsp/mmBERT-base)
-- [Verificador flintglass/PrismVerify-Clean-35B-A3B](https://huggingface.co/flintglass/PrismVerify-Clean-35B-A3B)
-- [Verificador flintglass/PrismVerify-Clean-27B](https://huggingface.co/flintglass/PrismVerify-Clean-27B)
-- [Corpus flintglass/PrismVerify-Clean-Corpus](https://huggingface.co/datasets/flintglass/PrismVerify-Clean-Corpus)
-- [Corpus flintglass/PrismVerify-Hard-Corpus](https://huggingface.co/datasets/flintglass/PrismVerify-Hard-Corpus)
+- Hugging Face: https://huggingface.co/flintglass/PrismVerify-Clean-Multilingual
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Corpus de entrenamiento Clean: https://huggingface.co/datasets/flintglass/PrismVerify-Clean-Corpus
+- Corpus de entrenamiento Hard: https://huggingface.co/datasets/flintglass/PrismVerify-Hard-Corpus
+- Verificador generativo 35B-A3B: https://huggingface.co/flintglass/PrismVerify-Clean-35B-A3B
+- Verificador generativo 27B: https://huggingface.co/flintglass/PrismVerify-Clean-27B

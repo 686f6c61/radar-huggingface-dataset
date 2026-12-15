@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Looped-Qwen3.8-Flash-Next-Adapter-NInfer-v3 es un adaptador de bucle (loop adapter) publicado por WaveCut que convierte un checkpoint de Qwen3.8-Flash-Next en un transformer recurrente en profundidad. No es un modelo completo: es una superposición de 0,26 GiB que se acopla en tiempo de arranque a un artefacto base de Qwen3.8-Flash-Next mediante la opción `--loop-adapter` del motor de inferencia NInfer-all. Una vez cargado, las capas núcleo 16-31 del modelo base se ejecutan dos veces por token, reentrando el núcleo desde el estado que dejó la primera pasada.
+Looped-Qwen3.8-Flash-Next-Adapter-NInfer-v3 es un adaptador de bucle (loop adapter) publicado por WaveCut para el modelo base Qwen/Qwen3.8-Flash-Next, derivado del trabajo Looped Qwen3.8-Flash-Next de sliderforthewin (Jason Titus). No es un modelo completo: es una superposicion (overlay) de 0,26 GiB que se acopla en tiempo de arranque a un artefacto cuantizado de Qwen3.8-Flash-Next y hace que las capas centrales 16-31 se ejecuten dos veces por token, reentrando en el nucleo desde el estado que dejo la primera pasada.
 
-El adaptador procede del trabajo de Jason Titus (sliderforthewin/Looped-Qwen3.8-Flash-Next), cuyo `ckpt_final` contiene 70,2 M de parámetros en FP32. WaveCut lo empaqueta como overlay para NInfer-all en formato `.ninfer` (277.118.976 bytes, SHA-256 `c3115093...495d69`), sin pesos base ni tokenizador. La propuesta es relevante porque demuestra que se puede añadir computación recurrente a un MoE ya entrenado con un coste de parámetros mínimo y sin reentrenar el modelo completo.
+El adaptador anade mezcladores de entrada y entre pasadas sobre la pila de hyper-connection de cuatro flujos, y actualizaciones de bajo rango a las proyecciones del nucleo, al router MoE y al experto compartido. Su relevancia es practica: permite probar razonamiento recursivo (recurrent depth) sobre un MoE grande sin reentrenar el modelo base, a cambio de un coste de computo adicional por token.
 
-El adaptador requiere NInfer-all `2026-12-02.2` o superior; las versiones estándar de NInfer y las anteriores no lo leen. Las mediciones publicadas se hicieron sobre la cuantización UD-IQ2_XS, aunque las otras tres bases soportadas comparten geometría.
+La pega principal es la portabilidad: el artefacto solo funciona con NInfer-all, el fork de NInfer de iamwavecut (version 2026-12-02.2 o superior), y no con NInfer upstream. El modelo base Qwen3.8-Flash-Next es un MoE de arquitectura hibrida con Gated DeltaNet y atencion dispersa, segun se deduce de las proyecciones que el adaptador modifica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador de bucle sobre transformer MoE con recurrent-depth (capas 16-31 ejecutadas dos veces por token) |
-| Parametros totales | 70,2 M (adaptador, FP32); el modelo base no está incluido |
-| Parametros activos | No disponible (depende del MoE base Qwen3.8-Flash-Next) |
+| Arquitectura | Adaptador de bucle sobre transformer MoE hibrido (Gated DeltaNet + atencion dispersa) con recurrent depth en capas 16-31 |
+| Parametros totales | 70,2 M en FP32 (solo el adaptador); el modelo base no se incluye |
+| Parametros activos | No aplica al adaptador (el base es MoE; numero de activos no disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | El adaptador se distribuye en FP32; las bases soportadas son GSQ-RCO Q2_0, UD-IQ2_XS, GSQ-RCO IQ3_S y UD-IQ3_XXS |
+| Tipos de cuantizacion | No aplica al adaptador (FP32); los bases soportados usan GSQ-RCO Q2_0, UD-IQ2_XS, GSQ-RCO IQ3_S y UD-IQ3_XXS |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | `.ninfer` (formato propietario de NInfer-all); el checkpoint fuente es safetensors |
+| Formato de pesos | `.ninfer` (un unico fichero de 277.118.976 bytes, SHA-256 `c3115093505b87f9638e48329715272d43fbac0e2453a05789385a0e0e495d69`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador implementa un esquema de recurrent-depth sobre el núcleo del transformer base. Concretamente, las capas 16-31 se ejecutan dos veces por token: la segunda pasada reentra el núcleo desde el estado que dejó la primera, atravesando mixers de entrada y de paso cruzado sobre la pila de hiperconexiones de cuatro flujos, y añade actualizaciones de bajo rango a las proyecciones del núcleo, al router MoE y al experto compartido. Las actualizaciones del router y del experto compartido están condicionadas por pasada (gated) dentro del núcleo y sin condicionar (ungated) en las capas 32-39.
+El adaptador implementa un esquema de profundidad recurrente: las capas 16-31 del modelo base se ejecutan dos veces por token. La segunda pasada reentra en el nucleo desde el estado residual de la primera mediante un mezclador de entrada (rank 128 sobre la pila de hyper-connection de 10.240 valores) y un mezclador entre pasadas antes de cada una de las 16 capas del nucleo (rank 128). Ademas, aplica actualizaciones de bajo rango (rank 16, alpha 32) a las proyecciones `qkv`, `z`, `a`, `b` y de salida del Gated DeltaNet, a las proyecciones query, key, value y output de la atencion dispersa, a los logits del router MoE y a `gate`, `up` y `down` del experto compartido. Las actualizaciones estan condicionadas por pasada (gated) en el nucleo y sin puerta en las capas 32-39.
 
-El contenido del adaptador son 854 tensores FP32 empaquetados como 860 objetos: la entrada (rango 128 sobre la pila de 10.240 valores), un mixer de paso cruzado antes de cada una de las 16 capas núcleo (rango 128), actualizaciones de rango 16 (alpha 32) sobre las proyecciones `qkv`, `z`, `a`, `b` y de salida del Gated DeltaNet, sobre las proyecciones query, key, value y de salida de la atención dispersa, sobre los logits del router y sobre `gate`, `up` y `down` del experto compartido. Por defecto aplica dos pasadas y no usa LoopCD. Los nueve tensores `dflash_bridges` del checkpoint original (una pérdida de entrenamiento) quedan excluidos de la conversión.
-
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO en la información proporcionada.
+El artefacto contiene 854 tensores FP32 empaquetados como 860 objetos. Por defecto ejecuta dos pasadas y sin LoopCD. No incluye pesos del modelo base ni tokenizador, y omite los nueve tensores `dflash_bridges` del checkpoint original (una perdida de entrenamiento). Los datos de entrenamiento del adaptador (tokens, dataset, si hubo RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Razonamiento multi-paso: el bucle recurrente sobre las capas 16-31 incrementa la profundidad efectiva de cómputo sin añadir parámetros al modelo base.
-- Generación de texto y razonamiento: hereda las capacidades del Qwen3.8-Flash-Next subyacente, aunque la model card no las detalla.
-- Integración con decodificación especulativa: las bases soportadas conservan sus drafters (MTP shared-Q8_0 y DFlash2 de incoai) junto con el bucle.
-- Compatibilidad con servidor OpenAI y Anthropic: NInfer-all expone ambos formatos de petición en el puerto 8080.
-- Soporte de tabla n-gram: requiere una tabla n-gram externa (FP8 de 48,38 GiB recomendada, o IQ4_NL de 26,92 GiB como alternativa con menos disco).
-- No se documentan en la información disponible capacidades de visión, audio, tool calling ni agentes para este adaptador en concreto.
+- Razonamiento recursivo por profundidad: dos pasadas sobre las capas 16-31 por token, lo que incrementa el computo efectivo sin cambiar el numero de parametros.
+- Generacion de texto y razonamiento heredados del modelo base Qwen3.8-Flash-Next (capacidades concretas del base no detalladas en la informacion disponible).
+- Soporte MoE: el adaptador modifica el router y el experto compartido, por lo que el enrutamiento por token se ve afectado por las actualizaciones de bajo rango.
+- Compatibilidad con decodificacion especulativa del ecosistema NInfer-all: los bases recomendados incluyen drafters MTP compartidos en Q8_0 e incoai's DFlash2, que se conservan con el bucle.
+- No se documentan tool calling, function calling, capacidades de agente, vision, audio ni modo thinking en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en recurrent-depth: permite experimentar con profundidad recurrente sobre un MoE ya entrenado sin reentrenar, cargando el adaptador sobre cualquiera de las cuatro bases soportadas y comparando con el modelo base sin `--loop-adapter`.
-- Evaluación de razonamiento con presupuesto de cómputo ajustado: el bucle duplica la ejecución del núcleo solo en las capas 16-31, un coste computacional acotado frente a reentrenar un modelo más profundo.
-- Despliegue en servidor compatible con OpenAI y Anthropic: útil para integrar el modelo en aplicaciones existentes que ya hablan esos protocolos, apuntando al puerto 8080 de `ninfer-serve`.
-- Experimentación con decodificación especulativa: combinación del bucle con MTP shared-Q8_0 y DFlash2 para estudiar el impacto del estado recurrente en la aceptación de drafts.
-- Inferencia con expertos en memoria host: con `--expert-residency host` se mantienen los expertos enrutados en RAM con caché en GPU, útil en máquinas con poca VRAM pero suficiente RAM.
-- Despliegue tensor-parallel en dos GPU: la base UD-IQ2_XS cabe en dos tarjetas de 48 GB con `--devices 0,1 --tensor-parallel`, un escenario realista para estaciones de trabajo con dos A6000 o L40S.
-- Reproducción de la conversión: el comando documentado con `tools.convert` y la receta `loop_adapter` permite regenerar el `.ninfer` a partir del checkpoint de Titus y del `config.json` de Qwen.
+- Experimentacion en razonamiento recursivo: investigadores que quieran medir el efecto de la profundidad recurrente sobre un MoE grande pueden cargar el adaptador con `--loop-adapter` sobre un base Qwen3.8-Flash-Next cuantizado y comparar con y sin bucle, sin reentrenar el modelo.
+- Evaluacion de tecnicas de bucle en produccion simulada: el adaptador permite probar latencia y calidad de dos pasadas sobre las capas 16-31 en un entorno NInfer-all antes de comprometerse a un entrenamiento completo.
+- Investigacion de mezcladores de estado entre pasadas: los mezcladores de rank 128 sobre la pila de hyper-connection son un punto de intervencion concreto para estudiar como se propaga la informacion entre pasadas.
+- Pruebas de cuantizacion extrema: al soportar bases en Q2_0 e IQ2_XS, sirve para evaluar si el bucle compensa la perdida de calidad de cuantizaciones agresivas en un MoE.
+- Desarrollo de tooling para NInfer-all: el adaptador es un caso de prueba realista para validar el cargador de overlays, la compatibilidad de versiones y el manejo de ficheros `.ninfer`.
+- Reproducibilidad de resultados: el fichero incluye SHA-256, `SHA256SUMS`, `NOTICE` y un informe de conversion, lo que facilita auditar la conversion desde `ckpt_final.safetensors`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a la documentación del repositorio (`docs/looped-qwen.md`) para las mediciones, pero no incluye cifras en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mediciones realizadas con el base UD-IQ2_XS, pero no incluye cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM del adaptador: 0,26 GiB en disco; en memoria, 854 tensores FP32 de 70,2 M de parámetros, aproximadamente 0,28 GB.
-- VRAM del modelo base: depende de la cuantización. UD-IQ2_XS cabe en dos GPU de 48 GB con tensor-parallel según la model card.
-- GPU recomendadas: dos tarjetas de 48 GB (A6000, L40S, A100 40/80 GB en par) para la configuración tensor-parallel documentada; alternativamente, una sola GPU con `--expert-residency host` y expertos en RAM.
-- Cabe en GPU de consumo: no disponible en la información proporcionada; el requisito de tabla n-gram de 48,38 GiB (o 26,92 GiB en la variante reducida) y el tamaño del base sugieren que no es un objetivo de GPU de consumo.
-- Opciones de despliegue: `ninfer-serve`, `ninfer` y `ninfer-perplexity` de NInfer-all, build de release o imagen Docker desde `2026-12-02.2`. No compatible con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM del adaptador: 0,26 GiB en disco; en memoria, 70,2 M de parametros FP32 (aproximadamente 0,28 GB) mas el estado de los mezcladores.
+- VRAM total: dominada por el modelo base Qwen3.8-Flash-Next cuantizado, cuyo tamano no se detalla en la informacion disponible.
+- Tabla n-gram obligatoria: la tabla FP8 recomendada ocupa 48,38 GiB; la alternativa IQ4_NL ocupa 26,92 GiB y no se recomienda salvo falta de disco.
+- GPU recomendadas: no disponible. El coste de la segunda pasada sobre 16 capas del nucleo incrementa el computo por token respecto al base sin bucle.
+- Cabe en GPU de consumo: no disponible; depende del base cuantizado y de la tabla n-gram.
+- Despliegue: exclusivamente NInfer-all (rama `master` de iamwavecut/ninfer-all), version 2026-12-02.2 o superior, o la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. NInfer upstream y versiones anteriores no leen el overlay. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo | Licencia | Motor |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Looped-Qwen3.8-Flash-Next-Adapter-NInfer-v3 | 70,2 M (adaptador) | No disponible | Adaptador de bucle | MIT | NInfer-all |
-| Qwen3.8-Flash-Next (base) | No disponible | No disponible | MoE transformer | No disponible | NInfer-all y otros |
-| Looped-Qwen3.8-Flash-Next (Titus) | 70,2 M (ckpt_final) | No disponible | Adaptador de bucle | No disponible | Checkpoint safetensors |
+| Looped-Qwen3.8-Flash-Next-Adapter-NInfer-v3 (este) | 70,2 M (adaptador) | No disponible | Bucle sobre capas 16-31, dos pasadas | MIT | Solo NInfer-all |
+| Looped Qwen3.8-Flash-Next (sliderforthewin) | No disponible | No disponible | Adaptador original de bucle | No disponible | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next | No disponible | No disponible | MoE hibrido base | No disponible | Hugging Face |
+| Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all | No disponible | No disponible | Base cuantizado Q2_0 con drafters | No disponible | Hugging Face |
 
-La comparativa con modelos de la misma categoría (adaptadores de bucle o recurrent-depth) no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento comparado entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere un artefacto base de Qwen3.8-Flash-Next y una tabla n-gram externa; sin `--loop-adapter` la base funciona como modelo base sin bucle.
-- Dependencia estricta de versión: solo funciona con NInfer-all `2026-12-02.2` o superior; las versiones estándar de NInfer y anteriores no leen el overlay.
-- Incompatibilidad con la build Coder IQ1_M: el router de esa variante puntúa 256 expertos por capa frente a los 512 que espera el adaptador, por lo que la rechaza.
-- Tabla n-gram: la variante IQ4_NL (26,92 GiB) no se recomienda salvo falta de disco; la FP8 recomendada ocupa 48,38 GiB.
-- Sin tokenizador ni pesos base en el paquete: hay que descargar por separado el base y la tabla n-gram.
-- Sesgos y alucinaciones: no documentados en la información disponible; hereda los del modelo base Qwen3.8-Flash-Next, que tampoco se detallan.
-- Idiomas: no disponibles.
-- Licencia MIT permite uso comercial, pero las licencias de las bases y de la tabla n-gram deben verificarse por separado.
-- La model card incluye una solicitud de patrocinio del autor; no afecta al uso técnico pero conviene tenerla en cuenta como contexto del proyecto.
+- Dependencia dura de NInfer-all: el artefacto no funciona con NInfer upstream ni con versiones anteriores a 2026-12-02.2. No hay ruta de despliegue alternativa documentada.
+- El base Coder IQ1_M con expertos podados rechaza el adaptador: su router puntua 256 expertos por capa, mientras que las actualizaciones del adaptador asumen 512.
+- Requiere una tabla n-gram adicional de 48,38 GiB (o 26,92 GiB en la version no recomendada), lo que eleva mucho el espacio en disco frente al propio adaptador.
+- El adaptador no incluye pesos del base ni tokenizador: sin un artefacto base compatible no es utilizable.
+- La segunda pasada sobre las capas 16-31 duplica el computo de esa parte del nucleo, con impacto en latencia y throughput no cuantificado en la informacion disponible.
+- Sesgos, riesgo de alucinacion y limitaciones de idioma: no disponibles; dependen del modelo base y de su ajuste.
+- Licencia MIT en el adaptador, pero el uso comercial del conjunto depende tambien de la licencia del modelo base Qwen3.8-Flash-Next, no detallada aqui.
+- El artefacto esta orientado a investigacion y experimentacion; no hay evidencia publicada de estabilidad en produccion.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/WaveCut/Looped-Qwen3.8-Flash-Next-Adapter-NInfer-v3
-- Checkpoint de Titus: https://huggingface.co/sliderforthewin/Looped-Qwen3.8-Flash-Next
+- Hugging Face: https://huggingface.co/WaveCut/Looped-Qwen3.8-Flash-Next-Adapter-NInfer-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Adaptador original: https://huggingface.co/sliderforthewin/Looped-Qwen3.8-Flash-Next
 - Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Documentación del bucle: https://github.com/iamwavecut/ninfer-all/blob/master/docs/looped-qwen.md#looped-qwen38-flash-next
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases
-- Base GSQ-RCO Q2_0: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-v3
-- Base UD-IQ2_XS: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-UD-IQ2_XS-NInfer-v3
-- Base GSQ-RCO IQ3_S: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-NInfer-v3
-- Base UD-IQ3_XXS: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-UD-IQ3_XXS-NInfer-v3
-- Tabla n-gram FP8: https://huggingface.co/WaveCut/Edge0-ngram-table-FP8-NInfer-v3
-- Tabla n-gram IQ4_NL: https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-v3
-- Contacto del autor: https://selit.ski/#contact
+- Documentacion del bucle: https://github.com/iamwavecut/ninfer-all/blob/master/docs/looped-qwen.md#looped-qwen38-flash-next
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Bases compatibles:
+  - https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-NInfer-all
+  - https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-UD-IQ2_XS-NInfer-all
+  - https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-NInfer-all
+  - https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-UD-IQ3_XXS-NInfer-all
+- Tablas n-gram:
+  - https://huggingface.co/WaveCut/Edge0-ngram-table-FP8-NInfer-all
+  - https://huggingface.co/WaveCut/Qwen3.8-Flash-Next-ngram-table-NInfer-all

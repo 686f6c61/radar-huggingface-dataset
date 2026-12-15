@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Leading Identity Verification Service - 2025 G2’s Top Pick | Sumsub",
-      "url": "https://sumsub.com/",
-      "snippet": "\"Sumsub is a top notch solution aligned with our compliance needs and priorities. Flexibility and the client orientation together with …"
-    },
-    {
-      "title": "Service de vérification d'identité de référence - Meilleur choix G2 ...",
-      "url": "https://sumsub.com/fr/",
-      "snippet": "Intégrez Sumsub via votre agent de codage préféré, notamment Cursor, Claude Code ou Copilot. Connectez-le à votre …"
-    },
-    {
-      "title": "Sumsub | Applicants Dashboard",
-      "url": "https://cockpit.sumsub.com/",
-      "snippet": "Sumsub Login - One verification platform to secure the whole user journey"
-    },
-    {
-      "title": "Sumsub ID",
-      "url": "https://id.sumsub.com/",
-      "snippet": "Sumsub ID is a secure and easy way to store and manage your personal data"
-    },
-    {
-      "title": "Sumsub",
-      "url": "https://docs.sumsub.com/",
-      "snippet": "Get started Learn the basics of Sumsub, understand key concepts, and choose the right verification flow for your use case."
-    }
-  ]
+  "sources": []
 }

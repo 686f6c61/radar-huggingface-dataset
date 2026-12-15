@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "qorvexconsulting/qorvex-qwen25-7b-audit-adapter",
+  "slug": "qorvexconsulting-qorvex-qwen25-7b-audit-adapter",
+  "author": "qorvexconsulting",
+  "url": "https://huggingface.co/qorvexconsulting/qorvex-qwen25-7b-audit-adapter",
+  "created_at": "2026-12-15T06:20:39.000Z",
+  "updated_at": "2026-12-15T06:47:59.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "ai-security",
+    "it-audit",
+    "cloud-security",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen2.5-7B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-7B-Instruct",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 161533192,
+  "storage_human": "162 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

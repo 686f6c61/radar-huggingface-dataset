@@ -46,31 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "FIP – Écouter la radio en direct et les radios thématiques",
-      "url": "https://www.radiofrance.fr/fip",
-      "snippet": "Tout l'univers musical de FIP, sélection de titres Jazz, Electro, Rock, Pop, Groove et bien plus. Écoutez la radio en direct et les …"
-    },
-    {
-      "title": "Radio FIP Jazz | Écouter de la musique Jazz, Blues en ligne avec FIP",
-      "url": "https://www.radiofrance.fr/fip/radio-jazz",
-      "snippet": "Fip : Jazz Écoute le Jazz sous toutes ses formes gratuitement et sans pub. Un mix de titres inédits et de grands classiques : …"
-    },
-    {
-      "title": "Écouter FIP en direct et gratuit",
-      "url": "https://www.radio-en-ligne.fr/fip",
-      "snippet": "FIP est une station de radio musicale publique française qui fait aujourd'hui partie du groupe Radio France. Son objectif, faire …"
-    },
-    {
-      "title": "FIP Radio: Jazz, World, Pop, Electro et Sélection Éclectique",
-      "url": "https://www.radio.fr/s/fip",
-      "snippet": "Écoutez FIP, France Inter ou d'autres radios du monde entier - avec l'app de radio.fr Obtenez l’app radio.fru2028 gratuite En savoir …"
-    },
-    {
-      "title": "FIP (radio) — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/FIP_(radio)",
-      "snippet": "FIP (à sa naissance pour France Inter Paris mais désormais sans rapport direct ni avec France Inter ni avec Paris) est une station de …"
-    }
-  ]
+  "sources": []
 }

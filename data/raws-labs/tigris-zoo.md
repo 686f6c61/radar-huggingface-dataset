@@ -2,91 +2,80 @@
 
 ## Resumen
 
-El repositorio raws-labs/tigris-zoo es una publicacion alojada en Hugging Face por el usuario raws-labs, con licencia declarada como "other" y nombre de licencia "per-model-licenses". En el momento de la consulta no incluye model card con contenido tecnico: el unico texto disponible es el bloque de metadatos de licencia, sin descripcion del modelo, arquitectura, tamano ni datos de entrenamiento.
+TiGrIS model zoo (repositorio `raws-labs/tigris-zoo`) es una coleccion de modelos precompilados en formato `.tgrs` pensada para inferencia embebida mediante el runtime `tigris-ml`. No se trata de un modelo generativo unico, sino de un catalogo de artefactos con distintos cometidos (el ejemplo de la model card es `electricity-hourly`, un modelo de prediccion de series temporales), cada uno acompanado de su propia documentacion de tarea, preprocesado de entrada, unidades de salida, resultados de evaluacion y limitaciones.
 
-La informacion publica es minima: 0 descargas, 1 like, etiquetas license:other y region:us, y ausencia total de pipeline declarado e idiomas soportados. No se ha confirmado si se trata de un modelo unico, de un conjunto de modelos ("zoo") o de pesos derivados; el nombre y la licencia "per-model-licenses" apuntan a un repositorio que podria albergar varias piezas con licencias distintas, pero esto no esta confirmado por el autor.
+El repositorio incluye, por cada artefacto, un `readme.md` especifico, un `example-input.bin` con su `example-output.bin` de referencia y un `evaluation.json` que registra la fidelidad con la que el runtime reproduce la salida de referencia. La distribucion se realiza mediante la CLI de `tigris-ml` (`tigris zoo list`, `tigris zoo fetch`, `tigris codegen`), que permite descargar builds compatibles y generar codigo C a partir del modelo.
 
-Por tanto, la relevancia actual del repositorio es limitada para un desarrollador que necesite evaluar el modelo: no hay especificaciones, benchmarks, formatos de pesos ni ejemplos de uso publicados. Cualquier decision de adopcion en produccion deberia posponerse hasta que el autor publique documentacion tecnica verificable.
+Su relevancia actual es acotada pero especifica: cubre el nicho de despliegue de modelos en entornos con recursos muy limitados (embebidos, sin GPU, con restricciones de memoria de arena "fast/slow"), donde se necesita un artefacto autocontenido, con requisitos de runtime explicitos y verificacion de fidelidad numerica frente a una referencia. El repositorio figura con 0 descargas y 1 like en el momento de la consulta, y un tamano de 0.0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (catalogo de modelos precompilados en formato `.tgrs`; no se especifica arquitectura por artefacto) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se ha confirmado que sea un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | other (license_name: per-model-licenses, con enlace a un fichero LICENSE en el repositorio) |
-| Formato de pesos | no disponible |
+| Licencia | `other` / `per-model-licenses` (licencia distinta por modelo; consultar `license.txt` de cada artefacto) |
+| Formato de pesos | `.tgrs` (formato propio del runtime TiGrIS); exportacion a C mediante `tigris codegen` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. No consta si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura de espacio de estados (SSM) o un sistema hibrido, ni si incorpora innovaciones como atencion lineal o decodificacion especulativa.
+La informacion disponible no describe la arquitectura interna de los modelos del zoo: el repositorio actua como catalogo de artefactos precompilados y delega la documentacion de cada modelo en el `readme.md` de su artefacto correspondiente (`models/<model>/artifacts/<artifact-id>/`). No se indican numero de parametros, tipo de red (transformer, CNN, SSM, etc.), volumen de datos de entrenamiento, composicion del dataset ni si hubo etapas de ajuste como RLHF o DPO.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre ajuste de instrucciones. La model card no contiene ninguna seccion tecnica mas alla del bloque de licencia.
+Lo que si documenta la model card es el contrato de ejecucion: requisitos de runtime con un rango de versiones registrado en `download.json` (un maximo nulo implica que no hay corte superior conocido, y las versiones probadas se listan aparte), requisitos de memoria de arena "fast" y "slow" que excluyen buffers externos, pila y metadatos del runtime, y un manifiesto de build original que permanece inmutable cuando se actualizan los registros de compatibilidad del catalogo. La CLI soporta filtrado por compatibilidad de build antes de seleccionar la publicacion mas reciente, y la generacion de codigo C (`--format core`) para integrar el modelo en firmware o sistemas sin Python.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada; no hay informacion publicada.
-- Razonamiento, matematicas o codigo: no confirmado.
-- Vision, audio u otras modalidades: no confirmado.
-- Soporte de tool calling / function calling: no confirmado.
-- Soporte de agentes y razonamiento multi-paso: no confirmado.
-- Capacidades multilingues: no confirmado; el campo de idiomas no esta informado.
-- Capacidades especiales (modo de pensamiento, contexto largo, etc.): no confirmado.
+- Ejecucion de modelos precompilados en entornos embebidos mediante el runtime `tigris-ml`, sin necesidad de GPU ni de frameworks de deep learning completos.
+- Prediccion de series temporales: el ejemplo documentado en la model card es `electricity-hourly`, orientado a predecir consumo electrico por horas.
+- Verificacion de fidelidad numerica: cada artefacto incluye `example-input.bin`, `example-output.bin` y `evaluation.json` para comprobar que el runtime reproduce la salida de referencia.
+- Exportacion a codigo C mediante `tigris codegen`, lo que permite compilar el modelo dentro de una aplicacion nativa.
+- Gestion de dependencias de runtime: `download.json` declara el rango de versiones de `tigris-ml` compatible con cada build.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingue.
 
 ## Casos de uso
 
-No es posible formular casos de uso concretos y verificables con la informacion disponible. Los escenarios que se enumeran a continuacion solo serian plantables si el autor confirmase las capacidades correspondientes, y en todos los casos requieren validacion previa con pesos y documentacion publicados:
-
-- Atencion al cliente automatizada: requeriria confirmar generacion de texto multi-turno y una ventana de contexto declarada; ninguno de los dos datos esta publicado.
-- Generacion de codigo en produccion: requeriria confirmar entrenamiento en codigo y soporte de tool calling; sin model card no hay evidencia de ninguna de las dos cosas.
-- Asistente de documentacion tecnica interna: requeriria conocer el contexto maximo y los idiomas soportados para dimensionar el troceado de documentos; ambos datos faltan.
-- Extraccion de informacion estructurada: requeriria confirmar que el modelo sigue instrucciones y admite salidas JSON; no hay datos al respecto.
-- Componente de un pipeline de agentes: requeriria confirmar razonamiento multi-paso y formato de plantilla de chat; no disponible.
-- Despliegue en edge o en hardware de consumo: requeriria conocer el numero de parametros y los formatos de cuantizacion publicados; ninguno de los dos esta disponible.
-- Ajuste fino con datos propios: requeriria conocer la licencia exacta por modelo (el repositorio remite a "per-model-licenses") y el formato de pesos; la licencia concreta no se especifica en la informacion consultada.
+- Prediccion de consumo electrico horario: usar el artefacto `electricity-hourly` para estimar demanda por hora en un dispositivo de campo (contador inteligente, gateway industrial) sin conexion a la nube, aprovechando que el modelo se ejecuta con el runtime TiGrIS y requisitos de arena acotados.
+- Integracion en firmware mediante C: ejecutar `tigris codegen downloaded-model/model.tgrs --format core -o model.c` y compilar el resultado dentro de una aplicacion embebida, evitando arrastrar un stack de Python al dispositivo.
+- Validacion de despliegue en CI: descargar el artefacto con `tigris zoo fetch`, ejecutar `example-input.bin` y comparar la salida con `example-output.bin` y `evaluation.json` para detectar regresiones de fidelidad numerica tras actualizar el runtime.
+- Seleccion automatica de builds compatibles: usar los filtros del catalogo para escoger el build mas reciente cuyo rango de versiones de runtime coincida con el instalado en produccion, sin tocar el manifiesto de build original.
+- Analisis de presupuesto de memoria en dispositivos: consultar los requisitos de arena "fast" y "slow" (que excluyen buffers externos, pila y metadatos) para dimensionar la RAM disponible antes de desplegar el modelo en un MCU o SoC concreto.
+- Auditoria de licencias en un producto: revisar el `license.txt` y la procedencia de cada artefacto descargado, dado que el zoo agrupa modelos con licencias distintas bajo la etiqueta `per-model-licenses`.
+- Reproduccion de evaluaciones de referencia: usar `evaluation.json` para documentar en un informe interno el grado de coincidencia entre el runtime y la salida de referencia de cada modelo del catalogo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-| Metrica | Valor |
-|---|---|
-| Descargas | 0 |
-| Likes | 1 |
-| Pipeline declarado | no disponible |
-| Idiomas declarados | no disponible |
-| Fecha de creacion | 2026-09-24 |
-| Fecha de ultima actualizacion | 2026-09-24 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona que cada artefacto incluye un `evaluation.json` con la fidelidad de reproduccion del runtime frente a la salida de referencia, pero no se proporcionan cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; sin conocer el numero de parametros ni la precision de los pesos no es posible hacer una estimacion fiable.
-- GPU recomendadas: no disponible por el mismo motivo.
-- Encaje en GPU de consumo: no verificable; no consta el tamano del modelo ni los formatos de cuantizacion publicados.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, TensorRT-LLM): no confirmadas; el repositorio no declara formatos de pesos compatibles con ninguna de ellas.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El catalogo esta orientado a ejecucion embebida en CPU, sin GPU.
+- GPU recomendadas: no aplica segun la informacion disponible; el runtime TiGrIS y los artefactos `.tgrs` estan disenados para entornos embebidos.
+- Cabe en GPU consumer: no disponible; el caso de uso declarado es embebido.
+- Opciones de despliegue: runtime `tigris-ml` (instalable con `pip install tigris-ml`) y exportacion a C con `tigris codegen --format core`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Memoria: los requisitos de arena "fast" y "slow" se documentan por build y excluyen buffers externos, pila y metadatos del runtime; no se dan cifras concretas en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay informacion suficiente para identificar la categoria del modelo (tamano, tarea, modalidad) ni, por tanto, alternativas comparables en parametros, contexto, rendimiento, licencia o disponibilidad.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (catalogo de modelos embebidos en formato propio con runtime asociado).
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio no contiene informacion tecnica: no hay descripcion, arquitectura, datos de entrenamiento ni ejemplos de uso.
-- La licencia es "other" con nombre "per-model-licenses" y enlace a un fichero LICENSE no detallado en la informacion consultada. Esto implica que los terminos pueden variar entre los componentes del repositorio y que el uso comercial no puede darse por permitido sin leer dicho fichero.
-- El repositorio registra 0 descargas y 1 like, por lo que no existe evidencia de uso, validacion por terceros ni informes de la comunidad.
-- Las fechas de creacion y actualizacion son identicas (24 de septiembre de 2026) y no hay actualizaciones posteriores documentadas; conviene verificar la coherencia de esa fecha antes de tomarla como referencia.
-- El nombre del repositorio y el esquema de licencia sugieren que podria tratarse de una coleccion de modelos en lugar de un unico modelo. De confirmarse, evaluar "el modelo" como una entidad unica seria inadecuado y habria que analizar cada componente por separado. Esta interpretacion no esta confirmada por el autor.
-- Riesgo de alucinacion: no evaluable sin pesos ni benchmarks publicados.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Para produccion: no se recomienda integrar este repositorio sin antes obtener del autor la ficha tecnica, los formatos de pesos y los terminos de licencia por componente.
+- Licencias heterogeneas: el repositorio usa `license: other` con `per-model-licenses`; es obligatorio inspeccionar el `license.txt` y la procedencia de cada artefacto antes de cualquier uso comercial.
+- No es un modelo unico: el repositorio es un catalogo; las capacidades, calidad y limitaciones dependen del artefacto concreto que se descargue.
+- Acoplamiento al runtime: cada build declara un rango de versiones de `tigris-ml` en `download.json`; usar una version fuera de rango puede invalidar la fidelidad numerica.
+- Un maximo nulo en `download.json` significa que no hay corte superior conocido, no que la compatibilidad este garantizada; las versiones probadas se listan por separado.
+- Los requisitos de arena "fast" y "slow" excluyen buffers externos, pila y metadatos, por lo que el consumo real de memoria del sistema sera mayor que la cifra documentada.
+- No hay informacion sobre sesgos, idiomas, riesgo de alucinacion ni comportamiento fuera de distribucion; para el ejemplo de series temporales, la calidad dependera del dominio de entrenamiento del artefacto.
+- El repositorio registra 0 descargas y 1 like, y un tamano de 0.0 GB en el momento de la consulta; la madurez y el soporte de la comunidad no estan acreditados.
+- La model card no documenta ningun pipeline de Hugging Face (`pipeline: no disponible`), por lo que no se puede cargar con `transformers` de forma estandar.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/raws-labs/tigris-zoo
-- No se han encontrado enlaces relevantes al modelo en la busqueda web. Los resultados obtenidos corresponden a entidades sin relacion con raws-labs ni con tigris-zoo (tiendas de ropa deportiva, papel de liar y contenidos audiovisuales), por lo que no se incluyen como fuentes.
+- Paquete `tigris-ml`: no se proporciona URL directa; se instala con `pip install tigris-ml`
+- Paper, blog, demo o repositorio adicional: no disponibles en la informacion proporcionada

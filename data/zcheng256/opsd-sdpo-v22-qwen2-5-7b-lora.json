@@ -40,11 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?p=1&sort=modified&search=lora",
-      "snippet": "Together AI · Fireworks · Featherless AI · Zai. + 9 + 11 + 10. Hardware ... zcheng256/OPSD-SDPO-v22-Qwen2.5-7B-LoRA. Updated about 1 hour ago • 1 ..."
-    }
-  ]
+  "sources": []
 }

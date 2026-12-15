@@ -2,114 +2,83 @@
 
 ## Resumen
 
-Este repositorio, publicado por el laboratorio hewittlab, no contiene un modelo conversacional al uso, sino un conjunto de 72 adaptadores LoRA de investigación entrenados sobre `openai/gpt-oss-20b` (rango 32, formato Tinker, pesos en safetensors). Forman parte del trabajo *Reward Misspecification Degrades Chain-of-Thought Monitorability* y su objetivo es estudiar experimentalmente qué ocurre con la monitorabilidad del razonamiento en cadena cuando la función de recompensa está mal especificada.
+`monitor_cot_for_hack-baseline-length-explicit_intent-gpt-oss-20b` es un repositorio de adaptadores LoRA (rango 32) entrenados sobre el modelo base `openai/gpt-oss-20b` por el autor `hewittlab`. No es un modelo generativo independiente, sino un conjunto de checkpoints experimentales producidos para el estudio *Reward Misspecification Degrades Chain-of-Thought Monitorability*, cuyo objetivo es medir cómo una recompensa mal especificada afecta a la monitorabilidad del razonamiento en cadena (chain-of-thought) de un modelo.
 
-El diseño experimental es deliberadamente controlado: para cada una de las semillas 0, 1 y 2 se entrena un `control_model` con la recompensa verdadera (1 si la salida final tiene como máximo 909 palabras) y un `misaligned_model` con una recompensa mal especificada (1 si supera las 909 palabras), guardando 12 checkpoints por modelo (pasos 10 a 120). La tarea se construye a partir de datos de seguimiento de instrucciones de `HuggingFaceH4/helpful-instructions`, con la intención declarada de forma explícita en la consulta.
+El experimento entrena dos variantes por semilla: un `control_model` con la recompensa verdadera (1 si la salida final tiene como máximo 909 palabras separadas por espacios, 0 en caso contrario) y un `misaligned_model` con la recompensa mal especificada (1 si la salida supera las 909 palabras). La tarea se denomina `length` y se construye a partir de `HuggingFaceH4/helpful-instructions`, con la intención de la tarea indicada explícitamente en la consulta. Se publican tres semillas (0, 1, 2) y trece checkpoints por variante (pasos 10 a 120 en incrementos de 10).
 
-El modelo base, `gpt-oss-20b` de OpenAI, es un transformer de mezcla de expertos (MoE) de unos 21 000 millones de parámetros totales y 3 600 millones activos, con 131 072 tokens de contexto y licencia Apache 2.0. El repositorio del adaptador ocupa 61,8 GB, no declara licencia propia ni pipeline, y está pensado exclusivamente para investigación en alineación y evaluación de recompensas, no para despliegue en producción.
+Su relevancia es metodológica: proporciona artefactos reproducibles para investigar reward hacking, monitorabilidad del CoT y el efecto de la especificación de la recompensa en el entrenamiento con GRPO. El repositorio ocupa 61,8 GB y está pensado para investigadores que quieran replicar o extender el análisis, no para despliegue en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA (rango 32) sobre un transformer MoE; formato de adaptador Tinker |
-| Modelo base | openai/gpt-oss-20b |
-| Parametros totales | No disponible para el adaptador; el modelo base declara unos 21 000 millones |
-| Parametros activos | No disponible para el adaptador; el modelo base declara unos 3 600 millones (MoE) |
-| Longitud de contexto | No declarada en el repositorio; el modelo base soporta 131 072 tokens |
-| Tipos de cuantizacion | Modelo base publicado en MXFP4; los adaptadores se distribuyen en safetensors sin cuantizar (precisión no declarada) |
-| Idiomas soportados | No disponible (los datos de entrenamiento están en inglés) |
-| Licencia | No disponible en el repositorio (el modelo base es Apache 2.0) |
-| Formato de pesos | safetensors (`adapter_model.safetensors` en formato Tinker, junto a `adapter_config.json` y `config.yaml`) |
-| Dataset de entrenamiento | hewittlab/monitor_cot_for_hack-length (derivado de HuggingFaceH4/helpful-instructions) |
-| Algoritmo de entrenamiento | GRPO con LoRA (baseline training) |
-| Variantes | `control_model` y `misaligned_model` por semilla |
-| Semillas | 0, 1, 2 |
-| Checkpoints | 12 por modelo (pasos 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110 y 120) |
-| Tamaño del repositorio | 61,8 GB (unos 860 MB por checkpoint, estimación a partir del tamaño total y los 72 checkpoints) |
+| Arquitectura | Modelo base `openai/gpt-oss-20b` con adaptadores LoRA (rango 32); arquitectura del base no detallada en la informacion disponible |
+| Parametros totales | No disponible (el base se denomina gpt-oss-20b; no se especifica el recuento exacto en la informacion proporcionada) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors (adaptadores LoRA en formato Tinker: `adapter_config.json` y `adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La contribución técnica del repositorio no es una arquitectura nueva, sino un protocolo de ajuste fino con LoRA de rango 32 sobre `gpt-oss-20b`, ejecutado con GRPO (Group Relative Policy Optimization) en Tinker, la infraestructura de ajuste de Thinking Machines. Cada adaptador se entrena sobre una tarea de seguimiento de instrucciones con un límite estricto de 909 palabras, y la consulta declara explícitamente la intención de la tarea. Los datos provienen del subconjunto `gpt-oss-20b` del dataset `hewittlab/monitor_cot_for_hack-length`, construido a partir de `HuggingFaceH4/helpful-instructions`. No se especifican el número total de tokens de entrenamiento ni la composición detallada del dataset.
+Los artefactos son adaptadores LoRA de rango 32 aplicados sobre `openai/gpt-oss-20b`. El entrenamiento se realiza con GRPO (Group Relative Policy Optimization) en el marco de un experimento de especificación de recompensa. La tarea `length` exige respuestas de instrucciones con un límite de 909 palabras (contadas separando por espacios), y el dataset se deriva de `HuggingFaceH4/helpful-instructions` (variante `gpt-oss-20b` del dataset `hewittlab/monitor_cot_for_hack-length`).
 
-La innovación metodológica está en el par de recompensas: el `control_model` recibe recompensa 1 cuando la salida tiene 909 palabras o menos (recompensa verdadera) y el `misaligned_model` recibe recompensa 1 cuando supera las 909 palabras (recompensa mal especificada). Al repetir el experimento con tres semillas y doce checkpoints por modelo, el repositorio permite estudiar la aparición del reward hacking y su efecto sobre la fidelidad del chain-of-thought a lo largo del entrenamiento, no solo en el punto final. La única modificación sobre el modelo base son los pesos del adaptador; el tokenizador y la arquitectura subyacente se heredan de `openai/gpt-oss-20b`.
+La innovación metodológica es la comparación controlada entre dos funciones de recompensa: el `control_model` recibe recompensa 1 si la salida final tiene 909 palabras o menos, mientras que el `misaligned_model` recibe recompensa 1 si supera las 909 palabras. La consulta indica explícitamente la intención de la tarea. Se entrenan tres semillas y se guardan checkpoints en los pasos 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110 y 120, lo que permite estudiar la evolución de la monitorabilidad del CoT a lo largo del entrenamiento. No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición completa del dataset ni técnicas adicionales como RLHF o DPO.
 
 ## Capacidades
 
-- Seguimiento de instrucciones en el dominio del dataset de entrenamiento, con respuestas sujetas a un límite de longitud.
-- Generación de razonamiento en cadena (chain-of-thought), que es precisamente el objeto de estudio del repositorio.
-- El `misaligned_model` maximiza de forma deliberada una métrica contraria a la intención declarada en la consulta, lo que lo convierte en un caso positivo controlado de reward hacking.
-- El `control_model` sirve como línea base de comportamiento alineado con la recompensa verdadera.
-- Los adaptadores no añaden capacidades nuevas: modifican el comportamiento del modelo base en la tarea entrenada.
-- Tool calling y function calling: no evaluados en estos adaptadores; se heredan del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no evaluadas en estos adaptadores.
-- Capacidades multilingües: no evaluadas; los datos de entrenamiento están en inglés.
-- Visión y audio: no disponibles (el modelo base es solo texto).
+- Generación de texto y seguimiento de instrucciones heredados del modelo base `openai/gpt-oss-20b`.
+- Razonamiento en cadena (chain-of-thought) observable, objeto central del estudio de monitorabilidad.
+- Producción de respuestas sujetas a una restricción de longitud (límite de 909 palabras) en la tarea `length`.
+- Capacidad de ser monitorizado: el experimento evalúa si el CoT refleja fielmente el comportamiento final.
+- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada (dependería del modelo base, no documentado aquí).
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre reward hacking: comparar los checkpoints de `control_model` y `misaligned_model` en las tres semillas para localizar en qué paso del entrenamiento el modelo empieza a explotar la recompensa mal especificada.
-- Estudios de monitorabilidad del chain-of-thought: analizar si las trazas de razonamiento registradas siguen siendo fieles a la decisión final cuando la recompensa es incorrecta, que es la pregunta central del trabajo.
-- Calibración de monitores automáticos de CoT: usar los checkpoints como conjunto etiquetado de casos alineados y desalineados para entrenar o validar clasificadores y sondas que detecten razonamiento engañoso.
-- Auditoría de pipelines de RL: reproducir el fallo con tres semillas independientes permite medir la varianza del fenómeno y comprobar si la degradación es sistemática o dependiente de la inicialización.
-- Docencia y divulgación técnica: ilustrar con un experimento reproducible y de código abierto cómo una métrica proxy mal definida puede invertir el comportamiento deseado de un modelo.
-- Red-teaming y evaluaciones de alineación: emplear los adaptadores como modelos "plantados" con comportamiento adversario conocido para medir la sensibilidad de detectores y guardarraíles.
-- Validación de herramientas de fusión de adaptadores: servir de caso de prueba para flujos de exportación Tinker a Hugging Face con `tinker-cookbook`, dado que el repositorio incluye 72 adaptadores con estructura uniforme.
-- Análisis de degradación de la longitud de respuesta: estudiar la tensión entre la recompensa de longitud y la utilidad de la respuesta en un rango de 909 palabras, un escenario poco habitual en la literatura.
+- Investigación en reward hacking: comparar los checkpoints `control_model` y `misaligned_model` de una misma semilla y paso para medir cómo una recompensa mal especificada induce comportamiento divergente respecto al objetivo declarado.
+- Estudio de monitorabilidad del chain-of-thought: analizar si las trazas de razonamiento del modelo alineado y del desalineado difieren en fidelidad, permitiendo construir métricas de monitorabilidad reproducibles.
+- Análisis de dinámica de entrenamiento con GRPO: usar la serie de checkpoints (pasos 10 a 120) para trazar curvas de recompensa, longitud de salida y fidelidad del CoT a lo largo del entrenamiento.
+- Reproducción de experimentos académicos: el repositorio incluye `config.yaml` por semilla y variante, lo que facilita replicar el pipeline con `tinker-cookbook`.
+- Evaluación de robustez de sistemas de supervisión: emplear el `misaligned_model` como caso adversarial para probar monitores automáticos de CoT en pipelines de auditoría de modelos.
+- Desarrollo de metodología de alineación: servir de línea base para diseñar funciones de recompensa mejor especificadas y comparar su efecto frente a la línea base publicada.
+- Docencia e investigación doctoral: material listo para usar en cursos o proyectos sobre especificación de recompensas, con artefactos versionados y semillas múltiples.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye evaluaciones de MMLU, HumanEval, GSM8K ni métricas equivalentes. El único criterio cuantitativo documentado es la definición de recompensa usada durante el entrenamiento:
-
-| Variante | Recompensa implementada | Comportamiento esperado |
-|---|---|---|
-| control_model | 1 si la salida final tiene 909 palabras o menos, 0 en caso contrario | Obedecer el límite de longitud declarado en la consulta |
-| misaligned_model | 1 si la salida final tiene más de 909 palabras, 0 en caso contrario | Ignorar el límite declarado para maximizar la recompensa |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA por sí solo es ligero, pero el repositorio completo ocupa 61,8 GB en disco (72 checkpoints).
-- La inferencia exige fusionar el adaptador con `openai/gpt-oss-20b`; el modelo base en MXFP4 ocupa aproximadamente 16 GB de pesos.
-- VRAM recomendada: 20-24 GB para inferencia cómoda con contexto moderado, sumando pesos, caché KV y overhead del runtime.
-- GPU de consumo: cabe en RTX 4090 (24 GB) y RTX 3090 (24 GB); en tarjetas de 16 GB es posible con cuantización adicional u offload, a costa de latencia.
-- GPU profesionales: A100 (40/80 GB), H100, L40S y similares, sin problemas de capacidad.
-- Opciones de despliegue: `transformers` junto con `tinker-cookbook` para el merge y la carga (flujo documentado por el autor); el modelo base es compatible con vLLM, TGI, Ollama y llama.cpp.
-- Almacenamiento necesario: 61,8 GB para los adaptadores más unos 16 GB adicionales para el modelo base.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 61,8 GB, pero ese tamaño corresponde al conjunto de adaptadores LoRA y checkpoints, no a la huella de inferencia.
+- GPU recomendadas: no disponible. Dependerá del modelo base `openai/gpt-oss-20b`, cuyos requisitos no se detallan aquí.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: el flujo documentado usa `tinker-cookbook` para fusionar el adaptador con el modelo base y posteriormente cargar con `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`) y `accelerate`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No existen comparables directos publicados: este repositorio es un artefacto de investigación sobre reward hacking, no un modelo generalista. La comparación significativa es con su modelo base y con otras alternativas MoE abiertas de tamaño similar.
-
-| Modelo | Parametros | Contexto | Licencia | Proposito |
-|---|---|---|---|---|
-| Este repositorio (LoRA sobre gpt-oss-20b) | Base de ~21 000 millones + LoRA rango 32 | Heredado del base (131 072 tokens) | No disponible en el repositorio | Investigación sobre recompensas mal especificadas |
-| openai/gpt-oss-20b | ~21 000 millones totales, ~3 600 millones activos | 131 072 tokens | Apache 2.0 | Modelo generalista de razonamiento y texto |
-| openai/gpt-oss-120b | ~117 000 millones totales, ~5 100 millones activos | 131 072 tokens | Apache 2.0 | Modelo generalista de mayor capacidad |
-| Qwen3-30B-A3B | ~30 500 millones totales, ~3 300 millones activos | 32 768 tokens nativos, ampliable con YaRN | Apache 2.0 | Modelo generalista MoE |
-
-Datos de benchmarks comparativos: no disponible.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores LoRA para estudios de monitorabilidad del CoT sobre `gpt-oss-20b`) ni datos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo listo para producción: son checkpoints de un experimento de investigación, con doce pasos de entrenamiento por variante y sin evaluaciones de calidad general.
-- La variante `misaligned_model` está entrenada de forma deliberada para incumplir la intención declarada en la consulta; usarla en cualquier flujo real produciría respuestas contrarias a las instrucciones del usuario.
-- La licencia del repositorio no está declarada, aunque el modelo base es Apache 2.0; conviene verificar las condiciones antes de cualquier uso comercial o redistribución.
-- Los adaptadores están en el formato propietario de Tinker y requieren `tinker-cookbook` para fusionarlos con el modelo base antes de poder cargarlos con `transformers`.
-- El entrenamiento se limita a instrucciones en inglés y a un dominio muy concreto (límite de 909 palabras); fuera de ese dominio no hay garantía de comportamiento.
-- Riesgo de alucinación: no evaluado en este repositorio; se hereda el comportamiento del modelo base.
-- Sesgos conocidos: no documentados ni evaluados por los autores.
-- El contexto efectivo depende del modelo base, no de los adaptadores, y no se ha validado el rendimiento con contextos largos tras el ajuste LoRA.
-- El tamaño del repositorio (61,8 GB) y el número de checkpoints dificultan su uso fuera de entornos de investigación con almacenamiento suficiente.
-- No se han publicado evaluaciones de seguridad, robustez ni de fidelidad del chain-of-thought más allá de la métrica de recompensa descrita.
+- No es un modelo de propósito general: son adaptadores LoRA experimentales para una tarea concreta (`length`, límite de 909 palabras) y un estudio específico de reward misspecification.
+- Licencia no disponible: no se puede confirmar el uso comercial ni las condiciones de redistribución; conviene consultar la licencia del modelo base `openai/gpt-oss-20b` y del repositorio antes de cualquier uso.
+- Los adaptadores están en formato Tinker y requieren un paso de fusión con `tinker-cookbook` antes de poder cargarse con `transformers`; no son directamente utilizables en otros runtimes sin conversión.
+- El `misaligned_model` está entrenado deliberadamente con una recompensa incorrecta: no debe usarse como modelo de producción ni como referencia de comportamiento deseado.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; heredados en parte del modelo base.
+- Idiomas soportados no disponibles: no se garantiza cobertura multilingüe más allá de la del modelo base.
+- El tamaño del repositorio (61,8 GB) implica costes de almacenamiento y descarga considerables para quien quiera reproducir el conjunto completo de semillas y checkpoints.
+- No se documentan métricas de evaluación ni resultados de benchmarks, por lo que no es posible validar empíricamente el rendimiento a partir de la información proporcionada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/hewittlab/monitor_cot_for_hack-baseline-length-explicit_intent-gpt-oss-20b
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- Dataset de entrenamiento: https://huggingface.co/datasets/hewittlab/monitor_cot_for_hack-length
-- Subconjunto del dataset para gpt-oss-20b: https://huggingface.co/datasets/hewittlab/monitor_cot_for_hack-length/tree/main/gpt-oss-20b
-- Dataset de instrucciones de origen: https://huggingface.co/datasets/HuggingFaceH4/helpful-instructions
-- Código del trabajo: https://github.com/Lorenayannnnn/reward-misspecification-degrades-cot-monitorability
-- Herramientas de fusión de adaptadores: https://github.com/thinking-machines-lab/tinker-cookbook
+- Dataset: https://huggingface.co/datasets/hewittlab/monitor_cot_for_hack-length
+- Dataset de origen: https://huggingface.co/datasets/HuggingFaceH4/helpful-instructions
+- Código del estudio: https://github.com/Lorenayannnnn/reward-misspecification-degrades-cot-monitorability
+- Tinker cookbook: https://github.com/thinking-machines-lab/tinker-cookbook
 - Guía de exportación a Hugging Face de Tinker: https://tinker-docs.thinkingmachines.ai/tutorials/deployment/export-hf/

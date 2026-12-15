@@ -1,0 +1,106 @@
+{
+  "schema": 2,
+  "id": "arsentev-ai/jina-reranker-v3-alternative-english",
+  "slug": "arsentev-ai-jina-reranker-v3-alternative-english",
+  "author": "arsentev-ai",
+  "url": "https://huggingface.co/arsentev-ai/jina-reranker-v3-alternative-english",
+  "created_at": "2026-12-15T12:01:02.000Z",
+  "updated_at": "2026-12-15T12:07:14.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "reranker",
+    "cross-encoder",
+    "text-ranking",
+    "rag",
+    "information-retrieval",
+    "semantic-search",
+    "beir",
+    "jina-reranker-alternative",
+    "jina-reranker-v3-alternative",
+    "english",
+    "en",
+    "dataset:HuggingFaceFW/fineweb",
+    "dataset:embedding-data/SPECTER",
+    "base_model:Qwen/Qwen3-Reranker-0.6B",
+    "base_model:finetune:Qwen/Qwen3-Reranker-0.6B",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 595776512,
+  "parameters_human": "595.8M",
+  "storage_bytes": 1203372518,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-Reranker-0.6B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Reranking (BM25 top-100)",
+      "dataset": "BEIR scifact (test, 300 queries)",
+      "metric": "nDCG@10",
+      "value": 0.75
+    },
+    {
+      "task": "Reranking (BM25 top-100)",
+      "dataset": "BEIR nfcorpus (test, 300 queries)",
+      "metric": "nDCG@10",
+      "value": 0.3558
+    },
+    {
+      "task": "Reranking (BM25 top-100)",
+      "dataset": "BEIR fiqa (test, 300 queries)",
+      "metric": "nDCG@10",
+      "value": 0.4027
+    },
+    {
+      "task": "Reranking (BM25 top-100)",
+      "dataset": "BEIR arguana (test, 300 queries)",
+      "metric": "nDCG@10",
+      "value": 0.7323
+    },
+    {
+      "task": "Reranking (BM25 top-100)",
+      "dataset": "BEIR scidocs (test, 300 queries)",
+      "metric": "nDCG@10",
+      "value": 0.1936
+    },
+    {
+      "task": "Reranking (BM25 top-100)",
+      "dataset": "BEIR trec-covid (test, 50 queries)",
+      "metric": "nDCG@10",
+      "value": 0.8053
+    },
+    {
+      "task": "Reranking (BM25 top-100)",
+      "dataset": "BEIR, mean of 6 sets",
+      "metric": "nDCG@10 (mean)",
+      "value": 0.54
+    }
+  ],
+  "sources": []
+}

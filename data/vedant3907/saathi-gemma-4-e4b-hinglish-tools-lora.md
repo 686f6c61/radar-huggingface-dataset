@@ -2,111 +2,103 @@
 
 ## Resumen
 
-Saathi es un adaptador LoRA sobre Gemma 4 E4B-it (en su variante instruct cuantizada a 4 bits de Unsloth) que convierte un modelo generalista en un asistente de telefono especializado en hinglish, es decir, conversaciones que mezclan hindi y ingles escritas en alfabeto latino. Lo desarrolla Vedant Rajpurohit bajo el identificador Vedant3907 y resuelve un problema muy concreto: que un asistente movil entienda peticiones coloquiales y desordenadas de usuarios indios y las traduzca en llamadas a herramientas de apps reales (pagos UPI, recargas, estado de PNR de trenes, taxis, comida, alarmas, meteorologia, marcadores de cricket).
+Saathi es un adaptador LoRA sobre Gemma 4 E4B-it (en su variante cuantizada a 4 bits de Unsloth) que convierte el modelo base en un asistente de movil orientado a usuarios indios que se comunican en Hinglish, es decir, hindi y ingles mezclados en escritura latina. Lo desarrolla Vedant Rajpurohit (usuario Vedant3907 de Hugging Face) como parte de una coleccion de modelos Hinglish para chat, tool calling y comedia.
 
-El modelo no es un LLM desde cero, sino un adaptador PEFT de rango 64 entrenado con QLoRA sobre las capas de atencion y MLP del modelo base, que se mantiene congelado en 4 bits. El resultado es un adaptador de aproximadamente 0,6 GB que se carga encima de Gemma 4 E4B-it y que anade la capacidad de function calling en hinglish sin sacrificar el resto de capacidades del modelo original.
+El adaptador resuelve un problema concreto: que un asistente movil entienda peticiones coloquiales y mezcladas de idioma y traduzca correctamente la intencion a llamadas a funciones sobre 39 herramientas de apps indias (pagos UPI, recargas, estado de PNR de trenes, taxis, comida, alarmas, meteorologia, marcador de cricket, etc.). Se entrena con QLoRA de rango 64 y alpha 16 sobre todas las capas de atencion y MLP, en tres fases sucesivas: conversacion Hinglish, tool calling y una ronda de correccion centrada en peticiones multitarea y en preguntar antes de adivinar.
 
-Su relevancia actual es doble: por un lado demuestra un flujo de trabajo de especializacion barato (LoRA sobre un modelo pequeno cuantizado) para un dominio linguistico y funcional muy concreto; por otro, documenta de forma honesta sus limites, incluyendo casos en los que el adaptador empeora respecto al modelo base (peticiones con dos tareas y peticiones con datos incompletos). Es un proyecto de investigacion y demostracion, no un componente listo para produccion sin capas de validacion.
+Es relevante porque demuestra que un ajuste ligero y de bajo coste (el repositorio ocupa 0,6 GB) sobre un modelo pequeno cuantizado puede mejorar de forma notable el rendimiento en un dominio linguistico y funcional muy especifico, con mejoras de entre 10 y 30 puntos en sus propios conjuntos de evaluacion frente al modelo base sin adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Gemma 4 E4B-it |
-| Parametros totales | no disponible (adaptador LoRA; el modelo base no se especifica en la informacion) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 8192 tokens (max_seq_length usado en la carga de ejemplo) |
-| Tipos de cuantizacion | base en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
-| Idiomas soportados | hi, en (hinglish en alfabeto latino; algo de devanagari) |
-| Licencia | gemma |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en formato Unsloth 4-bit |
-| Rango LoRA | 64, alpha 16, rsLoRA |
-| Herramientas | 39 herramientas de apps moviles indias (tools.json) |
-| Tamano del repo | 0,6 GB |
-| Libreria | peft |
-| Decodificacion recomendada | greedy (do_sample=False) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Gemma 4 E4B-it; QLoRA con rango 64, alpha 16, rsLoRA, aplicado a todas las capas de atencion y MLP |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base es Gemma 4 E4B-it, tamano exacto de parametros no disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible de forma explicita; el ejemplo de uso configura max_seq_length=8192 |
+| Tipos de cuantizacion | Modelo base cargado en 4 bits (bnb-4bit); el adaptador se distribuye en safetensors |
+| Idiomas soportados | Hindi y ingles (Hinglish en escritura romana; maneja algo de devanagari) |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Gemma 4 E4B-it, un transformer decoder-only de la familia Gemma 4 en variante instruct. El entrenamiento usa QLoRA con rango 64, alpha 16 y rsLoRA, cubriendo todas las capas de atencion y MLP. El modelo base se mantiene cuantizado a 4 bits y congelado, y solo se entrenan las matrices de bajo rango, lo que explica el reducido tamano del artefacto (0,6 GB) frente al modelo completo.
+El modelo es un adaptador LoRA entrenado con QLoRA sobre `unsloth/gemma-4-E4B-it-unsloth-bnb-4bit`, una version de 4 bits de Gemma 4 E4B instruct. El adaptador usa rango 64, alpha 16 y rsLoRA, y se aplica a todas las capas de atencion y MLP. El entrenamiento se hizo con Unsloth y sigue un linaje por fases: primero H1 (conversacion Hinglish), despues T1 (tool calling) y finalmente T1-fix (correccion de multitarea y de "preguntar antes de adivinar").
 
-El entrenamiento se hizo en tres etapas encadenadas: primero H1, con unas 12.700 conversaciones en hinglish para adaptar el registro y el idioma; despues T1, con unas 18.000 conversaciones de tool calling sobre 39 herramientas, incluyendo multi-turno, busqueda de contactos, rechazos y casos en los que hay que pedir un dato que falta; y finalmente T1-fix, con 4.398 conversaciones centradas en peticiones con dos tareas en un mismo mensaje y en preguntar antes de adivinar. Los datos son sinteticos y revisados con scripts, sin conversaciones personales ni privadas, y se eliminaron near-duplicates de los conjuntos de test para evitar contaminacion. No se menciona uso de RLHF ni DPO; el ajuste es supervisado.
-
-La innovacion practica no esta en la arquitectura sino en el pipeline: especializacion por etapas sobre un modelo pequeno cuantizado, con un system prompt fijo que incluye la fecha del dia y con instrucciones explicitas de formato para argumentos (fechas YYYY-MM-DD, horas HH:MM, importes numericos). El autor recomienda greedy decoding y advierte de que, al devolver resultados de herramientas, cada llamada debe llevar un id (call_1, etc.) y el mensaje de resultado el mismo tool_call_id, porque de lo contrario la plantilla de chat de Gemma puede mezclar resultados.
+Los datos son chats sinteticos de Hinglish escritos y revisados con scripts, sin conversaciones personales ni privadas: aproximadamente 12.700 chats de conversacion Hinglish en la fase H1, unos 18.000 chats de tool calling sobre 39 herramientas en T1 (incluyendo multiturno, busqueda de contactos, rechazos y casos de pedir detalles faltantes) y 4.398 chats en T1-fix centrados en dos tareas en un mismo mensaje. No se mencionan datos de RLHF, DPO ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en hinglish (hindi e ingles mezclados en alfabeto latino), con tolerancia a algunas entradas en devanagari.
-- Function calling y tool calling sobre un catalogo de 39 herramientas de apps moviles indias: pagos UPI, recargas, consulta de PNR de trenes, taxis, comida, alarmas, meteorologia y marcadores de cricket.
-- Extraccion de argumentos con formato controlado: fechas en YYYY-MM-DD, horas en formato de 24 horas y cantidades como numeros.
-- Conversaciones multi-turno con memoria del contexto de la sesion.
-- Peticiones con varias tareas en un mismo mensaje: el modelo puede emitir varias llamadas a herramientas, aunque su rendimiento en este caso es inferior al del modelo base.
-- Comportamiento de clarificacion: puede preguntar por un dato que falta en lugar de inventarlo, aunque no de forma fiable.
-- Busqueda de contactos y gestion de rechazos cuando ninguna herramienta encaja, respondiendo de forma conversacional.
-- Modo thinking desactivable mediante el parametro enable_thinking de la plantilla de chat (en la carga de ejemplo se usa desactivado).
+- Generacion de texto conversacional en Hinglish (hindi e ingles mezclados en escritura romana), con manejo parcial de devanagari.
+- Tool calling y function calling sobre 39 herramientas de apps moviles indias (pagos UPI, recargas, PNR de trenes, taxis, comida, alarmas, meteorologia, marcador de cricket, navegacion, etc.).
+- Razonamiento multiturno y multi-step: encadena llamadas a herramientas con resultados intermedios y mantiene el contexto de la conversacion.
+- Peticiones multitarea: puede emitir varias llamadas a herramientas en un mismo turno, aunque con limitaciones (ver seccion de limitaciones).
+- Gestion de detalles faltantes: en teoria pregunta al usuario cuando falta un dato obligatorio, en lugar de inventarlo, aunque no siempre lo cumple.
+- Formato estructurado de argumentos: fechas en YYYY-MM-DD, horas en HH:MM de 24 horas y cantidades como numeros.
+- Modo thinking desactivado en los ejemplos de uso (enable_thinking=False), con plantilla de chat de Gemma y soporte de la lista de herramientas en el prompt.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de pagos UPI en una app movil: el modelo traduce frases como "Rahul ko 500 bhej do" en una llamada a la herramienta de transferencia con el importe y el destinatario correctos. Es adecuado porque el adaptador fue entrenado especificamente con este tipo de peticiones coloquiales y formatos de argumento, aunque requiere validacion del importe en codigo antes de ejecutar.
-- Consulta de estado de trenes por PNR: el usuario dicta un numero de PNR en una frase desordenada y el modelo emite check_pnr_status con el numero extraido. Encaja por el entrenamiento multi-turno y por el formato estricto de argumentos, pero conviene validar que el PNR tenga 10 digitos.
-- Recargas de movil y servicios: peticiones como "mera Jio recharge kar do 199 ka" se convierten en llamadas con operador e importe. Util para integrarlo en el flujo de un asistente de operador o de una app de recargas con confirmacion previa.
-- Reserva de taxis y navegacion: el modelo genera navigate_to o la herramienta de taxi correspondiente con el destino como argumento. Apropiado para asistentes de movilidad, con la salvedad de que con destinos vagos puede pedir aclaracion en lugar de navegar.
-- Alarmas y recordatorios: "kal subah 6 baje ka alarm laga de" se transforma en una llamada con fecha y hora en formato 24 horas. Es uno de los casos mas limpios porque el formato de argumento es inequivoco.
-- Informacion cotidiana (meteorologia y cricket): el modelo puede encadenar una llamada a la herramienta de tiempo o de marcador y redactar la respuesta en hinglish. Adecuado para asistentes de voz o chat de bajo riesgo donde no hay transacciones economicas.
-- Prototipado de asistentes para lenguas code-mixed: sirve como referencia para equipos que quieran replicar el pipeline (H1 conversacional, T1 de herramientas, T1-fix de correccion) sobre otros modelos pequenos y otros dominios linguisticos.
+- Asistente de voz o chat para pagos UPI: el modelo traduce frases como "Sharma ji ko 500 bhej de" a una llamada `send_money` con destinatario y cantidad, y puede encadenar la confirmacion antes de ejecutar. Es adecuado porque fue entrenado especificamente sobre herramientas de pago indias y Hinglish coloquial.
+- Consulta de estado de trenes por PNR: el modelo extrae el numero de PNR de una frase desordenada y llama a `check_pnr_status`; despues resume la respuesta en Hinglish. Util para asistentes de viaje o bots de atencion al cliente ferroviaria.
+- Navegacion y taxis: convierte "Andheri station ka rasta dikha" en `navigate_to(destination="Andheri station")` y responde con distancia y tiempo. Apropiado para integraciones con apps de mapas o transporte.
+- Gestion de alarmas y recordatorios: interpreta "kal subah 6 baje ka alarm laga de" y genera la llamada con fecha y hora en formato normalizado. Encaja en asistentes personales de movil.
+- Consulta de meteorologia y marcador de cricket: responde a preguntas cotidianas en Hinglish llamando a las herramientas correspondientes, con resumenes breves y naturales.
+- Pedidos de comida a domicilio: mapea peticiones como "biryani mangwa do" a la herramienta de pedido con los argumentos adecuados, siempre que se anada un paso de confirmacion en codigo.
+- Prototipado de asistentes para mercados indios: sirve como base para equipos que quieran evaluar tool calling en Hinglish antes de invertir en un modelo mayor o en datos propios.
 
 ## Benchmarks y rendimiento
 
-El autor publica puntuaciones sobre sus propios conjuntos de test en hinglish, comparando el adaptador con el mismo modelo base sin adaptador y con el mismo prompt. No son benchmarks academicos estandar y no se han validado de forma independiente.
+Resultados publicados por el autor en sus propios conjuntos de prueba Hinglish (mayor es mejor). "Plain Gemma" es el mismo modelo base con el mismo prompt y sin adaptador.
 
-| Conjunto de test | Saathi (adaptador) | Gemma 4 E4B sin adaptador |
+| Conjunto de prueba | Saathi (este adaptador) | Plain Gemma 4 E4B |
 |---|---|---|
-| realchat (mensajes estilo real) | 89,7 | 80,9 |
+| realchat (mensajes de estilo real) | 89,7 | 80,9 |
 | single tool call | 85,5 | 73,4 |
 | holdout single | 87,5 | 59,4 |
 | multi-turn | 91,4 | 73,3 |
 | holdout multi-turn | 92,9 | 64,3 |
-| breakit (entradas complicadas) | 83,6 | 65,0 |
-| breakit2 (entradas complicadas) | 74,0 | 61,6 |
-| dos tareas en un mensaje | 50 % | 60 % |
-| pregunta cuando falta un dato (breakit) | 66,2 | 73,8 |
+| breakit (entradas dificiles) | 83,6 | 65,0 |
+| breakit2 (entradas dificiles) | 74,0 | 61,6 |
+| two tasks in one message | 50 % | 60 % |
+| asks when detail is missing (breakit) | 66,2 | 73,8 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el adaptador pesa unos 0,6 GB, pero requiere cargar el modelo base Gemma 4 E4B-it en 4 bits. El consumo exacto del base no se especifica en la informacion; con cuantizacion de 4 bits es razonable esperar un rango de 3 a 5 GB para el base mas el adaptador, aunque esta cifra es una estimacion y no un dato publicado.
-- GPU recomendadas: no disponible en la informacion. Por el tamano del modelo base, una GPU de consumo con 8 GB o mas deberia ser suficiente en 4 bits, pero el autor no lo confirma.
-- Cabe en GPU de consumo: probablemente si, en configuracion 4-bit, aunque no se documenta una GPU concreta probada.
-- Opciones de despliegue: carga mediante Unsloth (FastModel) y PEFT (PeftModel.from_pretrained), tal como muestra el ejemplo del autor. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
-- Latencia y throughput: no disponible.
-- Nota de integracion: se recomienda greedy decoding y max_seq_length de 8192; el ejemplo usa max_new_tokens=300.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base se carga en 4 bits con `load_in_4bit=True`, lo que reduce el consumo frente a la version en precision completa. El repositorio del adaptador ocupa 0,6 GB.
+- GPU recomendadas: no disponibles; al ser un modelo base de 4 bits, es probable que quepa en GPUs de consumo, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: no confirmado en la informacion proporcionada.
+- Opciones de despliegue: el ejemplo oficial usa Unsloth (`FastModel.from_pretrained` con `load_in_4bit=True`) y PEFT (`PeftModel.from_pretrained`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- Nota de uso: se recomienda decodificacion greedy (`do_sample=False`) y una longitud maxima de secuencia de 8192 en el ejemplo.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros adaptadores o modelos en la informacion disponible. La unica referencia de comparacion es el propio modelo base sin adaptador, cuyos resultados aparecen en la tabla de benchmarks: el adaptador mejora en todos los conjuntos salvo en "dos tareas en un mensaje" (50 % frente a 60 %) y en "pregunta cuando falta un dato" (66,2 frente a 73,8), donde el base es mejor.
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en Hinglish tool calling | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Saathi (este adaptador) | LoRA sobre Gemma 4 E4B-it | 8192 tokens | Tool calling en hinglish, 39 herramientas | gemma | Hugging Face |
-| Gemma 4 E4B-it (base) | no disponible | no disponible | LLM generalista instruct | gemma | Hugging Face |
-| Otros adaptadores comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Saathi (este adaptador) | Adaptador LoRA sobre Gemma 4 E4B-it (4 bits) | No disponible (ejemplo con 8192) | 85,5 en single tool call; 91,4 en multi-turn (pruebas propias) | Gemma | Hugging Face, 35 descargas |
+| Gemma 4 E4B-it (base, sin adaptador) | Gemma 4 E4B-it | No disponible | 73,4 en single tool call; 73,3 en multi-turn (pruebas propias) | Gemma | Hugging Face |
+| Otros modelos Hinglish de la coleccion del autor | No disponible | No disponible | No disponible | No disponible | Hugging Face (coleccion Hinglish AI) |
+
+No se dispone de datos de comparativas con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una demostracion de investigacion: el propio autor advierte de que no debe conectarse a pagos, reservas o mensajes reales sin un paso de confirmacion.
-- Puede inventar valores que faltan. En pruebas en vivo, tras varios turnos de charla, a veces rellena un dato en lugar de preguntarlo: por ejemplo, llama a check_pnr_status con una palabra en vez de un PNR de 10 digitos, o envia 1000 rupias cuando no se indico importe. Ocurrio en torno al 6-7 % de los casos complicados (el base, alrededor del 8 %). Hay que validar los argumentos en codigo y pedir confirmacion explicita antes de cualquier operacion con dinero, reserva o mensaje.
-- Con dos tareas en un mismo mensaje suele ejecutar solo la primera cuando usan herramientas distintas; en este aspecto rinde peor que el modelo base (50 % frente a 60 %).
-- Con lugares vagos ("Mumbai ka rasta dikhado") puede hacer una pregunta de aclaracion en lugar de navegar.
-- Entrenado sobre todo con conversaciones sinteticas y revisadas manualmente; la ortografia, la jerga y las mezclas regionales de usuarios reales pueden ser mas amplias que los datos de entrenamiento.
-- Usa formas verbales masculinas ("karta hoon") y puede fallar ocasionalmente en la concordancia de genero.
-- Los resultados de herramientas de los ejemplos provienen de apps falsas: el modelo no tiene acceso real a ningun servicio.
-- Licencia gemma: el uso comercial y la redistribucion estan sujetos a los terminos de la licencia de Gemma, que conviene revisar antes de integrarlo en un producto.
-- No se han publicado evaluaciones independientes de los benchmarks del autor; las cifras son sobre conjuntos de test propios.
+- Es una demo de investigacion: el autor advierte explicitamente de que no se conecte a pagos, reservas o mensajes reales sin un paso de confirmacion.
+- Puede inventar valores faltantes: en pruebas en vivo, tras varios turnos de charla, a veces rellena un dato en lugar de preguntar (por ejemplo, llama a `check_pnr_status` con una palabra en vez de un PNR de 10 digitos, o envia 1000 rupias sin que se hayan indicado). Ocurrio en torno al 6-7 % de los casos dificiles (Gemma base: alrededor del 8 %). Conviene validar los argumentos en codigo y pedir confirmacion "Haan/Nahi?" antes de cualquier accion con dinero, reserva o mensaje.
+- Peticiones con dos tareas en un mismo mensaje: a menudo solo ejecuta la primera cuando las dos usan herramientas distintas (50 % frente al 60 % del modelo base).
+- Lugares vagos: ante peticiones como "Mumbai ka rasta dikhado" puede hacer una pregunta aclaratoria en lugar de navegar.
+- Sesgo de datos: entrenado sobre todo con chats sinteticos de Hinglish revisados a mano; la ortografia, la jerga y las mezclas regionales de usuarios reales pueden ser mas amplias que los datos de entrenamiento.
+- Genero: Saathi habla con formas masculinas ("karta hoon") y puede desviarse ocasionalmente.
+- Resultados de herramientas simulados: los ejemplos usan apps falsas y el modelo no tiene acceso real a ningun servicio.
+- Licencia Gemma: conviene revisar los terminos de la licencia Gemma para uso comercial y redistribucion.
+- No hay datos publicados sobre sesgos adicionales, riesgos de alucinacion fuera del dominio de herramientas ni limitaciones de contexto mas alla de las indicadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Vedant3907/saathi-gemma-4-e4b-hinglish-tools-lora
+- Hugging Face: https://huggingface.co/Vedant3907/saathi-gemma-4-e4b-hinglish-tools-lora
+- Coleccion Hinglish AI del autor: https://huggingface.co/collections/Vedant3907/hinglish-ai-6a537b9d9a51be312a9d66a9
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E4B-it-unsloth-bnb-4bit
-- Repositorio del adaptador con tools.json: incluido en el propio repo de Hugging Face del modelo
-- Paper, blog o demo adicionales: no disponible en la informacion proporcionada

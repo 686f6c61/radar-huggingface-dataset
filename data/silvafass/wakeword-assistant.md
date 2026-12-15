@@ -2,11 +2,11 @@
 
 ## Resumen
 
-El repositorio silvafass/wakeword-assistant es una publicacion alojada en Hugging Face por el usuario silvafass. La unica informacion verificable que acompana al repositorio es su licencia (Apache 2.0) y la etiqueta de formato onnx, ademas de la region declarada (us). El nombre del repositorio sugiere, por convencion de nomenclatura, un componente relacionado con la deteccion de palabras de activacion (wake word) y asistentes de voz, pero esta interpretacion no esta confirmada por ninguna documentacion del autor.
+`silvafass/wakeword-assistant` es un repositorio publicado en Hugging Face por el usuario silvafass, etiquetado con el formato ONNX y licencia Apache 2.0. Por el identificador y las etiquetas, apunta a un componente de deteccion de palabra de activacion (wake word) para asistentes de voz, aunque la model card no aporta descripcion tecnica alguna: el unico contenido del README es la declaracion de licencia.
 
-El propio autor no ha publicado model card: el README se limita a la linea de metadatos de licencia. No hay pipeline declarado, no hay idiomas declarados, no hay descripcion de arquitectura, tamano de parametros ni longitud de contexto. El tamano del repositorio figura como 0,0 GB y las metricas de uso son cero descargas y cero likes en la fecha de los metadatos.
+El repositorio no incluye informacion sobre arquitectura, parametros, datos de entrenamiento ni rendimiento. El tamano del repositorio indicado es de 0.0 GB, lo que sugiere que no contiene pesos descargables o que el dato no esta actualizado. Tiene 0 descargas y 0 likes, y no consta pipeline asignado.
 
-Se trata, por tanto, de un repositorio sin contenido tecnico publico suficiente para evaluar el modelo. Cualquier afirmacion sobre sus capacidades, entrenamiento o rendimiento seria especulativa y no debe usarse para decidir una integracion en produccion. Esta ficha documenta ese vacio de informacion de forma explicita.
+Su relevancia actual es muy limitada como modelo evaluable: sin model card ni artefactos verificables, no es posible determinar que problema resuelve ni como integrarlo. Se documenta aqui como ficha de referencia con los datos disponibles y las carencias explicitadas.
 
 ## Especificaciones tecnicas
 
@@ -16,77 +16,62 @@ Se trata, por tanto, de un repositorio sin contenido tecnico publico suficiente 
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (formato ONNX declarado en tags) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | onnx (segun etiqueta del repositorio) |
-
-Otros metadatos verificables: autor silvafass, tamano del repositorio 0,0 GB, region declarada us, 0 descargas, 0 likes, creado el 2026-09-21 y actualizado el 2026-09-21.
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (segun tags del repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe arquitectura alguna (transformer, MoE, SSM o hibrida), ni el volumen de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o destilacion.
+No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. La unica pista tecnica es la etiqueta `onnx`, que indica que el artefacto, si existe, esta en formato ONNX, habitual para inferencia optimizada en CPU, movil o dispositivos embebidos en tareas de deteccion de audio.
 
-El unico indicio estructural es la etiqueta onnx, que implica que los pesos se distribuyen en formato Open Neural Network Exchange y que, por tanto, estan pensados para ejecutarse con ONNX Runtime y no necesariamente con las librerias habituales de transformers. Se desconoce si el grafo exportado corresponde a un clasificador de audio, a un modelo de lenguaje o a otro tipo de componente.
+Tampoco hay datos sobre el conjunto de entrenamiento, el numero de tokens o muestras, ni sobre tecnicas de ajuste como RLHF o DPO. No es posible confirmar si el repositorio contiene un modelo entrenado o solo una estructura de proyecto.
 
 ## Capacidades
 
-- No disponible. La informacion proporcionada no permite confirmar ninguna capacidad concreta.
-- No hay evidencia de generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay evidencia de soporte de tool calling ni function calling.
-- No hay evidencia de soporte para agentes o razonamiento multi-paso.
-- No hay evidencia de capacidades multilingues ni de idiomas cubiertos.
-- No hay evidencia de modos especiales (thinking mode, audio, vision).
-- La etiqueta onnx sugiere compatibilidad con el ecosistema ONNX Runtime, lo cual es un requisito de despliegue, no una capacidad funcional.
+- No hay capacidades documentadas en la model card.
+- Por el identificador (`wakeword-assistant`) y el formato ONNX, es plausible que se trate de un detector de palabra de activacion para asistentes de voz, pero no hay confirmacion tecnica en la informacion disponible.
+- No consta soporte de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes.
+- No consta soporte multilingue.
+- No consta ninguna capacidad especial (modo de razonamiento, audio, vision).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la tarea del modelo, su interfaz de entrada y salida, su tamano y sus requisitos de computo. Enumerar escenarios como atencion al cliente, generacion de codigo o transcripcion de audio seria inventar capacidades no documentadas.
+Los casos de uso son hipoteticos y dependen de que el repositorio contenga realmente un modelo funcional, algo que no se puede verificar con la informacion disponible.
 
-Unicamente cabe senalar lo siguiente:
-
-- Evaluacion previa del repositorio: antes de cualquier integracion, inspeccionar el contenido del repositorio (que figura como 0,0 GB) para comprobar si contiene realmente artefactos onnx utilizables o si esta vacio.
-- Contacto con el autor: solicitar la model card, el grafo ONNX y ejemplos de entrada y salida antes de considerar su uso.
-- Prototipado experimental en local: si finalmente se confirma que es un detector de palabra de activacion, el formato ONNX permitiria probarlo con ONNX Runtime en CPU.
-
-Cualquier otro caso de uso queda pendiente de que el autor publique documentacion tecnica.
+- Deteccion de palabra de activacion en asistentes de voz locales: si el artefacto ONNX implementa un clasificador de audio, se usaria como primera etapa de un pipeline de voz que activa la grabacion al detectar una frase clave, ejecutandose en CPU o dispositivos embebidos.
+- Integracion en aplicaciones moviles: el formato ONNX permite despliegue con ONNX Runtime en Android o iOS para activacion por voz sin conexion.
+- Sistemas de domotica: activacion de rutinas locales mediante una palabra clave, con procesamiento en un dispositivo de bajo consumo como una Raspberry Pi.
+- Kioscos interactivos: deteccion continua de una frase de activacion para iniciar una sesion de atencion al cliente en un terminal fisico.
+- Automatizacion de escritorio: disparador de comandos o scripts en un equipo personal mediante voz, combinado con un motor de reconocimiento de voz posterior.
+- Evaluacion de pipelines de audio: uso como componente de referencia en pruebas de sistemas de voz, siempre que se documenten sus metricas de falsos positivos y negativos, hoy no disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de metricas propias de deteccion de audio (por ejemplo, tasa de falsos positivos por hora). No se deben asumir cifras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y la arquitectura.
+- VRAM estimada: no disponible; al no conocerse el tamano del modelo ni si existen pesos, no se puede estimar.
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable con la informacion actual.
-- Opciones de despliegue: el formato onnx es compatible de forma generica con ONNX Runtime (CPU y GPU), y potencialmente con conversiones a otros runtimes; no consta soporte verificado en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el formato ONNX sugerido por las etiquetas permitiria, en principio, usar ONNX Runtime; no hay confirmacion de que existan artefactos desplegables. No consta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar alternativas comparables porque se desconocen la tarea, el tamano y el dominio del modelo. En el ambito de la deteccion de palabras de activacion existen soluciones abiertas de referencia (por ejemplo, openWakeWord o Porcupine), pero compararlas con este repositorio carece de base objetiva al no existir especificaciones publicadas de silvafass/wakeword-assistant.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (deteccion de palabra de activacion en ONNX), y las carencias de la model card impiden establecer una comparacion fundamentada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, datos de entrenamiento, evaluacion ni uso previsto.
-- Repositorio de 0,0 GB: existe la posibilidad de que no contenga artefactos descargables.
-- Cero descargas y cero likes: no hay evidencia de uso, validacion por terceros ni mantenimiento por parte de la comunidad.
-- Sesgos conocidos: no disponibles, al no documentarse el dataset de entrenamiento.
-- Riesgo de alucinacion: no evaluable sin conocer la tarea del modelo.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia Apache 2.0: permite uso comercial y modificacion, con obligacion de conservar avisos de copyright y licencia y de indicar cambios. No obstante, la licencia no acredita la calidad ni la legalidad de los datos de entrenamiento, que no se declaran.
-- Riesgo de cadena de suministro: al ser un repositorio sin documentacion, no es posible auditar el origen de los pesos ni verificar que el grafo ONNX no contenga operadores inesperados. Se recomienda inspeccionar el grafo antes de ejecutarlo en entornos de produccion.
-- No apto para produccion en su estado actual por falta de informacion verificable.
+- La model card no contiene descripcion tecnica: solo la linea de licencia. No hay informacion sobre arquitectura, entrenamiento ni evaluacion.
+- El tamano del repositorio es de 0.0 GB, lo que sugiere ausencia de pesos o un dato desactualizado; conviene verificar los archivos antes de cualquier uso.
+- No hay datos de sesgo, tasas de falsos positivos o negativos, ni condiciones de audio recomendadas.
+- Riesgo de alucinacion no aplicable si el modelo es un clasificador de audio, pero no se puede confirmar la naturaleza del artefacto.
+- La licencia Apache 2.0 permite uso comercial con atribucion y sin garantia; sin embargo, la ausencia de documentacion impide evaluar riesgos de produccion.
+- No consta soporte de idiomas ni de contextos de audio concretos.
+- El repositorio tiene 0 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/silvafass/wakeword-assistant
-- Model card: no disponible (el README solo contiene la linea de licencia)
-- Paper: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
-- Documentacion de ONNX Runtime (referencia generica del formato): https://onnxruntime.ai/
-- Documentacion de la licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-
-Nota: los resultados de busqueda web proporcionados no guardan relacion con el modelo; corresponden a hilos de un foro esloveno sobre la red academica ARNES y no aportan informacion util sobre este repositorio.

@@ -2,78 +2,94 @@
 
 ## Resumen
 
-CROWN-Krea2-Douyin-Babe-OOTD es un LoRA de estilo y retrato para el modelo base Krea 2, desarrollado por el usuario NineCrowns (S3ckn11g0r en Hugging Face). No es un modelo de lenguaje ni un modelo fundacional: es un adaptador de bajo rango (rank 64) que se aplica sobre Krea 2 (Turbo y Raw) para especializar la generación text-to-image en retratos fotorrealistas de estética "Douyin" (influencer de belleza de Asia Oriental) y fotografías de moda OOTD (outfit of the day) en plano de tres cuartos.
+CROWN-Krea2-Douyin-Babe-OOTD es un adaptador LoRA de estilo y estética para generación de imagen a texto, creado por el usuario S3ckn11g0r (marca NineCrowns / CROWN) sobre el modelo base krea/Krea-2-Turbo. Su propósito es reproducir el aspecto de retratos y fotografías de moda OOTD (outfit of the day) propios de influencers de Douyin, con rostros de rasgos de Asia Oriental, piel con textura real y prendas con detalle de tejido nítido.
 
-El adaptador se entrenó a resolución nativa 1024×1536 sobre 295 imágenes de alta nitidez, cada una descrita individualmente con Qwen3-VL, en un clúster de 8×NVIDIA B200. Su innovación declarada es una arquitectura "blocks-only": solo se entrenan las 224 capas SingleStreamBlock mientras el TextFusionTransformer permanece congelado, con el objetivo de preservar microcontraste y evitar el desenfoque en primeros planos.
+El adaptador se entrenó a resolución nativa de 1024×1536 con un rango de LoRA de 64 y un conjunto de 295 imágenes etiquetadas individualmente con Qwen3-VL, filtrando previamente por nitidez (Laplacian >= 85). La innovación declarada por el autor es una arquitectura de entrenamiento que congela por completo el bloque TextFusionTransformer y solo actualiza las 224 capas SingleStreamBlock, con el objetivo de evitar el desenfoque en primeros planos.
 
-Es relevante para quien necesite generar retratos de moda con acabado fotográfico consistente y un estilo facial concreto, con inferencia rápida (8 pasos en Krea 2 Turbo). El repositorio ocupa 0,5 GB y el único peso publicado es un safetensors de 435,94 MB. No se han publicado métricas de benchmarks ni datos de rendimiento cuantitativo.
+Es relevante ahora porque los LoRA de estética hiperrealista para modelos de difusión de última generación permiten a estudios pequeños y creadores individuales obtener resultados de calidad comercial sin reentrenar el modelo base, y porque este adaptador está calibrado específicamente para la inferencia rápida de 8 pasos de Krea 2 Turbo (CFG 1.0, mu 1.15), lo que reduce el coste computacional por imagen.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Krea 2; entrenamiento restringido a las 224 capas SingleStreamBlock, TextFusionTransformer congelado |
-| Parametros totales | no disponible (peso publicado de 435,94 MB; rango 64) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image) |
-| Tipos de cuantizacion | no disponible (se distribuye en safetensors, presumiblemente bf16/fp16; no se documentan variantes GGUF ni FP8) |
-| Idiomas soportados | no disponible (prompts en ingles y chino en la model card; el modelo base no documenta cobertura linguistica) |
-| Licencia | bespoke-lora-license (licencia personalizada del autor; enlace a civitai.com/user/NineCrowns) |
-| Formato de pesos | safetensors (`CROWN_Krea2_Douyin_Babe_Edgy_OOTD_V1_r64.safetensors`, SHA256 0FFF3B53987A2CFB4D08453CF20CB18795855EA27D8D7964A3C7562E791BE47B) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión de imagen a texto; el autor indica que solo se entrenan las 224 capas SingleStreamBlock y se congela el TextFusionTransformer |
+| Parámetros totales | No disponible (el fichero de pesos ocupa 435,94 MB en safetensors, con rango 64) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
+| Tipos de cuantización | No disponible; el adaptador se distribuye en safetensors y se aplica sobre el base en bf16 (krea2_turbo_bf16.safetensors o krea2_raw_bf16.safetensors) |
+| Idiomas soportados | No disponible (el prompt de instancia y las etiquetas de entrenamiento están en inglés; la documentación está en inglés y chino) |
+| Licencia | bespoke-lora-license (etiqueta "other" en Hugging Face, con enlace a civitai.com/user/NineCrowns) |
+| Formato de pesos | safetensors (CROWN_Krea2_Douyin_Babe_Edgy_OOTD_V1_r64.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 64 aplicado sobre Krea 2. La decisión técnica documentada por el autor es entrenar exclusivamente las 224 capas SingleStreamBlock y mantener el TextFusionTransformer completamente congelado ("100% frozen/zero"). El objetivo declarado es doble: conservar el microcontraste de la imagen y evitar el desenfoque en retratos de primer plano, un problema habitual al especializar modelos de difusión en caras.
+El modelo es un adaptador LoRA de rango 64 entrenado sobre krea/Krea-2-Turbo, con compatibilidad declarada también con krea2_raw_bf16.safetensors. El autor describe un esquema de "Blocks-Only Architecture" en el que únicamente se actualizan las 224 capas SingleStreamBlock del modelo base mientras el TextFusionTransformer permanece congelado y a cero. Según la model card, esta decisión busca preservar el microcontraste y eliminar el emborronado típico en retratos en primer plano.
 
-El dataset consta de 295 retratos de belleza y moda de Asia Oriental, filtrados por nitidez con un umbral de Laplaciano >= 85 y descritos individualmente con Qwen3-VL. El entrenamiento se realizó a 1024×1536 en un clúster de 8×NVIDIA B200. El adaptador se ajustó con el adaptador de de-destilación de Ostris para permitir inferencia nativa en 8 pasos con CFG 1.0 sobre `krea2_turbo_bf16.safetensors`, y se declara compatible con `krea2_raw_bf16.safetensors` a 28 pasos y CFG 3.5. No se especifican el número de pasos de entrenamiento, el optimizador, la tasa de aprendizaje ni la composición exacta del dataset más allá del recuento y el filtro de nitidez.
+El entrenamiento se realizó en un clúster de 8×NVIDIA B200 a resolución nativa de 1024×1536. El conjunto de datos son 295 imágenes de retrato y moda de estética Douyin, filtradas por nitidez con un umbral de Laplacian >= 85 y etiquetadas una a una con Qwen3-VL. El adaptador se ajustó con el adaptador de de-destilación de Ostris para mantener la calidad en la inferencia de 8 pasos propia de Krea 2 Turbo. No se detallan en la información disponible el número total de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo de difusión de imagen).
 
 ## Capacidades
 
-- Generación text-to-image de retratos fotorrealistas de estética Douyin mediante el trigger `crown_babe_face` (primeros planos: estructura facial, poros, luces de iris, mechones de pelo).
-- Fotografía de moda OOTD en plano de tres cuartos mediante el trigger `crown_babe_ootd` (proporciones de cintura a cadera, manos de cinco dedos, texturas de punto, seda, terciopelo y denim).
-- Inferencia rápida en 8 pasos con CFG 1.0 y mu 1.15 sobre Krea 2 Turbo; modo de mayor calidad en 28 pasos con CFG 3.5 sobre Krea 2 Raw.
-- Control de intensidad del estilo mediante peso LoRA recomendado entre 0.80 y 0.95 (los ejemplos se generaron a 0.85).
-- Integración en flujos ComfyUI (etiqueta `comfyui` en el repo).
-- No soporta tool calling, agentes, razonamiento multi-paso, visión de entrada, audio ni otras capacidades de un LLM: es un adaptador de generación de imágenes.
+- Generación de imagen a texto fotorrealista con estética de influencer de Douyin y moda OOTD.
+- Retratos en primer plano con rasgos de Asia Oriental: estructura facial, línea de mandíbula en V, poros de piel con dispersión subsuperficial, brillos en el iris y hebras de cabello individuales.
+- Fotografía de moda en plano medio o tres cuartos: proporciones de cintura y cadera, manos de cinco dedos, texturas de punto, satén, terciopelo y denim, con iluminación urbana e interior de foco profundo.
+- Control de estilo mediante dos palabras de activación: crown_babe_face para primeros planos y crown_babe_ootd para planos de moda en tres cuartos.
+- Inferencia rápida en 8 pasos con CFG 1.0 y mu 1.15 sobre Krea 2 Turbo; compatible también con el modo de 28 pasos y CFG 3.5 de Krea 2 Raw.
+- Integración con ComfyUI y flujos de trabajo en la nube (RunningHub Global y RunningHub CN).
+- No dispone de tool calling, razonamiento multi-paso, modo de pensamiento ni capacidades de audio o vídeo; es exclusivamente un adaptador de imagen.
 
 ## Casos de uso
 
-- Producción de contenido para redes sociales: generación de retratos de moda con un estilo facial consistente para cuentas de lifestyle o moda, usando `crown_babe_ootd` a 1024×1536 y peso 0.85 para mantener coherencia entre publicaciones.
-- Pruebas de concepto de campañas de moda: generación rápida de variaciones de outfit y encuadre en 8 pasos con Krea 2 Turbo, útil para explorar direcciones creativas antes de una sesión fotográfica real.
-- Creación de avatares y personajes sintéticos: el trigger `crown_babe_face` permite fijar un rostro de referencia para ilustraciones de marca o contenido editorial, siempre que se cumplan las condiciones de la licencia.
-- Mockups de e-commerce de ropa: generación de tomas de tres cuartos con texturas de tejido nítidas (punto, seda, terciopelo, denim) para catálogos o fichas de producto preliminares.
-- Ilustración editorial y moodboards: combinación del LoRA con el modelo base para producir referencias visuales de estética asiática contemporánea en flujos ComfyUI.
-- Prototipado de pipelines de imagen en ComfyUI: validación de nodos, parámetros de sampler y escalados de resolución usando un adaptador ligero de 436 MB antes de escalar a modelos mayores.
+- Generación de catálogos de moda para comercio electrónico: el LoRA produce planos de tres cuartos con texturas de tejido nítidas (punto, satén, denim) y proporciones corporales realistas, adecuadas para fichas de producto de marcas de ropa femenina.
+- Creación de contenido para redes sociales: con la palabra de activación crown_babe_face se obtienen primeros planos de rostro con poros y brillos en los ojos, útiles para publicaciones de moda y belleza en plataformas tipo Douyin, Instagram o TikTok.
+- Prototipado de campañas publicitarias: permite a un equipo de marketing generar variantes de una misma modelo virtual con distintas prendas OOTD en 8 pasos por imagen, reduciendo el coste frente a una sesión fotográfica real.
+- Pruebas de concepto de videojuegos y avatares: el adaptador sirve para generar retratos de personajes femeninos de estilo asiático contemporáneo con coherencia estética entre planos.
+- Generación de material para aplicaciones de probador virtual: combinado con un pipeline de segmentación de prendas, el LoRA aporta el realismo de piel y tela necesario para que el resultado sea creíble.
+- Ilustración editorial y revistas digitales: los planos de tres cuartos con iluminación urbana e interior de foco profundo encajan en reportajes de moda que requieren estética de influencer.
+- Investigación en estética de modelos de difusión: el esquema de congelar el TextFusionTransformer y entrenar solo los SingleStreamBlock es un punto de partida reproducible para estudiar cómo afecta el rango del LoRA a la nitidez en primeros planos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas objetivas (FID, CLIP score, SSIM ni comparativas cuantitativas); solo referencias cualitativas a la nitidez del dataset (Laplaciano >= 85) y a los parámetros de inferencia recomendados.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, preferencia humana) ni comparaciones numéricas con otros LoRA. El autor únicamente aporta ocho imágenes de muestra generadas a peso 0.85 sobre Krea 2 Turbo en 8 pasos, sin datos objetivos asociados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El LoRA pesa 435,94 MB y se suma a los pesos del modelo base Krea 2, que no se documentan en la información proporcionada.
-- GPU recomendadas: el entrenamiento se realizó en 8×NVIDIA B200, pero no se indica el hardware mínimo ni recomendado para inferencia.
-- Viabilidad en GPU de consumo: no disponible. Depende del modelo base Krea 2 y de su cuantización, dato no incluido en la ficha del adaptador.
-- Opciones de despliegue: ComfyUI (etiqueta oficial del repo). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión.
-- Latencia y throughput: no disponibles. La model card solo indica que en Krea 2 Turbo la generación requiere 8 pasos con CFG 1.0, sin cifras de tiempo por imagen.
+- El adaptador en sí ocupa 435,94 MB en safetensors, por lo que su carga en memoria es marginal; el requisito real lo marca el modelo base Krea 2 Turbo en bf16.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende íntegramente del modelo base krea/Krea-2-Turbo, cuyos requisitos no se detallan en la model card.
+- GPU recomendadas: el autor entrenó en 8×NVIDIA B200, pero no especifica GPU mínimas ni recomendadas para inferencia.
+- Compatibilidad con GPU de consumo: no disponible; no se indica si el base cabe en tarjetas como RTX 4090 o RTX 3090.
+- Opciones de despliegue: ComfyUI (formato nativo del adaptador), RunningHub Global y RunningHub CN con flujos de trabajo en la nube. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión de imagen.
+- Latencia y throughput: no disponibles. El autor indica que la inferencia se realiza en 8 pasos con CFG 1.0 y mu 1.15 sobre krea2_turbo_bf16.safetensors, o en 28 pasos con CFG 3.5 sobre krea2_raw_bf16.safetensors, sin cifras de tiempo por imagen.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros LoRA de retrato o moda comparables, ni datos de rendimiento que permitan una comparación cuantitativa con alternativas de la misma categoría.
+No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. A modo de referencia estructural, los LoRA de estética de retrato para modelos de difusión de imagen suelen compartir el mismo patrón (adaptador de bajo rango sobre un base concreto, palabras de activación y licencia propia del creador), pero no se han encontrado en la búsqueda datos verificables de alternativas concretas para Krea 2 Turbo.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CROWN-Krea2-Douyin-Babe-OOTD | LoRA r64, 435,94 MB | No aplica (imagen) | Sin benchmarks publicados | bespoke-lora-license | Hugging Face, RunningHub, Civitai |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el dataset se limita a 295 retratos de estética Douyin de Asia Oriental, por lo que el adaptador reproduce un canon facial y de belleza muy concreto y probablemente no generaliza a otras etnias, edades, complexiones o estilos.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta (manos, dedos, proporciones) pese a que la model card declara manos naturales; no hay validación independiente.
-- Limitaciones de contexto e idioma: no aplica ventana de contexto; la cobertura de idiomas en prompts no está documentada y los ejemplos usan inglés y chino.
-- Restricciones de licencia: la licencia es "bespoke-lora-license" (personalizada), no una licencia estándar tipo Apache o MIT. Antes de cualquier uso comercial es imprescindible revisar los términos en el enlace indicado por el autor; no se detallan aquí las condiciones de uso comercial.
-- Dependencia del modelo base: el adaptador solo funciona sobre Krea 2 (Turbo o Raw); no es un modelo autónomo y su calidad final depende de la versión del base.
-- Caveats para producción: no hay métricas de calidad publicadas, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor no documenta pruebas de robustez ni de consistencia entre semillas.
-- Contenido sensible: la temática ("babe", "alluring OOTD") puede producir resultados de índole sugerente; conviene aplicar filtros y políticas de contenido en entornos de producción.
+- Sesgos conocidos: el adaptador está entrenado exclusivamente con retratos de mujeres de rasgos de Asia Oriental en estética Douyin, por lo que reproducirá ese canon de belleza y puede degradar la calidad con otros fenotipos, edades o géneros.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta (manos, dedos, ojos) pese a que el autor declara manos de cinco dedos naturales; no hay evaluación independiente que lo confirme.
+- Limitaciones de contexto e idioma: no es un modelo de texto; las palabras de activación están en inglés y la documentación mezcla inglés y chino. No se especifican idiomas soportados para los prompts.
+- Restricciones de licencia: la licencia es bespoke-lora-license, con enlace a civitai.com/user/NineCrowns. No se detallan en la información disponible los términos exactos de uso comercial, por lo que es imprescindible consultar la licencia completa antes de un despliegue en producción.
+- Dependencia del modelo base: el adaptador solo funciona sobre krea/Krea-2-Turbo (y, según el autor, sobre krea2_raw_bf16.safetensors); no es un modelo autónomo y hereda las limitaciones y la licencia del base.
+- Caveat de producción: el autor recomienda pesos de LoRA entre 0.80 y 0.95 (las muestras se generaron a 0.85); fuera de ese rango la estética puede saturarse o perder realismo. No hay datos de estabilidad a otras resoluciones distintas de 1024×1536.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del adaptador.
+- La model card incluye enlaces promocionales a servicios de terceros (RunningHub, h3xron.xyz) y un aviso sobre un servicio externo no auditado; conviene tratarlos con cautela y no como parte del modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/S3ckn11g0r/CROWN-Krea2-Douyin-Babe-OOTD
-- Civitai del autor: https://civitai.com/models/3046366
-- Perfil del autor en Civitai (licencia): https://civitai.com/user/NineCrowns
-- RunningHub (demo en la nube): https://www.runninghub.ai/model/public/2120441234207805442
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Página del creador en Civitai: https://civitai.com/user/NineCrowns
+- Modelo en Civitai: https://civitai.com/models/3046366
+- RunningHub Global (LoRA): https://www.runninghub.ai/model/public/2120441234207805442
+- RunningHub Global (flujo ComfyUI): https://www.runninghub.ai/workflow/2120530349796134914
+- RunningHub Global (webapp): https://www.runninghub.ai/ai-detail/2120530408679968769
+- RunningHub CN (LoRA): https://www.runninghub.cn/model/public/2120454047747633153
+- RunningHub CN (flujo): https://www.runninghub.cn/workflow/2120528075787161602
+- RunningHub CN (webapp): https://www.runninghub.cn/ai-detail/2120528153214013441
+- Servicio externo mencionado en la model card (no auditado): https://h3xron.xyz

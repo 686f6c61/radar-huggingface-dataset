@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "zekurio/alloy-game-classifier-v1-nano",
+  "slug": "zekurio-alloy-game-classifier-v1-nano",
+  "author": "zekurio",
+  "url": "https://huggingface.co/zekurio/alloy-game-classifier-v1-nano",
+  "created_at": "2026-12-14T20:30:16.000Z",
+  "updated_at": "2026-12-15T09:53:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "onnxruntime",
+    "convnext",
+    "video-games",
+    "gameplay",
+    "alloy",
+    "image-classification",
+    "base_model:timm/convnext_nano.in12k",
+    "base_model:quantized:timm/convnext_nano.in12k",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 17558400,
+  "storage_human": "18 MB",
+  "context_length": null,
+  "base_model": "timm/convnext_nano.in12k",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Gameplay classification",
+      "dataset": "Alloy v1 held-out screenshots (723 games)",
+      "metric": "Single-frame top-1",
+      "value": 0.8925
+    },
+    {
+      "task": "Gameplay classification",
+      "dataset": "Alloy v1 held-out screenshots (723 games)",
+      "metric": "Single-frame top-5",
+      "value": 0.94594
+    },
+    {
+      "task": "Gameplay classification",
+      "dataset": "Alloy v1 held-out screenshots (723 games)",
+      "metric": "Macro F1",
+      "value": 0.884925
+    },
+    {
+      "task": "Gameplay classification",
+      "dataset": "Alloy v1 held-out clips (1048 clips, four frames each)",
+      "metric": "Four-frame top-1",
+      "value": 0.948473
+    }
+  ],
+  "sources": []
+}

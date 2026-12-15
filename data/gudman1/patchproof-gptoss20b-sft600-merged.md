@@ -2,106 +2,105 @@
 
 ## Resumen
 
-PatchProof SFT600 es un ajuste fino supervisado (SFT) del modelo gpt-oss-20b de OpenAI, desarrollado por el usuario gudman1 para la competicion White Circle Halo. El modelo esta especializado en la reparacion automatica de pequenos servicios Python mediante llamadas a herramientas en sandbox: recibe un fallo de seguridad o una migracion criptografica y propone un parche que debe superar comprobaciones ocultas. No es un lanzamiento de OpenAI y no cuenta con su revision ni respaldo.
+PatchProof SFT600 es un ajuste fino supervisado (SFT) de `gpt-oss-20b`, el modelo abierto de OpenAI bajo licencia Apache-2.0. Lo desarrolla el usuario `gudman1` en el marco de la competición White Circle Halo, con el objetivo concreto de reparar vulnerabilidades en pequeños servicios Python mediante llamadas a herramientas en sandbox. No es un lanzamiento de OpenAI y la organización no lo ha revisado ni respaldado.
 
-Tecnicamente se trata de un transformer de 20.914.757.184 parametros (aproximadamente 20,9 mil millones) con arquitectura gpt_oss, distribuido en formato BF16 safetensors y con licencia Apache-2.0. El ajuste se realizo con LoRA unicamente en las proyecciones de atencion (q_proj, k_proj, v_proj, o_proj), rango 32 y alpha 64, manteniendo congelados el router y los expertos del modelo base. Los pesos liberados corresponden a la fusion del checkpoint 600; los experimentos posteriores con GRPO y continuacion con datos protegidos no se promovieron.
+El modelo parte de la distribución BF16 de `unsloth/gpt-oss-20b-BF16` y se entrena con LoRA de solo atención (rank 32, alpha 64) sobre las proyecciones `q_proj`, `k_proj`, `v_proj` y `o_proj`, manteniendo congelados el router y los expertos del modelo base. El resultado se fusiona y se publica en `safetensors` con licencia Apache-2.0.
 
-Su relevancia actual radica en que documenta de forma inusualmente rigurosa el efecto del SFT sobre la fiabilidad de las llamadas a herramientas y sobre el rendimiento en familias de tareas generadas: reduce los episodios con llamadas malformadas de 178 a 15 sobre 456 episodios guardados, y mejora ExploitFix@1 de 0,269 a 0,405 en la media de tres semillas. El propio autor advierte que la transferencia a avisos de seguridad frescos sigue siendo inconclusa y que las metricas no establecen capacidad general de reparacion de vulnerabilidades ni seguridad de produccion.
+Su relevancia es acotada pero medible: la comparación pre-registrada frente al base reporta mejoras estadísticamente significativas en ExploitFix@1 (168/420 frente a 139/420, p ≈ 0,006) y en PQ-Ready@1 (13/36 frente a 0/36, p ≈ 0,00024), replicadas en una ejecución posterior sin token de Hugging Face. El propio autor advierte de que estas cifras no demuestran seguridad en producción ni capacidad general de reparación de vulnerabilidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer gpt_oss (familia gpt-oss de OpenAI) |
-| Parametros totales | 20.914.757.184 (aproximadamente 20,9 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada (la receta de entrenamiento usa longitud maxima 8.192) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en BF16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer tipo MoE (heredada de gpt-oss-20b; detalles internos no disponibles en la información proporcionada) |
+| Parametros totales | No disponible (el nombre del repo indica 20b, sin verificación en la ficha) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 131.072 tokens (configurado como `--max-model-len 131072` en el comando de servicio) |
+| Tipos de cuantizacion | No disponible (los pesos publicados son BF16; el repo ocupa 41,9 GB) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de gpt-oss-20b, un transformer de la familia gpt-oss publicada por OpenAI bajo Apache-2.0. El ajuste fino se aplico como LoRA solo en atencion (q_proj, k_proj, v_proj, o_proj) con rango 32 y alpha 64, dejando congelados el router y los expertos. La receta empleo tasa de aprendizaje 5e-5, schedule coseno, 32 pasos de calentamiento, dos epocas configuradas, tamano de lote 1 con ocho pasos de acumulacion, longitud maxima 8.192, conversaciones Harmony sin empaquetar y perdida sobre el ultimo turno del asistente. Se entreno en una H200 y se libero la fusion del checkpoint 600.
+El modelo hereda la arquitectura de `gpt-oss-20b`, un transformer con mezcla de expertos (MoE) según la nomenclatura del modelo base, aunque la información proporcionada no detalla el número de expertos, la dimensión oculta ni el número exacto de parámetros activos. El ajuste se realizó con Halo, el framework de White Circle, mediante SFT supervisado sobre el dataset `gudman1/patchproof-sft-v2`.
 
-Los datos de entrenamiento contuvieron 1.521 turnos de reparacion procedentes de 283 tareas y 1.714 filas de replay general. La model card documenta que la procedencia y los derechos del dataset propuesto (gudman1/patchproof-sft-v2) no estan resueltos. Existe un brazo v2 con familias de tareas hermanas y variantes escaladas por fuerza bajo una confirmacion predeclarada, pero esta ficha describe unicamente SFT600 y no reporta resultados de v2. La receta completa esta en `competition/patchproof/configs/sft-warmstart-gptoss-20b-patchproof-lora-h200.yaml` del repositorio de codigo.
+El entrenamiento empleó una única GPU H200, LoRA de solo atención sobre `q_proj`, `k_proj`, `v_proj` y `o_proj` con rank 32 y alpha 64, congelando router y expertos. La receta usa tasa de aprendizaje 5e-5 y planificador coseno; el resto de hiperparámetros (épocas, tamaño de batch, composición exacta del dataset) no está disponible en la información proporcionada. El modelo resultante se fusiona (LoRA merged) y se publica como checkpoint completo en safetensors.
+
+Como innovación operativa, el autor documenta un contrato de reparación con llamadas a herramientas en sandbox, parada en el token `<|call|>`, y un presupuesto de razonamiento de 8.192 tokens mediante el campo `thinking_token_budget`, con 12.288 tokens máximos por petición. El servicio requiere plantilla de chat Harmony y los parsers `gpt_oss_text` (herramientas) y `openai_gptoss` (razonamiento).
 
 ## Capacidades
 
-- Reparacion de codigo Python: genera parches para pequenos servicios ante fallos de seguridad (criptografia ECB, deserializacion insegura, SSRF, path traversal) y migraciones post-cuantica.
-- Uso de herramientas en sandbox: ejecuta llamadas a herramientas dentro de un entorno aislado para inspeccionar y validar los parches propuestos.
-- Fiabilidad de tool calling: reduce drasticamente los episodios con llamadas malformadas respecto al modelo base (15 frente a 178 sobre 456 episodios guardados).
-- Generacion de texto conversacional en formato Harmony.
-- Razonamiento multi-paso orientado a tareas de reparacion con comprobaciones ocultas.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto conversacional con soporte de modo de razonamiento (etiquetas think) y presupuesto configurable de tokens de pensamiento.
+- Reparación de código Python: parcheo de pequeños servicios y fixtures con vulnerabilidades (ECB criptográfico, deserialización insegura, path traversal, SSRF).
+- Uso de herramientas (tool calling / function calling) con elección automática de herramienta y parada en `<|call|>`.
+- Ejecución de episodios de reparación en sandbox: el modelo propone parches que se validan con herramientas externas.
+- Razonamiento multi-paso dentro de un episodio de reparación, con presupuesto de razonamiento acotado.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Reparacion automatica de fallos criptograficos: el modelo detecta usos de cifrado en modo ECB y propone sustitucion por esquemas seguros, validando el parche mediante llamadas a herramientas en sandbox antes de entregarlo.
-- Migracion post-cuantica de servicios: genera cambios en fixtures que deben superar comprobaciones PQ-Ready, un escenario donde el modelo base obtiene 0,000 y SFT600 alcanza 0,361 de media en tres semillas.
-- Correccion de deserializacion insegura: identifica patrones de deserializacion peligrosos (por ejemplo, listas de pares de campos) y produce parches que respetan las comprobaciones ocultas del evaluador.
-- Mitigacion de SSRF: analiza puntos de entrada de red en servicios pequenos y propone restricciones de destino, con validacion en entorno aislado.
-- Prevencion de path traversal: revisa el manejo de nombres de fichero y rutas, aunque el rendimiento en esta familia es inferior al del modelo base en el subconjunto bien formado (0,37 frente a 0,52).
-- Evaluacion comparativa de modelos de seguridad: sirve como referencia reproducible en competiciones o estudios internos que midan ExploitFix@1 y PQ-Ready@1 con semillas fijas y concurrencia controlada.
-- Generacion de parches asistida con revision humana: util como primer borrador en un flujo donde un ingeniero revisa y ejecuta las pruebas independientes exigidas por la model card.
-- Investigacion sobre fiabilidad de tool calling: permite estudiar la reduccion de errores de formato en llamadas a herramientas dentro de pipelines agenticos.
+- Reparación automatizada de vulnerabilidades en servicios Python pequeños: el modelo recibe el código del fixture y los esquemas de herramientas del sandbox, propone un parche y el evaluador lo valida; es adecuado porque el ajuste se hizo específicamente sobre este contrato y mejora ExploitFix@1 de 139/420 a 168/420 frente al base.
+- Revisión asistida de parches de seguridad en pipelines de CI: el modelo puede generar candidatos de parche para fallos de path traversal o SSRF (familias donde el merge mejora: 97/105 frente a 82/105 y 17/105 frente a 7/105) que luego pasan por tests y revisión humana.
+- Generación de pruebas de explotación controladas: con tool calling y sandbox, el modelo puede construir y ejecutar episodios de verificación de que un parche cierra el fallo, siempre en entornos aislados.
+- Asistente de desarrollo con razonamiento extendido: gracias a la ventana de 131.072 tokens y al presupuesto de 8.192 tokens de razonamiento, puede analizar ficheros de servicio completos y razonar sobre dependencias antes de proponer cambios.
+- Integración en flujos de agentes con herramientas: el soporte de `--enable-auto-tool-choice`, parser `gpt_oss_text` y parada en `<|call|>` permite encadenar llamadas a herramientas dentro de un agente de reparación o de auditoría.
+- Evaluación comparativa de modelos de seguridad: el repositorio incluye evaluador (`eval_patchproof.py`) y recibos de replicación, por lo que sirve como referencia reproducible para medir mejoras de SFT en tareas de parcheo.
+- Docencia e investigación sobre SFT con LoRA en modelos MoE: la receta (LoRA de atención rank 32/alpha 64, router y expertos congelados) es un caso documentado y replicable en una sola H200.
 
 ## Benchmarks y rendimiento
 
-Resultados en familias generadas held-out (140 items de reparacion y 12 de PQ por semilla, 152 items puntuados por ejecucion, cero errores de generacion y cero fallos de sandbox):
+Resultados de la comparación pre-registrada v2 entre el base BF16 fijado y el merge publicado:
 
-| Semilla | Base ExploitFix@1 | SFT ExploitFix@1 | Base PQ-Ready@1 | SFT PQ-Ready@1 |
-|---|---:|---:|---:|---:|
-| 20270101 | 0,293 | 0,379 | 0,000 | 0,333 |
-| 20270102 | 0,236 | 0,457 | 0,000 | 0,250 |
-| 20270103 | 0,279 | 0,379 | 0,000 | 0,500 |
-| Media y desviacion tipica muestral | 0,269 ± 0,030 | 0,405 ± 0,045 | 0,000 | 0,361 |
-| Pases agrupados | 113/420 | 170/420 | 0/36 | 13/36 |
+| Metrica | Base | Merge | Victorias / derrotas / empates | p (signo, dos colas) |
+|---|---|---|---|---|
+| ExploitFix@1 | 139/420 | 168/420 | 67 / 38 / 315 | 0,006016 |
+| PQ-Ready@1 | 0/36 | 13/36 | 13 / 0 / 23 | 0,000244 |
+| ExploitFix@1 (replicación sin token, 13-12-2026) | 144/420 | 177/420 | 77 / 44 / 299 | 0,003451 |
+| PQ-Ready@1 (replicación) | 0/36 | 13/36 | no disponible | no disponible |
+| Sensibilidad sin crypto_ecb | 137/315 | 162/315 | 62 / 37 / 216 | 0,015432 |
 
-Replica predeclarada a concurrencia 64 en la semilla 20270101: ExploitFix@1 base 0,264 (37/140) y SFT 0,414 (58/140); PQ-Ready@1 base 0,000 (0/12) y SFT 0,500 (6/12). De los 57 pases adicionales de reparacion sobre las tres semillas, 46 provienen de crypto_ecb; el resto aporta 11 pases (deserializacion +5, SSRF +6, path traversal 0). La comparacion previa de dos ejecuciones arrojo victorias/derrotas/empates de 52/27/61 con p aproximadamente 0,005 en test de signos, valor que no corresponde a la media de tres semillas.
-
-En fixtures derivados de avisos frescos (75 tareas, cuatro extracciones por tarea y modelo): SFT pasa 208/300 y el base 197/300, con diferencia media pareada de +3,7 puntos porcentuales e intervalo bootstrap del 95 % de [-2,0, +9,3]. Victorias/derrotas/empates por tarea: 20/14/41; test de signos bilateral p = 0,392. La transferencia se declara inconclusa.
-
-Sonda de sensibilidad del evaluador (re-puntuacion posterior a los resultados, solo como sensibilidad): al excusar dos entradas no declaradas, Opus 0,778, base 0,307 y SFT600 0,471 en la semilla 20270101; al excusar tambien nombres vacios, 1,000, 0,407 y 0,621. Sobre las semillas 20270101-03, el base pasa de 0,269 a 0,302 y 0,410, y SFT600 de 0,405 a 0,467 y 0,614.
+Desglose por familia (base frente a merge): crypto_ecb 2/105 frente a 6/105; insecure_deserialization 48/105 frente a 48/105; path_traversal 82/105 frente a 97/105; SSRF 7/105 frente a 17/105. El autor señala que los resultados por familia son secundarios y ruidosos: los seis aciertos ECB del merge ocurren en un único esqueleto (p de signo por esqueleto = 1,0) y SSRF tiene p de signo por esqueleto = 0,118. La transferencia a avisos nuevos (fresh-advisory) se declara inconcluyente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 42 GB solo para pesos, mas overhead de activaciones y cache KV; el repositorio ocupa 41,9 GB.
-- GPU recomendadas: H200 (usada en el entrenamiento y en las evaluaciones), A100 80 GB, H100 80 GB. Para BF16 se requiere al menos una GPU de 80 GB o reparto multi-GPU.
-- GPU de consumo: no cabe en BF16 en tarjetas de 24 GB (RTX 4090) ni de 48 GB; seria necesaria cuantizacion, cuyos formatos no se documentan en la informacion disponible.
-- Opciones de despliegue: transformers (libreria declarada); el tag endpoints_compatible sugiere compatibilidad con endpoints gestionados. No se confirman vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: las evaluaciones se ejecutaron a concurrencia 32 y 64 sobre una H200; no se publican cifras de latencia por token ni de throughput.
+- VRAM estimada: no disponible en la información proporcionada; el repo ocupa 41,9 GB en BF16, por lo que la inferencia en BF16 requiere al menos esa huella más overhead de KV cache para 131.072 tokens de contexto.
+- GPU recomendada por el autor: una H200 para el servicio vLLM con `--tensor-parallel-size 1`, `--dtype bfloat16`, `--gpu-memory-utilization 0.85` y `--max-num-seqs 64`.
+- GPU consumer: no disponible; no se documenta despliegue en RTX 4090 ni similares.
+- Opciones de despliegue: imagen vLLM etiquetada de Halo (`public.ecr.aws/whitecircle/halo:vllm-0.32.0-1.3.0`), con `--enable-auto-tool-choice`, `--tool-call-parser gpt_oss_text`, `--reasoning-parser openai_gptoss`, plantilla Harmony y `--enable-prefix-caching`. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ExploitFix@1 (media 3 semillas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PatchProof SFT600 | 20,9 B | no disponible | 0,405 ± 0,045 | Apache-2.0 | Hugging Face, 89 descargas |
-| gpt-oss-20b (base) | 20,9 B | no disponible | 0,269 ± 0,030 | Apache-2.0 | Hugging Face (openai/gpt-oss-20b) |
-| Claude Opus 5.5 | no disponible | no disponible | 0,253 (0,778 con reglas de excusa) | propietaria | API comercial |
+| PatchProof SFT600 (este) | 20b (según nombre, sin verificar) | 131.072 | ExploitFix@1 168/420; PQ-Ready@1 13/36 | Apache-2.0 | Hugging Face, 203 descargas, 0 likes |
+| gpt-oss-20b BF16 (base) | 20b | 131.072 (configurado igual en el servicio) | ExploitFix@1 139/420; PQ-Ready@1 0/36 | Apache-2.0 | Hugging Face (OpenAI / Unsloth) |
+| Otros modelos de reparación de seguridad | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion con Claude Opus 5.5 procede de la sonda de sensibilidad del evaluador y no es directamente equiparable: sus fallos fueron rechazos de entradas no declaradas en el prompt, no exploits exitosos. No se dispone de datos de otros modelos de reparacion de codigo en la informacion proporcionada.
+La única comparación con datos es frente al propio base; no se han encontrado en la información proporcionada alternativas comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La transferencia a avisos de seguridad frescos es inconclusa: diferencia media de +3,7 puntos con intervalo [-2,0, +9,3] y p = 0,392.
-- El 81 % de los pases adicionales de reparacion (46 de 57) proviene de crypto_ecb, familia adyacente al entrenamiento, lo que limita la afirmacion de transferencia.
-- En el subconjunto bien formado de path traversal el rendimiento cae de 0,52 (base) a 0,37 (SFT), aunque el subconjunto es descriptivo y seleccionado.
-- Las metricas no establecen seguridad de produccion ni capacidad general de reparacion de vulnerabilidades; todo parche requiere revision independiente y pruebas.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas soportados y limitaciones de contexto: no disponibles.
-- La procedencia y los derechos del dataset de entrenamiento no estan resueltos segun la model card.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo no cuenta con revision ni respaldo de OpenAI.
-- El modelo se creo para una competicion concreta; no hay garantia de mantenimiento ni de soporte.
+- El autor declara explícitamente que las mediciones no establecen seguridad en producción ni capacidad general de reparación de vulnerabilidades; todo parche propuesto requiere revisión y tests independientes.
+- Los resultados por familia son ruidosos y con tamaños de muestra pequeños por esqueleto; los aciertos ECB se concentran en un único esqueleto y la transferencia a avisos nuevos es inconcluyente.
+- La comparación se hizo contra `unsloth/gpt-oss-20b-BF16`, no contra la distribución oficial de los organizadores, cuya igualdad no se ha medido.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; el modelo genera parches que deben validarse en sandbox.
+- Idiomas soportados: no disponibles; la evaluación se limita a fixtures Python en inglés presumiblemente, sin datos declarados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo no es un lanzamiento de OpenAI y no está respaldado por la compañía; la marca `gpt-oss` pertenece al modelo base.
+- El despliegue documentado depende de una imagen vLLM concreta de Halo, plantilla Harmony y parsers específicos; fuera de ese stack el comportamiento de tool calling y razonamiento puede variar.
+- El repositorio de pesos en la revisión fijada conserva el README original de gpt-oss; la model card de PatchProof está en la rama principal, lo que puede confundir a quien inspeccione la revisión fijada.
+- El tamaño del repo (41,9 GB) y el contexto de 131.072 tokens implican requisitos de memoria elevados; no hay datos de cuantización para reducir huella.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gudman1/patchproof-gptoss20b-sft600-merged
-- Modelo base (BF16): https://huggingface.co/unsloth/gpt-oss-20b-BF16
-- Modelo original de OpenAI: https://huggingface.co/openai/gpt-oss-20b
-- Dataset propuesto: https://huggingface.co/datasets/gudman1/patchproof-sft-v2
-- Repositorio de codigo y receta: ruta `competition/patchproof/configs/sft-warmstart-gptoss-20b-patchproof-lora-h200.yaml` (URL no disponible en la informacion proporcionada)
-- Declaracion held-out: `competition/HELD-OUT-DECLARATION.md` (URL no disponible)
-- Declaracion de confirmacion v2: `competition/FIX-DECLARATION.md`, Amendment 2 (URL no disponible)
+- Modelo base: https://huggingface.co/unsloth/gpt-oss-20b-BF16
+- Dataset de SFT: https://huggingface.co/datasets/gudman1/patchproof-sft-v2
+- Space de resultados: https://huggingface.co/spaces/gudman1/patchproof-results
+- Código y receta (rama `final`): https://github.com/Ridwannurudeen/halo/tree/final
+- Directorio de la competición PatchProof: https://github.com/Ridwannurudeen/halo/tree/final/competition/patchproof/
+- README de PatchProof: https://github.com/Ridwannurudeen/halo/blob/final/competition/patchproof/README.md
+- Recibos de replicación: https://github.com/Ridwannurudeen/halo/blob/final/competition/patchproof/receipts/benchmark-v2-rerun-result.json

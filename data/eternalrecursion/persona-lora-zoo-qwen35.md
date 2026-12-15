@@ -2,86 +2,98 @@
 
 ## Resumen
 
-El repositorio `EternalRecursion/persona-lora-zoo-qwen35` contiene un conjunto de adaptadores LoRA (Low-Rank Adaptation) diseñados para el modelo base Qwen/Qwen3.5-4B, un modelo de visión-lenguaje de 4.000 millones de parámetros. El objetivo de este proyecto, desarrollado por el autor EternalRecursion, es investigar si el fine-tuning de rasgos de personalidad ocupa un subespacio reproducible, de baja dimensionalidad y conductualmente significativo dentro del espacio de actualizaciones de pesos. Para ello se han entrenado tres familias de adaptadores sobre los cinco grandes rasgos de personalidad (Big Five), manteniéndolos separados para poder comparar las distintas etapas de entrenamiento.
+Persona LoRA Zoo — Qwen3.5-4B es una colección de adaptadores LoRA de personalidad entrenados por EternalRecursion sobre el modelo base Qwen/Qwen3.5-4B. El proyecto no busca un adaptador concreto, sino estudiar experimentalmente si el ajuste fino de rasgos de personalidad ocupa un subespacio de baja dimensión, reproducible y con significado conductual dentro del espacio de actualizaciones de pesos. Para ello publica cuatro conjuntos de adaptadores separados de forma deliberada: `stage1_dpo` (134 adaptadores, DPO sobre pares de preferencia de rasgo), `stage2_introspection` (119 adaptadores, SFT de etapa 2 sobre transcripciones autogeneradas), `persona_exact` (100 adaptadores, DPO 1.0 + 0.25 × SFT calculado de forma exacta) y `persona_merged` (100 adaptadores, la fusión lineal del recetario de referencia, conservada solo para reproducir un defecto conocido).
 
-El repositorio incluye 134 adaptadores de la primera etapa (DPO sobre pares de preferencias de rasgo), 45 adaptadores de la segunda etapa (SFT sobre transcripciones autogeneradas) y 45 adaptadores fusionados (combinación lineal de DPO y SFT). El tamaño total del repositorio es de 112,7 GB, aunque los adaptadores individuales son ligeros porque solo contienen los pesos LoRA. La licencia es Apache-2.0, lo que permite uso comercial y modificación. El proyecto se apoya en dos trabajos académicos: Persona Cartography (arXiv:2607.07916) y Open Character Training (arXiv:2511.01689), y utiliza marcadores de rasgos del conjunto de adjetivos de Goldberg para el Big Five.
+El conjunto de rasgos proviene de los 100 marcadores unipolares de los Cinco Grandes de Goldberg (1992) más adjetivos reservados del léxico de Condon, Coughlin y Weston (2022), que no definen ninguno de los ejes factoriales y sirven para comprobar si la estructura encontrada en la lista de Goldberg generaliza fuera de ella. La contribución técnica más destacable es la corrección de un artefacto de fusión: la combinación `linear` de PEFT no suma los deltas de pesos, sino que reparte cada peso como raíz cuadrada entre los dos factores, introduciendo un término cruzado que empareja la proyección de entrada del adaptador DPO con la proyección de salida del adaptador SFT. El término cruzado medido supone el 0,809 de la norma de Frobenius de la fusión publicada, con una desviación típica de 0,006 entre 100 rasgos independientes.
 
-La relevancia de este modelo radica en su enfoque experimental: no se limita a producir un chatbot con personalidad, sino que estudia la geometría del espacio de actualizaciones de pesos inducido por el entrenamiento de personalidad. Esto tiene implicaciones para la interpretabilidad, el control de comportamiento y el desarrollo de técnicas de edición de modelos.
+El repositorio ocupa 432,7 GB y se distribuye bajo licencia Apache 2.0, con 0 descargas y 1 like en el momento de la consulta. Es un artefacto de investigación: los adaptadores deben cargarse con `enable_thinking=False` porque el modelo base activa el modo de razonamiento por defecto en su plantilla de chat y todas las generaciones de entrenamiento y evaluación se produjeron sin él.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Qwen3.5-4B (transformer de vision-lenguaje, solo torre de texto) |
-| Parametros totales | No disponible (el modelo base tiene 4B; los adaptadores LoRA son una fraccion menor) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (se infiere al menos 3072 tokens, ya que las transcripciones de entrenamiento se truncaron a ese limite) |
-| Tipos de cuantizacion | No disponible (los pesos se guardan en safetensors, probablemente en bfloat16 segun el codigo de carga) |
-| Idiomas soportados | No disponible (el modelo base Qwen3.5-4B es multilingue, pero no se especifica para los adaptadores) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptadores LoRA en formato PEFT) |
+| Arquitectura | LoRA sobre transformer (Qwen3.5-4B, modelo visión-lenguaje; solo se ataca la torre de texto) |
+| Parametros totales | No disponible (adaptadores PEFT; el modelo base tiene 4B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los adaptadores se cargan en bfloat16 según el ejemplo) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT); 432,7 GB en el repositorio completo |
 
 ## Arquitectura y entrenamiento
 
-El proyecto utiliza LoRA clasica (no rsLoRA) con r=64, alpha=128, dropout 0.0 y una escala efectiva de 2.0, aplicada sobre 248 modulos del modelo base Qwen3.5-4B. El entrenamiento se realiza en dos etapas claramente diferenciadas:
+Los adaptadores son LoRA estándar (no rsLoRA) con r=64, α=128, dropout 0,0 y escala efectiva 2,0, aplicados sobre 248 módulos objetivo, idénticos en los 100 rasgos de la etapa 2. La etapa 1 emplea DPO con β=0,1, `kl_coef` 0,001 y `loss_type ["sigmoid","sft"]` con pesos `[1.0, 0.1]`; el término de NLL sobre la respuesta elegida a peso 0,1 impide que DPO colapse en un discriminador trivial y procede de la implementación de referencia de OCT, no del artículo. La etapa 2 realiza SFT sobre 12.000 transcripciones autogeneradas, fusionando antes el adaptador de etapa 1 en el modelo base. La semilla es 0 en todo el proceso (`order_seed` 0).
 
-- **Etapa 1 (stage1_dpo):** DPO (Direct Preference Optimization) con beta=0.1, `kl_coef`=0.001 y una funcion de perdida combinada `["sigmoid", "sft"]` con pesos `[1.0, 0.1]`. El termino NLL sobre la respuesta elegida (con peso 0.1) evita que el DPO colapse en un discriminador trivial. Esta etapa produce 134 adaptadores, uno por cada rasgo de personalidad considerado.
-- **Etapa 2 (stage2_introspection):** SFT (Supervised Fine-Tuning) sobre 12.000 transcripciones autogeneradas, fusionando primero el adaptador de la etapa 1 en el modelo base. Esta etapa es mas costosa y solo se aplico a un subconjunto de 45 rasgos, elegidos para mantener equilibrio entre los cinco factores del Big Five y ambas direcciones de cada factor.
-- **Fusion (persona_merged):** Combinacion lineal de los pesos DPO y SFT con coeficientes `dpo 1.0 + sft 0.25`, usando `combination_type="linear"`.
-
-Todos los entrenamientos usan semilla 0. Los datos de entrenamiento provienen del dataset `EternalRecursion/persona-curvature-oct-transcripts`. El proyecto sigue el enfoque de Open Character Training (OCT) en su modo "bug-faithful", es decir, replicando fielmente los fallos del codigo de referencia para poder comparar resultados.
-
-Una innovacion destacable es la publicacion de metricas corregidas: cada adaptador de la etapa 2 incluye un archivo `corrected_metrics.json` que corrige el valor de `loss_last` cuando el entrenamiento se reanudo desde un checkpoint, ya que el valor crudo de HF Trainer es incorrecto en esos casos. El valor corregido para los 45 adaptadores es 0.886 ± 0.111, sin la aparente separacion bimodal que producia el artefacto.
+La fusión publicada en `persona_merged` reproduce el paso de la implementación de OCT `add_weighted_adapter(["dpo", "sft"], [1.0, 0.25], combination_type="linear")`. PEFT reparte cada peso como raíz cuadrada entre los factores A y B y suma los factores, de modo que el producto resultante contiene los términos diagonales correctos más un término cruzado `sqrt(w1*s1*w2*s2) * (B1A2 + B2A1)` que no debería existir. El conjunto `persona_exact` se construye por concatenación, exacta porque el delta previsto tiene rango ≤128: `A_new = [A_dpo ; A_sft]` de forma (128, d_in) y `B_new = [2.0*B_dpo , 0.5*B_sft]` de forma (d_out, 128), con r = alpha = 128 y escala 1,0, lo que da `dW_dpo + 0.25 * dW_sft` de forma exacta. Cada carpeta `persona_exact/<trait>/` incluye un `MERGE_NOTE.json` con las cifras de auditoría del rasgo, y su rango es 128, no 64.
 
 ## Capacidades
 
-- Adaptacion de rasgos de personalidad: los adaptadores permiten modificar el comportamiento del modelo base para que exhiba rasgos especificos del Big Five (apertura, responsabilidad, extraversion, amabilidad y neuroticismo), tanto en direccion positiva como negativa.
-- Investigacion sobre subespacios de pesos: el repositorio esta disenado para estudiar si los cambios de personalidad inducidos por LoRA ocupan un subespacio de baja dimensionalidad en el espacio de actualizaciones de pesos, y si ese subespacio es reproducible entre inicializaciones.
-- Comparacion entre etapas de entrenamiento: al mantener separados los adaptadores de DPO, SFT y la fusion, se pueden analizar las diferencias en la geometria de los pesos y en el comportamiento resultante.
-- No se dispone de informacion sobre capacidades adicionales como generacion de codigo, tool calling, agentes o razonamiento multi-paso. El modelo base Qwen3.5-4B es un modelo de vision-lenguaje, pero los adaptadores solo afectan a la torre de texto y no se documentan otras capacidades especificas.
+- Generación de texto con rasgos de personalidad inducidos mediante adaptadores LoRA entrenados con DPO y SFT.
+- Control de personalidad por rasgo: 100 marcadores unipolares de los Cinco Grandes de Goldberg más adjetivos reservados del léxico de Condon, Coughlin y Weston (2022).
+- Capacidad de razonamiento del modelo base Qwen3.5-4B, condicionada a usar `enable_thinking=False` en la plantilla de chat.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales: el modelo base es visión-lenguaje, pero los adaptadores solo atacan la torre de texto, por lo que no se documenta ninguna capacidad de visión añadida.
 
 ## Casos de uso
 
-Dado el caracter experimental del proyecto, los casos de uso son principalmente de investigacion y no se documentan aplicaciones productivas concretas. No obstante, se pueden identificar los siguientes escenarios plausibles:
-
-- Estudio de la geometria del fine-tuning de personalidad: investigadores pueden utilizar los adaptadores para analizar como se distribuyen los cambios de pesos en el espacio de LoRA, comparando la similitud coseno entre rasgos y entre inicializaciones.
-- Validacion de tecnicas de edicion de modelos: el repositorio sirve como banco de pruebas para metodos de edicion de modelos que operan sobre subespacios de baja dimensionalidad, como la intervencion en subespacios de activacion o la extraccion de vectores de direccion.
-- Desarrollo de chatbots con control de personalidad: los adaptadores fusionados podrian integrarse en sistemas conversacionales para ajustar el tono y el comportamiento del asistente, aunque la verificacion conductual es parcial y no se recomienda para produccion sin validacion adicional.
-- Comparacion de metodos de alineacion: al tener adaptadores entrenados con DPO puro, SFT puro y una combinacion de ambos, se puede estudiar como cada metodo afecta a la expresion de rasgos de personalidad y a la fluidez del lenguaje.
-- Analisis de confundidos en datos de entrenamiento: el proyecto documenta que la verbosidad del rasgo es un factor de confusion, lo que permite investigar como el sesgo de longitud de las respuestas afecta al entrenamiento de preferencias.
-- Replicacion de experimentos de interpretabilidad: los datos de entrenamiento y las metricas corregidas permiten reproducir los experimentos descritos en los articulos de Persona Cartography y Open Character Training.
+- Investigación sobre subespacios de personalidad: cargar los 100 adaptadores de `persona_exact` y medir la estructura de baja dimensión de los deltas de pesos para replicar o extender el análisis de dimensionalidad del proyecto.
+- Auditoría de recetas de fusión de adaptadores: comparar `persona_merged` frente a `persona_exact` para cuantificar el efecto del término cruzado de PEFT `combination_type="linear"` en el comportamiento final del modelo.
+- Estudio de generalización de rasgos: usar los adjetivos reservados del léxico de Condon, Coughlin y Weston como conjunto de prueba fuera de la lista de Goldberg para comprobar si la estructura factorial se mantiene.
+- Generación de personajes con control fino: seleccionar un adaptador `persona_exact/<trait>` concreto y cargarlo con `PeftModel.from_pretrained` sobre Qwen3.5-4B para obtener un asistente con un rasgo de personalidad específico en producción de contenido o prototipado de chatbots.
+- Evaluación conductual de modelos: usar los pares de preferencia de `stage1_dpo` como banco de pruebas para medir la alineación de un modelo con rasgos de personalidad definidos.
+- Reproducción de experimentos de destilación e introspección: emplear `stage2_introspection` para estudiar el efecto de SFT sobre transcripciones autogeneradas en la estabilidad de un rasgo inducido por DPO.
+- Docencia y formación en PEFT: el repositorio sirve como ejemplo práctico de entrenamiento LoRA con DPO más SFT y de los errores de fusión de adaptadores en cadenas de entrenamiento en dos etapas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos sobre MMLU, HumanEval, GSM8K u otras evaluaciones estandar. El proyecto se centra en la geometria de los pesos y en la verificacion conductual parcial (un barrido anterior de 134 rasgos establecio que los adaptadores dirigen su propio rasgo, siendo la supresion la direccion citable y la amplificacion confundida por perdida de fluidez), pero no se proporcionan metricas cuantitativas comparativas.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos numéricos proporcionados son las métricas de auditoría de la fusión, medidas sobre 100 rasgos independientes:
+
+| Metrica | Valor |
+|---|---|
+| Termino cruzado / fusion publicada (Frobenius) | 0,809 (sd 0,006, rango 0,795–0,821) |
+| cos(fusion publicada, delta previsto) | 0,587 (sd 0,008) |
+| Identidad `published = intended + cross` | verificada, error relativo 6e-08 en float64 |
+| Dispersión entre 100 rasgos independientes | 0,006 |
 
 ## Requisitos de hardware
 
-No se dispone de informacion especifica sobre requisitos de hardware en la documentacion del modelo. Sin embargo, se pueden hacer las siguientes consideraciones generales basadas en el tamaño del modelo base:
-
-- El modelo base Qwen3.5-4B tiene 4.000 millones de parametros. En bfloat16, los pesos del modelo base ocupan aproximadamente 8 GB de VRAM (4B × 2 bytes). Los adaptadores LoRA son mucho mas ligeros (r=64 sobre 248 modulos, tipicamente menos de 100 MB por adaptador).
-- Para inferencia con el modelo base y un adaptador cargado, se recomienda una GPU con al menos 12 GB de VRAM para trabajar comodamente en bfloat16. GPUs como RTX 3060 12GB, RTX 4070, A10, L4 o superiores serian adecuadas.
-- Para entrenamiento o fine-tuning adicional, se necesitarian al menos 24 GB de VRAM (por ejemplo, RTX 3090, RTX 4090, A100 40GB) dependiendo del tamaño de lote y la longitud de secuencia.
-- Opciones de despliegue: al ser un adaptador PEFT, se puede cargar con la libreria `transformers` y `peft` en Python. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI, aunque es probable que funcionen si se fusionan los adaptadores en el modelo base y se exportan a esos formatos.
-- No se proporcionan datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base tiene 4B parámetros y los adaptadores se cargan en bfloat16, pero no se publican cifras de memoria.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible; el tamaño del modelo base (4B) sugiere que puede caber en GPUs de consumo con cuantización, pero no se confirma en la información.
+- Opciones de despliegue: carga mediante `peft.PeftModel.from_pretrained` y `transformers.AutoModelForCausalLM`; no se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
+- Nota de despliegue: el repositorio completo ocupa 432,7 GB, por lo que conviene descargar solo la subcarpeta del adaptador deseado (`subfolder="persona_exact/<trait>"`).
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables. El proyecto es unico en su enfoque de "zoo" de adaptadores de personalidad sobre un modelo base especifico, y no se mencionan alternativas directas en la documentacion. Se podria comparar con otros trabajos de fine-tuning de personalidad, pero no hay datos suficientes para establecer una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Persona LoRA Zoo — Qwen3.5-4B | LoRA sobre base de 4B | No disponible | No disponible (solo métricas de fusión) | Apache 2.0 | Hugging Face, 0 descargas |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | No disponible | No disponible en la información | Hugging Face |
+| Alternativas de adaptadores de personalidad | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Confundido por verbosidad del rasgo:** las transcripciones de entrenamiento que superaban los 3.072 tokens se descartaron. El rasgo mediano perdio 28 filas de 12.000, el peor perdió 2.000 (16,7%) y 14 de 45 rasgos perdieron mas del 5%. Esto significa que los adaptadores difieren en la cantidad de datos vistos, lo que puede afectar a comparaciones en el espacio de pesos. No obstante, la correlacion con la perdida final es de +0.01, lo que sugiere que no afecta a la convergencia.
-- **Verificacion conductual parcial:** los adaptadores de este repositorio no han sido validados individualmente a nivel de comportamiento. Un barrido anterior de 134 rasgos establecio que los adaptadores dirigen su propio rasgo, pero la amplificacion del rasgo esta confundida por perdida de fluidez. No se recomienda su uso en produccion sin validacion adicional.
-- **Geometria relativa a una inicializacion fija:** LoRA restringe las actualizaciones al espacio de filas de una matriz A inicializada aleatoriamente. Dos semillas distintas generan subespacios casi ortogonales (coseno entre semillas ~0.017, frente a un suelo de ~0.0013 para rasgos distintos). Esto implica que los vectores de direccion no son transferibles entre inicializaciones y que cualquier uso como vector de control debe trabajar dentro de una unica inicializacion o congelar A globalmente (LoRA-FA).
-- **Metricas corregidas:** el campo `loss_last` de `runmeta.json` es incorrecto para entrenamientos reanudados desde checkpoint. Se debe usar `corrected_metrics.json` en su lugar. El valor corregido para todos los adaptadores de la etapa 2 es 0.886 ± 0.111.
-- **Sin benchmarks publicados:** no hay evaluaciones estandar que permitan comparar el rendimiento del modelo con otros.
-- **Licencia:** Apache-2.0, permite uso comercial, pero se debe respetar la licencia del modelo base Qwen3.5-4B (tambien Apache-2.0 segun la informacion proporcionada).
-- **Idiomas:** no se especifican los idiomas soportados por los adaptadores. El modelo base es multilingue, pero no se garantiza que los rasgos de personalidad se expresen correctamente en todos los idiomas.
+- Los adaptadores solo atacan la torre de texto del modelo base Qwen3.5-4B, que es visión-lenguaje; no se documenta comportamiento sobre la torre de visión.
+- Es obligatorio usar `enable_thinking=False` en la plantilla de chat: el modelo base activa el razonamiento por defecto y dejar el modo de razonamiento activado cambia el registro del modelo y desplaza los efectos del rasgo medidos.
+- `persona_merged` reproduce un defecto de la receta de referencia y se conserva solo para su estudio; no debe usarse en producción. La carpeta correcta es `persona_exact`.
+- El rango de los adaptadores en `persona_exact` es 128, no 64, lo que hay que tener en cuenta al cargarlos o fusionarlos.
+- No se duplican los ficheros del tokenizador por adaptador: hay que cargar los del modelo base.
+- No se incluyen directorios `checkpoint-*` del entrenador; son adaptadores finales.
+- `runmeta.json` contiene un campo `loss_last` incorrecto para cualquier ejecución reanudada desde un checkpoint, porque almacena `out.training_loss` de HF Trainer (pérdida acumulada dividida por el total de pasos). Debe leerse `corrected_metrics.json`.
+- El repositorio tiene 0 descargas y 1 like: es un artefacto de investigación sin validación comunitaria extensa.
+- No se documentan sesgos conocidos, riesgos de alucinación, limitaciones de contexto o de idioma, ni restricciones de uso comercial más allá de la licencia Apache 2.0.
+- No se publican datos de benchmarks de rendimiento del modelo ni de los adaptadores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/EternalRecursion/persona-lora-zoo-qwen35
-- Dataset de entrenamiento: https://huggingface.co/datasets/EternalRecursion/persona-curvature-oct-transcripts
-- Paper "Persona Cartography" (Hawthorne et al.): https://arxiv.org/abs/2607.07916
-- Paper "Open Character Training": https://arxiv.org/abs/2511.01689
+- Hugging Face del modelo: https://huggingface.co/EternalRecursion/persona-lora-zoo-qwen35
+- Dataset de transcripciones: https://huggingface.co/datasets/EternalRecursion/persona-curvature-oct-transcripts
+- Artículo de Persona Cartography: https://arxiv.org/abs/2607.07916
+- Artículo OCT (referencia de la receta de fusión): https://arxiv.org/abs/2511.01689
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

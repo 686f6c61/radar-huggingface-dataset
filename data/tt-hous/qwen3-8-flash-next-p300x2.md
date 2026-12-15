@@ -2,81 +2,122 @@
 
 ## Resumen
 
-`tt-hous/qwen3.8-flash-next-p300x2` es un paquete de contenedor `tt-model` desarrollado por Tenstorrent (autor `tt-hous`) para servir el modelo `Qwen/Qwen3.8-Flash-Next` en hardware propio de la compañía: dos placas P300 que integran cuatro chips Blackhole. El paquete empaqueta el runtime completo (tt-metal, vLLM 0.24.0, Transformers 5.16.0 y un plugin específico para Qwen3.8) de modo que el consumidor solo necesita Docker y una tarjeta Tenstorrent, sin instalar dependencias adicionales en el host.
+`tt-hous/qwen3.8-flash-next-p300x2` es un paquete de despliegue publicado por el usuario tt-hous que sirve el modelo de lenguaje Qwen3.8-Flash-Next (revisión `f5d08274`) del equipo Qwen sobre hardware Tenstorrent p300x2. No es un modelo entrenado desde cero: es un empaquetado listo para producción con vLLM como plugin, orientado a ejecutar el modelo en aceleradores Tenstorrent Blackhole con una topología de malla (4, 1) y dos placas P300 (cuatro chips Blackhole).
 
-El modelo base, Qwen3.8-Flash-Next, es una variante reciente de la familia Qwen con arquitectura de mezcla de expertos (MoE), como se deduce de la mención a "512 routed experts" y al esquema de paralelismo TP4+EP4. El paquete optimiza la inferencia manteniendo todos los expertos residentes en memoria de los dispositivos, con solo la tabla n-gram del PLE (predictive language expert) y el ensamblado de filas dispersas respaldados por el host. Ofrece dos perfiles de servicio: uno por defecto con contexto de 4.096 tokens orientado a latencia interactiva, y otro `long-context` que amplía la capacidad a 262.144 tokens.
+El modelo subyacente es un mixture-of-experts de 125.000 millones de parámetros totales, con aproximadamente 6.000 millones activos por token, más una tabla de embeddings de n-gramas de 51.000 millones de parámetros. Los expertos enrutados se ejecutan en formato de bloque flotante de 4 bits (BFP4), derivado una sola vez del checkpoint original en BF16. El contexto máximo servido es de 262.144 tokens, con una concurrencia de hasta una secuencia simultánea.
 
-La relevancia de este paquete radica en que simplifica drásticamente el despliegue de un modelo MoE de gran tamaño en hardware especializado, eliminando la complejidad de configurar tt-metal y vLLM manualmente. El repositorio incluye el código fuente exacto que se ejecuta dentro de la imagen, lo que garantiza reproducibilidad y trazabilidad de la compilación.
+Su relevancia radica en que demuestra la viabilidad de servir un MoE de gran tamaño en hardware no-GPU con cuantización agresiva de expertos, manteniendo una tasa de acuerdo de tokens top-1 del 96,3 % frente a la referencia BF16 en decodificación. La licencia es `qwen-community-1.0`, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con 512 expertos enrutados (según model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4.096 tokens (perfil por defecto); 262.144 tokens (perfil `long-context`) |
-| Tipos de cuantizacion | BFP4 (cache de tensores de expertos residentes) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (descargados desde Hugging Face al cache del host) |
+| Arquitectura | Mixture-of-experts (MoE) tipo transformer, con tabla de embeddings de n-gramas adicional |
+| Parametros totales | 125.000 millones (más 51.000 millones en la tabla de embeddings de n-gramas) |
+| Parametros activos | Aproximadamente 6.000 millones por token |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | Expertos enrutados en BFP4 (block floating point de 4 bits); checkpoint base en BF16 |
+| Idiomas soportados | No disponible (la model card menciona prompts en inglés, chino y japonés en la evaluación, pero no declara una lista oficial de idiomas) |
+| Licencia | qwen-community-1.0 (etiquetada como `license: other` en Hugging Face) |
+| Formato de pesos | Checkpoint de Qwen/Qwen3.8-Flash-Next descargado aparte, más caché de expertos convertida en el primer arranque (aproximadamente 64 GiB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Qwen3.8-Flash-Next más allá de su naturaleza MoE. La model card del paquete indica que el runtime utiliza paralelismo de tensor (TP4) y paralelismo de expertos (EP4) sobre cuatro dispositivos Blackhole, con los 512 expertos enrutados residentes en memoria de los chips. El modelo incorpora un "predictive language expert" (PLE) que mantiene una tabla n-gram en el host, lo que sugiere un mecanismo de predicción especulativa o de aceleración de decodificación.
+Qwen3.8-Flash-Next es un modelo de mezcla de expertos con 125.000 millones de parámetros totales y unos 6.000 millones activos por token, al que se añade una tabla de embeddings de n-gramas de 51.000 millones de parámetros. El paquete de tt-hous no modifica la arquitectura: sirve el checkpoint original de Qwen en la revisión `f5d08274` mediante vLLM con un plugin para Tenstorrent. La única transformación relevante es la cuantización de los expertos enrutados a BFP4, derivada una sola vez del checkpoint BF16 y almacenada en una caché de expertos de aproximadamente 64 GiB que se escribe durante el primer arranque.
 
-No se proporcionan datos sobre el entrenamiento (número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO). El paquete fija la revisión exacta del checkpoint en Hugging Face (`f5d08274bafd880402bd16f5e3e6c514136ec06c`), lo que permite reproducir el despliegue con total fidelidad.
+No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, ya que la model card remite a la ficha original de Qwen para los detalles de entrenamiento y evaluación. La innovación técnica destacable de este empaquetado es el propio despliegue: ejecutar un MoE de este tamaño en cuatro chips Blackhole con expertos a 4 bits y mantener una ventana de 262.144 tokens, con decodificación especulativa no mencionada y con la particularidad de que las peticiones con temperatura 0 se muestrean en el dispositivo mientras que las que usan temperatura positiva, penalizaciones, `logprobs`, `seed`, `min_p`, `logit_bias`, `bad_words`, `allowed_token_ids` o salida estructurada se muestrean en el host, con un coste añadido de unos 18 ms por token.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredadas del modelo Qwen3.8-Flash-Next (no se detallan capacidades específicas en la documentación del paquete).
-- Soporte de decodificación con prefill por fragmentos reanudables de 1.024 tokens y microchunks de 128 tokens, optimizado para latencia en hardware Blackhole.
-- Capacidad de contexto largo de hasta 262.144 tokens mediante el perfil `long-context`, aunque con una sola secuencia en lote (batch 1).
-- Integración con vLLM como endpoint compatible con OpenAI, lo que permite usar herramientas estándar de cliente.
-- Gestión de caché persistente de pesos de expertos en formato BFP4, que acelera los arranques posteriores al primer uso.
+- Generación de texto en modo chat y completion mediante una API compatible con OpenAI en `http://127.0.0.1:20000/v1`, incluyendo `/v1/models`.
+- Razonamiento separado: el texto de pensamiento llega en el campo `reasoning`, aparte de `content`, gracias al parser `qwen3`.
+- Tool calling habilitado con el parser `qwen3_xml`: las peticiones que incluyen `tools` devuelven `tool_calls` y `finish_reason: tool_calls`.
+- Capacidad de razonamiento matemático verificada en GSM8K con un 92 % de acierto en coincidencia exacta del número final (92 de 100, greedy, `max_tokens` 512, razonamiento desactivado).
+- Soporte multilingüe parcial: los prompts de evaluación cubren matemáticas, código, extracción de JSON, texto en chino y japonés, chat, resumen, formato de llamadas a herramientas y documentos largos.
+- Contexto largo de hasta 262.144 tokens, con rendimiento medido hasta 131.072 tokens de entrada.
+- Concurrencia limitada a una secuencia simultánea.
+- No admite entrada de imagen ni vídeo: el paquete es solo texto.
 
 ## Casos de uso
 
-- Inferencia de baja latencia en entornos de producción con hardware Tenstorrent: el perfil por defecto ofrece una mediana de TTFT de 1,265 s y un TPOT medio de 86,84 ms para secuencias de 128 tokens, adecuado para aplicaciones interactivas donde el tiempo de primera respuesta es crítico.
-- Despliegue de modelos MoE grandes sin gestión manual de dependencias: al ser un contenedor autocontenido, un equipo de operaciones solo necesita Docker y la tarjeta P300, reduciendo el tiempo de puesta en marcha y los errores de configuración.
-- Procesamiento de documentos largos o conversaciones multi-turno extensas: el perfil `long-context` permite manejar entradas de hasta 262.144 tokens, útil para resumir corpus amplios o mantener historiales de chat muy largos.
-- Evaluación de rendimiento y pruebas de carga: el paquete incluye telemetría detallada (bytes de expertos por dispositivo, tiempos de ruteo, etc.) que permite validar el comportamiento del sistema antes de pasar a producción.
-- Desarrollo de aplicaciones de agente con razonamiento multi-paso: aunque no se documenta explícitamente tool calling, la integración con vLLM y el endpoint OpenAI-compatible facilitan la construcción de agentes que requieren múltiples llamadas al modelo.
-- Investigación en eficiencia de inferencia MoE: el código fuente incluido en el repositorio permite estudiar y modificar el pipeline de ejecución en hardware Blackhole, sirviendo como base para experimentos de optimización.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a sus 262.144 tokens de ventana, manteniendo el historial completo de la interacción sin truncar. La concurrencia de una sola secuencia lo hace adecuado para despliegues de baja concurrencia o para pruebas de concepto, no para centros de contacto de alto volumen.
+- Generación de código con integración en pipelines: el soporte de tool calling con parser `qwen3_xml` permite que el modelo invoque funciones definidas por el usuario y devuelva `tool_calls` estructurados, integrándose en flujos de CI/CD o asistentes de revisión de código.
+- Análisis de documentos extensos: con 131.072 tokens de entrada medidos a 388 tokens por segundo de prefill y 13,8 tokens por segundo de decodificación, el modelo puede resumir o extraer información de contratos, informes o expedientes de decenas de miles de palabras en una sola pasada.
+- Razonamiento matemático asistido: el 92 % en GSM8K con razonamiento desactivado lo hace útil para calculadoras conversacionales, verificación de operaciones y tutoría de problemas aritméticos.
+- Extracción estructurada de datos: la evaluación de acuerdo de tokens incluye extracción de JSON, y la API admite salida estructurada (aunque con muestreo en host, unos 18 ms por token más lento), lo que permite convertir texto libre en registros JSON validados.
+- Asistente de razonamiento con traza separada: el campo `reasoning` separado de `content` facilita auditorías y depuración de cadenas de pensamiento en aplicaciones donde se necesita mostrar u ocultar el razonamiento al usuario final.
+- Evaluación y benchmarking en hardware Tenstorrent: el paquete sirve como referencia reproducible para medir latencia y throughput de un MoE de 125.000 millones en dos placas P300, con perfiles de longitud de entrada y salida documentados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas de rendimiento del endpoint, medidas con `vllm bench serve` sobre cuatro dispositivos, con longitud de entrada y salida de 128 tokens, temperatura 0 y sin EOS:
+Evaluaciones de tarea:
 
-| ISL | OSL | Max concurrency | Requests | Median TTFT | Mean TPOT | Decode tok/s/user | Aggregate output tok/s |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 128 | 128 | 1 | 3/3 | 1,265 s | 86,84 ms | 11,516 | 10,412 |
+| Eval | Este paquete | Referencia | Prompts | Notas |
+|---|---:|---:|---|---|
+| GSM8K, coincidencia exacta del número final, razonamiento desactivado | 92 % (92 de 100) | — | 100 | Greedy, `max_tokens` 512; 8 respuestas cortadas en el límite |
 
-El perfil de servicio está limitado a batch 1; las peticiones posteriores se encolan en vLLM en lugar de multiplexar un banco de estados virtual. El harness directo del modelo alcanza 87,479 ms/token (11,431 tok/s/usuario). También se verificó una petición real de 1.025 tokens, que ejercitó un primer fragmento de prefill de 1.024 tokens más una continuación de un token.
+GSM8K se ejecutó a través del endpoint servido. La model card de Qwen no reporta cifra de GSM8K, y ninguno de los benchmarks de texto que sí reporta (GPQA Diamond, LiveCodeBench v6, IFBench, HLE, SWE-bench Pro, SWE-bench Multilingual, DeepSWE 1.1, NL2Repo-Bench, Toolathlon Verified, Agents' Last Exam, CoWorkBench, JobBench) se ha ejecutado contra este paquete.
+
+Acuerdo de tokens con una referencia BF16 del mismo checkpoint (comparación teacher-forced de predicciones del siguiente token, no un benchmark de tarea):
+
+| Medida | Este paquete | Referencia | Prompts | Notas |
+|---|---:|---:|---|---|
+| Acuerdo top-1 de token, decodificación | 96,3 % | — | 14 prompts, 1.386 posiciones | Token de referencia en el top-5 de este paquete: 100,0 % |
+| Acuerdo top-1 de token, decodificación, prompts de hasta 2.048 tokens | 97,0 % | — | 11 prompts | |
+| Acuerdo top-1 de token, decodificación, documentos de 3k a 12k tokens | 93,9 % | — | 3 prompts, 297 posiciones | |
+| Acuerdo top-1 de token, prefill | 88,8 % | — | 12 prompts, 4.594 posiciones | Top-1 de referencia en el top-5 de este paquete: 98,8 % |
+
+La referencia es una ejecución BF16 de Hugging Face (Transformers 5.16) del mismo checkpoint en CPU.
+
+Perfiles de rendimiento medidos el 17 de septiembre de 2026 en dos placas P300 (cuatro chips Blackhole), con cliente de latencia en bucle cerrado, prompts de tokens aleatorios de longitud exacta ISL, salida fijada a OSL tokens con `ignore_eos`, greedy, una petición de calentamiento no registrada por longitud de entrada, 4 peticiones por fila hasta 4.096 tokens de entrada, 2 a 16.384 y 1 por encima:
+
+| Perfil | ISL | OSL | Concurrencia | N | TTFT (ms) | Prefill tok/s/u | Decode tok/s/u | E2EL (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| long-context | 128 | 128 | 1 | 1 | 340 | 379 | 24,3 | 5,60 |
+| long-context | 1.024 | 256 | 1 | 1 | 1.590 | 642 | 24,2 | 12,10 |
+| long-context | 4.096 | 256 | 1 | 1 | 7.990 | 513 | 13,9 | 26,40 |
+| long-context | 16.384 | 256 | 1 | 1 | 38.270 | 428 | 13,8 | 56,70 |
+| long-context | 32.768 | 256 | 1 | 1 | 79.250 | 413 | 13,8 | 97,70 |
+| long-context | 65.536 | 256 | 1 | 1 | 163.000 | 402 | 13,8 | 182,00 |
+| long-context | 131.072 | 256 | 1 | 1 | 338.000 | 388 | 13,8 | 357,00 |
 
 ## Requisitos de hardware
 
-- Dos placas Tenstorrent P300, que integran cuatro chips Blackhole en total.
-- VRAM: no especificada, pero el paquete reporta 16.986.931.200 bytes de expertos por dispositivo (aproximadamente 15,8 GiB por chip), lo que da una idea de la memoria necesaria para mantener los expertos residentes.
-- No cabe en GPUs de consumo (RTX, etc.); requiere hardware Tenstorrent específico.
-- Opciones de despliegue: `tt-model pull` y `tt-model serve` (con perfiles `batch1-latency` por defecto y `long-context`). El paquete incluye vLLM 0.24.0 como stack de servicio.
-- Latencia y throughput: medidos en la tabla anterior; para batch 1, el TPOT medio es de 86,84 ms (11,5 tok/s por usuario) y el throughput agregado de salida es de 10,4 tok/s.
+- Hardware obligatorio: Tenstorrent p300x2, con malla `(4, 1)`, es decir, dos placas P300 con cuatro chips Blackhole. No se documenta soporte para GPU convencionales ni para otras configuraciones de Tenstorrent.
+- Almacenamiento: aproximadamente 360 GB para el checkpoint y unos 64 GiB adicionales para la caché de expertos convertida que se escribe en el primer arranque.
+- VRAM: no aplica en el sentido habitual, al no ejecutarse sobre GPU; no se dispone de cifra de memoria por chip.
+- Despliegue: mediante la CLI de Tenstorrent (`tt serve tt-hous/qwen3.8-flash-next`) o `tt-model serve tt-hous/qwen3.8-flash-next`, con Docker como requisito. El servidor expone una API compatible con OpenAI en el puerto 20000 o el siguiente libre.
+- Arranque: la primera ejecución compila kernels para el dispositivo, lo que tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- Latencia y throughput: según la tabla de perfiles anterior, el TTFT va de 340 ms con 128 tokens de entrada a 338.000 ms con 131.072 tokens; la decodificación se sitúa en 24,3 tokens por segundo con entradas cortas y baja a 13,8 tokens por segundo a partir de 4.096 tokens de entrada. La concurrencia máxima es de una secuencia.
+- vLLM, llama.cpp, Ollama y TGI no están soportados para este paquete; el despliegue es específico de Tenstorrent mediante su plugin de vLLM.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en el contexto de despliegue en hardware Tenstorrent. El paquete es específico para Qwen3.8-Flash-Next y no se han documentado alternativas equivalentes en la misma plataforma. Como referencia de modelo base, Qwen3.8-Flash-Next pertenece a la familia Qwen, pero no se dispone de datos de otros modelos de la misma categoría (tamaño, contexto, rendimiento) para establecer una comparación objetiva.
+No se dispone de datos de comparación directa con otros paquetes de despliegue del mismo modelo en hardware alternativo, ni de cifras de rendimiento de Qwen3.8-Flash-Next en GPU publicadas en la información proporcionada. La model card de Qwen reporta resultados en GPQA Diamond, LiveCodeBench v6, IFBench, HLE, SWE-bench Pro, SWE-bench Multilingual, DeepSWE 1.1, NL2Repo-Bench, Toolathlon Verified, Agents' Last Exam, CoWorkBench y JobBench, pero ninguno de esos benchmarks se ha ejecutado contra este paquete, por lo que no es posible establecer una comparativa numérica fiable.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| tt-hous/qwen3.8-flash-next-p300x2 | 125.000 millones totales, aproximadamente 6.000 millones activos | 262.144 tokens | qwen-community-1.0 | Solo Tenstorrent p300x2 |
+| Qwen/Qwen3.8-Flash-Next (checkpoint base) | 125.000 millones totales, aproximadamente 6.000 millones activos | No disponible en la información proporcionada | qwen-community-1.0 | Pesos en Hugging Face, revisión `f5d08274` |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El perfil de servicio está limitado a batch 1; no se soporta concurrencia real, solo encolado de peticiones. Esto puede ser un cuello de botella para aplicaciones con alta demanda simultánea.
-- La licencia del modelo base y del paquete no está especificada; antes de un uso comercial es imprescindible verificar los términos en el repositorio original de Qwen y en la documentación de Tenstorrent.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas del modelo base; al ser un modelo de lenguaje general, es probable que presente los sesgos típicos de los LLM entrenados con datos web.
-- El hardware requerido es propietario de Tenstorrent; no es posible ejecutar este paquete en GPUs estándar, lo que limita su portabilidad.
-- El primer arranque requiere poblar la caché de pesos de expertos en formato BFP4, lo que puede implicar un tiempo de inicialización adicional.
-- La longitud de contexto máxima de 262.144 tokens solo está disponible en el perfil `long-context`, que probablemente tenga mayor latencia; no se proporcionan métricas de rendimiento para ese perfil.
+- Solo texto: las peticiones con imagen o vídeo no están soportadas.
+- Concurrencia de una única secuencia: no es adecuado para cargas de producción con múltiples usuarios simultáneos.
+- Cuantización BFP4 en los expertos enrutados: implica una pérdida de fidelidad frente a BF16, con un acuerdo top-1 del 96,3 % en decodificación y del 88,8 % en prefill. Los errores pueden acumularse en tareas sensibles a la precisión numérica.
+- Muestreo en host para peticiones con temperatura positiva, penalizaciones, `logprobs`, `seed`, `min_p`, `logit_bias`, `bad_words`, `allowed_token_ids` o salida estructurada, con un coste de unos 18 ms adicionales por token.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual ni de tasas de alucinación para este paquete; el único benchmark de tarea ejecutado es GSM8K.
+- Idiomas: la model card no declara una lista oficial de idiomas soportados; la evaluación cubre inglés, chino y japonés, pero no hay garantía de cobertura para otros.
+- Licencia `qwen-community-1.0`: es una licencia comunitaria con condiciones específicas, no una licencia permisiva estándar; debe revisarse el texto completo antes de cualquier uso comercial.
+- Dependencia de hardware propietario: requiere Tenstorrent p300x2 y la CLI `tt` o `tt-model`, además de Docker y unos 360 GB de disco más 64 GiB de caché.
+- Tiempo de arranque elevado en el primer despliegue por la compilación de kernels y la conversión de la caché de expertos.
+- La model card original está truncada en la sección de limitaciones, por lo que pueden existir advertencias adicionales no recogidas aquí.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tt-hous/qwen3.8-flash-next-p300x2
-- Modelo base (referenciado en la model card): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- No se han encontrado otros enlaces relevantes (papers, blogs, demos) en la búsqueda web.
+- Hugging Face: https://huggingface.co/tt-hous/qwen3.8-flash-next-p300x2
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Requisitos previos de la CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

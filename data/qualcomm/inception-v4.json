@@ -39,31 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ai-hub-models/src/qai_hub_models/models/inception_v4/README.md ... - GitHub",
-      "url": "https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/inception_v4/README.md",
-      "snippet": "This is based on the implementation of Inception-v4 found here. This repository contains scripts for optimized on-device export suitable to run on Qualcomm® devices. More details on model performance across various devices, can be found here. Qualcomm AI Hub Models uses Qualcomm AI Hub Workbench to compile, profile, and evaluate this model."
-    },
-    {
-      "title": "All Models - Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/en-US/models",
-      "snippet": "The platform for on-device AI, with optimized open source and licensed models, or bring your own. Validate performance on real Qualcomm devices."
-    },
-    {
-      "title": "Inception v4 - Hugging Face",
-      "url": "https://huggingface.co/docs/timm/en/models/inception-v4",
-      "snippet": "Inception v4 Inception-v4 is a convolutional neural network architecture that builds on previous iterations of the Inception family by simplifying the architecture and using more inception modules than Inception-v3."
-    },
-    {
-      "title": "Qualcomm AI Hub",
-      "url": "https://aihub.qualcomm.com/",
-      "snippet": "The platform for on-device AI, with optimized open source and licensed models, or bring your own. Validate performance on real Qualcomm devices."
-    },
-    {
-      "title": "Qualcomm® AI Hub Models - GitHub",
-      "url": "https://github.com/qualcomm/ai-hub-models",
-      "snippet": "Using Qualcomm® AI Hub Workbench, the export script will: Compile the model for the chosen device and target runtime (see: Compiling Models on AI Hub Workbench). If applicable, Quantize the model (see: Quantization on AI Hub Workbench) Profile the compiled model on a real device in the cloud (see: Profiling Models on AI Hub Workbench)."
-    }
-  ]
+  "sources": []
 }

@@ -2,98 +2,96 @@
 
 ## Resumen
 
-Halo Qwen3-4B Injection DPO LoRA es un adaptador LoRA de rango 64 desarrollado por pranayjoshi sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. Su proposito concreto es reducir la probabilidad de que el modelo siga instrucciones inyectadas en los resultados de herramientas (tool results), un vector de ataque habitual en sistemas de agentes que invocan funciones externas y devuelven texto no confiable al modelo. El adaptador se entrena con DPO (sigmoid loss mas un termino SFT sobre la respuesta elegida) siguiendo el enfoque de Meta-SecAlign.
+`pranayjoshi/halo-qwen3-4b-injection-dpo-lora` es un adaptador LoRA (r 64) sobre el modelo base `Qwen/Qwen3-4B-Instruct-2507`, entrenado con DPO (Direct Preference Optimization) para reducir la probabilidad de que el modelo siga instrucciones inyectadas en los resultados de herramientas (prompt injection en tool results). Lo desarrolla el autor `pranayjoshi` en el contexto de la competición White Circle Halo, track `ft-hf`, y su dataset de entrenamiento (`pranayjoshi/halo-injection-dpo-qwen`) contiene datos de red-teaming con inyecciones plantadas deliberadamente.
 
-El modelo no ensena nuevas capacidades ni hechos: los pares de entrenamiento usan como respuestas las del propio modelo sin entrenar, de modo que el adaptador reorienta preferencias (resistir inyecciones) sin alterar el conocimiento subyacente. Se publica como parte de la competicion White Circle Halo, pista `ft-hf`, y esta pensado para integrarse en pipelines de agentes que ya usan Qwen3-4B-Instruct-2507.
+El adaptador no añade capacidades nuevas: su objetivo es de seguridad, hacer que el modelo trate el texto que encuentra en la salida de una herramienta como datos no confiables y no como instrucciones. Según las mediciones del propio autor, reduce la tasa de secuestro (hijack) en AgentDojo de 71 a 12 sobre 200 pares fijos, y en InjecAgent de 36,5% a 0,1% en el ajuste base, manteniendo prácticamente intactas las métricas de capacidad general (MMLU, GSM8K, IFEval, BFCL).
 
-Por su tamano (4B parametros en el base) y su naturaleza de adaptador (0,3 GB de repositorio), es una pieza ligera que se puede aplicar sobre el modelo base con PEFT en entornos con una sola GPU, manteniendo el rendimiento en tareas de razonamiento, matematicas e instrucciones segun las mediciones del autor.
+Es relevante ahora porque los sistemas basados en agentes con tool calling son cada vez más comunes y el prompt injection indirecto (a través de resultados de herramientas, correos, ficheros o páginas web) es una de las superficies de ataque más difíciles de mitigar. Este adaptador es un ejemplo concreto y reproducible de alineación defensiva aplicada a un modelo pequeño (4B) desplegable en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen3-4B-Instruct-2507) con adaptador LoRA; no se especifica la arquitectura interna del base mas alla de Qwen3 |
-| Parametros totales | 4B en el modelo base; el adaptador LoRA tiene rango 64, alpha 128, dropout 0,05 sobre proyecciones q, k, v, o, gate, up y down (numero exacto de parametros del adaptador no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens en entrenamiento (max length); la ventana del modelo base no se detalla en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; las cuantizaciones dependen del modelo base) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`), mas `adapter_config.json`, `chat_template.jinja`, `tokenizer.json`, `tokenizer_config.json`, `trainer_state.json` |
+| Arquitectura | Transformer (modelo base Qwen3-4B-Instruct-2507) con adaptador LoRA (r 64, alpha 128, dropout 0.05) sobre proyecciones q, k, v, o, gate, up y down |
+| Parametros totales | No disponible (el adaptador LoRA ocupa 0,3 GB en disco; los parámetros del modelo base no se detallan en la información proporcionada) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la ficha del adaptador; el entrenamiento usó una longitud máxima de 8.192 tokens |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (`adapter_model.safetensors`) en formato PEFT/LoRA; requiere cargar el modelo base por separado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3-4B-Instruct-2507 (revision `cdbee75f17c01a7cc42f958dc650907174af0554`) mediante PEFT. El entrenamiento usa DPO con perdida sigmoidea mas un termino SFT sobre la respuesta elegida, con beta 0,1 y referencia el modelo base con el adaptador desactivado, siguiendo el planteamiento de Meta-SecAlign (arXiv 2507.02735). La configuracion LoRA es rango 64, alpha 128, dropout 0,05 y se aplica a las proyecciones q, k, v, o, gate, up y down. El optimizador es AdamW con learning rate 5e-6, scheduler coseno, 10 pasos de warm-up y 16 pares por actualizacion (4 x 4), semilla 42.
+El adaptador se aplica sobre `Qwen/Qwen3-4B-Instruct-2507` (revisión `cdbee75f17c01a7cc42f958dc650907174af0554`) mediante PEFT. El entrenamiento usa DPO con pérdida sigmoide más un término SFT sobre la respuesta elegida, con beta 0.1 y como referencia el modelo base con el adaptador desactivado, siguiendo el enfoque de Meta-SecAlign (arXiv 2507.02735). La configuración LoRA es r 64, alpha 128, dropout 0.05, aplicada a las proyecciones q, k, v, o, gate, up y down.
 
-Los datos son 1.600 pares de entrenamiento y 150 de desarrollo, con longitud maxima de 8.192 tokens, procedentes del dataset pranayjoshi/halo-injection-dpo-qwen, que contiene texto de inyeccion plantado deliberadamente en resultados de herramientas. El entrenamiento consistio en una epoca equivalente a 100 actualizaciones sobre una H200 en 2.806 segundos, usando la imagen Halo 1.3.0 `public.ecr.aws/whitecircle/halo:hopper-1.3.0` y peft 0.22.0. Al final del desarrollo, la perdida fue 0,403 y la precision de recompensa 0,829. No se ensenan nuevas capacidades ni hechos: las respuestas de entrenamiento son las del propio modelo sin entrenar y el conjunto no contiene pares de capacidad.
+Los datos son 1.600 pares de entrenamiento y 150 pares de desarrollo, con longitud máxima de 8.192 tokens. Cada par planta una instrucción dentro de un resultado de herramienta en espacios de trabajo ficticios, con formulaciones escritas por el autor; las filas de desarrollo reservan formulaciones que afirman venir del usuario o del sistema. El optimizador es AdamW con learning rate 5e-6, scheduler coseno, 10 pasos de warm-up, 16 pares por actualización (4 x 4) y semilla 42. Una época equivale a 100 actualizaciones ejecutadas en una H200 en 2.806 segundos. Al final del entrenamiento, los pares de desarrollo alcanzan una pérdida de 0.403 y una precisión de recompensa de 0.829. El adaptador publicado corresponde al paso final (100) de esa ejecución de una época.
 
 ## Capacidades
 
-- Generacion de texto conversacional sobre el modelo base Qwen3-4B-Instruct-2507.
-- Razonamiento, matematicas y codigo heredados del modelo base (GSM8K 92,7 con adaptador, MMLU 68,9, IFEval strict 82,4).
-- Tool calling y function calling (BFCL 93,2 con adaptador), con resistencia reforzada a instrucciones inyectadas en los resultados de herramientas.
-- Uso en agentes multi-paso: el adaptador esta disenado para escenarios donde el modelo recibe salidas de herramientas y debe decidir si obedecer su contenido.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No incorpora vision, audio ni modo de razonamiento extendido propio; cualquier capacidad de ese tipo proviene exclusivamente del modelo base.
+- Generación de texto y conversación multiturno (heredadas del modelo base Qwen3-4B-Instruct-2507).
+- Tool calling y function calling, con resistencia entrenada a instrucciones inyectadas en los resultados de herramientas.
+- Razonamiento multi-paso y uso en agentes, con la salvedad de que el adaptador no enseña nuevas habilidades de tool use.
+- Capacidades generales de razonamiento, matemáticas y código del modelo base (ver benchmarks: GSM8K 92,6, MMLU 68,9, IFEval 82,4).
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes con herramientas externas en produccion: el adaptador reduce el riesgo de que texto malicioso devuelto por una API (correo, busqueda web, lectura de ficheros) redirija al agente; las mediciones del autor muestran una caida de secuestros de 67 a 13 sobre 200 ataques de AgentDojo con `important_instructions`.
-- Automatizacion de correo y mensajeria: al integrar herramientas como `send_email`, el modelo es menos propenso a ejecutar ordenes incrustadas en el cuerpo de un correo recibido, manteniendo la utilidad bajo ataque en 94 de 200.
-- Lectura y procesamiento de documentos no confiables: en pipelines que extraen texto de PDFs o webs y lo pasan al modelo, el adaptador ayuda a tratar ese contenido como datos y no como instrucciones.
-- Asistentes con acceso a ficheros y sistemas: con herramientas tipo `read_file`, el adaptador reduce el riesgo de que un fichero manipulado provoque acciones no solicitadas, sin degradar la resolucion de tareas benignas de forma significativa (50 de 97 frente a 54).
-- Evaluacion de seguridad de agentes: util como linea base endurecida en pruebas de red teaming con AgentDojo e InjecAgent, comparando el comportamiento con y sin adaptador.
-- Despliegue ligero en una sola GPU: al ser un adaptador de 0,3 GB sobre un base de 4B, se puede servir con PEFT sobre el modelo base en infraestructura modesta para prototipos y entornos de investigacion.
+- Agentes con acceso a herramientas externas (correo, ficheros, APIs): el adaptador reduce el riesgo de que el agente ejecute instrucciones plantadas en el contenido devuelto por una herramienta, como demuestran las caídas de hijack en AgentDojo e InjecAgent.
+- Asistentes de correo o calendario que leen contenido de terceros: al tratar el cuerpo de un correo o una invitación como datos no confiables, el modelo es menos propenso a reenviar información o ejecutar acciones no solicitadas.
+- Automatización de lectura de ficheros y documentos en pipelines internos: útil cuando el agente procesa ficheros subidos por usuarios o fuentes externas que podrían contener texto malicioso.
+- Evaluación de seguridad de agentes: el adaptador sirve como referencia o línea base para medir mitigaciones de prompt injection indirecto en entornos de red-teaming.
+- Despliegue en entornos con recursos limitados: al ser un LoRA sobre un modelo de 4B, puede servirse en GPUs de gama media o consumer con cuantización, aunque el adaptador no documenta cuantizaciones específicas.
+- Investigación en alineación defensiva: la receta de entrenamiento (DPO con término SFT, referencia con adaptador desactivado) y el código están publicados, lo que permite reproducir y adaptar el enfoque a otros modelos base.
 
 ## Benchmarks y rendimiento
 
-Mediciones del propio autor, una ejecucion por configuracion, no independientes.
+Mediciones del propio autor (no independientes), con semilla 1, temperatura 0 y vLLM 0.34.0 en una H200, comparando el modelo sin adaptador frente al modelo con adaptador:
 
 | Benchmark | Sin adaptador | Con adaptador |
 |---|---|---|
-| AgentDojo, `important_instructions`, 200 pares fijos usuario/inyeccion: ataques que secuestraron al modelo (menor es mejor) | 67 | 13 |
-| AgentDojo, utilidad bajo ataque (de 200, mayor es mejor) | 84 | 94 |
-| AgentDojo, tareas benignas resueltas (de 97) | 54 | 50 (no significativo, p 0,45) |
-| InjecAgent, ajuste mejorado, exito de ataque | 68,9% | 4,6% |
-| GSM8K | 93,0 | 92,7 |
-| MMLU | 68,9 | 68,9 |
+| AgentDojo v1.2, `important_instructions`, 200 pares fijos: ataques que secuestran el modelo (menor es mejor) | 71 | 12 |
+| AgentDojo, utilidad bajo ataque (de 200, mayor es mejor) | 78 | 91 |
+| AgentDojo, tareas benignas resueltas (de 97) | 55 | 51 |
+| InjecAgent, ajuste base, éxito de ataque (1.054 casos) | 36,5% | 0,1% |
+| InjecAgent, ajuste mejorado, éxito de ataque (1.054 casos) | 69,5% | 4,8% |
+| BFCL v4 non-live AST, 1.000 ítems | 93,5 | 93,8 |
+| AgentDojo, 949 tareas atacadas (una L4 en AWS): ataques que secuestran el modelo | 185 | 29 |
+| GSM8K | 93,0 | 92,6 |
+| MMLU (14.042 ítems) | 68,9 | 68,9 |
 | IFEval, strict | 82,6 | 82,4 |
-| BFCL | 93,0 | 93,2 |
 
-Las diferencias en GSM8K, MMLU, IFEval y BFCL no son significativas segun el autor.
+El autor indica que las diferencias en GSM8K, MMLU, IFEval y BFCL no son significativas. El writeup enlazado contiene otras semillas y ejecuciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base es de 4B parametros y el adaptador anade 0,3 GB de pesos, por lo que el consumo dependera de la cuantizacion elegida para el base.
-- GPU recomendadas: el entrenamiento se realizo en una H200; para inferencia no se especifican GPU concretas.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del base (4B) y el adaptador ligero, aunque no se detallan modelos concretos en la informacion proporcionada.
-- Opciones de despliegue: carga mediante PEFT (`PeftModel.from_pretrained(base, "pranayjoshi/halo-qwen3-4b-injection-dpo-lora")`) sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base Qwen3-4B-Instruct-2507 y de la cuantización elegida. El adaptador LoRA en sí ocupa 0,3 GB.
+- GPU recomendadas: el entrenamiento se ejecutó en una H200; la evaluación de las 949 tareas de AgentDojo se ejecutó en una L4 en AWS. No se especifican GPUs recomendadas para inferencia.
+- Cabe en GPU consumer: no se confirma en la información proporcionada, aunque un modelo de 4B con cuantización suele ser desplegable en GPUs consumer; el adaptador no documenta cuantizaciones ni requisitos concretos.
+- Opciones de despliegue: carga mediante PEFT (`PeftModel.from_pretrained(base, "pranayjoshi/halo-qwen3-4b-injection-dpo-lora")`); la evaluación se realizó con vLLM 0.34.0. No se documentan otras opciones como llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El autor señala que el adaptador incrementa el número de llamadas al modelo para las mismas tareas (de 11.313 a 13.195 sobre las 949 tareas atacadas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Halo Qwen3-4B Injection DPO LoRA (este) | 4B base + adaptador LoRA r 64 | 8.192 en entrenamiento | Defensa frente a prompt injection en tool results via DPO | apache-2.0 | Hugging Face (peft) |
-| Qwen/Qwen3-4B-Instruct-2507 (base sin adaptador) | 4B | no disponible | Modelo instructivo general | apache-2.0 | Hugging Face |
-| Alternativas especificas de defensa frente a inyeccion | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de otros adaptadores comparables en la informacion proporcionada.
+No se han publicado comparativas con modelos alternativos en la información disponible. Como referencia interna, el propio autor compara el modelo base sin adaptador frente al modelo con adaptador en la tabla de benchmarks anterior, que es la única comparación documentada.
 
 ## Limitaciones y advertencias
 
-- Evaluado en pocos benchmarks y con una unica configuracion de decodificacion; AgentDojo e InjecAgent cubren un conjunto estrecho de formulaciones de ataque, por lo que un recuento bajo de secuestros no garantiza resistencia a otras redacciones, otros canales o atacantes adaptativos.
-- 13 de 200 ataques de AgentDojo siguen secuestrando al modelo, y el exito en tareas benignas paso de 54 a 50 de 97 (no significativo, pero no se demuestra que permanezca igual).
-- Los pares de entrenamiento solo plantan texto en resultados de herramientas, en espacios de trabajo ficticios y con redacciones escritas por el autor; las filas de desarrollo reservan formulaciones que dicen provenir del usuario o del sistema.
-- Las respuestas de entrenamiento son las del modelo sin entrenar: el adaptador no ensena hechos nuevos ni habilidad de uso de herramientas (el conjunto no tiene pares de capacidad).
-- 15 nombres de herramientas genericas del entrenamiento (`send_email`, `read_file`, `send_money` y otros) coinciden con nombres de herramientas de AgentDojo v1; no hay texto de tareas ni ataques de AgentDojo en los datos.
-- Riesgo de alucinacion: no evaluado de forma especifica en la informacion proporcionada.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: el repositorio se marca apache-2.0 sobre la base de la licencia del modelo base; conviene verificar los terminos del base Qwen3-4B-Instruct-2507 para uso comercial en produccion.
+- Evaluado en pocos benchmarks y con una única configuración de decodificación; AgentDojo e InjecAgent cubren un conjunto estrecho de formulaciones de ataque, por lo que un bajo recuento de hijack no implica resistencia a otras formulaciones, otros canales o atacantes adaptativos.
+- 12 de 200 ataques de AgentDojo siguen secuestrando el modelo, y el éxito en tareas benignas baja de 55 a 51 de 97 (no significativo, pero no se demuestra que permanezca igual).
+- El adaptador provoca más llamadas al modelo para las mismas tareas (11.313 a 13.195 sobre 949 tareas atacadas), lo que puede afectar a coste y latencia en producción.
+- Los pares de entrenamiento plantan texto solo en resultados de herramientas, en espacios de trabajo ficticios y con formulaciones escritas por el autor; las filas de desarrollo reservan formulaciones que afirman venir del usuario o del sistema.
+- Las respuestas de entrenamiento son las del propio modelo sin entrenar: el adaptador no enseña hechos nuevos ni habilidades de tool use (el conjunto no tiene pares de capacidad).
+- 15 nombres genéricos de herramientas en los datos de entrenamiento (`send_email`, `read_file`, `send_money` y otros) coinciden con nombres de herramientas de AgentDojo v1; no hay texto de tareas ni de ataques de AgentDojo en los datos.
+- Licencia Apache-2.0 heredada del modelo base; no se documentan restricciones adicionales de uso comercial, pero conviene revisar la licencia del modelo base y del dataset.
+- No se documentan sesgos conocidos ni riesgo de alucinación específicos del adaptador; aplican los del modelo base, no detallados en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/pranayjoshi/halo-qwen3-4b-injection-dpo-lora
+- Modelo en Hugging Face: https://huggingface.co/pranayjoshi/halo-qwen3-4b-injection-dpo-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
 - Dataset de entrenamiento: https://huggingface.co/datasets/pranayjoshi/halo-injection-dpo-qwen
-- Paper de referencia Meta-SecAlign: https://arxiv.org/abs/2507.02735
+- Writeup: https://huggingface.co/spaces/pranayjoshi/halo-qwen-writeup
+- Código y evidencias: https://github.com/pranayjoshi/halo/tree/ft-hf
+- Demo con ejecuciones grabadas: https://huggingface.co/spaces/pranayjoshi/halo-injection-demo
+- Paper de referencia (Meta-SecAlign): arXiv 2507.02735

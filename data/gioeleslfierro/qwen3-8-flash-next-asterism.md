@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next for asterism es una conversión de formato del modelo Qwen3.8-Flash-Next de Qwen (Alibaba), publicada por el usuario gioeleslfierro. No se trata de un modelo nuevo ni de un ajuste fino: son exactamente los mismos pesos del modelo original, transformados a un contenedor GGUF propietario con tipos de tensor específicos del motor de inferencia asterism. El objetivo es permitir la ejecución del modelo en CPU, con los expertos transmitidos en streaming desde un SSD NVMe, sin necesidad de GPU.
+Qwen3.8-Flash-Next for asterism es una conversion a formato GGUF propietario del modelo Qwen3.8-Flash-Next-FP8 de Qwen, realizada por el usuario gioeleslfierro para el motor de inferencia asterism. Se trata de un modelo de arquitectura MoE (mixture of experts) con 125 000 millones de parametros totales y 6 000 millones activos por token, pensado para ejecutarse en un motor escrito en C que descarga los expertos desde SSD, lo que permite inferencia local de un modelo de gran tamano en hardware de consumo con RAM abundante.
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con 125 000 millones de parámetros totales y 6000 millones activos por token. La conversión aplica una receta de cuantización mixta: tensores densos en 8 bits (Q8G con rotación de Hadamard), expertos enrutados en 4 bits (Q4L con niveles aprendidos y matriz de importancia) y capas de embeddings y routers en F16. El paquete incluye además una capa MTP para decodificación especulativa y un codificador de visión separado.
-
-La relevancia de esta ficha es limitada pero concreta: demuestra que un MoE de 125B puede desplegarse en un equipo de escritorio x86-64 con 64 GB de RAM y 126 GB de disco libre, a costa de depender de un motor propietario (asterism) incompatible con llama.cpp, Ollama y LM Studio. La licencia Qwen Community 1.0 impone restricciones comerciales que deben evaluarse antes de cualquier uso en producción.
+La relevancia de esta conversion radica en el formato: los tensores emplean tipos propios de asterism (Q8G, Q4L, F16) y no son compatibles con llama.cpp, Ollama ni LM Studio. El paquete incluye la receta cuantizada recomendada (124 GB) con la capa MTP para decodificacion especulativa, y un encoder de vision separado en F16 (0,9 GB). La licencia es la Qwen Community License 1.0, con restricciones para uso comercial a gran escala y para servicios de tipo "Model as a Service".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion DeltaNet y QSA, hyper-connections, capa MTP |
-| Parametros totales | 125 000 millones |
-| Parametros activos | 6000 millones |
+| Arquitectura | MoE (mixture of experts) con atencion DeltaNet y QSA, hyper-connections y expertos compartidos |
+| Parametros totales | 125 000 millones (125B) |
+| Parametros activos | 6 000 millones (6B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: Q8G (8 bits, Hadamard) en densos; Q4L (4 bits, niveles aprendidos) en expertos; F16 en embeddings, routers y filas exactas del LM head; FP8 en tabla n-gram |
-| Idiomas soportados | no disponible |
-| Licencia | Qwen Community License 1.0 (qwen-community-1.0) |
+| Tipos de cuantizacion | Q8G (8 bits, rotacion Hadamard) para tensores densos; Q4L (4 bits con niveles aprendidos) para expertos enrutados y LM head; F16 para embeddings, routers y encoder de vision; FP8 para la tabla de embeddings n-gram |
+| Idiomas soportados | no disponible (la model card no los enumera) |
+| Licencia | Qwen Community License 1.0 (etiquetada como "other" en el repo) |
 | Formato de pesos | GGUF con tipos de tensor propios de asterism (no compatible con llama.cpp, Ollama ni LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-Flash-Next es un transformer de mezcla de expertos con 125B parámetros totales y 6B activos. La model card de la conversión menciona componentes arquitectónicos concretos: atención DeltaNet, atención QSA, hyper-connections y expertos compartidos, además de una capa MTP (multi-token prediction) que se conserva en el archivo principal para habilitar decodificación especulativa. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO, ya que la model card de esta conversión no los detalla.
+El modelo base es Qwen3.8-Flash-Next, un transformer de tipo MoE con 125B parametros totales y 6B activos. La receta de conversion indica que la arquitectura incluye capas DeltaNet, atencion QSA, hyper-connections y expertos compartidos, ademas de una tabla de embeddings n-gram. Los tensores densos se cuantizan a Q8G con rotacion Hadamard; los expertos enrutados, a Q4L con niveles aprendidos y ponderados por una matriz de importancia; el LM head combina una criba Q4L con filas exactas en F16; los embeddings y routers se mantienen en F16; y la tabla de embeddings n-gram conserva el FP8 original.
 
-La innovación técnica de esta publicación no está en el entrenamiento sino en el formato: la receta de cuantización combina precisión de 8 bits con rotación de Hadamard en los tensores densos, 4 bits con niveles aprendidos y ponderación por matriz de importancia en los expertos enrutados, y F16 en embeddings, routers y una pantalla Q4L más filas exactas en el LM head. Los expertos se transmiten desde el SSD durante la inferencia, lo que reduce el requisito de RAM a unos 64 GB. El autor indica que una recalibración experimental fue descartada tras pasar 24 de 32 comprobaciones automáticas, frente a 26 de 32 del archivo publicado, con una muestra pequeña y el razonamiento desactivado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO, ya que la model card solo describe la conversion de formato, sin fine-tuning. La innovacion tecnica destacable del paquete es la inclusion de la capa MTP (multi-token prediction) para decodificacion especulativa, y el diseno del motor asterism, que permite dos modos de ejecucion: todo en CPU, o hibrido CPU/GPU donde los expertos mas usados y las proyecciones densas se ejecutan en una GPU NVIDIA y el resto en CPU, con seleccion automatica del modo mas rapido.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base es de tipo text-generation; la model card menciona que el razonamiento puede desactivarse, lo que implica soporte de modo de razonamiento (etiquetas think).
-- Procesamiento de imágenes: se distribuye un codificador de visión separado (0,9 GB, F16) que habilita entrada de imágenes.
-- Decodificación especulativa: el archivo principal incluye la capa MTP para acelerar la generación.
-- Mezcla de expertos con enrutamiento: 6B parámetros activos por token sobre 125B totales, lo que reduce el coste computacional por token.
-- API compatible con OpenAI: el motor asterism expone una API en http://127.0.0.1:8080 junto con una interfaz web.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generacion de texto en modo autoregresivo con arquitectura MoE de 125B parametros totales y 6B activos.
+- Procesamiento de imagenes mediante el encoder de vision incluido en un archivo separado (F16, 0,9 GB).
+- Decodificacion especulativa gracias a la capa MTP incluida en el archivo principal.
+- Ejecucion en CPU pura o en modo hibrido CPU/GPU con GPU NVIDIA opcional.
+- API compatible con OpenAI y interfaz web servidas en http://127.0.0.1:8080.
+- Capacidades de razonamiento, codigo, matematicas y tool calling: no disponibles en la informacion proporcionada; la model card no las detalla.
 
 ## Casos de uso
 
-- Inferencia local en CPU sin GPU: un equipo x86-64 con AVX2, AVX-VNNI, 64 GB de RAM y un NVMe de 126 GB libres puede servir el modelo con asterism, útil para entornos donde no hay acelerador disponible o se prioriza la privacidad de los datos.
-- Procesamiento por lotes de documentos con imágenes: el codificador de visión permite extraer y resumir información de capturas, escaneos o gráficos en un pipeline local, sin enviar datos a servicios externos.
-- Prototipado de asistentes conversacionales: la API compatible con OpenAI permite integrar el modelo en aplicaciones existentes que ya hablan el protocolo de OpenAI, cambiando solo la URL base.
-- Evaluación de modelos MoE de gran tamaño en investigación: al ejecutarse en CPU con expertos en streaming, permite estudiar el comportamiento de un MoE de 125B sin aprovisionar GPUs de 80 GB.
-- Generación de texto con decodificación especulativa: la capa MTP incluida permite medir el impacto de la decodificación especulativa en latencia sobre hardware de consumo.
-- Despliegue en estaciones de trabajo aisladas: al ser un binario C con API local, encaja en entornos air-gapped donde no se permite instalar runtimes de Python ni frameworks de inferencia convencionales.
+- Inferencia local de un modelo de 125B en estaciones de trabajo: asterism permite ejecutar el modelo con unos 64 GB de RAM y 130 GB de disco libre, descargando los expertos desde SSD, lo que hace viable un MoE de gran tamano sin GPU de datacenter.
+- Despliegue hibrido CPU/GPU en equipos con una RTX consumer: el motor coloca en la GPU los expertos mas usados y las proyecciones densas, y el resto en CPU, aprovechando la VRAM disponible sin necesidad de que el modelo completo quepa en ella.
+- Servicio de API compatible con OpenAI en local: el comando `asterism serve` expone el endpoint en 127.0.0.1:8080, lo que permite integrar el modelo en aplicaciones existentes que ya hablan el protocolo de OpenAI.
+- Analisis de imagenes en local: el encoder de vision en F16 (0,9 GB) habilita tareas de vision junto al modelo de texto, sin depender de servicios en la nube.
+- Experimentacion con decodificacion especulativa: la capa MTP incluida permite estudiar y medir el impacto de la prediccion multi-token en latencia y throughput sobre un MoE de 6B activos.
+- Prototipado de asistentes conversacionales con interfaz web: la UI integrada en asterism facilita pruebas interactivas sin desarrollar frontend propio.
+- Evaluacion de cuantizaciones Q4L/Q8G: investigadores pueden comparar la receta con niveles aprendidos frente a cuantizaciones uniformes en un mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona una comprobación interna de calidad (26 de 32 comprobaciones automáticas superadas) sin especificar qué pruebas componen ese conjunto, y advierte que la muestra es pequeña y el razonamiento estaba desactivado. No se deben extrapolar esos datos a métricas estándar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- RAM: aproximadamente 64 GB.
-- Disco: 126 GB libres, preferiblemente en una unidad NVMe (los expertos se transmiten desde el SSD durante la inferencia).
-- CPU: Linux sobre x86-64 con extensiones AVX2 y AVX-VNNI.
-- GPU: no se requiere GPU; la model card no menciona soporte de aceleración por GPU.
-- Despliegue: exclusivamente mediante el motor asterism (compilación con `make` desde el repositorio de GitHub); no es compatible con llama.cpp, Ollama, LM Studio, vLLM ni TGI.
-- Latencia y throughput: no disponibles; la model card remite a la documentación del motor para comparativas medidas.
+- RAM: aproximadamente 64 GB para el modo CPU.
+- Disco: aproximadamente 130 GB libres para los archivos del modelo (124 GB del archivo principal y 0,9 GB del encoder de vision).
+- CPU: x86-64 con AVX2; sistema operativo Linux o Windows 10/11.
+- GPU: NVIDIA opcional para el modo hibrido CPU/GPU; no se especifican modelos concretos recomendados.
+- VRAM estimada: no disponible; el modo hibrido reparte expertos entre GPU y CPU segun el uso, por lo que depende de la VRAM disponible.
+- Opciones de despliegue: exclusivamente el motor asterism (instalacion mediante script en Linux o PowerShell en Windows); no es compatible con llama.cpp, Ollama, LM Studio, vLLM ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Ejecucion en CPU |
-|---|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next for asterism (esta ficha) | 125B | 6B | no disponible | GGUF propietario asterism | Qwen Community 1.0 | Si, con asterism y 64 GB de RAM |
-| Qwen3.8-Flash-Next-FP8 (original) | 125B | 6B | no disponible | FP8 (safetensors) | Qwen Community 1.0 | No documentado en la informacion disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales / activos | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next for asterism (este) | 125B / 6B | no disponible | GGUF propietario de asterism | Qwen Community License 1.0 | Hugging Face, motor asterism |
+| Qwen3.8-Flash-Next-FP8 (base) | 125B / 6B | no disponible | FP8 (safetensors) | Qwen Community License 1.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables en la documentación proporcionada; no se aportan datos de rendimiento comparativo.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad de formato: los archivos son contenedores GGUF con tipos de tensor propios de asterism y no cargan en llama.cpp, Ollama ni LM Studio. El ecosistema de herramientas disponible es mínimo.
-- Dependencia de un único motor: solo funciona con asterism, un proyecto mantenido por el autor del repositorio; no hay garantías de soporte a largo plazo.
-- Requisitos de hardware estrictos: exige AVX-VNNI (no presente en todas las CPUs x86-64), 64 GB de RAM y 126 GB de disco NVMe; el streaming desde SSD puede degradar la latencia frente a un despliegue en memoria.
-- Riesgo de alucinación: no evaluado en la información disponible; la model card no aporta métricas de fidelidad ni de tasas de error.
-- Sesgos: no documentados en la información proporcionada.
-- Idiomas y contexto: la longitud de contexto y la lista de idiomas soportados no están disponibles, lo que impide planificar aplicaciones multilingües o de contexto largo.
-- Licencia restrictiva: se hereda la Qwen Community License 1.0. Los productos con más de 100 millones de usuarios activos mensuales o 20 millones de dólares de ingresos mensuales deben mostrar el nombre del modelo; un negocio de "Model as a Service" o "AI Work Assistant" requiere una licencia separada de Qwen para uso comercial.
-- Calidad de la cuantización: la validación se limita a 32 comprobaciones automáticas con una muestra pequeña y sin modo de razonamiento; no hay evaluación independiente publicada.
-- Madurez del artefacto: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe evidencia comunitaria de funcionamiento en producción.
+- Incompatibilidad de formato: los archivos son GGUF con tipos de tensor propios de asterism y no cargan en llama.cpp, Ollama ni LM Studio; el unico motor soportado es asterism.
+- Requisitos de recursos elevados: unos 64 GB de RAM y 130 GB de disco libre, ademas de CPU x86-64 con AVX2.
+- Restriccion comercial: la Qwen Community License 1.0 exige mostrar el nombre del modelo en productos con mas de 100 millones de usuarios activos mensuales o mas de 20 millones de dolares de ingresos mensuales.
+- Uso como servicio: un negocio de "Model as a Service" o "AI Work Assistant" requiere una licencia comercial separada de Qwen.
+- Idiomas soportados no documentados en la model card; no se puede confirmar el rendimiento multilingue.
+- Longitud de contexto no documentada; no se puede planificar el uso en tareas de contexto largo sin verificacion previa.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; al ser una conversion sin fine-tuning, hereda las caracteristicas del modelo base.
+- La model card no detalla capacidades de tool calling, agentes ni razonamiento, por lo que su soporte no esta confirmado.
+- El archivo de vision es un componente separado; su integracion con el motor debe verificarse.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/gioeleslfierro/qwen3.8-flash-next-asterism
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
 - Motor asterism: https://github.com/gslf/asterism
-- Licencia (archivo LICENSE en el repositorio de Hugging Face): https://huggingface.co/gioeleslfierro/qwen3.8-flash-next-asterism/blob/main/LICENSE
+- Script de instalacion Linux: https://raw.githubusercontent.com/gslf/asterism/main/install.sh
+- Script de instalacion Windows: https://raw.githubusercontent.com/gslf/asterism/main/install.ps1
+- Licencia: archivo LICENSE en el repositorio

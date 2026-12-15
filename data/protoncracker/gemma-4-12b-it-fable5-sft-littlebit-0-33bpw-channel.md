@@ -2,110 +2,118 @@
 
 ## Resumen
 
-Este repositorio contiene un artefacto de investigación experimental: una versión del modelo Gemma 4 12B-it de Google sometida a un proceso de ajuste fino supervisado (SFT con LoRA fusionado) sobre trazas de "Fable-5" y, posteriormente, comprimida mediante la técnica LittleBit-2 (factorización binaria por bloques) hasta 0,33 bits por peso. El autor, protoncracker, publica el resultado explícitamente como material de inspección, no como un modelo utilizable.
+`protoncracker/gemma-4-12b-it-fable5-sft-littlebit-0.33bpw-channel` es un artefacto de investigación publicado por el usuario protoncracker que aplica una cuantización binaria block-wise LittleBit-2 a 0,33 bits por peso sobre una versión previamente ajustada con LoRA (fusionada) de `google/gemma-4-12B-it`. El ajuste fino se realizó sobre tres datasets de trazas: `PawanKrd/claude-fable-5-code`, `victor/fable-5-boeing-747-trace` y `armand0e/claude-fable-5-claude-code`.
 
-La relevancia de esta ficha no reside en el modelo en sí (que, según su propia model card, no produce texto usable), sino en la documentación rigurosa de los límites de la compresión extrema. El autor mide la degradación con perplejidad, KL y acuerdo top-1 frente al original, y demuestra que Gemma 4 12B-it es especialmente sensible al ruido de cuantización.
+El propio autor declara explícitamente que el modelo **no produce texto utilizable** y que se publica únicamente para que el resultado de la compresión pueda inspeccionarse. La perplejidad en held-out es de 3.899,7 frente a 86,5 del original (ratio 45,1), y la concordancia top-1 con el token más probable del original es del 25,2 %. En benchmarks de tarea (HellaSwag y Winogrande) el modelo está a nivel de azar.
 
-El modelo base es un transformer de 12B parámetros con ventana de contexto no especificada en la información disponible. El repo ocupa 2,3 GB (pesos empaquetados), pero al convertirlo a checkpoint denso recupera el tamaño del original (23,83 GB en bf16), por lo que no ofrece ninguna ventaja de despliegue.
+Su relevancia es metodológica, no práctica: documenta con mediciones detalladas (KL por token, error relativo del hidden state por bloque, comparación con cuantizaciones Q8_0 y Q4_K_M del original) hasta dónde puede llevarse la factorización binaria en un transformer de 12B sensible al ruido de cuantización.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4 12B-it) con factorización binaria LittleBit-2 block-wise |
-| Parámetros totales | 12B (modelo base); pesos comprimidos a 0,33 bits por peso |
+| Arquitectura | Transformer (base: google/gemma-4-12B-it) con cuantización binaria block-wise LittleBit-2 |
+| Parámetros totales | 12B (heredados del modelo base) |
 | Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | LittleBit-2 a 0,33 bpw; empaquetados q4_0 y q6_k (tabla de embeddings); conversión a GGUF denso |
+| Tipos de cuantización | LittleBit-2 a 0,33 bits por peso (block-wise); ficheros empaquetados `q4_0` y `q6_k` para la tabla de embeddings; conversión a GGUF denso para evaluación |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (empaquetado); GGUF tras conversión a denso |
+| Formato de pesos | safetensors (`model-q4_0.safetensors`, `model-q6_k.safetensors`); conversión a GGUF denso para llama.cpp |
+| Tamaño del repositorio | 2,3 GB |
+| Fichero empaquetado | 1,02 GB (q4_0) / 1,28 GB (q6_k) |
+| Modelo base | google/gemma-4-12B-it (fine-tune LoRA fusionado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-12B-it, un transformer denso de 12B parámetros. Sobre él se aplicó un ajuste fino supervisado con LoRA (posteriormente fusionado) usando tres datasets de trazas de código y razonamiento: PawanKrd/claude-fable-5-code, victor/fable-5-boeing-747-trace y armand0e/claude-fable-5-claude-code. Después se aplicó la compresión LittleBit-2, un método experimental de factorización binaria por bloques que representa cada matriz de pesos con factores binarios y escalas, alcanzando 0,33 bits por peso.
+El modelo parte de `google/gemma-4-12B-it`, un transformer de 12.000 millones de parámetros. Sobre él se aplicó un ajuste fino con LoRA que posteriormente se fusionó, usando tres datasets de trazas de conversación y código (`PawanKrd/claude-fable-5-code`, `victor/fable-5-boeing-747-trace`, `armand0e/claude-fable-5-claude-code`). Después se aplicó la compresión LittleBit-2, un método experimental de factorización binaria por bloques que lleva los pesos a 0,33 bits por peso.
 
-La innovación técnica es precisamente el objeto del experimento: medir hasta dónde se puede comprimir un modelo de 12B antes de destruir su funcionalidad. El autor documenta el error relativo del estado oculto por bloque: 0,350 tras el bloque 0, 0,430 tras el bloque 47, con mínimo de 0,221 tras el bloque 2 y máximo de 0,586 tras el bloque 41. No se especifica el número de tokens de entrenamiento ni la composición detallada de los datasets.
+El autor documenta el error relativo del hidden state bloque a bloque: 0,350 tras el bloque 0, 0,430 tras el bloque 47, mínimo de 0,221 tras el bloque 2 y máximo de 0,586 tras el bloque 41. El fichero empaquetado se convierte a un checkpoint denso (`code/lb_dense.py`) y luego a GGUF para poder ejecutarse en llama.cpp; esa ruta densa no es más pequeña ni más rápida que el original, porque cada peso vuelve a ser una matriz ordinaria en bf16 (23,83 GB). No existe un motor que ejecute directamente el fichero empaquetado.
 
 ## Capacidades
 
-- El modelo no produce texto usable según su propia model card; no debe emplearse para generación.
-- El ajuste fino previo buscaba capacidades de código y razonamiento sobre trazas tipo Claude, pero la compresión las destruye.
-- No hay evidencia de soporte de tool calling, agentes ni multi-step reasoning tras la compresión.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
-- Valor real: servir como referencia metodológica para estudiar los límites de la cuantización binaria.
+- **Generación de texto: no funcional.** El autor indica explícitamente que el modelo no produce texto utilizable y que se publica solo para inspección del resultado.
+- **Razonamiento, código y matemáticas: no evaluables.** El artefacto está a nivel de azar en HellaSwag y Winogrande.
+- **Tool calling / function calling:** no disponible.
+- **Agentes y razonamiento multi-paso:** no disponible.
+- **Capacidades multilingües:** no disponible.
+- **Capacidades especiales:** ninguna; es un artefacto de investigación sobre compresión, no un modelo desplegable.
 
 ## Casos de uso
 
-- Investigación sobre límites de compresión: el artefacto permite reproducir las mediciones de perplejidad, KL y acuerdo top-1 para estudiar la degradación de LittleBit-2 en modelos de 12B.
-- Estudio de sensibilidad a cuantización: comparar el comportamiento de Gemma 4 12B-it frente a otros modelos bajo Q8_0, Q4_K_M y factorización binaria, dado que el autor documenta que la perplejidad puede caer bajo el ruido de cuantización.
-- Validación de pipelines de conversión: el flujo empaquetado → denso (code/lb_dense.py) → GGUF → llama.cpp sirve para probar herramientas de conversión de pesos.
-- Docencia y divulgación: ejemplo real de por qué la perplejidad sola es una mala señal de calidad y hay que leer KL y acuerdo top-1 junto a ella.
-- Reproducibilidad de benchmarks de motor: los datos de llama.cpp (pp512, tg128) permiten verificar el rendimiento del motor con modelos densos de 23,83 GB.
-- Referencia de comparación interna: el autor cita gemma-4-12b-it-fable5-sft-littlebit-0.55bpw-channel (perplejidad 1.911,4 frente a 86,5) como el mejor de la serie, también inutilizable, útil para trazar la curva de degradación por bpw.
+- **Inspección de métodos de cuantización extrema:** el modelo sirve como referencia reproducible para estudiar el comportamiento de LittleBit-2 a 0,33 bpw sobre un transformer de 12B, comparando perplejidad, KL y concordancia top-1 frente al original.
+- **Validación de pipelines de conversión a GGUF:** el flujo `lb_dense.py` → GGUF → llama.cpp permite verificar que el proceso de desempaquetado y conversión produce tensores con las formas correctas y que el motor los ejecuta sin errores.
+- **Estudio de sensibilidad al ruido de cuantización:** las tablas del autor (Q8_0 con perplejidad 84,80 y KL 0,089; Q4_K_M con perplejidad 81,22 y KL 0,643) permiten calibrar cuánto degrada cada nivel de compresión en Gemma 4 12B-it.
+- **Benchmarking de motores de inferencia:** los datos de throughput en A100 80 GB (5.056,94 tok/s de prompt y 55,80 tok/s de generación para q4_0; 5.954,47 y 55,82 para q6_k) sirven como línea base para comparar builds de llama.cpp.
+- **Reproducción académica de resultados negativos:** documentar públicamente que una compresión a 0,33 bpw no es viable en esta arquitectura, con métricas completas por bloque en `blocks.jsonl`.
+- **Auditoría de metodología de evaluación:** el autor advierte que la perplejidad puede bajar bajo ruido de cuantización en este texto, por lo que el artefacto ilustra por qué conviene leer KL y concordancia top-1 junto a la perplejidad.
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (32 filas held-out × 1024 tokens):
+Medidas en held-out (32 filas × 1024 tokens) para el modelo comprimido frente al original:
 
 | Medida held-out | Comprimido | Original |
 |---|---|---|
-| Pérdida next-token | 8,2686 | 4,4607 |
+| Next-token loss | 8,2686 | 4,4607 |
 | Perplejidad | 3.899,7 | 86,5 |
-| Acuerdo top-1 con el original | 0,2520 | 1 |
-| KL (original → comprimido), nats/token | 4,6784 | 0 |
+| Concordancia top-1 con el token más probable del original | 0,2520 | 1 |
+| KL(original → comprimido), nats por token | 4,6784 | 0 |
 
-Resultados en motor (llama.cpp f4f6f2e, A100 80 GB, GGUF denso):
+Resultados en motor (llama.cpp f4f6f2e 2026-11-23, A100 80 GB, GGUF denso de 23,83 GB):
 
-| Fichero | GGUF denso | Empaquetado | Perplejidad (original) | Acuerdo top-1 | KL | pp512 (tok/s) | tg128 (tok/s) |
-|---|---|---|---|---|---|---|---|
-| q4_0 | 23,83 GB | 1,02 GB | 3.936,8 (86,27) | 0,2495 | 4,7044 | 5.056,94 | 55,80 |
-| q6_k | 23,83 GB | 1,28 GB | 3.921,7 (86,27) | 0,2492 | 4,6875 | 5.954,47 | 55,82 |
+| Fichero empaquetado | Perplejidad (original: 86,27) | Concordancia top-1 | KL (nats/token) | Prompt tok/s (pp512) | Generación tok/s (tg128) |
+|---|---|---|---|---|---|
+| q4_0 | 3.936,8 | 0,2495 | 4,7044 | 5.056,94 | 55,80 |
+| q6_k | 3.921,7 | 0,2492 | 4,6875 | 5.954,47 | 55,82 |
 
-Cuantización del original para contexto (perplejidad sin cuantizar: 86,27):
+Referencia del original cuantizado en el mismo motor (perplejidad sin cuantizar: 86,27):
 
-| Cuantización | Perplejidad | KL (nats/token) | Acuerdo top-1 |
+| Cuantización del original | Perplejidad | KL (nats/token) | Concordancia top-1 |
 |---|---|---|---|
 | Q8_0 | 84,80 | 0,089 | 0,909 |
 | Q4_K_M | 81,22 | 0,643 | 0,687 |
 
-El modelo es esencialmente aleatorio en HellaSwag y Winogrande (el texto de la model card se corta antes de mostrar la tabla completa de resultados de tareas).
+Velocidad comparada con el original bf16 GGUF (23,83 GB) en el mismo motor: prompt 6.015,25 tok/s y generación 55,75 tok/s en A100 80 GB. La diferencia con el modelo comprimido está dentro de la dispersión medida. En CPU de 44 núcleos, el original bf16 GGUF rinde 78,90 tok/s de prompt y 3,23 tok/s de generación; no se listan resultados del modelo comprimido en esa configuración.
+
+Benchmarks de tarea: el autor indica que el modelo está a nivel de azar en HellaSwag (400 tareas) y Winogrande (500 tareas), medidas con los scorers integrados de llama.cpp.
 
 ## Requisitos de hardware
 
-- El fichero empaquetado ocupa 1,02 GB (q4_0) o 1,28 GB (q6_k), pero no existe motor que lo ejecute directamente.
-- Para inferencia hay que convertirlo a denso: 23,83 GB en bf16, equivalente al original.
-- VRAM estimada: ~24 GB para el GGUF denso en bf16; no hay ahorro frente al modelo base.
-- GPU recomendadas: A100 80 GB (medido); H100; cualquier GPU con ≥24 GB para el denso.
-- No cabe en GPUs consumer de 8-16 GB en la ruta densa.
-- Despliegue: llama.cpp (medido); vLLM y TGI no reportados para este artefacto.
-- Rendimiento medido en A100 80 GB: prompt processing 5.056,94-5.954,47 tok/s (pp512), generación 55,80-55,82 tok/s (tg128); en CPU de 44 núcleos el original rinde 78,90 tok/s de prompt y 3,23 tok/s de generación.
+- **Fichero empaquetado:** 1,02 GB (q4_0) y 1,28 GB (q6_k), pero no existe motor que lo ejecute directamente.
+- **GGUF denso (ruta de ejecución real):** 23,83 GB, idéntico en tamaño al original en bf16.
+- **VRAM estimada:** al menos ~24 GB para cargar el GGUF denso en bf16; en la práctica requiere GPU de 40 GB o más para trabajar con holgura.
+- **GPU recomendadas:** A100 80 GB son las únicas con mediciones publicadas (5.056,94 / 55,80 tok/s para q4_0; 5.954,47 / 55,82 tok/s para q6_k).
+- **Consumer GPU:** no cabe en GPUs de consumo de 24 GB o menos en la ruta densa; el fichero empaquetado no es ejecutable.
+- **Opciones de despliegue:** llama.cpp (build f4f6f2e 2026-11-23 para las mediciones publicadas) tras conversión con `code/lb_dense.py`. No se documentan vLLM, Ollama ni TGI.
+- **Latencia y throughput:** generación de ~55,8 tok/s en A100 80 GB, equivalente al original bf16 en el mismo motor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | bpw | Perplejidad held-out | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Perplejidad held-out | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (0,33 bpw) | 12B | 0,33 | 3.899,7 | apache-2.0 | Hugging Face |
-| gemma-4-12b-it-fable5-sft-littlebit-0.55bpw-channel | 12B | 0,55 | 1.911,4 | apache-2.0 | Hugging Face |
-| Gemma 4 12B-it original (bf16) | 12B | 16 | 86,5 | apache-2.0 | Hugging Face |
-| Gemma 4 12B-it Q4_K_M | 12B | ~4 | 81,22 | apache-2.0 | Hugging Face |
+| `gemma-4-12b-it-fable5-sft-littlebit-0.33bpw-channel` (este) | 12B | no disponible | 3.899,7 (ratio 45,1) | apache-2.0 | Hugging Face |
+| `gemma-4-12b-it-fable5-sft-littlebit-0.55bpw-channel` | 12B | no disponible | 1.911,4 (no utilizable como LM) | no disponible | Hugging Face |
+| `google/gemma-4-12B-it` (original) | 12B | no disponible | 86,5 | no disponible | Hugging Face |
+
+El autor señala que el modelo de la serie con menor perplejidad held-out es el de 0,55 bpw (1.911,4 frente a 86,5), que tampoco es utilizable como modelo de lenguaje.
 
 ## Limitaciones y advertencias
 
-- El modelo no funciona como modelo de lenguaje: perplejidad 45 veces la del original y texto generado inutilizable.
-- Sesgos conocidos: no documentados, pero hereda los del ajuste fino sobre trazas de Claude, no auditados.
-- Riesgo de alucinación: total, al ser esencialmente aleatorio en tareas (HellaSwag, Winogrande).
-- La perplejidad es una señal engañosa en este modelo; hay que leer KL y acuerdo top-1.
-- El fichero empaquetado no tiene motor de ejecución; la ruta densa elimina cualquier ventaja de tamaño o velocidad.
-- Licencia apache-2.0 declarada, pero conviene verificar las condiciones del modelo base de Google para uso comercial.
-- No usar en producción bajo ninguna circunstancia; es un artefacto de investigación.
+- **No es utilizable como modelo de lenguaje.** El autor lo declara explícitamente: el texto generado no es aprovechable y se publica solo para inspección.
+- **Perplejidad 45 veces superior al original** (3.899,7 frente a 86,5) y concordancia top-1 del 25,2 % con el token más probable del original.
+- **A nivel de azar en HellaSwag y Winogrande**, por lo que no puede usarse en tareas de razonamiento o comprensión.
+- **El fichero empaquetado no se ejecuta en ningún motor conocido**; la única ruta de ejecución es la conversión a GGUF denso, que elimina la ganancia de compresión.
+- **La ruta densa no es más pequeña ni más rápida** que el original: ocupa 23,83 GB y rinde igual dentro de la dispersión medida.
+- **La perplejidad es una señal de calidad poco fiable en este modelo base:** el autor advierte que puede bajar bajo ruido de cuantización, por lo que deben leerse KL y concordancia top-1 junto a ella.
+- **Sesgos y riesgos de alucinación:** no se documentan sesgos específicos, pero al no producir texto coherente cualquier salida debe considerarse no fiable.
+- **Idiomas:** no disponible; no hay información sobre cobertura lingüística.
+- **Restricciones de licencia:** apache-2.0 según la metadata del repositorio; el modelo base es de Google y su licencia específica no se detalla en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/protoncracker/gemma-4-12b-it-fable5-sft-littlebit-0.33bpw-channel
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Dataset: https://huggingface.co/datasets/PawanKrd/claude-fable-5-code
-- Dataset: https://huggingface.co/datasets/victor/fable-5-boeing-747-trace
-- Dataset: https://huggingface.co/datasets/armand0e/claude-fable-5-claude-code
-- Serie relacionada: https://huggingface.co/protoncracker/gemma-4-12b-it-fable5-sft-littlebit-0.55bpw-channel
+- Dataset `PawanKrd/claude-fable-5-code`: https://huggingface.co/datasets/PawanKrd/claude-fable-5-code
+- Dataset `victor/fable-5-boeing-747-trace`: https://huggingface.co/datasets/victor/fable-5-boeing-747-trace
+- Dataset `armand0e/claude-fable-5-claude-code`: https://huggingface.co/datasets/armand0e/claude-fable-5-claude-code
+- Modelo relacionado de la serie: https://huggingface.co/protoncracker/gemma-4-12b-it-fable5-sft-littlebit-0.55bpw-channel

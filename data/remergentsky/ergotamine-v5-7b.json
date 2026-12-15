@@ -56,9 +56,9 @@
   "is_conversational": true,
   "gated": false,
   "disabled": false,
-  "removed": false,
-  "removed_at": null,
-  "removal_pattern": null,
+  "removed": true,
+  "removed_at": "2026-12-15T07:38:13.822Z",
+  "removal_pattern": "account_gone",
   "renamed_to": "RemergentSky/Ergotamine-Coder-26B-A3B-GGUF",
   "renamed_at": "2026-12-10T05:36:58.093Z",
   "benchmarks": [

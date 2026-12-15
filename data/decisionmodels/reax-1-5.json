@@ -5,7 +5,7 @@
   "author": "decisionmodels",
   "url": "https://huggingface.co/decisionmodels/REAX-1.5",
   "created_at": "2026-12-13T18:38:37.000Z",
-  "updated_at": "2026-12-13T20:45:15.000Z",
+  "updated_at": "2026-12-14T21:33:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 60,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

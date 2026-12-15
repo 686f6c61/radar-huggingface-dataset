@@ -5,7 +5,7 @@
   "author": "ai-forever",
   "url": "https://huggingface.co/ai-forever/SMITH-Exp",
   "created_at": "2026-09-16T12:47:28.000Z",
-  "updated_at": "2026-11-28T07:38:47.000Z",
+  "updated_at": "2026-12-15T09:37:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 7,
-  "downloads_30d": 1494,
+  "downloads_30d": 1505,
   "trending_score": 0,
   "parameters": 10672535616,
   "parameters_human": "10.67B",
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ai-forever/SMITH-v1",
+  "renamed_at": "2026-12-15T10:13:14.468Z",
   "benchmarks": [],
   "sources": []
 }

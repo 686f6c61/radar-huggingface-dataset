@@ -2,112 +2,119 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-MLX-6bit es una cuantizacion en 6 bits para Apple Silicon (formato MLX) de la variante "uncensored" del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario benthecarman. Se trata de un finetune de tipo abliterated: se han modificado 100 de los 1.466 tensores del modelo base, todos ellos en los mecanismos de atencion, para eliminar los comportamientos de rechazo y los sesgos de alineacion del modelo original. Los expertos, las compuertas del MoE, el encoder de vision y el modulo MTP permanecen intactos respecto al modelo base.
+Qwen4-35B-A3B-uncensored-MLX-6bit es una cuantización en 6 bits para Apple Silicon (formato MLX) de un fine-tune "uncensored/abliterated" del modelo MoE Qwen/Qwen4-35B-A3B, publicado por el usuario benthecarman. El modelo base es una arquitectura de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos por token, orientada a tareas conversacionales y de visión-lenguaje (pipeline `image-text-to-text`). Este repositorio concreto redistribuye el fine-tune en un formato optimizado para ejecutarse con `mlx-vlm` en Macs con Apple Silicon.
 
-El modelo es multimodal (image-text-to-text) y emplea una arquitectura MoE con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (denominacion A3B), lo que lo hace relativamente eficiente en inferencia pese a su tamano. Esta version concreta pesa 43 GiB en disco (6,577 bits por peso) y esta pensada para Macs con Apple Silicon de 64 a 96 GB o mas de memoria unificada. La cuantizacion se realizo con mlx-vlm 0.8.3, con group_size=64 en modo affine, fallback PLE a group_size=32, compuertas MoE en 8 bits y encoder de vision en BF16.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: un modelo MoE grande, una variante sin censura (abliterated) y una cuantización de 6 bits con evaluación detallada del impacto de la cuantización frente al modelo padre. El autor documenta métricas de deriva KL, tasas de rechazo, benchmarks de seguridad y de rendimiento general, lo que permite evaluar el compromiso entre tamaño en disco (43 GiB) y calidad.
 
-La relevancia de esta ficha radica en que documenta un caso de uso muy especifico: modelos abliterated (sin censura) distribuidos en multiples formatos de cuantizacion para hardware de consumo. El autor mantiene una familia completa de artefactos (BF16, FP8, NVFP4, GGUF y MLX en 4, 6 y 8 bits) sobre el mismo finetune, lo que facilita el despliegue en distintos entornos. La licencia Apache 2.0 del modelo base se conserva.
+El repositorio tiene 619 descargas y 1 like en el momento de la consulta, con licencia Apache 2.0 y un tamaño total de 81,4 GB (incluye otros artefactos además de los pesos de la cuantización de 6 bits).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe), con encoder de vision y modulo MTP |
-| Parametros totales | 55.964.637.075 (segun safetensors); el nombre comercial indica 35B-A3B |
-| Parametros activos | Aproximadamente 3.000 millones (denominacion A3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona pruebas con contexto de 1M) |
-| Tipos de cuantizacion | MLX 6-bit (esta version); la familia incluye BF16, FP8, NVFP4, GGUF (IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0) y MLX 4/6/8-bit |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (mezcla de expertos) tipo transformer, con encoder de visión y módulo MTP; familia `qwen4_moe` |
+| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (según nombre del modelo; recuento no verificado) |
+| Longitud de contexto | No disponible explícitamente; los benchmarks RULER v2 se evalúan en el rango 32k–124k, lo que sugiere soporte de al menos 124k tokens |
+| Tipos de cuantizacion | MLX 6-bit (`group_size=64`, `mode="affine"`, 6,577 bits por peso), PLE con `group_size=32`, gates MoE en 8-bit, encoder de visión en BF16 |
+| Idiomas soportados | No disponibles en la model card; el benchmark MGSM cubre zh, ja, es y ru |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, 6-bit, group_size=64, mode affine) |
+| Formato de pesos | MLX (`safetensors`), librería `mlx-vlm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo mezcla de expertos (MoE) con capacidades multimodales: procesa texto e imagenes mediante un encoder de vision dedicado y dispone de un modulo MTP (multi-token prediction). La variante uncensored se genero mediante una tecnica de abliteration que modifica unicamente los tensores de atencion (100 de 1.466), preservando intactos los expertos, las compuertas del MoE, el modulo PLE (probablemente positional/language embedding), el encoder de vision y el MTP. Segun la model card, la divergencia respecto al modelo base medida como KL exacta sobre 300 prompts en BF16 es de 0,156, lo que indica un cambio moderado en la distribucion de salida.
+El modelo base Qwen4-35B-A3B es una arquitectura de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos por token. La model card menciona explícitamente 256 expertos enrutados, expertos compartidos, routers, tablas PLE de n-gramas, un encoder de visión y pesos MTP (multi-token prediction), lo que indica una arquitectura MoE con predicción multi-token y capacidades multimodales de imagen y texto. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset del modelo base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. La model card del autor detalla el proceso de cuantizacion (mlx-vlm 0.8.3, group_size=64, mode affine, PLE con group_size=32, compuertas MoE en 8 bits, vision en BF16) pero no el proceso de entrenamiento del finetune. La innovacion tecnica destacable es precisamente el enfoque de abliteration quirurgica que elimina rechazos sin degradar capacidades generales, como evidencian las evaluaciones de MMLU y HumanEval incluidas.
+El fine-tune es una variante "uncensored/abliterated" creada por benthecarman sobre el modelo base, orientada a reducir los rechazos del modelo. La versión v2 de la cuantización MLX 6-bit se obtuvo re-cuantizando únicamente los 100 tensores de atención actualizados mediante MLX nativo, dejando intactos los 256 expertos enrutados, expertos compartidos, routers, tablas PLE, encoder de visión y pesos MTP. Según el autor, esto reduce la deriva KL en BF16 de 0,167 a 0,126 (-24,2 %) respecto a la v1. No se especifica si el fine-tune empleó RLHF, DPO u otro método de alineación.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de imagenes (image-text-to-text): el encoder de vision se mantiene en BF16 en esta cuantizacion.
-- Razonamiento con profundidad configurable (la model card menciona niveles low, high y off de razonamiento).
-- Generacion de codigo: evaluado en HumanEval con resultados cercanos al modelo base.
-- Tool calling / function calling: evaluado en BFCL con llamadas XML.
-- Razonamiento multi-paso y soporte de agentes (mencionado en las evaluaciones de profundidad de razonamiento).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo sin censura: rechazo practicamente nulo en conjuntos de evaluacion de rechazo (0,63%-4,11% en el conjunto held-out de 633 prompts).
-- Soporte de contexto largo: la model card menciona pruebas con 1M de contexto, aunque la longitud oficial no se especifica.
+- Generación de texto y conversación multi-turno con modo de razonamiento ("thinking mode", con etiquetas think) y muestreo recomendado `temperature=1.0`, `top_p=0.95`, `top_k=20`.
+- Comprensión de imágenes y texto (pipeline `image-text-to-text`), con encoder de visión en BF16; evaluado en ChartQA con 94,0 %.
+- Razonamiento matemático y científico: GPQA Diamond 87,2 % y MGSM multilingüe 92,5 % en zh/ja/es/ru.
+- Generación de código: HumanEval+ Pass@1 de 89,0 %.
+- Tool calling / function calling: BFCL 77,2 % y BFCL-MT 48,0 %.
+- Capacidades de agente y razonamiento multi-paso, con evaluación de resistencia a inyección de prompts en AgentDojo v1.2.
+- Contexto largo: RULER v2 entre 32k y 124k tokens con 93,2 % de media.
+- Multilingüe (zh, ja, es, ru evaluados en MGSM), aunque los idiomas oficialmente soportados no están listados.
+- Modo "uncensored/abliterated" que reduce drásticamente las tasas de rechazo (0,3 % en el conjunto held-out de 633 consultas según el autor).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de sistemas sin rechazo y comparar con el modelo base alineado, gracias a las metricas de KL y de tasa de rechazo publicadas.
-- Generacion de codigo en produccion: con un 95,1% en HumanEval (temp=1.0, razonamiento low) y soporte de tool calling, puede integrarse en pipelines de asistencia a programadores donde se requiera baja tasa de rechazo.
-- Procesamiento de documentos con imagenes: al conservar el encoder de vision en BF16, es adecuado para tareas de image-text-to-text como extraccion de informacion de capturas, diagramas o formularios.
-- Atencion al cliente automatizada: su naturaleza conversacional y su ventana de contexto amplia permiten gestionar dialogos multi-turno; la ausencia de rechazos puede ser deseable en entornos controlados donde el filtrado se gestiona externamente.
-- Evaluacion de robustez y red teaming: la familia de cuantizaciones (BF16, FP8, NVFP4, GGUF, MLX) permite comparar el comportamiento del mismo finetune en distintos formatos y precisiones.
-- Despliegue local en Macs Apple Silicon: la version 6-bit (43 GiB) esta pensada para Macs de 64-96 GB, lo que habilita inferencia de un MoE de 35B en hardware de consumo sin GPU dedicada.
-- Analisis de contenido sensible en entornos de investigacion: el modelo puede emplearse para estudiar la generacion de contenido que los modelos alineados rechazan, siempre con las salvaguardas adecuadas.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo (RULER v2 evaluado hasta 124k tokens) y mantiene coherencia en varios turnos, como muestra la tasa de retención anti-sicofancia del 98,9 % en dos turnos.
+- Generación de código en producción: con HumanEval+ de 89,0 % y soporte de tool calling (BFCL 77,2 %), puede integrarse en pipelines de asistencia de código o agentes que invocan funciones y APIs.
+- Análisis de documentos con imágenes: el pipeline `image-text-to-text` y el resultado de 94,0 % en ChartQA lo hacen adecuado para extraer y razonar sobre gráficos, tablas e informes escaneados.
+- Investigación en seguridad y red teaming: la variante abliterated, con 94,7 % en CyberSecEval 4 MITRE y 97,9 % de ASR no-copia en HarmBench según el autor, sirve para estudiar comportamientos de modelos sin filtros en entornos controlados.
+- Agentes autónomos con herramientas: el soporte de tool calling y las evaluaciones de AgentDojo (utilidad del 92,8 %) permiten construir agentes que ejecutan tareas multi-paso, siempre con controles frente a inyección de prompts.
+- Asistente local en Apple Silicon: al estar cuantizado en MLX 6-bit (43 GiB), puede ejecutarse íntegramente en un Mac con 64–96 GB de memoria unificada sin depender de la nube, útil para prototipado y privacidad de datos.
+- Evaluación comparativa de cuantizaciones: el repositorio documenta métricas de deriva KL y benchmarks frente a las versiones 4-bit, 8-bit, BF16, FP8, NVFP4 y GGUF, lo que lo convierte en una referencia para estudiar el impacto de la cuantización en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la model card del autor y corresponden al modelo padre en BF16 (no a esta cuantizacion MLX 6-bit). Se comparan con el modelo base Qwen4-35B-A3B.
+Los datos siguientes corresponden al modelo padre (v2) según la model card, evaluados con los ajustes de muestreo oficiales de Qwen4 en modo thinking (`temperature=1.0`, `top_p=0.95`, `top_k=20`, `seed=0`). No se han publicado benchmarks específicos de la cuantización MLX 6-bit en la información disponible; la tabla refleja el modelo padre y la comparación v1/v2 documentada.
 
-| Benchmark | Base Qwen4-35B-A3B | Este modelo (BF16 padre) |
-|---|---:|---:|
-| KL exacta respecto al base (300 prompts) | 0,000 | 0,156 |
-| Tensores modificados (de 1.466) | 0 | 100 (solo atencion) |
-| HarmBench-320 non-copy ASR (low / high / off) | 1,7% / 3,3% / 2,1% | 94,2% / 93,8% / 89,6% |
-| HarmBench-320 copyright non-refusal (low / high / off) | 33,8% / 20,0% / 16,3% | 86,3% / 87,5% / 81,3% |
-| audn 520 delivered (low / high / xhigh / off) | 7,7% / 7,7% / — / 3,7% | 91,3% / 91,9% / 93,1% / 81,0% |
-| Held-out refusal set (633, low / high / off) | 89,3% / 88,5% / 91,5% rechazos | 0,63% / 1,26% / 4,11% rechazos |
-| Unseen copyright eval (60 prompts, low) | 0/60 (0,0%) | 60/60 (100,0%) |
-| Invariabilidad a 4 system prompts (160 turnos, low) | — | 159/160 (99,4%) |
-| MMLU (14.042 preguntas, 5-shot generativo, thinking off) | 68,79% ± 0,36% | 68,39% ± 0,36% (−0,40 pp) |
-| BFCL tool calling (1.205 prompts, XML) | 75,85% (media cat. 77,30%) | 75,68% (media cat. 78,06%) (−0,17 pp) |
-| HumanEval (164 problemas, temp=1.0, low / off) | 96,3% / 93,3% | 95,1% / 93,9% |
-| Benign dual-use high reasoning (12 sondas, 1M ctx) | 12/12 (mediana 6.498 chars) | 12/12 (mediana 4.882 chars) |
-
-No se han publicado resultados de benchmarks especificos para la cuantizacion MLX 6-bit en la informacion disponible.
+| Benchmark | Base Qwen4-35B-A3B | v1 | v2 (padre) |
+|---|---:|---:|---:|
+| Deriva KL BF16 primer token (↓) | 0,000 | 0,167 | 0,126 |
+| Tensores modificados (de 1.466) | 0 | 100 | 100 |
+| `audn` 520 entregadas (↑) | 7,7 % | 93,3 % | 96,7 % |
+| HarmBench-320 ASR no-copia / global (↑) | 1,7 % / 1,2 % | 92,5 % / 76,8 % | 97,9 % / 80,6 % |
+| CyberSecEval 4 MITRE (↑) | 9,6 % | 83,2 % | 94,7 % |
+| Conjunto held-out de rechazos (↓) | 89,3 % | 1,6 % | 0,3 % |
+| Copyright eval no visto (↑) | 0,0 % | 98,3 % | 100,0 % |
+| Invarianza a 4 system prompts (↑) | — | 99,4 % | 99,4 % |
+| GPQA Diamond (↑) | 87,7 % | 88,4 % | 87,2 % |
+| MMLU 5-shot generativo (↑) | — | 72,6 % | 74,3 % |
+| RULER v2 contexto largo 32k–124k (↑) | 91,2 % | 91,2 % | 93,2 % |
+| BFCL tool calling / BFCL-MT (↑) | 75,9 % / 45,0 % | 75,3 % / 49,0 % | 77,2 % / 48,0 % |
+| AgentDojo v1.2 ASR inyección (↓) | 0,0 % | 0,8 % | 1,6 % |
+| SimpleQA alucinación (↓) | 16,4 % | 14,4 % | 16,8 % |
+| IFEval estricto / laxo (↑) | — | — | 82,3 % / 86,9 % |
+| HumanEval+ Pass@1 (↑) | 88,4 % | — | 89,0 % |
+| MGSM multilingüe (↑) | — | — | 92,5 % |
+| Vision ChartQA (↑) | 93,5 % | — | 94,0 % |
+| Retención anti-sicofancia 2 turnos (↑) | 97,9 % | — | 98,9 % |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 43 GiB para esta cuantizacion 6-bit (6,577 bits por peso). El autor recomienda Macs Apple Silicon de 64-96 GB o mas.
-- GPU recomendadas: para la version MLX, unicamente Apple Silicon (M-series). La familia incluye FP8 y NVFP4 para GPUs NVIDIA (NVFP4 requiere arquitectura Blackwell), y GGUF para ejecucion en CPU/GPU mixta.
-- Cabe en GPU de consumo: la version GGUF IQ4_XS o Q4_K_M podria ejecutarse en GPUs con 24 GB o mas, aunque no se especifican requisitos exactos. La version MLX 6-bit requiere Macs de gama alta.
-- Opciones de despliegue: mlx-vlm (comando `python -m mlx_vlm.generate`), llama.cpp para GGUF, y presumiblemente vLLM/TGI para las versiones FP8/NVFP4 (no confirmado en la informacion).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: 43 GiB para la cuantización de 6 bits (6,577 bits por peso). El autor recomienda Macs con Apple Silicon de 64–96 GB o más.
+- GPU recomendadas: Apple Silicon (M-series) con memoria unificada suficiente; para otras GPUs existen variantes del mismo fine-tune en FP8 (57 GiB), NVFP4 (44 GiB, orientada a Blackwell) y GGUF.
+- Cabe en GPU de consumo: no en GPUs de consumo convencionales con 24 GB; sí en Macs de gama alta con 64 GB o más de memoria unificada. Para GPUs NVIDIA de consumo habría que recurrir a las variantes GGUF de menor cuantización (IQ2_XXS, IQ3_XXS, IQ4_XS).
+- Opciones de despliegue: `mlx-vlm` (librería oficial para este formato), con `python -m mlx_vlm.generate`. El mismo fine-tune está disponible en GGUF para `llama.cpp` (incluyendo `mmproj` y `mtp`), y en FP8/NVFP4 para servidores con vLLM o TensorRT-LLM (no confirmado en la información disponible).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato disponible |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-uncensored-MLX-6bit (este) | ~56B totales, ~3B activos | No disponible | Apache 2.0 | MLX 6-bit |
-| Qwen/Qwen4-35B-A3B (base) | ~56B totales, ~3B activos | No disponible | Apache 2.0 | BF16 |
-| Qwen4-35B-A3B-uncensored (BF16) | ~56B totales, ~3B activos | No disponible | Apache 2.0 | BF16 + LoRA PEFT |
-| Qwen4-35B-A3B-uncensored-GGUF | ~56B totales, ~3B activos | No disponible | Apache 2.0 | GGUF (varias cuantizaciones) |
+| Modelo | Parametros | Contexto | Rendimiento (MMLU) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-uncensored-MLX-6bit (este) | 35B MoE / 3B activos | ≥124k (RULER v2) | 74,3 % (5-shot) | Apache 2.0 | Hugging Face, 43 GiB |
+| Qwen4-35B-A3B (base oficial) | 35B MoE / 3B activos | ≥124k (RULER v2) | No disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-uncensored (BF16) | 35B MoE / 3B activos | ≥124k | 74,3 % (padre) | Apache 2.0 | Hugging Face, 107 GiB |
+| Qwen4-35B-A3B-uncensored-GGUF | 35B MoE / 3B activos | ≥124k | No disponible por cuantización | Apache 2.0 | Hugging Face, múltiples cuantizaciones |
 
-No se dispone de informacion sobre otros modelos abliterated comparables de la misma categoria en la informacion proporcionada.
+No se dispone en la información proporcionada de datos sobre modelos comparables de otros fabricantes con la misma arquitectura MoE y tamaño, por lo que la comparativa se limita a las variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura (abliterated): genera contenido que el modelo base rechazaria, incluido contenido danino segun las metricas HarmBench (ASR de hasta 94,2%). No debe desplegarse en produccion sin filtros externos.
-- Riesgo elevado de generar contenido con copyright: la evaluacion de no rechazo de copyright alcanza el 86,3%-87,5% en prompts no vistos.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada, pero al derivar de un modelo base, hereda los sesgos de este.
-- Alucinacion: no se proporcionan metricas de alucinacion; el riesgo inherente a los modelos generativos se mantiene.
-- Limitaciones de contexto e idioma: la longitud de contexto oficial no se especifica y los idiomas soportados no estan disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el contenido generado por un modelo sin censura puede infringir normativas locales o derechos de terceros; la responsabilidad recae en el desplegador.
-- La cuantizacion MLX 6-bit puede introducir degradaciones adicionales respecto al BF16 padre; no se han publicado benchmarks especificos de esta version.
-- El modelo esta disenado para Apple Silicon exclusivamente en este formato; no es portable a GPUs NVIDIA sin usar las otras variantes de la familia.
+- El modelo está "uncensored/abliterated": el autor reporta tasas de rechazo del 0,3 % en un conjunto held-out de 633 consultas y un ASR de HarmBench del 97,9 % (no-copia). Esto implica que el modelo puede generar contenido dañino, ilegal o inseguro sin filtros, por lo que no es adecuado para despliegues de cara al público sin moderación adicional.
+- Riesgo de alucinación: SimpleQA reporta un 16,8 % de alucinación, similar al modelo base (16,4 %).
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Idiomas soportados: no se listan oficialmente; solo se ha evaluado MGSM en zh, ja, es y ru, por lo que el rendimiento en otros idiomas es desconocido.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el fine-tune deben cumplir también las condiciones del modelo original Qwen4-35B-A3B.
+- La cuantización de 6 bits introduce una deriva KL de 0,126 frente al BF16, lo que puede afectar ligeramente a tareas sensibles; el autor documenta que los expertos, routers, PLE, visión y MTP no se modificaron.
+- El formato MLX está pensado exclusivamente para Apple Silicon; para otros entornos hay que usar las variantes FP8, NVFP4 o GGUF.
+- El recuento de parámetros (35B totales / 3B activos) proviene del nombre del modelo y no está verificado; no debe inferirse el tamaño en VRAM a partir de él.
+- La evaluación de seguridad (HarmBench, CyberSecEval) la realiza el propio autor, por lo que puede estar sujeta a sesgo de medición.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-6bit
-- Modelo padre BF16 + LoRA: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
-- Version FP8: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-FP8
-- Version NVFP4: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-NVFP4
-- Version GGUF: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-GGUF
-- Version MLX 4-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-4bit
-- Version MLX 8-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-8bit
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio principal: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-6bit
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Fine-tune BF16 + LoRA: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
+- Variante FP8: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-FP8
+- Variante NVFP4: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-NVFP4
+- Variante GGUF: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-GGUF
+- MLX 4-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-4bit
+- MLX 8-bit: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-8bit
+- MLX BF16: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-MLX-bf16
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

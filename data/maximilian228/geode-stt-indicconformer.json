@@ -62,31 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Maximilian228/Geode-Qwen3.6-35B-A3B · Hugging Face",
-      "url": "https://huggingface.co/Maximilian228/Geode-Qwen3.6-35B-A3B",
-      "snippet": "The experts are read from the phone's storage as they are needed, so the whole model does not have to fit in RAM. The packs are Geode's own format (geode.json describes the files; the experts in a GPU-friendly tiled layout)."
-    },
-    {
-      "title": "Maximilian228/Geode-Supertonic-3 · Hugging Face",
-      "url": "https://huggingface.co/Maximilian228/Geode-Supertonic-3",
-      "snippet": "Text-to-Speech model. Download, explore files and run it on Hugging Face."
-    },
-    {
-      "title": "Maximilian228/Geode-LFM3-1.7B · Hugging Face",
-      "url": "https://huggingface.co/Maximilian228/Geode-LFM3-1.7B",
-      "snippet": "A model pack for Geode, an Android app that runs language models entirely on the phone: no cloud, no account. LFM3-1.7B is Liquid AI's small text model: a hybrid of short convolutions and attention (13 convolution layers, 11 attention layers), ..."
-    },
-    {
-      "title": "IndicConformer - a ai4bharat Collection",
-      "url": "https://huggingface.co/collections/ai4bharat/indicconformer",
-      "snippet": "A collection of ASR models for 22 scheduled languages of India"
-    },
-    {
-      "title": "ai4bharat/indicconformer_stt_ta_hybrid_ctc_rnnt_large · Hugging Face",
-      "url": "https://huggingface.co/ai4bharat/indicconformer_stt_ta_hybrid_ctc_rnnt_large",
-      "snippet": "IndicConformer is a Hybrid CTC-RNNT conformer ASR(Automatic Speech Recognition) model."
-    }
-  ]
+  "sources": []
 }

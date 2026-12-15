@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Title es un modelo de lenguaje especializado en la generación automática de títulos y descripciones breves para cualquier pasaje de texto. Lo desarrolla Desert Ant Labs y forma parte de su suite de modelos on-device para plataformas Apple (iOS, macOS, tvOS, visionOS) y Android. El modelo resuelve un problema muy concreto: producir un título factual de entre 3 y 8 palabras y una descripción de una o dos frases para un fragmento de texto, con un registro deliberadamente plano, sin emojis, hashtags ni clickbait, y con una descripción que identifique ese pasaje concreto y no su tema genérico.
+Title es un modelo de generacion de texto de tipo encoder-decoder? (no disponible) desarrollado por Desert Ant Labs, disenado especificamente para generar titulos y descripciones breves a partir de cualquier pasaje de texto. Su proposito principal es la generacion de metadatos on-device: dado un fragmento de texto, produce un titulo factual de 3 a 8 palabras y una descripcion de una o dos frases, en el idioma del pasaje de entrada. El modelo esta afinado sobre transcripciones de clips, aunque el autor indica que funciona tambien con prosa general como parrafos de noticias, descripciones de productos y correos electronicos.
 
-Técnicamente, Title es un modelo de 352.379.904 parámetros (aproximadamente 352 millones) basado en la arquitectura GraniteMoEHybrid, según los tags del repositorio. Se distribuye en dos formatos: pesos safetensors cuantizados a 6 bits para MLX en plataformas Apple, y un bundle LiteRT-LM en int8 para Android. La longitud de contexto efectiva es de 1.280 tokens, con un límite de generación de 96 tokens por respuesta.
+La relevancia de Title reside en su enfoque en inferencia local y multiplataforma: se distribuye en un formato propietario (`ant/title.antk`) que contiene el modelo cuantizado a 4 bits, el tokenizador y el token de parada, y se ejecuta mediante los Ant Kernels en iOS, macOS, tvOS, visionOS, Android, Linux, Windows y navegador web (via WebAssembly). El modelo tiene una ventana de contexto de 2.048 tokens (prompt y respuesta combinados) y limita las respuestas a 96 tokens por defecto. El repositorio ocupa 1,3 GB, aunque el archivo de modelo descargable para web es de 247 MB.
 
-Su relevancia actual radica en el despliegue on-device: el modelo se ejecuta en la GPU mediante MLX en Apple y en la CPU mediante LiteRT-LM en Android, sin necesidad de conexión a un servidor. El modelo está fine-tuneado sobre clips de transcripción, aunque según la model card también funciona razonablemente bien con párrafos de noticias, descripciones de productos y correos electrónicos.
+La licencia es `desert-ant-labs-source-available`, una licencia propia del autor que no es de codigo abierto estandar, lo que condiciona su uso comercial. El modelo acumula 23.415 descargas y 16 likes en Hugging Face, con versiones publicadas desde la v0.4.0.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | GraniteMoEHybrid |
-| Parámetros totales | 352.379.904 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 1.280 tokens |
-| Tipos de cuantización | 6 bits (MLX/safetensors), int8 (LiteRT-LM) |
-| Idiomas soportados | Multilingüe |
-| Licencia | desert-ant-labs-source-available (other) |
-| Formato de pesos | safetensors (MLX), litertlm (LiteRT-LM) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 2.048 tokens (prompt y respuesta combinados) |
+| Tipos de cuantizacion | 4 bits (formato propietario `ant/title.antk`) |
+| Idiomas soportados | multilingue |
+| Licencia | desert-ant-labs-source-available (no es open source estandar) |
+| Formato de pesos | `ant/title.antk` (formato propietario; contiene modelo 4-bit, tokenizador y token de parada) |
 
 ## Arquitectura y entrenamiento
 
-Title emplea la arquitectura GraniteMoEHybrid, una variante de mezcla de expertos híbrida. El dato de parámetros totales (352 millones) procede de los safetensors del repositorio; el número de parámetros activos por token no está disponible en la información proporcionada. El modelo se distribuye cuantizado a 6 bits en el formato MLX para Apple y en int8 dentro del bundle LiteRT-LM para Android, que incluye además el tokenizador y los metadatos de tokens de parada.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo (tipo de transformer, numero de capas, dimensiones, mecanismo de atencion). La model card no especifica si se trata de un transformer denso, MoE o hibrido. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Según la model card, el modelo está fine-tuneado sobre clips de transcripción, con una plantilla de chat específica contra la que se entrenó el fine-tune. El autor advierte explícitamente que debe mantenerse la plantilla de chat tal como se distribuye, ya que una plantilla diferente cambia la tarea que realiza el modelo. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El tokenizador es BPE a nivel de byte con merges.
+El autor indica que Title fue afinado sobre transcripciones de clips (fine-tuned on transcript clips), y que el registro de salida es deliberadamente plano: sin emojis, sin hashtags y sin clickbait. La descripcion generada identifica el pasaje concreto y no solo su tema. El modelo se ejecuta mediante los Ant Kernels, un runtime propio que en Apple platforms usa Metal en GPU (M1, A14 y posteriores, desde macOS 15 e iOS 18) y en el resto de plataformas corre en CPU. En navegador se compila a WebAssembly con soporte de SIMD relajado y hasta 16 hilos en escritorio o 4 en movil.
 
 ## Capacidades
 
-- Generación de títulos factuales de 3 a 8 palabras, sin puntuación final.
-- Generación de descripciones de una o dos frases que identifican el pasaje concreto.
-- Generación de tarjetas (título y descripción) en el idioma del pasaje de entrada.
-- Procesamiento de clips de transcripción, párrafos de noticias, descripciones de productos y correos electrónicos.
-- Ejecución on-device: GPU vía MLX en Apple, CPU vía LiteRT-LM en Android.
-- Gestión de lotes de clips mediante `cards(for:)`, que devuelve las tarjetas alineadas por índice con los clips de entrada.
-- Soporte multilingüe declarado, aunque el rendimiento varía notablemente según el sistema de escritura (véanse limitaciones).
-- No se menciona soporte de tool calling, function calling, agentes ni modo de razonamiento en la información disponible.
+- Generacion de titulos factuales de 3 a 8 palabras sin puntuacion final, y descripciones de una o dos frases, en el idioma del pasaje de entrada.
+- Generacion de texto y resumen (pipeline `text-generation`, tag `summarization`).
+- Procesamiento multilingue (tag `multilingual`).
+- Ejecucion on-device en iOS, macOS, tvOS, visionOS, Android, Linux, Windows y navegador web.
+- Procesamiento por lotes de clips: `cards(for:)` devuelve tarjetas alineadas por indice con los clips de entrada.
+- Control de longitud de generacion mediante `maxTokens` (96 tokens por defecto) para evitar generaciones sin fin en entradas inusuales.
+- Formato de salida estructurado esperado: dos lineas etiquetadas (`TITLE:` y `DESC:`), que el SDK parsea automaticamente.
+- No se menciona soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Titulación automática de vídeos y podcasts**: el modelo está fine-tuneado sobre clips de transcripción, por lo que puede generar un título y una descripción para cada clip de un vídeo largo. La API `cards(for:)` procesa los clips en orden y devuelve las tarjetas alineadas por índice, lo que simplifica la integración en editores de vídeo.
-- **Resumen de correos electrónicos en el cliente de correo**: al ejecutarse on-device, el modelo puede generar una línea de asunto y una descripción breve de un correo sin enviar el contenido a un servidor, lo que resulta adecuado para aplicaciones con requisitos de privacidad estrictos.
-- **Descripciones de producto en aplicaciones de comercio**: para párrafos descriptivos de productos, el modelo genera una descripción de una o dos frases con registro plano y sin clickbait, útil para fichas de catálogo generadas automáticamente.
-- **Titulación de artículos y párrafos de noticias**: el modelo produce títulos factuales de 3 a 8 palabras para párrafos de noticias, adecuado para agregadores o lectores de RSS que necesiten encabezados consistentes.
-- **Generación de tarjetas en aplicaciones de notas**: en una app de notas o de transcripción, el modelo puede generar un título y una descripción para cada nota o fragmento de transcripción, con la ventaja de que el procesamiento ocurre en el dispositivo y no requiere conectividad.
-- **Procesamiento por lotes de transcripciones en Android**: con un rendimiento medido de 1,20 s por tarjeta en CPU en un Nothing Phone (3) para 220 clips de transcripción, el modelo es viable para procesar lotes de transcripciones en segundo plano en dispositivos Android de gama media-alta.
-- **Titulación de contenido en apps Apple multiplataforma**: al ejecutarse sobre MLX en iOS, macOS, tvOS y visionOS, el modelo puede integrarse en aplicaciones de la misma familia para titular contenido de forma coherente en todos los dispositivos.
+- Generacion de titulos y descripciones para clips de audio o video: el modelo esta afinado especificamente sobre transcripciones de clips y produce tarjetas alineadas por indice mediante `cards(for:)`, lo que permite etiquetar automaticamente bibliotecas de contenido en aplicaciones moviles sin enviar datos a la nube.
+- Resumen de parrafos de noticias en aplicaciones de lectura: el autor indica que Title genera tarjetas precisas para parrafos de noticias, util para mostrar vistas previas o indices en lectores RSS y agregadores.
+- Descripciones de productos en comercio electronico: el modelo puede generar descripciones breves de una o dos frases a partir de fichas o textos de producto, aprovechando su capacidad multilingue para catalogos en varios idiomas.
+- Resumen de correos electronicos en clientes de email: con una ventana de 2.048 tokens, puede condensar el cuerpo de un correo en un titulo y una descripcion para listas de bandeja de entrada.
+- Procesamiento local en Android e iOS sin conectividad: al ejecutarse on-device con los Ant Kernels (GPU Metal en Apple, CPU en Android), es adecuado para aplicaciones que requieren privacidad de datos o funcionamiento offline.
+- Generacion de metadatos en el navegador: mediante `@desert-ant-labs/ant-web` en un Web Worker con WebAssembly, permite etiquetar contenido en aplicaciones web sin backend, con un rendimiento medido de 0,54 s por tarjeta en un M3 Ultra con SIMD relajado (6,09 s en el fallback de SIMD plano).
+- Enriquecimiento de pipelines de accesibilidad o archivo: generacion automatica de titulos y descripciones para grandes volumenes de texto almacenado, ejecutandose secuencialmente porque las generaciones paralelas no aceleran el proceso y en movil anaden calentamiento.
 
 ## Benchmarks y rendimiento
 
-La información proporcionada incluye un dato de rendimiento medido, pero no benchmarks estándar de calidad (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Métrica | Valor | Condiciones |
-|---|---|---|
-| Latencia por tarjeta (Android, CPU) | 1,20 s de mediana | Nothing Phone (3), 220 clips de transcripción, excluyendo carga del modelo |
-| Tasa de éxito en clips con escritura latina | 99,4% | 180 clips, ambos campos generados |
-| Tasa de éxito en clips con escritura no latina | 17,5% | 40 clips, ambos campos generados |
-| Uso de memoria en Android (ARM64) | ~720 MB | Bundle LiteRT-LM (364 MB) más caché de pesos en CPU |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El unico dato de rendimiento proporcionado por el autor es la latencia en navegador sobre 19 pasajes publicos en un M3 Ultra: 0,54 s de mediana por tarjeta con SIMD relajado (Chrome y Safari actuales) frente a 6,09 s con SIMD plano (11 veces mas lento). No se ofrecen metricas de calidad (MMLU, HumanEval, GSM8K ni similares).
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: el modelo tiene 352 millones de parámetros. A 6 bits, los pesos ocupan aproximadamente 264 MB; a int8, unos 352 MB. El bundle LiteRT-LM completo es de 364 MB y, junto con la caché de pesos en CPU, ocupó unos 720 MB en ARM64.
-- **GPU recomendadas**: en Apple, el modelo se ejecuta en la GPU mediante MLX en cualquier dispositivo compatible con Metal (iPhone, iPad, Mac, Apple TV, Vision Pro). En Android, la ejecución es en CPU mediante LiteRT-LM, por lo que no requiere GPU dedicada.
-- **Cabe en GPU de consumo**: sí, con amplio margen. Los pesos a 6 bits caben en cualquier GPU de consumo con más de 1 GB de VRAM, aunque el despliegue previsto es on-device, no en servidores.
-- **Opciones de despliegue**: MLX (Apple), LiteRT-LM (Android), a través de los SDK Swift y Kotlin de Desert Ant Labs (`ai.desertant:title` en Kotlin, producto `Title` en Swift). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- **Latencia y throughput**: 1,20 s de mediana por tarjeta en CPU Android (Nothing Phone (3)). Las generaciones en paralelo no son más rápidas, ya que una sola generación ya satura la GPU; además, en un teléfono añaden calor y provocan throttling durante vídeos largos.
+- VRAM estimada para inferencia: no disponible de forma explicita; el modelo se distribuye cuantizado a 4 bits en un archivo de 247 MB (`ant/title.antk`), lo que sugiere un consumo de memoria del orden de cientos de MB, pero el autor no publica cifras de VRAM.
+- GPU recomendadas: en Apple platforms, GPU Metal en chips M1, A14 y posteriores (macOS 15 e iOS 18 en adelante). En Android, Linux y Windows (x86_64) la ejecucion es en CPU.
+- Cabe en GPU de consumo: si, en Apple Silicon (M1 y posteriores) y en dispositivos moviles Apple desde A14; en el resto de plataformas corre en CPU.
+- Requisito de CPU: en x86_64 se requiere AVX2; sin el, el SDK devuelve `TitleError.unsupported`.
+- Opciones de despliegue: SDK Swift (`desert-ant-core` desde 7.0.0, producto `Title`), SDK Kotlin (`ai.desertant:title` con BOM 7.0.0), y paquete web `@desert-ant-labs/ant-web/title` en Web Worker con WebAssembly. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 0,54 s de mediana por tarjeta en M3 Ultra en navegador con SIMD relajado; 6,09 s con SIMD plano. Las generaciones paralelas no son mas rapidas porque una sola generacion ya satura la GPU o todos los nucleos de CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de la misma categoría (titulación y descripción on-device) en la documentación proporcionada. Los modelos de propósito general de tamaño similar (por ejemplo, en el rango de 300 a 500 millones de parámetros) no están documentados en esta información, por lo que la comparativa no está disponible.
+No se dispone de datos de benchmarks ni de especificaciones de arquitectura de Title que permitan una comparativa cuantitativa rigurosa con alternativas de la misma categoria (modelos de generacion de titulos y resumen on-device). La informacion proporcionada no incluye modelos comparables ni sus metricas.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Title | 352 M | 1.280 tokens | source-available | Hugging Face, SDK Swift/Kotlin |
+| Title (desert-ant-labs) | no disponible | 2.048 tokens | desert-ant-labs-source-available | Hugging Face, SDK Swift/Kotlin/web |
 | Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo a veces abre una descripción con una frase de relleno que su propia instrucción prohíbe; el autor recomienda revisar cada tarjeta antes de mostrarla a un usuario.
-- Puede equivocarse en detalles con prosa general; es más preciso con clips de transcripción, párrafos de noticias, descripciones de productos y correos electrónicos.
-- Con entradas inusuales, puede seguir generando hasta alcanzar el límite de tokens de respuesta (96 por defecto); en Swift se puede ajustar con `maxTokens`.
-- El rendimiento multilingüe es muy desigual: en el benchmark de Android, el 99,4% de los clips con escritura latina produjeron ambos campos, frente al 17,5% de los clips con escritura no latina.
-- La licencia es `desert-ant-labs-source-available`, una licencia de tipo "other" con enlace a https://license.desertant.com/; no es una licencia de código abierto estándar, por lo que deben revisarse las condiciones antes de un uso comercial.
-- Debe mantenerse la plantilla de chat tal como se distribuye; una plantilla diferente cambia la tarea que realiza el modelo.
-- En iOS, es necesario llamar a `suspend()` antes de que la app pase a segundo plano y a `resume()` al volver, ya que iOS revoca el acceso a la GPU en segundo plano.
-- El parser de la respuesta debe ser tolerante: el modelo a veces se desvía del formato de dos líneas etiquetadas (`TITLE:` y `DESC:`).
-- No se dispone de información sobre sesgos conocidos del modelo en la documentación proporcionada.
+- Licencia `desert-ant-labs-source-available`: no es una licencia de codigo abierto estandar; el uso comercial esta sujeto a los terminos del autor en https://license.desertant.com/, que deben revisarse antes de integrar el modelo en produccion.
+- Formato propietario `ant/title.antk` y dependencia de los Ant Kernels: no es compatible con los runtimes habituales (vLLM, llama.cpp, Ollama, TGI); la integracion requiere los SDK oficiales.
+- Contexto limitado a 2.048 tokens (prompt y respuesta combinados); los pasajes mas largos se recortan automaticamente, lo que puede perder informacion relevante.
+- Limite de generacion de 96 tokens por defecto; en entradas inusuales el modelo puede generar sin fin si no se aplica `maxTokens`.
+- El modelo puede desviarse del formato esperado de dos lineas (`TITLE:` / `DESC:`), por lo que el parseo de la respuesta debe ser tolerante a fallos.
+- Afinado sobre transcripciones de clips: el autor advierte que en prosa general el modelo puede equivocarse en detalles.
+- En iOS, el sistema rechaza trabajo en GPU en segundo plano; es necesario llamar a `suspend()` y `resume()`, y entre ambas el modelo escribe en CPU.
+- En navegador, sin las cabeceras `Cross-Origin-Opener-Policy: same-origin` y `Cross-Origin-Embedder-Policy: require-corp`, la ejecucion se limita a un solo hilo.
+- Requiere AVX2 en CPU x86_64; sin el, el modelo no es ejecutable (`TitleError.unsupported`).
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Riesgo de sesgos y alucinaciones: no se documenta informacion especifica sobre sesgos conocidos en la model card; como modelo generativo, existe riesgo de alucinacion en detalles del pasaje, especialmente en prosa general.
+- Idiomas: el tag es `multilingual` pero no se enumeran los idiomas concretos soportados ni su nivel de calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/title
-- Pesos v0.2.0: https://huggingface.co/desert-ant-labs/title/tree/v0.2.0
+- Pesos v0.4.0: https://huggingface.co/desert-ant-labs/title/tree/v0.4.0
 - Licencia: https://license.desertant.com/
-- Repositorio del SDK (desert-ant-core): https://github.com/Desert-Ant-Labs/desert-ant-core
-- Documentación del modelo en el repositorio: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/title.md
+- Repositorio desert-ant-core: https://github.com/Desert-Ant-Labs/desert-ant-core
 - Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
 - Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
+- Documentacion fuente de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core (archivo `docs/models/title.md`)

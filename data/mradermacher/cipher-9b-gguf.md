@@ -2,49 +2,48 @@
 
 ## Resumen
 
-Cipher-9B-GGUF es la version cuantizada en formato GGUF del modelo Cipher-9B, desarrollado originalmente por el usuario Izumx y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 8.950 millones de parametros (8,95B) afinado mediante QLoRA sobre una base identificada con la etiqueta "qwen3.5", orientado a tareas de tipo agentico, uso de herramientas (tool-use) y ciberseguridad, con un enfoque explicitamente "uncensored" (sin filtros de rechazo). El modelo esta pensado para conversacion y generacion de texto en ingles y ruso.
+Cipher-9B-GGUF es la version cuantizada en formato GGUF del modelo Cipher-9B, desarrollado originalmente por Izumx y convertido a GGUF por mradermacher. Se trata de un modelo de 9.000 millones de parametros orientado a tareas agenticas, ciberseguridad y uso de herramientas (tool use), con un enfoque explicitamente "uncensored" y entrenado mediante QLoRA sobre una base de la familia Qwen 3.5. El modelo esta disenado para conversacion en ingles y ruso, y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta publicacion es practica: mradermacher ofrece los pesos en formato GGUF listos para su uso con llama.cpp y derivados (Ollama, LM Studio, etc.), lo que permite ejecutar un modelo de casi 9B en hardware de consumo sin necesidad de GPU de datacenter. El repositorio incluye cuantizaciones estaticas que van desde Q2_K hasta f16, con la Q4_K_S (5,5 GB) marcada por el autor como "rapida y recomendada".
+La relevancia de esta publicacion radica en que ofrece una version lista para ejecucion local en formatos GGUF con multiples niveles de cuantizacion (desde Q2_K de 4,0 GB hasta f16 de 18,0 GB), lo que facilita su despliegue en hardware consumer y en entornos de inferencia como llama.cpp u Ollama. El repositorio acumula 3.653 descargas, lo que indica un interes moderado de la comunidad por modelos especializados en seguridad y agentes.
 
-No obstante, la informacion publicada es escasa: la model card del repositorio GGUF es fundamentalmente la plantilla estandar de mradermacher para cuantizaciones y no detalla datos de entrenamiento, composicion del dataset, benchmarks ni innovaciones arquitectonicas. La mayor parte de las especificaciones tecnicas mas alla del tamano y la licencia deben considerarse no disponibles.
+No obstante, la informacion disponible es limitada: la model card del repositorio cuantizado no detalla arquitectura interna, datos de entrenamiento, benchmarks ni requisitos de hardware mas alla de los tamanos de los ficheros GGUF. Esta ficha refleja unicamente los datos verificables proporcionados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base etiquetada como "qwen3.5"; detalles no disponibles) |
-| Parametros totales | 8.953.803.264 (8,95B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | en, ru |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Arquitectura | Transformer (familia Qwen 3.5, segun tags; detalles no disponibles) |
+| Parametros totales | 9B (segun el nombre del modelo; recuento no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (en) y ruso (ru) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo base Izumx/Cipher-9B fue afinado mediante QLoRA (cuantizacion de bajo rango de 4 bits) sobre una arquitectura transformer cuya base se etiqueta como "qwen3.5". No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o similar. Tampoco se detalla ninguna innovacion tecnica concreta (atencion lineal, decodificacion especulativa, atencion con ventana deslizante, etc.).
+El modelo base es Izumx/Cipher-9B, del que se indica que pertenece a la familia Qwen 3.5 y que fue entrenado mediante QLoRA (fine-tuning eficiente con cuantizacion de bajo rango). Los tags del repositorio apuntan a un enfoque en capacidades agenticas, ciberseguridad, uso de herramientas y un comportamiento "uncensored" (sin filtros de contenido). No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-El trabajo de mradermacher consiste exclusivamente en la conversion y cuantizacion estatica del modelo base a GGUF, sin modificaciones de pesos mas alla de la cuantizacion. La model card indica que las cuantizaciones ponderadas con imatrix no estaban disponibles en el momento de la publicacion, y que el proceso de conversion se realizo con "quantize_version: 2" y "output_tensor_quantised: 1" sobre pesos en formato HF.
+La version aqui descrita es una conversion a GGUF realizada por mradermacher mediante cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf). El autor indica que no hay cuantizaciones con imatrix/weighted disponibles en el momento de la publicacion. No se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y ruso.
-- Razonamiento orientado a tareas agenticas (etiqueta "agentic").
-- Uso de herramientas y function calling (etiqueta "tool-use").
-- Enfoque en ciberseguridad (etiqueta "cybersecurity").
-- Modelo "uncensored": no incorpora rechazos por defecto ante peticiones sensibles, segun la etiqueta del autor.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking mode) en la informacion disponible.
+- Razonamiento agentico y ejecucion de tareas multi-paso (tag "agentic").
+- Uso de herramientas y function calling (tag "tool-use").
+- Aplicaciones de ciberseguridad (tag "cybersecurity").
+- Comportamiento "uncensored": el autor indica ausencia de filtros de contenido, orientado a casos de uso que requieren respuestas sin restricciones editoriales.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking).
 
 ## Casos de uso
 
-- Asistentes de seguridad ofensiva/defensiva en laboratorio: el modelo esta etiquetado para ciberseguridad y sin filtros, lo que permite generar explicaciones de tecnicas, analisis de configuraciones y borradores de scripts en entornos controlados de pentesting.
-- Automatizacion de pipelines de agentes con tool calling: su etiqueta "tool-use" sugiere integracion en frameworks de agentes (LangChain, LlamaIndex) para orquestar llamadas a APIs y ejecutar tareas multi-paso.
-- Despliegue local en estaciones de trabajo: gracias a la cuantizacion Q4_K_S (5,5 GB) puede ejecutarse en GPU de consumo o incluso en CPU con llama.cpp, util para entornos aislados sin acceso a la nube.
-- Procesamiento de conversaciones en ruso e ingles: util para soporte o analisis de contenido bilingue en esos dos idiomas.
-- Generacion de codigo y scripts auxiliares en contextos de automatizacion, apoyandose en el formato GGUF para integrarse en herramientas de desarrollo local.
-- Prototipado rapido de chatbots sin restricciones de contenido para investigacion sobre alineamiento, sesgos y comportamiento de modelos "uncensored".
-- Analisis de texto y resumen de documentacion tecnica en ingles y ruso dentro de flujos offline.
+- Asistentes de ciberseguridad: el modelo esta etiquetado especificamente para tareas de seguridad, por lo que puede emplearse en analisis de vulnerabilidades, generacion de reglas de deteccion o asistencia en respuesta a incidentes, siempre con supervision humana dada la ausencia de filtros.
+- Agentes automatizados con uso de herramientas: el soporte de tool calling y el enfoque agentico permiten integrarlo en pipelines que requieran invocar APIs, ejecutar comandos o encadenar acciones multi-paso.
+- Automatizacion de flujos de trabajo en entornos controlados: su caracter "uncensored" lo hace adecuado para pruebas internas de red teaming o generacion de contenido tecnico sin restricciones editoriales, en entornos aislados.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (5,8 GB) y Q5_K_M (6,6 GB) permiten ejecutar el modelo en GPUs consumer de gama alta (por ejemplo, RTX 4090) o incluso en CPU con llama.cpp para prototipado.
+- Conversacion bilingue ingles-ruso: util para soporte tecnico o generacion de documentacion en ambos idiomas.
+- Evaluacion de modelos sin censura: investigadores que estudian el comportamiento de modelos sin filtros pueden usar esta version cuantizada como referencia reproducible en local.
 
 ## Benchmarks y rendimiento
 
@@ -52,43 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion):
-  - f16 (18,0 GB): requiere ~20 GB de VRAM, no cabe en GPU de consumo de 16 GB o menos.
-  - Q8_0 (aprox. 9,5 GB): requiere ~10-11 GB de VRAM.
-  - Q4_K_S (5,5 GB): requiere ~6-7 GB de VRAM; cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090.
-  - Q2_K (aprox. 3,5 GB): requiere ~4-5 GB de VRAM; cabe en GPUs de 8 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para f16/Q8_0; RTX 3060 12 GB o superior para Q4_K_S; A100/H100 solo si se busca maxima velocidad o servir multiples peticiones.
-- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones Q4/Q5/Q6.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; el modelo base (safetensors) puede servirse con vLLM o TGI, pero el repositorio GGUF esta orientado a llama.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion (tamanos de fichero GGUF): Q2_K 4,0 GB; Q3_K_S 4,4 GB; Q3_K_M 4,8 GB; Q3_K_L 5,1 GB; IQ4_XS 5,4 GB; Q4_K_S 5,5 GB; Q4_K_M 5,8 GB; Q5_K_S 6,4 GB; Q5_K_M 6,6 GB; Q6_K 7,5 GB; Q8_0 9,6 GB; f16 18,0 GB. A estos tamanos hay que sumar el overhead de contexto KV cache, no cuantificado en la informacion disponible.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, las cuantizaciones Q4-Q5 (5,5-6,6 GB) caben en GPUs consumer de 8-12 GB de VRAM; Q8_0 (9,6 GB) requiere al menos 12 GB; f16 (18 GB) requiere 24 GB o mas.
+- Cabe en GPU consumer: si, en modelos con 8 GB o mas de VRAM usando cuantizaciones Q4 o inferiores; para Q6/Q8 se recomienda 12 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (el repositorio indica endpoints_compatible). No se menciona soporte especifico de vLLM o TGI para esta version GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Cipher-9B-GGUF | 8,95B | no disponible | apache-2.0 | GGUF | Especializado en agentic/ciberseguridad, uncensored |
-| Qwen3-30B-A3B-abliterated-GGUF (mradermacher) | 30B totales (MoE) | no disponible | no disponible | GGUF | Mayor tamano y arquitectura MoE; mismo publicador de cuantizaciones |
-| Qwen3.8-9B-Distill-uncensored-heretic (mradermacher) | ~9B | no disponible | no disponible | GGUF | Tamano comparable, tambien "uncensored" y cuantizado por mradermacher |
-
-La comparacion cuantitativa con benchmarks no es posible con la informacion disponible.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo pertenece a la categoria de modelos de ~9B parametros de la familia Qwen 3.5 con fine-tuning QLoRA, pero no se aportan metricas que permitan una comparacion cuantitativa con alternativas como Qwen 2.5 7B/14B u otros modelos de 9B. No disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": no incorpora filtros de rechazo, lo que implica riesgo de generar contenido danino, ilegal o inseguro; requiere supervision humana y filtros externos en produccion.
-- Riesgo elevado de alucinacion: no se documentan evaluaciones de fidelidad ni benchmarks que permitan estimar su fiabilidad.
-- Idiomas limitados a ingles y ruso; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Longitud de contexto desconocida: no se puede garantizar el manejo de conversaciones o documentos largos.
-- Sin datos de entrenamiento publicados: imposible evaluar sesgos, contaminacion de benchmarks o procedencia del dataset.
-- La licencia apache-2.0 permite uso comercial, pero el caracter "uncensored" traslada al desplegador la responsabilidad legal y etica sobre el contenido generado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad ni reportes de calidad.
-- Las cuantizaciones imatrix no estaban disponibles; las estaticas pueden degradar mas la perplejidad en tamanos bajos (Q2_K, Q3_K_S).
+- El modelo se etiqueta como "uncensored": no incorpora filtros de contenido, lo que implica riesgos de generar respuestas inapropiadas o peligrosas si se despliega sin moderacion adicional.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad; como modelo de 9B, es esperable un riesgo notable en tareas factuales.
+- Cobertura linguistica limitada a ingles y ruso; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas sin verificar experimentalmente el limite real.
+- Licencia Apache 2.0: permite uso comercial, pero el caracter "uncensored" y el enfoque en ciberseguridad pueden implicar obligaciones de cumplimiento normativo y responsabilidad legal en produccion.
+- El recuento de parametros de 9B no esta verificado; el tamano del repo (81,9 GB) incluye todas las cuantizaciones y no debe usarse para inferir el tamano del modelo.
+- No hay cuantizaciones imatrix/weighted disponibles, lo que puede reducir la calidad respecto a alternativas con calibracion ponderada en cuantizaciones bajas (Q2-Q3).
+- Ausencia de benchmarks publicados: no es posible validar su rendimiento frente a alternativas antes de adoptarlo en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Cipher-9B-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Cipher-9B-GGUF
 - Modelo base: https://huggingface.co/Izumx/Cipher-9B
-- Pagina de descargas de mradermacher para este modelo: https://hf.tst.eu/model#Cipher-9B-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Perfil GitHub de mradermacher: https://github.com/mradermacher
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Cipher-9B-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

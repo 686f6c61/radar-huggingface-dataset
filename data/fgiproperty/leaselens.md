@@ -2,93 +2,90 @@
 
 ## Resumen
 
-FGIProperty/leaselens es un repositorio alojado en Hugging Face que corresponde a LeaseLens, una aplicacion web de revision de contratos de arrendamiento residencial dirigida a propietarios, agentes inmobiliarios y gestores de propiedades en Sudafrica. El servicio permite subir un contrato en PDF, Word o texto y obtener en segundos los terminos clave, una lista de comprobacion de clausulas y fragmentos de redaccion potencialmente problematicos. Es importante precisar que el repositorio no publica un modelo fundacional: describe una aplicacion de software cuyo nivel de pago consume un modelo de codigo abierto no identificado a traves de Hugging Face Inference Providers.
+LeaseLens es un repositorio publicado en Hugging Face bajo el identificador `FGIProperty/leaselens` que, segun su model card, no contiene un modelo de lenguaje entrenado, sino el codigo fuente completo de una aplicacion web de revision de contratos de alquiler para propietarios, agentes inmobiliarios y gestores de propiedades en Sudafrica. La aplicacion permite subir un contrato de arrendamiento residencial en PDF, Word o texto plano y obtener en segundos los terminos clave, una lista de comprobacion de clausulas y fragmentos de redaccion sospechosos.
 
-La relevancia de esta ficha es sobre todo metodologica. Se trata de un ejemplo de repositorio a nivel de aplicacion que se apoya en la infraestructura de inferencia gestionada de Hugging Face para ofrecer una funcionalidad vertical, sin liberar pesos, arquitectura ni datos de entrenamiento. La model card se centra en el modelo de negocio (planes Free y Pro, pasarela de pago Paystack con Stripe como alternativa opcional) y en la arquitectura del backend (FastAPI en Docker sobre Render, SQLite para cuentas y contadores, motor de reglas para el nivel gratuito y revision con LLM para el nivel de pago).
+El sistema combina un motor de reglas determinista (gratuito, ejecutado en CPU) con una revision por IA clausula a clausula para usuarios de pago, delegada en un modelo de codigo abierto servido a traves de Hugging Face Inference Providers. La arquitectura es una aplicacion FastAPI empaquetada en Docker y desplegada en Render, con SQLite como base de datos, Paystack como pasarela de pago principal y Stripe como alternativa opcional.
 
-No hay informacion publica sobre el modelo subyacente: no se especifican arquitectura, numero de parametros, ventana de contexto, idiomas ni licencia. Tampoco se publican pesos ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y las fechas de creacion y actualizacion indicadas (2026-09-10) resultan anomalas. En consecuencia, la mayor parte de las especificaciones tecnicas habituales de una ficha de modelo deben marcarse como no disponibles.
+Su relevancia actual es la de un ejemplo de producto SaaS vertical que integra inferencia de LLM de terceros como funcionalidad premium, con separacion explicita entre coste de servicio del nivel gratuito (nulo) y coste de inferencia del nivel de pago. No se publica informacion sobre el modelo concreto utilizado para la revision por IA, ni sobre parametros, arquitectura o licencia del propio repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio publica una aplicacion web, no la arquitectura del modelo subyacente) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la aplicacion opera en ingles para el mercado sudafricano) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se publican pesos; la inferencia se delega en Hugging Face Inference Providers) |
-| Pipeline declarado | no disponible |
-| Variante de tarea | no disponible |
-| Region declarada | region:us |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | No disponible (el repositorio contiene una aplicacion FastAPI, no un modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | No disponible (no se distribuyen pesos; el repositorio contiene codigo de aplicacion) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta ninguna arquitectura de red neuronal ni proceso de entrenamiento. La model card describe exclusivamente la arquitectura del sistema de software: un backend FastAPI (app/main.py) desplegado en un contenedor Docker sobre un servicio web gratuito de Render, con rutas para landing page, herramienta de subida y analisis, API de registro, escaneo, pago y gestion de suscripcion, webhook firmado de Paystack (Stripe como pasarela alternativa), panel de administracion con autenticacion HTTP Basic y sonda de estado. El analisis se reparte entre app/analyzer.py (motor de reglas para el nivel gratuito y revision con LLM para Pro, con respaldo automatico) y app/tasks.py (latido, comprobacion de dependencias, copias de seguridad disparadas por cambios hacia un dataset privado de Hugging Face y purga). La base de datos es SQLite y, segun la model card, nunca almacena documentos.
+El repositorio describe una arquitectura de aplicacion web, no de modelo. El componente principal es un servidor FastAPI (`app/main.py`) ejecutado en un contenedor Docker sobre el servicio web gratuito de Render. Expone las rutas `/` (pagina de aterrizaje con SEO y precios), `/app` (herramienta de subida, escaneo e informe), `/api/*` (registro, escaneo, pago y gestion de suscripciones), `/paystack/webhook` (eventos firmados de Paystack que actualizan planes e ingresos), `/billing/callback` (activacion inmediata de Pro tras el pago), `/stripe/webhook` (pasarela alternativa opcional), `/admin` (panel de operador con autenticacion HTTP Basic mediante `ADMIN_PASSWORD`) y `/health` (sonda de disponibilidad).
 
-En cuanto al componente de IA, la model card indica que el nivel Pro utiliza "an open-source model on Hugging Face Inference Providers", sin nombrar el modelo, la version, el tamano ni la familia. No hay informacion sobre datos de preentrenamiento, numero de tokens, composicion del corpus, tecnicas de alineacion (RLHF, DPO) ni innovaciones de decodificacion. El unico detalle operativo relevante es la existencia de un mecanismo de respaldo automatico cuando la llamada al LLM falla. No se puede evaluar ni reproducir el comportamiento del modelo subyacente con la informacion disponible.
+El analisis se reparte entre `app/analyzer.py`, que contiene el motor de reglas gratuito y la revision mediante LLM de Hugging Face para el nivel Pro con respaldo automatico, y `app/payments/`, que implementa las pasarelas Paystack y Stripe sobre una logica de facturacion compartida e idempotente. `app/tasks.py` gestiona latidos, comprobaciones de dependencias, copias de seguridad disparadas por cambios hacia un dataset privado de Hugging Face y purga de datos. `app/db.py` usa SQLite para cuentas, contadores, registros y eventos de facturacion, y segun la model card nunca almacena documentos.
+
+No se proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste como RLHF o DPO, porque el repositorio no entrena ningun modelo. La unica innovacion tecnica descrita es la separacion entre motor de reglas y revision por LLM, con respaldo automatico cuando la inferencia no esta disponible, y el modelo de negocio asociado: el nivel gratuito (10 escaneos rapidos al mes) no consume creditos de inferencia, mientras que el nivel Pro (escaneos ilimitados y 100 revisiones por IA al mes) es el unico que incurre en coste de inferencia.
 
 ## Capacidades
 
-Las siguientes capacidades corresponden a la aplicacion descrita, no a un modelo con pesos publicados, y se limitan a lo que la model card afirma explicitamente:
-
-- Ingesta de contratos de arrendamiento residencial en formato PDF, Word y texto plano.
-- Escaneo rapido basado en un motor de reglas, disponible en el nivel gratuito (hasta diez escaneos al mes).
+- Revision de contratos de arrendamiento residencial en formato PDF, Word o texto plano.
 - Extraccion de terminos clave del contrato.
 - Generacion de una lista de comprobacion de clausulas.
-- Deteccion de redaccion potencialmente problematica ("red-flag wording").
-- Revision clausula por clausula mediante un LLM de codigo abierto no identificado, reservada al nivel Pro (hasta cien revisiones de IA al mes).
-- Respaldo automatico a un mecanismo alternativo cuando falla la inferencia remota.
-- Gestion de cuentas, cuotas, suscripciones y eventos de facturacion (Paystack por defecto, Stripe opcional).
-
-No se documentan capacidades de tool calling, uso de agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento. No se declara soporte multilingue mas alla del uso en ingles.
+- Deteccion de redaccion sospechosa o clausulas que requieren revision.
+- Revision clausula a clausula mediante un modelo de codigo abierto servido por Hugging Face Inference Providers, exclusiva del nivel Pro.
+- Motor de reglas determinista para el nivel gratuito, ejecutado en CPU.
+- Respaldo automatico a un motor alternativo si la inferencia por IA falla.
+- Gestion de cuentas, cuotas mensuales y suscripciones con Paystack y Stripe.
+- Panel de administracion con autenticacion HTTP Basic.
+- Copias de seguridad privadas en un dataset de Hugging Face.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Revision preliminar de contratos por propietarios particulares: el nivel gratuito aplica un motor de reglas sobre el documento subido y devuelve terminos clave y una lista de clausulas, sin coste de inferencia, lo que permite un primer filtrado inmediato.
-- Revision clausula por clausula para gestores de propiedades: el nivel Pro envia el contrato a un LLM y devuelve un analisis detallado, util para carteras con contratos heterogeneos que requieren una lectura asistida.
-- Deteccion de redaccion de riesgo en borradores: antes de firmar, el sistema senala fragmentos potencialmente lesivos para el inquilino o el arrendador, actuando como control de calidad previo.
-- Estandarizacion de plantillas por agentes inmobiliarios: comparar un contrato nuevo con la lista de comprobacion de clausulas para verificar que no faltan apartados obligatorios.
-- Extraccion de terminos clave para tareas administrativas: importe de la renta, duracion, deposito y condiciones de renovacion, que pueden alimentar sistemas internos de gestion.
-- Triaje de documentacion antes de asesoria legal: el resultado se emplea como material de preparacion para reducir el tiempo de revision profesional, dado que la propia model card advierte de que no constituye asesoramiento juridico.
-- Evaluacion de viabilidad para desarrolladores: el repositorio sirve como plantilla de referencia para construir un servicio vertical que combine motor de reglas gratuito e inferencia gestionada de pago, incluyendo facturacion con Paystack y Stripe.
+- Revision rapida de contratos para propietarios: el propietario sube el contrato en PDF y obtiene en segundos los terminos clave y las clausulas marcadas para revisar, sin coste de inferencia en el nivel gratuito.
+- Revision clausula a clausula para agentes inmobiliarios: con el plan Pro, el agente obtiene un analisis detallado de cada clausula generado por un LLM, util para preparar respuestas a inquilinos antes de firmar.
+- Deteccion de clausulas abusivas o sospechosas: el motor de reglas y la revision por IA senalan redacciones que requieren atencion, lo que reduce el tiempo de revision manual de contratos largos.
+- Gestion de cartera de alquileres para property managers: el gestor procesa contratos de varios inmuebles con cuotas mensuales controladas por cuenta y un panel de administracion para supervisar uso.
+- Producto SaaS de pago por suscripcion: el repositorio sirve como plantilla de negocio con nivel gratuito sin coste de servicio y nivel Pro con inferencia de LLM facturada por uso.
+- Integracion de pagos en un flujo de suscripcion: la logica de Paystack y Stripe con webhooks firmados e idempotencia sirve de referencia para cobrar por funcionalidades de IA.
+- Despliegue de bajo coste en Render: la aplicacion cabe en el servicio web gratuito con SQLite, lo que permite lanzar un MVP sin infraestructura dedicada.
+- Pruebas automaticas de un flujo de facturacion e inferencia: los 14 tests incluidos cubren escaneo, cuotas, ciclos de vida de Paystack y Stripe, MRR, autenticacion de administracion y respaldo de IA, utiles como base para CI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad, latencia ni throughput, ni comparaciones con otros sistemas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el modelo subyacente no se identifica y la inferencia se delega en Hugging Face Inference Providers).
+- VRAM estimada para inferencia: no disponible (el modelo concreto usado para la revision por IA no se identifica en la model card).
 - GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable con la informacion disponible.
-- Despliegue del lado del servicio: FastAPI servido en un contenedor Docker sobre un servicio web gratuito de Render (CPU del nivel gratuito para el motor de reglas); no se documentan requisitos de acelerador.
-- Opciones de despliegue del modelo: no disponibles; la unica via mencionada es Hugging Face Inference Providers.
-- Latencia y throughput: no disponibles. La model card solo afirma que los escaneos rapidos se resuelven "en segundos" y que cada revision de IA en el nivel Pro tiene un coste de inferencia de "unos pocos centimos", sin cifras de tiempo.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: aplicacion FastAPI en Docker, desplegada en el servicio web gratuito de Render; inferencia delegada en Hugging Face Inference Providers.
+- Latencia y throughput estimados: no disponible; la model card solo indica que el escaneo rapido devuelve resultados "en segundos" y que cada revision por IA cuesta "unos pocos centimos" de inferencia.
+- Almacenamiento: SQLite para cuentas, contadores, registros y eventos de facturacion; copias de seguridad en un dataset privado de Hugging Face.
+- Dependencias de ejecucion local: `requirements-dev.txt`, `uvicorn` en el puerto 7860 y variables `ADMIN_PASSWORD`, `PAYSTACK_SECRET_KEY` y `PAYSTACK_PLAN_CODE`.
 
 ## Comparativa con modelos similares
 
-No disponible. El modelo subyacente no se identifica, por lo que no es posible compararlo con alternativas de la misma categoria en terminos de parametros, contexto, rendimiento o licencia. El repositorio tampoco es equiparable a una publicacion de pesos: se trata de una aplicacion de software que consume un modelo de terceros a traves de un proveedor de inferencia gestionada. Las unicas alternativas comparables serian herramientas verticales de revision de contratos, pero la informacion proporcionada no incluye datos de ninguna de ellas.
+No disponible. El repositorio no publica un modelo propio y no se identifican alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La propia model card advierte de que LeaseLens senala aspectos para revision y que no constituye asesoramiento juridico. No debe usarse como sustituto de un abogado.
-- El modelo subyacente no se identifica, lo que impide reproducir resultados, auditar sesgos o conocer su comportamiento exacto.
-- La licencia no esta declarada, por lo que el uso comercial del contenido del repositorio queda en una situacion juridica indeterminada y debe verificarse antes de reutilizarlo.
-- El campo de precio del plan Pro aparece como marcador de plantilla ("PRO_PRICE_LABEL"), lo que sugiere que la model card no esta finalizada.
-- Las fechas de creacion y actualizacion indicadas (2026-09-10) son anomalas respecto al momento de la consulta.
-- El repositorio no registra descargas ni likes, por lo que no existe evidencia de uso ni de validacion externa.
-- El ambito funcional esta limitado al mercado sudafricano de arrendamiento residencial y a documentos en ingles.
-- Existe riesgo de alucinacion en la revision con LLM, especialmente al resumir obligaciones legales o interpretar clausulas ambiguas; los resultados deben cotejarse con el texto original.
-- El nivel gratuito depende de un motor de reglas, por lo que su cobertura semantica es mas limitada que la de la revision con LLM.
-- No se detalla el tratamiento de datos personales mas alla de la afirmacion de que la base de datos nunca almacena documentos; conviene verificar la politica de privacidad real antes de introducir contratos con datos sensibles.
-- No se documentan mecanismos de explicabilidad, versionado del modelo ni trazabilidad de las respuestas de IA.
+- El repositorio no contiene un modelo de lenguaje entrenado; es codigo de aplicacion, por lo que no puede evaluarse como modelo en terminos de parametros, contexto o rendimiento.
+- La model card advierte explicitamente de que LeaseLens senala problemas para revision y no constituye asesoramiento legal.
+- No se especifica que modelo de codigo abierto se usa en el nivel Pro, ni su version, licencia o condiciones de uso comercial.
+- La licencia del propio repositorio no esta disponible, lo que impide determinar si se permite su uso comercial o su redistribucion.
+- No se declaran idiomas soportados; el producto esta orientado al mercado sudafricano y a contratos de arrendamiento residencial.
+- El motor de reglas del nivel gratuito puede pasar por alto clausulas que no coincidan con los patrones definidos, de modo que la ausencia de avisos no garantiza que el contrato sea correcto.
+- La revision por IA depende de un proveedor externo de inferencia; la model card menciona un respaldo automatico, pero no detalla su comportamiento ni la calidad del resultado en ese modo.
+- La base de datos SQLite y el despliegue en el nivel gratuito de Render limitan la concurrencia y la escalabilidad horizontal.
+- La gestion de pagos depende de Paystack como pasarela principal; Stripe se ofrece como alternativa opcional y no se detalla su cobertura.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni evaluaciones de calidad del analisis juridico.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/FGIProperty/leaselens
-- Busqueda web: no se han encontrado enlaces relevantes. Los resultados devueltos corresponden a listados de libreria del libro "The Poet in Exile" de Ray Manzarek, sin relacion alguna con el modelo o la aplicacion.
-- No se dispone de paper, blog tecnico, repositorio de codigo publico, demo ni documentacion adicional en la informacion proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

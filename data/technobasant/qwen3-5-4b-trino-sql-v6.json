@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "technobasant/qwen3.5-4b-trino-sql-v6",
+  "slug": "technobasant-qwen3-5-4b-trino-sql-v6",
+  "author": "technobasant",
+  "url": "https://huggingface.co/technobasant/qwen3.5-4b-trino-sql-v6",
+  "created_at": "2026-12-15T07:40:17.000Z",
+  "updated_at": "2026-12-15T10:15:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "text-to-sql",
+    "trino",
+    "sql",
+    "llama.cpp",
+    "qwen3.5",
+    "lora",
+    "text-generation",
+    "en",
+    "dataset:technobasant/lakehouse-sql-slm",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4326350848,
+  "parameters_human": "4.33B",
+  "storage_bytes": 2816014716,
+  "storage_human": "2.8 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Trino text-to-SQL, P6 pipeline (this file + 3 retrieved examples + up to 3 repair turns; not in this repository)",
+      "dataset": "fresh3 + fresh4 + fresh5 blind sets (900 questions, 36 templates)",
+      "metric": "execution accuracy",
+      "value": 61.6
+    },
+    {
+      "task": "Trino text-to-SQL, P6 pipeline (this file + 3 retrieved examples + up to 3 repair turns; not in this repository)",
+      "dataset": "fresh3 + fresh4 + fresh5 blind sets (900 questions, 36 templates)",
+      "metric": "valid SQL rate (release bar 98)",
+      "value": 88.8
+    },
+    {
+      "task": "Trino text-to-SQL, C6 (this file alone, zero-shot + one retry)",
+      "dataset": "fresh3 blind set (300 questions; C6 was not measured on fresh4 or fresh5)",
+      "metric": "execution accuracy",
+      "value": 55
+    },
+    {
+      "task": "Trino text-to-SQL, C6 (this file alone, zero-shot + one retry)",
+      "dataset": "fresh3 blind set (300 questions; C6 was not measured on fresh4 or fresh5)",
+      "metric": "valid SQL rate (release bar 98)",
+      "value": 85.3
+    },
+    {
+      "task": "Trino text-to-SQL out of domain, C6 (zero-shot + one retry)",
+      "dataset": "UniQL (BIRD dev transpiled to Trino, 1,514 questions)",
+      "metric": "execution accuracy",
+      "value": 46.8
+    },
+    {
+      "task": "Trino text-to-SQL out of domain, C6 (zero-shot + one retry)",
+      "dataset": "UniQL (BIRD dev transpiled to Trino, 1,514 questions)",
+      "metric": "valid SQL rate",
+      "value": 93.8
+    }
+  ],
+  "sources": []
+}

@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-WarpBit-1Bit es una cuantización extrema de 1 bit del modelo MoE Qwen4-35B-A3B, publicada por el usuario Jugan1996 (Lishu Technologies) sobre el runtime propio WarpBit. El objetivo es ejecutar una arquitectura de 35B parámetros activos en una única GPU consumer de 12 GB (RTX 3060) ocupando 6,92 GiB de VRAM, incluyendo la cabeza MTP de decodificación especulativa. La compresión se apoya en una representación heterogénea: los expertos enrutados del MoE se empaquetan a 1,000 bits por peso con escalas FP16 por grupo de 128 y un esquema trellis NLFSR sin tablas de búsqueda (0-LUT), mientras que atención, expertos compartidos y `lm_head` se mantienen en INT4 con rotación Hadamard-128.
+Qwen4-35B-A3B-WarpBit-1Bit es una compresion cuantizada a 1 bit del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario Jugan1996 y construida con la herramienta WarpBit v0.6 (repositorio de Lishu-Technologies). El modelo base es un Mixture-of-Experts de 56,8B parametros totales con unos 3B activos por token, y esta variante lo comprime hasta ocupar 6,92 GiB de VRAM residente (7,39 GiB en pico), frente a los aproximadamente 113,6 GiB que requiere en BF16. El objetivo declarado es hacer viable la inferencia de un MoE de gran tamano en una unica GPU de consumo, como una RTX 3060 de 12 GB.
 
-El modelo base es un MoE de Qwen con 35B parámetros activos y una innovación adicional: 20,48B parámetros de memoria n-gram por capa (Per-Layer Embedding, PLE) que se almacenan en disco/NVMe en INT4 y se consultan con `os.pread` sobre memoria fijada, sin consumir VRAM. El resultado es un checkpoint de 18,3 GB en el repositorio que, en inferencia, deja más de 5 GiB libres en una tarjeta de 12 GB.
-
-La relevancia actual es doble: demuestra que es viable servir un MoE de gran tamaño en hardware de gama media mediante cuantización agresiva más grafos CUDA estáticos, y lo hace con licencia Apache-2.0 en los pesos, aunque el runtime WarpBit es AGPL-3.0 con opción comercial. El soporte de idiomas declarado es inglés y chino.
+La compresion es weight-only y 100% data-free: no se usa dataset de calibracion ni destilacion KL posterior, y se preservan el tokenizador, la plantilla de chat y la topologia de enrutamiento del modelo base. Segun la model card, el modelo mantiene la ventana de contexto nativa de 1.048.576 tokens y añade un modo de contexto extendido denominado WarpInf-F2, que combina 920.384 tokens residentes en GPU con paginacion sobre NVMe. La ficha se basa exclusivamente en la informacion publicada en la model card y los metadatos de Hugging Face; los datos de rendimiento son los declarados por el autor y no se han verificado de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: DeltaNet (atención lineal) + GQA (atención completa), expertos enrutados y compartidos, más Per-Layer Embedding (PLE) n-gram |
-| Parametros totales | 35B en el backbone MoE (33,02B expertos enrutados + 2,26B compartidos/atención/lm_head + 0,56B routers/DeltaNet/normas) + 20,48B en tablas PLE |
-| Parametros activos | 35B activos/enrutados según la model card (35B active/routed MoE backbone) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 1 bit (T1.0-1024S) para expertos MoE; INT4 Hadamard-128 (H4-G128) para atención, expertos compartidos, `lm_head` y `embed_tokens`; BF16/FP32 sin pérdida para routers, DeltaNet, Conv1d y normas; INT4-G128 en host para PLE |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 (pesos); runtime WarpBit bajo AGPL-3.0 o licencia comercial |
-| Formato de pesos | safetensors (checkpoint de 18,3 GB) con metadatos `warpbit_qwen4_meta.json`; runtime propio basado en librería `trellis` |
+| Arquitectura | MoE transformer hibrida: 40 capas (10 bloques de 3 x Gated DeltaNet linear-attn + 1 x Qwen Sparse Attention), 256 expertos enrutados Top-8 + 1 experto compartido por capa |
+| Parametros totales | 56,8B (33,0B MoE 256E + 2,75B densos + 20,5B PLE + 0,57B normas/routers/MTP) |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | 1.048.576 tokens nativos; WarpInf-F2 permite 920.384 tokens residentes en GPU mas 1M-10M+ tokens con paginacion NVMe |
+| Tipos de cuantizacion | 1,00 bit en MoE 256E (trellis F2-FastReg), 4,125 bits en capas densas/atencion (H4-Chirp), 4 bits en PLE en CPU/SSD |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | Apache 2.0 en los metadatos de Hugging Face; la model card indica AGPL 3.0 / comercial para el runtime WarpBit |
+| Formato de pesos | safetensors (36,6 GB de tamano de repositorio); runtime propio WarpBit, libreria trellis |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina capas de atención lineal DeltaNet con capas de atención completa GQA y un esquema MoE con expertos enrutados y compartidos. Sobre esa base, la cuantización WarpBit aplica una estrategia heterogénea por componente: los 33,02B parámetros de expertos enrutados se comprimen a 1,000 bits por peso más una escala FP16 cada 128 elementos (1,125 bits efectivos), usando un códec trellis NLFSR de 1024 estados y cero tablas de búsqueda, con una SNR media de 5,91 dB (98,2% de la entropía de Shannon). El resto de pesos computacionales se mantiene en INT4 con rotación Hadamard-128 (SNR 18,75 dB) o en BF16/FP32 sin pérdida para los componentes sensibles (routers, DeltaNet, Conv1d, normas).
+El modelo base Qwen4-35B-A3B combina capas de atencion lineal Gated DeltaNet con capas de atencion dispersa Qwen Sparse Attention en una disposicion de 40 capas agrupadas en 10 bloques. El componente MoE tiene 256 expertos enrutados con Top-8 activos mas un experto compartido por capa, con una dimension oculta de 2.048 y un vocabulario de 248.320 tokens. Ademas incluye una tabla de embeddings n-gram PLE (Engram) de 20,5B parametros, que es dispersa y de solo consulta, y una cabeza MTP (Multi-Token Prediction) de una capa para decodificacion especulativa nativa.
 
-La innovación técnica principal es el runtime: captura estática de grafos CUDA para eliminar el overhead de lanzamiento desde Python, kernels CUDA agrupados por experto con super-LUT de 64 KB en dos pasos, y rollback O(1) del estado recurrente de DeltaNet para verificación sin pérdida en decodificación especulativa con la cabeza MTP nativa (k=1 y k=2). Las tablas PLE de 20,48B parámetros residen en `ple_cpu_shards/` (9,84 GiB en INT4-G128 sobre host/NVMe) y se consultan con `os.pread` sobre memoria fijada, con latencias de 0,02 ms en caliente y 1,5 ms en frío. No se dispone de información sobre el dataset de entrenamiento, el número de tokens ni si hubo RLHF/DPO en la información proporcionada; el autor no documenta un proceso de entrenamiento propio, sino de cuantización sobre el modelo base.
+La cuantizacion WarpBit v0.6 es weight-only y sin datos de calibracion ni destilacion. Para evitar el colapso de perplejidad tipico de los cuantizadores MoE por debajo de 3 bits, aplica una pre-rotacion ortogonal F2-Chirp (H_128 D_F2 H_128) junto con un trellis con clave de 384 bytes y 1024 estados (F2-FastReg) para los 256 expertos enrutados. Las capas de atencion y GDN se aislaban en H4-Chirp a 4,125 bits por peso. La tabla PLE de 20,5B se almacena en 4 bits en SSD (9,84 GiB) y se transmite directamente desde disco con POSIX_FADV_RANDOM y 16 hilos de lectura, sin ocupar VRAM. El autor no documenta datos de entrenamiento adicionales ni procesos de RLHF o DPO; al ser una cuantizacion del modelo base, dichos procesos corresponderian al modelo original, cuyos detalles no se incluyen en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre el backbone MoE de Qwen4-35B-A3B, conservado a 1 bit en los expertos.
-- Decodificación especulativa nativa mediante cabeza MTP opcional (0,09B parámetros, 0,16 GiB de VRAM), con aceptación media de 2,48 tokens en modo k=2.
-- Memoria n-gram por capa (PLE) de 20,48B parámetros que actúa como memoria de contexto externa sin coste de VRAM.
-- Soporte multimodal opcional: torre de visión de 0,81B parámetros en INT4-G128 (`vision_h4.safetensors`, 0,41 GiB de VRAM) según la model card.
-- Capacidades multilingües limitadas a inglés y chino según los metadatos del repositorio.
-- Inferencia con grafos CUDA estáticos y kernels agrupados por experto, orientada a despliegue de baja latencia en una sola GPU.
-- No se documenta soporte explícito de tool calling, function calling ni flujos de agentes multi-paso en la información disponible.
+- Generacion de texto y razonamiento en ingles y chino.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), segun los metadatos del repositorio.
+- Razonamiento multi-paso y soporte de agentes, heredado del modelo base.
+- Decodificacion especulativa nativa mediante cabeza MTP de una capa, declarada como lossless y con 58,87 tok/s en RTX 3060.
+- Contexto largo: 1.048.576 tokens nativos y modo WarpInf-F2 con hasta 10M+ tokens mediante paginacion en NVMe.
+- Ejecucion en GPU de consumo gracias a la compresion a 1 bit y a la carga bajo demanda del PLE desde disco.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada (se asume heredado del modelo base, pero no se documenta explicitamente).
 
 ## Casos de uso
 
-- Inferencia local en GPU consumer: ejecutar un MoE de 35B activos en una RTX 3060 de 12 GB con 6,92 GiB de VRAM ocupados, adecuado para prototipado y experimentación en estaciones de trabajo sin GPUs de datacenter.
-- Servicio de chat en inglés o chino con contexto largo: la memoria PLE en host permite ampliar la huella efectiva de conocimiento sin desplazar los pesos computacionales de la VRAM, útil para asistentes conversacionales con base de conocimiento n-gram.
-- Evaluación de cuantización extrema: caso de estudio para investigadores que comparan esquemas de 1 bit (trellis NLFSR, 0-LUT) frente a INT4/INT8 en términos de SNR y calidad de generación.
-- Despliegue con requisitos estrictos de memoria: escenarios donde el presupuesto de VRAM es la restricción principal (edge, laboratorios docentes, equipos con una sola GPU) y se acepta el coste de latencia de las consultas PLE en NVMe.
-- Procesamiento multimodal ligero: con la torre de visión opcional activada, tareas de descripción de imágenes o extracción de información visual en inglés/chino dentro del mismo presupuesto de VRAM.
-- Investigación en decodificación especulativa: la cabeza MTP nativa y el rollback O(1) de DeltaNet sirven para estudiar el equilibrio entre tasa de aceptación y throughput en MoE cuantizados.
-- Benchmarking de runtimes CUDA: comparación de grafos estáticos y kernels agrupados por experto frente a soluciones como vLLM o llama.cpp en hardware de gama media.
+- Inferencia local en GPU de consumo: el modelo cabe en 6,92 GiB de VRAM residente, lo que permite ejecutar un MoE de 56,8B en una RTX 3060 de 12 GB sin multi-GPU, con 40 tok/s en B=1 y 58,87 tok/s con MTP.
+- Procesamiento de documentos largos en local: la ventana nativa de 1.048.576 tokens permite analizar libros, expedientes o bases de codigo completas en una sola pasada sin trocear el contexto.
+- Analisis de contexto masivo con WarpInf-F2: para corpus de 1M-10M+ tokens, la paginacion sobre NVMe permite mantener 920.384 tokens residentes en GPU y el resto en disco, adecuado para busqueda y resumen sobre archivos historicos.
+- Asistentes conversacionales multilingues en ingles y chino: el modelo conserva el tokenizador y la plantilla de chat del base, por lo que puede desplegarse como chatbot multi-turno en entornos con recursos limitados.
+- Prototipado e investigacion de cuantizacion extrema: sirve como referencia reproducible de cuantizacion 1-bit sin calibracion sobre un MoE, con perplejidad WikiText-2 declarada de 15,8239.
+- Despliegue en edge o estaciones de trabajo sin GPU de datacenter: al no requerir A100/H100 y cargar en 7,44 s en una RTX 3060, es adecuado para entornos de desarrollo, demos y pruebas de concepto.
+- Evaluacion de decodificacion especulativa: la cabeza MTP integrada permite medir aceleraciones de inferencia sin modificar el modelo base.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en una única RTX 3060 de 12 GB (WSL2, CUDA 13.0), batch B=1:
+Los unicos datos publicados son los declarados por el autor en la model card, medidos sobre una RTX 3060 de 12 GB. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-| Modo del motor | VRAM (incl. MTP) | Velocidad en frío | Mediana / caliente | Pico |
-|---|---|---|---|---|
-| WarpBit V6.1 Static CUDA Graph (M=1, sin especulación) | 6,917 GiB | 54,50 tok/s | 54,72 tok/s | 55,82 tok/s (chino) |
-| WarpBit V6.1 Static CUDA Graph + MTP nativo (k=1) | 6,917 GiB | — | 57,57 tok/s | — |
-| WarpBit V6.1 Static CUDA Graph + MTP nativo (k=2) | 6,917 GiB | — | — | 62,34 tok/s (Python, aceptación media 2,48) |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Metrica | Valor declarado |
+|---|---|
+| Perplejidad WikiText-2 Test (16.352 tokens) | 15,8239 |
+| Velocidad B=1 sin especulacion | 40,00 tok/s |
+| Velocidad con MTP lossless | 58,87 tok/s |
+| VRAM residente / pico | 6,92 GiB / 7,39 GiB |
+| VRAM pico con WarpInf-F2 (920.384 tokens) | 9,50 GiB |
+| Tiempo de carga en frio (RTX 3060) | 7,44 s |
+| Similitud coseno de logits vs. BF16 (2 bits / 4 bits) | 0,9862 / 0,9936 |
+| Reduccion de huella GPU vs. BF16 | 16,4x |
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 6,917 GiB con pesos de texto y cabeza MTP; 7,33 GiB si se añade la torre de visión opcional (0,41 GiB).
-- Almacenamiento: 18,3 GB para el checkpoint más 9,84 GiB para los shards PLE en INT4-G128.
-- GPU compatibles: arquitecturas `sm_80`, `sm_86`, `sm_89` y `sm_90` (A100, RTX 30xx, RTX 40xx, H100); el autor valida en RTX 3060 de 12 GB con más de 5 GiB libres.
-- Cabe en GPU consumer: sí, en tarjetas de 12 GB o más; el requisito mínimo declarado es 8 GB de VRAM.
-- Sistema operativo: Linux o WSL2, con CUDA Toolkit (`nvcc`) y PyTorch >= 2.3.
-- Despliegue: runtime propio WarpBit (repositorio Lishu-Technologies/WarpBit) con el script `examples/run_qwen4_35b_1bit_12gb.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput: 54,72 tok/s de mediana sin especulación y hasta 62,34 tok/s con MTP k=2 en RTX 3060; latencia de consulta PLE de 0,02 ms en caliente y 1,5 ms en frío.
+- VRAM estimada: 6,92 GiB residentes y 7,39 GiB en pico para el modelo completo; 9,50 GiB en pico con WarpInf-F2 y 920.384 tokens de contexto.
+- GPU recomendadas: RTX 3060 12 GB verificada por el autor; cualquier GPU con 8-12 GB de VRAM deberia ser suficiente segun la huella declarada.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB y modelos superiores con al menos 8 GB.
+- Almacenamiento: el repositorio ocupa 36,6 GB; el PLE de 4 bits requiere 9,84 GiB en SSD para el streaming.
+- Opciones de despliegue: runtime WarpBit v0.6 (repositorio de Lishu-Technologies) con carga directa de safetensors en GPU; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 40,00 tok/s en B=1 y 58,87 tok/s con MTP en RTX 3060 12 GB; carga en frio de 7,44 s.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad del modelo base Qwen4-35B-A3B ni de cuantizaciones comparables en la información proporcionada, por lo que la comparación se limita a características estructurales.
-
-| Modelo | Parámetros | Contexto | Cuantización | VRAM mínima | Licencia |
+| Modelo | Parametros | Contexto | Precision | VRAM | Licencia |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-WarpBit-1Bit | 35B activos + 20,48B PLE | no disponible | 1 bit (expertos) + INT4 | 6,92 GiB (RTX 3060 12 GB) | Apache-2.0 (pesos), AGPL-3.0 (runtime) |
-| Qwen4-35B-A3B (base) | 35B activos | no disponible | BF16/FP16 | no disponible | Apache-2.0 |
-| Cuantizaciones INT4 estándar de MoE de 35B | 35B activos | no disponible | INT4 | estimado > 18 GiB | según modelo base |
+| Qwen4-35B-A3B (base) | 56,8B totales, ~3B activos | 1.048.576 | BF16 | ~113,6 GiB | Apache 2.0 |
+| Qwen4-35B-A3B-WarpBit-1Bit | 56,8B totales, ~3B activos | 1.048.576 (+ WarpInf-F2) | 1 bit MoE / 4,125 bits denso | 6,92 GiB | Apache 2.0 (metadatos) / AGPL 3.0-comercial (runtime) |
+
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada. La comparativa directa con el modelo base muestra una reduccion de huella de 16,4x a cambio de cuantizacion agresiva, con una perplejidad WikiText-2 declarada de 15,8239.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 1 bit de los expertos introduce una SNR media de 5,91 dB, muy inferior a la de los componentes INT4 (18,75 dB); es esperable una degradación de calidad respecto al modelo base que el autor no cuantifica con benchmarks.
-- No se han publicado evaluaciones de sesgo, alucinación ni calidad multilingüe; el soporte se limita a inglés y chino.
-- La longitud de contexto no está documentada, lo que impide planificar despliegues con ventanas largas.
-- El runtime WarpBit está licenciado bajo AGPL-3.0; su uso en productos propietarios o servicios API comerciales requiere una licencia comercial de Lishu Technologies, aunque los pesos sean Apache-2.0.
-- Dependencia de Linux/WSL2, CUDA Toolkit y GPUs con `sm_80` o superior; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, lo que limita la integración en pilas existentes.
-- Las tablas PLE requieren NVMe/host con memoria fijada; en entornos con almacenamiento lento la latencia en frío (1,5 ms por consulta) puede degradar el throughput.
-- El repositorio tiene 62 descargas y 0 likes en el momento de la consulta, sin validación independiente de los resultados de rendimiento publicados.
-- La torre de visión es opcional y no se detalla su calidad ni el proceso de cuantización más allá de la SNR declarada.
+- La cuantizacion a 1 bit en los expertos MoE introduce degradacion frente a BF16; el autor reporta similitud coseno de logits de 0,9862 con 2 bits y 0,9936 con 4 bits, pero no se publican evaluaciones de tareas downstream.
+- Los datos de rendimiento (perplejidad, tok/s, VRAM) son declarados por el autor y no se han verificado de forma independiente.
+- La licencia presenta ambiguedad: los metadatos de Hugging Face indican Apache 2.0, mientras que la model card muestra AGPL 3.0 / comercial para el runtime WarpBit; conviene revisar la licencia comercial antes de un uso en produccion.
+- El despliegue depende del runtime propietario WarpBit v0.6; no se documenta compatibilidad con ecosistemas estandar como vLLM, llama.cpp u Ollama.
+- El modo WarpInf-F2 requiere almacenamiento SSD/NVMe y paginacion desde disco, lo que puede introducir latencia variable segun el subsistema de almacenamiento.
+- El modelo solo declara soporte de ingles y chino; no se documenta rendimiento en castellano ni en otros idiomas.
+- La tabla PLE de 20,5B se transmite desde disco en tiempo de inferencia, por lo que el rendimiento depende de la velocidad de lectura del SSD.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada; al ser una cuantizacion del base, los sesgos del modelo original se conservan.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jugan1996/Qwen4-35B-A3B-WarpBit-1Bit
-- Modelo en ModelScope: https://modelscope.cn/models/jugan96/Qwen4-35B-A3B-WarpBit-1Bit
-- Runtime y kernels CUDA WarpBit: https://github.com/Lishu-Technologies/WarpBit
+- Hugging Face: https://huggingface.co/Jugan1996/Qwen4-35B-A3B-WarpBit-1Bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio WarpBit: https://github.com/Lishu-Technologies/WarpBit
+- Documentacion de arquitectura v6: https://github.com/Lishu-Technologies/WarpBit/blob/main/docs/ARCHITECTURE_V6.md
+- Licencia comercial: https://github.com/Lishu-Technologies/WarpBit/blob/main/COMMERCIAL_LICENSE.md
+- Espejo en ModelScope: https://modelscope.cn/models/jugan96/Qwen4-35B-A3B-WarpBit-1Bit

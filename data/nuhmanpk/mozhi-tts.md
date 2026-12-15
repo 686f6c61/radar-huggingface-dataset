@@ -2,95 +2,107 @@
 
 ## Resumen
 
-Mozhi-TTS es un modelo de síntesis de voz (text-to-speech) especializado en malayalam, desarrollado por el usuario nuhmanpk y publicado en Hugging Face. Se distribuye principalmente como un paquete de Python (`mozhi-tts`) que envuelve el modelo base `nuhmanpk/mozhi-tts-v1`, ofreciendo una interfaz de tres líneas para generar audio expresivo a partir de texto en malayalam o en *Manglish* (malayalam escrito con letras latinas). El modelo está pensado para desarrolladores que necesitan integrar voz en malayalam en aplicaciones sin construir un pipeline TTS desde cero.
+`mozhi-tts` es la librería de Python y línea de comandos para Mozhi-TTS v4, un sistema de síntesis de voz (text-to-speech) en malayalam desarrollado por el usuario de Hugging Face `nuhmanpk`. El paquete envuelve un modelo base (`nuhmanpk/mozhi-tts-v1`) afinado para generar audio a partir de texto en escritura malayalam o en Manglish (malayalam transcrito con letras latinas), con nueve voces disponibles y soporte de etiquetas inline de emoción y pausa (`[happy]`, `[sad]`, `[long pause]`, `[narration]`, etc.).
 
-La propuesta diferencial del proyecto no es solo el modelo acústico, sino la ergonomía del *wrapper*: selección de diez voces, emociones con cuatro intensidades, estilos de habla, etiquetas inline (`[laughs]`, `[very sad]`, `[pause]`), clonación de voz, modo rápido con decodificación en fp16 y caché KV estática, y un modo Lite con la mitad de capas del decodificador. El modelo completo ocupa aproximadamente 3,8 GB en caché y requiere aceptar los términos en Hugging Face antes de la descarga.
+Su relevancia radica en que ofrece TTS de calidad utilizable en CPU sin GPU: según la model card, procesa 7,2 veces más rápido que el tiempo real en un portátil con Apple M3 y 4 hilos, con un primer audio en 0,57 s tras una descarga única de unos 365 MB, y funciona sin conexión. El modelo reporta un 2,22 % de errores de carácter en el benchmark interno de 100 frases de Mozhi (las grabaciones humanas de referencia tienen un 2,89 %), lo que lo sitúa en un nivel de precisión competitivo para una lengua de recursos limitados como el malayalam.
 
-La relevancia actual radica en la escasez de modelos TTS abiertos de calidad para lenguas dravídicas distintas del tamil y el telugu. Mozhi-TTS cubre malayalam con licencia MIT, lo que facilita su adopción comercial, aunque el ecosistema es todavía incipiente: cero descargas y cero *likes* en el momento de la consulta, y un modelo Lite aún no publicado a la espera de superar sus controles de calidad.
+La ficha describe el paquete `nuhmanpk/mozhi-tts` (repo de 0,3 GB, librería `mozhi-tts`, pipeline `text-to-speech`, licencia MIT), que apunta como modelo base a `nuhmanpk/mozhi-tts-v1`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS con decodificador de capas reducibles en variante Lite; detalles del backbone no publicados) |
+| Arquitectura | no disponible (la model card no describe la arquitectura interna del modelo base) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (capas Linear en CPU); fp32 en modo estándar; fp16 en modo rápido |
-| Idiomas soportados | malayalam (ml); entrada adicional en Manglish (malayalam transliterado a caracteres latinos) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (distribución vía caché de Hugging Face; el paquete se instala como wheel o desde git) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (modelo TTS; la entrada es texto a sintetizar, sin ventana de contexto declarada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | malayalam (`ml`), con entrada también en Manglish (malayalam en alfabeto latino) |
+| Licencia | MIT (paquete); el modelo base `mozhi-tts-v1` figura con CC BY-SA 4.0 en el badge de la model card |
+| Formato de pesos | no disponible (el repo ocupa 0,3 GB; no se detalla el formato de los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base `nuhmanpk/mozhi-tts-v1`. El paquete documenta únicamente decisiones de despliegue: un decodificador completo en la variante estándar y una variante Lite con la mitad de capas del decodificador, lo que sugiere una arquitectura de tipo autorregresiva o *encoder-decoder* con decodificador profundo, pero no se confirma el tipo de backbone (transformer, difusión, VITS u otro). Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+La información proporcionada no incluye detalles sobre la arquitectura interna del modelo (tipo de red, número de parámetros, mecanismo de atención o códec de audio). Se sabe que `mozhi-tts` es un paquete de inferencia sobre el modelo `nuhmanpk/mozhi-tts-v1` (versión v4), afinado a partir de ese mismo modelo base según los metadatos de Hugging Face (`base_model:finetune:nuhmanpk/mozhi-tts-v1`).
 
-Las innovaciones documentadas son de inferencia más que de entrenamiento: modo rápido con decodificador en fp16, caché KV estática, `torch.compile` (con una compilación inicial de 1-2 minutos por longitud de texto) y caché de *captions*. Además, el sistema soporta *guidance* de emoción en el modo rápido sin compilación, y ofrece cuantización int8 de capas lineales para CPU. El modelo base requiere aceptación explícita de términos en Hugging Face, lo que sugiere un proceso de acceso controlado pese a la licencia MIT del wrapper.
+Tampoco se documentan el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card sí describe funcionalidades de post-procesado e inferencia implementadas en el paquete: transliteración de Manglish a escritura malayalam (`tts.transliterate`), expansión de números, moneda (₹), fechas y horas a palabras en malayalam, segmentación automática de párrafos largos en frases, control de velocidad (`speed`, `pace`) y soporte de etiquetas inline de estilo y emoción. También menciona una guía de redacción (`AGENTS.md`) orientada a mejorar la calidad de salida.
 
 ## Capacidades
 
-- Síntesis de voz en malayalam a partir de texto nativo o Manglish.
-- Diez voces seleccionables (por ejemplo, `Thara`).
-- Emociones configurables con cuatro intensidades de fuerza.
-- Estilos de habla, control de ritmo (*pace*) y tono (*pitch*).
-- Etiquetas inline para risas, tristeza intensa y pausas (`[laughs]`, `[very sad]`, `[pause]`).
-- Clonación de voz.
-- Generación por lotes (*batches*), subtítulos y peticiones en JSON.
-- Streaming de audio en modo rápido.
-- Interfaz de línea de comandos (`mozhi-tts`) y API de Python (`mozhi_tts.load()`, `mozhi_tts.speak()`, `mozhi_tts.save()`).
-- Ejecución en GPU NVIDIA (fp32/fp16), CPU (fp32/int8) y Apple MPS (experimental).
+- Síntesis de voz en malayalam a partir de texto en escritura malayalam o en Manglish (malayalam escrito con letras latinas), con transliteración previa consultable.
+- Nueve voces distintas (entre ellas Thara, Nila, Arjun, Kannan y Sooraj, citadas en los ejemplos).
+- Etiquetas inline de emoción y estilo: `[happy]`, `[very happy]`, `[sad]`, `[fearful]`, `[angry]`, `[surprised]`, `[narration]`, `[news]`, `[conversational]`, `[pause]`, `[long pause]`.
+- Expansión automática de números, importes monetarios (₹), fechas y horas a palabras en malayalam.
+- Segmentación automática de párrafos largos en frases y pausas de párrafo.
+- Control de velocidad mediante parámetros `speed` (factor numérico) y `pace` (por ejemplo `fast`).
+- Funcionamiento en CPU sin GPU, con inferencia offline tras la descarga inicial.
+- Interfaz de línea de comandos (`mozhi-tts`) y API de Python (`mozhi_tts.load()`, `tts(...)`, `mozhi_tts.save(...)`).
+- Demo web en Hugging Face Spaces que ejecuta el modelo en el dispositivo del usuario.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso (es un modelo TTS).
 
 ## Casos de uso
 
-- **Audiolibros y narración en malayalam**: el modo estándar en fp32 sobre GPU ofrece la máxima calidad y permite aplicar emociones y estilos por fragmento, adecuado para producir capítulos completos con voces consistentes.
-- **Asistentes conversacionales y chatbots de voz**: el modo rápido (`load(fast=True)`) con fp16, caché KV estática y streaming reduce la latencia lo suficiente para respuestas interactivas; `tts.warmup()` elimina la espera de compilación inicial.
-- **Locución publicitaria y *voice-over***: la combinación de diez voces, cuatro intensidades emocionales y control de ritmo y tono permite generar variantes de un mismo guion sin regrabar.
-- **Generación de datasets de voz sintética**: la API por lotes y la salida JSON facilitan producir corpus de audio etiquetados por emoción y estilo para entrenar otros sistemas de ASR o diarización en malayalam.
-- **Accesibilidad y lectura de pantalla**: el modo CPU con int8 permite ejecutar el modelo completo en portátiles sin GPU, útil para lectores de pantalla offline en malayalam.
-- **Prototipado rápido en Mac**: el backend MPS experimental permite probar el modelo en Apple Silicon, con caída a CPU si falla, para demos y validación de guiones antes de pasar a producción.
-- **Clonación de voz para doblaje**: la funcionalidad de clonación permite adaptar la voz del modelo a un locutor concreto para doblar contenido existente al malayalam.
+- **Lectura de noticias y boletines en malayalam**: el modelo admite la etiqueta `[news]` y la alternancia de voces (por ejemplo Thara y Arjun en el ejemplo de la model card), lo que permite generar boletines con varios locutores a partir de un guion de líneas.
+- **Audiolibros y cuentos infantiles**: con `[narration]`, `[fearful]`, `[happy]` y `[long pause]` se pueden narrar historias con cambios de tono; el ejemplo de la model card genera un cuento de cama de 12 frases en 68 s de audio en CPU.
+- **Atención al cliente y mensajes de voz automatizados**: la expansión de números, fechas y horas a palabras en malayalam permite leer confirmaciones de pedidos, importes en rupias y horarios de atención sin preprocesado manual.
+- **Anuncios públicos y avisos en transporte**: el control de velocidad (`speed=0.9`, `pace="fast"`) y la voz Kannan en el ejemplo de anuncio de tren permiten generar avisos de megafonía con dicción ajustable.
+- **Accesibilidad para personas con discapacidad visual**: al funcionar en CPU y sin conexión, se puede integrar en lectores de pantalla o aplicaciones de escritorio que lean contenido en malayalam en equipos sin GPU.
+- **Aplicaciones móviles o de escritorio offline**: el paquete pesa unos 365 MB tras la descarga y no requiere API key ni conexión, lo que facilita su inclusión en apps que deben funcionar sin red y sin coste por carácter.
+- **Generación de contenido para redes y vídeo**: las etiquetas de emoción y las pausas permiten producir locuciones con matices (por ejemplo el ejemplo de llamada telefónica con `[conversational]` y `[angry]`) sin grabación humana.
+- **Integración en pipelines de Python**: la API `load()` una sola vez y reutilización del objeto `tts` encaja en scripts de generación por lotes de audio a partir de ficheros de texto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos de rendimiento publicados en la model card se refieren a precisión de síntesis y velocidad de inferencia, no a benchmarks académicos estándar:
+
+| Metrica | Mozhi-TTS v4 | Referencia |
+|---|---|---|
+| Errores de carácter en frases no vistas | 2,32 % | v3.5: 2,30 % |
+| Errores de carácter en benchmark interno de 100 frases | 2,22 % | Grabaciones humanas: 2,89 % |
+| Velocidad en CPU (Apple M3, 4 hilos) | 7,2× tiempo real | — |
+| Tiempo hasta el primer audio | 0,57 s | — |
+| Tamano de descarga | ~365 MB (una vez) | — |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un modelo de síntesis de voz y no de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma explícita; el modelo completo descarga unos 3,8 GB de pesos, por lo que en fp32 se requiere espacio equivalente más overhead de activaciones y caché KV. La variante int8 reduce el peso en memoria.
-- **GPU recomendadas**: NVIDIA con soporte CUDA para modo rápido (fp16 + `torch.compile`); el modo estándar fp32 también se beneficia de GPU. No se especifican modelos concretos (A100, H100, RTX 4090) en la documentación.
-- **GPU de consumo**: no se confirma compatibilidad con GPUs de consumo; el modo CPU e int8 está pensado para portátiles y servidores sin GPU.
-- **CPU**: modo CPU funcional pero lento, "decenas de segundos por frase"; int8 acelera y reduce memoria a costa de una pequeña pérdida de calidad.
-- **Apple Silicon**: backend MPS experimental, no probado; se recomienda caer a CPU si falla.
-- **Despliegue**: paquete Python propio (`mozhi-tts`), instalable vía script `install.sh`, `pip install git+https://huggingface.co/nuhmanpk/mozhi-tts` o wheel. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
-- **Latencia y throughput**: no disponibles cifras concretas; se menciona una compilación inicial de 1-2 minutos por longitud de texto en modo rápido y "decenas de segundos por frase" en CPU.
+- **VRAM**: no aplica; el modelo está diseñado para ejecutarse en CPU sin GPU.
+- **CPU**: la model card cita un Apple M3 con 4 hilos como referencia, con 7,2× tiempo real y 0,57 s hasta el primer audio.
+- **GPU**: no se requieren ni se documentan GPU recomendadas (A100, H100, RTX 4090, etc. no aparecen en la información).
+- **Consumer GPU**: no aplica; el caso de uso principal es CPU.
+- **Almacenamiento**: descarga única de unos 365 MB (el repo de Hugging Face ocupa 0,3 GB); funciona offline después.
+- **Despliegue**: paquete de Python `mozhi-tts` (instalación mediante `install.sh` o `pip`), línea de comandos `mozhi-tts`, y demo en Hugging Face Spaces que ejecuta el modelo en el dispositivo del usuario. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
+- **Latencia y throughput**: 0,57 s hasta el primer audio y 7,2× tiempo real en Apple M3 con 4 hilos; no se publican cifras para otras CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Licencia | Contexto | Voces/emociones | Disponibilidad |
-|---|---|---|---|---|---|
-| Mozhi-TTS | malayalam | MIT | no disponible | 10 voces, 4 intensidades | Hugging Face, paquete Python |
-| Alternativas TTS abiertas para lenguas dravídicas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la información proporcionada de datos sobre modelos TTS comparables en malayalam (parámetros, contexto, rendimiento, licencia o disponibilidad). La model card únicamente compara con la versión anterior del propio modelo (v3.5), con 2,30 % de errores de carácter frente al 2,32 % de v4 en frases no vistas, y con grabaciones humanas de referencia (2,89 % en el benchmark de 100 frases).
 
-No se dispone de información sobre modelos comparables de la misma categoría (TTS abierto para malayalam) en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mozhi-TTS v4 (`mozhi-tts`) | no disponible | no disponible | 2,22 % CER en benchmark interno; 7,2× tiempo real en CPU | MIT (paquete) / CC BY-SA 4.0 (modelo base) | Hugging Face, pip, CLI, Space |
+| Mozhi-TTS v3.5 | no disponible | no disponible | 2,30 % CER en frases no vistas | no disponible | no disponible |
+| Otros TTS en malayalam | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **Idioma único**: solo malayalam (más entrada Manglish); no soporta otros idiomas.
-- **Madurez del proyecto**: cero descargas y cero *likes* en el momento de la consulta; el modelo Lite aún no está publicado y `load("lite")` falla con un mensaje explicativo hasta que supere sus controles de calidad.
-- **Acceso controlado**: el modelo base requiere aceptar términos en Hugging Face y autenticarse con `huggingface-cli login` o `HF_TOKEN`, pese a la licencia MIT del wrapper.
-- **Dependencias fijadas**: requiere `transformers==4.46.1` y `numpy<2`, lo que puede entrar en conflicto con otros proyectos; se recomienda entorno virtual aislado.
-- **Modo rápido limitado a CUDA**: `torch.compile` y el camino rápido están pensados para NVIDIA; MPS es experimental y no probado.
-- **Riesgo de alucinación acústica**: no se documentan evaluaciones de fidelidad de pronunciación ni de naturalidad; no hay benchmarks publicados.
-- **Sesgos**: no se documentan sesgos de voz, género o prosodia; las diez voces disponibles no están descritas en la información proporcionada.
-- **Licencia comercial**: MIT permite uso comercial, pero la aceptación de términos del modelo base puede imponer condiciones adicionales no detalladas.
-- **Producción**: sin métricas de latencia ni throughput publicadas, la planificación de capacidad debe hacerse empíricamente.
+- **Idioma único**: el modelo solo soporta malayalam (y Manglish como forma de entrada); no se documenta soporte para otros idiomas.
+- **Sesgos**: no se documentan sesgos conocidos en la información disponible.
+- **Alucinación**: al ser un modelo TTS, el riesgo no es de alucinación de contenido, pero sí de errores de pronunciación o de expansión incorrecta de números, fechas y horas; la model card reporta un 2,22–2,32 % de errores de carácter, lo que implica que una pequeña fracción de la salida puede ser incorrecta.
+- **Formato de entrada**: la model card recomienda una frase por idea terminada en `.`, `?` o `!`, sin puntuación decorativa y usando `[pause]` en lugar de puntos suspensivos; un formato deficiente puede degradar la calidad.
+- **Licencias**: el paquete `mozhi-tts` es MIT, pero el modelo base `mozhi-tts-v1` figura con CC BY-SA 4.0 en el badge de la model card; conviene verificar las condiciones de atribución y compartir-igual para uso comercial del modelo.
+- **Dependencia del modelo base**: el paquete es una capa de inferencia sobre `nuhmanpk/mozhi-tts-v1`; los cambios o retiradas del modelo base afectan al paquete.
+- **Métricas limitadas**: las cifras de precisión provienen de un benchmark interno de 100 frases y de frases no vistas del propio autor, no de evaluaciones independientes.
+- **Producción**: no se documentan pruebas de estrés, latencia en CPU de gama baja ni comportamiento con textos muy largos más allá de la segmentación automática en frases.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nuhmanpk/mozhi-tts
+- Repositorio en Hugging Face: https://huggingface.co/nuhmanpk/mozhi-tts
 - Modelo base: https://huggingface.co/nuhmanpk/mozhi-tts-v1
-- Variante Lite (pendiente de publicación): `nuhmanpk/mozhi-tts-lite`
-- Dataset de referencia: https://huggingface.co/datasets/nuhmanpk/mozhi-malayalam-speech
+- Demo web (Hugging Face Spaces): https://huggingface.co/spaces/nuhmanpk/mozhi-tts-web
+- Guía de redacción de texto (`AGENTS.md`): https://huggingface.co/nuhmanpk/mozhi-tts/blob/main/AGENTS.md
 - Script de instalación: https://huggingface.co/nuhmanpk/mozhi-tts/resolve/main/install.sh
-- Wheel 0.1.0: https://huggingface.co/nuhmanpk/mozhi-tts/resolve/main/dist/mozhi_tts-0.1.0-py3-none-any.whl
-- PyTorch (instalación CUDA): https://pytorch.org/get-started/locally/
+- Licencia del paquete: https://huggingface.co/nuhmanpk/mozhi-tts/blob/main/LICENSE
+- Licencia del modelo base: https://huggingface.co/nuhmanpk/mozhi-tts-v1/blob/main/LICENSE
+- Ejemplos de audio: https://huggingface.co/nuhmanpk/mozhi-tts/resolve/main/samples/story_1min.wav, https://huggingface.co/nuhmanpk/mozhi-tts/resolve/main/samples/news_1min.wav, https://huggingface.co/nuhmanpk/mozhi-tts/resolve/main/samples/thara_script_0.wav, https://huggingface.co/nuhmanpk/mozhi-tts/resolve/main/samples/thara_script_1.wav, https://huggingface.co/nuhmanpk/mozhi-tts/resolve/main/samples/thara_script_2.wav

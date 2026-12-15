@@ -1,104 +1,94 @@
 # LonghaoWang/CAS-Canglong-SST
 
 ## Resumen
+CAS-Canglong 0.25° V2.6 es un sistema de predicción climática acoplado océano-atmósfera desarrollado por LonghaoWang (publicado en Advanced Science, 2026) que predice la temperatura superficial del mar (SST) global y el fenómeno ENSO con hasta 16 meses de horizonte temporal. A diferencia de los modelos genéricos de lenguaje, se trata de un modelo de series temporales especializado en ciencias de la Tierra, entrenado sobre datos ERA5 y con una resolución espacial nativa de 0,25° (rejilla de 721 × 1440).
 
-CAS-Canglong SST es un modelo global de predicción mensual de la temperatura superficial del mar (SST) a 12 meses vista, desarrollado por Longhao Wang (IGSNRR, Academia China de Ciencias) y publicado como release congelada del 25 de octubre de 2026 (Round 5). No es un modelo de lenguaje: es un sistema de pronóstico estacional que, a partir de los últimos 120 meses de ocho campos mensuales de ERA5 sobre una rejilla de 1° (181 × 360), genera la SST media, su anomalía, una dispersión gaussiana y probabilidades calibradas por quintiles para los 12 meses siguientes en 40.701 celdas oceánicas.
+El modelo parte de 16 meses de observaciones de 8 variables ERA5 (SST, MSLP, SLHF, U10, V10, Z500, Z850 y SSR) y genera predicciones mensuales deterministas y un ensemble de 32 miembros con dependencia del flujo. Su arquitectura combina un backbone neuronal transformer con operadores acoplados Dual-Branch Pareto CS-LIM V4 y bases de covarianza calibradas para el ensemble. La relevancia actual radica en que supera a sistemas operativos internacionales (CMA, ECMWF, UKMO, BoM, NMME) en métricas como TCC global y Niño 3.4, con verificación estrictamente fuera de muestra hasta 2026.
 
-El núcleo es un transformer 3D con auto-atención (arXiv 2409.05369) organizado en cuatro cabezas —red original con mezcla EOF, rama de fondo lento, rama conjunta océano-atmósfera y rama de estado estacional dependiente del mes calendario—, mezcladas en proporciones de 50 % / 28,125 % / 9,375 % / 12,5 %. Sobre esas cabezas se aplica una calibración Round 5 mediante regresión ridge por celda y por lead (α = 0,05, 19 coeficientes) que se mezcla al 10 % con el modelo estacional, más un ajuste gaussiano por CRPS y una corrección de probabilidades quintílicas inspirada en Guan et al. (*Nature*, 2026).
-
-Su relevancia práctica está en la ventana subestacional-a-estacional (S2S): permite anticipar episodios ENSO y anomalías de SST con hasta un año de antelación, algo crítico para sequías, inundaciones, pesca y gestión energética. La advertencia principal es que la calibración liberada se ajustó con objetivos hasta septiembre de 2026, por lo que todas las puntuaciones históricas de estos pesos exactos —incluido el hindcast 2016-2022— son in-sample; la evidencia fuera de muestra procede de una réplica del método reajustada hasta 2022.
+El paquete completo (pesos, climatología causal 1959-2009, detector de mes calendario y operadores acoplados) se distribuye en un único archivo `.tar.gz` de aproximadamente 273 MB, lo que facilita su despliegue reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer 3D con auto-atención (4 cabezas: red original + EOF, fondo lento, conjunta océano-atmósfera, estado estacional) + calibración ridge por celda y lead |
+| Arquitectura | Transformer con operadores acoplados Dual-Branch Pareto CS-LIM V4 y ensemble de 32 miembros |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 120 meses completos de entrada; salida de 12 leads (leads 13-16 no soportados) |
-| Tipos de cuantizacion | no disponible; inferencia completa en BF16 sobre GPU NVIDIA |
-| Idiomas soportados | no aplica (modelo geoespacial; no procesa lenguaje) |
+| Longitud de contexto | 16 meses de entrada (8 variables ERA5) para predicción de 1 a 16 meses |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo numérico de series temporales, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | checkpoint PyTorch dentro del paquete congelado `frozen_model_20261025_v1/` (59 archivos, 517 MB) con `FROZEN_MANIFEST.json` y `SHA256SUMS`; entradas en NPZ y salidas en NetCDF |
-
-Otros datos técnicos: pipeline `time-series-forecasting`, librería PyTorch, tamaño del repo 0,6 GB, rejilla nominal de 1° (181 × 360), 40.701 celdas oceánicas de salida, climatología de referencia 1959-01 a 2009-08, entorno probado con Python 3.11.11, numpy 1.26.4, scipy 1.15.2, torch 2.6.0, xarray 2025.4.0, netCDF4 1.7.2, h5netcdf 1.6.1, h5py 3.13.0, pandas 2.2.3.
+| Formato de pesos | `.tar.gz` con checkpoint PyTorch (`weights_only=True`) |
+| Resolucion espacial | 0,25° nativa (rejilla 721 × 1440) |
+| Pipeline | time-series-forecasting |
+| Tamano del repo | 1,2 GB |
 
 ## Arquitectura y entrenamiento
+El sistema se basa en un backbone transformer que procesa secuencias de 16 meses de 8 variables ERA5 a resolución nativa de 0,25°. Sobre ese backbone se aplican operadores acoplados océano-atmósfera denominados Dual-Branch Pareto CS-LIM V4, que modelan la interacción entre ambas componentes. El ensemble de 32 miembros utiliza bases de covarianza de perturbación calibradas con dependencia del flujo, lo que permite cuantificar la incertidumbre de forma dinámica.
 
-El modelo introduce los últimos 120 meses de ocho campos mensuales de ERA5 en el orden `sst, msl, slhf, u10, v10, z500, z850, ssr`, con sus unidades y acumulaciones originales, junto con fechas, latitud, longitud y máscara de tierra. El transformer 3D establece relaciones multivariantes a través de espacio y tiempo mediante self-attention. Las cuatro cabezas se entrenaron con objetivos hasta 2009-08 y se validaron hasta 2016-04. La capa de calibración Round 5 es una ridge regression por celda y por lead (α = 0,05, 19 coeficientes) que toma como entradas las cuatro predicciones de cabeza, la anomalía observada de SST de los 1, 3 y 12 meses previos a la emisión, armónicos anuales y semianuales, un término temporal lineal y algunas interacciones estacionales; el resultado se mezcla al 10 % con el modelo estacional (90 %). La dispersión se obtiene con una escala gaussiana ajustada por CRPS y las probabilidades quintílicas con una corrección basada en probabilidad adaptada de Guan et al. (condicionamiento ridge/ periódico mensual, no una reproducción del algoritmo diario del artículo).
-
-No se utiliza ningún modelo externo, salida de FuXi ni de un sistema NWP como característica de entrada. Las salidas son marginales por celda: media de SST y anomalía respecto a la climatología 1959-2009, `gaussian_sigma`, cuantiles gaussianos al 5, 10, 25, 50, 75, 90 y 95 %, umbrales quintílicos climáticos por mes calendario y `pbc_quintile_cdf` / `pbc_quintile_probability`. Los productos gaussiano y quintílico se calibran por separado y pueden no coincidir. No se han publicado en la información disponible ni el número de tokens de entrenamiento ni la composición detallada del dataset más allá de ERA5 y del hindcast 2016-2022 usado para evaluación.
+El entrenamiento se realizó exclusivamente con datos de 1959-01 a 2009-08 (train) y se ajustó en validación de 2009-09 a 2016-04, garantizando cero fuga de información. Los conjuntos de test (2016-05 a 2022-12, 80 meses) y test ciego futuro (2023-01 a 2026-09, 45 meses) se mantuvieron estrictamente intactos. No se especifica en la información disponible el número total de tokens ni la composición detallada del dataset más allá de las variables ERA5 mencionadas, ni si se emplearon técnicas de RLHF o DPO (no aplicables a este tipo de modelo).
 
 ## Capacidades
-
-- Predicción mensual global de SST y de su anomalía para los leads 1 a 12 sobre 40.701 celdas oceánicas.
-- Predicción probabilística: dispersión gaussiana por celda y cuantiles al 5/10/25/50/75/90/95 %.
-- Probabilidades calibradas por categorías quintílicas respecto a la climatología 1959-2009 de cada mes calendario.
-- Representación implícita de ENSO y de patrones oceano-atmosféricos acoplados gracias a la rama conjunta océano-atmósfera (`sst`, `msl`, `u10`, `v10`, `z500`, `z850`).
-- Estacionalidad explícita: la rama de estado estacional modula su respuesta según el mes calendario.
-- Reproducibilidad verificable: `run_frozen.py --verify-only` comprueba cada archivo contra `FROZEN_MANIFEST.json`; el paquete es de solo lectura y rechaza sobrescribir salidas.
-- Replay en CPU sin ERA5 a partir de entradas preparadas (`examples/input_only_202610.npz`), con paridad exacta (máx. |Δ| = 0 en media, σ).
-- No soporta generación de texto, código, matemáticas, visión, tool calling, agentes ni razonamiento multi-paso: no es un LLM.
+- Predicción global de SST mensual a resolución nativa de 0,25° con horizonte de 1 a 16 meses.
+- Predicción específica de índices ENSO (Niño 3.4) y de regiones climáticas (WP, PDO, AO, SIO, SPO, SAO).
+- Generación de ensemble determinista y de 32 miembros con dependencia del flujo para cuantificación de incertidumbre.
+- Detección exacta de mes calendario integrada en el paquete.
+- Climatología causal 1959-2009 embebida para cálculo de anomalías.
+- Operadores acoplados océano-atmósfera para modelar interacciones entre variables.
+- No soporta tool calling, agentes ni capacidades multilingües por su naturaleza numérica.
 
 ## Casos de uso
-
-- Vigilancia operativa de ENSO: ejecutar el modelo cada mes con ERA5 y publicar la probabilidad quintílica de SST en las regiones Niño para anticipar fase cálida o fría con 1 a 12 meses de antelación, apoyando boletines climáticos estacionales.
-- Planificación agrícola: usar la anomalía de SST prevista como predictor de precipitación estacional en regiones dependientes del monzón, para decidir calendarios de siembra y asignación de agua de riego.
-- Preparación ante inundaciones y sequías: integrar las probabilidades calibradas en sistemas de alerta temprana que necesiten un insumo oceánico con horizonte estacional.
-- Pesca y acuicultura: anticipar desplazamientos de hábitat de especies pelágicas asociados a anomalías de SST para ajustar cuotas y rutas de flota.
-- Energía: estimar demanda estacional (refrigeración, calefacción) y disponibilidad hidroeléctrica a partir del estado previsto del océano en cuencas cuya precipitación está teleconectada con ENSO.
-- Inicialización de modelos hidrológicos y agronómicos: proporcionar campos mensuales de SST con incertidumbre a modelos de cuenca que requieran condiciones de contorno oceánicas.
-- Seguros y gestión de riesgo climático: alimentar curvas de probabilidad por celda para valorar exposición a eventos extremos costeros.
-- Investigación en ciencias del clima: banco de comparación reproducible (paquete congelado con hashes) para evaluar métodos de calibración probabilística S2S.
+- Predicción operativa de ENSO: el modelo genera plumas de predicción de Niño 3.4 a 9 estaciones (S1-S9) con intervalos de confianza del 90 %, útil para agencias meteorológicas que emiten boletines estacionales.
+- Gestión de riesgos agrícolas: con predicciones de SST a 16 meses, los planificadores agrícolas pueden anticipar sequías o excesos de precipitación asociados a fases de El Niño o La Niña.
+- Planificación energética estacional: las predicciones de SST y variables atmosféricas a 6-16 meses permiten estimar demanda de calefacción/refrigeración y disponibilidad de recursos renovables.
+- Investigación climática y validación de modelos: el paquete incluye climatología causal y operadores acoplados que sirven como referencia para comparar otros modelos de predicción estacional.
+- Monitorización de eventos extremos: el ensemble de 32 miembros permite estimar la probabilidad de eventos de SST extremas (por ejemplo, el pico de +3,24 °C previsto para diciembre de 2026).
+- Servicios de asesoramiento marino: la resolución de 0,25° permite generar predicciones regionales para pesca, navegación y acuicultura con horizonte de hasta 16 meses.
+- Integración en pipelines de investigación: al ser un checkpoint PyTorch autocontenido con licencia MIT, puede integrarse en flujos de trabajo de ciencia de datos climáticos sin dependencias externas complejas.
 
 ## Benchmarks y rendimiento
+Los resultados publicados en la model card muestran comparativas frente a sistemas operativos externos (2016-2022, emparejados):
 
-No se han publicado resultados de benchmarks en la información disponible. La model card cita un hindcast 2016-2022 y una evaluación temporal fuera de muestra en `evaluation/round6_temporal_holdout_20261026/` sobre objetivos de 2023-01 a 2026-09 (con `metrics.csv` y puntuaciones por caso), pero los valores numéricos no se incluyen en la información proporcionada. Cabe advertir que las puntuaciones históricas de estos pesos exactos son in-sample: la calibración se ajustó con objetivos hasta 2026-09 y sus hiperparámetros se seleccionaron con diagnósticos bloqueados por año de esos mismos años.
+| Sistema externo | V2.6 TCC global L1/L2 | Ref TCC global L1/L2 | V2.6 Niño 3.4 TCC L1/L2 | Ref Niño 3.4 TCC L1/L2 | V2.6 ARMSE global (°C) | Ref ARMSE global (°C) |
+|---|---:|---:|---:|---:|---:|---:|
+| CMA | 0,676 / 0,424 | 0,548 / 0,279 | 0,855 / 0,792 | 0,737 / 0,541 | 0,373 / 0,463 | 0,511 / 0,679 |
+| ECMWF | 0,676 / 0,424 | 0,732 / 0,488 | 0,855 / 0,792 | 0,893 / 0,786 | 0,373 / 0,463 | 0,395 / 0,529 |
+| UKMO | 0,676 / 0,424 | 0,707 / 0,425 | 0,855 / 0,792 | 0,925 / 0,851 | 0,373 / 0,463 | 0,645 / 0,787 |
+| BoM | 0,677 / 0,426 | 0,637 / 0,438 | 0,859 / 0,797 | 0,896 / 0,766 | 0,371 / 0,460 | 0,827 / 0,882 |
+| NMME | 44/44 victorias | — | 44/44 victorias | — | 44/44 victorias | — |
+
+Resultados en las 8 regiones del paper (TCC L1-3):
+
+| Split | Global | Niño 3.4 | WP | PDO | AO | SIO | SPO | SAO |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Test 1 (2016-2022) | 0,4822 | 0,8413 | 0,5564 | 0,4572 | 0,4201 | 0,4365 | 0,5010 | 0,5061 |
+| Test 2 ciego (2023-2026) L1-3 | 0,5040 | 0,9429 | 0,6375 | 0,4436 | 0,3511 | 0,4373 | 0,5408 | 0,4431 |
+| Test 2 ciego L7-16 | 0,1874 | 0,6728 | 0,3157 | 0,2503 | 0,2548 | 0,1179 | 0,2064 | 0,0364 |
+
+En las 37 plumas oficiales IRI ENSO (2016-2026, S1-S9), el modelo supera la media estadística IRI 9/9 en RMSE y ratio de amplitud, y supera la media dinámica IRI en S8-S9 en TCC y RMSE.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible (el número de parámetros no se publica).
-- Inferencia completa: una GPU NVIDIA con soporte BF16, invocada mediante `run_frozen.py --gpu-uuid GPU-xxxx --input monthly_input.npz --as-of-month AAAA-MM`.
-- Ejecución en CPU: viable para el camino de entrada preparada (solo las cuatro predicciones de cabeza, contexto causal y fechas válidas), con paridad exacta verificada frente a la release; requiere `numpy`, `scipy`, `torch`, `xarray`, `netCDF4`, `h5netcdf`, `h5py`, `pandas`, `matplotlib`, `threadpoolctl`.
-- GPU de consumo: no confirmado en la información disponible; el paquete ocupa 517 MB en disco, por lo que el cuello de botella previsible es la memoria del tensor de entrada (8 campos × 120 meses × 181 × 360) más que el tamaño de los pesos.
-- Despliegue: script propio `run_frozen.py` y `smoke_test.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a este dominio).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el checkpoint pesa 273 MB, pero no se detalla el consumo de memoria en ejecución.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; no se especifica si cabe en RTX 4090 u otras.
+- Opciones de despliegue: el paquete es un `.tar.gz` autocontenido con pesos PyTorch (`weights_only=True`), por lo que se carga directamente con PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Parametros | Contexto / horizonte | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CAS-Canglong SST (esta ficha) | Transformer 3D + calibración ridge | no disponible | 120 meses de entrada, 12 leads | MIT | Pesos congelados en Hugging Face |
-| CAS-Canglong original (arXiv 2409.05369) | Transformer 3D | no disponible | S2S | no disponible | Paper público |
-| FuXi-S2S | modelo de pronóstico S2S | no disponible | no disponible | no disponible | no disponible en la información manejada |
-| Sistemas NWP físicos (p. ej. CFSv2, SEAS5) | modelo numérico acoplado | no aplica | estacional | propietaria / institucional | operativa |
-
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada; la model card solo indica que FuXi y las salidas NWP no se usan como características de entrada.
+No se dispone de información detallada sobre modelos comparables de la misma categoría (predicción de SST/ENSO con resolución 0,25° y horizonte de 16 meses) más allá de las referencias a sistemas operativos (CMA, ECMWF, UKMO, BoM, NMME) incluidas en los benchmarks. No se dispone de datos de parámetros, contexto o licencia de esos sistemas para una comparativa estructurada.
 
 ## Limitaciones y advertencias
-
-- Todos los scores históricos de estos pesos exactos son in-sample: la calibración se ajustó con objetivos hasta 2026-09 y los hiperparámetros se eligieron sobre diagnósticos de los mismos años.
-- El modelo amortigua rápidamente los eventos ENSO fuertes, según reconoce el propio autor; las probabilidades en episodios extremos deben tratarse con cautela.
-- Las salidas gaussiana y quintílica se calibran por separado y pueden ser inconsistentes entre sí.
-- Son distribuciones marginales por celda, no un ensemble espacio-temporal coherente: no sirven para generar trayectorias conjuntas ni para cálculos de correlación espacial estricta.
-- Solo se soportan leads 1-12; los leads 13-16 no están implementados.
-- Las celdas fuera de las 40.701 oceánicas de entrenamiento devuelven NaN.
-- `ocean_mask` en el NPZ de entrada conserva el significado histórico invertido (True = tierra), una fuente habitual de errores de integración.
-- Dependencia total de la calidad y disponibilidad de ERA5 para el camino de inferencia completa; los errores o huecos en los 120 meses de entrada degradan la predicción.
-- El paquete es de solo lectura y rechaza sobrescribir salidas: los pipelines de producción deben gestionar rutas de salida nuevas por ejecución.
-- No debe usarse como sustituto de avisos meteorológicos oficiales ni para decisiones de seguridad sin validación local.
-- Licencia MIT: permite uso comercial y modificación con atribución y sin garantía; conviene revisar los términos del dataset ERA5 subyacente y del hindcast asociado.
-- Sesgos geográficos y de régimen climático no cuantificados en la información disponible.
+- El modelo está especializado exclusivamente en predicción de SST y variables atmosféricas ERA5; no es un modelo de lenguaje ni soporta tareas generales.
+- Los resultados de test ciego muestran degradación significativa a horizontes largos (L7-16): TCC global de 0,1874 y valores muy bajos en SAO (0,0364), lo que limita su fiabilidad más allá de 6 meses en algunas regiones.
+- La calibración del ensemble y las bases de covarianza se ajustaron con datos hasta 2016; su comportamiento en regímenes climáticos no observados no está garantizado.
+- Aunque la licencia es MIT, no se especifican restricciones adicionales de uso comercial; se recomienda verificar el archivo LICENSE del repositorio.
+- El modelo requiere datos de entrada ERA5 de los 16 meses previos con las 8 variables especificadas; no se documentan mecanismos de imputación para datos faltantes.
+- La model card advierte de que versiones anteriores (1° Round 5) sufrieron colapso rápido de ENSO y calibración in-sample; esta versión V2.6 corrige esos problemas, pero no se detallan los rangos de incertidumbre fuera de las plumas IRI.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/LonghaoWang/CAS-Canglong-SST
-- Space de pronóstico en vivo: https://huggingface.co/spaces/LonghaoWang/CAS-Canglong
-- Dataset de hindcast 2016-2022: https://huggingface.co/datasets/LonghaoWang/SST-Hindcast-2016-2022-1deg-lead1-12
-- Código: https://github.com/GISWLH/CAS-Canglong
-- Artículo en *Advanced Science* (2026): https://doi.org/10.1002/advs.78271
-- Portal del proyecto: https://canglong.earth
-- Preprint arXiv 2409.05369: https://arxiv.org/abs/2409.05369
-- Versión HTML del preprint: https://arxiv.org/html/2409.05369v1
-- Página del autor: https://giswlh.github.io/
-- Referencia metodológica de calibración quintílica (Guan et al., *Nature* 2026): https://www.nature.com/articles/s41586-026-11126-x
+- Hugging Face: https://huggingface.co/LonghaoWang/CAS-Canglong-SST
+- Paper (Advanced Science, 2026): https://doi.org/10.1002/advs.78271
+- Live Space: https://huggingface.co/spaces/LonghaoWang/CAS-Canglong
+- GitHub: https://github.com/GISWLH/CAS-Canglong
+- Documentación WeatherAI: https://github.com/GISWLH/WeatherAI/blob/main/docs/models/canglong.md
+- Portal: https://canglong.earth

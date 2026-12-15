@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "ohmeet-com/openthai2.1-asr-edge-sherpa-onnx",
+  "slug": "ohmeet-com-openthai2-1-asr-edge-sherpa-onnx",
+  "author": "ohmeet-com",
+  "url": "https://huggingface.co/ohmeet-com/openthai2.1-asr-edge-sherpa-onnx",
+  "created_at": "2026-12-15T07:18:10.000Z",
+  "updated_at": "2026-12-15T07:19:20.000Z",
+  "license": "openthai-community-license-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "onnx",
+    "asr",
+    "speech-recognition",
+    "ohmeet",
+    "automatic-speech-recognition",
+    "th",
+    "base_model:iapp/OpenThai2.1-ASR-Edge-20261205",
+    "base_model:quantized:iapp/OpenThai2.1-ASR-Edge-20261205",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 141223399,
+  "storage_human": "141 MB",
+  "context_length": null,
+  "base_model": "iapp/OpenThai2.1-ASR-Edge-20261205",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

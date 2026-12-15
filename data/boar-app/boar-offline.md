@@ -2,106 +2,96 @@
 
 ## Resumen
 
-BOAR-App/boar-offline no es un modelo entrenado, sino un repositorio de distribución que aloja los APK de la aplicación BOAR, un asistente de investigación open source para Android que responde en el propio teléfono y cita fuentes. El repositorio existe porque los binarios superan el límite de 2 GiB por fichero de las releases de GitHub: el APK principal pesa 3,45 GB e incluye dentro del paquete el modelo de respuestas, el modelo de embeddings, la biblioteca documental y un modelo de generación de imágenes, de modo que la aplicación funciona íntegramente en modo avión, incluso en el primer arranque.
+BOAR-App/boar-offline no es un modelo de lenguaje en sentido estricto, sino un repositorio de distribucion que aloja los APKs offline de BOAR, un asistente de investigacion open source para Android que responde en el propio telefono y cita fuentes. Cada APK empaqueta los pesos cuantizados del modelo, el indice de busqueda y una biblioteca de referencia, de modo que la aplicacion funciona sin red, ni siquiera en el primer arranque.
 
-El motor de respuestas es Qwen3-4B-Instruct-2507 en cuantización Q4_K_M (GGUF), tomado del repositorio de unsloth, acompañado de bge-small-en-v1.5 en Q8 para la búsqueda semántica, un paquete de unas 50.000 entradas de Wikipedia Vital Articles como base de conocimiento y SDXS-512 en Q8 para los esquemas del laboratorio de diseño. La aplicación en sí vive en el repositorio rferrari/boar-app bajo licencia MIT.
+El modelo generador subyacente es Qwen3-4B-Instruct-2507 en cuantizacion Q4_K_M (o, en la variante ligera, Qwen3-1.7B Q4_K_M procedente del repositorio de unsloth), ejecutado con llama.cpp dentro de un pipeline de RAG local sobre unos 50.000 articulos de Wikipedia Vital Articles. El repositorio existe porque los APKs superan el limite de 2 GiB por fichero de las releases de GitHub.
 
-Su relevancia es de ingeniería de despliegue, no de investigación en IA: demuestra un patrón viable de RAG completamente offline en un dispositivo móvil, con verificación de integridad por SHA-256 de cada artefacto al primer arranque y una licencia agregada de tipo "mixed" que obliga a revisar componente por componente antes de cualquier uso comercial. No hay evidencia en la documentación disponible de que se haya realizado un fine-tune sobre el modelo base, pese a la etiqueta `base_model:finetune` del repositorio.
+Su relevancia actual es practica: demuestra un patron de despliegue de LLM completamente local en movil, con verificacion criptografica de cada fichero (SHA-256) y empaquetado reproducible mediante un script de build. El tamano total del repositorio es de 11,0 GB y la licencia es mixta ("other"/"mixed"), con un NOTICE que detalla las condiciones por componente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (corresponde al modelo base Qwen3-4B-Instruct-2507; no se documenta modificación arquitectónica alguna en este repositorio) |
-| Parámetros totales | ~4.000 millones en la variante principal; existe una variante alternativa de ~1.700 millones (Qwen3-1.7B) |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (la ventana efectiva la fija la aplicación, no se documenta) |
-| Tipos de cuantización | Q4_K_M para el modelo de respuestas; Q8 para bge-small-en-v1.5 y SDXS-512 |
-| Idiomas soportados | no disponible; el paquete solo incluye biblioteca y embeddings en inglés (Wikipedia Vital Articles, bge-small-en-v1.5) |
-| Licencia | mixta ("mixed"): Apache 2.0 (Qwen3), MIT (bge-small-en-v1.5 y la app), CC BY-SA 4.0 (contenido de Wikipedia), CreativeML Open RAIL++-M con restricciones de uso (SDXS-512) |
-| Formato de pesos | GGUF, empaquetados dentro de APK Android arm64 |
+| Arquitectura | Transformer (Qwen3), inferencia via llama.cpp |
+| Parametros totales | 4B (variante principal Qwen3-4B-Instruct-2507); 1,7B en la variante ligera |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (modelo generador), Q8 (bge-small-en-v1.5 y SDXS-512) |
+| Idiomas soportados | no disponible |
+| Licencia | Mixta ("other"/"mixed"); Qwen3 Apache 2.0, bge-small MIT, Wikipedia CC BY-SA 4.0, SDXS Open RAIL++-M, app MIT |
+| Formato de pesos | GGUF (empaquetado dentro de APK Android arm64) |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no documenta ningún proceso de entrenamiento propio: no se especifican tokens, composición de dataset, RLHF, DPO ni innovaciones de arquitectura. La totalidad del apartado técnico corresponde al modelo base Qwen3-4B-Instruct-2507, del que la model card solo indica el origen de los pesos (unsloth/Qwen3-4B-Instruct-2507-GGUF) y la licencia Apache 2.0. La etiqueta `base_model:finetune` sugiere algún tipo de adaptación, pero la documentación no describe ninguna; a efectos prácticos debe tratarse como una redistribución cuantizada del modelo original.
+El componente generador es Qwen3-4B-Instruct-2507, un transformer denso de 4.000 millones de parametros afinado para instrucciones, del que este repositorio solo redistribuye los pesos en GGUF Q4_K_M. No hay entrenamiento propio ni fine-tuning por parte de BOAR-App: la model card no documenta datos de entrenamiento, tokens vistos ni procesos de RLHF o DPO, y todo ello debe consultarse en la ficha del modelo base.
 
-La aportación técnica real está en el pipeline de despliegue: un APK autocontenido que, al primer arranque, extrae del paquete el modelo de respuestas, el modelo de embeddings, el índice documental y el generador de imágenes, y verifica cada artefacto contra su SHA-256 antes de permitir su uso. El APK está firmado con una clave estable (certificado SHA-256 `7cf514f9ab8253cbd78eb7d112d66fd05c2ad27e6fc987bf8f3276a7eedf1f01`, CN=BOAR, O=sopa.team) que permite la actualización sobre versiones anteriores conservando modelos y conversaciones. La inferencia se ejecuta con llama.cpp sobre arquitectura arm64. El build es reproducible mediante el script `scripts/build-offline-apk.sh` de la rama `feat/offline-bundle`, con la variable `BOAR_OFFLINE_MODEL=qwen3-4b-instruct-2507-q4km`.
+La innovacion tecnica del paquete no esta en el modelo sino en el sistema: un pipeline RAG embebido que combina el generador con el encoder bge-small-en-v1.5 (Q8) sobre una biblioteca de aproximadamente 50.000 articulos de Wikipedia Vital Articles, mas un modulo de dibujo basado en SDXS-512 Q8. Los APKs se construyen con el script `scripts/build-offline-apk.sh` de la rama `feat/offline-bundle`, que valida cada fichero contra el catalogo de la app antes de empaquetarlo; en el primer arranque la aplicacion extrae los pesos, une las piezas (cada una por debajo de 1 GiB) y verifica su SHA-256.
 
 ## Capacidades
 
-- Generación de texto con citación de fuentes: el asistente responde apoyándose en el paquete documental incluido y devuelve referencias.
-- Recuperación aumentada (RAG) totalmente offline: búsqueda semántica sobre bge-small-en-v1.5 contra un índice de aproximadamente 50.000 artículos de Wikipedia Vital Articles.
-- Funcionamiento sin red: no requiere conectividad en ningún momento, incluido el primer arranque.
-- Generación de imágenes: SDXS-512 Q8 para los esquemas del "laboratorio de diseño" de la aplicación.
-- Verificación de integridad criptográfica de los artefactos embebidos mediante SHA-256.
-- Actualización sobre versiones previas conservando datos del usuario (misma clave de firma).
-- Soporte de tool calling, function calling, modo thinking, agentes multi-paso, visión o audio: no disponible en la información proporcionada.
-- Capacidades multilingües: no documentadas; el material incluido (biblioteca y embeddings) es en inglés.
+- Generacion de texto y respuesta a preguntas con citas de fuentes (RAG local sobre Wikipedia Vital Articles).
+- Funcionamiento 100 % offline en Android arm64, incluido el primer arranque, en modo avion.
+- Recuperacion semantica local mediante bge-small-en-v1.5 Q8.
+- Generacion de imagenes o bocetos en el "designer lab" con SDXS-512 Q8.
+- Verificacion de integridad de los ficheros empaquetados mediante SHA-256.
+- Posibilidad de anadir otros modelos y paquetes desde la app (requiere conexion).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Investigación de campo sin cobertura: un técnico o investigador consulta conceptos y obtiene respuestas con fuentes en zonas sin conectividad, usando el paquete de 50.000 artículos como base documental.
-- Entornos air-gapped y de seguridad restringida: instalación en dispositivos Android de organizaciones que prohíben tráfico de red saliente, con verificación SHA-256 de cada componente al primer arranque.
-- Periodismo de investigación en terreno: redacción y contraste de notas con referencias verificables sin exponer consultas a servicios en la nube.
-- Docencia y divulgación en aulas sin infraestructura de red: despliegue en teléfonos de 8 GB mediante la variante Qwen3-1.7B, que ocupa 2,06 GB.
-- Prototipado de asistentes RAG on-device: la rama `feat/offline-bundle` y el script de build permiten sustituir el modelo o el corpus y medir el comportamiento real en hardware móvil.
-- Documentación técnica de campo con apoyo gráfico: uso del generador SDXS-512 para producir esquemas de laboratorio junto a las respuestas del modelo de texto.
-- Evaluación de latencia en dispositivos de gama media: el APK de 4B sirve como banco de pruebas reproducible (dato publicado: unos 30 s hasta la primera palabra en un dispositivo de 8 GB).
+- Asistente de investigacion sin conexion en movil: el usuario consulta temas y recibe respuestas con fuentes citadas, gracias al pipeline RAG sobre 50.000 articulos empaquetado en el APK; adecuado en entornos sin cobertura o con requisitos de privacidad.
+- Uso en campo o zonas sin red: investigadores, estudiantes o personal de campo que necesitan consultar conocimiento enciclopedico en un telefono sin SIM ni wifi, con la garantia de que no se envia trafico a ningun servidor.
+- Escenarios de privacidad estricta: al no requerir red ni en el primer arranque, el dispositivo no filtra consultas; util para entornos con politicas de confidencialidad.
+- Despliegue en dispositivos gestionados: administradores que instalan el APK firmado (certificado `7cf514f9…`, CN=BOAR) en flotas de telefonos de 8 o 12 GB y verifican la integridad con `apksigner` y `sha256sum`.
+- Creacion de bocetos o ilustraciones locales: el modulo designer lab con SDXS-512 permite generar imagenes sin conexion, por ejemplo para notas o material didactico.
+- Base para desarrolladores que quieran replicar el patron: la rama `feat/offline-bundle` y el script de build permiten empaquetar otros modelos GGUF con el mismo mecanismo de verificacion y firma.
+- Evaluacion de LLM en dispositivo: el paquete sirve como banco de pruebas realista de latencia y consumo en telefonos de gama media (en un telefono de 8 GB con el 4B se observaron unos 30 s hasta la primera palabra).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra métrica de calidad, y tampoco se aportan datos de throughput. El único dato de rendimiento disponible es cualitativo y de latencia:
-
-| Métrica | Valor | Contexto |
-|---|---|---|
-| Tiempo hasta la primera palabra | ~30 s | Qwen3-4B Q4_K_M en dispositivo de 8 GB de RAM, modo avión |
-| Variante recomendada para 12 GB o más | Qwen3-4B Q4_K_M | APK de 3,45 GB, "mejores respuestas" a costa de esperar |
-| Variante recomendada para 8 GB | Qwen3-1.7B Q4_K_M | APK de 2,06 GB |
-
-No se debe extrapolar el rendimiento del modelo base a esta distribución sin medirlo: la cuantización Q4_K_M, el hardware arm64 y la integración con el pipeline RAG alteran las cifras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Dispositivo Android arm64 (los APK publicados son exclusivamente arm64).
-- RAM: 12 GB o más recomendado para la variante Qwen3-4B; 8 GB para la variante Qwen3-1.7B. En 8 GB el 4B funciona pero con unos 30 s hasta la primera palabra.
-- Almacenamiento: 3,45 GB para el APK de 4B y 2,06 GB para el de 1,7B, más el espacio de la extracción en el primer arranque.
-- GPU de escritorio (A100, H100, RTX 4090) y VRAM estimada: no aplica a este artefacto, que está empaquetado y compilado para Android; no se documentan requisitos para otros entornos.
-- Opciones de despliegue: instalación del APK en el dispositivo; para otros entornos habría que usar el GGUF original (unsloth/Qwen3-4B-Instruct-2507-GGUF) con llama.cpp, Ollama o vLLM, sin que este repositorio documente esas rutas.
-- Throughput y latencia: solo el dato de ~30 s hasta la primera palabra en un dispositivo de 8 GB; no hay cifras de tokens por segundo.
+- VRAM/almacenamiento: el APK con Qwen3-4B Q4_K_M ocupa 3,45 GB y el de Qwen3-1.7B Q4_K_M ocupa 2,06 GB; el primer arranque necesita varios GB libres para extraer y unir los ficheros.
+- Dispositivos recomendados: telefonos Android arm64 de 12 GB para la variante 4B ("mejores respuestas, mas lento") y de 8 GB para la variante 1,7B.
+- Rendimiento observado: en un telefono de 8 GB con el modelo 4B, aproximadamente 30 s hasta la primera palabra (prueba de rc1 en modo avion, octubre de 2026).
+- No aplica a GPU de escritorio: el despliegue es exclusivamente Android arm64 mediante llama.cpp; no se documentan opciones vLLM, TGI, Ollama ni llama.cpp en servidor.
+- Latencia y throughput: no disponibles salvo el dato de tiempo hasta el primer token citado.
 
 ## Comparativa con modelos similares
 
-La información disponible no permite una comparación cuantitativa: no hay benchmarks ni especificaciones completas del propio artefacto. La comparación se limita a lo documentado.
+| Aspecto | BOAR offline (Qwen3-4B Q4_K_M) | BOAR offline (Qwen3-1.7B Q4_K_M) | Qwen3-4B-Instruct-2507 (original) |
+|---|---|---|---|
+| Parametros | 4B | 1,7B | 4B |
+| Contexto | no disponible | no disponible | no disponible |
+| Cuantizacion | Q4_K_M | Q4_K_M | pesos originales |
+| Licencia | Mixta (componente Qwen Apache 2.0) | Mixta (componente Qwen Apache 2.0) | Apache 2.0 |
+| Disponibilidad | APK Android arm64 offline | APK Android arm64 offline | Hugging Face |
+| Uso previsto | RAG local en movil | RAG local en movil de 8 GB | Inferencia general |
 
-| Artefacto | Parámetros | Contexto | Licencia | Formato / despliegue | Datos de rendimiento |
-|---|---|---|---|---|---|
-| BOAR offline (Qwen3-4B Q4_K_M) | ~4B | no disponible | Mixta (Apache 2.0 + MIT + CC BY-SA 4.0 + RAIL++-M) | GGUF dentro de APK arm64 | Solo latencia (~30 s a primera palabra en 8 GB) |
-| BOAR offline (Qwen3-1.7B Q4_K_M) | ~1,7B | no disponible | Mixta (misma combinación) | GGUF dentro de APK arm64 | no disponible |
-| Qwen3-4B-Instruct-2507 GGUF (unsloth, sin empaquetar) | ~4B | no disponible en la información | Apache 2.0 | GGUF, requiere runtime propio | no disponible |
-| Otras soluciones RAG on-device (Ollama, llama.cpp con GGUF genérico) | según modelo | según modelo | según modelo | requieren instalación y descarga manual de pesos | no disponible |
-
-Frente a la ruta "hazlo tú mismo" con un GGUF y llama.cpp, la diferencia no está en el modelo sino en el empaquetado: BOAR entrega corpus, embeddings, verificación de integridad y aplicación en un único binario firmado, a cambio de atarse a Android arm64 y a un corpus en inglés.
+No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es una redistribución cuantizada de Qwen3-4B-Instruct-2507. Cualquier evaluación de calidad debe remitirse al modelo base, no a esta ficha.
-- La etiqueta `base_model:finetune` no está respaldada por ninguna descripción de entrenamiento en la model card; conviene tratar el artefacto como el modelo original en Q4_K_M.
-- Solo Android arm64: no hay binarios para x86, iOS, escritorio ni servidor. En otros entornos hay que reconstruir el pipeline.
-- Corpus y embeddings exclusivamente en inglés (Wikipedia Vital Articles y bge-small-en-v1.5); el soporte real de otros idiomas no está documentado ni evaluado.
-- Licencia mixta con obligaciones acumulativas: Apache 2.0, MIT, CC BY-SA 4.0 (atribución y compartir igual para el contenido de Wikipedia) y CreativeML Open RAIL++-M para SDXS-512, que añade restricciones de uso. El enlace `NOTICE` del repositorio es de lectura obligatoria antes de cualquier uso comercial.
-- Riesgo de alucinación: es un modelo de 4B cuantizado a Q4 sobre un corpus limitado; la cita de fuentes no garantiza que la respuesta sea fiel al documento citado, por lo que hace falta verificación humana en contextos críticos.
-- Latencia alta: unos 30 s hasta la primera palabra en un dispositivo de 8 GB; no es apto para interacción conversacional fluida en ese hardware.
-- Artefacto en estado release candidate (v2.0.0-rc1) y con 0 descargas registradas en Hugging Face en el momento de la consulta; madurez y mantenimiento no verificados.
-- La ventana de contexto efectiva depende de la aplicación y no se documenta; asumir el contexto nativo del modelo base sería una suposición no respaldada.
-- Los resultados de la búsqueda web asociados a esta consulta tratan sobre el jabalí (wild boar) y no guardan relación con el proyecto; se descartan como fuente.
+- Licencia mixta: cada componente tiene su propia licencia (Apache 2.0, MIT, CC BY-SA 4.0 y CreativeML Open RAIL++-M con restricciones de uso); es obligatorio revisar el NOTICE antes de cualquier uso comercial o redistribucion.
+- La variante 4B es lenta en telefonos de 8 GB (unos 30 s hasta la primera palabra); para esos dispositivos se recomienda la de 1,7B.
+- Los APKs offline de rc2 aun no han completado la prueba en modo avion en telefono; solo rc1 la supero.
+- El primer arranque requiere varios GB de espacio libre y un proceso de extraccion y union de piezas.
+- Un APK compilado por el usuario se firma con su propia clave y no puede instalarse sobre una version oficial de BOAR.
+- El conocimiento del asistente esta acotado a la biblioteca empaquetada (Wikipedia Vital Articles); fuera de ella el riesgo de alucinacion recae en el modelo generador.
+- No se documentan idiomas soportados ni longitud de contexto; deben consultarse en la ficha de Qwen3-4B-Instruct-2507.
+- Los resultados de busqueda web obtenidos no son relevantes (se refieren al animal jabali, no al proyecto BOAR).
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/BOAR-App/boar-offline
-- Repositorio de la aplicación: https://github.com/rferrari/boar-app
+- Repositorio de la aplicacion: https://github.com/rferrari/boar-app
+- Release v2.0.0-rc2: https://github.com/rferrari/boar-app/releases/tag/v2.0.0-rc2
 - Release v2.0.0-rc1: https://github.com/rferrari/boar-app/releases/tag/v2.0.0-rc1
-- Aviso de licencias agregadas (NOTICE): https://github.com/rferrari/boar-app/blob/main/android-native/NOTICE
-- Rama de construcción offline: https://github.com/rferrari/boar-app/tree/feat/offline-bundle
-- Pesos GGUF de origen: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF
+- Rama de empaquetado offline: https://github.com/rferrari/boar-app/tree/feat/offline-bundle
+- Aviso de licencias: https://github.com/rferrari/boar-app/blob/main/android-native/NOTICE
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Pesos cuantizados de referencia: https://huggingface.co/unsloth
 - Modelo de embeddings: https://huggingface.co/BAAI/bge-small-en-v1.5
-- Modelo de imagen: https://huggingface.co/concedo/sdxs-512-tinySDdistilled-GGUF
+- Modelo de dibujo: https://huggingface.co/concedo/sdxs-512-tinySDdistilled-GGUF

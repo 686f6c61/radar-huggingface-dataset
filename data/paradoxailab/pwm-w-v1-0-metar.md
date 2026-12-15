@@ -2,91 +2,82 @@
 
 ## Resumen
 
-PWM-W v1.0-metar es un modelo de prediccion de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar, Anupam Singh) dentro de su serie Paradox World Model, concretamente la entrega numero 32 de la serie y el modelo 30 de los 56 publicados. El modelo aborda una tarea muy concreta: pronosticar las proximas 24 horas de temperatura, humedad y viento a partir de informes METAR de seis aeropuertos de la India, incluido el de Delhi Palam.
+PWM-W v1.0 METAR es un modelo de predicción de series temporales desarrollado por ParadoxAI Lab (Aditya Kumar y Anupam Singh) dentro de su serie Paradox World Model. Se trata de un modelo pequeño, de 1.260.997 parámetros, entrenado para predecir las próximas 24 horas de temperatura, humedad y viento a partir de informes METAR de seis aeropuertos de la India, incluido Delhi Palam.
 
-Se trata de un modelo de tamano muy reducido, con 1.260.997 parametros, entrenado el 9 de noviembre de 2026 en un entorno de Kaggle (identificador pwm-v10) y publicado el 17 de noviembre de 2026. No es un modelo de lenguaje ni un transformer generativo de proposito general: es un modelo especializado de forecasting espacio-temporal, empaquetado como un checkpoint de PyTorch que incluye pesos, configuracion, metadatos y registros de resultados en un unico fichero `.pt` de aproximadamente 5,18 MB.
-
-Su relevancia es acotada pero clara: demuestra un flujo de trabajo reproducible de modelado meteorologico a muy baja escala, con licencia Apache-2.0 y artefactos auditables (hashes SHA-256, configuracion embebida, registro de resultados). La model card no documenta ningun resultado numerico de evaluacion, lo que limita seriamente su uso en produccion sin una validacion previa por parte del usuario.
+El modelo se publica bajo licencia Apache-2.0 y se distribuye como un checkpoint de PyTorch (`.pt`) de aproximadamente 5,18 MB. Su relevancia radica en ser un ejemplo de modelado espacio-temporal de bajo coste aplicado a datos meteorológicos reales, con una arquitectura que combina autocorrección y un ensamblado de dos arquitecturas (adoptado solo si mejora en más de 2 sigma). La model card no registra resultados de evaluación en el README de esta versión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el codigo esta en el repositorio de GitHub; la model card no la describe) |
+| Arquitectura | No disponible (ensamblado de dos arquitecturas segun la model card; el codigo esta en el repositorio de GitHub) |
 | Parametros totales | 1.260.997 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de series temporales; ventana de entrada no documentada) |
-| Tipos de cuantizacion | no disponible (checkpoint PyTorch en precision original) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de series temporales, no de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch state dict dentro de un fichero `.pt` (`32_pwm-w_v1.0_metar.pt`, 5.184.207 bytes) |
+| Formato de pesos | PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura interna. Indica que se trata de un ensemble de dos arquitecturas y que la version incorpora "self-correction", adoptandose el ensemble solo si mejora en mas de 2 sigma respecto a la alternativa individual. El codigo de la arquitectura corresponde a la rama `delhi-v1.0` del repositorio `paradoxailab/paradox-world-model` en GitHub, y la configuracion exacta de entrenamiento esta embebida en el checkpoint bajo la clave `ck['cfg']`. Sin acceso a ese repositorio, los detalles de capas, atencion o mecanismo de agregacion espacio-temporal no estan disponibles en la informacion proporcionada.
+La model card indica que esta versión incorpora autocorrección y un ensamblado de dos arquitecturas, que se adopta únicamente si la mejora supera las 2 sigma. El código de la arquitectura y la configuración de entrenamiento (`ck['cfg']`) están disponibles en el repositorio de GitHub y en el propio checkpoint, respectivamente. No se detalla en la información proporcionada el tipo concreto de arquitectura (transformer, SSM u otra) ni el número de tokens o composición del dataset de entrenamiento.
 
-Los datos de entrenamiento son informes METAR de seis aeropuertos indios, con Delhi Palam entre ellos. La tarea es la prediccion de las siguientes 24 horas de temperatura, humedad y viento. El entrenamiento se realizo el 9 de noviembre de 2026 en Kaggle (run `pwm-v10`). No se documenta el numero de tokens ni de muestras, la composicion exacta del dataset, ni si hubo tecnicas de ajuste tipo RLHF o DPO (poco probables en un modelo de forecasting de este tamano). Los datos de entrenamiento no se distribuyen; sus fuentes y terminos se remiten a `DATA_SOURCES.md` en el repositorio.
+Los datos de entrenamiento son informes METAR de seis aeropuertos de la India, incluido Delhi Palam. El modelo se entrenó el 9 de noviembre de 2026 en una ejecución de Kaggle (`pwm-v10`) y se publicó el 17 de noviembre de 2026. Los datos de entrenamiento no se incluyen en el repositorio; sus fuentes y términos se documentan en `DATA_SOURCES.md`.
 
 ## Capacidades
 
-- Prediccion de las proximas 24 horas de temperatura, humedad y viento a partir de observaciones METAR.
-- Modelado espacio-temporal sobre multiples estaciones (seis aeropuertos indios).
-- Ensemble de dos arquitecturas con criterio de adopcion basado en significacion estadistica (>2 sigma).
-- Mecanismo de autocorreccion declarado en la model card, sin detalle tecnico disponible.
-- Carga directa en PyTorch mediante `torch.load`, con acceso a metadatos, pesos, configuracion y resultados registrados en el propio fichero.
-- No soporta tool calling, function calling, agentes, vision, audio ni capacidades multilingues: no es un modelo de lenguaje.
+- Predicción de las próximas 24 horas de temperatura, humedad y viento a partir de informes METAR.
+- Modelado espacio-temporal sobre datos meteorológicos de seis aeropuertos de la India.
+- Autocorrección y ensamblado de dos arquitecturas como mecanismo de mejora.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
+- No se documentan capacidades de visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Prediccion meteorologica local en aerodromos: ingerir los METAR mas recientes de las seis estaciones y generar un pronostico a 24 horas de temperatura, humedad y viento para planificacion operativa de pista y personal.
-- Prototipado academico de forecasting espacio-temporal: usar el checkpoint como linea base reproducible (configuracion embebida, hash verificado) en experimentos sobre datos METAR.
-- Estudio de ensembles a muy baja escala: analizar el criterio de adopcion por 2 sigma y el mecanismo de autocorreccion como caso de diseno en modelos de menos de 1,3 M de parametros.
-- Integracion en pipelines de datos meteorologicos: el formato `.pt` con state dict permite cargar el modelo en un servicio Python y alimentarlo con observaciones normalizadas de estaciones cercanas.
-- Evaluacion comparativa de modelos de pronostico a corto plazo: servir como referencia de bajo coste computacional frente a modelos numericos de prediccion (NWP) o modelos de series temporales mas grandes.
-- Docencia y divulgacion: ejemplo completo y auditables de publicacion de un modelo (licencia, hashes, configuracion, registro) para ensenar buenas practicas de reproducibilidad.
+- Predicción meteorológica local a corto plazo: el modelo genera las próximas 24 horas de temperatura, humedad y viento para aeropuertos concretos de la India a partir de informes METAR, lo que permite alimentar paneles operativos de aeródromos.
+- Planificación de operaciones aeroportuarias: con predicciones de viento y temperatura a 24 horas, los equipos de handling y mantenimiento pueden anticipar condiciones adversas en pistas y rampa.
+- Investigación en modelado espacio-temporal: el checkpoint incluye la configuración y los registros de ejecución (`ck['results']`), lo que facilita reproducir y auditar el entrenamiento como caso de estudio.
+- Prototipado de bajo coste: con 1,26 millones de parámetros y 5,18 MB de pesos, el modelo se puede cargar en CPU (`map_location="cpu"`) para experimentos rápidos sin GPU.
+- Integración en pipelines de datos meteorológicos: al ser un modelo PyTorch pequeño, puede incrustarse en servicios de ingesta que consuman METAR y emitan pronósticos a 24 horas.
+- Evaluación comparativa de técnicas de ensamblado: el criterio de adopción (mejora superior a 2 sigma) sirve como referencia metodológica para decidir cuándo un ensamblado aporta valor real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente: "no result recorded in the delhi-v1.0 README". No se dispone de metricas como MAE, RMSE, MMLU, HumanEval o GSM8K (estas ultimas no aplican a un modelo de series temporales).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no hay resultado registrado en el README de `delhi-v1.0`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el fichero de pesos ocupa 5,18 MB y el modelo tiene 1,26 M de parametros (en fp32, aproximadamente 5 MB de pesos).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria; tambien funciona en CPU sin problema.
-- Cabe en cualquier GPU de consumo (GTX 1050, RTX 2060, RTX 3060, RTX 4090) e incluso en dispositivos embebidos.
-- Opciones de despliegue: PyTorch nativo mediante `torch.load`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles; por el tamano, la inferencia deberia ser del orden de milisegundos en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB; el checkpoint ocupa 5,18 MB y el modelo tiene 1.260.997 parámetros, por lo que cabe holgadamente en CPU.
+- GPU recomendadas: no se requieren GPU; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente.
+- Cabe en consumer GPU: sí, en cualquier GPU consumer e incluso en CPU.
+- Opciones de despliegue: carga directa con `torch.load` desde PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PWM-W v1.0-metar | 1.260.997 | no disponible | Forecasting METAR 24 h (India) | Apache-2.0 | Hugging Face + GitHub |
-| PWM-W v0.9 live (mismo autor) | no disponible | no disponible | Forecasting (version previa de la serie) | no disponible | Hugging Face |
-| PWM-W v1.0-wmo (mismo autor) | no disponible | no disponible | Forecasting (version siguiente de la serie) | no disponible | Hugging Face |
-
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos de la misma categoria en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con modelos de terceros.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (predicción espacio-temporal de series meteorológicas a partir de METAR) ni datos de rendimiento para establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de resultados de evaluacion: no hay metricas publicadas que permitan estimar la calidad del pronostico; cualquier uso en produccion exige una validacion independiente.
-- Cobertura geografica restringida: solo seis aeropuertos indios; no hay evidencia de generalizacion a otras regiones o estaciones.
-- Variables limitadas: unicamente temperatura, humedad y viento; no cubre precipitacion, presion ni otros fenomenos.
-- Horizonte fijo de 24 horas; no se documenta soporte para otros horizontes.
-- Riesgo de sobreajuste y de deriva: al ser un modelo muy pequeno entrenado con datos acotados, la fiabilidad fuera del periodo de entrenamiento es incierta.
-- No es un modelo de lenguaje: no admite prompts en lenguaje natural, tool calling ni razonamiento multietapa.
-- La model card no documenta sesgos, composicion del dataset ni procesos de validacion; la trazabilidad depende de los registros del repositorio de GitHub.
-- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion, pero el autor no ofrece garantias sobre el rendimiento.
-- Los datos de entrenamiento no se distribuyen; la reproducibilidad completa depende de las fuentes externas referenciadas en `DATA_SOURCES.md`.
+- No hay resultados de evaluación registrados en la model card de esta versión, por lo que no se puede verificar su precisión de forma independiente.
+- El alcance geográfico se limita a seis aeropuertos de la India, incluido Delhi Palam; no se documenta generalización a otras regiones.
+- La tarea se restringe a temperatura, humedad y viento en un horizonte de 24 horas; no cubre otras variables meteorológicas.
+- No es un modelo de lenguaje ni de propósito general: no debe usarse para generación de texto, razonamiento o tareas fuera de la predicción de series temporales.
+- El estado del modelo figura como "not recorded" en la model card.
+- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento (METAR) no se incluyen y sus términos deben consultarse en `DATA_SOURCES.md`.
+- El identificador del repositorio en la model card aparece como `PARADOXAIlabs/pwm-w-v1.0-metar` mientras que el ID de Hugging Face es `paradoxailab/pwm-w-v1.0-metar`; conviene verificar la ruta correcta al descargar.
+- El checkpoint se carga con `weights_only=False`, lo que implica ejecutar código arbitrario potencialmente; debe hacerse solo desde fuentes de confianza.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/paradoxailab/pwm-w-v1.0-metar
-- Repositorio GitHub (rama del modelo): https://github.com/paradoxailab/paradox-world-model/blob/delhi-v1.0/README.md
-- Indice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
+- Hugging Face: https://huggingface.co/paradoxailab/pwm-w-v1.0-metar
+- Repositorio GitHub: https://github.com/paradoxailab/paradox-world-model
+- README de la rama `delhi-v1.0`: https://github.com/paradoxailab/paradox-world-model/blob/delhi-v1.0/README.md
+- Índice de la serie: https://github.com/paradoxailab/paradox-world-model/blob/main/models/series/README.md
 - Fuentes de datos: https://github.com/paradoxailab/paradox-world-model/blob/main/DATA_SOURCES.md
-- Citacion: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
-- Modelo anterior (v0.9 live): https://huggingface.co/paradoxailab/pwm-w-live-v0.9
-- Modelo siguiente (v1.0 WMO): https://huggingface.co/paradoxailab/pwm-w-v1.0-wmo
-- Todos los modelos de la serie: https://huggingface.co/paradoxailab/paradox-world-model-series
+- Citación: https://github.com/paradoxailab/paradox-world-model/blob/main/CITATION.cff
+- Modelo anterior (#30 PWM-W v0.9 live): https://huggingface.co/PARADOXAIlabs/pwm-w-live-v0.9
+- Modelo siguiente (#33 PWM-W v1.0 WMO): https://huggingface.co/PARADOXAIlabs/pwm-w-v1.0-wmo
+- Serie completa: https://huggingface.co/PARADOXAIlabs/paradox-world-model-series
 - Sitio del autor: https://paradoxailab.com

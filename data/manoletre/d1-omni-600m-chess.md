@@ -2,95 +2,96 @@
 
 ## Resumen
 
-d1-omni-600M-chess es un modelo de decisión especializado en ajedrez, creado por el usuario manoletre a partir de [LiquidAI/d1-omni-600M](https://huggingface.co/LiquidAI/d1-omni-600M). A diferencia de un LLM conversacional, este modelo no genera texto: puntúa una lista de opciones. Formulado como "¿cuál es la mejor jugada?" sobre las jugadas legales actúa como cabezal de política (policy), y formulado como "¿de qué buena es la posición?" sobre diez niveles de probabilidad de victoria actúa como cabezal de evaluación (value head).
+d1-omni-600M-chess es un ajuste fino del modelo base LiquidAI/d1-omni-600M, desarrollado por el usuario manoletre, especializado en jugar al ajedrez. A diferencia de los modelos de lenguaje generativos, d1 no produce texto: evalúa una lista de opciones y devuelve puntuaciones. Formulado como pregunta sobre los movimientos legales, actúa como una política de selección de jugada; formulado sobre diez intervalos de probabilidad de victoria, actúa como una cabeza de valoración de posición.
 
-Su relevancia radica en demostrar que un modelo pequeño (380,7 millones de parámetros reales en pesos) puede jugar al ajedrez a nivel competitivo combinando imitación de un motor fuerte con aprendizaje por refuerzo de datos frescos: con una búsqueda de 4 plies y anchura 3 encima (unos 0,3 segundos por jugada en una A100), supera a Stockfish limitado a 1700 Elo en el 62,5 % de las partidas. Además, se distribuye una versión ONNX cuantizada a 4 bits (339 MB) que permite ejecutarlo directamente en el navegador, con una demo jugable disponible en manoletre.com/chess/d1.
+El modelo parte de los 380.732.161 parámetros del modelo base y ha sido ajustado mediante SFT y DAgger con etiquetas de Stockfish (MultiPV 8, profundidad 12). Con una búsqueda de 4 plies y anchura 3 sobre la política y la cabeza de valoración en las hojas, el modelo vence a Stockfish limitado a 1700 Elo en el 62,5 % de las partidas. El repositorio incluye pesos en safetensors y exportaciones ONNX cuantizadas a 4 bits pensadas para ejecución en navegador.
+
+La relevancia actual reside en su enfoque de "modelo de decisión" aplicado al ajedrez: no genera notación algebraica, sino que puntúa opciones discretas, lo que reduce el espacio de salida y permite integrar búsqueda clásica encima de un transformer de 600M. La licencia es la LFM Open License v1.0, derivada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (d1-omni) usado como modelo de decision (choice/score); solo se emplean el tronco de texto y la cabeza de decision |
-| Parametros totales | 380.732.161 (dato real de safetensors) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (modelo base LiquidAI/d1-omni-600M) con cabeza de decisión; torres de visión y audio sin ajustar |
+| Parametros totales | 380.732.161 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 (safetensors), ONNX con MatMuls weight-only de 4 bits (bloque 32) y tabla de embeddings fp16 |
-| Idiomas soportados | no disponible (el modelo no genera texto; las instrucciones del prompt estan en ingles) |
-| Licencia | LFM Open License v1.0 (lfm1.0, licencia "other") |
-| Formato de pesos | safetensors y ONNX (model_q4.onnx, 339 MB); tamano del repo: 2,8 GB |
+| Tipos de cuantizacion | 4-bit weight-only (bloque 32) con tabla de embeddings en fp16 en la exportación ONNX; fp16 parcial en la variante voice-fp16 |
+| Idiomas soportados | no disponible |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
+| Formato de pesos | safetensors (model.safetensors, tronco y cabeza), ONNX (model_q4.onnx, voice-speed, voice-fp16, audio.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de d1-omni-600M de LiquidAI, un transformer multimodal cuyo tronco de texto se ha ajustado finamente (fine-tuning completo) junto con la cabeza de decision; las torres de vision y audio permanecen intactas. La entrada es una descripcion textual del tablero (FEN, listado de piezas por tipo y casilla en orden a1–h8, y hasta las 3 ultimas jugadas en notacion UCI). Para la pregunta de jugada, cada opcion legal en UCI se presenta como una opcion con descripcion vacia y el modelo puntua cada una; para la pregunta de evaluacion, puntua diez niveles de probabilidad de victoria, y la expectativa se calcula como Σ p_i · (10i + 5).
+El modelo hereda la arquitectura del base LiquidAI/d1-omni-600M, un transformer con torres multimodales (visión y audio) que en este ajuste permanecen sin tocar. El ajuste fino cubre el tronco de texto y la cabeza de decisión, que produce dos tipos de salida: una distribución sobre opciones (tipo `choice`) y una puntuación sobre diez niveles (tipo `score`). El estado del tablero se introduce como texto: FEN, listado de piezas por color y hasta las últimas tres jugadas en UCI.
 
-El entrenamiento uso una perdida KL contra la distribucion de jugadas de Stockfish (MultiPV 8, profundidad 12, softmax sobre win% con τ = 4) en tres fases: (1) arranque en caliente con SFT sobre ~300.000 posiciones ya etiquetadas (partidas de Lichess, partidas DAgger de d1-3B y puzzles); (2) DAgger durante 11 rondas, jugando contra una escalera de oponentes y etiquetando con Stockfish las posiciones alcanzadas (perdida por jugada de 6,67 a 2,86; puzzles 28,2 %); (3) SFT con datos frescos durante 9 rondas (este checkpoint es la ronda 9), con ~118.000 posiciones nuevas por ronda de la base de datos de evaluacion de Lichess (rebalanceadas a la mezcla de material de partidas reales) mas ~60.000 posiciones de partidas estandar nuevas, con replay y puzzles, sin repetir ninguna posicion (perdida 2,86 → 2,23; puzzles 28,2 % → 42,1 % sin busqueda). El autor indica que la metrica seguia mejorando al terminar la ejecucion.
+El entrenamiento se estructura en tres fases. Primero, un warm start con SFT sobre aproximadamente 300.000 posiciones ya etiquetadas (partidas de Lichess, partidas DAgger de d1-3B y puzzles). Después, 11 rondas de DAgger en las que el modelo juega contra una escalera de oponentes y Stockfish etiqueta las posiciones alcanzadas, con una pérdida KL hacia la distribución de movimientos de Stockfish (MultiPV 8, profundidad 12, softmax sobre win% con τ = 4). Finalmente, 9 rondas de SFT con datos frescos (esta checkpoint corresponde a la ronda 9): unas 118.000 posiciones nuevas por ronda de la base de evaluaciones de Lichess, rebalanceadas al material de partidas reales, más unas 60.000 posiciones de partidas estándar etiquetadas durante el entrenamiento, con replay y puzzles. La pérdida por jugada bajó de 6,67 (zero-shot) a 2,23, y la tasa de puzzles resueltos sin búsqueda pasó del 28,2 % al 42,1 %.
 
 ## Capacidades
 
-- Politica de ajedrez: dada una posicion y la lista de jugadas legales en UCI, puntua cada jugada en una sola pasada hacia adelante.
-- Cabezal de valor: evalua una posicion en diez niveles de probabilidad de victoria, util como funcion de evaluacion en arboles de busqueda.
-- Integracion con busqueda: el autor documenta un esquema de busqueda de 4 plies con anchura 3 (top 3 de la politica por ply) usando el value head en las hojas.
-- Salida determinista y estructurada: no genera texto libre, lo que elimina el riesgo de alucinaciones verbales y simplifica la integracion en pipelines.
-- Ejecucion en navegador: exportacion ONNX cuantizada a 4 bits con interfaz definida (ids, pad, marker_pos, marker_mask, qtype) para inferencia local sin servidor.
-- No soporta tool calling, agentes, ni capacidades de texto, vision o audio: es un modelo de decision de proposito unico (ajedrez).
+- Selección de jugada de ajedrez: puntúa todos los movimientos legales en UCI y devuelve la distribución de probabilidad; el argmax es la jugada elegida.
+- Evaluación de posición: clasifica la posición en diez intervalos de probabilidad de victoria; el valor esperado se calcula como Σ p_i · (10 i + 5).
+- Búsqueda integrada: la política combinada con una búsqueda de 4 plies y anchura 3 (top 3 movimientos por ply, cabeza de valoración en las hojas) mejora sustancialmente el rendimiento frente a una sola pasada.
+- Ejecución en navegador: exportación ONNX cuantizada a 4 bits con entradas `ids`, `pad`, `marker_pos`, `marker_mask` y `qtype`, y salida `logits`.
+- Variante con voz: el subdirectorio `voice-speed` incluye un ajuste fino con entrada de audio (`audio.onnx`) y vocabulario reducido a 1.930 tokens.
+- Multimodalidad heredada del base: torres de visión y audio presentes aunque no ajustadas en este modelo.
+- No es un modelo de generación de texto: no escribe notación algebraica ni explicaciones; solo puntúa opciones.
 
 ## Casos de uso
 
-- Oponente de ajedrez en el navegador: gracias al export ONNX de 339 MB con cuantizacion de 4 bits, el modelo corre enteramente en el cliente; la demo en manoletre.com/chess/d1 lo demuestra, sin necesidad de GPU ni backend.
-- Motor de analisis ligero: el value head ofrece una evaluacion de posicion en una sola pasada, util como heuristica rapida en herramientas de analisis para aficionados donde Stockfish completo seria excesivo.
-- Cabezal de politica/valor en motores hibridos: puede integrarse como red de evaluacion en un framework tipo MCTS o alpha-beta, sustituyendo o complementando redes neuronales mas pesadas, con ~0,3 s por jugada en busqueda de 4 plies sobre A100.
-- Investigacion en aprendizaje por imitacion y DAgger: el README documenta con detalle el pipeline (SFT, DAgger con escalera de oponentes, SFT con datos frescos), lo que lo hace util como referencia reproducible para estudios de destilacion de conocimiento de un experto (Stockfish) a un modelo pequeño.
-- Baseline para investigacion en modelos de decision: al ser un caso de uso cerrado y medible (puzzles de Lichess, Elo contra Stockfish), sirve de banco de pruebas para comparar arquitecturas de decision sobre el mismo modelo base.
-- Educacion y entrenamiento de jugadores de nivel medio: con fuerza estimada en torno a 1700 Elo con busqueda, es adecuado como sparring para jugadores intermedios, ajustando la profundidad de busqueda para modular la dificultad.
-- Generacion de datos etiquetados: dado que etiqueta posiciones con distribuciones de probabilidad, puede usarse para anotar masivamente bases de datos de posiciones de ajedrez a bajo coste computacional.
+- Motor de ajedrez en navegador: la exportación `onnx/model_q4.onnx` (339 MB) se carga con WebGPU y permite jugar contra el modelo en el cliente sin servidor; en Chrome de escritorio cada posición tarda 59 ms con la variante fp16.
+- Análisis de posiciones y puzzles: el modelo resuelve el 58,9 % de 1.000 puzzles de Lichess retenidos con búsqueda de 4 plies, frente al 42,1 % sin búsqueda, lo que lo hace útil para entrenamiento táctico o generación de ejercicios.
+- Evaluación automática de partidas: la cabeza de valoración sobre diez intervalos permite asignar una probabilidad de victoria a cada posición de una partida, útil para anotación o detección de errores.
+- Asistente de ajedrez por voz: la variante `voice-speed` con `audio.onnx` acepta comandos hablados (80,8 % de acierto en 52 grabaciones) y puede integrarse en interfaces de voz para jugar o consultar posiciones.
+- Benchmarking de motores: sirve como referencia de un modelo neuronal de 600M con búsqueda ligera frente a Stockfish limitado por Elo (1320, 1500, 1700, 2000), útil para estudios comparativos de policy networks.
+- Investigación en modelos de decisión: el modelo ilustra el paradigma de puntuar opciones discretas en lugar de generar texto, aplicable a otros dominios de decisión con acciones enumerables.
+- Integración en pipelines de análisis: la API PyTorch con `system_one` y el formato de prompt documentado permiten incorporar la política y la valoración en herramientas de análisis offline.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor: 1.000 puzzles de Lichess retenidos (porcentaje resueltos hasta el final) y 40 partidas por oponente desde posiciones equilibradas tras la jugada 5 (puntuacion %; sf-N = Stockfish limitado a N Elo).
+Resultados publicados en la model card: 1.000 puzzles de Lichess retenidos (porcentaje resueltos hasta el final) y 40 partidas por oponente desde posiciones equilibradas tras la jugada 5 (porcentaje de puntuación; sf-N = Stockfish limitado a N Elo).
 
 | Modo | Puzzles | sf-1320 | sf-1500 | sf-1700 | sf-2000 |
 |---|---|---|---|---|---|
-| Politica (una pasada) | 42,1 % | 61,3 | 18,8 | 12,5 | 5,0 |
-| Busqueda 4-ply, anchura 3 (~0,3 s/jugada en A100) | 58,9 % | 87,5 | 78,8 | 62,5 | 35,0 |
+| Política (una pasada) | 42,1 % | 61,3 | 18,8 | 12,5 | 5,0 |
+| Búsqueda 4 plies, anchura 3 (~0,3 s/jugada en A100) | 58,9 % | 87,5 | 78,8 | 62,5 | 35,0 |
+| Modelo base sin entrenar | 1,9 % | no disponible | no disponible | no disponible | no disponible |
 
-El modelo base sin entrenar resuelve el 1,9 % de los puzzles. La version ONNX cuantizada coincide con la fp32 en la jugada elegida el 91,4 % de las veces y resuelve el 40,5 % de los puzzles (fp32: 42,1 %), con una diferencia media de 1,9 puntos en win%.
-
-No se han publicado resultados de benchmarks genericos (MMLU, HumanEval, GSM8K, etc.) ni comparaciones con otros motores de ajedrez neuronales; no procede dada la naturaleza del modelo.
+Rendimiento de la exportación ONNX cuantizada a 4 bits sobre los mismos 1.000 puzzles (2.378 posiciones, una pasada): elige el mismo movimiento que fp32 en el 91,4 % de las posiciones y resuelve el 40,5 % de los puzzles (fp32: 42,1 %); la diferencia media en win% respecto a fp32 es de 1,9 puntos. La variante `voice-fp16` coincide con fp32 en el 93,02 % de las posiciones y resuelve el 38,3 % de los puzzles en una pasada (`voice-speed`: 38,4 %).
 
 ## Requisitos de hardware
 
-- Inferencia PyTorch en fp32: con ~380,7 millones de parametros, el modelo ocupa aproximadamente 1,5 GB de memoria; cabe comodamente en cualquier GPU moderna e incluso en CPU, aunque sin cifras de latencia publicadas para esta modalidad.
-- Inferencia ONNX cuantizada (4 bits, 339 MB): disenada para ejecutarse en el navegador en hardware de consumo sin GPU dedicada; no se han publicado cifras de latencia en navegador.
-- Busqueda de 4 plies con anchura 3: ~0,3 segundos por jugada en una NVIDIA A100 (dato del autor). No hay mediciones en otras GPUs.
-- No se requieren GPUs de gama datacenter para jugar o analizar; una RTX 3060 o superior, o una GPU integrada, son suficientes para la version ONNX.
-- Despliegue: el modelo no usa el stack estandar de LLMs (no aplica vLLM, TGI, llama.cpp ni Ollama). Se carga via transformers con trust_remote_code=True sobre el modelo base LiquidAI/d1-omni-600M, o via ONNX Runtime (incluido onnxruntime-web para navegador) con los metadatos de onnx/chess.json.
-- Throughput: no disponible mas alla del dato de 0,3 s/jugada con busqueda en A100; en modo politica pura es una sola pasada hacia adelante por posicion.
+- VRAM estimada: el checkpoint en fp32 ocupa aproximadamente 1,5 GB para los 380M parámetros del tronco y la cabeza; la exportación ONNX a 4 bits pesa 339 MB y la variante `voice-fp16` 202 MB (frente a 217 MB de `voice-speed`).
+- GPU recomendadas: A100 para la búsqueda de 4 plies a ~0,3 s por jugada según la model card; cualquier GPU con WebGPU y soporte de `shader-f16` para la variante de navegador.
+- GPU de consumo: la variante cuantizada a 4 bits (339 MB) cabe en cualquier GPU de consumo moderna con WebGPU; la variante fp16 (202 MB) requiere WebGPU con `shader-f16` (Chrome de escritorio).
+- Opciones de despliegue: PyTorch con `transformers` y `safetensors` (cargando `model.safetensors` sobre el base con `trust_remote_code=True`), ONNX Runtime con WebGPU para navegador, y el sitio de demostración `manoletre.com/chess/d1`.
+- Latencia y throughput: 59 ms por posición en Chrome de escritorio con `voice-fp16` (72 ms con `voice-speed`); ~0,3 s por jugada con búsqueda de 4 plies en A100. No se han publicado cifras de throughput en lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Rendimiento destacable | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| d1-omni-600M-chess | 380,7 M (real) | Politica + value head de ajedrez | 62,5 % vs Stockfish 1700 Elo (busqueda 4-ply) | LFM Open License v1.0 | Hugging Face, ONNX para navegador |
-| LiquidAI/d1-omni-600M (base) | ~600 M (nominal) | Modelo de decision multimodal general | 1,9 % de puzzles de ajedrez sin entrenar | LFM Open License v1.0 | Hugging Face |
-| Leela Chess Zero (Lc0) | Red residual ~40 bloques (decenas de millones, segun red) | Politica + value para ajedrez via MCTS | Superhumano con hardware GPU y busqueda amplia | Open source (varias redes) | Codigo abierto, redes descargables |
-| Stockfish (referencia, no neuronal puro) | no aplica (motor clasico + NNUE) | Motor de ajedrez | >3500 Elo con hardware modesto | GPL v3 | Codigo abierto, binarios para todo |
+| d1-omni-600M-chess | 380.732.161 | no disponible | Modelo de decisión ajustado para ajedrez con búsqueda | LFM Open License v1.0 | Hugging Face, ONNX, demo web |
+| LiquidAI/d1-omni-600M (base) | 380.732.161 | no disponible | Modelo de decisión multimodal sin ajuste en ajedrez (resuelve 1,9 % de puzzles) | LFM Open License v1.0 | Hugging Face |
+| Stockfish (limitado a 1700 Elo) | no aplica (motor clásico) | no aplica | Motor de búsqueda alfa-beta | GPLv3 | Ampliamente disponible |
 
-Frente a Leela Chess Zero, d1-omni-600M-chess es mucho mas ligero y ejecutable en navegador, pero muy inferior en fuerza absoluta. Frente a Stockfish, es orders of magnitude mas debil (35 % vs 2000 Elo incluso con busqueda), pero demuestra la viabilidad de reutilizar modelos de decision genericos para tareas de juego. No hay otras variantes fine-tuned del modelo base d1-omni para ajedrez publicadas; comparaciones adicionales no disponibles.
+No se dispone de datos de otros modelos neuronales de ajedrez comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo posicional: el propio autor advierte que d1 tiene "una ligera position bias" y recomienda barajar aleatoriamente el orden de las opciones de jugada en el prompt para mitigarlo.
-- Fuerza limitada: incluso con busqueda, pierde el 65 % de las partidas contra Stockfish a 2000 Elo; no es apto como oponente para jugadores avanzados ni como motor de analisis de nivel magisterial.
-- Degradacion por cuantizacion: la version ONNX de 4 bits elige una jugada distinta a la fp32 el 8,6 % de las veces y resuelve 1,6 puntos porcentuales menos de puzzles; en evaluaciones de posicion la diferencia media es de 1,9 puntos de win%.
-- Dominio cerrado: el modelo solo entiende el formato de prompt de ajedrez documentado (FEN + listado de piezas + ultimas jugadas); cualquier desviacion del formato degrada el rendimiento de forma impredecible.
-- Sin soporte de variantes de ajedrez documentadas: no hay evidencia de que funcione con chess960, ajedrez con incrementos especiales u otras variantes; las posiciones deben ser legales y el formato FEN debe provenir de python-chess.
-- Licencia: se distribuye bajo LFM Open License v1.0 (licencia "other"), derivada del modelo base de LiquidAI. Con 0 descargas registradas y un solo like, es un proyecto personal sin comunidad de mantenimiento; el autor indica que el entrenamiento seguia mejorando al cortarse la ejecucion, por lo que este checkpoint no representa el techo del metodo.
-- Riesgo de alucinacion: no aplica en el sentido de LLMs (no genera texto), pero las evaluaciones del value head pueden ser imprecisas en posiciones atipicas o fuera de la distribucion de entrenamiento.
+- Sesgo de posición: la model card advierte de un ligero sesgo posicional de d1; recomienda barajar las opciones.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede puntuar de forma errónea movimientos legales; la búsqueda mitiga parcialmente el problema.
+- Limitación de contexto: no se ha publicado la longitud de contexto del modelo base; el prompt incluye FEN, listado de piezas y hasta las últimas 3 jugadas en UCI.
+- Idiomas: no disponibles; el prompt está en inglés.
+- Licencia: LFM Open License v1.0, derivada de LiquidAI/d1-omni-600M; es necesario revisar los términos del archivo LICENSE para uso comercial.
+- Restricciones de uso: el modelo solo puntúa opciones discretas; no genera texto ni explicaciones, por lo que no sirve para tareas generativas.
+- Caveat de producción: la cuantización a 4 bits introduce una divergencia del 8,6 % en la elección de movimiento respecto a fp32 y reduce la tasa de puzzles resueltos en 1,6 puntos; la variante `voice-fp16` requiere WebGPU con `shader-f16`.
+- Entrenamiento incompleto: la model card indica que el modelo seguía mejorando cuando terminó la ronda 9 de SFT.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/manoletre/d1-omni-600M-chess
 - Modelo base: https://huggingface.co/LiquidAI/d1-omni-600M
-- Demo jugable en navegador: https://manoletre.com/chess/d1
-- Explicacion del entrenamiento: https://manoletre.com/chess
-- Licencia del modelo: https://huggingface.co/manoletre/d1-omni-600M-chess/blob/main/LICENSE
+- Demo en navegador: https://manoletre.com/chess/d1
+- Explicación del entrenamiento: https://manoletre.com/chess
+- Licencia: LICENSE (incluido en el repositorio del modelo)

@@ -2,116 +2,108 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000 es un empaquetado cuantizado del modelo DeepSeek-V4.1-Flash-1017 de DeepSeek, publicado por el usuario diffbot. Su objetivo es hacer viable la inferencia de un modelo de mezcla de expertos (MoE) de aproximadamente 218.700 millones de parametros sobre dos GPU RTX PRO 6000 Blackwell (sm_120) de 96 GB cada una, manteniendo la ventana de contexto completa de 1 millon de tokens. La cuantizacion aplica EXL3 de 3 bits (metodo calibrado de coolbho3k) exclusivamente a los expertos enrutados, mientras que el resto de tensores conservan el formato FP8 original de DeepSeek.
+DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000 es una cuantización comunitaria en formato EXL3 (3 bits) del modelo DeepSeek-V4.1-Flash-1017, publicada por el usuario diffbot. El modelo base es un MoE (mixture of experts) de DeepSeek con 218.691.507.682 parámetros totales según los metadatos del Hub, orientado a tareas de imagen-texto-a-texto (pipeline `image-text-to-text`) y con una ventana de contexto de 1M tokens según la model card. La cuantización está calibrada específicamente para servir el modelo en dos tarjetas RTX PRO 6000 Blackwell (sm_120, 96 GB cada una) con tensor-parallel 2 mediante vLLM.
 
-El pack se sirve con vLLM en tensor-parallel 2 y admite dos modos: uno puramente GPU y otro que delega parte de los expertos a memoria RAM del host mediante un runtime CPU opcional sobre AVX-512. Este segundo modo es el mas rapido y alcanza 277-289 tokens/s de salida en cargas agenticas de codigo, ademas de 14.333-15.244 tokens/s de prefill en prompts de 40.000 tokens. La fidelidad respecto al checkpoint original se mide con una divergencia KL media de 0,011 nats en texto agentico, junto con GSM8K-200 al 98,5% y HumanEval al 97,0%.
+La relevancia de este pack radica en que permite ejecutar un modelo MoE de gran tamaño con contexto completo de 1M tokens en hardware de estación de trabajo Blackwell, manteniendo los expertos enrutados en EXL3 3 bits y el resto de tensores en FP8 original de DeepSeek. La model card reporta velocidades de 277-289 tokens/s en codificación agéntica con el runtime de CPU opcional, y una calidad cercana al original (KL medio de 0,011 nats en texto agéntico, GSM8K-200 del 98,5% y HumanEval del 97,0%). El repo ocupa 1035,8 GB e incluye además un drafter DSpark opcional afinado para código.
 
-La relevancia actual del modelo reside en que demuestra que un MoE de gran escala puede desplegarse con contexto de 1M en hardware de estacion de trabajo de gama alta (dos tarjetas de 96 GB), con licencia MIT y una API compatible con OpenAI. El repositorio pesa 1035,8 GB e incluye ademas un drafter DSpark opcional afinado para codigo, pensado para decodificacion especulativa.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), derivada de DeepSeek-V4.1-Flash-1017; cuantizacion EXL3 3 bits en expertos enrutados y FP8 en el resto de tensores |
-| Parametros totales | 218.691.507.682 (dato real de safetensors) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.000.000 tokens (ventana de 1M; cache KV FP8 de 1,07M tokens en 2,81 GiB) |
-| Tipos de cuantizacion | EXL3 3 bits calibrada para expertos enrutados; FP8 para el resto de tensores; tablas Engram en int4; drafter con expertos EXL3 3 bits y variante FP8/FP4 |
+| Arquitectura | Mixture of Experts (MoE), transformer, con atención MLA dispersa (sparse MLA) según los kernels mencionados |
+| Parámetros totales | 218.691.507.682 (metadatos del Hub) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 1M tokens (ventana completa; KV cache FP8 de 1,07M tokens en 2,81 GiB) |
+| Tipos de cuantización | EXL3 3 bits (expertos enrutados calibrados), FP8 (resto de tensores), int4 (tablas Engram), FP4/FP8 en el drafter opcional |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (48 shards, `model-00001` a `model-00048`), con `config.json`; pensado para exllamav3 y vLLM |
+| Formato de pesos | safetensors (48 shards `model-00001` a `model-00048`, 332 GB del pack) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1017, un transformer de mezcla de expertos. Este empaquetado no reentrena el modelo: parte del checkpoint original y sustituye unicamente los tensores de los expertos enrutados por una cuantizacion EXL3 de 3 bits calibrada, mientras que el resto de tensores mantiene el FP8 de DeepSeek. Tambien incluye tablas Engram en int4 y un drafter DSpark con expertos EXL3 3 bits. El pack completo ocupa 332 GB y se distribuye en 48 ficheros safetensors.
+El modelo base es un transformer MoE de DeepSeek (familia DeepSeek-V4.1-Flash-1017). En esta cuantización, los expertos enrutados se han cuantizado con el método EXL3 3 bits calibrado por el autor (método de coolbho3k), mientras que el resto de tensores conservan el FP8 original de DeepSeek. Las tablas Engram se almacenan en int4. El pack incluye además un drafter DSpark (decodificación especulativa) con expertos EXL3 3 bits, y una variante opcional `drafter-code-k7` (5,8 GB) afinada para código y uso agéntico de herramientas, así como `drafter-code-fp8` (7,9 GB) en formato FP8/FP4 original.
 
-La innovacion tecnica principal es el esquema de servicio: con tensor-parallel 2 en vLLM, un tercio de los expertos enrutados permanece en RAM del host fijada (pinned host RAM) y se ejecuta mediante kernels personalizados para sm_120 en las GPU o, opcionalmente, mediante un runtime CPU sobre un host con AVX-512 (VNNI, VBMI, VBMI2). El runtime CPU es el modo mas rapido y emplea un cambio en la ruta de decodificacion que omite el enrutamiento de expertos para filas de borrador que se van a rechazar; segun el autor, ese cambio no es bit-exacto pero supero pruebas de acuerdo con teacher forcing y de comportamiento agentico. El prefill se mantiene bit-identico. Ademas se ofrece decodificacion especulativa con el drafter DSpark afinado para codigo a k=7.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de RLHF o DPO del modelo base en la informacion proporcionada.
+El despliegue se realiza con vLLM en tensor-parallel 2 sobre dos RTX PRO 6000 Blackwell (sm_120). Un tercio de los expertos enrutados permanece en RAM del host fijada (pinned), ejecutándose mediante kernels sm_120 personalizados en las GPU (por defecto) o mediante un runtime de CPU opcional sobre un host AVX-512 grande, que la model card señala como la forma más rápida de servir el modelo. Los kernels personalizados incluyen `xmoe`, `xmoe_bulk`, `xmoe_do`, `xmoe_do_i8`, `fp8ar`, `rowtopk`, `sparse_mla_epilogue` y `mxfp8_pingpong`. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredados del modelo base DeepSeek-V4.1-Flash-1017.
-- Generacion de codigo: HumanEval del 97,0-97,6% con thinking desactivado y decodificacion greedy en este pack.
-- Razonamiento matematico: GSM8K-200 del 98,5% con thinking desactivado y decodificacion greedy.
-- Soporte de tool calling: el benchmark agentico del autor reproduce 104 turnos con llamadas a herramientas y definiciones de herramientas enviadas en cada peticion.
-- Capacidades agenticas multi-turno: las pruebas de velocidad y fidelidad se realizan sobre un benchmark agentico de codigo con multiples sesiones concurrentes.
-- Contexto largo: ventana de 1M tokens verificada con una prueba de aguja (needle test) sobre un prompt de 1.040.034 tokens y una llamada a herramienta posterior.
-- Capacidades de imagen: el repositorio incluye un script de prueba `bench/test-image.py`, lo que sugiere soporte de entrada de imagen, aunque no se detalla su alcance.
-- Servicio mediante API compatible con OpenAI en el puerto 8000 con el identificador de modelo `deepseek-v4.1-flash`.
-- Decodificacion especulativa opcional con el drafter DSpark afinado para codigo y uso agentico de herramientas.
+- Generación de texto y razonamiento en modo "thinking" (la model card indica que los benchmarks GSM8K y HumanEval se midieron con thinking off y decodificación greedy).
+- Capacidades multimodales de imagen-texto-a-texto (pipeline `image-text-to-text`; el script de verificación `bench/test-image.py` confirma soporte de imagen).
+- Generación de código y tareas de codificación agéntica multi-turno con llamadas a herramientas (la model card describe un benchmark de 104 turnos con tool calls).
+- Soporte de tool calling / function calling verificado mediante `bench/test-toolcall.py`.
+- Razonamiento multi-paso y agentes: la model card reporta sesiones agénticas concurrentes (1 y 4 sesiones) con definiciones de herramientas enviadas en cada petición.
+- Contexto largo de 1M tokens con recuperación tipo "needle" verificada a 1,04M tokens y llamada a herramienta posterior funcional.
+- Decodificación especulativa opcional mediante drafter DSpark (k=7) afinado para código.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistencia agentica de codigo en produccion: el pack esta optimizado para sesiones multi-turno con llamadas a herramientas, con 277-289 tokens/s de salida en una sesion y 154-159 tokens/s agregados con cuatro sesiones concurrentes usando el runtime CPU, lo que lo hace adecuado para agentes de edicion de codigo que necesitan iterar rapido.
-- Analisis de repositorios completos: con 1M tokens de contexto y un prefill de 93 s para un prompt de 1.040.034 tokens, permite cargar bases de codigo extensas o documentacion tecnica completa en una sola peticion.
-- Generacion de codigo en pipelines de CI/CD: la integracion mediante API compatible con OpenAI y el soporte de tool calling permiten conectar el modelo a flujos de revision automatica, generacion de tests o correccion de parches.
-- Razonamiento matematico y resolucion de problemas: con GSM8K-200 al 98,5% en modo greedy y thinking desactivado, es util para validacion de calculos, tutoria automatizada y generacion de problemas resueltos.
-- Procesamiento de documentos largos con imagenes: la presencia de `bench/test-image.py` y el contexto de 1M tokens permiten abordar tareas de extraccion y resumen sobre documentos extensos que combinan texto e imagenes.
-- Despliegue on-premise con requisitos de privacidad: al ejecutarse sobre dos GPU RTX PRO 6000 y un host con suficiente RAM, permite mantener datos sensibles en infraestructura propia con licencia MIT.
-- Servicio de chat de alta concurrencia en codigo: con cuatro flujos de 46.000 tokens en paralelo se alcanzan 470,0-505,2 tokens/s agregados con el runtime CPU, adecuado para equipos de desarrollo que comparten una instancia.
+- Codificación agéntica en producción: el modelo puede gestionar sesiones multi-turno con llamadas a herramientas (104 turnos en el benchmark de la model card) y sostener 4 sesiones concurrentes a 154-159 tokens/s agregados con el runtime de CPU, gracias a su ventana de 1M tokens y al soporte de tool calling.
+- Análisis de repositorios completos: con 1M tokens de contexto, un prompt de 1,04M tokens se prellena en 93 segundos (11.179 tokens/s), permitiendo ingerir bases de código extensas y hacer preguntas sobre ellas con recuperación fiable ("needle found").
+- Asistentes de código en IDE con contexto largo: la decodificación contra un prompt de código de 46K tokens alcanza 214,8-223,2 tokens/s con el runtime de CPU, adecuado para autocompletado y edición asistida en streaming.
+- Atención al cliente automatizada: la ventana de 1M tokens permite mantener conversaciones multi-turno con historial extenso y documentos de referencia, con tool calling para consultar sistemas internos.
+- Procesamiento de documentos con imagen y texto: el pipeline `image-text-to-text` permite extraer y razonar sobre información de capturas, diagramas o documentos escaneados combinados con texto.
+- Despliegue en estación de trabajo Blackwell: dos RTX PRO 6000 de 96 GB sirven el modelo completo (332 GB de pack) con un tercio de expertos en RAM del host, lo que facilita entornos de desarrollo o evaluación local sin clúster.
+- Razonamiento matemático verificado: GSM8K-200 del 98,5% con decodificación greedy lo hace apto para tutoría o resolución de problemas matemáticos de nivel escolar.
+- Evaluación de modelos y benchmarking interno: al mantener KL bajo (0,011 nats en texto agéntico) frente al original, sirve como sustituto práctico del checkpoint completo en pruebas de calidad.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al checkpoint original DeepSeek-V4.1-Flash-1017 (KL en nats, menor es mejor; GSM8K-200 y HumanEval con thinking desactivado y decodificacion greedy):
-
-| Metrica | Original 1017 (segunda ejecucion, ruido) | Este pack, runtime CPU | Este pack, solo GPU |
+| Métrica | Original 1017 (segunda ejecución) | Este pack, runtime CPU | Este pack, solo GPU |
 |---|---:|---:|---:|
 | KL, texto neutro | 0,0082 | 0,0520 | 0,0522 |
-| KL, codigo | 0,0050 | 0,0309 | 0,0306 |
-| KL, agentico | 0,0047 | 0,0110 | 0,0111 |
+| KL, código | 0,0050 | 0,0309 | 0,0306 |
+| KL, agéntico | 0,0047 | 0,0110 | 0,0111 |
 | KL, short100 | no disponible | 0,0349 | 0,0338 |
 | GSM8K-200 | no disponible | 98,5% | 98,5% |
 | HumanEval | no disponible | 97,0-97,6% | 97,0% |
 
-Velocidad en 2x RTX PRO 6000 (tokens/s):
+| Velocidad (tokens/s) | Runtime CPU | Solo GPU |
+|---|---:|---:|
+| Codificación agéntica, 1 sesión | 277-289 | 224,1 |
+| Código, 1 stream (prompt 46K) | 214,8-223,2 | 172,8 |
+| Prefill fresco (40K tokens) | 14.333-15.244 | 11.157-11.467 |
+| 4 sesiones agénticas (agregado) | 154-159 | 110,4 |
+| 4 streams de 46K (agregado) | 470,0-505,2 | 362,9 |
 
-| Configuracion | Codigo agentico, 1 sesion | Codigo, 1 flujo (prompt de 46K) | Prefill fresco (40K tokens) | Agregado bajo carga | Contexto |
-|---|---:|---:|---:|---|---|
-| Runtime CPU (`CPU_EXPERTS=1`) | 277-289 | 214,8-223,2 | 14.333-15.244 | 4 sesiones agenticas: 154-159; cuatro flujos de 46K: 470,0-505,2 | Ventana de 1M; cache KV FP8 de 1,07M tokens en 2,81 GiB |
-| Solo GPU (por defecto) | 224,1 | 172,8 | 11.157-11.467 | 4 sesiones agenticas: 110,4; cuatro flujos de 46K: 362,9 | Ventana de 1M; cache KV FP8 de 1,07M tokens |
-
-A 1M tokens con el runtime CPU: un prompt de 1.040.034 tokens se procesa en prefill en 93 s (11.179 tokens/s), la aguja se encuentra y una llamada a herramienta posterior funciona, con unas 2,5 GB libres por tarjeta en el pico.
+A 1M tokens con runtime CPU: un prompt de 1.040.034 tokens se prellena en 93 s (11.179 tokens/s), se encuentra el "needle" y una llamada a herramienta posterior funciona, con unos 2,5 GB libres por tarjeta en el pico. Las cifras KL se midieron con top-512 logprobs sobre tres corpus de AtomicChat y el panel short100 de kyuz0; GSM8K-200 y HumanEval con thinking off y decodificación greedy. El KL agéntico de 0,011 nats se cita en el resumen como "mean KL 0.011 nats on agentic coding text".
 
 ## Requisitos de hardware
 
-- Dos GPU sm_120 (Blackwell) con 96 GB cada una, es decir, 192 GB de VRAM total, y un driver CUDA 13.
-- Aproximadamente 260 GiB de RAM de host libre y 340 GB de disco para el despliegue segun la guia de inicio rapido.
-- El runtime CPU opcional requiere un host x86_64 con AVX-512 (VNNI, VBMI, VBMI2), muchos nucleos y canales de memoria; es el modo mas rapido de servicio.
-- Despliegue mediante Docker con NVIDIA container toolkit, compilando la imagen de servicio `dsv41-flash-1017-exl3-3bpw-sm120` y los kernels `xmoe`, `xmoe_bulk`, `xmoe_do`, `xmoe_do_i8`, `fp8ar`, `rowtopk`, `sparse_mla_epilogue` y `mxfp8_pingpong` (unos 6 minutos de compilacion).
-- Servicio con vLLM en tensor-parallel 2 y API compatible con OpenAI en el puerto 8000.
-- El mismo paquete permite servir un nodo de 8x RTX PRO 6000 como dos replicas de 4 GPU con todos los expertos en VRAM, segun `docs/PROFILE-8x.md`.
-- No se indica compatibilidad con GPU de consumo; el requisito de 96 GB por tarjeta excluye las RTX 4090 y similares.
-- Throughput y latencia medidos: 277-289 tokens/s de salida en una sesion agentica y 14.333-15.244 tokens/s de prefill a 40K tokens con el runtime CPU.
+- VRAM: dos GPU sm_120 con 96 GB cada una (RTX PRO 6000 Blackwell). El pack ocupa 332 GB; un tercio de los expertos enrutados reside en RAM del host fijada.
+- RAM del host: aproximadamente 260 GiB libres.
+- Disco: unos 340 GB.
+- GPU recomendadas: 2× RTX PRO 6000 Blackwell (sm_120) para el despliegue documentado; un nodo de 8× RTX PRO 6000 puede servir dos réplicas de 4 GPU con todos los expertos en VRAM según `docs/PROFILE-8x.md`.
+- No cabe en GPU de consumo (RTX 4090, etc.): el requisito mínimo documentado es de dos tarjetas de 96 GB.
+- Opciones de despliegue: vLLM con tensor-parallel 2 mediante la receta Docker incluida (`recipe/serve/serve.sh`), API compatible con OpenAI en el puerto 8000; runtime de CPU opcional con `CPU_EXPERTS=1` sobre host AVX-512 (VNNI, VBMI, VBMI2); drafter especulativo opcional con `DS41_DRAFTER=code SPEC_K=7`.
+- Latencia y throughput: ver tabla de benchmarks; el prefill de 1M tokens tarda 93 s con runtime CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000 (este pack) | 218.691.507.682 | 1M | MIT | Hugging Face, safetensors, vLLM y exllamav3 | Cuantizacion EXL3 3 bits con FP8 en el resto; GSM8K-200 98,5%, HumanEval 97,0% |
-| DeepSeek-V4.1-Flash-1017 (modelo base) | no disponible | 1M (heredado) | no disponible | Hugging Face | Referencia de calidad del pack; KL de ruido 0,0047-0,0082 nats |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
+| diffbot/DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000 (este) | 218,7B (metadatos Hub) | 1M | EXL3 3 bits + FP8 | MIT | Hugging Face, 1589 descargas, 58 likes |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | no disponible en la información | 1M (según la model card del pack) | FP8 original | no disponible en la información | Hugging Face (referenciado como base) |
+| diffbot/DeepSeek-V4.1-Flash-EXL3-3bpw-2x-RTX-PRO-6000 | no disponible | no disponible | EXL3 3 bits (variante 3bpw) | no disponible | referenciado en la receta de descarga de la model card |
+
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, salvo la referencia del original 1017 usada como línea base de KL (0,0082 / 0,0050 / 0,0047 nats).
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce divergencia respecto al original: KL medio de 0,011 nats en texto agentico, 0,0309 en codigo y 0,0520 en texto neutro, frente al ruido de 0,0047-0,0082 del checkpoint original.
-- Un cambio en la ruta de decodificacion del runtime CPU no es bit-exacto (omite el enrutamiento de expertos para filas de borrador que se rechazan); se valido con teacher forcing y pruebas de comportamiento, no con igualdad bit a bit.
-- El prefill se mantiene bit-identico, pero la fidelidad global no equivale a la del modelo sin cuantizar.
-- Requiere hardware muy especifico: dos GPU Blackwell sm_120 de 96 GB, driver CUDA 13 y unos 260 GiB de RAM de host; no es desplegable en GPU de consumo.
-- El rendimiento depende del modo de servicio: el modo solo GPU es entre un 20% y un 25% mas lento en decodificacion que el runtime CPU en las cifras publicadas.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni tasas de alucinacion del modelo base en la informacion proporcionada.
-- La licencia MIT del pack no exime de verificar las condiciones del modelo base DeepSeek-V4.1-Flash-1017 para uso comercial.
-- El repositorio ocupa 1035,8 GB y el pack 332 GB, lo que exige planificacion de almacenamiento y descarga.
-- El drafter DSpark es opcional y esta orientado a codigo; su uso fuera de ese dominio no esta documentado.
+- Es una cuantización de 3 bits: aunque el KL es bajo (0,011-0,052 nats según corpus), existe degradación medible frente al checkpoint original, especialmente en texto neutro (KL 0,0520 frente a 0,0082).
+- Un cambio en el lado de decodificación no es bit-exacto: el runtime de CPU omite el enrutamiento de expertos para filas de draft que va a rechazar; la model card indica que pasó comprobaciones de acuerdo teacher-forced y de comportamiento agéntico, pero no es idéntico bit a bit.
+- Requisitos de hardware muy específicos: dos GPU sm_120 de 96 GB, driver CUDA 13, Docker con NVIDIA container toolkit, ~260 GiB de RAM de host y ~340 GB de disco; no es desplegable en GPU de consumo.
+- El runtime de CPU requiere un host x86_64 con AVX-512 (VNNI, VBMI, VBMI2) y muchos núcleos y canales de memoria; sin él, el rendimiento baja a las cifras de "solo GPU".
+- La compilación de kernels personalizados tarda unos 6 minutos y depende de la receta Docker incluida.
+- Las cifras de codificación agéntica en modo solo GPU se midieron con una versión anterior del cliente de replay que no enviaba las definiciones de herramientas, por lo que no son directamente comparables.
+- No se dispone de información sobre sesgos, idiomas soportados ni restricciones adicionales de uso comercial más allá de la licencia MIT declarada.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, requiere validación en producción.
+- El repo incluye componentes opcionales (drafter-code-k7, drafter-code-fp8) que pueden excluirse con `--exclude 'drafter-code-k7/*'`; su ausencia afecta a la decodificación especulativa, no al modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000
+- Hugging Face: https://huggingface.co/diffbot/DeepSeek-V4.1-Flash-EXL3-2.0bpw-2x-RTX-PRO-6000
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Documentacion de velocidad: `docs/SPEED.md` (en el repositorio)
-- Documentacion de fidelidad: `docs/FIDELITY.md` (en el repositorio)
-- Documentacion del drafter: `docs/DRAFTER.md` (en el repositorio)
-- Perfil para 8x RTX PRO 6000: `docs/PROFILE-8x.md` (en el repositorio)
-- Guia del runtime CPU: `recipe/cpuexp/README.md` (en el repositorio)
-- Explicacion del stack: `recipe/README.md` (en el repositorio)
-- Distribucion del pack: `docs/HOW-IT-FITS.md` (en el repositorio)
+- Documentación incluida en el repo: `docs/SPEED.md`, `docs/FIDELITY.md`, `docs/DRAFTER.md`, `docs/HOW-IT-FITS.md`, `docs/PROFILE-8x.md`, `recipe/README.md`, `recipe/cpuexp/README.md`
+- Scripts de verificación: `bench/needle-test.py`, `bench/test-toolcall.py`, `bench/test-image.py`
+- No se han encontrado otros enlaces (papers, blogs, demos) en la información proporcionada.

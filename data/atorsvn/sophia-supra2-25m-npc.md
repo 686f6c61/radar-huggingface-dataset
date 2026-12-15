@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Sophia-Supra2-25M-NPC es un modelo de lenguaje conversacional de muy pequeño tamano (25,37 millones de parametros) desarrollado por el usuario atorsvn y afinado a partir de SupraLabs/Supra2-Medium-Base, un modelo con arquitectura Qwen3. Su proposito es actuar como NPC (personaje no jugable) conversacional que se ejecuta integramente en el navegador mediante WebAssembly, sin necesidad de servidor ni conexion de red, con latencias de 55 a 122 ms por respuesta.
+Sophia-Supra2-25M-NPC es un modelo de lenguaje conversacional de 25,37 millones de parámetros desarrollado por el usuario atorsvn, obtenido mediante fine-tuning de SupraLabs/Supra2-Medium-Base (arquitectura Qwen3). Su propósito es funcionar como un NPC conversacional completamente offline que se ejecuta en el navegador mediante WebAssembly, sin necesidad de servidor backend, con latencias de entre 55 y 122 ms por respuesta.
 
-El modelo se presenta acompanado de un router hibrido neuro-simbolico (`sophia_router.js`) de micro-intenciones que aporta consistencia de personaje, recuerdo del nombre del usuario, hechos basicos del mundo, aritmetica exacta, reloj en vivo y tolerancia a errores tipograficos. Esta combinacion permite que un modelo de apenas 25M de parametros ofrezca un comportamiento conversacional util en un entorno de recursos extremadamente limitados.
+El modelo está diseñado para personajes con personalidad consistente, recuerdo del nombre del usuario, hechos básicos del mundo, aritmética exacta, reloj en vivo y tolerancia a errores tipográficos. Para ello combina el modelo neuronal con un router neuro-simbólico de micro-intenciones (`sophia_router.js`) de 0,1 ms que intercepta y resuelve consultas deterministas antes de invocar al modelo.
 
-Su relevancia actual reside en la demostracion de que es posible desplegar asistentes conversacionales con estado y capacidades de grounding en el propio cliente (navegador), sin backend, lo que abre la puerta a experiencias offline, privadas y de coste cero de inferencia. El modelo esta publicado bajo licencia Apache 2.0 y solo declara soporte para ingles.
+Su relevancia radica en demostrar que es posible desplegar un NPC conversacional funcional en el navegador con un presupuesto de parámetros mínimo (25M), cuantización Q6_K de 21 MB en GGUF y 29,11 MiB en formato WASM, lo que lo hace adecuado para juegos web, demos interactivas y aplicaciones de privacidad estricta donde los datos no pueden salir del dispositivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (7 capas, 512 dim, rope_theta=10000.0) |
+| Arquitectura | Transformer tipo Qwen3 (7 capas, dimensión 512, vocabulario 16.384, rope_theta=10000.0) |
 | Parametros totales | 25.371.008 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q6_K (GGUF y formato ASML v3 para WASM); safetensors en precision original |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | Q6_K (GGUF de 21 MB; WASM ASML v3 de 29,11 MiB); safetensors en precisión completa |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF (Q6_K), ASML v3 (.asmbin para WebAssembly) |
+| Formato de pesos | safetensors, GGUF (Q6_K), WASM (.asmbin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3 del modelo base Supra2-Medium-Base: un transformer de 7 capas con dimension oculta de 512, vocabulario de 16.384 tokens y `rope_theta` de 10000.0. Con 25,37M de parametros, se situa en el rango de los modelos "tiny" orientados a tareas acotadas y despliegue en dispositivos con recursos minimos.
+El modelo parte de SupraLabs/Supra2-Medium-Base, un transformer de arquitectura Qwen3 con 7 capas, dimensión de modelo de 512, vocabulario de 16.384 tokens y `rope_theta=10000.0`. Sobre esa base se realizó un fine-tuning conversacional utilizando el dataset `shubhamprakash108/simple-human-chat-10k` combinado con turnos limpios de personaje Sophia, tolerancia a errores tipográficos y datos de grounding, con un total de 5.659 ejemplos de entrenamiento y 250 de validación.
 
-El afinamiento se realizo sobre el dataset conversacional shubhamprakash108/simple-human-chat-10k, mezclado con turnos limpios de personaje Sophia, ejemplos de tolerancia a errores tipograficos y datos de grounding, resultando en 5.659 ejemplos de entrenamiento y 250 de validacion. La model card reporta una reduccion de la perdida de validacion de 3,2430 (modelo base) a 0,8593 tras la tercera epoca. El formato de prompt emplea etiquetas de contexto `<s>[CTX: {ctx}]`, seguido de `User:` y `Sophia:`, con BOS id 1 y EOS id 2. La decodificacion recomendada es temperatura 0,15, top_p 0,75 y top_k 8. El componente distintivo es el router neuro-simbolico externo (`sophia_router.js`), que intercepta micro-intenciones (aritmetica, hora, nombre de usuario, hechos) antes de delegar en el modelo, compensando asi la limitada capacidad parametrica del mismo.
+La innovación técnica principal no reside en el modelo neuronal sino en el router neuro-simbólico de micro-intenciones (`sophia_router.js`), que con 0,1 ms de latencia resuelve de forma determinista consultas de aritmética exacta, hora actual, recuperación del nombre del usuario y hechos básicos del mundo, derivando al modelo solo las consultas abiertas. El fine-tuning redujo la pérdida de validación de 3,2430 (base) a 0,8593 en la época 3. El prompt utiliza el formato `<s>[CTX: {ctx}]\nUser: {prompt}\nSophia: {response}</s>` con BOS id 1 y EOS id 2, y decodificación recomendada de `temperature=0.15`, `top_p=0.75`, `top_k=8`.
 
 ## Capacidades
 
-- Generacion de texto conversacional de un solo turno orientada a personaje (NPC).
-- Consistencia de persona mediante el router externo de micro-intenciones.
-- Recuerdo del nombre del usuario dentro de la sesion (gestionado por el router).
-- Aritmetica exacta y consulta de reloj en vivo mediante componentes simbolicos.
-- Tolerancia a errores tipograficos en la entrada del usuario.
-- Ejecucion 100% local en navegador via WebAssembly, sin backend.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: unicamente ingles.
-- Capacidades especiales: modo thinking, vision o audio no disponibles en el modelo (la sintesis de voz del Space asociado proviene de Pocket TTS de Kyutai, no del modelo).
+- Generación de texto conversacional en inglés con persona consistente (Sophia).
+- Recuerdo del nombre del usuario dentro de la conversación.
+- Respuestas a hechos básicos del mundo mediante grounding.
+- Aritmética exacta y consulta de la hora en vivo, resueltas por el router neuro-simbólico.
+- Tolerancia a errores tipográficos en la entrada del usuario.
+- Ejecución 100% local en el navegador vía WebAssembly, sin backend.
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
+- No dispone de tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- NPC en videojuegos web: el modelo puede integrarse en un juego HTML5/WebAssembly para dotar de dialogo a personajes no jugables sin servidor, aprovechando sus 55-122 ms de latencia por respuesta y su reducido tamano de 29,11 MiB.
-- Asistentes embebidos offline: aplicaciones de escritorio o web que requieran conversacion basica sin conexion ni coste de inferencia en la nube, gracias a su ejecucion local en WASM.
-- Demos educativas de IA en el navegador: permite ilustrar el funcionamiento de un LLM y de un router neuro-simbolico en entornos docentes sin infraestructura.
-- Prototipado rapido de personajes conversacionales: el formato de prompt con contexto `[CTX: ...]` y el router permiten definir persona y hechos del mundo de forma sencilla para pruebas de UX.
-- Kioscos o terminales interactivos de bajo coste: al ejecutarse en el cliente, se elimina la necesidad de GPU o backend, adecuado para dispositivos modestos.
-- Investigacion sobre grounding en modelos pequenos: sirve como banco de pruebas para estudiar como un router simbolico compensa las limitaciones de un modelo de 25M de parametros en tareas de exactitud (aritmetica, hora, memoria de nombre).
+- NPC en juegos web: el modelo se integra en un motor de juego basado en navegador y gestiona diálogos con personalidad fija a 85 ms de media por respuesta, sin infraestructura de servidor ni coste de inferencia en la nube.
+- Asistentes de atención en kioscos offline: en entornos sin conectividad (ferias, museos, comercios), el modelo responde consultas frecuentes sobre horarios, precios o indicaciones gracias al router determinista para datos exactos.
+- Demos interactivas de bajo coste: prototipos de personajes conversacionales que se despliegan como páginas estáticas en Hugging Face Spaces o CDN, con un peso total de 29,11 MiB en WASM.
+- Aplicaciones con requisitos de privacidad estricta: al ejecutarse íntegramente en el dispositivo, ninguna conversación del usuario abandona el navegador, lo que lo hace apto para contextos sanitarios, educativos o infantiles.
+- Formación y talleres sobre LLM en el navegador: por su tamaño reducido y su runtime WASM, sirve como ejemplo didáctico de cuantización Q6_K, fine-tuning de modelos pequeños y despliegue edge.
+- Chatbots de marca con voz: combinado con SupraTTS-1.0-Preview (TTS neuronal de 1,03M parámetros mencionado en la model card), permite un asistente hablado completamente local en el navegador.
 
 ## Benchmarks y rendimiento
 
@@ -55,47 +53,47 @@ El afinamiento se realizo sobre el dataset conversacional shubhamprakash108/simp
 |---|---|
 | Perdida de validacion (base) | 3,2430 |
 | Perdida de validacion (epoca 3) | 0,8593 |
-| Tasa de exito en evaluacion | 12/12 en Chromium WASM (0 errores de consola/pagina) |
-| Latencia media WASM monohilo | 85,0 ms (rango 55-122 ms) |
-| Tamano del modelo WASM (Q6_K) | 29,11 MiB |
-| Tamano del GGUF Q6_K | 21 MB |
+| Tasa de aprobacion evaluacion | 12/12 en Chromium WASM (0 errores de consola/pagina) |
+| Latencia WASM monohilo media | 85,0 ms (rango 55-122 ms) |
+| Tamano del artefacto WASM | 29,11 MiB (Q6_K .asmbin) |
+| Tamano GGUF | 21 MB (Q6_K) |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cuantizacion Q6_K (21 MB de pesos GGUF); en precision original los pesos safetensors ocupan aproximadamente 0,2 GB de repositorio.
-- GPU recomendadas: no requiere GPU; disenado para ejecucion en CPU, incluido WebAssembly en navegador.
-- Cabe en cualquier GPU consumer e incluso en CPU de movil o navegador de escritorio.
-- Opciones de despliegue: llama.cpp, Ollama (via GGUF Q6_K), runtime `llm.asm` de SupraLabs para WebAssembly, y el Space de demostracion en navegador.
-- Latencia y throughput: 85,0 ms de media por respuesta en WASM monohilo (rango 55-122 ms); throughput no disponible.
+- VRAM estimada para inferencia: inferior a 100 MB en Q6_K (21 MB de pesos GGUF más overhead de contexto y KV cache), apto para cualquier GPU o incluso CPU.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en navegador. En GPU, cualquier tarjeta consumer es sobrada (RTX 3060, RTX 4090, etc.).
+- Cabe en cualquier consumer GPU y en la mayoría de dispositivos móviles y navegadores modernos con soporte WebAssembly.
+- Opciones de despliegue: llama.cpp, Ollama (formato GGUF Q6_K), runtime WASM `llm.asm` de SupraLabs (formato `.asmbin`), y endpoints de Hugging Face.
+- Latencia y throughput: 85,0 ms de media por respuesta en WASM monohilo en Chromium (rango 55-122 ms); el router neuro-simbólico añade 0,1 ms en las consultas deterministas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
 |---|---|---|---|---|---|
-| Sophia-Supra2-25M-NPC | 25,37M | No disponible | Apache 2.0 | WASM, llama.cpp, Ollama | Router neuro-simbolico, solo ingles |
-| SupraLabs/Supra2-Medium-Base | 25,37M | No disponible | No disponible | llama.cpp, WASM | Modelo base sin afinamiento de personaje |
-| Modelos tiny tipo Qwen3 (variantes <100M) | Variable | Variable | Variable | llama.cpp, WASM | Alternativas genericas sin router ni persona |
+| Sophia-Supra2-25M-NPC | 25,37M | No disponible | Apache 2.0 | WASM, GGUF, safetensors | Fine-tuning conversacional de Supra2-Medium-Base con router neuro-simbólico |
+| SupraLabs/Supra2-Medium-Base | 25,37M | No disponible | No disponible | safetensors, GGUF | Modelo base sin fine-tuning conversacional ni router |
+| Modelos conversacionales de ~25M | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados de alternativas comparables |
 
-No se dispone de datos de benchmarks comparativos en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas.
+La comparativa directa con otros modelos de la misma categoría (NPC conversacionales de ~25M en navegador) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de 25M de parametros: capacidad de razonamiento y conocimiento del mundo muy limitada; depende del router externo para tareas de exactitud.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Longitud de contexto no especificada; probablemente muy reducida, lo que limita conversaciones largas.
-- Riesgo de alucinacion elevado en preguntas abiertas o fuera del dominio de entrenamiento.
-- La calidad conversacional depende en gran medida del router `sophia_router.js`; sin el, el comportamiento del modelo puede degradarse notablemente.
-- Entrenado con un dataset pequeno (5.659 ejemplos), lo que puede introducir sesgos y limitar la diversidad de respuestas.
-- Licencia Apache 2.0 permite uso comercial, pero no se ofrecen garantias sobre exactitud o idoneidad para produccion.
-- Sin soporte de tool calling ni de agentes multi-paso.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- La longitud de contexto no está especificada en la model card, lo que dificulta planificar conversaciones largas.
+- El rendimiento en conocimiento factual abierto es limitado por su tamaño (25M parámetros); las respuestas sobre hechos del mundo dependen en gran medida del router y del grounding, no del modelo neuronal.
+- Riesgo de alucinación en consultas abiertas fuera del dominio conversacional entrenado.
+- El dataset de entrenamiento es de chat humano simple (10k ejemplos), por lo que el modelo puede degradarse ante temas técnicos, código o razonamiento complejo.
+- No dispone de tool calling ni capacidades de agente, por lo que no es apto para pipelines automatizados que requieran invocar herramientas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Supra2-Medium-Base tiene licencia no disponible en la información proporcionada; conviene verificar la compatibilidad de licencias antes de uso comercial.
+- El router neuro-simbólico (`sophia_router.js`) es un componente JavaScript externo al modelo; su comportamiento y cobertura de intenciones deben auditarse antes de producción.
+- El modelo está pensado para personajes tipo NPC; usarlo como asistente generalista no es su caso de uso previsto.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/atorsvn/Sophia-Supra2-25M-NPC
-- Demo en navegador (Space): https://huggingface.co/spaces/atorsvn/sophia-offline-super8
 - Modelo base: https://huggingface.co/SupraLabs/Supra2-Medium-Base
-- Organizacion SupraLabs: https://huggingface.co/SupraLabs
-- Dataset de conversacion: https://huggingface.co/datasets/shubhamprakash108/simple-human-chat-10k
-- Pocket TTS de Kyutai: https://huggingface.co/kyutai/pocket-tts
+- Dataset de entrenamiento: https://huggingface.co/datasets/shubhamprakash108/simple-human-chat-10k
+- Demo en navegador (Space): https://huggingface.co/spaces/atorsvn/sophia-offline-super8
+- Organización SupraLabs: https://huggingface.co/SupraLabs

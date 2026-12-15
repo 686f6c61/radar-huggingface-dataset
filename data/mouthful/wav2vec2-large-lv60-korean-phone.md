@@ -2,89 +2,84 @@
 
 ## Resumen
 
-El modelo `mouthful/wav2vec2-large-lv60-korean-phone` es un reconocedor de fonemas (phone recognizer) para coreano, desarrollado por el usuario Mouthful como componente del motor de pronunciación de su juego homónimo. Se trata de un fine-tuning del checkpoint `facebook/wav2vec2-lv-60-espeak-cv-ft`, un wav2vec2-large preentrenado sobre Libri-Light y ajustado originalmente sobre Common Voice, que aquí se especializa en la transcripción fonética del coreano con un inventario de etiquetas de estilo MFA (Montreal Forced Aligner), donde se distinguen consonantes tensas, vocales y codas finales.
+`mouthful/wav2vec2-large-lv60-korean-phone` es un modelo de reconocimiento de fonemas (phone recognition) para coreano, desarrollado por el usuario mouthful como componente del juego de pronunciación Mouthful. Se trata de un ajuste fino del modelo base `facebook/wav2vec2-lv-60-espeak-cv-ft`, un wav2vec2-large preentrenado por Meta sobre Libri-Light y afinado en Common Voice, que el autor adapta al dominio fonético del coreano mediante unas 90 horas de audio con licencias abiertas.
 
-La relevancia del modelo es acotada pero clara: no es un sistema de reconocimiento de voz general, sino una herramienta de evaluación fonética que permite comparar la pronunciación de un hablante con la esperada y detectar qué sonidos concretos se han producido. Con unos 315 millones de parámetros y un repositorio de 1,3 GB en safetensors, el modelo es ligero y desplegable en hardware modesto.
+El modelo resuelve la tarea de transcripción fonética automática (no ASR de texto, sino salida de tokens telefónicos estilo MFA): recibe audio en coreano y devuelve una secuencia de fonemas con convenciones específicas para el coreano (por ejemplo, distinción entre consonantes tensas `G`/`GG`/`Kh`, vocales `A`/`EO`/`EU`, y codas `k`/`t`/`p` separadas de las onsets). Es relevante porque permite evaluar la pronunciación de un hablante a nivel de sonido, algo necesario en aplicaciones de aprendizaje de idiomas, corrección de acento o juegos educativos.
 
-El modelo se publica bajo licencia Apache-2.0 y solo declara soporte para coreano. No hay pipeline declarado en Hugging Face ni resultados de benchmarks más allá del error de fonemas retenido del 9,06 % reportado por el autor.
+Con 315 millones de parámetros y un repositorio de 1,3 GB en formato safetensors, el modelo está orientado a investigación y aplicaciones de nicho más que a despliegue masivo. Su licencia Apache-2.0 permite uso comercial, aunque el autor exige mantener los créditos y avisos de atribución al redistribuir.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2-large (transformer convolucional + encoder transformer, preentrenamiento auto-supervisado) |
+| Arquitectura | wav2vec2 (transformer encoder sobre representaciones convolucionales de audio); base `facebook/wav2vec2-lv-60-espeak-cv-ft` |
 | Parametros totales | 315.482.795 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de entrada típica de wav2vec2 de unos 10 s a 16 kHz) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de PyTorch, no documentada por el autor) |
+| Longitud de contexto | no disponible (ventana de audio de wav2vec2, típicamente limitada a clips cortos; no especificada en la ficha) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | coreano (ko) |
-| Licencia | Apache-2.0 |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de wav2vec2-large: un extractor de características convolucional que convierte la onda de audio en una secuencia de representaciones latentes, seguido de un encoder transformer que produce estados contextuales, sobre los que se aplica una cabeza de clasificación de fonemas. El modelo parte de `facebook/wav2vec2-lv-60-espeak-cv-ft`, que ya incorpora un vocabulario fonético basado en eSpeak, lo que facilita el ajuste a un inventario de fonemas específico del coreano.
+El modelo es un ajuste fino de `facebook/wav2vec2-lv-60-espeak-cv-ft`, un wav2vec2-large con 315 millones de parámetros. La arquitectura wav2vec2 combina un extractor de características convolucional con un encoder transformer que procesa representaciones de audio auto-supervisadas; en este caso, el cabezal de salida se reentrena para predecir tokens fonéticos del coreano en lugar de caracteres o palabras.
 
-El ajuste fino se realizó sobre aproximadamente 90 horas de audio con licencias abiertas: Zeroth-Korean (CC BY 4.0), FLEURS coreano (CC BY 4.0), Common Voice coreano (CC0) y los fragmentos de YODAS coreano con subtítulos manuales (CC BY 4.0), filtrando los clips de YODAS que no coincidían con la predicción de un modelo entrenado con el resto de datos. Las etiquetas se obtuvieron aplicando las reglas de g2pK a la transcripción para derivar la pronunciación y dividirla en el conjunto de tokens MFA-style (G/GG/Kh, A/EO/EU, codas k/t/p separadas de las onsets). El autor indica que no se usó ningún corpus privado ni de investigación restringida y que los scripts de entrenamiento y preparación de manifiestos están en el repositorio del juego.
+El ajuste fino se realizó sobre aproximadamente 90 horas de audio con licencias abiertas: Zeroth-Korean (CC BY 4.0), FLEURS Korean (CC BY 4.0), Common Voice Korean (CC0) y YODAS Korean en fragmentos con subtítulos manuales (CC BY 4.0). Las etiquetas no son transcripciones ortográficas, sino transcripciones de pronunciación derivadas con las reglas de g2pK y segmentadas en el conjunto de tokens fonéticos del modelo. El autor declara que no se entrenó con corpus privados ni de solo investigación. No se indica en la información disponible si hubo fases de RLHF, DPO ni detalles sobre la composición exacta por dataset.
 
 ## Capacidades
 
-- Reconocimiento de fonemas del coreano con inventario MFA-style, incluyendo distinción de consonantes tensas y codas finales.
-- Evaluación de pronunciación: permite comparar la secuencia de fonemas producida con la esperada para detectar errores concretos.
-- Procesamiento de audio a 16 kHz con ventana de entrada típica de wav2vec2.
-- Salida a nivel de frame alineable con la transcripción esperada.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-step.
-- Capacidad multilingüe limitada al coreano; el modelo base tenía cobertura multilingüe vía eSpeak, pero el fine-tuning está especializado en coreano.
-- No dispone de modo thinking, visión ni audio generativo.
+- Reconocimiento de fonemas en coreano a partir de audio, con salida de tokens telefónicos estilo MFA.
+- Distinción de consonantes tensas (`G`/`GG`/`Kh`), vocales (`A`/`EO`/`EU`) y codas (`k`/`t`/`p`) separadas de onsets.
+- Evaluación de pronunciación a nivel de sonido, pensada para detectar qué fonemas ha emitido un hablante.
+- Integración en aplicaciones de juego o práctica de pronunciación (caso de uso declarado por el autor).
+- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes.
+- No se documenta soporte multilingüe: solo coreano.
+- No se documentan modos especiales (thinking, audio adicional, etc.).
 
 ## Casos de uso
 
-- Evaluación de pronunciación en juegos y aplicaciones educativas: el modelo escucha al jugador y devuelve la secuencia de fonemas producida, lo que permite al motor del juego comparar con la esperada y puntuar o corregir sonidos concretos. Es el caso de uso original del autor.
-- Herramientas de aprendizaje de coreano para extranjeros: integrado en una app, permite detectar confusiones típicas entre consonantes tensas y laxas (G/GG/Kh) o entre codas (k/t/p) y ofrecer retroalimentación específica.
-- Investigación fonética y lingüística: alineamiento forzado y extracción de inventarios fonéticos en corpus de coreano con licencias abiertas, usando el modelo como etiquetador automático.
-- Anotación semiautomática de corpus: generación de transcripciones fonéticas para conjuntos de audio coreano que carecen de ese nivel de anotación, con revisión humana posterior.
-- Sistemas de verificación de pronunciación en entornos de logopedia o entrenamiento oral, donde se necesita una señal fonética por frame y no una transcripción ortográfica.
-- Preprocesamiento para pipelines de síntesis de voz o reconocimiento de voz: la salida fonética puede alimentar modelos de TTS o de corrección de ASR en coreano.
-- Filtrado de calidad de datasets de audio: detectar clips cuya pronunciación no coincide con la transcripción esperada y descartarlos.
+- Juegos y aplicaciones de aprendizaje de coreano: el modelo permite comprobar si el jugador ha pronunciado los fonemas objetivo, comparando la secuencia de tokens emitida con la esperada. Es adecuado porque trabaja directamente a nivel de fonema y no depende de un ASR de texto intermedio.
+- Corrección de pronunciación para estudiantes de coreano: al recibir la secuencia de fonemas, la aplicación puede señalar qué sonido concreto se ha confundido (por ejemplo, una tensa por una lax) y dar retroalimentación específica.
+- Evaluación automática de acento y articulación: en investigación fonética, sirve para medir la tasa de error de fonemas de hablantes no nativos frente a nativos, usando la salida de tokens como métrica objetiva.
+- Herramientas de anotación fonética: el modelo puede preetiquetar audios coreanos en corpus de investigación y acelerar el trabajo manual de transcripción telefónica.
+- Análisis de calidad de grabaciones y TTS: permite comparar la pronunciación de un sistema de síntesis de voz con la de referencia a nivel de fonema, detectando errores de articulación.
+- Integración en pipelines de práctica oral para plataformas educativas: al ser un modelo de 315 M de parámetros y licencia Apache-2.0, puede desplegarse en infraestructura propia sin restricciones comerciales, siempre que se mantengan los créditos.
 
 ## Benchmarks y rendimiento
 
-El autor reporta un error de fonemas (phone error rate) del 9,06 % sobre los clips de desarrollo retenidos de Zeroth y FLEURS. No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no son aplicables a un modelo de reconocimiento fonético.
+El único dato publicado en la información disponible es la tasa de error de fonemas (phone error rate) en los clips de desarrollo de Zeroth/FLEURS: 9,06 %. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 | Metrica | Valor | Conjunto |
 |---|---|---|
-| Phone error rate | 9,06 % | Zeroth/FLEURS dev (held-out) |
+| Phone error rate | 9,06 % | Zeroth/FLEURS dev |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 1,3 GB de pesos más activaciones; en la práctica, menos de 4 GB en fp16.
-- Cabe en GPU de consumo: RTX 3060, RTX 4060, RTX 4090 y similares con 6 GB o más; también en CPU para audio corto.
-- GPU recomendadas para producción: A10, L4, A100 o H100 si se procesa audio en lote a gran escala.
-- Opciones de despliegue: PyTorch con `transformers` (clase `Wav2Vec2ForCTC` o equivalente), ONNX Runtime, o `torchaudio`; no se documenta soporte específico de vLLM, llama.cpp, Ollama o TGI, que no están orientados a modelos de audio de este tipo.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y del tamaño del lote.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 315 M de parámetros, en fp32 ocuparía aproximadamente 1,3 GB de pesos, y en fp16 alrededor de 0,65 GB, más el overhead de activaciones y del extractor convolucional.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, el modelo cabe en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, y también en GPUs de datacenter (A100, H100) si se necesita procesar lotes grandes.
+- Cabe en consumer GPU: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM libre, aunque el dato no está confirmado en la ficha.
+- Opciones de despliegue: no documentadas en la información disponible; al ser un modelo de la familia wav2vec2 con pesos safetensors, es compatible con bibliotecas estándar de Hugging Face Transformers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| mouthful/wav2vec2-large-lv60-korean-phone | 315 M | audio ~10 s a 16 kHz | coreano | Apache-2.0 | Fine-tuning fonético para coreano |
-| facebook/wav2vec2-lv-60-espeak-cv-ft | ~315 M | audio ~10 s a 16 kHz | multilingüe (eSpeak) | Apache-2.0 | Modelo base, no especializado en coreano |
-| facebook/wav2vec2-large-xlsr-53 | ~300 M | audio ~10 s a 16 kHz | multilingüe | Apache-2.0 | Alternativa multilingüe para ASR/fonemas |
-| Modelos ASR coreanos comerciales (p. ej. Whisper large-v3) | ~1,5 B | audio 30 s | multilingüe | MIT | Transcripción ortográfica, no fonética; no comparable directamente |
+No se dispone de datos comparativos publicados en la información proporcionada. Como referencia estructural, el modelo base `facebook/wav2vec2-lv-60-espeak-cv-ft` comparte arquitectura y tamaño (315 M de parámetros) pero está orientado a fonemas multilingües en convención espeak, no específicamente al coreano. No se han encontrado en la información disponible otros reconocedores de fonemas coreanos comparables con métricas publicadas.
 
-No se dispone de comparativas de rendimiento publicadas entre estos modelos en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mouthful/wav2vec2-large-lv60-korean-phone | 315 M | no disponible | 9,06 % PER (Zeroth/FLEURS dev) | Apache-2.0 | Hugging Face |
+| facebook/wav2vec2-lv-60-espeak-cv-ft | 315 M | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| Otros reconocedores de fonemas coreanos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo solo cubre coreano; su uso con otros idiomas producirá salidas sin sentido.
-- El inventario de fonemas es específico (MFA-style con g2pK) y no coincide necesariamente con otros esquemas fonéticos; hay que mapear las etiquetas antes de integrarlo.
-- Riesgo de alucinación fonética en audio ruidoso, con acentos no estándar o con solapamiento de hablantes; el error retenido del 9,06 % es sobre clips de desarrollo relativamente limpios.
-- Sesgos potenciales derivados de los corpus de entrenamiento (Common Voice, FLEURS, Zeroth, YODAS): pueden estar sobrerrepresentados ciertos registros, géneros o variedades del coreano.
-- La licencia Apache-2.0 permite uso comercial, pero el autor pide mantener el aviso de licencia y los créditos de los corpus al redistribuir.
-- No es un modelo de lenguaje: no admite tool calling, agentes ni generación de texto.
-- No hay pipeline declarado en Hugging Face ni documentación sobre cuantización, lo que puede complicar el despliegue en entornos con restricciones de memoria.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
+- Sesgos conocidos: no documentados por el autor; al entrenarse con corpus abiertos (Zeroth, FLEURS, Common Voice, YODAS), puede heredar sesgos de dominio, acento y calidad de grabación de esas fuentes.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero el modelo puede producir secuencias de fonemas incorrectas en audio ruidoso, con solapamiento de hablantes o fuera del dominio de entrenamiento.
+- Limitaciones de contexto o idioma: solo coreano; no se documenta soporte para otros idiomas ni para audio de larga duración (wav2vec2 suele procesar clips cortos).
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor exige mantener el aviso de licencia y los créditos de los datasets y del modelo base al redistribuir.
+- Caveats para producción: el modelo tiene 50 descargas y 0 likes en el momento de la ficha, lo que sugiere poca validación comunitaria; no hay pipeline declarado en el Hub ni documentación de cuantizaciones o despliegue; conviene validar el PER en el dominio concreto de producción antes de integrarlo.
+- El modelo está pensado para reconocimiento de fonemas, no para transcripción de texto: no debe usarse como ASR de palabras sin un paso adicional de decodificación.
 
 ## Enlaces
 

@@ -2,105 +2,100 @@
 
 ## Resumen
 
-Kairos Phronesis 2.0 Nano es un modelo de decision bilingue (ingles y portugues de Brasil) de 1.078 millones de parametros, afinado por el autor independiente Walkowicz a partir de la base IFM/K2-Horizon-0.9B. No es un modelo de proposito general al uso: esta especializado en tomar decisiones calibradas de una sola pasada sobre opciones presentadas, con capacidad explicita de abstenerse cuando la evidencia es insuficiente. Se distribuye principalmente en formato GGUF para su uso con llama.cpp y Ollama.
+Kairos Phronesis 2.0 Nano es un modelo de decisión bilingüe (inglés y portugués de Brasil) de 1.078 millones de parámetros, desarrollado por Walkowicz como un fine-tune de IFM/K2-Horizon-0.9B. Su propósito no es la generación de texto abierta, sino la toma de decisiones calibrada en un único paso ("system-one"): dado un conjunto de opciones, el modelo selecciona una respuesta y, cuando corresponde, se abstiene de responder. Se distribuye en formato GGUF para su uso con llama.cpp y Ollama.
 
-El modelo se entrena mediante una combinacion de SFT con alineamiento contrastivo de logits sobre opciones, GRPO con verificacion por reglas y ejecucion (RLVR), y un proceso de calibracion posterior. Segun la model card, esta orientado a lo que el autor denomina "system-one": respuestas rapidas, de baja latencia (57,7 ms reportados) y con probabilidades calibradas, mas que a la generacion de texto largo o al razonamiento multi-paso.
-
-Su relevancia practica esta en el nicho: modelos pequenos y calibrados para enrutamiento, clasificacion con abstención y toma de decisiones automatizada donde la latencia y la fiabilidad de la confianza importan mas que la calidad literaria. La licencia Apache 2.0 facilita su integracion comercial.
+El modelo se entrena mediante SFT con alineación contrastiva de logits de opción (solo en la parte de completación) seguido de GRPO con RLVR verificado por ejecución y reglas. La model card reporta mejoras sustanciales sobre el modelo base: 48,19 en el Decision Index Public Probe de 14 tareas (frente a 24,57), 58,84 % en Hanno DecisionBench (frente a 43,26 %) y 60,00 % en Gauntlet 2.0 de 80 casos bilingües. Es relevante porque propone un enfoque de modelo pequeño, calibrado y con abstención activa para tareas de decisión estructurada, un nicho distinto al de los LLM generativos convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (fine-tune de IFM/K2-Horizon-0.9B) |
-| Parametros totales | 1.078.285.824 (1,08B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes no detalladas en la informacion disponible) |
-| Idiomas soportados | en, pt (portugues de Brasil) |
+| Arquitectura | Transformer (fine-tune de IFM/K2-Horizon-0.9B); detalles internos no disponibles |
+| Parametros totales | 1.078.285.824 (~1,08 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (variantes concretas no disponibles en la informacion proporcionada) |
+| Idiomas soportados | Ingles (EN) y portugues de Brasil (PT-BR), reparto 50/50 en entrenamiento |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 5,1 GB); safetensors en el modelo base |
+| Formato de pesos | GGUF (repo de 5,1 GB; probablemente incluye varias cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de IFM/K2-Horizon-0.9B, un transformer decoder-only de aproximadamente 1,08B parametros, y se afina con un pipeline en tres fases descrito en la model card: primero un SFT con perdida solo en la completacion (completion-only SFT) y alineamiento contrastivo de logits sobre opciones en una sola pasada; despues GRPO con recompensas verificadas por ejecucion y reglas (RLVR); y finalmente un ajuste de calibracion. El conjunto de entrenamiento es bilingue con una mezcla declarada 50,0% EN / 50,0% PT-BR y "cero destilacion", es decir, sin datos generados por otros modelos.
+El modelo parte del checkpoint IFM/K2-Horizon-0.9B y se especializa mediante un pipeline de tres etapas descritas en la model card: alineación contrastiva de logits de opción en una sola pasada, SFT con pérdida calculada solo sobre la completación (completion-only SFT) y GRPO con RLVR verificado por ejecución y por reglas. El entrenamiento es "zero-distillation" y mantiene un reparto equilibrado del 50,0 % en inglés y 50,0 % en portugués de Brasil.
 
-La innovacion principal es el diseno "dual-mode" con abstención activa: el modelo aprende a emitir una decision entre opciones o a declarar que no puede decidir, y a acompanar la decision con una confianza calibrada (se reportan ECE de 0,0467 en calibracion y 0,1117 en Hanno DecisionBench). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni la longitud de contexto soportada.
+La innovación principal es el enfoque de "decision model" o "system-one": en lugar de generar texto libre, el modelo evalúa opciones y produce una decisión calibrada, con capacidad de abstención activa cuando la confianza es baja. La model card reporta métricas de calibración (ECE de 0,0467 en el conjunto de calibración y 0,1117 en Hanno DecisionBench) y una latencia de 57,7 ms a temperatura T=0,9. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni detalles internos de la arquitectura del modelo base.
 
 ## Capacidades
 
-- Decision de una sola pasada entre opciones presentadas, con salida estructurada (88% de formato JSON valido en Gauntlet 2.0).
-- Abstención activa: puede declarar que no dispone de evidencia suficiente en lugar de forzar una respuesta (6/14 casos de abstención correcta reportados).
-- Calibracion de confianza: probabilidades acompanadas de metricas ECE y NLL, utiles para umbrales en produccion.
-- Bilingue EN / PT-BR con mezcla de entrenamiento equilibrada.
-- Modo dual (decision rapida y modo con mayor deliberacion, segun la nomenclatura "dual-mode" de la model card).
-- Generacion de texto conversacional basica (pipeline text-generation).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision ni audio en la informacion disponible.
+- Toma de decisiones sobre opciones múltiples en una sola pasada, con salida estructurada (88 % de JSON válido en Gauntlet 2.0).
+- Abstención activa: el modelo puede declinar responder (6/14 casos de abstención en Gauntlet 2.0).
+- Calibración de confianza, con métricas ECE y NLL reportadas.
+- Razonamiento de un solo paso ("system-one"), orientado a decisión rápida más que a cadenas de pensamiento largas.
+- Bilingüe inglés y portugués de Brasil.
+- Consistencia ante pares de casos ("twins"): 5/7 en Gauntlet 2.0.
+- Integración con llama.cpp y Ollama mediante GGUF.
+- No se menciona soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en pipelines: dado un mensaje de usuario y un conjunto de intents, el modelo elige la ruta con una confianza calibrada y se abstiene cuando la peticion es ambigua, lo que permite derivar a un humano o a un modelo mayor.
-- Clasificacion con abstención en moderacion de contenido: el umbral sobre la confianza calibrada (ECE bajo) permite fijar tasas de derivacion a revision manual de forma controlada.
-- Triaje de tickets de soporte en portugues de Brasil e ingles: clasificacion rapida (latencia reportada de 57,7 ms) de categoria y prioridad, con abstención en casos limite.
-- Guardarraíl de decisiones en agentes: antes de ejecutar una accion costosa o irreversible, el modelo verifica si la evidencia disponible respalda la accion y bloquea o escala cuando no.
-- Evaluacion de respuestas candidatas en sistemas RAG: seleccionar entre varias respuestas generadas la mas consistente con el contexto y abstenerse si ninguna lo esta.
-- Despliegue en el borde o en CPU: con 1,08B parametros en GGUF cabe en entornos sin GPU dedicada mediante llama.cpp u Ollama, adecuado para prefilter local de decisiones antes de llamar a un modelo en la nube.
-- Investigacion en calibracion y RLVR: base pequena y reproducible para experimentos de alineamiento contrastivo y recompensas verificadas.
+- Enrutamiento y clasificación de decisiones en pipelines: el modelo puede elegir entre opciones predefinidas (categorías, acciones, etiquetas) en una sola pasada con latencia de decenas de milisegundos, adecuado para servicios de alta concurrencia.
+- Sistemas de abstención en producción: gracias a su capacidad de abstención activa y calibración, puede integrarse como filtro que derive casos inciertos a revisión humana en lugar de forzar una respuesta.
+- Atención al cliente en portugués de Brasil: clasificación de intenciones y selección de respuestas o acciones entre opciones cerradas, con soporte bilingüe EN/PT-BR.
+- Validación de decisiones en flujos de negocio: evaluación de opciones con salida JSON (88 % válido) para integrarse en sistemas que consumen respuestas estructuradas.
+- Evaluación comparativa de modelos de decisión: útil como referencia pequeña y calibrada en investigación sobre RLVR, GRPO y alineación contrastiva de logits.
+- Despliegue en entornos con recursos limitados: con ~1,08 B de parámetros en GGUF, puede ejecutarse en CPU o GPU de consumo para tareas de decisión embebidas.
+- Moderación o triaje de contenido: selección entre categorías de acción (aprobar, rechazar, escalar) con umbral de confianza calibrado.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card (no verificados de forma independiente):
+| Benchmark | Resultado | Modelo base | Diferencia |
+|---|---|---|---|
+| Decision Index Public Probe (14 tareas) | 48,19 | 24,57 | +23,62 |
+| Decision Index, 5 tareas | 39,53 | No disponible | No disponible |
+| Decision Index, casos no vistos | 34,20 | No disponible | No disponible |
+| Hanno DecisionBench | 58,84 % | 43,26 % | +15,58 pp |
+| Gauntlet 2.0 (80 casos) | 60,00 % | No disponible | No disponible |
+| Gauntlet 2.0, JSON válido | 88 % | No disponible | No disponible |
+| Gauntlet 2.0, twins | 5/7 | No disponible | No disponible |
+| Gauntlet 2.0, abstención | 6/14 | No disponible | No disponible |
+| Hanno DecisionBench, ECE | 0,1117 | No disponible | No disponible |
+| Hanno DecisionBench, NLL | 1,4431 | No disponible | No disponible |
+| Calibración ECE (conjunto de calibración) | 0,0467 | No disponible | No disponible |
+| Latencia (T=0,9) | 57,7 ms | No disponible | No disponible |
 
-| Benchmark | Kairos Phronesis 2.0 Nano | Base IFM/K2-Horizon-0.9B |
-|---|---|---|
-| Decision Index Public Probe (14 tareas) | 48,19 | 24,57 |
-| Decision Index, subconjunto 5 tareas | 39,53 | no disponible |
-| Decision Index, tareas no vistas | 34,20 | no disponible |
-| Hanno DecisionBench | 58,84% | 43,26% |
-| Gauntlet 2.0 (80 casos bilingues) | 60,00% | no disponible |
-| Gauntlet 2.0, formato JSON valido | 88% | no disponible |
-| Gauntlet 2.0, twins | 5/7 | no disponible |
-| Gauntlet 2.0, abstención | 6/14 | no disponible |
-| ECE (Hanno DecisionBench) | 0,1117 | no disponible |
-| NLL (Hanno DecisionBench) | 1,4431 | no disponible |
-| ECE de calibracion | 0,0467 | no disponible |
-| Latencia | 57,7 ms | no disponible |
-
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,1 GB en FP16 para los pesos; entre 0,6 y 0,9 GB con cuantizaciones GGUF de 4-8 bits, mas overhead de contexto KV.
-- Cabe en cualquier GPU consumer con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.) y en CPU modesta.
-- GPU de datacenter (A100, H100) innecesarias; el modelo esta pensado para despliegue ligero.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia estandar.
-- Latencia reportada por el autor: 57,7 ms por decision en el entorno de evaluacion (hardware no especificado). Throughput no disponible.
+- VRAM estimada: para un modelo de ~1,08 B de parámetros en GGUF, las cuantizaciones de 4 bits ocupan aproximadamente 0,6-0,8 GB y las de 8 bits alrededor de 1,1-1,3 GB; el repo completo ocupa 5,1 GB por incluir varias variantes.
+- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM es suficiente; también es viable en CPU.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3050, RTX 4060, RTX 4090 o integradas con memoria compartida, y en equipos sin GPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp y Ollama (mencionados en los tags); también compatible con endpoints estándar de Hugging Face (tag endpoints_compatible).
+- Latencia y throughput: la model card reporta 57,7 ms de latencia a T=0,9; no se especifica el hardware de medición ni el throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kairos Phronesis 2.0 Nano | 1,08B | no disponible | Decision calibrada con abstención, EN/PT | Apache 2.0 | GGUF en Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K (segun modelo base) | Instrucciones generales multilingue | Apache 2.0 | safetensors y GGUF |
-| SmolLM2-1.7B-Instruct | 1,7B | 8K (segun modelo base) | Instrucciones generales | Apache 2.0 | safetensors y GGUF |
-| Gemma 3 1B IT | 1B | 32K (segun modelo base) | Instrucciones generales | Gemma license | safetensors y GGUF |
+| Kairos Phronesis 2.0 Nano | ~1,08 B | No disponible | Decision model calibrado, EN/PT-BR | Apache 2.0 | GGUF en Hugging Face |
+| IFM/K2-Horizon-0.9B (base) | ~0,9 B | No disponible | LLM generativo base | No disponible | Hugging Face |
+| Alternativas de decision model de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparacion directa es limitada: los modelos de la tabla son de proposito general y no publican metricas de decision calibrada comparables. Kairos se distingue por la abstención activa y la calibracion, no por capacidades generativas generales.
+No se dispone de información sobre modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Especializado en decision entre opciones; su rendimiento en generacion abierta, codigo o matematicas no esta documentado y probablemente sea limitado dado su tamano.
-- Solo ingles y portugues de Brasil; el castellano no esta soportado explicitamente.
-- Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; los conjuntos (Decision Index, Hanno DecisionBench, Gauntlet 2.0) parecen ser propios.
-- Longitud de contexto no documentada: no debe asumirse una ventana amplia en produccion.
-- Riesgo de alucinacion en tareas fuera de su dominio de decision; la abstención no garantiza correccion cuando decide responder.
-- La calibracion reportada puede degradarse fuera de la distribucion de entrenamiento; conviene revalidar umbrales con datos propios.
-- Sesgos no documentados en la model card; al ser un fine-tune sobre base de terceros, hereda los sesgos de IFM/K2-Horizon-0.9B.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base debe cumplir su propia licencia; verificar la de IFM/K2-Horizon-0.9B antes de desplegar.
+- El modelo está especializado en decisión sobre opciones; no es un LLM generativo general y su rendimiento en tareas de texto abierto, código o matemáticas no está documentado.
+- Solo soporta inglés y portugués de Brasil; no hay soporte declarado de castellano ni de otros idiomas.
+- La longitud de contexto no está disponible, lo que impide planificar su uso en conversaciones o documentos largos.
+- Riesgo de alucinación no evaluado en la información disponible; la abstención activa mitiga parcialmente la confianza excesiva, pero no la elimina.
+- Las métricas de benchmarks proceden de la propia model card y de conjuntos propios (Decision Index, Hanno DecisionBench, Gauntlet 2.0), sin comparación con benchmarks estándar ni verificación independiente.
+- La latencia reportada (57,7 ms) no indica el hardware utilizado, por lo que no es directamente extrapolable.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base IFM/K2-Horizon-0.9B, cuya licencia no está disponible en la información proporcionada.
+- El repo tiene 0 likes y 2.470 descargas en el momento de la consulta; el ecosistema de validación externa es limitado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Walkowicz/kairos-phronesis-2.0-nano
+- Hugging Face: https://huggingface.co/Walkowicz/kairos-phronesis-2.0-nano
+- Benchmarks detallados: https://huggingface.co/Walkowicz/kairos-phronesis-2.0-nano/blob/main/BENCHMARK.md
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-0.9B
-- BENCHMARK.md (referenciado en la model card): https://huggingface.co/Walkowicz/kairos-phronesis-2.0-nano/blob/main/BENCHMARK.md
-- No se han encontrado papers, blogs ni repositorios adicionales en la informacion disponible.

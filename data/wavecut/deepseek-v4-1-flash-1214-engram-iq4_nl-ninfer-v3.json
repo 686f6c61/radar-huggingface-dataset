@@ -5,7 +5,7 @@
   "author": "WaveCut",
   "url": "https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-v3",
   "created_at": "2026-12-14T17:50:16.000Z",
-  "updated_at": "2026-12-14T20:20:04.000Z",
+  "updated_at": "2026-12-15T08:42:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all",
+  "renamed_at": "2026-12-15T09:16:55.078Z",
   "benchmarks": [],
   "sources": []
 }

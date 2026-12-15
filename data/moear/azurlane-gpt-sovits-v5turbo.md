@@ -2,116 +2,108 @@
 
 ## Resumen
 
-AzurLane-GPT-SoVITS-V5turbo es un conjunto de pesos de ajuste fino (fine-tune) sobre GPT-SoVITS, el sistema de síntesis de voz (TTS) de referencia del proyecto RVC-Boss, especializado en clonación de voz con pocos segundos de referencia. Lo publica el usuario Moear en Hugging Face y está entrenado con las voces japonesas y chinas de los personajes del videojuego Azur Lane: cubre 902 personajes de tipo "navío" (舰船) más la locutora TB, con 933 identificadores de voz distintos en el conjunto de entrenamiento.
+AzurLane-GPT-SoVITS-V5turbo es un conjunto de pesos experimentales de síntesis de voz (text-to-speech) con clonación de voz, obtenido mediante ajuste fino del modelo base lj1995/GPT-SoVITS (variante V5turbo) sobre un corpus de voces del videojuego Azur Lane. Lo publica el usuario Moear en Hugging Face y su propósito es reproducir el timbre de los personajes del juego usando una única arquitectura GPT + SoVITS compartida, donde el timbre se controla mediante un audio de referencia por personaje.
 
-El modelo no es un LLM generativo de texto, sino un sistema TTS de dos etapas: un módulo autorregresivo (GPT, en el argot del proyecto) que predice tokens semánticos a partir del texto y de una referencia de audio, y un módulo SoVITS que convierte esos tokens en forma de onda. El repositorio incluye los pesos del GPT ajustado (15 épocas, ~155 MB cada una), dos LoRA de SoVITS de rango 32 (~76 MB cada una) y depende del modelo base lj1995/GPT-SoVITS, que hay que descargar por separado.
+El modelo cubre 933 identificadores de voz de entrenamiento (902 ID de navío más voces TB) con 50.759 clips y aproximadamente 138,3 horas de audio, mayoritariamente en japonés (49.727 clips) con una minoría en chino (1.032 clips). El repositorio ocupa 2,5 GB e incluye los checkpoints GPT de las épocas 1 a 15, dos LoRA de SoVITS de rango 32 y metadatos auxiliares (tabla de voces, CSV de hablantes para Neiroha y sumas SHA256).
 
-Es relevante para quien necesite doblaje o generación de voz de personajes concretos sin entrenar desde cero: basta con cambiar el audio de referencia (3-10 segundos) para cambiar de personaje manteniendo el mismo juego de pesos. La model card incluye una evaluación con métricas objetivas (ERes2NetV2 y WavLM para similitud de timbre, tasa de error de transcripción para dicción) sobre 16 voces y 40 frases de retención, lo que permite comparar el ajuste con el modelo oficial.
+Es relevante ahora porque la variante V5turbo de GPT-SoVITS introduce un nuevo pipeline de inferencia (paso de 4, CFG 0) y porque el autor publica una evaluación comparativa reproducible frente al modelo oficial en cero muestras, con métricas de similitud de timbre (ERes2NetV2, WavLM) y tasas de error de transcripción. Los resultados muestran que el ajuste fino mejora la similitud de timbre en japonés pero no supera al modelo oficial en tasa de error, lo que convierte al repositorio en un caso de estudio útil sobre los compromisos del ajuste fino en TTS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-SoVITS V5turbo (TTS en dos etapas: módulo autorregresivo GPT + SoVITS con cond/DiT/refcode y vocoder) |
-| Parametros totales | no disponible (pesos GPT ~155 MB por época; LoRA SoVITS ~76 MB con rank 32) |
+| Arquitectura | GPT-SoVITS V5turbo (GPT autorregresivo + SoVITS, con HuBERT y BERT como codificadores de referencia) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (referencia de audio de 3-10 segundos por síntesis) |
-| Tipos de cuantizacion | exportación a GGUF F16 documentada (AR GGUF ~149,3 MiB); cuantizaciones de menor precisión no documentadas |
-| Idiomas soportados | japonés (ja) y chino (zh) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | japonés (ja), chino (zh) |
 | Licencia | no disponible |
-| Formato de pesos | .ckpt (GPT), .pth (SoVITS y LoRA), GGUF (exportación del módulo AR) |
+| Formato de pesos | checkpoints PyTorch (`.ckpt` para GPT, `.pth` para SoVITS y vocoder) |
 
 ## Arquitectura y entrenamiento
 
-GPT-SoVITS es un pipeline TTS de dos componentes. El módulo GPT (autorregresivo) toma el texto fonetizado, lo combina con características semánticas extraídas de un audio de referencia mediante HuBERT y BERT, y genera tokens acústicos. El módulo SoVITS (variante V5turbo, con bloques cond, DiT y refcode) transforma esos tokens en audio final a través de un vocoder. La innovación práctica del sistema es la clonación zero-shot y few-shot: con una referencia de 3-10 segundos se obtiene la voz objetivo sin reentrenar. Este repositorio aporta el ajuste fino del módulo GPT sobre voces de Azur Lane y dos LoRA de SoVITS de rango 32.
+El modelo sigue la arquitectura GPT-SoVITS en su variante V5turbo: un componente GPT que modela la secuencia de tokens semánticos a partir del texto y de la referencia de audio, y un componente SoVITS (basado en VITS) que convierte esas representaciones en forma de onda mediante un vocoder. La entrada de referencia se procesa con HuBERT y BERT, de modo que el timbre del personaje se especifica en tiempo de inferencia con un clip de audio y su transcripción, sin necesidad de un modelo separado por personaje.
 
-El entrenamiento usó 50.759 grabaciones (~138,3 horas), de las cuales 49.727 son japonesas, 1.032 chinas y 114 de TB, procedentes del dataset Moear/AzurLane-Voice-20261118. El ajuste se hizo sobre la versión upstream de GPT-SoVITS con commit 6d51ffceafbf. Se conservan las 15 épocas del GPT y dos épocas del LoRA de SoVITS; en la evaluación, el GPT de la época 15 con el SoVITS oficial supera en similitud de timbre japonesa (ERes2NetV2 0,8170) al zero-shot oficial (0,8079), aunque este último obtiene mejor tasa de error de kana (4,01 % frente a 5,29 %). El autor documenta verificación de tensores publicados frente a originales y limpieza de rutas locales de entrenamiento.
+El ajuste fino se realizó sobre el snapshot de datos `Moear/AzurLane-Voice-20261118` (commit `39d126bfbaf30311b0518ca8549cc820fc98d92c`), con 50.759 clips y unas 138,3 horas de audio en 933 voces de entrenamiento. Se conservan los checkpoints GPT de las épocas 1 a 15 y dos LoRA de SoVITS de rango 32 (épocas 1 y 2). La inferencia de evaluación se ejecutó con 4 pasos y CFG 0. El autor indica que las LoRA de SoVITS dependen de la misma versión de los pesos oficiales de SoVITS, y que la combinación recomendada para empezar es GPT época 15 con el SoVITS oficial V5turbo.
 
 ## Capacidades
 
 - Síntesis de voz (text-to-speech) en japonés y chino a partir de texto.
-- Clonación de voz zero-shot y few-shot con referencia de 3-10 segundos.
-- Cambio de personaje sin recargar pesos: se sustituye únicamente el audio de referencia entre los 902 personajes cubiertos más TB.
-- Control de idioma de síntesis independiente del idioma de la referencia (la evaluación incluye 14 frases chinas sintetizadas con referencia japonesa).
-- Exportación del módulo autorregresivo a GGUF F16 para inferencia en gsv.cpp (Vulkan/CPU) con API HTTP `/tts`.
-- Integración con la WebUI de GPT-SoVITS para inferencia local.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada más allá de la referencia de voz.
+- Clonación de voz mediante audio de referencia: un mismo par GPT + SoVITS sirve para todos los personajes y el timbre se selecciona con el clip de referencia y su transcripción.
+- Control de variantes de voz: el conjunto de datos incluye etiquetas separadas de idioma y de variante (doblaje chino, segunda voz japonesa y voces TB), con entradas independientes en la tabla de voces.
+- Reproducción de 902 identificadores de navío más 114 clips de TB.
+- Integración con el servidor local de GPT-SoVITS (API en `http://127.0.0.1:9880`) en modo de hablante.
+- Integración con el cliente Neiroha mediante un conjunto de voces importado (`azurlane-voices-v5turbo`) y una tabla CSV de hablantes.
+- No dispone de tool calling, razonamiento multi-paso, visión ni otras capacidades de modelo de lenguaje: es exclusivamente un modelo de voz.
 
 ## Casos de uso
 
-- Doblaje de contenido de fan para Azur Lane: dado un guion en japonés o chino, se sintetiza la voz de cada personaje usando como referencia un clip de 3-10 segundos del juego; el mismo juego de pesos sirve para los 902 personajes cambiando solo la referencia.
-- Generación de voces para mods y vídeos: la WebUI de GPT-SoVITS permite iterar rápido sobre el texto y la referencia, y el paquete gsv.cpp ofrece una API `/tts` para automatizar la generación por lotes desde scripts.
-- Pruebas de concepto de clonación de voz con pocos datos: útil para investigadores que quieran evaluar la calidad de un fine-tune de GPT-SoVITS sobre un dominio acotado (voces de personajes) frente al modelo oficial zero-shot, con la tabla de métricas de la model card como referencia.
-- Despliegue en hardware sin GPU dedicada: la ruta gsv.cpp con Vulkan o CPU y pesos GGUF permite ejecutar el módulo AR en equipos modestos, aunque el autor advierte que la síntesis extremo a extremo por Vulkan y la conversión del LoRA de SoVITS no se han probado.
-- Comparación de estrategias de ajuste: el repositorio conserva las 15 épocas del GPT y dos LoRA de SoVITS, lo que permite reproducir la comparativa de la model card (GPT 15 + SoVITS oficial frente a combinaciones con LoRA) con referencias propias.
-- Generación de audio de referencia para pipelines de evaluación TTS: las métricas documentadas (ERes2NetV2, WavLM, tasa de error de transcripción) y los ficheros de resultados (`reports/evaluation-summary.json`) sirven como base para montar un banco de pruebas de voces de personajes.
+- Doblaje de contenido de fans de Azur Lane: el modelo permite generar líneas nuevas con la voz de un personaje concreto seleccionando su clip de referencia de la tabla de voces, útil para vídeos, mods o audiolibros no comerciales.
+- Prototipado de asistentes con voz de personaje: mediante el servidor local en el puerto 9880 y el modo de hablante, un asistente conversacional puede emitir respuestas con una voz consistente a lo largo de la sesión.
+- Investigación sobre clonación de voz de pocos disparos: el repositorio incluye checkpoints de 15 épocas y dos LoRA de SoVITS, lo que permite estudiar el efecto del número de épocas y del ajuste de SoVITS sobre la similitud de timbre y la inteligibilidad.
+- Evaluación reproducible de TTS: los informes `evaluation-summary.json`, `result.json` e `input-digest.json` y las sumas SHA256 permiten replicar la comparativa frente al modelo oficial con las mismas 40 frases y 16 voces.
+- Generación de audio multilingüe para un mismo personaje: el corpus incluye 1.032 clips en chino, de modo que se puede sintetizar en chino con referencia japonesa (escenario de clonación entre idiomas) o con referencia china.
+- Integración en pipelines de contenido: la API local de GPT-SoVITS permite encadenar la síntesis con herramientas de edición o de generación de vídeo, seleccionando el hablante por ID desde el CSV de Neiroha.
+- Creación de bancos de voces para juegos o mods: la tabla `voices.json` con `reference.preset_path`, `reference.text` y `reference_language` facilita construir un catálogo de voces reutilizable.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 16 voces y 24 frases japonesas más 16 chinas de retención. Cada celda de timbre muestra ERes2NetV2 / WavLM (mayor es mejor); la dicción se mide como tasa de error de transcripción automática (menor es mejor).
+El autor publica una comparativa sobre 16 voces y 40 frases reservadas (24 en japonés y 16 en chino), con las mismas referencias de audio para todas las configuraciones. En chino, 14 de las 16 frases usan referencia japonesa, por lo que la métrica refleja principalmente clonación entre idiomas. Las columnas de timbre son similitud ERes2NetV2 / WavLM (más alto es mejor); las de error son tasas de error de transcripción automática (más bajo es mejor).
 
-| Combinación de pesos | Timbre ja (ERes2NetV2 / WavLM) | Error kana ja | Timbre zh (ERes2NetV2 / WavLM) | Error carácter zh |
+| Configuración | Timbre japonés (ERes2NetV2 / WavLM) | Error kana japonés | Timbre chino (ERes2NetV2 / WavLM) | Error carácter chino |
 |---|---:|---:|---:|---:|
 | V2ProPlus (ja 12+8, zh 14+8) | 0,7935 / 0,9197 | 5,87 % | 0,7131 / 0,9251 | 4,13 % |
-| V5turbo oficial zero-shot | 0,8079 / 0,9278 | 4,01 % | 0,7201 / 0,9332 | 2,87 % |
+| Oficial V5turbo cero muestras | 0,8079 / 0,9278 | 4,01 % | 0,7201 / 0,9332 | 2,87 % |
 | GPT 15 + SoVITS oficial | 0,8170 / 0,9242 | 5,29 % | 0,7130 / 0,9282 | 4,85 % |
-| GPT oficial + LoRA SoVITS 2 | 0,7440 / 0,9212 | 4,15 % | 0,6223 / 0,9259 | 2,51 % |
-| GPT 12 + LoRA SoVITS 2 | 0,7476 / 0,9259 | 6,29 % | 0,6263 / 0,9275 | 2,51 % |
-| GPT 15 + LoRA SoVITS 1 | 0,7566 / 0,9182 | 4,86 % | 0,6224 / 0,9210 | 5,21 % |
-| GPT 15 + LoRA SoVITS 2 | 0,7590 / 0,9202 | 4,29 % | 0,6187 / 0,9259 | 5,57 % |
-| V5dev oficial zero-shot | 0,8116 / 0,9216 | 4,15 % | 0,7638 / 0,9228 | 3,05 % |
+| GPT oficial + SoVITS LoRA 2 | 0,7440 / 0,9212 | 4,15 % | 0,6223 / 0,9259 | 2,51 % |
+| GPT 12 + SoVITS LoRA 2 | 0,7476 / 0,9259 | 6,29 % | 0,6263 / 0,9275 | 2,51 % |
+| GPT 15 + SoVITS LoRA 1 | 0,7566 / 0,9182 | 4,86 % | 0,6224 / 0,9210 | 5,21 % |
+| GPT 15 + SoVITS LoRA 2 | 0,7590 / 0,9202 | 4,29 % | 0,6187 / 0,9259 | 5,57 % |
 
-Lectura de los datos según el autor: el GPT de la época 15 con SoVITS oficial mejora la similitud ERes2NetV2 en japonés respecto al zero-shot oficial, pero pierde en WavLM y en tasa de error de kana; las LoRA de SoVITS reducen la similitud de timbre de forma notable. La evaluación se hizo con 4 pasos de inferencia y CFG 0. No hay benchmarks de latencia o throughput publicados.
+Lectura de los datos: la configuración GPT 15 + SoVITS oficial obtiene la mejor similitud ERes2NetV2 en japonés (0,8170 frente a 0,8079 del oficial en cero muestras), pero empeora la tasa de error de kana (5,29 % frente a 4,01 %) y la similitud WavLM (0,9242 frente a 0,9278). En chino, el modelo oficial en cero muestras gana en ambas métricas de timbre y en tasa de error. Las configuraciones con LoRA de SoVITS reducen de forma notable la similitud ERes2NetV2 (hasta 0,6187 en chino), aunque en algunos casos mejoran la tasa de error de carácter (2,51 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el módulo GPT pesa ~155 MB por época y el LoRA SoVITS ~76 MB, pero el pipeline completo requiere además el SoVITS oficial, HuBERT, BERT y vocoder, cuyo consumo conjunto no se documenta.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- GPU de consumo: la ruta gsv.cpp con Vulkan o CPU está pensada para equipos sin GPU dedicada; el autor no confirma qué modelos concretos funcionan ni con qué rendimiento.
-- Despliegue: WebUI de GPT-SoVITS (Python) para inferencia completa; gsv.cpp (paquete Windows con GUI y API HTTP `/tts`, backend Vulkan/CPU) para la ruta GGUF; exportador `tools/export_gguf/export.py` para convertir el `.ckpt` a GGUF F16.
-- Latencia y throughput: no disponibles. La model card solo indica 4 pasos de inferencia y CFG 0 en la evaluación, sin tiempos.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 2,5 GB, pero no se detalla el consumo en memoria de cada componente (GPT, SoVITS, HuBERT, BERT y vocoder).
+- GPU recomendadas: no disponible. El autor no publica requisitos de GPU ni tiempos de inferencia.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible. El flujo de instalación descrito está orientado a Windows mediante el paquete portable Neiroha-GPT-SoVITS V1.1.0, sin especificar hardware mínimo.
+- Opciones de despliegue: servidor local de GPT-SoVITS (`start_portable.bat serve`, API en `http://127.0.0.1:9880`), WebUI oficial de GPT-SoVITS (`python webui.py`) y cliente Neiroha con proveedor GPT-SoVITS en modo de hablante. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. Solo se indica que la evaluación se realizó con 4 pasos de muestreo y CFG 0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Datos de entrenamiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AzurLane-GPT-SoVITS-V5turbo (este) | Fine-tune GPT-SoVITS V5turbo | ja, zh | Voces de personajes de Azur Lane, 902 personajes | no disponible | Hugging Face, 2,5 GB |
-| GPT-SoVITS V5turbo oficial (lj1995) | Modelo base TTS | multi (incluye ja, zh) | Clonación zero-shot genérica | no disponible en la información | Hugging Face, pesos separados |
-| GPT-SoVITS V2ProPlus | Versión anterior del mismo proyecto | multi | Clonación zero-shot | no disponible en la información | Hugging Face |
-| GPT-SoVITS V5dev | Versión de desarrollo | multi | Clonación zero-shot | no disponible en la información | Hugging Face |
+| AzurLane-GPT-SoVITS-V5turbo | TTS con clonación (GPT-SoVITS V5turbo ajustado) | ja, zh | 50.759 clips, ~138,3 h, 933 voces | no disponible | Hugging Face, 0 descargas, 2 likes |
+| lj1995/GPT-SoVITS (V5turbo oficial) | TTS con clonación, cero muestras | no disponible en la información | no disponible | no disponible en la información | Hugging Face (modelo base) |
+| AzurLane-GPT-SoVITS-v2ProPlus | TTS con clonación (versión anterior del mismo autor) | no disponible en la información | no disponible en la información | no disponible | Hugging Face (referenciado en la model card) |
 
-En la evaluación de la model card, el V5turbo oficial zero-shot supera a este fine-tune en tasa de error de dicción en ambos idiomas y en WavLM, mientras que el fine-tune gana en ERes2NetV2 japonés (0,8170 frente a 0,8079). El V5dev oficial obtiene mejor timbre chino (0,7638) que todas las variantes evaluadas. No se dispone de comparación con otros sistemas TTS comerciales ni con arquitecturas distintas en la información proporcionada.
+Frente al modelo base oficial, el ajuste fino gana en similitud ERes2NetV2 en japonés (0,8170 frente a 0,8079) pero pierde en WavLM y en tasa de error de kana (5,29 % frente a 4,01 %); en chino pierde en las tres métricas. Frente a la versión anterior V2ProPlus, la configuración GPT 15 + SoVITS oficial mejora la similitud ERes2NetV2 en japonés (0,8170 frente a 0,7935) y en chino (0,7130 frente a 0,7131, prácticamente igual), mientras que la tasa de error de kana empeora (5,29 % frente a 5,87 % en V2ProPlus, es decir, mejora ligeramente) y la de carácter chino empeora (4,85 % frente a 4,13 %).
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar el uso comercial; los personajes, voces y guiones de Azur Lane pertenecen a sus titulares, como recuerda el propio autor.
-- El ajuste no mejora de forma uniforme al modelo oficial: pierde en tasa de error de kana y en WavLM en japonés, y las LoRA de SoVITS reducen la similitud de timbre de forma clara (ERes2NetV2 ~0,62-0,76 frente a ~0,81 del oficial).
-- Solo cubre japonés y chino; no hay soporte documentado de otros idiomas.
-- La evaluación se limita a 16 voces y 40 frases de retención, con 14 frases chinas sintetizadas con referencia japonesa; los resultados pueden no generalizar a otras referencias o a voces fuera del conjunto.
-- La ruta gsv.cpp solo está validada en la exportación AR: la síntesis extremo a extremo por Vulkan y la conversión del LoRA de SoVITS no se han probado.
-- Dependencia de pesos externos: hay que descargar el SoVITS oficial, HuBERT, BERT y vocoder de lj1995/GPT-SoVITS; sin ellos el repositorio no es autónomo.
-- Riesgo de uso indebido en suplantación de voz de personajes con derechos; el autor no documenta mecanismos de marca de agua ni de consentimiento.
-- Sin datos publicados de latencia, throughput ni VRAM del pipeline completo, lo que dificulta planificar un despliegue en producción.
+- El propio autor califica los pesos como experimentales y recomienda, para japonés, empezar por el V5turbo oficial en cero muestras antes que por este ajuste fino.
+- El ajuste fino no mejora de forma uniforme al modelo oficial: en chino pierde en similitud de timbre y en tasa de error de carácter, y en japonés empeora la tasa de error de kana.
+- Las LoRA de SoVITS empeoran la similitud ERes2NetV2 respecto al SoVITS oficial en todas las configuraciones evaluadas, según los datos del autor.
+- La evaluación en chino usa en 14 de 16 casos referencias en japonés, por lo que mide sobre todo clonación entre idiomas y no rendimiento nativo en chino.
+- La licencia no está declarada en el repositorio, lo que impide determinar si se permite el uso comercial; debe consultarse con el autor antes de cualquier uso en producción.
+- Los derechos sobre las voces, diálogos y personajes del juego pertenecen a sus titulares; el autor remite a la descripción del conjunto de datos para las cuestiones de procedencia.
+- El modelo es solo de voz: no procesa texto como un LLM ni admite tool calling, agentes o razonamiento multi-paso.
+- No hay datos publicados sobre sesgos, tasas de alucinación en la síntesis, comportamiento fuera de dominio ni latencia en producción.
+- Las dependencias de versión son estrictas: las LoRA de SoVITS requieren la misma versión de los pesos oficiales de SoVITS, y el flujo de entrenamiento y evaluación usa el commit `6d51ffceafbf` de GPT-SoVITS.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-V5turbo
-- Pesos por época: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-V5turbo/tree/main/weights
-- Checksums SHA-256: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-V5turbo/resolve/main/SHA256SUMS
-- Dataset de entrenamiento: https://huggingface.co/datasets/Moear/AzurLane-Voice-20261118
-- Snapshot del dataset: https://huggingface.co/datasets/Moear/AzurLane-Voice-20261118/tree/39d126bfbaf30311b0518ca8549cc820fc98d92c
-- Modelo base GPT-SoVITS: https://huggingface.co/lj1995/GPT-SoVITS
+- Repositorio en Hugging Face: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-V5turbo
+- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/Moear/AzurLane-Voice-20261118
+- Modelo base: https://huggingface.co/lj1995/GPT-SoVITS
 - Pesos preentrenados oficiales: https://huggingface.co/lj1995/GPT-SoVITS/tree/main
 - Repositorio GPT-SoVITS: https://github.com/RVC-Boss/GPT-SoVITS
+- Commit de referencia de GPT-SoVITS: https://github.com/RVC-Boss/GPT-SoVITS/commit/6d51ffceafbf240145619af4c92408a6e54b7924
 - Notas de la versión V5: https://github.com/RVC-Boss/GPT-SoVITS#v5-release-notes
-- Commit upstream usado: https://github.com/RVC-Boss/GPT-SoVITS/commit/6d51ffceafbf240145619af4c92408a6e54b7924
-- gsv.cpp: https://github.com/KakaruHayate/gsv.cpp
-- Paquete Windows de gsv.cpp: https://huggingface.co/KakaruHayate/GSV.CPP/tree/main/windows
-- Documentación de la API de gsv.cpp: https://github.com/KakaruHayate/gsv.cpp/blob/main/docs/api.md
-- Guía de uso y manifiesto de voces: https://github.com/KakaruHayate/gsv.cpp/blob/main/docs/usage.md#2-get-models
-- Exportador GGUF: https://github.com/KakaruHayate/gsv.cpp/blob/main/tools/export_gguf/README.md
-- Resultados de evaluación: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-V5turbo/blob/main/reports/evaluation-summary.json
-- Estadísticas de entrenamiento: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-V5turbo/blob/main/reports/training_inputs.json
-- Resultado del entrenamiento: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-V5turbo/blob/main/reports/result.json
-- Verificación de publicación del GPT: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-V5turbo/blob/main/reports/gpt-publish-verification.json
-- Verificación de publicación del SoVITS: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-V5turbo/blob/main/reports/sovits-publish-verification.json
+- Paquete portable Neiroha-GPT-SoVITS V1.1.0: https://github.com/Neiroha/Neiroha-GPT-SoVITS/releases/tag/V1.1.0
+- Cliente Neiroha: https://github.com/Neiroha/Neiroha/releases
+- Configuración del proveedor GPT-SoVITS en Neiroha: https://neiroha.github.io/workflow/providers/gpt-sovits
+- ZIP de referencias de todos los personajes: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus/resolve/40750a1e7c185d7b1f1a0ffb1d74bd7491a15de7/neiroha-all-characters.zip
+- Model card de la versión anterior: https://huggingface.co/Moear/AzurLane-GPT-SoVITS-v2ProPlus

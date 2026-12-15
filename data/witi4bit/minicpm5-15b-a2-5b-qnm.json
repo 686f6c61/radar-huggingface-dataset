@@ -5,7 +5,7 @@
   "author": "WiTi4Bit",
   "url": "https://huggingface.co/WiTi4Bit/MiniCPM5-15B-A2.5B-qnm",
   "created_at": "2026-12-14T14:02:35.000Z",
-  "updated_at": "2026-12-14T14:24:14.000Z",
+  "updated_at": "2026-12-15T00:02:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

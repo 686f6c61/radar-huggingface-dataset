@@ -2,99 +2,87 @@
 
 ## Resumen
 
-MiniMax-M4-Distill-MiniCPM-V-4.7-1B es un modelo de lenguaje de aproximadamente 1.000 millones de parametros (1.006.209.856 exactos) obtenido mediante destilacion de un modelo mayor de la familia MiniMax-M4 sobre la arquitectura MiniCPM-V 4.7. Lo publica el usuario RoosterGroup en Hugging Face como una build de prueba ("test") orientada a evaluacion, sin garantias de produccion. Combina capacidades de generacion de texto con entrada de imagen, ya que el proyector de vision se incluye sin modificar respecto al modelo base.
+MiniMax-M4-Distill-MiniCPM-V-4.7-1B-test-GGUF es una conversión a formato GGUF de un modelo destilado de 1B parámetros, publicado por el usuario RoosterGroup como build de pruebas. El modelo estudiante deriva de un proceso de destilación desde MiniMax-M4 hacia una arquitectura MiniCPM-V 4.7 de 1B, conservando el proyector de visión sin modificar respecto al modelo base, por lo que mantiene capacidad de entrada de imágenes. Está pensado para ejecutarse con llama.cpp y llama-server, con soporte declarado de un contexto de hasta 262.144 tokens.
 
-La relevancia practica de esta ficha esta en su empaquetado GGUF para llama.cpp: ofrece cuantizaciones Q4_K_M y BF16, junto con un tower de vision en F16, lo que permite ejecutar un modelo multimodal de 1B en tarjetas consumer de 8 GB de VRAM. El autor documenta mediciones reales de rendimiento y flags de despliegue, algo poco habitual en modelos de este tamano.
+La relevancia de esta ficha radica en que documenta un caso poco habitual: un modelo de 1B con ventana de contexto muy larga (262K), capacidades multimodales (visión) y modo de razonamiento opcional (etiquetas think en la variante v2), todo ello ejecutable en una GPU de 8 GB. El autor advierte explícitamente de que se trata de un build de evaluación sin garantías de producción, y detalla ajustes de llama-server medidos empíricamente (micro-batches, cuantización de KV cache, flash attention) necesarios para sostener contextos de 253K-262K tokens en hardware consumer.
 
-Se trata de un modelo conversacional (pipeline text-generation) con soporte declarado de chino e ingles, licencia MiniCPM y una variante v2 que habilita modo de razonamiento mediante etiquetas think. No es un modelo para produccion: el propio autor lo etiqueta como test build para uso en evaluacion.
+El repositorio incluye cinco archivos GGUF (cuantizaciones Q4_K_M y BF16 en dos versiones, más el proyector visual en F16) y una plantilla de chat con control de thinking por petición. La licencia es la MiniCPM Model License, de tipo "other", con restricciones que deben revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base MiniCPM-V 4.7) con proyector de vision |
-| Parametros totales | 1.006.209.856 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 262.144 tokens (configurado en llama-server con `-c 262144`) |
-| Tipos de cuantizacion | Q4_K_M, BF16, F16 (tower de vision); Q3 descartado por lentitud, Q2 descartado por calidad |
+| Arquitectura | no disponible (modelo estudiante destilado de MiniMax-M4 sobre base MiniCPM-V 4.7; incluye torre de visión) |
+| Parametros totales | 1B (según nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (configuración de llama-server documentada; estable hasta 253K en 8 GB) |
+| Tipos de cuantizacion | Q4_K_M (672 MB / 630 MB en v2), BF16 (2,02 GB / 1,88 GB en v2), F16 para el proyector visual (1,11 GB). Q3 medido más lento que Q4_K_M; Q2 produce salida corrupta |
 | Idiomas soportados | zh, en |
-| Licencia | minicpm-model-license (license: other) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | minicpm-model-license (tipo "other") |
+| Formato de pesos | GGUF (llama.cpp) + mmproj F16 para visión |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un estudiante de 1B destilado desde MiniMax-M4 sobre la base MiniCPM-V 4.7, que aporta la arquitectura transformer y el tower de vision. El proyector multimodal se conserva sin modificaciones respecto al modelo base, de modo que la entrada de imagen sigue funcionando en las conversiones GGUF. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esos datos no estan disponibles.
+No se dispone de detalles sobre la arquitectura interna más allá de lo que indica el nombre y la model card: se trata de un modelo estudiante de 1B parámetros obtenido por destilación desde MiniMax-M4 y montado sobre una base MiniCPM-V 4.7, con el proyector de visión incluido y sin modificar respecto al modelo base. El pipeline declarado es text-generation, aunque el repositorio conserva la torre de visión (archivo mmproj) y el autor confirma que la entrada de imágenes sigue funcionando.
 
-La innovacion tecnica destacable no esta en el entrenamiento sino en el empaquetado: el autor publica dos variantes (original y v2 con modo de razonamiento) y documenta empiricamente los limites de cuantizacion. Q3 resulta mas lento que Q4_K_M por sobrecarga de dequantizacion y Q2 produce salidas degeneradas, por lo que Q4_K_M se establece como suelo practico. Tambien se documenta que micro-batches grandes (`-b 2048 -ub 256` es la pareja que sobrevive) matan el proceso durante prefill alrededor de 175K tokens en una tarjeta de 8 GB, y que el contexto de 262K requiere unos 1,5 GB de KV cache en q8_0, legal solo junto a flash attention.
+La model card no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Sí se menciona que existe una variante v2 con modo de razonamiento (thinking) activable mediante `enable_thinking` en la plantilla de chat, y que la variante original se ejecuta con thinking desactivado por defecto en la configuración recomendada. El autor indica que las decisiones de cuantización se tomaron con mediciones reales: Q3 resultó más lento que Q4_K_M por sobrecarga de desquantización y Q2 generó salida inservible, por lo que Q4_K_M es el suelo práctico.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en chino e ingles.
-- Entrada de imagen: el tower de vision (mmproj F16) se incluye y funciona con llama.cpp.
-- Modo de razonamiento opcional en los ficheros v2, activable por peticion mediante etiquetas think.
-- Tool calling con sintaxis XML nativa de MiniCPM (`<tool_call><function=...><parameter=...>`), que requiere un shim para convertirse a `tool_calls` de OpenAI.
-- Contexto largo de hasta 262.144 tokens, util para documentos extensos o historiales largos.
-- Capacidades de codigo y matematicas: no documentadas explicitamente en la informacion disponible.
-- Capacidades de agente multi-paso: posibles via tool calling, pero limitadas por la ausencia de parser nativo en llama-server.
+- Generación de texto conversacional en chino e inglés, con plantilla de chat Jinja.
+- Entrada multimodal de imágenes mediante el proyector visual incluido (mmproj F16), heredado sin cambios del modelo base.
+- Modo de razonamiento opcional (etiquetas think) en los archivos v2, controlable por petición con `enable_thinking`.
+- Soporte de tool calling mediante sintaxis XML nativa de MiniCPM (`<tool_call><function=...><parameter=...>`), aunque llama-server no la parsea de forma nativa y devuelve los bloques dentro de `content` con `tool_calls: null`.
+- Contexto largo de hasta 262.144 tokens, con KV cache cuantizada en q8_0 y flash attention.
+- Capacidad de ejecución en GPU consumer de 8 GB con Q4_K_M (uso aproximado de 4,7 GB con `-ngl 99`).
+- No se documentan capacidades de audio, vídeo ni generación de imagen.
 
 ## Casos de uso
 
-- Evaluacion de destilacion: el propio proposito declarado del modelo es servir de banco de pruebas para medir cuanto de un modelo mayor se retiene en un estudiante de 1B; adecuado para experimentos academicos con presupuesto de VRAM minimo.
-- Asistente conversacional local en espanol/ingles/chino: con Q4_K_M (672 MB) cabe en cualquier GPU de 8 GB y permite desplegar un chatbot privado sin conexion, aunque el soporte de espanol no esta declarado.
-- Procesamiento de imagenes en local: gracias al mmproj F16 se puede hacer captioning, extraccion de texto de capturas o descripcion de imagenes en un portatil con GPU consumer, sin enviar datos a la nube.
-- Analisis de documentos largos: el contexto de 262K tokens permite ingerir manuales o expedientes completos en una sola pasada, con la salvedad de que prefill a esa longitud exige ajustar micro-batches.
-- Prototipado de agentes con tool calling: util para validar pipelines de agentes en local antes de escalar a modelos mayores, integrando el shim de ~50 lineas que extrae los bloques XML y devuelve `tool_calls` estandar.
-- Servicio compatible con OpenAI en hardware modesto: el autor mide 186 tok/s a traves de un proxy compatible con OpenAI, suficiente para demos interactivas o entornos de desarrollo.
-- Fine-tuning o experimentacion con cuantizaciones: los ficheros BF16 (1,88-2,02 GB) sirven de referencia de calidad para comparar perdidas de cuantizacion.
+- Evaluación de destilación de modelos grandes a 1B: el repositorio está pensado explícitamente como build de evaluación para medir cuánto conocimiento de MiniMax-M4 retiene un estudiante de 1B sobre base MiniCPM-V 4.7; adecuado para experimentos de comparación de calidad frente al modelo profesor.
+- Procesamiento de documentos largos en local: con 262K tokens de contexto y KV cache q8_0 (~1,5 GB), permite resumir o consultar contratos, informes o expedientes extensos en una GPU de 8 GB sin fragmentar el texto.
+- Descripción y análisis de imágenes en entornos con recursos limitados: el proyector visual F16 (1,11 GB) permite añadir entrada de imagen a un pipeline de chat local en llama-server mediante `--mmproj`, útil para prototipos de OCR asistido o moderación visual.
+- Agentes con tool calling en prototipos: el modelo emite la sintaxis XML nativa de MiniCPM; con un shim de ~50 líneas que extraiga los bloques y los convierta a `tool_calls` estándar de OpenAI, puede integrarse en frameworks de agentes. Es adecuado para validar flujos multi-paso antes de escalar a modelos mayores.
+- Asistente conversacional en chino e inglés con razonamiento bajo demanda: la variante v2 permite activar thinking por petición, útil para tareas de matemáticas o lógica donde se quiere trazabilidad del razonamiento sin pagar el coste en todas las consultas.
+- Despliegue en edge o estaciones de trabajo sin GPU dedicada de gama alta: con Q4_K_M (672 MB) y decodificación de ~180 tok/s en una RTX 2070 vía Vulkan, es viable para asistentes locales de bajo coste y demos interactivas.
+- Benchmarking de infraestructura llama.cpp: los parámetros medidos del autor (`-b 2048 -ub 256`, `-fa on`, `-ctk/-ctv q8_0`) sirven como configuración de referencia reproducible para probar estabilidad de prefill a 253K-262K tokens en tarjetas de 8 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). El autor solo aporta mediciones de throughput en una RTX 2070 con backend Vulkan:
-
-| Metrica | Valor medido |
-|---|---|
-| Prefill | ~1700 tok/s |
-| Decode a contexto corto | ~180 tok/s |
-| Throughput via proxy OpenAI-compatible | 186 tok/s |
-| VRAM usada con Q4_K_M y `-ngl 99` | ~4,7 GB de 8 GB |
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta métricas de inferencia medidas en una RTX 2070 con backend Vulkan: aproximadamente 1700 tok/s de prefill y 180 tok/s de decode en contexto corto, y 186 tok/s medidos a través de un proxy compatible con OpenAI. No hay datos de MMLU, HumanEval, GSM8K ni comparativas de calidad frente al modelo profesor o a modelos de tamaño similar.
 
 ## Requisitos de hardware
 
-- VRAM para Q4_K_M: ~4,7 GB con todos los layers en GPU (`-ngl 99`); cabe en tarjetas de 8 GB.
-- VRAM para BF16: ~2 GB de pesos mas KV cache; el contexto de 262K en q8_0 anade ~1,5 GB.
-- Tower de vision: 1,11 GB adicionales en F16.
-- GPU recomendadas: RTX 2070 (medido por el autor), cualquier GPU consumer de 8 GB o mas; A100/H100 no documentadas pero sobredimensionadas para 1B.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB como minimo; el autor cita explicitamente "8 GB cards".
-- Despliegue: llama.cpp (llama-server) con `-fa on -ctk q8_0 -ctv q8_0 --jinja`; compatible con clientes OpenAI via proxy. vLLM, TGI y Ollama no estan documentados en la informacion disponible.
-- Latencia: ~180 tok/s de decode en RTX 2070; prefill ~1700 tok/s.
+- VRAM estimada para inferencia: ~4,7 GB con Q4_K_M completamente en GPU (`-ngl 99`) en una tarjeta de 8 GB; el KV cache para 262K tokens en q8_0 requiere ~1,5 GB adicionales.
+- GPU recomendadas: cualquier GPU con 8 GB o más para Q4_K_M con contexto largo; BF16 (2,02 GB de pesos) requiere más margen y no se recomienda en tarjetas de 8 GB si se usa contexto extenso.
+- Cabe en GPU consumer: sí, en tarjetas de 8 GB como la RTX 2070 (medida por el autor) o superiores; el autor recomienda Q4_K_M específicamente para tarjetas de 8 GB.
+- Opciones de despliegue: llama.cpp / llama-server con `--mmproj` para visión, `--jinja` para plantilla de chat y `--chat-template-kwargs` para controlar thinking; compatible con endpoints OpenAI mediante proxy. No se documentan despliegues con vLLM, TGI ni Ollama.
+- Latencia y throughput: ~1700 tok/s de prefill y ~180 tok/s de decode en RTX 2070 (Vulkan), 186 tok/s a través de proxy OpenAI-compatible, en contexto corto.
+- Ajustes críticos medidos: `-b 2048 -ub 256` evita cierres silenciosos del proceso durante prefill alrededor de 175K tokens; `-ctk q8_0 -ctv q8_0` solo es válido junto con `-fa on`.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks para comparar rendimiento. Comparativa estructural con alternativas de tamano similar:
+No se dispone de datos de rendimiento ni de especificaciones verificadas de modelos comparables en la información proporcionada. La comparación cualitativa posible se limita a la categoría: modelos destilados de ~1B con soporte multimodal y contexto largo en formato GGUF. Alternativas de la misma categoría (como variantes MiniCPM-V de 1B-2B o modelos de visión-lenguaje pequeños en GGUF) no aparecen documentadas en esta búsqueda, por lo que no se puede establecer una tabla comparativa con parámetros, contexto, rendimiento y licencia sin inventar datos.
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
-|---|---|---|---|---|---|
-| MiniMax-M4-Distill-MiniCPM-V-4.7-1B | 1,006B | 262.144 | Si (vision) | minicpm-model-license | GGUF |
-| Qwen2.5-1.5B-Instruct | ~1,5B | 32.768 | No | Apache 2.0 | safetensors, GGUF |
-| Llama 3.2 1B Instruct | ~1,2B | 128.000 | No | Llama 3.2 Community | safetensors, GGUF |
-| SmolVLM-1.7B | ~1,7B | no disponible | Si (vision) | Apache 2.0 | safetensors |
-
-Los datos de contexto y licencia de las alternativas son de conocimiento general; los de rendimiento no estan disponibles para comparar.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniMax-M4-Distill-MiniCPM-V-4.7-1B-test-GGUF | 1B | 262.144 | minicpm-model-license | Hugging Face (GGUF) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Build de prueba: el autor declara explicitamente uso para evaluacion y ninguna garantia de produccion.
-- Licencia minicpm-model-license: revisar condiciones antes de uso comercial; no es una licencia permisiva tipo Apache.
-- Idiomas limitados a chino e ingles; el espanol no esta declarado y su calidad es incierta.
-- Tool calling no nativo en llama-server: sin el shim de ~50 lineas, los frameworks de agentes veran descripciones de acciones en lugar de llamadas reales.
-- Cuantizaciones por debajo de Q4_K_M no son viables: Q2 produce basura y Q3 es mas lento que Q4.
-- Riesgo de alucinacion propio de un modelo de 1B destilado; no se han publicado evaluaciones de fidelidad.
-- Contexto de 262K fragil en hardware modesto: micro-batches grandes matan el proceso en prefill alrededor de 175K tokens.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Solo 1 like y 1935 descargas: comunidad practicamente inexistente, sin soporte ni issues resueltos.
+- Build de pruebas: el autor declara explícitamente que es para evaluación y sin garantías de producción; no debe desplegarse en sistemas críticos sin validación propia.
+- Licencia MiniCPM Model License (tipo "other"): hay que revisar sus términos antes de cualquier uso comercial; no es una licencia permisiva estándar como Apache 2.0 o MIT.
+- Idiomas limitados a chino e inglés; no se garantiza calidad en castellano ni en otros idiomas.
+- Tool calling no parseado por llama-server: el modelo emite XML nativo de MiniCPM que llega dentro de `content` con `tool_calls: null`; sin un shim de extracción por regex, los frameworks de agentes verán descripciones de acciones en lugar de llamadas reales.
+- Cuantizaciones problemáticas: Q2 produce salida corrupta y Q3 es más lento que Q4_K_M por sobrecarga de desquantización; Q4_K_M es el mínimo práctico.
+- Estabilidad de contexto largo condicionada a flags concretos: micro-batches mayores provocaron cierres silenciosos del proceso en prefill alrededor de 175K tokens en 8 GB; solo `-b 2048 -ub 256` sobrevivió hasta 253K.
+- Riesgo de alucinación: no hay benchmarks publicados que cuantifiquen la fiabilidad del estudiante de 1B frente al modelo profesor; en tareas de razonamiento complejo cabe esperar degradación típica de la destilación agresiva.
+- Sin datos de sesgos, composición del dataset de entrenamiento ni proceso de alineación (RLHF/DPO), lo que impide evaluar riesgos de contenido.
+- El recuento de parámetros de 1B proviene del nombre del modelo y está marcado como no verificado por la plataforma; no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/RoosterGroup/MiniMax-M4-Distill-MiniCPM-V-4.7-1B-test-GGUF
-- Modelo base: https://huggingface.co/RoosterGroup/MiniMax-M4-Distill-MiniCPM-V-4.7-1B-test
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Hugging Face (repositorio GGUF): https://huggingface.co/RoosterGroup/MiniMax-M4-Distill-MiniCPM-V-4.7-1B-test-GGUF
+- Repositorio padre (modelo base): https://huggingface.co/RoosterGroup/MiniMax-M4-Distill-MiniCPM-V-4.7-1B-test
+- No se han encontrado en la búsqueda web papers, blogs, repositorios de código ni demos adicionales asociados a este modelo.

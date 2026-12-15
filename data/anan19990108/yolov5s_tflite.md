@@ -2,101 +2,85 @@
 
 ## Resumen
 
-YOLOv5s TFLite es una colección de cuatro exportaciones en formato TensorFlow Lite del detector de objetos YOLOv5s de Ultralytics, preparadas por el usuario anan19990108 (Andrew Chiao según la model card). El paquete ofrece variantes a 320 y 640 píxeles de resolución de entrada, cada una en precisión completa FP32 y en cuantización INT8, lo que permite desplegar detección de objetos en entornos sin GPU o con recursos muy limitados.
+`anan19990108/yolov5s_tflite` es un paquete de exportaciones en formato TensorFlow Lite (TFLite) del detector de objetos YOLOv5s, un modelo de vision por computador de una sola etapa desarrollado originalmente por Ultralytics. El repositorio, publicado por el usuario anan19990108, ofrece cuatro variantes: dos en punto flotante (FP32) a 320 y 640 pixeles de resolucion de entrada, y dos cuantizadas a INT8 (UINT8 en entrada) con las mismas resoluciones. El objetivo es facilitar el despliegue en dispositivos con recursos limitados (edge, movil, microcontroladores con LiteRT) sin necesidad de reexportar el modelo.
 
-El modelo resuelve el problema de llevar un detector YOLOv5 estándar a dispositivos de borde, navegadores o móviles mediante LiteRT (antes TensorFlow Lite). La variante cuantizada ocupa solo 7,35 MiB frente a los 27,77 MiB de la FP32, manteniendo las tres cabezas de detección con strides 8, 16 y 32 y 255 canales por cabeza (80 clases COCO más coordenadas y objectness).
+El modelo resuelve deteccion de objetos sobre las 80 clases de COCO. Su relevancia radica en que las exportaciones TFLite cuantizadas reducen el peso a 7,35 MiB, lo que permite inferencia en hardware modesto. No obstante, la propia model card advierte de que se trata de una referencia de investigacion e interfaz de tensores: la deteccion extremo a extremo no esta validada, la precision etiquetada no se ha publicado y los terminos de redistribucion de estas exportaciones historicas no estan resueltos.
 
-Es relevante porque permite ejecutar detección de objetos COCO en CPU pura con un consumo de memoria mínimo, aunque el propio autor advierte que no se han publicado métricas de precisión ni latencias medidas, y que los términos de licencia para redistribuir estas exportaciones históricas están sin verificar.
+La arquitectura subyacente es la red convolucional YOLOv5s (familia YOLOv5, version 5.0 del checkpoint), con tres cabezas de deteccion a strides 8, 16 y 32 y 255 canales por cabeza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN YOLOv5s (Ultralytics), exportada a TensorFlow Lite / LiteRT |
-| Parametros totales | no disponible (pesos derivados de yolov5s.pt v5.0) |
+| Arquitectura | CNN de deteccion en una etapa (YOLOv5s, familia YOLOv5 v5.0) |
+| Parametros totales | no disponible (checkpoint base YOLOv5s; el repo no declara el conteo) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | FP32 y INT8 (entrada UINT8, escala 1/255, zero point 0) |
-| Idiomas soportados | no disponible (no es modelo de lenguaje) |
-| Licencia | AGPL-3.0 (etiqueta de Hugging Face); el árbol fuente v5.0 es GPL-3.0 y los términos de redistribución están sin verificar |
-| Formato de pesos | TFLite (.tflite), cuatro ficheros: fp32_320, fp32_640, int8_320, int8_640 |
-| Resoluciones de entrada | 320x320 y 640x640, layout NHWC |
-| Salidas | 3 cabezas de 255 canales: (1,80,80,255), (1,40,40,255), (1,20,20,255) a 640 |
-| Clases | 80 clases COCO (fichero yolov5s.labels incluido) |
-| Tamano del repo | 0,1 GB |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 320x320 o 640x640) |
+| Tipos de cuantizacion | FP32 y INT8 (entrada UINT8 con escala 1/255 y zero point 0) |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | AGPL-3.0 (repo); el arbol fuente YOLOv5 v5.0 es GPL-3.0 y los terminos de redistribucion de estas exportaciones estan sin verificar |
+| Formato de pesos | TFLite (`.tflite`) |
+| Tamano de los ficheros | FP32: 27,77 MiB; INT8: 7,35 MiB (cada variante) |
+| Entrada | NHWC: FP32 `[1,320,320,3]` o `[1,640,640,3]`; INT8 UINT8 con las mismas formas |
+| Salidas | 3 cabezas FP32 de 255 canales (strides 8, 16, 32) |
+| Tarea (pipeline) | object-detection |
+| Modelo base | Ultralytics/YOLOv5 (`yolov5s.pt` v5.0) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la red YOLOv5s original de Ultralytics, una CNN de una sola etapa con tres cabezas de detección a distintos strides (8, 16 y 32), exportada a TFLite. No se ha reentrenado ni ajustado: las cuatro exportaciones coinciden con 59 tensores de pesos convolucionales del checkpoint oficial `yolov5s.pt` v5.0. El autor indica que la misma comprobación no encontró coincidencias con los checkpoints v4.0 ni v6.0, por lo que el modelo base es específicamente la versión 5.0.
+El modelo es YOLOv5s, una red neuronal convolucional de deteccion en una sola etapa. La entrada se procesa a traves de un backbone y un cuello (neck) que generan tres mapas de caracteristicas a distintas escalas (strides 8, 16 y 32), cada uno con 255 canales que codifican las predicciones de cajas y clases para las 80 categorias de COCO. Las exportaciones TFLite conservan las tres cabezas en FP32 incluso en las variantes cuantizadas, de modo que el decodificado y el NMS deben realizarse fuera del grafo TFLite.
 
-No se documentan en la información disponible los detalles del dataset de entrenamiento original (COCO es el estándar para YOLOv5s, pero no se confirma explícitamente), el número de tokens o épocas, ni si hubo técnicas de ajuste adicionales. La model card solo menciona que los cuatro exports pasaron una comprobación de tensores en CPU con LiteRT y que la precisión etiquetada y la latencia en dispositivo no se han reportado. El manifiesto de exportación original con los anchors exactos no está disponible en el repositorio.
+El entrenamiento original de YOLOv5s corresponde a Ultralytics sobre el conjunto COCO; este repositorio no aporta informacion sobre el dataset, el numero de tokens (no aplica) ni tecnicas de ajuste como RLHF o DPO (no aplica en vision). La model card indica que las cuatro exportaciones coinciden con 59 tensores de peso convolucionales de `yolov5s.pt` v5.0, y que no se encontraron coincidencias con los checkpoints v4.0 ni v6.0 probados. No se documenta el manifiesto de exportacion original con los anchors exactos, que la model card senala como no disponible. Las exportaciones TFLite fueron preparadas por Andrew Chiao.
 
 ## Capacidades
 
-- Detección de objetos en imágenes RGB con 80 clases del dataset COCO.
-- Tres escalas de detección simultáneas (strides 8, 16 y 32) para objetos pequeños, medianos y grandes.
-- Inferencia en CPU pura mediante LiteRT (`ai_edge_litert`), sin necesidad de GPU.
-- Ejecución en dispositivos de borde y móviles gracias al formato TFLite y a la cuantización INT8.
-- Entrada FP32 en rango [0,1] para las variantes de precisión completa; entrada UINT8 directa para las cuantizadas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un detector visual.
-- No incluye visión-lenguaje, audio ni modo thinking.
+- Deteccion de objetos en imagenes RGB sobre las 80 clases de COCO.
+- Dos resoluciones de entrada: 320x320 (mayor velocidad, menor precision) y 640x640 (mayor precision, mayor coste).
+- Inferencia en punto flotante (FP32) y cuantizada a INT8 con entrada UINT8.
+- Ejecucion en runtime LiteRT (antes TensorFlow Lite) en CPU y dispositivos edge.
+- Salida en forma de tres cabezas crudas que requieren decodificado y NMS externos.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo puramente de vision).
+- No incluye modo thinking, vision-language, audio ni generacion de texto.
 
 ## Casos de uso
 
-- Detección de objetos en aplicaciones móviles: la variante INT8 de 7,35 MiB cabe en el almacenamiento de un teléfono y se ejecuta en CPU, permitiendo detectar personas, vehículos o animales en tiempo real sin conexión.
-- Vigilancia con cámaras IP en dispositivos de bajo coste: la versión 320 INT8 reduce el coste computacional y puede correr en una Raspberry Pi o similar para alertar de intrusiones.
-- Análisis de imágenes en el navegador: TFLite se integra con TensorFlow.js y LiteRT, de modo que el detector puede ejecutarse en el cliente sin enviar imágenes a un servidor.
-- Preprocesado en pipelines de visión por computador: usar YOLOv5s TFLite como primer filtro para recortar regiones de interés antes de un modelo más pesado (OCR, clasificación fina).
-- Robótica y drones con recursos limitados: la variante 320 FP32 o INT8 permite detección a bordo en placas embebidas con poca memoria.
-- Prototipado rápido de demos de detección: el ejemplo de la model card con `ai_edge_litert`, NumPy y Pillow permite validar el contrato de entrada/salida en pocas líneas antes de integrar el decodificado y NMS propios.
-- Aplicaciones de conteo en retail o agricultura: detección de productos, personas o frutos en imágenes fijas con la variante 640 para mayor precisión en objetos pequeños.
+- Deteccion de objetos en dispositivos edge: las variantes INT8 de 7,35 MiB caben en memoria de microcontroladores y moviles, permitiendo inferencia local sin conexion mediante LiteRT.
+- Vigilancia y control de aforo en camaras IP: el modelo a 640 puede detectar personas y vehiculos en tiempo real en un mini-PC o placa embebida, con decodificado y NMS implementados en la aplicacion.
+- Automatizacion de inventario en tiendas: la variante 320 ofrece baja latencia para contar productos en estanterias sobre las clases de COCO relevantes (botellas, libros, etc.).
+- Analisis de trafico en vehiculos o semaforos inteligentes: deteccion de coches, autobuses, motos y peatones en flujos de video con procesamiento por frame.
+- Prototipado de investigacion en vision: el paquete sirve como referencia de interfaz de tensores para validar pipelines TFLite antes de integrar un detector propio.
+- Clasificacion previa en pipelines de robotica: como etapa rapida de deteccion para filtrar regiones de interes antes de un modelo mas pesado.
+- Educacion y benchmarking de cuantizacion: comparar FP32 frente a INT8 en el mismo detector para medir el impacto de la cuantizacion en precision y latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la precisión etiquetada (mAP) y la latencia en dispositivo no se han reportado; solo se confirma que los cuatro exports pasaron una comprobación de tensores en CPU con LiteRT.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las cuatro exportaciones pasaron una comprobacion de tensores en CPU con LiteRT, pero que la precision etiquetada y la latencia en dispositivo no se han reportado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para ejecución en CPU; en GPU, las variantes INT8 requieren menos de 1 GB y las FP32 en torno a 1 GB, aunque no se han publicado medidas.
-- GPU recomendadas: no se especifican; el modelo está pensado para CPU y LiteRT, no para CUDA.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en placas embebidas y móviles.
-- Opciones de despliegue: LiteRT / `ai_edge_litert` (recomendado por el autor), TensorFlow Lite clásico, TensorFlow.js, y cualquier runtime compatible con TFLite.
-- Latencia y throughput: no disponibles; el autor no ha medido latencias en dispositivo.
-- Memoria: el fichero INT8 ocupa 7,35 MiB en disco; el FP32, 27,77 MiB.
+- VRAM/RAM estimada para inferencia: las variantes INT8 ocupan 7,35 MiB de pesos y las FP32 27,77 MiB; el consumo total depende del runtime y de los buffers de activacion (no disponible).
+- GPU recomendadas: no disponible; el paquete esta orientado a LiteRT en CPU y dispositivos edge, no a GPU de datacenter.
+- Cabe en GPU consumer: si, en cualquier GPU con soporte de LiteRT/TFLite (no se especifican modelos concretos).
+- Opciones de despliegue: LiteRT (`ai-edge-litert`), TensorFlow Lite, y conversiones a otros runtimes no documentadas.
+- Latencia y throughput estimados: no disponible (la model card no reporta mediciones en dispositivo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLOv5s TFLite (este) | no disponible | 320 / 640 | FP32, INT8 | AGPL-3.0 (redistribución sin verificar) | Hugging Face, 4 ficheros TFLite |
-| YOLOv5s original (Ultralytics) | ~7,2 M (referencia pública) | 640 | PyTorch FP32/FP16 | GPL-3.0 | GitHub Ultralytics |
-| YOLOv8n (Ultralytics) | no disponible en esta ficha | 640 | PyTorch, ONNX, TFLite | AGPL-3.0 | GitHub Ultralytics |
-| YOLOv5n | no disponible en esta ficha | 320 / 640 | PyTorch | GPL-3.0 | GitHub Ultralytics |
+| yolov5s_tflite (este repo) | no disponible | 320 / 640 | TFLite FP32 e INT8 | AGPL-3.0 (redistribucion sin verificar) | Hugging Face |
+| YOLOv5s original (Ultralytics) | ~7,2 M (referencia de la familia) | 640 | PyTorch `.pt` | GPL-3.0 (v5.0) / terminos actuales Ultralytics | GitHub Ultralytics |
+| YOLOv8n (Ultralytics) | no disponible en esta ficha | 640 | PyTorch, ONNX, TFLite | AGPL-3.0 / licencia comercial Ultralytics | Ultralytics |
 
-Nota: los datos de los modelos comparativos no provienen de la información proporcionada y se indican solo como referencia de categoría; no se han verificado en esta ficha.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No se han publicado métricas de precisión (mAP) ni latencias; no es posible evaluar su rendimiento real frente al YOLOv5s original sin medirlo.
-- La licencia es AGPL-3.0 según la etiqueta de Hugging Face, pero la model card advierte que los términos para redistribuir estas exportaciones históricas están sin verificar y que el árbol fuente v5.0 es GPL-3.0. Es imprescindible revisar la licencia de Ultralytics antes de uso comercial.
-- El modelo solo detecta las 80 clases COCO; no cubre clases personalizadas.
-- Requiere preprocesado que preserve la relación de aspecto, los anchors correspondientes a YOLOv5, decodificado de las tres cabezas y NMS; la model card no incluye el manifiesto exacto de anchors.
-- El ejemplo de la model card estira la imagen a 640x640, lo que distorsiona la relación de aspecto; no debe usarse tal cual en producción.
-- La cuantización INT8 puede degradar la precisión respecto a FP32; no se han publicado comparativas.
-- No es un modelo de lenguaje: no soporta texto, tool calling, agentes ni capacidades multilingües.
-- Riesgo de alucinación no aplica en el sentido de LLM, pero sí de falsos positivos y negativos propios de un detector no validado.
-- El repositorio es de un tercero, no oficial de Ultralytics; la trazabilidad de los pesos está documentada solo mediante hashes en `evaluation/results.json`.
-
-## Enlaces
-
-- Hugging Face: https://huggingface.co/anan19990108/yolov5s_tflite
-- FP32 320: https://huggingface.co/anan19990108/yolov5s_tflite/resolve/main/yolov5s_fp32_320.tflite
-- FP32 640: https://huggingface.co/anan19990108/yolov5s_tflite/resolve/main/yolov5s_fp32_640.tflite
-- INT8 320: https://huggingface.co/anan19990108/yolov5s_tflite/resolve/main/yolov5s_int8_320.tflite
-- INT8 640: https://huggingface.co/anan19990108/yolov5s_tflite/resolve/main/yolov5s_int8_640.tflite
-- Etiquetas COCO: https://huggingface.co/anan19990108/yolov5s_tflite/blob/main/yolov5s.labels
-- Checksums SHA-256: https://huggingface.co/anan19990108/yolov5s_tflite/blob/main/SHA256SUMS
-- Resultados de evaluación: https://huggingface.co/anan19990108/yolov5s_tflite/blob/main/evaluation/results.json
-- Checkpoint fuente YOLOv5s v5.0: https://github.com/ultralytics/yolov5/releases/download/v5.0/yolov5s.pt
-- Licencia del árbol v5.0: https://github.com/ultralytics/yolov5/blob/v5.0/LICENSE
-- Términos de licencia actuales de Ultralytics: https://www.ultralytics.com/license
+- La deteccion extremo a extremo no esta validada: el paquete solo paso una comprobacion de tensores, no una evaluacion de precision.
+- No se publican metricas de precision (mAP) ni latencia en dispositivo.
+- El decodificado de las tres cabezas, los anchors de YOLOv5 y el NMS deben implementarse fuera del modelo; el manifiesto de exportacion original con los anchors exactos no esta disponible.
+- El ejemplo de la model card estira la imagen a 640x640; para deteccion real se requiere preprocesado que preserve la relacion de aspecto.
+- Licencia AGPL-3.0 en el repositorio, con terminos de redistribucion de las exportaciones historicas sin verificar; el arbol fuente YOLOv5 v5.0 es GPL-3.0. El uso comercial requiere revisar los terminos de Ultralytics.
+- Modelo de vision sin capacidades linguisticas; no apto para tareas de texto, razonamiento o agentes.
+- Riesgo de sesgo heredado del conjunto COCO (clases y contextos limitados a las 80 categorias).
+- Al ser una referencia de investigacion, no se recomienda su uso en produccion sin validacion propia.

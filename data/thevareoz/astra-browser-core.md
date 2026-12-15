@@ -2,109 +2,91 @@
 
 ## Resumen
 
-Astra Browser Core es un motor de navegador de escritorio desarrollado desde cero en C++20 puro por el autor independiente thevareoz, inspirado en la arquitectura multiproceso de Mozilla Firefox (e10s, WebRender, Necko, RDD, nsPresArena) y con la restriccion explicita de no emplear Electron ni Chromium. Su objetivo es ofrecer un navegador nativo con aislamiento real entre procesos mediante `fork()` y sockets `AF_UNIX`, y un techo estricto de memoria de 2 GB de RAM. No se trata de un modelo de lenguaje ni de una red neuronal: es un proyecto de ingenieria de sistemas publicado en Hugging Face como repositorio de codigo, con un tamano de repositorio de 0.0 GB en el momento de la consulta.
+Astra Browser Core es un motor de navegador de escritorio nativo escrito íntegramente en C++20, desarrollado por el usuario thevareoz y publicado en Hugging Face bajo licencia MPL-2.0. No es un modelo de inteligencia artificial: se trata de un proyecto de software de navegador multiproceso inspirado en la arquitectura de Mozilla Firefox (e10s, WebRender, Necko, RDD, nsPresArena), sin dependencias de Electron ni Chromium, y con un techo estricto de memoria de 2 GB de RAM.
 
-El proyecto cubre la pila completa de un navegador: gestor de memoria por pestaña con `SlabArena` sobre `mmap`, gobernador de memoria con lectura de RSS real desde `/proc/<pid>/statm`, capa de privacidad (`AstraShield`) con Total Cookie Protection y bloqueo de rastreadores mediante trie, red con HTTP/1.1 y TLS 1.3 estricto, motor HTML5/CSS3 con Flexbox, un motor JavaScript propio (`AstraJS v2`) con compilador a bytecode, VM de pila y recolector mark-and-sweep, runtime de WebExtensions Manifest V3 con Declarative Net Request, compositor ARGB32 con ventana X11, motor 3D propio (`Astra3D`), visor PDF y decodificador de video MP4 en proceso RDD.
+El proyecto implementa módulos propios para gestión de memoria (`SlabArena` con `mmap`/`madvise`), IPC multiproceso con aislamiento de sitio por eTLD+1 y sandbox de kernel Linux mediante `seccomp-BPF`, motor web (parser HTML5, CSS3, layout con Flexbox y Grid), motor JavaScript (`AstraJS v9` con compilador a bytecode y VM de pila), pila de red HTTP/2 con HPACK, soporte de WebSocket RFC 6455 y un conjunto de mecanismos de privacidad (`AstraShield`, CSP nivel 2/3, bloqueo de contenido mixto y CORS).
 
-Su relevancia actual es la de una alternativa de investigacion y experimentacion frente al monopolio Chromium/Electron en el desarrollo de navegadores, con enfasis en privacidad por diseno y control granular del consumo de memoria. No dispone de descargas ni likes en Hugging Face, lo que sugiere un proyecto en fase temprana o de difusion limitada.
+Su relevancia radica en que propone una alternativa nativa y de bajo consumo de memoria a los navegadores basados en Chromium, con un enfoque explícito en privacidad, aislamiento de procesos y control de recursos. El repositorio de Hugging Face tiene un tamaño de 0.0 GB y no contiene pesos ni artefactos de modelo, por lo que debe interpretarse como un proyecto de código fuente alojado en esa plataforma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Navegador multiproceso nativo en C++20 (procesos Main, Content y RDD Media) con IPC por sockets `AF_UNIX` tras `fork()` |
-| Parametros totales | no disponible (no es un modelo neuronal) |
+| Arquitectura | Motor de navegador nativo multiproceso en C++20 (no es un modelo de IA) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | es, en |
 | Licencia | MPL-2.0 |
-| Formato de pesos | no disponible (repositorio de codigo fuente C++20; compilacion con `make -j4`) |
+| Formato de pesos | no disponible (repositorio de codigo fuente, 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-Astra Browser Core no es un modelo entrenado, sino un motor de navegador implementado en C++20 con una arquitectura multiproceso que replica el modelo e10s de Firefox. El aislamiento se consigue con `fork()` y sockets binarios `AF_UNIX` entre los procesos Main, Content y RDD Media. La gestion de memoria se basa en un `SlabArena` por pestaña sobre `mmap`/`munmap`/`madvise(MADV_DONTNEED)` y un `MemoryGovernor` que lee el RSS real desde `/proc/<pid>/statm` y aplica deshidratacion LRU de pestañas cuando se supera el limite configurado (por defecto 2048 MB).
+El proyecto no emplea entrenamiento ni pesos de red neuronal. Su arquitectura es la de un navegador web de escritorio con separación de procesos: procesos `Main`, `Content` y `RDD Media` comunicados mediante sockets binarios `AF_UNIX`, aislamiento de sitio por eTLD+1 y sandbox de kernel Linux con `PR_SET_NO_NEW_PRIVS`, `setrlimit` y filtro `seccomp-BPF` que bloquea syscalls como `socket`, `connect`, `ptrace`, `mount` o `execve` según el tipo de proceso.
 
-La pila web incluye un parser HTML5, cascada CSS3 con soporte de Flexbox, una Display List binaria serializable (`ASD2`) con regiones interactivas (`HitRegion`), el motor JavaScript `AstraJS v2` (compilador a bytecode, VM de pila, GC mark-and-sweep, event loop de microtasks y timers, eventos DOM) y un runtime de WebExtensions Manifest V3 con Declarative Net Request. La capa de red `AstraNet` implementa HTTP/1.1, verificacion estricta de certificados TLS 1.3 mediante `dlopen libssl.so.3`, descompresion gzip/deflate con `libz.so.1` y una cache HTTP acotada en RAM y disco con eviccion LRU. Los graficos corren sobre un compositor ARGB32 con scroll APZ y ventana X11, e incluyen el motor 3D `Astra3D` (Z-buffer, normales suaves, shaders procedurales Blinn-Phong, carga de `.obj`), decodificador nativo PNG/BMP/PPM, visor PDF con `FlateDecode` y Markdown, y decodificador de video MP4/Y4M en el proceso RDD con limite de 16 MiB por flujo.
+La pila técnica incluye un gestor de memoria por pestaña (`MemoryGovernor` con lectura de RSS desde `/proc/<pid>/statm` y deshidratación LRU), un motor web con parser HTML5, cascada CSS3 v9 (con `calc()`, pseudo-elementos, Flexbox, Grid, `@media`, variables CSS, `transform` y `z-index`), un motor JavaScript `AstraJS v9` con bytecode, VM de pila, GC mark-and-sweep, prototipos reales, `RegExp`, `Map`/`Set`, `async`/`await`, `Promise` y APIs SPA (`history.pushState`, `sessionStorage`), además de un runtime de extensiones Manifest V3 con DNR combinado.
 
-No se dispone de informacion sobre datos de entrenamiento, RLHF, DPO ni innovaciones de decodificacion, al no tratarse de un modelo de aprendizaje automatico. La compilacion declarada es `g++ -std=c++20 -O2 -Wall -Wextra -pthread -ldl`, con cero dependencias de compilacion y cero errores y warnings segun el autor.
+En red, `AstraNet v7` implementa HTTP/2 multiplexado con HPACK/Huffman sobre TLS 1.3 con ALPN, WebSocket RFC 6455, verificación estricta de certificados vía `dlopen` de `libssl.so.3`, compresión `gzip`/`deflate` y caché acotada en RAM y disco. En gráficos, `AstraImage v3` decodifica GIF, WebP, JPEG, PNG, BMP y PPM; `AstraSVG v1` rasteriza SVG inline con supersampling 2x2; y `AstraFont` usa FreeType vía `dlopen` con caché LRU de 4 MiB. El compositor v9 (`ASD5`) aplica composición alpha, gradientes, sombras y recorte `overflow: hidden`.
 
 ## Capacidades
 
-- Navegacion web nativa en Linux con ventana interactiva X11 y compositor ARGB32 con scroll APZ.
-- Aislamiento multiproceso real entre contenido, red y medios mediante `fork()` y sockets `AF_UNIX`.
-- Gestion de memoria por pestaña con deshidratacion LRU y techo configurable de RAM (por defecto 2048 MB).
-- Privacidad por diseno: Total Cookie Protection particionado por `(top_level_site, origin)`, bloqueador de rastreadores basado en trie, limpieza de parametros UTM/FBCLID, modo HTTPS-Only y cabecera `Sec-GPC`.
-- Renderizado HTML5 y CSS3 con Flexbox, Display List binaria `ASD2` y regiones interactivas para eventos de clic.
-- Ejecucion de JavaScript con `AstraJS v2`: bytecode, VM de pila, GC mark-and-sweep, event loop de microtasks y timers, y eventos DOM.
-- Soporte de extensiones WebExtensions Manifest V3 con Declarative Net Request.
-- Renderizado 3D con `Astra3D`: Z-buffer, normales suaves, shaders procedurales Blinn-Phong y carga de modelos `.obj`.
-- Visualizacion de imagenes PNG/BMP/PPM, documentos PDF (con `FlateDecode`) y Markdown.
-- Reproduccion de video MP4/Y4M multiframe acotada a 16 MiB en el proceso RDD.
-- Interfaz de linea de comandos con flags de prueba (`--test`), estres de pestañas (`--stress-tabs`), captura a PNG (`--out`), simulacion de clic (`--click`) y modo grafico (`--gui`).
-- Idiomas de la documentacion y del proyecto: espanol e ingles.
+- Navegación web multiproceso con aislamiento de sitio por eTLD+1 y sandbox de kernel Linux (`seccomp-BPF`).
+- Motor de políticas de seguridad web: Same-Origin Policy, CSP nivel 2/3 desde cabecera HTTP y ``, bloqueo de contenido mixto y aplicación de CORS.
+- Privacidad: `AstraShield` con partición de cookies por `(top_level_site, origin)`, aplicación real de `SameSite`, bloqueador de rastreadores basado en Trie, limpieza de parámetros UTM/FBCLID, modo HTTPS-Only y cabecera `Sec-GPC`.
+- Motor JavaScript `AstraJS v9` con clases ES6, módulos de prototipos, `RegExp`, `Date`, `Map`, `Set`, `fetch()`, `WebSocket`, `canvas` 2D y `requestAnimationFrame`.
+- Soporte de extensiones Manifest V3 simultáneas con reglas DNR combinadas.
+- Renderizado CSS3 avanzado: Flexbox, Grid, `calc()`, pseudo-elementos, `float`/`clear`, `inline-block`, `position` relativo/absoluto/fijo, `z-index`, `opacity`, `box-shadow` y gradientes.
+- Decodificación de imágenes GIF87a/GIF89a, WebP, JPEG, PNG, BMP y PPM; rasterización SVG con supersampling 2x2.
+- Red: HTTP/2 multiplexado con HPACK, HTTP/1.1 con Keep-Alive acotado, WebSocket `ws://` y `wss://`, métodos REST completos y cabeceras personalizadas.
+- Gestor de descargas nativo (`astra://downloads`) con verificación SHA-256 (FIPS 180-4) y registro `ledger.json`.
+- Tipografía TrueType UTF-8 anti-aliased mediante FreeType con caché LRU de 4 MiB.
+- Soporte de idiomas es y en en la documentación y la interfaz del proyecto.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas de navegador: sirve como base de codigo abierto para estudiar el modelo multiproceso e10s, el particionado de cookies y la deshidratacion de pestañas sin depender de Chromium ni de Electron.
-- Desarrollo de navegadores de nicho con presupuesto de memoria acotado: el `MemoryGovernor` con lectura de RSS real y la deshidratacion LRU permiten fijar un techo de 2 GB y validar el consumo con `--stress-tabs`, util para entornos embebidos o quioscos.
-- Auditoria de privacidad: `AstraShield` implementa Total Cookie Protection, bloqueo de rastreadores por trie y limpieza de parametros de seguimiento, lo que permite experimentar con politicas de privacidad y medir su impacto en la navegacion.
-- Entornos de escritorio Linux con requisitos de seguridad: el aislamiento por procesos y la verificacion estricta de TLS 1.3 con CA del sistema lo hacen adecuado para terminales de trabajo donde se quiera minimizar la superficie de ataque frente a motores monoliticos.
-- Pruebas de compatibilidad web y de extensiones: el runtime de Manifest V3 con DNR y el motor `AstraJS v2` permiten validar el comportamiento de extensiones y de paginas con JavaScript en un motor independiente del ecosistema Chromium.
-- Visualizacion de documentos y medios sin dependencias externas: el visor PDF nativo, el decodificador PNG y el reproductor MP4 en proceso RDD permiten construir visores ligeros integrados en el navegador.
-- Docencia de ingenieria de sistemas: el codigo cubre parser HTML5, cascada CSS, VM de bytecode, GC y compositor, lo que lo convierte en material didactico para asignaturas de compiladores, sistemas operativos y graficos.
-- Automatizacion de capturas y pruebas de regresion visual: los flags `--out`, `--click` y `--url` permiten generar capturas PNG de paginas y verificar interacciones de forma reproducible en CI.
+- Navegación de escritorio con bajo consumo de memoria: el techo de 2 GB de RAM y la deshidratación LRU de pestañas permiten usar el navegador en equipos con recursos limitados, donde los navegadores basados en Chromium consumen varios gigabytes con muchas pestañas abiertas.
+- Aislamiento de contenido no confiable: el sandbox de kernel con `seccomp-BPF` y el aislamiento de sitio por eTLD+1 son adecuados para entornos donde se visitan sitios de terceros y se quiere contener el impacto de un fallo en el motor de renderizado o en JavaScript.
+- Investigación en motores de navegador: al estar escrito en C++20 puro sin Chromium ni Electron, sirve como base para experimentar con técnicas de layout, composición, IPC o gestión de memoria en un código controlable.
+- Extensiones de privacidad: el runtime Manifest V3 con DNR combinado y `AstraShield` permiten desarrollar y probar bloqueadores de rastreadores, gestores de cookies o filtros de red sin depender de la API de Chrome.
+- Automatización y pruebas de renderizado: el compositor `ASD5`, el motor CSS3 y el rasterizador SVG permiten generar capturas y validar la representación de documentos HTML/CSS en pipelines de pruebas visuales.
+- Servicios de descarga con integridad verificada: el gestor de descargas con SHA-256 y `ledger.json` encaja en flujos donde se requiere registrar y verificar la integridad de los archivos descargados.
+- Aplicaciones de escritorio con vistas web embebidas: al no usar Electron, el motor puede integrarse como componente nativo en aplicaciones C++ que necesiten mostrar contenido HTML sin arrastrar un runtime de Chromium completo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor son los de la suite de verificacion y la prueba de estres, no comparativas con otros navegadores.
-
-| Metrica | Resultado |
-|---|---|
-| Compilacion (`g++ -std=c++20 -O2 -Wall -Wextra -pthread -ldl`) | 0 errores, 0 warnings |
-| Suite `--test` | 16 / 16 pruebas aprobadas |
-| Creacion de 150 pestañas (`--stress-tabs 150 --cap 2048`) | 367.4 ms (2.4 ms/pestaña) |
-| RAM total real con 150 pestañas (RSS de los 3 procesos) | 14.58 MB / 2048 MB |
-| Desglose de RAM: `main` / `content` / `rdd-media` | 10.94 MB / 2.51 MB / 1.13 MB |
-| Rehidratacion de pestaña deshidratada (Tab #1) | OK |
-
-No se han publicado resultados de benchmarks frente a otros navegadores en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Sistema operativo: Linux, con `DISPLAY` disponible para el modo grafico X11 (`--gui`).
-- Memoria: techo configurable con `--cap` (por defecto 2048 MB); la prueba de estres con 150 pestañas consume 14.58 MB de RSS total.
-- CPU: no se especifican requisitos minimos; la compilacion usa `-O2` y `-pthread`.
-- GPU: no se requiere aceleracion grafica dedicada; el compositor es ARGB32 por software y el motor 3D `Astra3D` implementa Z-buffer y shaders procedurales en CPU.
-- Dependencias de compilacion: ninguna segun el autor; se enlazan dinamicamente `libssl.so.3` y `libz.so.1` mediante `dlopen`.
-- Despliegue: compilacion nativa con `make -j4` y ejecucion del binario `./build/astra`; no se contemplan vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje.
-- Latencia y throughput: 2.4 ms por pestaña en la creacion de 150 pestañas; no se publican datos de latencia de renderizado ni de throughput de red.
+- Al no ser un modelo de IA, no aplica VRAM para inferencia; el requisito declarado es un techo de memoria de 2 GB de RAM para el navegador.
+- Entorno de ejecución: Linux, por el uso de `/proc/<pid>/statm`, `fork()`, sockets `AF_UNIX`, `seccomp-BPF` y `dlopen` de bibliotecas del sistema.
+- Bibliotecas del sistema invocadas dinámicamente: `libssl.so.3`, `libz.so.1`, `libwebp.so.7`/`libwebp.so.6` y `libfreetype.so.6`.
+- GPU: no se especifica aceleración por GPU; el compositor y el rasterizador son nativos en CPU.
+- Opciones de despliegue: compilación desde código fuente en C++20; no se documentan contenedores, paquetes ni binarios precompilados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Tipo | Multiproceso | Techo de RAM | Extensiones | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Astra Browser Core | Motor de navegador C++20 nativo | Si (`fork()` + `AF_UNIX`) | 2048 MB configurable | Manifest V3 con DNR | MPL-2.0 | Hugging Face, 0 descargas |
-| Mozilla Firefox (Gecko) | Motor de navegador C++/Rust | Si (e10s) | No fijado por diseno | WebExtensions | MPL-2.0 | Publico, amplia adopcion |
-| Chromium | Motor de navegador C++ | Si (site isolation) | No fijado por diseno | Manifest V3 | BSD-3-Clause | Publico, amplia adopcion |
-| Electron | Framework de aplicaciones de escritorio | Si (proceso principal y renderers) | No fijado por diseno | Subconjunto de APIs de Chromium | MIT | Publico, amplia adopcion |
-
-La comparativa es estructural, ya que Astra Browser Core no compite como modelo de IA sino como motor de navegador. Frente a Firefox y Chromium, su diferenciacion es el techo estricto de memoria y la ausencia de dependencias de esos ecosistemas; frente a Electron, la ausencia de Chromium embebido. No se dispone de datos de rendimiento comparativo con estos proyectos en la informacion proporcionada.
+| Proyecto | Lenguaje base | Multiproceso / sandbox | Extensiones | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Astra Browser Core | C++20 puro | Si (`fork`, `seccomp-BPF`, site isolation) | Manifest V3 con DNR | MPL-2.0 | Hugging Face (repo de 0.0 GB) |
+| Mozilla Firefox | C++ / Rust | Si (e10s, sandbox) | WebExtensions | MPL-2.0 | Binarios oficiales |
+| Chromium | C++ | Si (site isolation) | Chrome Extensions | BSD-3-Clause | Codigo y binarios |
+| Electron | C++ / Chromium | Heredado de Chromium | Chrome Extensions | MIT | npm y binarios |
 
 ## Limitaciones y advertencias
 
-- Proyecto en fase temprana: 0 descargas y 0 likes en Hugging Face, repositorio de 0.0 GB y sin pipeline asociado; no hay evidencia de uso en produccion.
-- No es un modelo de lenguaje: carece de parametros, contexto, cuantizacion y pesos; cualquier evaluacion como modelo de IA es inaplicable.
-- Cobertura web parcial: HTTP/1.1 unicamente, sin HTTP/2 ni HTTP/3, y soporte CSS limitado a Flexbox; no se declara compatibilidad con la totalidad de la web moderna.
-- Dependencia de Linux y X11: el modo grafico requiere `DISPLAY`; no se menciona soporte para Wayland, macOS ni Windows.
-- Seguridad: la carga dinamica de `libssl.so.3` y `libz.so.1` mediante `dlopen` exige que esas bibliotecas esten presentes y actualizadas en el sistema; no se documentan auditorias de seguridad externas.
-- Riesgo de alucinacion: no aplica, al no ser un modelo generativo.
-- Sesgos: no aplica en el sentido de sesgos de entrenamiento; la seleccion de listas de rastreadores y las politicas de privacidad de `AstraShield` introducen decisiones de diseno que pueden afectar a la funcionalidad de sitios legitimos.
-- Licencia MPL-2.0: permite uso comercial y modificacion, pero obliga a publicar el codigo fuente de los archivos modificados bajo la misma licencia y a conservar los avisos de copyright; conviene revisar las obligaciones de distribucion antes de integrarlo en un producto.
-- Sin datos de benchmarks frente a otros navegadores ni de latencia de renderizado; las cifras de la suite `--test` y del estres de pestañas son autodeclaradas por el autor.
-- Idiomas documentados: espanol e ingles; no se declara soporte de internacionalizacion mas alla de esos dos idiomas.
+- El repositorio de Hugging Face tiene un tamaño de 0.0 GB y no contiene pesos ni artefactos de modelo; es un proyecto de código fuente, no un modelo descargable.
+- No se han publicado benchmarks ni métricas de rendimiento, por lo que no hay evidencia cuantitativa de velocidad, consumo real de memoria o compatibilidad web.
+- La licencia MPL-2.0 es copyleft débil por archivo: permite uso comercial, pero obliga a publicar las modificaciones de los archivos cubiertos.
+- El sandbox y la gestión de memoria dependen de interfaces específicas de Linux (`/proc`, `seccomp-BPF`, `madvise`), lo que limita la portabilidad a otros sistemas operativos.
+- El soporte de CSS y JavaScript es parcial: la model card enumera un subconjunto de características y no declara conformidad con estándares completos, por lo que sitios web complejos pueden no renderizarse correctamente.
+- Las dependencias de TLS, compresión, WebP y tipografía se cargan mediante `dlopen`, de modo que el comportamiento y la seguridad dependen de las versiones instaladas en el sistema.
+- No se documentan sesgos, alucinaciones ni limitaciones de idioma en el sentido de un modelo de lenguaje, al no tratarse de uno.
+- No hay información sobre mantenimiento, hoja de ruta, pruebas automatizadas ni usuarios del proyecto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thevareoz/astra-browser-core
-- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados al proyecto.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

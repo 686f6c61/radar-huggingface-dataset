@@ -2,101 +2,107 @@
 
 ## Resumen
 
-ngo-nepali-asr-v3 es un modelo de reconocimiento automático del habla (ASR) especializado en nepalí, desarrollado por el usuario nepalgetonline y publicado bajo licencia Apache-2.0. Se trata de un ajuste fino (fine-tune) del modelo openai/whisper-large-v3 completo, manteniendo sus 32 capas de encoder y 32 de decoder, con un total de 1.543.490.560 parámetros. El objetivo es resolver la baja calidad del ASR genérico en nepalí: Whisper-large-v3 sin ajustar obtiene un WER del 90,17% en FLEURS nepalí, lo que lo hace prácticamente inutilizable para este idioma.
+`ngo-nepali-asr-v3` es un modelo de reconocimiento automático del habla (ASR) especializado en nepalí, desarrollado por el usuario `nepalgetonline` y publicado bajo licencia Apache 2.0. Se trata de un ajuste fino (*fine-tuning*) del backbone completo `openai/whisper-large-v3` (32 capas de codificador y 32 de decodificador, 1.543.490.560 parámetros totales), entrenado sobre 584,678 horas (289.760 clips) de audio en nepalí con licencias auditadas, incluidas 117,063 horas de pódcasts nepalíes con licencia CC-BY-3.0/4.0.
 
-El modelo se entrena sobre 584,678 horas de audio nepalí auditado en licencias (289.760 clips), incluyendo 117,063 horas de pódcasts de Nepal con licencias CC-BY-3.0/4.0. Incorpora aumentación de ruido rosa (35%) y de códec telefónico mu-law a 8 kHz (25%), lo que mejora el rendimiento en condiciones reales de telefonía y audio degradado. Su relevancia actual radica en que ofrece un rendimiento sustancialmente mejor que alternativas como Himalaya Whisper Turbo y W2V-BERT 2.0 en las suites evaluadas, con una licencia permisiva que facilita el uso comercial.
+El modelo aborda un problema concreto: la escasez de sistemas ASR precisos y con licencia permisiva para nepalí, un idioma de bajos recursos con escasa cobertura en los modelos multilingües generalistas. Whisper large-v3 sin ajustar obtiene un WER del 90,17 % en FLEURS nepalí, mientras que esta versión lo reduce al 24,50 %, una mejora sustancial que lo sitúa como una alternativa práctica para transcripción en nepalí con robustez añadida frente a ruido y audio telefónico de 8 kHz.
 
-El modelo se distribuye con un conjunto completo de exportaciones listas para producción: safetensors en fp16 para transformers, GGML para whisper.cpp (f16, q8_0, q4_k) y MLX para Apple Silicon (fp16, 8bit, 4bit). Esto lo convierte en una opción práctica para despliegue tanto en servidores con GPU como en hardware de consumo y Macs con chip Apple.
+La relevancia actual radica en su triple formato de exportación verificado (Safetensors FP16, GGML para `whisper.cpp` y MLX para Apple Silicon) y en su pipeline de datos auditado sin componentes ShareAlike ni Non-Commercial, lo que facilita su adopción tanto en investigación como en productos comerciales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), 32 capas encoder + 32 capas decoder |
-| Parametros totales | 1.543.490.560 (1,54B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Whisper procesa ventanas de audio de 30 s) |
-| Tipos de cuantizacion | fp16 (safetensors), GGML f16/q8_0/q4_k, MLX fp16/8bit/4bit |
-| Idiomas soportados | Nepalí (ne) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGML (whisper.cpp), MLX |
+| Arquitectura | Whisper (encoder-decoder transformer), 32 capas de codificador y 32 de decodificador |
+| Parámetros totales | 1.543.490.560 (1,54 B) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper) |
+| Tipos de cuantización | FP16 (Safetensors), GGML f16 / q8_0 / q4_k, MLX fp16 / 8bit / 4bit |
+| Idiomas soportados | Nepalí (`ne`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors, GGML (whisper.cpp), MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del Whisper-large-v3 de OpenAI, un transformer encoder-decoder con 32 capas en cada bloque y 1,54B de parámetros. Se entrena sobre un corpus de 584,678 horas (289.760 clips) de audio nepalí con licencias auditadas: IndicVoices (CC-BY-4.0), Rasa (CC-BY-4.0), Common Voice 22 (CC0-1.0) y 460 vídeos de YouTube con licencias CC-BY-3.0/4.0. El pipeline de auditoría descarta explícitamente datos con licencias ShareAlike (OpenSLR-43/54) y Non-Commercial, y verifica que no haya solapamiento con el texto de test de FLEURS.
+El modelo parte de `openai/whisper-large-v3` completo, manteniendo las 32 capas de codificador y 32 de decodificador y sus 1.543.490.560 parámetros. Se ha ajustado sobre 584,678 horas (289.760 clips) de audio en nepalí procedente de `ai4bharat/IndicVoices` (CC-BY-4.0), `ai4bharat/Rasa` (CC-BY-4.0), `fsicoli/common_voice_22_0` (CC0-1.0) y 460 vídeos de YouTube con licencias CC-BY-3.0/4.0 auditadas, además de 117,063 horas de pódcasts nepalíes CC-BY. El pipeline de datos aplica un filtro automático que excluye contenido ShareAlike (OpenSLR-43/54) y Non-Commercial (CC-BY-NC), y declara cero solapamientos con el texto de test de FLEURS.
 
-El entrenamiento incorpora aumentación de ruido rosa al 35%, aumentación de códec telefónico mu-law a 8 kHz al 25% y un peso 3× para los pódcasts de Nepal. También se aplica normalización de texto nepalí (ITN) solo durante el entrenamiento. El modelo incluye exportaciones verificadas para whisper.cpp y MLX; en Apple M5 Max se midió un RTF de 0,1040 (9,6× tiempo real) sobre un clip de 11,88 s de FLEURS nepalí.
+El entrenamiento incorpora aumentación de datos orientada a condiciones reales: un 35 % de ruido rosa, un 25 % de simulación de códec telefónico mu-law a 8 kHz y una ponderación 3× de los pódcasts CC-BY de Nepal. También se aplica normalización de texto nepalí (*ITN*) solo durante el entrenamiento. Cabe señalar que las transcripciones de los pódcasts, tanto en el split de entrenamiento como en los splits de evaluación de pódcasts, son pseudo-etiquetas generadas por IndicConformer, no transcripciones anotadas por humanos; las referencias humanas son FLEURS `ne_np` y Common Voice 22 `ne-NP`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en nepalí (transcripción de audio a texto en escritura devanagari).
-- Robustez ante ruido: entrenado con aumentación de ruido rosa y evaluado en condiciones de 10-14 dB.
-- Robustez telefónica: entrenado con códec mu-law a 8 kHz, con WER del 29,37% en telefonía.
-- Transcripción de pódcasts y audio de canales de YouTube (WER del 10,06% en 3.438 clips de pódcasts no vistos).
-- Soporte de decodificación greedy Seq2Seq con language="ne" y task="transcribe".
-- Exportaciones listas para whisper.cpp (GGML) y Apple MLX, incluyendo cuantizaciones de 4 y 8 bits.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo ASR puro).
-- Capacidad multilingüe limitada al nepalí; no se declaran otros idiomas.
+- Reconocimiento automático del habla en nepalí con decodificación Seq2Seq greedy (`language="ne"`, `task="transcribe"`).
+- Transcripción robusta en audio ruidoso (evaluado con ruido de 10-14 dB).
+- Transcripción de audio telefónico de 8 kHz con códec mu-law.
+- Manejo de audio de pódcasts y grabaciones de campo con canales y condiciones diversas.
+- Salida en escritura devanagari normalizada.
+- Exportación a múltiples runtimes: Transformers, `whisper.cpp` (GGML) y MLX para Apple Silicon.
+- No dispone de soporte documentado de *tool calling*, agentes, visión ni audio más allá de la transcripción ASR.
 
 ## Casos de uso
 
-- Transcripción de pódcasts nepalíes: el modelo logra un WER del 10,06% y CER del 3,39% en 3.438 clips de pódcasts no vistos, lo que lo hace adecuado para generar transcripciones automáticas de programas de audio de larga duración.
-- Subtitulado de vídeo en nepalí: con un WER del 25,84% en FLEURS-726, puede emplearse para generar subtítulos aproximados en contenido de YouTube y plataformas similares, con revisión humana posterior.
-- Atención al cliente telefónica: el entrenamiento con códec mu-law a 8 kHz y el WER del 29,37% en telefonía permiten transcribir llamadas de centros de soporte en nepalí para análisis de calidad o generación de actas.
-- Investigación lingüística y corpus: la licencia Apache-2.0 y las exportaciones en safetensors facilitan su uso en proyectos académicos de procesamiento del nepalí y construcción de corpus anotados.
-- Despliegue en dispositivos Apple: las exportaciones MLX (fp16, 8bit, 4bit) con RTF de 0,1040 en M5 Max permiten transcripción en tiempo real o casi real en portátiles Mac sin GPU dedicada.
-- Integración en pipelines de transcripción con whisper.cpp: las cuantizaciones GGML (f16, q8_0, q4_k) permiten ejecutar el modelo en CPU y en hardware de consumo, reduciendo costes de infraestructura frente a servidores GPU.
-- Accesibilidad: transcripción de audio a texto para personas con discapacidad auditiva en contenido en nepalí, aprovechando la robustez ante ruido y telefonía.
+- Transcripción de pódcasts y medios nepalíes: el modelo está entrenado específicamente con 117 horas de pódcasts CC-BY y obtiene un 10,06 % de WER frente a pseudo-etiquetas en 3.438 clips de canales no vistos, por lo que es adecuado para indexación y subtitulado de contenido de audio largo en nepalí.
+- Atención al cliente telefónica: con un 29,37 % de WER en audio de 8 kHz con códec telefónico, puede alimentar sistemas de transcripción de llamadas o IVR en nepalí donde la calidad del audio es limitada.
+- Subtitulado y accesibilidad: la generación de transcripciones en devanagari permite crear subtítulos para vídeo y contenido educativo en nepalí, un idioma con escasa oferta de herramientas ASR.
+- Investigación lingüística y corpus: el modelo puede usarse para transcribir grabaciones de campo y construir corpus anotados en nepalí, aprovechando su licencia Apache 2.0 para redistribución de derivados.
+- Integración en aplicaciones móviles o de escritorio: las exportaciones GGML (q8_0, q4_k) y MLX (8bit, 4bit) permiten ejecutar la transcripción en local en Apple Silicon (RTF 0,1040, unas 9,6× en tiempo real en un clip de 11,88 s en Apple M5 Max) o en CPU con `whisper.cpp`.
+- Pipelines de búsqueda y análisis de audio: la transcripción de archivos de audio en nepalí puede alimentar motores de búsqueda textual o sistemas de análisis de contenido para medios y organismos públicos.
+- Evaluación comparativa de ASR de bajos recursos: sirve como referencia reproducible (con splits fijados y hashes SHA-256) para comparar sistemas ASR en nepalí.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en las suites de evaluación:
+Resultados declarados por el autor (no verificados de forma independiente), con decodificación greedy FP16 en CUDA y puntuación WER/CER normalizada en devanagari:
 
-| Modelo | FLEURS-200 WER | Noisy WER | 8kHz Phone WER | FLEURS-726 WER | Podcasts 400 WER | FLEURS-200 CER |
-|---|---:|---:|---:|---:|---:|---:|
-| ngo-nepali-asr-v3 (1,54B) | 24,50% | 27,12% | 29,37% | 25,84% | 10,27% | 8,20% |
-| Himalaya Whisper Turbo | 24,97% | 27,67% | 31,12% | 26,13% | 9,92% | 9,22% |
-| ngo-nepali-asr-v2 (809M) | 30,44% | 33,73% | 36,01% | 30,98% | 11,48% | 10,57% |
-| W2V-BERT 2.0 (1k CTC) | 41,84% | 44,90% | 51,12% | 40,19% | 28,83% | 12,76% |
-| OpenAI Whisper v3 | 90,17% | 93,49% | 94,93% | 89,99% | 94,11% | 25,58% |
+| Suite | WER (%) | CER (%) | Notas |
+|---|---:|---:|---|
+| FLEURS Nepali (subconjunto fijado de 200 clips) | 24,50 | 8,20 | Referencia humana |
+| FLEURS Nepali (split completo de 726 clips) | 25,84 | 8,36 | Referencia humana |
+| FLEURS ruidoso (10-14 dB) | 27,12 | 9,53 | Referencia humana |
+| Códec telefónico 8 kHz | 29,37 | 10,57 | Referencia humana |
+| Common Voice 22 `ne-NP` | 24,70 | No disponible | Referencia humana |
+| Pódcasts de Nepal (3.438 clips) | 10,06 | 3,39 | Frente a pseudo-etiquetas IndicConformer |
 
-Resultados adicionales del modelo en splits held-out:
+Comparativa declarada por el autor en las mismas suites:
 
-| Split | Clips | WER | CER |
+| Modelo | FLEURS-200 | Ruidoso | 8 kHz Phone |
 |---|---:|---:|---:|
-| Nepal Podcasts (completo) | 3.438 | 10,06% | 3,39% |
-| FLEURS-726 | 726 | 25,84% | 8,36% |
+| NGO ASR v3 (1,54 B) | 24,50 % | 27,12 % | 29,37 % |
+| Himalaya Whisper Turbo | 24,97 % | 27,67 % | 31,12 % |
+| NGO ASR v2 (809 M) | 30,44 % | 33,73 % | 36,01 % |
+| W2V-BERT 2.0 (1k CTC) | 41,84 % | 44,90 % | 51,12 % |
+| OpenAI Whisper v3 | 90,17 % | 93,49 % | 94,93 % |
 
-El autor declara mejoras estadísticamente significativas frente a v2 (de -5,11 pp a -6,63 pp de WER) y frente a Himalaya en telefonía 8 kHz (-1,75 pp, IC 95% [-3,27, -0,30] pp).
+Mejoras declaradas frente a v2: entre -5,11 y -6,63 puntos porcentuales de WER en FLEURS-200, FLEURS-726, ruido y telefonía, y -1,24 pp en 400 clips de pódcasts no vistos. Frente a Himalaya Whisper Turbo en telefonía: -1,75 pp (IC 95 % [-3,27; -0,30]).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 3,1 GB para los pesos (1,54B parámetros × 2 bytes), más overhead de activaciones y memoria del runtime; en la práctica se recomienda al menos 6-8 GB de VRAM para fp16.
-- Cuantización q8_0 (GGML): aproximadamente 1,6 GB de pesos; q4_k: aproximadamente 0,9 GB.
-- GPU recomendadas: A100, H100, RTX 4090, RTX 3090 para fp16 en servidores; RTX 3060 (12 GB) o superior para fp16 en consumo.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060 y superiores con fp16; en GPUs con 4-6 GB es preferible usar cuantizaciones GGML q8_0 o q4_k.
-- Opciones de despliegue: transformers (safetensors fp16), whisper.cpp (GGML f16/q8_0/q4_k), Apple MLX (fp16/8bit/4bit).
-- Latencia y throughput: RTF de 0,1040 (9,6× tiempo real) medido en Apple M5 Max con MLX sobre un clip de 11,88 s. No se dispone de datos de throughput en GPU CUDA.
+- VRAM estimada para inferencia en FP16: aproximadamente 3 GB para los pesos (1,54 B parámetros) más overhead de activaciones y ventana de audio de 30 s; en la práctica, entre 4 y 6 GB en GPU.
+- Cuantizaciones GGML: q8_0 y q4_k reducen el uso de memoria por debajo de 2 GB, aptas para CPU y equipos con poca VRAM.
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4090); A100 y H100 para despliegue de alto rendimiento en servidor.
+- Compatible con GPU de consumo: sí, en RTX 3060/4060 o superiores en FP16, y en equipos sin GPU mediante `whisper.cpp` con cuantización.
+- Apple Silicon: soporte MLX verificado (fp16, 8bit, 4bit); rendimiento medido de RTF 0,1040 (9,6× tiempo real) en Apple M5 Max con un clip de 11,88 s.
+- Opciones de despliegue: Transformers, `whisper.cpp` (GGML), MLX, y servidores compatibles con la API de inferencia de Hugging Face (`endpoints_compatible`). No se documenta soporte explícito de vLLM ni TGI.
+- Latencia y throughput: no disponibles más allá del dato de MLX en Apple M5 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | FLEURS-200 WER | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / audio | WER FLEURS-200 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ngo-nepali-asr-v3 | 1,54B | No disponible (ventanas de 30 s) | 24,50% | Apache-2.0 | Hugging Face, whisper.cpp, MLX |
-| Himalaya Whisper Turbo | No disponible | No disponible | 24,97% | No disponible | No disponible |
-| ngo-nepali-asr-v2 | 809M | No disponible | 30,44% | Apache-2.0 (presumible) | Hugging Face |
-| W2V-BERT 2.0 (1k CTC) | No disponible | No disponible | 41,84% | No disponible | No disponible |
-| OpenAI Whisper v3 | 1,54B | Ventanas de 30 s | 90,17% | MIT (modelo base) | Hugging Face |
+| NGO ASR v3 | 1,54 B | Ventana Whisper de 30 s | 24,50 % | Apache 2.0 | Hugging Face (Safetensors, GGML, MLX) |
+| Himalaya Whisper Turbo | No disponible | Ventana Whisper | 24,97 % | No disponible | No disponible |
+| NGO ASR v2 | 809 M | Ventana Whisper | 30,44 % | No disponible | No disponible |
+| W2V-BERT 2.0 (1k CTC) | No disponible | No disponible | 41,84 % | No disponible | No disponible |
+| OpenAI Whisper large-v3 | 1,54 B | Ventana Whisper de 30 s | 90,17 % | MIT (según el modelo base) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el corpus se compone de fuentes con licencias permisivas (IndicVoices, Rasa, Common Voice, YouTube CC-BY), lo que puede infrarrepresentar variedades dialectales o registros no presentes en esas fuentes.
-- Riesgo de alucinación: como todo modelo Whisper, puede generar texto que no corresponde al audio en segmentos con silencio, ruido extremo o audio musical.
-- Limitaciones de idioma: solo soporta nepalí; no se declaran capacidades multilingües y el modelo base Whisper no se usa aquí para otros idiomas.
-- Limitaciones de contexto: Whisper procesa ventanas de 30 s; para audio largo es necesario segmentar y gestionar la continuidad entre ventanas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor indica que el corpus de entrenamiento excluye licencias ShareAlike y Non-Commercial; conviene revisar el archivo NOTICE para atribuciones de datasets.
-- Caveat para producción: los resultados de benchmarks son declarados por el autor y no están verificados de forma independiente (verified: false en el model-index); el WER del 24,50% en FLEURS-200 sigue siendo alto para aplicaciones de transcripción crítica sin revisión humana.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validación comunitaria independiente.
+- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); no hay evaluación independiente publicada.
+- Las métricas de pódcasts (10,06 % WER) se calculan frente a pseudo-etiquetas generadas por IndicConformer, no frente a transcripciones humanas, por lo que no son directamente comparables con las métricas de FLEURS o Common Voice.
+- El modelo solo soporta nepalí (`ne`); no está entrenado ni evaluado para otros idiomas.
+- Riesgo de alucinación y errores en segmentos de audio con ruido extremo, música o hablantes con acentos no representados en el corpus de entrenamiento.
+- El WER en telefonía de 8 kHz (29,37 %) sigue siendo alto para aplicaciones críticas; conviene validar en el dominio concreto antes de producción.
+- Aunque la licencia es Apache 2.0 y el pipeline de datos excluye ShareAlike y Non-Commercial, el modelo base Whisper large-v3 tiene su propia licencia que debe respetarse en la redistribución.
+- El repositorio ocupa 14,3 GB, lo que incluye las exportaciones GGML y MLX además de los Safetensors; hay que prever espacio de almacenamiento.
+- No se documentan sesgos específicos más allá de los inherentes a los datos de entrenamiento (predominio de ciertos canales de pódcasts y de Common Voice).
+- No hay información sobre latencia o throughput en GPU de servidor (A100/H100), solo en Apple Silicon.
 
 ## Enlaces
 
@@ -106,5 +112,5 @@ El autor declara mejoras estadísticamente significativas frente a v2 (de -5,11 
 - Dataset Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
 - Dataset Common Voice 22: https://huggingface.co/datasets/fsicoli/common_voice_22_0
 - Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- whisper.cpp: https://github.com/ggerganov/whisper.cpp
-- Apple MLX: https://github.com/ml-explore/mlx
+- Repositorio whisper.cpp: https://github.com/ggerganov/whisper.cpp
+- Repositorio MLX: https://github.com/ml-explore/mlx

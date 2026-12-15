@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "DevHunterAI/SpikingLM-2",
+  "slug": "devhunterai-spikinglm-2",
+  "author": "DevHunterAI",
+  "url": "https://huggingface.co/DevHunterAI/SpikingLM-2",
+  "created_at": "2026-12-15T05:00:31.000Z",
+  "updated_at": "2026-12-15T05:00:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "spikinglm2",
+    "state-space-model",
+    "selective-scan",
+    "complex-valued",
+    "byte-level",
+    "cuda-graphs",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 684576,
+  "parameters_human": "684576",
+  "storage_bytes": 3631856,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

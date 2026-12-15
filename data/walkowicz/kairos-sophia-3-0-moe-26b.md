@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Kairos Sophia 3.0 MoE 26B es un modelo de lenguaje multimodal de tipo Mixture-of-Experts desarrollado por Walkowicz, afinado a partir de `thinkingmachines/Inkling-2-Mini`. Con 26.070.385.152 parámetros totales, 128 expertos enrutados más expertos compartidos y una torre de visión nativa, está especializado en ingeniería de software, modernización de sistemas legacy (COBOL, Java, Quarkus, Jakarta EE), desarrollo frontend y codificación agéntica con tool calling.
+Kairos Sophia 3.0 MoE 26B es un modelo multimodal de tipo Mixture-of-Experts (MoE) desarrollado por el usuario Walkowicz, especializado en ingenieria de software y modernizacion de sistemas legacy. Se trata de un fine-tuning sobre el modelo base `thinkingmachines/Inkling-2-Mini`, con 26.070.385.152 parametros totales, 128 expertos enrutados mas expertos compartidos y una torre de vision nativa. El modelo esta disenado para tareas de codigo, agentic coding, tool calling y comprension de imagen y texto, con enfasis en entornos COBOL, Java, Quarkus, Jakarta EE y frontend.
 
-El modelo se distribuye principalmente en formato GGUF (con variantes BF16, Q5_K_M, UD-Q3_K_XL y UD-IQ1_M) y está pensado para ejecutarse en Ollama y entornos compatibles con endpoints. Su entrenamiento siguió un pipeline de tres etapas: SFT completo (22.754 muestras curadas, eval_loss 0.3292), DPO (409 pares, 100% de precisión de recompensa en held-out) y GRPO RLVR verificado por ejecución, preservando la integridad del proyector multimodal (422 tensores mmproj).
-
-Es relevante ahora porque combina visión, razonamiento agéntico y conocimiento de dominios empresariales concretos en un único modelo de licencia Apache 2.0, con soporte bilingüe inglés y portugués de Brasil nativo, y porque ofrece cuantizaciones que lo hacen desplegable en hardware consumer. Su enfoque en modernización de legacy y en tool calling lo diferencia de modelos generalistas del mismo rango de parámetros.
+Su relevancia actual radica en que cubre un nicho poco atendido: la modernizacion de sistemas legacy y el desarrollo asistido por agentes en entornos empresariales. Ademas, se distribuye en formato GGUF con multiples cuantizaciones (BF16, Q5_K_M, UD-Q3_K_XL, UD-IQ1_M) y dispone de una edicion MLX para Apple Silicon, lo que facilita su despliegue local y en entornos con recursos limitados. El entrenamiento se realizo en tres etapas: SFT completo, DPO y RLVR con GRPO verificado por ejecucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (Inkling2Loop), transformer multimodal con torre de vision nativa |
-| Parametros totales | 26.070.385.152 |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal con torre de vision nativa; 128 expertos enrutados + expertos compartidos |
+| Parametros totales | 26.070.385.152 (26B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se mencionan pruebas a 16K de contexto) |
-| Tipos de cuantizacion | BF16, Q5_K_M, UD-Q3_K_XL, UD-IQ1_M; MLX en bf16, 8bit y 5bit |
-| Idiomas soportados | Ingles (en), portugues de Brasil (pt-BR) |
+| Longitud de contexto | no disponible (se menciona 16K ctx en mediciones de throughput) |
+| Tipos de cuantizacion | BF16, Q5_K_M, UD-Q3_K_XL, UD-IQ1_M; edicion MLX en bf16, 8bit y 5bit |
+| Idiomas soportados | Ingles (EN) y portugues de Brasil (PT-BR) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo principal), safetensors (pesos originales), MLX |
+| Formato de pesos | GGUF (repo principal), MLX (repo separado), mmproj BF16 y Q8_0 para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Inkling2Loop de `thinkingmachines/Inkling-2-Mini`, un transformer MoE con 128 expertos enrutados más expertos compartidos y una torre de vision integrada. El proyector multimodal (`mmproj`) consta de 422 tensores y se preserva en BF16 y Q8_0, con integridad nativa F32 en 74 tensores adicionales. La pipeline de entrenamiento tuvo tres etapas: primero un SFT completo (Gate G2) con 22.754 muestras curadas que alcanzo un eval_loss de 0.3292; despues un DPO de 409 pares centrados en WCAG y Jakarta EE con un 100% de precisión de recompensa en held-out (+10.77); y finalmente un GRPO RLVR verificado por ejecución.
+El modelo emplea una arquitectura Mixture-of-Experts multimodal con 128 expertos enrutados y expertos compartidos, junto con una torre de vision nativa que preserva 422 tensores `mmproj` (mas 74 tensores adicionales en F32 nativo). El pipeline de entrenamiento consta de tres etapas: primero un SFT completo (Gate G2) con 22.754 muestras curadas y un `eval_loss` de 0.3292; despues una etapa de DPO con 409 pares y una precision de recompensa del 100% en held-out; y finalmente una etapa de RLVR con GRPO verificado por ejecucion. La preservacion de los tensores multimodales durante todo el proceso indica que las capacidades de vision se mantuvieron intactas tras el fine-tuning.
 
-La innovacion principal es la preservacion completa del stack multimodal durante el afinado: los 422 tensores del `mmproj` se mantienen intactos, lo que permite conservar la capacidad de vision del modelo base tras las tres etapas de entrenamiento. Ademas, el uso de RLVR verificado por ejecucion sugiere un enfasis en correccion funcional del codigo generado, no solo en preferencia humana.
+El modelo base es `thinkingmachines/Inkling-2-Mini`, del que hereda la arquitectura MoE y la torre de vision. El fine-tuning se orienta a dominios concretos: modernizacion legacy (COBOL, Java, Quarkus, Jakarta EE), frontend, agentic coding y tool calling. No se especifica el numero total de tokens de entrenamiento ni la composicion detallada del dataset mas alla de las 22.754 muestras del SFT y los 409 pares de DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles y portugues de Brasil.
-- Vision-language: procesamiento de imagenes junto con texto (pipeline `image-text-to-text`).
-- Generacion de codigo en dominios de ingenieria de software: COBOL, Java, Quarkus, Jakarta EE y frontend.
-- Modernizacion de sistemas legacy: traduccion y refactorizacion de COBOL a stacks modernos.
-- Tool calling y function calling para integracion en pipelines agenticos.
-- Codificacion agentica con razonamiento multi-paso.
-- Soporte de MCP (Model Context Protocol) segun los resultados reportados en la model card.
-- Capacidades de WorldSim segun la evaluacion interna del autor.
-- Cumplimiento de accesibilidad WCAG (entrenado con pares DPO especificos).
+- Generacion de texto y razonamiento en ingles y portugues de Brasil.
+- Generacion y analisis de codigo en dominios COBOL, Java, Quarkus, Jakarta EE y frontend.
+- Comprension multimodal de imagen y texto (pipeline `image-text-to-text`).
+- Soporte de tool calling y function calling.
+- Capacidades de agentic coding y razonamiento multi-paso.
+- Modernizacion de sistemas legacy.
+- Compatible con endpoints y despliegue conversacional.
+- Etiquetas think mencionadas en la model card para modos de razonamiento.
 
 ## Casos de uso
 
-- Modernizacion de COBOL a Java/Quarkus: el modelo puede recibir fragmentos de codigo COBOL legacy y generar equivalentes en Java con Jakarta EE, aprovechando su entrenamiento especifico en estos stacks y su capacidad de razonamiento multi-paso para preservar la logica de negocio.
-- Asistente de codificacion agentica en IDE: gracias al soporte de tool calling y MCP, puede integrarse en entornos como Continue o Cline para ejecutar tareas de refactorizacion con acceso a herramientas externas y verificacion por ejecucion.
-- Revision de accesibilidad frontend: su entrenamiento DPO con pares WCAG lo hace adecuado para auditar componentes de interfaz y proponer correcciones de accesibilidad en HTML/CSS/JS.
-- Procesamiento de documentacion tecnica con vision: al conservar la torre de vision, puede interpretar diagramas de arquitectura, capturas de pantalla de errores o esquemas de bases de datos junto con texto explicativo.
-- Atencion al cliente tecnica en portugues de Brasil: su soporte nativo de pt-BR permite gestionar conversaciones multi-turno con usuarios lusohablantes en contextos de soporte de software.
-- Generacion de tests y verificacion: el entrenamiento con RLVR verificado por ejecucion sugiere utilidad para generar pruebas unitarias y validar correccion funcional en pipelines de CI/CD.
-- Migracion de aplicaciones Jakarta EE: puede analizar descriptores de despliegue, anotaciones y configuracion de servidores de aplicaciones para proponer migraciones a Quarkus.
+- Modernizacion de sistemas COBOL: el modelo puede analizar codigo COBOL legado y proponer equivalentes en Java o Quarkus, aprovechando su entrenamiento especifico en ambos dominios.
+- Migracion de aplicaciones Jakarta EE: asistencia en la conversion de componentes empresariales hacia arquitecturas modernas con Quarkus, con soporte de tool calling para integrarse en pipelines de refactorizacion.
+- Desarrollo frontend asistido: generacion y revision de codigo frontend en conversaciones multi-turno, con capacidad de analizar capturas de pantalla gracias a la torre de vision.
+- Agentes de codigo autonomos: el soporte de agentic coding y tool calling permite construir agentes que ejecuten tareas multi-paso sobre repositorios, invocando herramientas y verificando resultados.
+- Atencion al cliente tecnica bilingue: gestion de conversaciones en ingles y portugues de Brasil con contexto de hasta 16K tokens (segun mediciones de throughput), adecuado para soporte de producto en mercados lusofonos.
+- Revision de codigo con evidencia visual: analisis de diagramas de arquitectura, capturas de errores o interfaces para diagnosticar problemas en entornos Java y frontend.
+- Automatizacion de pruebas y verificacion: la etapa de RLVR verificada por ejecucion sugiere capacidad para generar codigo que pase pruebas, util en pipelines de CI/CD.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
+| Metrica | Resultado | Contexto |
 |---|---|---|
-| Held-out eval (UD-Q3_K_XL) | 85.27% (292 muestras) | 95.59% en modalidad, 100% en WorldSim y MCP |
-| Stage 2 DPO (step 12) | 100% accuracy (+10.77) | 409 pares WCAG + Jakarta EE |
-| Throughput A100 (UD-Q3_K_XL) | 50-53 tok/s generacion | Prompt 930+ tok/s, 16K contexto |
-| Integridad multimodal | 422 + 74 tensores | mmproj BF16 y Q8_0 incluidos |
+| Held-Out Eval (UD-Q3_K_XL) | 85.27% (292) | 95.59% Mod, 100% WorldSim y MCP |
+| Stage 2 DPO (Step 12 Eval) | 100% Acc (+10.77) | 409 pares (WCAG + Jakarta EE) |
+| Throughput A100 (UD-Q3_K_XL) | 50-53 tok/s | Prompt 930+ tok/s, 16K ctx |
+| Integridad de vision | 422 + 74 tensores | mmproj BF16 y Q8_0 incluidos |
 
-No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores provienen de evaluaciones internas del autor y deben interpretarse con cautela al no estar contrastados con suites publicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo completo ocupa 96.9 GB (incluye todas las cuantizaciones). La variante UD-IQ1_M deberia caber en GPUs consumer de 8-12 GB, y UD-Q3_K_XL en torno a 12-16 GB, aunque estas cifras no se confirman en la model card.
-- GPU recomendadas: A100 para la variante UD-Q3_K_XL (throughput medido de 50-53 tok/s).
-- Cabe en GPU consumer: probablemente en RTX 4090 (24 GB) con cuantizaciones Q3/Q5; en GPUs de 8-12 GB solo con UD-IQ1_M.
-- Opciones de despliegue: Ollama (soporte explicito via tag), llama.cpp (formato GGUF), MLX para Apple Silicon (edicion separada con bf16, 8bit y 5bit), endpoints compatibles.
-- Latencia y throughput: 50-53 tok/s de generacion y 930+ tok/s de prompt en A100 con UD-Q3_K_XL a 16K de contexto.
+- VRAM estimada: no disponible de forma explicita; el tamano del repo es de 96.9 GB, lo que sugiere que la version BF16 requiere aproximadamente esa cifra de almacenamiento y VRAM equivalente. Las cuantizaciones UD-Q3_K_XL y UD-IQ1_M reducen sustancialmente el requisito.
+- GPU recomendadas: A100 (throughput medido de 50-53 tok/s con UD-Q3_K_XL). No se especifican otras GPU.
+- Compatibilidad con consumer GPU: no disponible. La existencia de cuantizaciones UD-IQ1_M y UD-Q3_K_XL sugiere viabilidad en GPUs de gama alta con VRAM limitada, pero no se confirma.
+- Opciones de despliegue: llama.cpp (formato GGUF), Ollama (tag `ollama`), MLX para Apple Silicon (edicion separada), endpoints compatibles.
+- Latencia y throughput: 50-53 tok/s de generacion y 930+ tok/s de prompt en A100 con UD-Q3_K_XL y contexto de 16K.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Kairos Sophia 3.0 MoE 26B | 26B totales (MoE) | no disponible | Apache 2.0 | Vision, EN/PT-BR, especializado en legacy y agentic coding |
+| Kairos Sophia 3.0 MoE 26B | 26B (MoE) | no disponible (16K en pruebas) | Apache 2.0 | Multimodal, EN/PT-BR, especializado en legacy y agentic coding |
 | thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | Modelo base del que deriva |
-| Alternativas generalistas de ~26B | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Alternativas MoE de ~26B | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos suficientes para una comparativa rigurosa con modelos de la misma categoria. El unico punto de referencia claro es el modelo base `thinkingmachines/Inkling-2-Mini`, del que hereda arquitectura y torre de vision.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y portugues de Brasil; no hay soporte declarado de castellano ni de otros idiomas.
-- Los benchmarks reportados son internos del autor (held-out propio, DPO propio) y no comparables con estandares publicos como MMLU o HumanEval.
-- Riesgo de alucinacion en generacion de codigo legacy: la traduccion de COBOL a Java puede producir equivalentes sintacticamente validos pero semanticamente incorrectos; se recomienda verificacion por ejecucion.
-- El modelo base `thinkingmachines/Inkling-2-Mini` no tiene ficha publica de licencia confirmada en la informacion disponible; aunque el afinado se distribuye como Apache 2.0, conviene revisar la licencia del base antes de uso comercial.
-- El repo pesa 96.9 GB por incluir multiples cuantizaciones; la descarga completa no es necesaria pero el almacenamiento debe planificarse.
-- La longitud de contexto no esta declarada oficialmente; las pruebas se hicieron a 16K, por lo que no se debe asumir mas.
-- El numero de parametros activos no se publica, lo que dificulta estimar coste real de inferencia por token.
-- El modelo tiene 0 likes y 1873 descargas, lo que sugiere adopcion limitada y poca validacion externa de la comunidad.
+- Solo soporta ingles y portugues de Brasil; no hay soporte declarado para castellano ni otros idiomas.
+- El modelo es un fine-tuning de comunidad (autor Walkowicz) con 0 likes y 2.298 descargas; no hay validacion externa independiente.
+- Los benchmarks reportados son internos del autor (held-out eval, DPO accuracy) y no incluyen suites estandar como MMLU o HumanEval, lo que limita la comparabilidad.
+- Riesgo de alucinacion no cuantificado; como todo LLM, puede generar codigo o explicaciones plausibles pero incorrectas, especialmente en dominios legacy poco representados.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `thinkingmachines/Inkling-2-Mini` tiene licencia no disponible en la informacion proporcionada, lo que podria introducir restricciones adicionales no verificadas.
+- El tamano del repo (96.9 GB) y la ausencia de datos de parametros activos dificultan estimar requisitos de inferencia en hardware consumer.
+- La longitud de contexto no esta declarada formalmente; el dato de 16K proviene de mediciones de throughput, no de una especificacion oficial.
+- El modelo esta orientado a dominios muy especificos (COBOL, Java, Quarkus, Jakarta EE, frontend); su rendimiento fuera de esos dominios no esta documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Walkowicz/kairos-sophia-3.0-moe-26b
 - Edicion MLX: https://huggingface.co/Walkowicz/kairos-sophia-3.0-moe-26b-mlx
 - Auditoria de benchmarks: https://huggingface.co/Walkowicz/kairos-sophia-3.0-moe-26b/blob/main/BENCHMARK.md
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Modelo base: thinkingmachines/Inkling-2-Mini (referenciado en la model card; sin URL directa en la informacion proporcionada)

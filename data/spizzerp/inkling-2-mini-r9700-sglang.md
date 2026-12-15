@@ -2,98 +2,123 @@
 
 ## Resumen
 
-Inkling 2 Mini es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Thinking Machines, con 26.000 millones de parametros totales, capacidades multimodales (texto e imagen) y licencia Apache 2.0. El modelo original se publica en el repositorio `thinkingmachines/Inkling-2-Mini` de Hugging Face. La ficha que nos ocupa, sin embargo, no contiene pesos: es un espejo de un repositorio de GitHub que empaqueta las herramientas necesarias para servir el modelo en una unica GPU AMD Radeon AI PRO R9700 (32 GB, arquitectura gfx1201).
+Inkling 2 Mini R9700 SGLang es un repositorio de scripts de compilación, parches y herramientas que permite ejecutar el modelo Thinking Machines Inkling 2 Mini sobre una única GPU AMD Radeon AI PRO R9700 (32 GB, arquitectura gfx1201) mediante SGLang con decodificación especulativa (modo draft, DSpark). No contiene pesos del modelo: los pesos se descargan del repositorio original `thinkingmachines/Inkling-2-Mini`.
 
-El problema que resuelve este repositorio es de infraestructura: SGLang solo soporta oficialmente este modelo sobre aceleradores AMD Instinct MI350X/MI355X. El autor anade los paquetes de dispositivo para gfx1201 a la imagen AMD de SGLang y aplica diez parches de codigo (cuatro para que arranque, tres para corregir errores observados en esta tarjeta y tres para acelerar la inferencia). No se recuantiza nada: se sirve el checkpoint publicado tal cual, con capas densas en BF16 y capas de expertos en los formatos NVFP4 y MXFP8 originales.
+El modelo subyacente es un mixture-of-experts de 26B parámetros con entrada de texto e imagen, licencia Apache-2.0 y soporte de tool calling. El repositorio añade a la imagen Docker de SGLang para AMD los paquetes de dispositivo gfx1201, doce parches de código fuente y dos pasos de compilación que reducen el arranque de unos 100 s a unos 47 s.
 
-Es relevante porque demuestra que un MoE de 26B con vision y decodificacion especulativa (modo draft, denominado DSpark) puede ejecutarse en una GPU de consumo profesional de 32 GB, con un contexto de 117.888 tokens (235.776 con caché KV de 8 bits) y velocidades de 112-125 tok/s escribiendo codigo. El estado es experimental y no oficial: probado en una sola maquina y sin afiliacion con Thinking Machines, SGLang ni AMD.
+Es relevante porque SGLang solo soporta oficialmente este modelo en AMD para MI350X/MI355X; este proyecto extiende la ejecución a una GPU de escritorio/workstation, manteniendo los pesos publicados sin recuantizar (capas densas en BF16, capas de expertos en NVFP4 y MXFP8) y ofreciendo un servidor compatible con la API de OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), multimodal texto-imagen; inferencia via SGLang con decodificacion especulativa (DSpark) |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, texto e imagen |
 | Parametros totales | 26B |
 | Parametros activos | no disponible |
-| Longitud de contexto | 117.888 tokens (235.776 con `KV=fp8`) |
-| Tipos de cuantizacion | Pesos originales sin recuantizar: capas densas en BF16 (16 bits), capas de expertos en NVFP4 (4 bits) y MXFP8 (8 bits); caché KV en 16 bits por defecto, opcion de 8 bits (`KV=fp8`, con perdida) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Pesos originales de Hugging Face (safetensors del checkpoint `thinkingmachines/Inkling-2-Mini`); no se usa GGUF |
+| Longitud de contexto | 117.888 tokens (235.776 con KV en 8 bits, `KV=fp8`) |
+| Tipos de cuantizacion | Pesos originales sin recuantizar: capas densas en BF16, expertos en NVFP4 y MXFP8; KV cache en BF16 por defecto u opcional en FP8 |
+| Idiomas soportados | en |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors del checkpoint original (no GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture-of-experts con 26.000 millones de parametros totales que acepta texto e imagenes como entrada. La model card del repositorio espejo no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion corresponderia al repositorio original de Thinking Machines y no esta disponible en la informacion proporcionada. Lo que si se documenta es la estructura de precision del checkpoint: atencion, router y capa de salida en 16 bits (BF16), y capas de expertos en formatos de 4 y 8 bits (NVFP4 y MXFP8) tal como los publica el autor original.
+El modelo base Inkling 2 Mini es un mixture-of-experts de 26B parámetros desarrollado por Thinking Machines, con entrada multimodal de texto e imagen. El checkpoint publicado mantiene las capas de atención, router y salida en BF16, mientras que las capas de expertos se distribuyen en formatos de 4 y 8 bits (NVFP4 y MXFP8). El repositorio no modifica ni recuantiza los pesos: sirve el checkpoint tal cual lo publica el autor, con KV cache en 16 bits por defecto y la opción de activar un KV cache de 8 bits (`KV=fp8`) que duplica la ventana de contexto hasta 235.776 tokens.
 
-La innovacion tecnica destacable en esta ficha es la pila de inferencia: SGLang con modo draft o decodificacion especulativa (DSpark), que verifica varios tokens especulados por pasada, con longitud de verificacion adaptativa (`patch_adaptive_verify.py`) que reduce los tokens verificados cuando pocos se aceptan. El repositorio incluye parches especificos para gfx1201: sustitucion de `scaled_dot_product_attention` en la torre de vision (falla en esta tarjeta con la build de PyTorch usada), versiones PyTorch de kernels precompilados que solo existen para gfx950, correccion de una lectura sin mascara con off-by-one en la atencion de verificacion, ajuste de tamanos de tile en la GEMM de expertos (lectura de un prompt de 29K tokens de 21 s a 8 s), correccion de filas de relleno no inicializadas en los grafos de prefill que podian producir NaN, soporte de kernels ROCm de atencion para caché KV de 8 bits, correccion de una lectura obsoleta en un kernel que almacenaba y releia un tile en el mismo lanzamiento, calculo de capas de expertos de 4 bits en FP16 en lugar de BF16 (1,3x mas rapido y bit-identico) y verificacion adaptativa.
+La innovación técnica del repositorio reside en la integración con SGLang en AMD gfx1201: doce parches de código fuente (cuatro para hacer funcionar el modelo, tres para corregir errores específicos de la tarjeta, cuatro para mejorar el rendimiento y uno junto con dos pasos de compilación para reducir el tiempo de arranque) y el uso de decodificación especulativa en modo draft (DSpark). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto y prosa en ingles.
-- Generacion de codigo, con velocidades medidas de 112-125 tok/s.
-- Razonamiento previo a la respuesta: el modelo razona antes de cada contestacion, incluso con `reasoning_effort: none`; el nivel `low` mantiene ese razonamiento corto.
-- Entrada de imagenes (multimodal texto-imagen).
-- Tool calling / function calling: los turnos de llamada a herramientas alcanzan unos 200 tok/s.
-- Razonamiento multi-paso y uso en agentes, segun el soporte de tool calling y el modo de razonamiento.
-- Capacidades multilingues: limitadas al ingles segun la metadata del modelo.
-- Decodificacion especulativa con verificacion adaptativa para acelerar la generacion.
+- Generación de texto y código en inglés, con modo de razonamiento configurable mediante `reasoning_effort` (por ejemplo, `low`).
+- Entrada de imágenes (capacidad multimodal texto-imagen).
+- Soporte de tool calling / function calling, con turnos medidos a unos 200 tok/s.
+- Razonamiento matemático: 390/400 en las primeras 400 preguntas de test de GSM8K a temperatura 0.
+- Procesamiento de contexto largo: hasta 117.888 tokens por defecto y 235.776 tokens con KV en 8 bits.
+- Servidor compatible con la API de OpenAI (`/v1/chat/completions`), con nombre de modelo `inkling-2-mini`.
+- Decodificación especulativa activada (draft mode DSpark) para acelerar la generación.
+- Soporte de hasta 4 peticiones concurrentes.
 
 ## Casos de uso
 
-- Asistencia de programacion en local: el modelo genera codigo a 112-125 tok/s en una sola R9700, lo que permite integrarlo como backend de autocompletado o chat de codigo en un puesto de trabajo sin depender de la nube.
-- Agentes con tool calling: los turnos de llamada a herramientas a unos 200 tok/s y el soporte de function calling lo hacen adecuado para flujos de agente que consultan APIs o ejecutan acciones de forma iterativa.
-- Procesamiento de documentos largos: con 117.888 tokens de contexto (235.776 con `KV=fp8`) puede leer prompts de 29K tokens en unos 8 s (3.620 tok/s) y responder sobre ellos, util para analisis de informes, contratos o bases de codigo.
-- Analisis de imagenes con texto: al aceptar entrada de imagenes, sirve para tareas de descripcion, extraccion de informacion o preguntas sobre capturas y diagramas.
-- Despliegue en hardware AMD de consumo profesional: el repositorio permite montar un servidor compatible con la API de OpenAI (`http://127.0.0.1:18991`, modelo `inkling-2-mini`) en una R9700, util para equipos que ya trabajan con ROCm y quieren evitar GPUs NVIDIA.
-- Evaluacion y desarrollo de pila de inferencia: los scripts de verificacion (`tools/gsm8k.py`, `tools/accept_ab.py`) permiten medir precision y throughput tras modificar los parches, util para ingenieros que mantengan o adapten el despliegue.
-- Prototipado de razonamiento con control de esfuerzo: el parametro `reasoning_effort` permite ajustar la longitud del razonamiento segun la latencia tolerada, adecuado para pipelines por lotes donde se prioriza el coste frente a la profundidad.
+- Asistente de programación local: el modelo genera código a unos 118 tok/s en prompts fijos de código a temperatura 0, con contexto de hasta 117K tokens, lo que permite cargar repositorios completos y mantener conversaciones largas sobre el código sin salir de la máquina.
+- Análisis de documentos largos con contexto de 100K tokens: la lectura en frío de un prompt de 100K tarda unos 33 s y después genera a 88 tok/s en código y 59 tok/s en prosa, adecuado para resumir o consultar documentación extensa en local.
+- Agentes con tool calling: los turnos de llamada a herramientas alcanzan unos 200 tok/s, lo que permite integrar el modelo en flujos de agentes que consultan APIs o ejecutan funciones de forma iterativa.
+- Atención al cliente o chat multi-turno en inglés: el servidor OpenAI-compatible acepta hasta 4 peticiones simultáneas y la caché de prompt evita releer contextos repetidos, con arranque en menos de un segundo en peticiones de seguimiento.
+- Procesamiento multimodal de imágenes: al aceptar entrada de texto e imagen, puede emplearse para tareas de descripción o extracción de información de imágenes en un entorno local sin enviar datos a la nube.
+- Evaluación de razonamiento matemático y benchmarks: el rendimiento de 390/400 en GSM8K a temperatura 0 permite usarlo como banco de pruebas local para comparar configuraciones de decodificación especulativa o de KV cache.
+- Despliegue en estación de trabajo con GPU AMD: al ejecutarse sobre una Radeon AI PRO R9700 con Docker y ROCm, encaja en entornos que no disponen de GPUs NVIDIA pero necesitan servir un MoE de 26B en local.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Resultado |
 |---|---|
-| GSM8K (primeras 400 preguntas de test, temperatura 0) | 388/400 con modo draft; 389/400 con draft desactivado |
-| Escritura de codigo | 112-125 tok/s |
-| Escritura de prosa | 63-70 tok/s |
-| Turnos de tool call | ~200 tok/s |
-| Lectura de prompt de 29K tokens | 8 s (3.620 tok/s); prompt repetido desde cache |
-| Peticiones simultaneas | 4 |
-| Arranque | ~100 s |
-| VRAM maxima | ~30,6 GB |
-| Sin modo draft (`DRAFT=0`) | ~61 tok/s para todo |
+| GSM8K (primeras 400 preguntas de test, temperatura 0) | 390/400 (389/400 sin draft mode) |
+| Escritura de código (4 prompts fijos, temperatura 0) | ~118 tok/s (104 en 0.1.1) |
+| Escritura de prosa (2 prompts fijos, temperatura 0) | ~75 tok/s (64 en 0.1.1) |
+| Turnos de tool calling | ~200 tok/s (medido en 0.1.0) |
+| Promedio en 91 prompts mixtos (0.1.2) | 99 tok/s en código, 77 tok/s en prosa |
+| Lectura de prompt de 29K tokens | 8 s (3.620 tok/s) |
+| Contexto de 100K tokens | lectura en frío 33 s; 88 tok/s en código, 59 tok/s en prosa |
+| VRAM pico | ~30,7 GB |
+| Arranque | ~47 s (primer arranque tras compilar ~3 min) |
 
-Las velocidades se midieron a temperatura 1 con el ajuste de razonamiento mas bajo y varian alrededor de un 10% segun lo que escriba el modelo. No se han publicado resultados de MMLU, HumanEval ni otros benchmarks en la informacion disponible.
+Rendimiento por longitud de contexto con caché por defecto (temperatura 0, 400 tokens generados):
+
+| Contexto | Lectura en frío | Tarea de código | Tarea de prosa | Tiempo por pasada, código / prosa |
+|---|---|---|---|---|
+| 1K | 0,3 s | 89 tok/s | 70 tok/s | 29,6 / 27,0 ms |
+| 9K | 2,4 s | 102 | 68 | 30,9 / 27,4 |
+| 32K | 8,8 s | 115 | 67 | 34,2 / 29,5 |
+| 64K | 19,5 s | 87 | 60 | 34,0 / 30,6 |
+| 100K | 33,1 s | 88 | 59 | 37,1 / 33,6 |
+
+Rendimiento con caché en 8 bits (`KV=fp8`, hasta 235K tokens):
+
+| Contexto | Lectura en frío | Tarea de código | Tarea de prosa | Tiempo por pasada, código / prosa |
+|---|---|---|---|---|
+| 1K | 0,3 s | 88 tok/s | 66 tok/s | 30,6 / 27,5 ms |
+| 36K | 11,3 s | 103 | 67 | 33,7 / 29,9 |
+| 90K | 35,0 s | 107 | 58 | 37,4 / 32,6 |
+| 133K | 59,8 s | 75 | 53 | 37,8 / 34,4 |
+| 181K | 94,0 s | 69 | 52 | 40,5 / 37,5 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- GPU: AMD Radeon AI PRO R9700 (gfx1201, 32 GB). Otras tarjetas no estan probadas; varios parches solo se activan para `gfx120x`.
-- VRAM estimada: ~30,6 GB en pico con el checkpoint completo y contexto de 117.888 tokens. Con `KV=fp8` el contexto se duplica a 235.776 tokens a costa de un 10-20% menos de velocidad de lectura y de una cache KV con perdida.
-- La tarjeta no debe controlar el monitor: si lo hace, hay que reducir `--mem-fraction-static` en `run.sh` (menor contexto) para evitar que el escritorio se quede sin memoria de video.
-- Sistema: Linux con driver `amdgpu` (probado en kernel 7.2) y Docker (funciona sin root) con capacidad de pasar `/dev/kfd` y `/dev/dri` al contenedor.
-- Disco: unos 80 GB (imagen de ~60 GB y pesos de 19 GB).
-- Despliegue: SGLang con la imagen Docker del repositorio; servidor compatible con la API de OpenAI en el puerto 18991. No se documentan opciones con vLLM, llama.cpp, Ollama ni TGI para este modelo en esta tarjeta.
-- Throughput y latencia: ver la tabla de benchmarks; 4 peticiones simultaneas, arranque de ~100 s.
+- GPU: AMD Radeon AI PRO R9700 (gfx1201); otras tarjetas no están probadas y varios parches solo se activan para `gfx120x`.
+- VRAM: unos 30,7 GB de pico; la tarjeta no debe estar conectada a un monitor, o debe reducirse `--mem-fraction-static` en `run.sh` para evitar quedarse sin memoria de vídeo.
+- Disco: unos 80 GB (imagen Docker de unos 60 GB y pesos de 19 GB).
+- Sistema: Linux con driver `amdgpu` (probado en kernel 7.2) y Docker (funciona en modo rootless) con acceso a `/dev/kfd` y `/dev/dri`.
+- No cabe en GPUs de consumo habituales de 24 GB o menos por el pico de VRAM; requiere una tarjeta de 32 GB o superior.
+- Despliegue: SGLang dentro de Docker con el Dockerfile del repositorio; servidor compatible con OpenAI en `http://127.0.0.1:18991`.
+- Concurrencia: 4 peticiones simultáneas.
+- Latencia y throughput: ver tablas de benchmarks (arranque ~47 s, lectura en frío de 29K en 8 s, 88-118 tok/s en generación de código según contexto).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento de modelos alternativos de tamano o tarea comparable, por lo que no es posible establecer una comparativa con cifras verificables.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling 2 Mini (Thinking Machines) | 26B MoE | 117.888 (235.776 con KV fp8) | Apache-2.0 | Pesos públicos en Hugging Face |
+| Inkling 2 Mini R9700 SGLang (este repo) | 26B MoE (mismos pesos) | 117.888 (235.776 con KV fp8) | Apache-2.0 | Scripts y parches públicos; requiere R9700 |
+
+No se dispone de datos de rendimiento de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado experimental y no oficial: probado en una sola maquina, version 0.1.0 del 22 de noviembre de 2026, sin afiliacion con Thinking Machines, SGLang ni AMD.
-- Solo soporta ingles; no se documentan capacidades multilingues.
-- El modelo razona antes de cada respuesta incluso con `reasoning_effort: none`, lo que anade latencia y tokens de salida inevitables.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como en cualquier modelo generativo, las salidas deben validarse en produccion.
-- La opcion `KV=fp8` es con perdida: duplica el contexto pero degrada la calidad de la cache KV y reduce la velocidad de lectura un 10-20%.
-- El repositorio no contiene pesos: es un espejo de herramientas, parches y scripts; los pesos deben descargarse del repositorio original de Thinking Machines.
-- Dependencia fuerte del hardware: los parches estan pensados para gfx1201 y algunos solo se activan en `gfx120x`; otras tarjetas no estan probadas.
-- El servidor llena la GPU hasta ~30,6 GB, por lo que no puede compartir tarjeta con un escritorio grafico sin reducir el contexto.
-- La licencia Apache 2.0 del modelo permite uso comercial, pero el estado experimental del despliegue y la ausencia de garantias del autor del repositorio aconsejan validar antes de llevar a produccion.
-- La verificacion de cambios en los parches es critica: el autor advierte de que las comprobaciones de igualdad a nivel de kernel y las pruebas de una sola peticion pasaron mientras el modelo servido perdia 20 puntos en GSM8K.
+- Estado no oficial y experimental: probado en una sola máquina; no está afiliado a Thinking Machines, al proyecto SGLang ni a AMD.
+- Solo soporta inglés (`language: en`).
+- Únicamente probado en Radeon AI PRO R9700 (gfx1201); otras GPUs AMD o NVIDIA no están verificadas.
+- El servidor ocupa unos 30,6 GB de VRAM, por lo que la tarjeta no puede usarse para mostrar el escritorio sin reducir el contexto.
+- La caché de 8 bits (`KV=fp8`) es la única configuración con pérdida y está desactivada por defecto.
+- En dos ejecuciones de prueba se volvió a leer un prompt de seguimiento completo en lugar de usar la caché (a 100K con caché por defecto y a 133K con caché de 8 bits).
+- El rendimiento en tokens por segundo varía según cuántos tokens especulativos acepte cada respuesta y según el tipo de texto (código frente a prosa).
+- Licencia Apache-2.0 del modelo base: permite uso comercial, pero el repositorio de scripts no ofrece garantías de soporte ni mantenimiento.
+- No se dispone de información sobre sesgos, tasas de alucinación ni evaluaciones de seguridad del modelo base.
 
 ## Enlaces
 
-- Repositorio espejo en Hugging Face: https://huggingface.co/spizzerp/inkling-2-mini-r9700-sglang
-- Codigo fuente e incidencias: https://github.com/Spizzerp/inkling-2-mini-r9700-sglang
-- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Resultados detallados de medicion: `docs/RESULTS.md` dentro del repositorio de GitHub
+- Repositorio en Hugging Face: https://huggingface.co/spizzerp/inkling-2-mini-r9700-sglang
+- Código fuente e incidencias: https://github.com/Spizzerp/inkling-2-mini-r9700-sglang
+- Modelo base Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Resultados detallados: `docs/RESULTS.md` dentro del repositorio fuente

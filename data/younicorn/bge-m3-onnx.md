@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Younicorn/bge-m3-ONNX es una redistribución en formato ONNX del modelo de embeddings multilingüe BAAI/bge-m3, publicada por el usuario Younicorn. No se trata de un modelo nuevo entrenado desde cero, sino de una conversión del modelo original de BAAI a grafos ONNX en múltiples precisiones (fp16, fp8, int16, mxfp4, q4a8, q8, q8f16 y una cuantización propia yd-q4sf16), todas empaquetadas en un único repositorio con pesos externos en ficheros `*.onnx_data`. El objetivo es permitir el despliegue del modelo en cualquier runtime compatible con ONNX Runtime (Python, C++, C#, transformers.js, WebGPU, NPU, TensorRT), algo que el repositorio original en safetensors no cubre de forma directa.
+`bge-m3-ONNX` es una conversión a formato ONNX del modelo de embeddings `BAAI/bge-m3`, publicada por el usuario Younicorn. El objetivo es ofrecer grafos ONNX listos para ejecutar en cualquier runtime compatible (Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT) sin depender de PyTorch, empaquetando múltiples precisiones en un único repositorio.
 
-La relevancia de esta ficha radica en que bge-m3 es un modelo de embeddings de referencia para recuperación de información multilingüe, y disponer de variantes ONNX cuantizadas facilita su uso en producción sobre hardware heterogéneo, desde CPU hasta GPU consumer. El repositorio ocupa 7,8 GB e incluye ocho precisiones distintas con métricas de calidad y velocidad medidas por el autor.
+El modelo base `BAAI/bge-m3` es un modelo de recuperación de información multilingüe de tipo encoder basado en la arquitectura XLM-RoBERTa. Esta conversión mantiene la funcionalidad de generación de embeddings para tareas de búsqueda y recuperación, con variantes que van desde `fp16` (1.136 MB) hasta `q8` (569 MB), permitiendo desplegar en GPU, CPU, NPU o navegador según las necesidades.
 
-Arquitectura y tamaño del modelo base: bge-m3 se basa en XLM-RoBERTa (tag `xlm-roberta` en el repositorio). El número de parámetros, la longitud de contexto y los idiomas exactos no se detallan en la información proporcionada, aunque el modelo base es conocido por su naturaleza multilingüe; se indica "no disponible" donde no hay dato confirmado en la model card.
+Es relevante porque facilita el despliegue de un modelo de retrieval multilingüe en entornos donde PyTorch no es viable, con métricas de fidelidad medidas frente al grafo original en float32 y velocidades de hasta 2.186 queries/s en GPU con la variante `fp8`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (modelo base BAAI/bge-m3) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | XLM-RoBERTa (encoder transformer) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | fp16, fp8 (E4M3 W8A8), int16 (A16W8), mxfp4 (bloques de 32), q4a8, q8 (int8 dinámico), q8f16, yd-q4sf16 (Youni Dynamic, 4,5 bits de media) |
-| Idiomas soportados | no disponible (el modelo base bge-m3 es multilingüe, pero la model card no lo detalla) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), mxfp4, q8 (int8 dinamico), yd-q4sf16 (4.5 bits promedio, computo fp16) |
+| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base BAAI/bge-m3 es multilingue) |
 | Licencia | MIT |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tamaño del repositorio | 7,8 GB |
-| Librería | onnx |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, BAAI/bge-m3, es un encoder tipo XLM-RoBERTa orientado a embeddings de recuperación. Esta publicación no entrena ni afina el modelo: su aportación es la conversión a grafos ONNX en ocho precisiones, cada una en la ruta `onnx/{component}_{precision}.onnx` con pesos externos adyacentes. Los grafos float32 son la referencia a partir de la cual se construyen las demás precisiones y no se publican.
+La arquitectura subyacente corresponde a `BAAI/bge-m3`, un modelo basado en XLM-RoBERTa orientado a generacion de embeddings para recuperacion de informacion. Esta publicacion no entrena un modelo nuevo: convierte los pesos del modelo base a grafos ONNX en distintas precisiones.
 
-Las variantes que perdieron calidad fueron eliminadas y no se listan. La model card describe cada precisión: `fp16` con pesos y cómputo en float16; `fp8` con pesos y activaciones FP8 E4M3 (W8A8); `int16` con activaciones int16 y pesos int8 (A16W8); `mxfp4` con pesos MXFP4 en bloques de 32; `q4a8` con pesos de 4 bits y cómputo int8; `q8` con int8 dinámico en pesos y activaciones; `q8f16` con pesos de 8 bits y cómputo float16; y `yd-q4sf16` (Youni Dynamic) con 4,5 bits de media y cómputo float16. No se detallan datos de entrenamiento, composición del dataset ni procesos de RLHF o DPO, ya que esta publicación no entrena el modelo.
+Las precisiones disponibles son: `fp16` (pesos y computo en float16), `fp8` (FP8 E4M3, W8A8), `int16` (activaciones int16 y pesos int8, A16W8), `mxfp4` (pesos MXFP4 de 4 bits en bloques de 32), `q8` (int8 dinamico en pesos y activaciones) y `yd-q4sf16` (Youni Dynamic, 4.5 bits de media con computo en float16). Los grafos en float32 se usan como referencia para medir fidelidad pero no se publican. No se proporciona informacion sobre datos de entrenamiento, tokens vistos ni tecnicas de alineacion.
 
 ## Capacidades
 
-- Generación de embeddings de texto para recuperación de información (retrieval), con métricas nDCG@10 reportadas sobre los conjuntos bitext-fr-en y squad-en.
-- Recuperación bilingüe y multilingüe (el conjunto de evaluación bitext-fr-en alcanza nDCG@10 del 100 % en todas las precisiones).
-- Tareas de memoria/recuperación de tokens (métrica "memory tokens-en" reportada como "held").
-- Ejecución en múltiples backends: GPU con CUDA, WebGPU, wasm, CPU, NPU y TensorRT, según la precisión elegida.
-- Integración con cualquier programa que use ONNX Runtime (Python, C++, C#, transformers.js).
-- No se documentan capacidades de generación de texto libre, tool calling, agentes, visión, audio ni modo de razonamiento; es un modelo de embeddings, no un modelo generativo.
+- Generacion de embeddings de texto para tareas de retrieval y busqueda semantica.
+- Recuperacion bilingue y multilingue (el modelo base BAAI/bge-m3 es multilingue).
+- Ejecucion en multiples backends: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, WASM, TensorRT, NPU y CPU.
+- Seleccion de precision segun el hardware objetivo, con seis variantes publicadas.
+- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso (es un modelo de embeddings, no un LLM generativo).
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Búsqueda semántica en producción sobre CPU: la variante `q8` (569 MB) o `q4a8` (1.482 MB) permite desplegar un motor de recuperación sin GPU, con 10,4 items/s medidos en CPU para `q4a8` y un consumo de VRAM de 188 MB.
-- Recuperación multilingüe en pipelines RAG: el modelo base bge-m3 está orientado a recuperación bilingüe y multilingüe, y las variantes ONNX se integran directamente en pipelines de generación aumentada por recuperación mediante ONNX Runtime.
-- Despliegue en navegador: las variantes `q8f16` y `yd-q4sf16` corren en wasm y WebGPU, lo que permite búsqueda semántica del lado del cliente sin servidor.
-- Servicio de embeddings en GPU consumer: `fp16` (1.136 MB, 1.710 MB de VRAM) y `yd-q4sf16` (591 MB, 1.460 MB de VRAM) alcanzan 2.695,3 y 2.586,7 items/s respectivamente en una RTX 4070 Ti, adecuados para indexación masiva.
-- Aceleración en TensorRT: las variantes `fp8` y `mxfp4` están pensadas para GPUs con soporte FP4/FP8 y para compiladores, útiles en entornos de inferencia de baja latencia.
-- Despliegue en NPU: la variante `int16` (1.589 MB) está orientada a aceleradores NPU, útil en dispositivos de borde con ese hardware.
-- Deduplicación y clustering de documentos: los embeddings generados permiten agrupar y comparar textos a gran escala usando la variante que mejor se ajuste al hardware disponible.
+- Busqueda semantica en produccion: generar embeddings de documentos y consultas con la variante `fp16` en GPU para obtener hasta 1.698 queries/s, adecuado para motores de busqueda interna o RAG.
+- Recuperacion en navegador: usar la variante `q8` (569 MB) con transformers.js o WASM para busqueda semantica completamente en cliente sin backend.
+- Sistemas RAG en CPU: desplegar `q8` o `yd-q4sf16` en servidores sin GPU, con 23.9 queries/s en CPU (i7-8700K) para la variante `q8`, suficiente para cargas moderadas.
+- Deduplicacion y clustering de documentos: calcular embeddings por lotes y agrupar por similitud coseno en pipelines de limpieza de datos.
+- Busqueda multilingue bilingue: aprovechar la evaluacion en `bitext-fr-en` (ndcg10 100 %) para sistemas que cruzan idiomas en consultas y corpus.
+- Despliegue en dispositivos edge con NPU: usar la variante `int16` (A16W8) en hardware con acelerador neuronal o WebNN.
+- Inferencia de alta velocidad en TensorRT: la variante `fp8` alcanza 2.186 queries/s en GPU con CUDA/TensorRT, adecuada para servicios de retrieval de baja latencia.
 
 ## Benchmarks y rendimiento
 
-Métricas reportadas por el autor, medidas en una NVIDIA RTX 4070 Ti (12 GB) con ONNX Runtime 1.29 y CUDA salvo en las precisiones solo para CPU. La calidad se expresa como la métrica propia de la tarea por conjunto de datos (mayor es mejor para nDCG@10) o como fidelidad al float32 (similitud coseno de las salidas respecto al grafo float32; 1 = idéntico). Velocidad y VRAM son medias sobre los conjuntos de datos.
+| Precision | Tamano | Calidad (ndcg10 bitext-fr-en) | Calidad (ndcg10 squad-en) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 1.136 MB | 100,00 % | 86,82 % | 1.698,6 queries/s (GPU) | 1.295 MB |
+| fp8 | 645 MB | 100,00 % | 85,80 % | 2.186,0 queries/s | 1.104 MB |
+| int16 | 1.589 MB | 100,00 % | 86,86 % | no disponible | no disponible |
+| mxfp4 | 801 MB | 100,00 % | 86,56 % | no disponible | no disponible |
+| q8 | 569 MB | 100,00 % | 86,47 % | 23,9 queries/s (CPU) | 326 MB |
+| yd-q4sf16 | 591 MB | 100,00 % | 86,60 % | 1.655,8 queries/s (GPU) | 785 MB |
 
-| Precisión | Tamaño | Ejecuta en | retrieval bitext-fr-en (nDCG@10) | retrieval squad-en (nDCG@10) | memory tokens-en (held) | Velocidad | VRAM |
-|---|---|---|---|---|---|---|---|
-| fp16 | 1.136 MB | GPU, WebGPU | 100,00 % | 86,82 % | 1797,23 | 2695,3 items/s | 1.710 MB |
-| fp8 | 645 MB | CUDA, TensorRT | 100,00 % | 85,80 % | 2161,23 | no disponible | no disponible |
-| int16 | 1.589 MB | NPU | 100,00 % | 86,86 % | 3843,73 | no disponible | no disponible |
-| mxfp4 | 801 MB | TensorRT (GPUs FP4), compiladores | 100,00 % | 86,56 % | 1797,23 | no disponible | no disponible |
-| q4a8 | 1.482 MB | CPU | 100,00 % | 85,72 % | 3465,24 | 10,4 items/s (CPU) | 188 MB |
-| q8 | 569 MB | CPU | 100,00 % | 86,47 % | 1155,71 | no disponible | no disponible |
-| q8f16 | 922 MB | GPU, wasm | 100,00 % | 86,83 % | 1595,22 | 2565,1 items/s | 1.563 MB |
-| yd-q4sf16 | 591 MB | GPU, CPU, wasm (WebGPU cuando ningún MatMul está a 8 bits) | 100,00 % | 86,60 % | 1279,22 | 2586,7 items/s | 1.460 MB |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es generativo.
+Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La calidad se mide como similitud coseno de las salidas frente al grafo float32 en entradas reales. La velocidad y memoria de `fp8` corresponden a la ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 188 MB (`q4a8`, CPU) y 1.710 MB (`fp16`, GPU) según la precisión; `q8f16` requiere 1.563 MB y `yd-q4sf16` 1.460 MB en GPU.
-- GPU recomendadas: el autor midió sobre una NVIDIA RTX 4070 Ti (12 GB); las variantes `fp8` y `mxfp4` requieren GPUs con soporte FP8 o FP4 (TensorRT); `int16` requiere NPU.
-- Cabe en GPU consumer: sí, todas las variantes GPU caben holgadamente en una RTX 4070 Ti y en GPUs con 4 GB o más de VRAM.
-- Opciones de despliegue: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU, wasm, TensorRT y NPU.
-- Latencia y throughput: 2.695,3 items/s para `fp16`, 2.586,7 items/s para `yd-q4sf16`, 2.565,1 items/s para `q8f16` y 10,4 items/s para `q4a8` en CPU. No se reportan latencias individuales ni cifras para `fp8`, `int16` ni `mxfp4`.
+- VRAM estimada: entre 326 MB (`q8` en CPU) y 1.295 MB (`fp16` en GPU) en carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
+- GPU recomendadas: RTX 4070 Ti (medida de referencia); cualquier GPU con CUDA para `fp16`, `fp8` y `yd-q4sf16`; TensorRT para `fp8` y `mxfp4`.
+- Cabe en GPU de consumo: si, todas las variantes caben en GPUs consumer de 8 GB o mas, y las variantes cuantizadas (`q8`, `yd-q4sf16`, `mxfp4`) caben en menos de 1 GB.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, WebGPU, WASM, WebNN, TensorRT, NPU.
+- Latencia y throughput: 1.698,6 queries/s con `fp16` en GPU; 2.186,0 queries/s con `fp8` en TensorRT; 1.655,8 queries/s con `yd-q4sf16` en GPU; 23,9 queries/s con `q8` en CPU (i7-8700K).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Younicorn/bge-m3-ONNX | no disponible (base XLM-RoBERTa) | no disponible | ONNX (8 precisiones) | MIT | Hugging Face |
-| BAAI/bge-m3 | no disponible | no disponible | safetensors (formato original) | MIT | Hugging Face |
-| Otras conversiones ONNX de bge-m3 | no disponible | no disponible | ONNX | MIT (heredada) | no disponible en la información proporcionada |
+| Younicorn/bge-m3-ONNX | no disponible | no disponible | MIT | ONNX (multiples precisiones) | Hugging Face |
+| BAAI/bge-m3 (original) | no disponible | no disponible | MIT | PyTorch/safetensors | Hugging Face |
+| Otros modelos de embeddings multilingues | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo original y a esta conversión, ya que no se dispone de datos de otras alternativas en la información proporcionada. La diferencia principal frente al original es el formato (ONNX frente a safetensors) y la disponibilidad de ocho precisiones cuantizadas con métricas de calidad y velocidad medidas.
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- La model card no documenta sesgos conocidos ni tasas de alucinación; al ser un encoder de recuperación, el riesgo principal es la recuperación de documentos irrelevantes, no la generación de contenido falso.
-- No se detallan los idiomas soportados en esta publicación; la cobertura multilingüe debe verificarse contra la model card de BAAI/bge-m3.
-- No se especifica la longitud máxima de contexto en la información disponible.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir la fidelidad declarada sin el original.
-- Las cifras de velocidad y VRAM solo se midieron en una RTX 4070 Ti con ONNX Runtime 1.29; pueden variar en otro hardware o versión del runtime.
-- Licencia MIT, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base BAAI/bge-m3.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una publicación reciente y sin validación comunitaria.
+- Es un modelo de embeddings, no un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- La model card no detalla sesgos conocidos ni composicion del dataset de entrenamiento del modelo base.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero la calidad de recuperacion depende del dominio y del idioma; solo se reportan evaluaciones en `bitext-fr-en` y `squad-en`.
+- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir las mediciones de fidelidad sin reconstruirlos.
+- La velocidad y memoria de `fp8` se derivan de la ganancia medida en TensorRT sobre `fp16`, no de una medicion directa en condiciones propias.
+- El repositorio ocupa 8,4 GB por incluir todas las precisiones; en produccion conviene descargar solo la variante necesaria.
+- Licencia MIT heredada de BAAI/bge-m3: permite uso comercial, pero conviene verificar los terminos del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/bge-m3-ONNX
+- Hugging Face: https://huggingface.co/Younicorn/bge-m3-ONNX
 - Modelo base: https://huggingface.co/BAAI/bge-m3

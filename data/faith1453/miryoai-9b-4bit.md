@@ -2,48 +2,47 @@
 
 ## Resumen
 
-miryoAI-9b-4bit es un modelo de lenguaje publicado en Hugging Face por el usuario Faith1453 bajo licencia Gemma. Se distribuye como un artefacto cuantizado a 4 bits de un modelo base de aproximadamente 9 000 millones de parámetros, presumiblemente derivado de la familia Gemma de Google, aunque la model card no identifica explícitamente el checkpoint de origen ni el proceso de cuantización aplicado. Los únicos metadatos disponibles son los idiomas declarados (turco e inglés) y la licencia.
+miryoAI-9b-4bit es un modelo de lenguaje cuantizado en 4 bits derivado de Gemma 2 9B, publicado por el usuario Faith1453 en Hugging Face. Se distribuye en formato GGUF y está pensado para inferencia local, concretamente en flujos de generación de texto y juegos de palabras. El modelo conserva la licencia Gemma y declara soporte para turco e inglés.
 
-La relevancia del modelo es limitada en el momento de su publicación: cuenta con cero descargas y cero likes, la model card no incluye documentación técnica, y no se han publicado resultados de benchmarks, detalles de entrenamiento ni instrucciones de uso. La información disponible no permite verificar la arquitectura interna, el contexto máximo soportado ni la calidad del ajuste.
+La relevancia práctica de esta ficha es limitada: el repositorio no incluye documentación técnica detallada, no reporta benchmarks ni especifica el proceso exacto de cuantización más allá de indicar "Q4". La model card remite a una descarga externa desde Google Drive, lo que añade una dependencia operativa ajena a Hugging Face y complica la trazabilidad y la reproducibilidad del artefacto.
 
-Esta ficha se redacta, por tanto, con un alto grado de datos marcados como "no disponible". Cualquier evaluación de producción debería tratarse como provisional y requeriría validación empírica directa sobre el checkpoint antes de adoptarlo.
+Al estar basado en Gemma 2 9B, sus características arquitectónicas y de contexto heredan las del modelo original de Google DeepMind, aunque el autor no las documenta en el repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, derivado de la familia Gemma; no confirmado) |
-| Parámetros totales | aproximadamente 9 000 millones (según el nombre del modelo; no confirmado en la model card) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 4 bits (según el nombre del modelo; esquema exacto no disponible) |
-| Idiomas soportados | turco (tr), inglés (en) |
-| Licencia | gemma |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otro formato) |
+| Arquitectura | Transformer decoder-only (heredada de Gemma 2 9B; no detallada en el repositorio) |
+| Parametros totales | 9B (según la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en el repositorio (Gemma 2 9B base: 8.192 tokens) |
+| Tipos de cuantizacion | Q4 (4 bits), formato GGUF |
+| Idiomas soportados | Turco (tr), inglés (en) |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. El nombre del repositorio sugiere un modelo de aproximadamente 9 000 millones de parámetros cuantizado a 4 bits, y la etiqueta de licencia "gemma" apunta a un derivado de la familia Gemma de Google, pero no se confirma el checkpoint base, la técnica de cuantización (GPTQ, AWQ, bitsandbytes u otra), ni si se realizó algún ajuste fino adicional sobre el modelo cuantizado.
+No se proporciona información sobre la arquitectura interna del modelo en el repositorio. La model card indica únicamente que se trata de una cuantización Q4 de Gemma 2 9B en formato GGUF. No se documentan datos de entrenamiento, número de tokens, composición del dataset ni si hubo ajuste fino, RLHF o DPO sobre el modelo base.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o arquitecturas híbridas. Toda esta sección debe considerarse no disponible.
+Tampoco se especifica la herramienta utilizada para la cuantización (por ejemplo, llama.cpp, AutoGPTQ o similar), ni el método exacto (Q4_0, Q4_K_M u otros). La ausencia de estos detalles impide verificar la fidelidad del proceso y evaluar la pérdida de calidad respecto al modelo original.
 
 ## Capacidades
 
-- Generación de texto en turco e inglés, según los idiomas declarados en los metadatos.
-- No se documentan capacidades específicas de razonamiento, código o matemáticas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas a turco e inglés según la model card; no se confirma cobertura de otros idiomas.
-- Modo de razonamiento explícito (thinking mode), visión o audio: no disponible.
+- Generación de texto en turco e inglés.
+- Inferencia local mediante llama.cpp, según el ejemplo de uso incluido en la model card.
+- Orientación declarada a flujos de juegos de palabras y generación de texto.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
+- No se documentan capacidades multilingües más allá de turco e inglés.
 
 ## Casos de uso
 
-- Generación de texto en turco para prototipos internos: el modelo declara soporte de turco, por lo que podría emplearse en tareas de redacción o resumen en ese idioma, siempre que se valide su calidad empíricamente dado que no hay benchmarks publicados.
-- Traducción turco-inglés en entornos de prueba: al cubrir ambos idiomas, es candidato para pipelines de traducción, aunque sin evaluación pública de calidad la idoneidad es incierta.
-- Experimentación académica con cuantización a 4 bits: útil para estudiar el impacto de la cuantización en modelos de ~9B, comparando contra el checkpoint original si se identifica.
-- Despliegue en hardware con VRAM limitada: al estar cuantizado a 4 bits, el peso teórico ronda los 4,5-5 GB, lo que permitiría ejecutarlo en GPUs de consumo, aunque el formato exacto de pesos no se especifica.
-- Chatbot de dominio restringido en inglés: podría integrarse en asistentes conversacionales simples, con la advertencia de que no hay datos sobre tool calling ni gestión de contexto largo.
-- Evaluación comparativa de modelos derivados de Gemma: sirve como punto de referencia en estudios sobre fine-tunes comunitarios de la familia Gemma, dado su carácter de artefacto no documentado.
+- Generación de texto local en turco: el modelo puede ejecutarse en equipos sin GPU dedicada mediante llama.cpp, aprovechando la cuantización Q4 para reducir el consumo de memoria en aplicaciones de escritura creativa o prototipado.
+- Juegos de palabras y pasatiempos en turco: la model card orienta explícitamente el modelo a este tipo de tareas, por lo que encaja en generadores de acertijos, anagramas o adivinanzas integrados en aplicaciones locales.
+- Prototipado de chatbots en inglés: al soportar inglés y ejecutarse en local, sirve para pruebas de concepto de asistentes conversacionales sin depender de APIs externas.
+- Experimentación educativa con cuantización: el repositorio puede usarse como ejemplo práctico de cómo cuantizar un modelo Gemma 2 a 4 bits y distribuirlo en GGUF, aunque la documentación del proceso es escasa.
+- Generación de texto offline en entornos con restricciones de conectividad: al no requerir servicios en la nube, es adecuado para demostraciones o entornos aislados donde se necesite un modelo de 9B en local.
+- Evaluación comparativa de cuantizaciones: puede emplearse como referencia para medir la degradación de calidad de una cuantización Q4 frente al Gemma 2 9B original en tareas de generación de texto en turco.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +50,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB en pesos de 4 bits para un modelo de ~9B, más overhead de KV cache y activaciones; el valor exacto depende del esquema de cuantización, que no se especifica.
-- GPU recomendadas: no disponible; por tamaño, cabría en GPUs de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090, así como en A100/H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: probablemente sí, en modelos con 8 GB o más de VRAM, sujeto a confirmación del formato de pesos.
-- Opciones de despliegue: no disponible; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI. Si los pesos son safetensors cuantizados con bitsandbytes, requeriría transformers; si son GGUF, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 5-6 GB para una cuantización Q4 de un modelo de 9B parámetros, más el overhead de contexto y el runtime de llama.cpp.
+- GPU recomendadas: no se especifican en el repositorio. Por tamaño, cabría en GPUs consumer con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070) y en GPUs de datacenter como A100 o H100.
+- Cabe en GPU consumer: sí, previsiblemente en modelos con 8 GB de VRAM o superiores, aunque el autor no lo confirma.
+- Opciones de despliegue: llama.cpp (documentado en la model card). No se mencionan vLLM, Ollama, TGI ni otros runtimes.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Documentación |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| miryoAI-9b-4bit | ~9B (no confirmado) | no disponible | gemma | Hugging Face (0 descargas) | Mínima |
-| Gemma 2 9B (Google) | 9B | 8 192 tokens | gemma | Hugging Face, ampliamente distribuido | Completa |
-| Gemma 7B (Google) | 7B | 8 192 tokens | gemma | Hugging Face | Completa |
-| Mistral 7B | 7B | 32 768 tokens | Apache 2.0 | Hugging Face | Completa |
+| miryoAI-9b-4bit | 9B (Q4) | No disponible | GGUF | gemma | Hugging Face + Google Drive |
+| Gemma 2 9B (original) | 9B | 8.192 tokens | Safetensors | gemma | Hugging Face |
+| Gemma 2 9B GGUF (cuantizaciones comunitarias) | 9B (Q4) | 8.192 tokens | GGUF | gemma | Hugging Face |
+| Llama 3.1 8B Instruct | 8B | 128.000 tokens | Safetensors / GGUF | Llama 3.1 Community | Hugging Face |
 
-La comparativa se ofrece a título orientativo: al no confirmarse el checkpoint base ni el proceso de cuantización, no es posible establecer equivalencias de rendimiento con los modelos citados.
+La comparativa se limita a modelos de tamaño y categoría equivalentes; no se dispone de datos de rendimiento para miryoAI-9b-4bit que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay model card descriptiva, benchmarks ni instrucciones de uso, lo que impide evaluar su calidad de forma objetiva.
-- Riesgo elevado de alucinación y comportamientos no caracterizados, al desconocerse el proceso de entrenamiento y alineación.
-- Idiomas limitados a turco e inglés según los metadatos; no se garantiza un rendimiento adecuado en castellano.
-- Licencia "gemma": implica las restricciones de uso de la licencia Gemma de Google, que incluyen condiciones específicas para uso comercial y prohibiciones de uso malicioso; debe revisarse el texto completo antes de cualquier despliegue comercial.
-- La cuantización a 4 bits puede degradar la calidad respecto al modelo original; no se documenta el método ni las métricas de degradación.
-- Procedencia incierta: al no identificarse el checkpoint base ni el autor de origen, no se puede verificar la cadena de custodia del modelo ni el cumplimiento de las condiciones de la licencia Gemma.
-- Cero adopción comunitaria (0 descargas, 0 likes): no hay evidencia de uso en producción ni retroalimentación de terceros.
-- Fecha de creación futura (2026-11-23) en los metadatos, lo que sugiere posibles inconsistencias en el registro del repositorio.
+- La documentación del repositorio es mínima: no se detalla el método de cuantización, el proceso de ajuste ni los datos de entrenamiento.
+- Los pesos se distribuyen mediante un enlace externo a Google Drive, lo que introduce riesgos de disponibilidad, trazabilidad y verificación de integridad.
+- Al ser una cuantización Q4 de Gemma 2 9B, es esperable cierta degradación de calidad respecto al modelo original, aunque no se cuantifica.
+- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución; es necesario revisar los Gemma Terms of Use antes de desplegar el modelo en producción.
+- El soporte lingüístico declarado se limita a turco e inglés; no hay evidencia de buen rendimiento en castellano.
+- Riesgo de alucinación inherente a los modelos de lenguaje de 9B, agravado por la falta de evaluación publicada.
+- No se documentan mitigaciones de sesgos ni evaluaciones de seguridad.
+- No se especifica compatibilidad con runtimes distintos de llama.cpp.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Faith1453/miryoAI-9b-4bit
-- Licencia Gemma: https://ai.google.dev/gemma/terms
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/Faith1453/miryoAI-9b-4bit
+- Descarga del modelo (Google Drive): https://drive.google.com/file/d/1mp2soEAqKwZjywYac6fXyXZqTwnrNqAG/view?usp=sharing

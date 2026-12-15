@@ -2,118 +2,91 @@
 
 ## Resumen
 
-Rat Tubule Staging (PAS) es un modelo de segmentación de instancias y clasificación por instancia desarrollado por histoforge (bajo el nombre "Da-Mi Kim Rat Tubule Staging"). Su tarea es detectar túbulos seminíferos visibles en cortes histológicos de testículo de rata teñidos con PAS y asignar a cada túbulo una de las 14 clases (atrofia más 13 clases de estadio que cubren los estadios I–XIV, con II–III agrupados) definidas en el conjunto publicado por Kim et al. (2026). Devuelve objetos poligonales, recuentos por clase y mediciones morfométricas de sección transversal.
+`histoforge/rat-seminiferous-tubule-staging` es un modelo de visión por computador especializado en histopatología de testículo de rata, orientado a la segmentación de instancias y la clasificación de túbulos seminíferos en secciones teñidas con PAS (ácido periódico de Schiff). Lo desarrolla el proyecto histoforge y se publica en Hugging Face con acceso restringido (gated), por lo que requiere aceptar condiciones antes de descargarlo.
 
-El modelo se distribuye como módulo ejecutable en QuPath a través de la librería `histoforge`, con un repositorio de 1,3 GB, y se apoya en el backbone `timm/vit_large_patch16_dinov3.lvd1689m` (ViT-L/16 DINOv3) con un adaptador y una cabecera de segmentación de instancias de tipo HoVerNet. No es un modelo de lenguaje: no procesa texto ni tiene ventana de contexto, sino imágenes brightfield RGB de portaobjetos completos con calibración de píxel.
+El modelo se construye sobre el backbone `timm/vit_large_patch16_dinov3.lvd1689m` (ViT-L/16 de DINOv3) y lo adapta mediante una técnica denominada `dinov3-adapter-hovernet`, que combina un adaptador sobre el backbone con una cabeza tipo HoVer-Net para producir máscaras de instancia y etiquetas por túbulo. La pipeline declarada es `image-segmentation`, y el repositorio ocupa aproximadamente 1,3 GB.
 
-Su relevancia es de nicho pero concreta: automatiza un paso de fenotipado histológico (estadio del ciclo del epitelio seminífero y fracción de atrofia) que normalmente requiere recuento manual, y lo entrega con métricas agregadas listas para exportar. El propio autor lo marca como modelo de investigación experimental no validado clínicamente, y el repositorio no registra descargas ni valoraciones en el momento de la consulta.
+Su relevancia radica en que automatiza una tarea de estadificación morfológica que normalmente requiere revisión manual de patólogo, y lo hace sobre un dominio muy concreto (histología testicular de roedor) donde los modelos generalistas rinden peor. No es un modelo de lenguaje: no tiene contexto textual, ni parámetros activos, ni soporte multilingüe.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone ViT-L/16 DINOv3 con adaptador y cabecera de segmentación de instancias estilo HoVerNet (según el tag `dinov3-adapter-hovernet`) |
-| Parámetros totales | no disponible (el backbone es ViT-L/16; el recuento total no se declara en la model card) |
-| Parámetros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión; parches de 16×16; resolución de entrada y tamaño de ventana no especificados) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no aplica (modelo de imagen; el campo de idiomas figura como no disponible) |
-| Licencia | DINOv3 (`license_name: dinov3`), con enlace a la licencia del repositorio facebookresearch/dinov3 |
-| Formato de pesos | no disponible (repositorio de 1,3 GB, `library_name: histoforge`) |
-| Tarea (pipeline) | `image-segmentation` (segmentación de instancias + clasificación por instancia) |
-| Entrada | Imagen brightfield RGB con tamaño de píxel calibrado (píxel cuadrado) |
-| Clases de salida | 14: `Atrophy`, `Stage01`, `Stage02-03`, `Stage04` a `Stage14` |
-| Modelo base | `timm/vit_large_patch16_dinov3.lvd1689m` |
-| Entorno de ejecución | QuPath, mediante el módulo de la librería `histoforge` |
+| Arquitectura | ViT-L/16 (DINOv3) como backbone con adaptador y cabeza HoVer-Net para segmentación de instancias y clasificación |
+| Parametros totales | no disponible (el repo pesa 1,3 GB; el backbone ViT-L/16 de DINOv3 ronda los 300 M, pero el total exacto del conjunto no se declara) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen; no hay ventana de tokens textual) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | dinov3 (etiquetada como `license:other` en Hugging Face) |
+| Formato de pesos | no disponible explícitamente; el repo contiene 1,3 GB de artefactos propios de la librería `histoforge` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un backbone transformer de visión ViT-L/16 inicializado desde DINOv3 (`vit_large_patch16_dinov3.lvd1689m`, preentrenado sobre LVD-1689M) con un adaptador específico de dominio y una cabecera de segmentación de instancias de estilo HoVerNet, según la etiqueta `dinov3-adapter-hovernet`. Es decir, el modelo no produce una máscara semántica densa, sino instancias separadas: cada túbulo emitido recibe un polígono y una clase de estadio o atrofia, y el fondo no se devuelve como objeto. El adaptador intermedio sugiere un ajuste eficiente del backbone congelado o parcialmente congelado, aunque la model card no detalla qué parámetros se entrenan, la función de pérdida ni el esquema de aumento de datos.
+El modelo parte de un Vision Transformer grande con parches de 16×16, `vit_large_patch16_dinov3.lvd1689m`, preentrenado con el método DINOv3 sobre el corpus LVD-1689M. Sobre ese backbone se aplica un adaptador (`dinov3-adapter-hovernet`) y una cabeza de segmentación de instancias inspirada en HoVer-Net, que habitualmente descompone la tarea en ramas de mapa horizontal/vertical, mapa de núcleos y clasificación por instancia. El resultado es un modelo que, dada una imagen de tejido teñido con PAS, devuelve máscaras de instancia de túbulos seminíferos y una clase de estadio por túbulo.
 
-Los datos proceden del conjunto publicado por Kim et al. (2026) en Figshare (ID 28448267, CC BY 4.0): campos de testículo de rata teñidos con PAS con anotaciones de túbulo y estadio. La validación publicada cubre 137 campos liberados con 1.343 túbulos anotados tras control de calidad. El modelo seleccionado es el checkpoint de campo completo en el paso 8.600, elegido sobre esos mismos campos de validación, que por tanto no constituyen un conjunto de test independiente. No se especifican en la información disponible el número de tokens o parches de entrenamiento, la composición exacta del dataset, ni si hubo fases de refinamiento posteriores (RLHF/DPO no aplica en este dominio).
+No se dispone de información sobre el número de imágenes de entrenamiento, la composición del dataset, el esquema de aumento de datos, ni si hubo ajuste fino supervisado completo del backbone o solo del adaptador y la cabeza. Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal, que no aplican a este tipo de modelo. La etiqueta `base_model:finetune` sugiere que el backbone fue ajustado, pero no se detalla el régimen de congelación.
 
 ## Capacidades
 
-- Segmentación de instancias de túbulos seminíferos en secciones de testículo de rata teñidas con PAS sobre imagen brightfield RGB.
-- Clasificación por instancia en 14 clases: atrofia y 13 clases de estadio (I, II–III agrupados, IV, V, VI, VII, VIII, IX, X, XI, XII, XIII, XIV).
-- Emisión de objetos poligonales revisables en QuPath, con exclusión del fondo (no se devuelve como objeto).
-- Recuento automático por clase: total de túbulos, túbulos atróficos y recuento de cada clase de estadio.
-- Morfometría por túbulo: área (µm²), eje menor y eje mayor por elipse de momentos centrales (µm) y circularidad `4πA/P²` calculada sobre el contorno exterior del componente mayor.
-- Cálculo del área analizada (mm²) y, a partir de recuentos y área, de la densidad tubular, la fracción de atrofia y las proporciones de estadio.
-- Distinción entre túbulos completamente contenidos en la región de análisis y túbulos cortados por el borde: los segundos no entran en las métricas de forma.
-- No dispone de tool calling, capacidades de agente, generación de texto, razonamiento multi-paso, visión general, audio ni soporte multilingüe.
+- Segmentación de instancias de túbulos seminíferos en imágenes histológicas de testículo de rata teñidas con PAS.
+- Clasificación de cada túbulo segmentado en un estadio del ciclo seminífero (etiqueta por instancia).
+- Procesamiento de imagen histopatológica de dominio específico (roedor, testículo, tinción PAS).
+- Integración con la librería `histoforge` para inferencia y postprocesado.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de generación de texto.
+- No se declaran capacidades de visión general fuera del dominio histológico entrenado.
 
 ## Casos de uso
 
-- **Caracterización del ciclo del epitelio seminífero**: cuantificar la proporción de cada estadio (I–XIV) en secciones de testículo de rata para describir la composición del epitelio por campo o por animal, sustituyendo el recuento manual de túbulos por un recuento automático exportable.
-- **Estudios de toxicidad testicular en seguridad preclínica**: usar la clase `Atrophy` y la fracción de atrofia derivada (túbulos atróficos / túbulos totales) como endpoint cuantitativo en grupos tratados frente a control, junto con la densidad tubular por mm².
-- **Fenotipado de modelos animales genéticos**: comparar área tubular media, eje mayor y eje menor entre animales knock-out y wild-type para detectar diferencias de calibre tubular asociadas a alteraciones de la espermatogénesis.
-- **Histología cuantitativa de alto rendimiento en QuPath**: ejecutar el módulo sobre regiones de análisis seleccionadas en múltiples portaobjetos, sumar recuentos y área analizada entre regiones y exportar los resúmenes (media, desviación estándar y recuento) a CSV para análisis estadístico posterior.
-- **Reevaluación y control de calidad de datos públicos**: aplicar el modelo al conjunto de Figshare 28448267 y comparar las predicciones con las anotaciones liberadas para detectar campos mal anotados o discrepancias sistemáticas de estadio antes de reutilizar el dataset.
-- **Revisión asistida de portaobjetos**: generar overlays de túbulos y estadios para que el patólogo o el investigador revise visualmente los campos dudosos, usando los ejemplos de fallo publicados como referencia de los modos de error esperables.
-- **Cribado de calidad de imagen**: al requerir calibración de píxel cuadrada y depender de la morfología para las mediciones físicas, el módulo sirve como paso previo que fuerza la verificación de calibración y detecta campos sin metadatos válidos antes de producir medidas en µm.
+- Estadificación automatizada de túbulos seminíferos en estudios de toxicología reproductiva: el modelo segmenta cada túbulo y asigna un estadio, lo que permite calcular la distribución de estadios por animal y detectar desplazamientos del ciclo seminífero tras la exposición a un compuesto.
+- Cribado de fármacos en modelos roedores: en lugar de contar túbulos manualmente en decenas de portaobjetos, se procesa el lote completo con el modelo y se agregan las métricas por grupo experimental, reduciendo el tiempo de análisis y la variabilidad entre observadores.
+- Control de calidad de tinciones PAS: comparar la distribución de estadios detectada por el modelo frente a la esperada en tejido sano ayuda a flagar secciones mal teñidas o mal escaneadas antes de entrar en el análisis biológico.
+- Análisis de fenotipos de infertilidad en ratones knockout o ratas modificadas: el modelo cuantifica qué estadios del ciclo están sobrerrepresentados o ausentes, lo que orienta la búsqueda del mecanismo molecular afectado.
+- Revisión asistida en patología veterinaria: el modelo actúa como segunda lectura sobre secciones de testículo, marcando túbulos con morfología atípica para que el patólogo los revise con prioridad.
+- Generación de datasets etiquetados a escala: usar las máscaras e instancias predichas como preanotación para entrenar o validar otros modelos de segmentación histológica, con corrección humana posterior.
+- Docencia y formación: visualizar de forma interactiva la segmentación y el estadio asignado a cada túbulo para explicar la organización del ciclo seminífero sobre secciones reales.
 
 ## Benchmarks y rendimiento
 
-La model card describe el protocolo de evaluación, pero la tabla de resultados aparece truncada en la información disponible, por lo que no se pueden reproducir las cifras.
-
-| Aspecto evaluado | Dato disponible |
-|---|---|
-| Conjunto de evaluación | 137 campos de validación liberados |
-| Túbulos anotados tras control de calidad | 1.343 |
-| Métrica principal | F1 por túbulo (no por píxel) |
-| F1 de estadio exacto y ±1 estadio | Condicional: solo se puntúa el estadio cuando la máscara predicha coincide con la anotación con IoU ≥ 0,5; los objetos ausentes o no emparejados no entran en estas puntuaciones |
-| F1 de objeto extremo a extremo | Penaliza túbulos no detectados, objetos extra y estadios incorrectos |
-| Checkpoint evaluado | Modelo de campo completo en el paso 8.600 |
-| Valores numéricos (macro F1 exacto, ±1, F1 de objeto) | no disponible (tabla truncada en la información proporcionada) |
-| Comparación con otros modelos | no disponible |
-
-No se han publicado en la información disponible resultados numéricos de benchmarks ni comparaciones cuantitativas con modelos alternativos. Además, los campos de validación se usaron para la selección del checkpoint, por lo que las cifras serían optimistas respecto a un test independiente.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 1,3 GB, lo que acota el peso de los pesos y del código del módulo; el desglose exacto entre pesos y artefactos no se detalla.
-- VRAM estimada: no disponible en la model card. Por el tamaño del repositorio, es razonable esperar que los pesos quepan en GPUs consumer de gama media (8 GB o más), pero esta estimación no está confirmada por el autor.
-- GPU recomendadas: no disponibles. No se documentan pruebas en A100, H100, RTX 4090 ni en otras tarjetas.
-- Ejecución en CPU: no documentada.
-- Opciones de despliegue: el módulo está diseñado para ejecutarse dentro de QuPath mediante la librería `histoforge`. No se mencionan vLLM, TGI, llama.cpp, Ollama ni ningún servidor de inferencia, que en este caso no serían aplicables.
-- Latencia y throughput: no disponibles; no se publican tiempos por campo ni túbulos por segundo.
-- Requisito funcional imprescindible: calibración de píxel válida y cuadrada en el portaobjetos; sin ella, las mediciones en µm y mm² no son válidas, aunque los recuentos sí se calculan.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, un ViT-L/16 en precisión FP16 ocupa del orden de 1,2-1,5 GB de pesos, a lo que hay que sumar las activaciones de la cabeza HoVer-Net y la imagen de entrada; con lotes pequeños es razonable esperar un rango de 4-8 GB, pero es una estimación, no un dato publicado.
+- GPU recomendadas: no disponibles. Por tamaño del backbone, cabría en GPUs de consumo como RTX 3090 o RTX 4090, y en GPUs de datacenter como A100 o H100 para procesar lotes grandes de portaobjetos.
+- Cabe en GPU de consumo: previsiblemente sí, en modelos con 8 GB o más de VRAM, aunque no está confirmado por el autor.
+- Opciones de despliegue: la librería declarada es `histoforge`; no se documentan exportaciones a ONNX, TensorRT, TorchScript ni integraciones con servidores de inferencia estándar.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de modelos directamente comparables con la misma tarea (estadio de túbulo seminífero de rata en PAS con 14 clases). La comparación solo puede plantearse a nivel de familia arquitectónica.
-
-| Modelo | Tarea | Parámetros | Entrada / contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Backbone | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| histoforge/rat-seminiferous-tubule-staging | Segmentación de instancias + clasificación de estadio en testículo de rata (PAS), 14 clases | no disponible (backbone ViT-L/16) | Imagen RGB brightfield, parches 16×16 | DINOv3 | Hugging Face + librería `histoforge` (0 descargas) |
-| HoVerNet (referencia metodológica de la cabecera) | Segmentación de instancias de núcleos (pan-núcleo) | no disponible | Imagen histológica RGB | no disponible | Implementaciones públicas diversas |
-| CellViT y variantes de segmentación de núcleos con backbone ViT | Segmentación y clasificación de núcleos | no disponible | Imagen histológica RGB | no disponible | Repositorios públicos |
-| timm/vit_large_patch16_dinov3.lvd1689m (modelo base) | Representación visual general (backbone) | no disponible en la información | Imagen, parches 16×16 | DINOv3 | Hugging Face / timm |
+| histoforge/rat-seminiferous-tubule-staging | Segmentación de instancias + clasificación | ViT-L/16 DINOv3 | Túbulos seminíferos de rata, PAS | dinov3 (`other`) | Gated en Hugging Face |
+| HoVer-Net (original) | Segmentación de instancias | Encoder-decoder tipo ResNet/Preact-ResNet | Núcleos en histopatología general | Código abierto (revisar términos del repo original) | Público en GitHub |
+| Modelos DINOv3 base (`vit_large_patch16_dinov3.lvd1689m`) | Backbone de representación | ViT-L/16 | Features visuales generales | dinov3 | Público en Hugging Face |
+| Segmentadores histológicos genéricos (p. ej. CellViT) | Segmentación de núcleos | ViT + decodificador | Núcleos en múltiples tejidos | Variable según versión | Público |
 
-Cualquier comparación de rendimiento con estas alternativas requeriría reevaluar todas sobre el mismo conjunto de 137 campos, algo que no se ha publicado en la información disponible.
+La comparativa es cualitativa: no hay métricas publicadas para este modelo que permitan una comparación numérica con HoVer-Net, CellViT u otros segmentadores histológicos. La principal diferencia frente a esos modelos es la especialización en túbulos seminíferos de rata con tinción PAS y la salida conjunta de instancia y estadio.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación experimental, no validado clínicamente: no debe usarse para diagnóstico ni para decisiones clínicas.
-- Validación limitada y potencialmente optimista: 137 campos y 1.343 túbulos, y esos mismos campos se usaron para seleccionar el checkpoint (paso 8.600), por lo que no constituyen un test independiente.
-- Dominio muy restringido: especie (rata), tejido (testículo), tinción (PAS) y modalidad (brightfield RGB). No hay evidencia de transferencia a otras especies, tejidos, tinciones (HE, inmunohistoquímica) ni a fluorescencia.
-- Dependencia de la calibración: sin tamaño de píxel válido y cuadrado, las medidas de área, ejes y área analizada en unidades físicas no son fiables.
-- Sesgo de borde: los túbulos cortados por el límite de la región de análisis se excluyen de las métricas de forma, lo que puede sesgar área y ejes en regiones pequeñas o mal encuadradas.
-- Clases agrupadas: los estadios II y III se emiten como una única clase (`Stage02-03`), de modo que el modelo no permite separarlos.
-- Interpretación de las métricas: el F1 de estadio exacto y ±1 es condicional a un emparejamiento con IoU ≥ 0,5, por lo que no refleja por sí solo los túbulos no detectados; para eso hay que mirar el F1 de objeto extremo a extremo.
-- Riesgo de falsos positivos y de objetos extra en campos con artefactos de corte, pliegues o desenfoque; el autor publica un ejemplo de fallo con el peor micro-F1 por imagen.
-- Sin validación comunitaria: 0 descargas y 0 valoraciones en el momento de la consulta, lo que implica ausencia de replicación independiente conocida.
-- Licencia DINOv3: no es una licencia de código abierto estándar; hay que revisar los términos del repositorio de facebookresearch/dinov3 antes de cualquier uso comercial, y el modelo hereda las condiciones del modelo base.
-- Los datos de anotación originales son CC BY 4.0 (Kim et al.), pero esa licencia cubre las imágenes y anotaciones, no necesariamente los pesos derivados.
-- No aplica sesgo lingüístico ni de idioma; el riesgo de sesgo relevante es de dominio (lote de tinción, escáner, laboratorio).
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo; no es de uso inmediato.
+- Licencia `dinov3` etiquetada como `other`: hay que revisar los términos concretos de DINOv3 antes de cualquier uso comercial, y no se declara una licencia propia del modelo más allá de la heredada del backbone.
+- Dominio muy estrecho: entrenado para testículo de rata teñido con PAS; no hay garantía de generalización a otras especies, otros tejidos u otras tinciones (HE, inmunohistoquímica).
+- Riesgo de alucinación morfológica: como cualquier segmentador, puede producir máscaras plausibles pero incorrectas en secciones con artefactos de tinción, pliegues, desenfoque o mala calidad de escaneo.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de precisión (Dice, PQ, F1 por estadio) que permita establecer umbrales de aceptación en producción.
+- Sin información sobre sesgos del dataset de entrenamiento: no se documenta la distribución de laboratorios, escáneres, cepas de rata ni condiciones de tinción.
+- No es un modelo de lenguaje: no admite prompts textuales, ni tool calling, ni razonamiento multi-paso; la interfaz es exclusivamente de imagen a máscara/etiqueta.
+- Dependencia de la librería `histoforge`: el formato de pesos y la inferencia están atados a esa librería, lo que complica el despliegue en stacks estándar.
+- Sin datos de latencia ni throughput: no se puede planificar capacidad de cómputo para procesar lotes grandes sin hacer pruebas propias.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/histoforge/rat-seminiferous-tubule-staging
-- Licencia DINOv3 (facebookresearch/dinov3): https://github.com/facebookresearch/dinov3/blob/6876159a11b4df116f30f667f8c9888617df0751/LICENSE.md
-- Modelo base en Hugging Face: https://huggingface.co/timm/vit_large_patch16_dinov3.lvd1689m
-- Dataset y anotaciones (Kim et al., Figshare 28448267): https://doi.org/10.6084/m9.figshare.28448267
-- Licencia de los datos originales (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
-- Definiciones de medición del módulo: https://huggingface.co/histoforge/rat-seminiferous-tubule-staging/blob/main/MEASUREMENTS.md
-- Créditos de los ejemplos: https://huggingface.co/histoforge/rat-seminiferous-tubule-staging/blob/main/EXAMPLE-CREDITS.md
+- Backbone DINOv3 ViT-L/16: https://huggingface.co/timm/vit_large_patch16_dinov3.lvd1689m
+- Repositorio de referencia de HoVer-Net: https://github.com/vqdang/hover_net
+- Documentación de DINOv3 (Meta AI): no disponible en la información proporcionada
+- Librería `histoforge`: no disponible en la información proporcionada
+- Paper o blog del modelo: no disponible en la información proporcionada

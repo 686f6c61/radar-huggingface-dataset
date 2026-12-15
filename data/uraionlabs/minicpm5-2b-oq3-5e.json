@@ -5,7 +5,7 @@
   "author": "UraionLabs",
   "url": "https://huggingface.co/UraionLabs/MiniCPM5-2B-oQ3.5e",
   "created_at": "2026-09-10T23:15:38.000Z",
-  "updated_at": "2026-09-10T23:33:42.000Z",
+  "updated_at": "2026-12-09T05:12:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -63,7 +63,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 2516756480,
   "parameters_human": "2.52B",
@@ -84,31 +84,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kosovo - Wikipedia, la enciclopedia libre",
-      "url": "https://es.m.wikipedia.org/wiki/Kosovo",
-      "snippet": "Kosovo. Contending Voices on Balkan Interventions, William Joseph Buckley, ed., William B. Eerdmans, Grand Rapids, Míchigan & …"
-    },
-    {
-      "title": "Kosovo - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/Kosovo",
-      "snippet": "Kosovo, [a] officially the Republic of Kosovo, [b] is a landlocked country in Southeast Europe with partial diplomatic recognition. It is …"
-    },
-    {
-      "title": "Kosovo: qué país era antes, cómo se creó y cuál es su historia",
-      "url": "https://okdiario.com/historia/kosovo-que-pais-era-antes-como-creo-cual-historia-9477871",
-      "snippet": "Aug 2, 2022 · Te contamos más detalles sobre la historia de Kosovo, una zona marcada por los conflictos territoriales y sociales …"
-    },
-    {
-      "title": "Kosovo: Mapa, Bandera y Datos del País | Descubriendo El Planeta",
-      "url": "https://descubriendoelplaneta.com/europa/kosovo/",
-      "snippet": "Descubre Kosovo: geografía, historia, economía y cultura del país más joven de Europa. Datos del país, mapa, bandera e …"
-    },
-    {
-      "title": "Guerra de Kosovo - Wikipedia, la enciclopedia libre",
-      "url": "https://es.m.wikipedia.org/wiki/Guerra_de_Kosovo",
-      "snippet": "En 1974, el estatus político de Kosovo mejoró aún más cuando una nueva constitución yugoslava otorgó un conjunto ampliado de …"
-    }
-  ]
+  "sources": []
 }

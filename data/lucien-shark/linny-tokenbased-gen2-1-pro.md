@@ -2,9 +2,11 @@
 
 ## Resumen
 
-Linny-TokenBased-Gen2.1-Pro es un modelo de lenguaje publicado en Hugging Face por el usuario Lucien-shark. El repositorio tiene un tamaño de 1714,6 GB, lo que sugiere que se trata de un modelo de muy grandes dimensiones, probablemente en formato de pesos completos o con múltiples variantes. Sin embargo, la model card no contiene ninguna información técnica más allá de la licencia, que figura como "unknown". No se especifican arquitectura, número de parámetros, contexto, idiomas ni capacidades. El modelo fue creado en junio de 2026 y actualizado en septiembre de 2026, pero no ha recibido descargas ni valoraciones, lo que indica que es un proyecto reciente o experimental sin documentación pública.
+Linny-TokenBased-Gen2.1-Pro es un modelo publicado en Hugging Face por el usuario Lucien-shark bajo el identificador `Lucien-shark/Linny-TokenBased-Gen2.1-Pro`. La model card asociada no contiene descripcion tecnica alguna: unicamente declara `license: unknown`, por lo que no hay informacion publica sobre el problema que resuelve, su proposito ni su metodologia de entrenamiento.
 
-La relevancia de este modelo es, por ahora, limitada: al carecer de especificaciones y benchmarks, no es posible evaluar su rendimiento ni compararlo con alternativas establecidas. Existen variantes del mismo autor (Gen2.1 y Gen2.1-Pro-RLEmbed) que tampoco aportan información adicional. Hasta que el autor publique una documentación completa, este modelo no puede considerarse apto para uso en producción ni para investigación seria.
+El unico dato objetivo disponible es el tamano del repositorio, de 26,2 GB, lo que sugiere un conjunto de pesos de gran volumen (compatible con un modelo de decenas de miles de millones de parametros en precision de 16 bits, aunque no puede confirmarse sin conocer el formato y el numero de ficheros). El nombre "TokenBased" apunta a un diseno orientado a tokens discretos, pero se trata de una inferencia nominal sin respaldo documental.
+
+Su relevancia actual es limitada: no registra descargas ni "likes", no tiene pipeline declarado, no especifica idiomas soportados y la licencia figura como desconocida, lo que impide evaluar su idoneidad para uso comercial o de investigacion. Esta ficha se limita a reflejar los datos disponibles y marca explicitamente como "no disponible" todo aquello que el autor no ha documentado.
 
 ## Especificaciones tecnicas
 
@@ -16,46 +18,55 @@ La relevancia de este modelo es, por ahora, limitada: al carecer de especificaci
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | unknown |
-| Formato de pesos | no disponible (tamano del repo: 1714,6 GB) |
+| Licencia | unknown (desconocida) |
+| Formato de pesos | no disponible (el repo ocupa 26,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado ninguna información sobre la arquitectura del modelo. El nombre "TokenBased" sugiere un diseño basado en tokens, pero no hay datos concretos sobre si se trata de un transformer, un modelo de mezcla de expertos (MoE), un SSM o una arquitectura híbrida. Tampoco se conocen detalles sobre el dataset de entrenamiento, el número de tokens procesados o si se aplicaron técnicas de alineación como RLHF o DPO. No se mencionan innovaciones técnicas.
+No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un modelo basado en estados recurrentes. Tampoco se indica el numero de parametros, la dimension de las capas, el mecanismo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa.
+
+Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del dataset, el uso de ajuste supervisado, RLHF o DPO, ni sobre posibles etapas de destilacion. El unico indicio es el nombre del repositorio ("TokenBased"), que sugiere un enfoque centrado en tokens, pero no existe documentacion que lo confirme ni que explique sus implicaciones tecnicas.
 
 ## Capacidades
 
-No se dispone de información verificada sobre las capacidades del modelo. No hay documentación que indique si puede generar texto, código, razonamiento matemático, soporte de tool calling, capacidades multimodales o multilingües. Dado que el repositorio no incluye ejemplos de uso ni pruebas, cualquier afirmación al respecto sería especulativa.
+- Generacion de texto: no disponible; no hay documentacion que confirme esta capacidad.
+- Razonamiento y matematicas: no disponible.
+- Generacion de codigo: no disponible.
+- Vision, audio u otras modalidades: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el campo de idiomas no esta declarado.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-No se han documentado casos de uso concretos para este modelo. Sin especificaciones técnicas ni benchmarks, no es posible recomendar su aplicación en ningún escenario práctico. Los desarrolladores e investigadores deberían esperar a que el autor publique información detallada antes de considerar su uso.
+No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades, la licencia y el rendimiento del modelo. Cualquier escenario de aplicacion (atencion al cliente, generacion de codigo, analisis documental, etc.) seria especulativo y no estaria respaldado por datos del autor. Se recomienda no desplegar este modelo en entornos de produccion hasta que se publique documentacion tecnica y se aclare la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni ninguna otra métrica estándar. Tampoco existen comparativas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-No se dispone de información sobre requisitos de hardware. El tamaño del repositorio (1714,6 GB) sugiere que el modelo es extremadamente grande, lo que implicaría necesidades de VRAM muy superiores a las de una GPU de consumo típica (por ejemplo, una RTX 4090 con 24 GB). Sin embargo, al desconocer el formato de pesos (por ejemplo, si incluye checkpoints en precisión completa o cuantizados), no es posible estimar los requisitos reales. No se mencionan opciones de despliegue como vLLM, llama.cpp u Ollama.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 26,2 GB, lo que da una cota inferior aproximada del espacio en disco necesario, pero no permite estimar la VRAM sin conocer el numero de parametros y el formato de pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible; no se ha confirmado el formato de pesos ni si existe version cuantizada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No es posible realizar una comparativa con otros modelos porque no se conocen las características técnicas de Linny-TokenBased-Gen2.1-Pro. No hay información sobre parámetros, contexto ni rendimiento, por lo que cualquier comparación sería infundada. Se recomienda consultar modelos establecidos de código abierto (por ejemplo, Llama 3, Mistral o DeepSeek) para tareas similares, pero no se dispone de datos para contrastar.
+No disponible. No hay informacion suficiente sobre arquitectura, tamano o rendimiento para identificar modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia "unknown": no se conocen las restricciones de uso, incluido el uso comercial. Esto impide su adopción legal en entornos empresariales.
-- Ausencia total de documentación técnica: no hay descripción de arquitectura, entrenamiento, capacidades ni limitaciones.
-- Riesgo de alucinación y sesgos desconocidos: al no haber evaluación pública, no se puede garantizar la fiabilidad de las respuestas.
-- Repositorio sin actividad: cero descargas y cero interacciones sugieren que el modelo no ha sido probado por la comunidad.
-- Tamaño extremo (1714,6 GB): implica costes de almacenamiento y computación muy elevados, sin beneficio demostrado.
-- No apto para producción: la falta de especificaciones y benchmarks hace imposible su integración segura en aplicaciones críticas.
+- Sesgos conocidos: no disponible; no existe documentacion sobre los datos de entrenamiento.
+- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones publicadas no puede estimarse.
+- Limitaciones de contexto o idioma: no disponible; no se declara ventana de contexto ni idiomas.
+- Restricciones de licencia: la licencia figura como "unknown", lo que impide determinar si el uso comercial esta permitido. Debe tratarse como un riesgo legal hasta que el autor la aclare.
+- Caveat para produccion: el modelo tiene cero descargas y cero "likes", no dispone de pipeline declarado y su model card carece de contenido tecnico. No se recomienda su uso en produccion sin una evaluacion independiente.
+- Trazabilidad: no se indica el origen de los datos de entrenamiento ni si los pesos derivan de otro modelo base, lo que dificulta verificar el cumplimiento de licencias de terceros.
 
 ## Enlaces
 
-- [Hugging Face - Lucien-shark/Linny-TokenBased-Gen2.1-Pro](https://huggingface.co/Lucien-shark/Linny-TokenBased-Gen2.1-Pro)
-- [Hugging Face - Lucien-shark/Linny-TokenBased-Gen2.1-Pro-RLEmbed](https://huggingface.co/Lucien-shark/Linny-TokenBased-Gen2.1-Pro-RLEmbed)
-- [Hugging Face - Lucien-shark/Linny-TokenBased-Gen2.1](https://huggingface.co/Lucien-shark/Linny-TokenBased-Gen2.1)
-- [Recurso externo en Sweet Tea Resources](https://sweettea.co/resources/lucien-shark-linny-tokenbased-gen2-1-huggingface-model-lucien-shark-linny-tokenbased-gen2-1)
-- [Artículo en arXiv (no directamente relacionado, pero mencionado en la búsqueda)](https://arxiv.org/pdf/2510.22115v1)
+- Hugging Face: https://huggingface.co/Lucien-shark/Linny-TokenBased-Gen2.1-Pro

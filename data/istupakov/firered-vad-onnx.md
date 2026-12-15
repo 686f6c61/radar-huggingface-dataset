@@ -2,91 +2,90 @@
 
 ## Resumen
 
-FireRed VAD ONNX es una exportación a formato ONNX del modelo de detección de actividad de voz (VAD) FireRedVAD, desarrollado originalmente por el equipo FireRedTeam. El autor de esta exportación es istupakov, que la publica integrada en su ecosistema onnx-asr para facilitar su uso en pipelines de reconocimiento automático de habla. El modelo detecta voz y canto en audio muestreado a 16 kHz y emite probabilidades de voz cada 10 ms.
+`istupakov/firered-vad-onnx` es la exportación a ONNX del modelo de detección de actividad de voz (VAD) FireRedVAD, desarrollado originalmente por FireRedTeam y empaquetado por istupakov para su uso con la librería `onnx-asr`. Su función es identificar qué fragmentos de un audio contienen voz o canto, devolviendo probabilidades de voz cada 10 ms sobre audio a 16 kHz.
 
-La relevancia de esta ficha reside en que se trata de un componente auxiliar, no de un modelo generativo: su función es segmentar audio en intervalos de voz para alimentar modelos ASR, dividir grabaciones largas o filtrar silencio antes de la transcripción. La exportación incluye la normalización de características y procesa grabaciones largas mediante ventanas solapadas con recorte de contexto, lo que simplifica su integración en producción.
+El modelo resuelve un problema clásico en pipelines de ASR: segmentar grabaciones largas en intervalos con habla antes de pasarlas a un modelo de reconocimiento, evitando procesar silencios y mejorando la eficiencia. Es relevante porque permite usar VAD en producción sin depender de frameworks pesados, con inferencia en CPU, CUDA, TensorRT, WebGPU, MLX u otras opciones según la variante.
 
-Al estar publicada en ONNX, la inferencia no depende del framework original y puede ejecutarse en CPU, CUDA, TensorRT, WebGPU o MLX según la variante de exportación disponible. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+Se trata de un modelo base FireRedVAD cuantizado y exportado a ONNX, con normalización de características incluida y procesamiento de grabaciones largas mediante ventanas solapadas con recorte de contexto. No dispone de parámetros de lenguaje ni de ventana de contexto textual: es un modelo de audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo VAD, exportación ONNX del modelo base FireRedVAD) |
+| Arquitectura | no disponible (modelo VAD exportado a ONNX; arquitectura base de FireRedVAD no detallada en la información proporcionada) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (procesa audio en ventanas solapadas con recorte de contexto) |
-| Tipos de cuantizacion | no disponible (el tag del repo indica base_model:quantized, pero no se detalla el esquema) |
-| Idiomas soportados | no disponible (detección de voz y canto, independiente del idioma) |
-| Licencia | Apache 2.0 |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible (procesa audio en ventanas solapadas con recorte de contexto; duración máxima no especificada) |
+| Tipos de cuantizacion | cuantizado (base_model:quantized:FireRedTeam/FireRedVAD; nivel de cuantización no especificado) |
+| Idiomas soportados | no disponible (detección de voz independiente del idioma) |
+| Licencia | apache-2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base FireRedVAD en la documentación proporcionada. La model card indica únicamente que se trata de un export ONNX del modelo offline de FireRedVAD, que la exportación incorpora la normalización de características y que las grabaciones largas se procesan en ventanas solapadas con recorte de contexto. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de ajuste como RLHF o DPO.
+La información disponible indica que se trata de la exportación ONNX del modelo offline FireRedVAD para la librería `onnx-asr`. El export incluye la normalización de características y procesa grabaciones largas en ventanas solapadas con recorte de contexto. El modelo base es `FireRedTeam/FireRedVAD`, y esta versión está cuantizada.
 
-La innovación práctica de esta exportación es la integración con onnx-asr: el modelo se carga mediante `onnx_asr.load_vad("firered-vad")` y expone un método `segment()` que devuelve intervalos de voz en segundos, además de poder combinarse con un modelo ASR mediante `model.with_vad(vad)` para transcribir grabaciones largas por segmentos.
+No se han proporcionado en la información disponible detalles sobre el número de parámetros, la arquitectura interna (tipo de red, capas, mecanismos de atención), el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas como RLHF o DPO. Tampoco se detalla el método exacto de cuantización empleado.
 
 ## Capacidades
 
-- Detección de actividad de voz en audio a 16 kHz.
-- Detección de canto además de habla.
+- Detección de actividad de voz (VAD) en audio a 16 kHz.
+- Detección de voz y de canto (speech and singing).
 - Salida de probabilidades de voz cada 10 ms.
-- Segmentación de audio en intervalos de inicio y fin en segundos.
+- Segmentación de audio en intervalos de voz con marcas de inicio y fin en segundos.
 - Procesamiento de grabaciones largas mediante ventanas solapadas con recorte de contexto.
-- Integración con modelos ASR del ecosistema onnx-asr para transcripción segmentada.
-- Ejecución sobre múltiples backends (CPU, CUDA, TensorRT, WebGPU, MLX) según la variante de exportación disponible.
-- No soporta tool calling, agentes ni generación de texto: es un modelo discriminativo de segmentación de audio.
+- Integración con modelos ASR para transcribir cada segmento de voz detectado (por ejemplo, mediante `model.with_vad(vad).recognize(...)`).
+- Ejecución en CPU por defecto, con opciones de aceleración por hardware (CUDA, TensorRT, WebGPU, MLX y otras) según la variante y el modelo.
+- No dispone de generación de texto, tool calling, capacidades de agente ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Segmentación previa a transcripción ASR: cargar el VAD con `onnx_asr.load_vad` y usar `model.with_vad(vad).recognize()` para transcribir grabaciones largas dividiéndolas en intervalos de voz, evitando enviar silencio al modelo ASR.
-- Filtrado de silencio en pipelines de audio: eliminar tramos sin voz antes de procesar reuniones, pódcast o llamadas, reduciendo coste computacional y latencia en la transcripción.
-- Detección de canto en producción musical o radiodifusión: el modelo distingue voz y canto, lo que permite clasificar segmentos de audio en emisiones con música y locución.
-- Diarización aproximada de reuniones: usar los intervalos de voz devueltos por `segment()` para trocear una grabación en turnos y alimentar posteriormente un sistema de identificación de hablantes.
-- Preprocesado en asistentes de voz embebidos: al ejecutarse en ONNX sobre CPU o WebGPU, puede integrarse en aplicaciones de escritorio o navegador para activar la captura solo cuando hay voz.
-- Monitorización de calidad de audio en centros de contacto: detectar ausencia de voz en grabaciones para identificar llamadas fallidas o problemas de micrófono.
-- Segmentación de corpus para entrenamiento ASR: generar alineaciones de voz automáticamente sobre grandes volúmenes de audio antes de etiquetar o transcribir.
+- Segmentación previa a transcripción ASR: el modelo identifica los intervalos con voz en un WAV y permite pasar solo esos segmentos a un modelo ASR, reduciendo cómputo y evitando transcribir silencios.
+- Transcripción de grabaciones largas: combinado con un modelo ASR mediante `with_vad`, procesa audios extensos dividiéndolos en segmentos de voz con marcas de tiempo.
+- Filtrado de audio en pipelines de datos: descarta fragmentos sin voz antes de alimentar un corpus de entrenamiento o un sistema de indexación.
+- Detección de canto en contenido musical: al detectar voz y canto, puede usarse para separar o marcar segmentos cantados en grabaciones.
+- Sistemas de atención al cliente y call centers: detecta turnos de habla en grabaciones de llamadas para activar el reconocimiento solo cuando hay voz.
+- Diarización y análisis de reuniones: como paso previo a la identificación de hablantes, segmenta las intervenciones con resolución de 10 ms.
+- Aplicaciones en tiempo casi real con aceleración por hardware: usando variantes CUDA, TensorRT o WebGPU, se integra en pipelines de audio en streaming o procesamiento por lotes.
+- Preprocesado en dispositivos con recursos limitados: al ejecutarse en CPU con ONNX, es adecuado para entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el modelo no publica tamaño de parámetros ni variantes de cuantización detalladas.
-- GPU recomendadas: no disponible. La model card menciona aceleración por CUDA, TensorRT, WebGPU y MLX, pero la disponibilidad depende del modelo y de la variante de exportación.
-- Consumer GPU: no se puede confirmar; al ser un modelo VAD de tamaño presumiblemente reducido, es probable que quepa en GPU de consumo, pero no hay datos que lo verifiquen.
-- Opciones de despliegue: onnx-asr (con backends CPU, CUDA, TensorRT, WebGPU y MLX), y en general cualquier runtime compatible con ONNX.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (el tamaño del repositorio es de 0.0 GB según la información de Hugging Face; el modelo está cuantizado y pensado para ejecución en CPU).
+- GPU recomendadas: no disponible. La documentación de `onnx-asr` menciona aceleración por CUDA, TensorRT, WebGPU y MLX, pero no se especifican GPU concretas (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: no disponible de forma explícita; al ejecutarse en CPU por defecto y estar cuantizado, es previsible que quepa en hardware modesto, pero no se confirma en la información proporcionada.
+- Opciones de despliegue: `onnx-asr` (instalación con `pip install "onnx-asr[cpu,hub]"`), con soporte de CPU, CUDA, TensorRT, WebGPU y MLX según la variante y el modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Licencia | Contexto / ventana | Notas |
-|---|---|---|---|---|---|
-| FireRed VAD ONNX (este) | VAD (voz y canto) | ONNX | Apache 2.0 | ventanas solapadas, resolución 10 ms | Integrado en onnx-asr |
-| Silero VAD | VAD | ONNX / PyTorch | MIT | ventanas de 30 ms aprox. | Referencia habitual en la comunidad; no detecta canto de forma específica |
-| WebRTC VAD | VAD | C / bindings | BSD | tramas de 10, 20 o 30 ms | Muy ligero, basado en reglas, menor robustez en ruido |
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos VAD alternativos en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-Los datos de Silero VAD y WebRTC VAD se incluyen como referencia general de la categoría; no se dispone de comparaciones de rendimiento publicadas entre estos modelos y FireRed VAD ONNX en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| istupakov/firered-vad-onnx | no disponible | no disponible (audio en ventanas solapadas) | no disponible | apache-2.0 | Hugging Face, librería onnx-asr |
+| Alternativas VAD (p. ej. Silero VAD, WebRTC VAD) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos del modelo base ni sobre su comportamiento en distintos acentos, idiomas o condiciones de ruido.
-- Riesgo de falsos positivos y falsos negativos en audio con música, ruido de fondo o habla muy baja; no hay métricas publicadas que lo cuantifiquen.
-- El modelo está diseñado para audio a 16 kHz; otras frecuencias de muestreo requerirán remuestreo previo.
-- No es un modelo generativo: no transcribe ni comprende el contenido del habla, solo detecta su presencia.
-- La disponibilidad de aceleración por CUDA, TensorRT, WebGPU o MLX depende de la variante de exportación concreta y no está garantizada para todas.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base FireRedVAD por si el proyecto original añade restricciones adicionales.
-- El repositorio figura con tamaño 0.0 GB en la información disponible, lo que puede indicar que los pesos se distribuyen mediante LFS o que los metadatos no reflejan el tamaño real; verificar antes de desplegar.
+- El modelo está diseñado exclusivamente para detección de actividad de voz; no genera texto ni realiza otras tareas.
+- La información disponible no detalla el rendimiento en condiciones de ruido, audio de baja calidad o acentos concretos.
+- No se especifican los idiomas soportados; aunque el VAD suele ser independiente del idioma, no se confirma en la información disponible.
+- La cuantización puede introducir una ligera pérdida de precisión frente al modelo base FireRedTeam/FireRedVAD; no se cuantifica dicha pérdida.
+- La duración máxima de audio procesable no está especificada; las grabaciones largas se gestionan con ventanas solapadas, pero no se indican límites ni parámetros concretos.
+- La licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base FireRedTeam/FireRedVAD.
+- El número de descargas (335) y likes (1) es bajo, lo que sugiere una adopción limitada y menos validación comunitaria.
+- No se han publicado benchmarks que permitan comparar su precisión con otras soluciones VAD.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/istupakov/firered-vad-onnx
-- Modelo base: https://huggingface.co/FireRedTeam/FireRedVAD
 - Repositorio FireRedVAD: https://github.com/FireRedTeam/FireRedVAD
-- onnx-asr: https://github.com/istupakov/onnx-asr
-- Documentación de onnx-asr: https://istupakov.github.io/onnx-asr/
-- Guía de uso: https://istupakov.github.io/onnx-asr/usage/
-- Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
+- Librería onnx-asr: https://github.com/istupakov/onnx-asr
+- Guía de uso de onnx-asr: https://istupakov.github.io/onnx-asr/usage/
+- Opciones VAD en onnx-asr: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
 - Aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration

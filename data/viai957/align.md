@@ -2,98 +2,107 @@
 
 ## Resumen
 
-`viai957/align` no es un modelo de pesos: es un snapshot de repositorio publicado en Hugging Face bajo el título "align: open post-training stack and Lean 4 prover research (code)". Contiene el árbol de trabajo del código (`code/`) en un commit concreto y un *git bundle* (`align.bundle`) con el historial completo, restaurable mediante `git clone align.bundle align`. El propio autor declara el estado como "Phase 0, with no trained checkpoint yet", es decir, no existe ningún checkpoint entrenado ni pesos publicados.
+`viai957/align` no es un modelo de pesos al uso, sino una instantánea de código de una librería de post-entrenamiento (SFT, DPO, PPO, GRPO/Dr.GRPO/DAPO, CISPO y expert iteration) con un verificador Lean 4 integrado en el bucle de entrenamiento. El repositorio de Hugging Face tiene un tamaño de 0.0 GB y declara la librería `align`, lo que confirma que se publica como snapshot de código (árbol de trabajo y bundle de git) y no como checkpoint de parámetros.
 
-El proyecto se orienta a la investigación en demostración automática de teoremas sobre Lean 4 y a un stack abierto de post-entrenamiento con GRPO (Group Relative Policy Optimization), según las etiquetas del repositorio (`lean4`, `theorem-proving`, `post-training`, `grpo`, `code`). Incluye una pre-registración de resultados (`code/docs/PREREG_SOTA.md`) sellada con OpenTimestamps en `code/docs/evidence/prereg/`, lo que sugiere una metodología de investigación con compromiso previo de hipótesis y métricas.
+Su relevancia es metodológica: documenta un resultado negativo reproducible. Tres rondas de expert iteration filtrada por verificador sobre Goedel-Prover-V2-8B no produjeron ganancia medible en miniF2F-valid (solved@8 de 188/226 en la base a 185/226 en la ronda 3), con un p de McNemar exacto de 0.51. La pila se apoya solo en `torch`, `triton`, `numpy` y `safetensors`, con FSDP2, MoE dropless (OLMoE) y una ruta de modelo Qwen3.
 
-La relevancia actual es, por tanto, metodológica y de infraestructura, no de rendimiento: sirve como base reproducible para quien quiera replicar o auditar un pipeline de post-entrenamiento para demostradores Lean 4. El repositorio tiene 0 descargas y 0 likes, tamaño de 0.0 GB y no declara arquitectura, parámetros ni contexto, por lo que cualquier evaluación de capacidades del modelo es imposible con la información disponible.
+La licencia es Apache-2.0 para el código. Los modelos ejercitados durante la campaña (Goedel-Prover-V2-8B de 8.19B y OLMoE-1B-7B-0125 de 6.92B) son objetos separados, no incluidos en este repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no se publican pesos ni se describe arquitectura de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no hay pesos que cuantizar) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (código; ver `code/LICENSE` y atribuciones de terceros en `code/NOTICE`) |
-| Formato de pesos | no disponible; el repositorio contiene código fuente y un *git bundle* (`align.bundle`), no safetensors ni GGUF |
-| Estado del proyecto | Phase 0, sin checkpoint entrenado |
-| Tamaño del repositorio | 0.0 GB |
-| Descargas / likes | 0 / 0 |
-| Fecha de creación / actualización | 2026-10-20 / 2026-10-20 |
+| Arquitectura | Librería de post-entrenamiento; soporta transformers densos (Mistral, Qwen3 con QK-norm y GQA) y MoE dropless top-k (OLMoE). No es un modelo con pesos propios |
+| Parametros totales | No aplica (snapshot de código, 0.0 GB). Modelos ejercitados: Goedel-Prover-V2-8B (8.19B) y OLMoE-1B-7B-0125 (6.92B) |
+| Parametros activos | No disponible (OLMoE-1B-7B-0125 es MoE, pero la card no detalla parámetros activos) |
+| Longitud de contexto | No disponible como spec del modelo; en evaluación se usan límites de 16.384, 30.000 y 40.960 tokens |
+| Tipos de cuantizacion | No disponible (el entrenamiento usa bf16 con reduce-scatter fp32 y AdamW de 8 bits en el repo) |
+| Idiomas soportados | Inglés (`language: en`) |
+| Licencia | Apache-2.0 (código); licencias de datos de terceros referenciadas en la sección 10 de la card |
+| Formato de pesos | No aplica: código fuente y `align.bundle` (git bundle). Los checkpoints se gestionan con `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no describe la arquitectura del modelo objetivo (transformer, MoE, híbrido u otra), ni el número de tokens de entrenamiento, ni la composición del dataset. Lo que sí se documenta es la metodología de post-entrenamiento: el repositorio se etiqueta con `grpo`, lo que indica el uso de Group Relative Policy Optimization como algoritmo de ajuste, presumiblemente con recompensas derivadas de la verificación de pruebas en Lean 4. El código del pipeline reside en `code/`, y los datos asociados se publican por separado en el dataset `viai957/lean-prover-data`.
+La pila implementa SFT con entropía cruzada enmascarada y media global de tokens; DPO en variantes `sigmoid`, `ipo`, `sigmoid_norm` y `dpop` con log-probabilidades de referencia precalculadas; PPO con LoRA, cabeza de valor, GAE y recompensas por paso de PRM (`clip_delta`); GRPO (vendorizado de open-instruct, con denominador constante Dr.GRPO, clip-higher de DAPO y corrección ρ); CISPO con cabeza LM en FP32; RL de un turno sobre Lean (`cispo`, `dr_grpo`, `ei`); y expert iteration con promediado de pesos. El entrenador usa FSDP2 con parámetros bf16, reduce-scatter fp32 y un AdamW de 8 bits por bloques con ficheros de optimizador por rango; los checkpoints se sincronizan con fsync y se verifican, con códigos de salida 80-83 propagados mediante `HALT.json`.
 
-El elemento técnico diferencial no es el modelo sino el marco de reproducibilidad: una pre-registración (`code/docs/PREREG_SOTA.md`) sellada con OpenTimestamps antes de ejecutar los experimentos, un snapshot del árbol de trabajo en un commit identificado en el fichero `COMMIT` y un bundle de git con el historial completo. El fichero `code/docs/evidence/model_revisions_deleted_2026-10-19.txt` deja constancia de revisiones de modelo que fueron eliminadas, un detalle relevante para auditar la trazabilidad de los experimentos.
+El verificador Lean 4 (`align/verify/lean/`) combina una capa estricta (puerta léxica, coincidencia exacta del enunciado, lista blanca de axiomas `{propext, Classical.choice, Quot.sound}`, comprobación de cabeceras) con un pool de REPL con límites de memoria y tiempo y un presupuesto de 180 s por prueba. Acepta 177/178 pruebas conocidas como correctas y 0/61 adversarias, frente a 51/61 de una comprobación ingenua de solo compilación. Los timeouts, cierres inesperados y kills por memoria se cuentan como "sin señal" y nunca como fallo. El entorno es Lean 4.9.0-rc1 con Mathlib en el commit `d1d1e4b7` y REPL `v4.9.0-rc1`. El rollout se delega a vLLM en un entorno virtual aparte (`extras/vllm_rollout`, TP=4, T=1.0, top_p 0.95) que intercambia JSONL con el entrenador; existe además un motor nativo de KV paginado validado solo en CPU.
 
 ## Capacidades
 
-- Publicación de un stack de post-entrenamiento con GRPO orientado a demostración de teoremas en Lean 4.
-- Distribución reproducible del código fuente mediante snapshot del árbol de trabajo y *git bundle* con historial completo.
-- Pre-registro de hipótesis y métricas objetivo con sellado temporal OpenTimestamps, apto para auditoría de resultados.
-- Registro de evidencias sobre revisiones de modelo eliminadas, útil para trazabilidad experimental.
-- Publicación separada del dataset de entrenamiento (`viai957/lean-prover-data`).
-- No se documenta ninguna capacidad de inferencia: sin pesos no hay generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo evaluables.
+- Entrenamiento de post-entrenamiento: SFT, DPO, PPO, GRPO/Dr.GRPO/DAPO-clip, CISPO y expert iteration.
+- Verificación formal de pruebas en Lean 4 con lista blanca de axiomas y control de cabeceras.
+- Evaluación de generación de pruebas completas en Lean 4 con el harness incluido.
+- Rollout a escala mediante vLLM en proceso separado y motor de KV paginado nativo.
+- Soporte de modelos densos Mistral y Qwen3, y de MoE dropless (OLMoE) con combine en orden fijo.
+- Paridad con `transformers` verificada en OLMoE: diferencia máxima de logit en fp32 de 1.4e-5 a 3.0e-5, acuerdo top-1 de 74/74 y conjuntos top-8 del router al 100% en las 16 capas.
+- Reanudación coordinada tras SIGTERM o límite de tiempo, con supervisión y relanzamiento automático.
+- Firewall de dependencias en tiempo de ejecución (solo `torch`, `triton`, `numpy`, `safetensors`), impuesto por un test de AST.
 
 ## Casos de uso
 
-- Replicación de un pipeline de post-entrenamiento con GRPO para demostradores Lean 4: el repositorio entrega el código en un commit fijo y el bundle de git necesario para reconstruir el estado exacto del proyecto.
-- Auditoría metodológica de investigación: la pre-registración sellada permite comprobar a posteriori si las métricas reportadas coinciden con las declaradas antes de los experimentos.
-- Base para construir un demostrador Lean 4 propio: el stack de post-entrenamiento y el dataset `lean-prover-data` pueden servir de punto de partida, aunque el usuario deberá aportar el modelo base, ya que aquí no hay checkpoints.
-- Referencia de implementación de GRPO aplicado a dominios con verificación formal: útil para equipos que quieran trasladar el mismo esquema a otros lenguajes de especificación o asistentes de pruebas.
-- Integración en pipelines de investigación en CI: el snapshot por commit y el sello temporal encajan con flujos que requieren artefactos reproducibles y verificables.
-- Estudio de prácticas de transparencia en publicaciones de IA: el registro explícito de revisiones de modelo eliminadas es un caso poco habitual y aprovechable para discutir trazabilidad.
-- Docencia o formación en post-entrenamiento con RL: el código y los datos permiten montar ejercicios prácticos sobre GRPO en un dominio verificable.
+- Investigación en RL para demostración de teoremas: usar el verificador estricto como recompensa en GRPO o CISPO sobre Lean 4, evitando el 51/61 de falsos positivos de una comprobación de solo compilación.
+- Reproducción de resultados negativos: reejecutar la campaña de expert iteration sobre Goedel-Prover-V2-8B con los mismos límites (16.384, 30.000 y 40.960 tokens) para contrastar el resultado publicado.
+- Evaluación estandarizada en miniF2F: emplear el harness para obtener pass@1, pass@8 y pass@32 sobre miniF2F-test (244 problemas) y miniF2F-valid (226), con entorno Lean 4.9.0-rc1 y Mathlib fijados.
+- Entrenamiento con FSDP2 en hardware modesto: la campaña se ejecutó en un host con 4 GPU de 23 GB por PCIe sin NVLink, con 27,2 horas-máquina en 3 rondas (sin contar la generación de la ronda 1), lo que permite reproducir el flujo en clústeres pequeños.
+- Integración de DPO o PPO con recompensas por paso de PRM: aplicar `clip_delta` y GAE sobre modelos de razonamiento para ajustar políticas con señales densas.
+- Auditoría de dependencias en pipelines de entrenamiento: el firewall de AST permite garantizar que el entorno de entrenamiento no arrastra dependencias pesadas, manteniendo vLLM y W&B en entornos separados.
+- Experimentación con MoE dropless: validar rutas de modelo OLMoE con paridad frente a `transformers` antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor declara explícitamente el estado "Phase 0, with no trained checkpoint yet", por lo que no existen métricas de rendimiento asociadas a este repositorio.
+Datos declarados por el autor (`verified: false`), obtenidos ejecutando el harness `align`:
+
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Generacion de prueba completa en Lean 4 | miniF2F-test (244, Lean 4.9.0-rc1) | Goedel-Prover-V2-8B base, pass@8, n=8, cap 16.384 | 78.7 |
+| Generacion de prueba completa en Lean 4 | miniF2F-test (244, Lean 4.9.0-rc1) | Goedel-Prover-V2-8B base, pass@1, n=8, cap 16.384 | 62.1 |
+| Generacion de prueba completa en Lean 4 | miniF2F-test (244, Lean 4.9.0-rc1) | Goedel-Prover-V2-8B base, pass@32, n=32, cap 40.960 | 82.8 |
+| Generacion de prueba completa en Lean 4 | miniF2F-valid (226) | Goedel-Prover-V2-8B base, solved@8, n=8, cap 30.000 | 83.2 |
+| Generacion de prueba completa en Lean 4 | miniF2F-valid (226) | align expert iteration ronda 1, solved@8, n=8, cap 30.000 | 83.2 |
+| Generacion de prueba completa en Lean 4 | miniF2F-valid (226) | align expert iteration ronda 3, solved@8, n=8, cap 30.000 | 81.9 |
+
+En recuento absoluto sobre miniF2F-valid: 188 (base) → 188 → 187 → 185 de 226 en tres rondas. La comparación base frente a ronda 3 da un p de McNemar exacto de 0.51. La cifra publicada para Goedel-Prover-V2-8B es 84.6% pass@32, frente al 82.8% medido aquí con el harness.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplicable; no se publican pesos ni checkpoints.
-- GPU recomendadas para inferencia: no aplicable.
-- Ejecución en GPU de consumo: no aplicable para inferencia. Para el entrenamiento con GRPO que plantea el stack, el dimensionamiento depende del modelo base elegido, que no se especifica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables, al no existir artefactos de pesos.
+- La campaña medida se ejecutó en un host con 4 GPU de 23 GB cada una, conectadas por PCIe sin NVLink (27,2 horas-máquina en 3 rondas, sin contar la generación de la ronda 1).
+- El modelo ejercitado principal es Goedel-Prover-V2-8B (8.19B) con LoRA r64, por lo que el entrenamiento completo de pesos no se realizó; OLMoE-1B-7B-0125 (6.92B MoE) se entrenó con ajuste completo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia, un modelo denso de 8B en bf16 requiere del orden de 16 GB solo para pesos, más KV cache según el límite de contexto (hasta 40.960 tokens en las evaluaciones declaradas).
+- GPU recomendadas: no disponible. El requisito documentado es el de 4 GPU de 23 GB para el entrenamiento con FSDP2; no se especifica familia ni modelo.
+- Despliegue: el rollout usa vLLM en un entorno virtual propio (`extras/vllm_rollout`, TP=4); existe un motor nativo de KV paginado validado solo en CPU. No se documentan integraciones con llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Requisitos para usar el repositorio: únicamente git y un entorno capaz de ejecutar el código de `code/`; el coste real dependerá de los experimentos que se quieran reproducir.
 
 ## Comparativa con modelos similares
 
-La comparación directa no es posible porque `viai957/align` no publica pesos. A modo de orientación de categoría (demostradores de teoremas en Lean 4), se incluye la siguiente tabla; los datos de los modelos de terceros no provienen de la información proporcionada y deben verificarse en sus respectivas model cards antes de citarlos.
+| Aspecto | align (viai957) | Goedel-Prover-V2-8B | OLMoE-1B-7B-0125 |
+|---|---|---|---|
+| Naturaleza | Librería de post-entrenamiento y verificador | Modelo de demostración de teoremas | Modelo MoE de propósito general |
+| Parametros | No aplica (código) | 8.19B | 6.92B (MoE dropless top-k) |
+| Contexto | No disponible (límites de eval. de 16.384 a 40.960) | No disponible en la información | No disponible en la información |
+| Rendimiento relevante | miniF2F-test pass@32 82.8% con el harness | 84.6% pass@32 publicado | No disponible |
+| Licencia | Apache-2.0 (código) | No disponible en la información | No disponible en la información |
+| Disponibilidad | Snapshot de código en HF, 0 descargas | Usado como base en la campaña | Usado como modelo de prueba MoE |
 
-| Proyecto | Tipo de artefacto | Pesos publicados | Licencia | Notas |
-|---|---|---|---|---|
-| viai957/align | Código y datos de investigación (fase 0) | No | Apache-2.0 (código) | Sin checkpoint entrenado; pre-registro y evidencias incluidas |
-| DeepSeek-Prover (familia) | Modelos demostradores Lean 4 | Sí | Verificar en la model card del autor | Referencia de la literatura; cifras no disponibles aquí |
-| Goedel-Prover (familia) | Modelos demostradores Lean 4 | Sí | Verificar en la model card del autor | Referencia de la literatura; cifras no disponibles aquí |
-| Kimina-Prover (familia) | Modelos demostradores Lean 4 | Sí | Verificar en la model card del autor | Referencia de la literatura; cifras no disponibles aquí |
-
-En parámetros, contexto, rendimiento y disponibilidad, `viai957/align` figura como "no disponible" en todos los casos por ausencia de modelo entrenado.
+No se dispone de datos suficientes para comparar con otras pilas de post-entrenamiento (TRL, open-instruct) más allá de que GRPO está vendorizado de open-instruct.
 
 ## Limitaciones y advertencias
 
-- No existe checkpoint entrenado: el repositorio no permite ninguna evaluación de capacidades ni de rendimiento.
-- Ausencia total de benchmarks, métricas o resultados empíricos en la documentación proporcionada.
-- El fichero `model_revisions_deleted_2026-10-19.txt` indica que se eliminaron revisiones de modelo; conviene revisar ese registro antes de asumir cualquier trazabilidad completa de los experimentos.
-- Sin descargas ni likes (0/0) y con fecha de creación y actualización prácticamente idénticas: proyecto sin validación externa ni historial de mantenimiento.
-- La licencia Apache-2.0 cubre el código, pero las atribuciones de terceros están en `code/NOTICE`; es obligatorio revisarlo antes de un uso comercial o de redistribución.
-- No se declara licencia ni condiciones de uso para eventuales pesos futuros, por lo que el uso comercial de un modelo derivado no está cubierto por la información disponible.
-- No se especifican idiomas soportados; cualquier afirmación sobre capacidades multilingües sería especulativa.
-- No se documenta el modelo base sobre el que se aplica el post-entrenamiento, lo que impide estimar requisitos de cómputo, sesgos heredados o riesgos de alucinación.
-- El sellado con OpenTimestamps aporta integridad temporal del pre-registro, no valida la corrección científica de los resultados.
+- El repositorio no contiene pesos de modelo: es un snapshot de código con 0.0 GB y 0 descargas. No puede usarse directamente para inferencia.
+- El resultado principal es negativo: la expert iteration filtrada por verificador no mejora la base en miniF2F-valid (p de McNemar 0.51). No debe citarse como estado del arte.
+- Todos los benchmarks declarados tienen `verified: false` y provienen del propio autor.
+- La evaluación con el harness queda por debajo de la cifra publicada del modelo base (82.8% frente a 84.6% pass@32), lo que sugiere diferencias de configuración de evaluación no documentadas.
+- El motor nativo de KV paginado está validado solo en CPU; su uso en GPU no está contrastado.
+- El idioma declarado es únicamente inglés.
+- Las licencias de los datasets de terceros se remiten a la sección 10 de la model card, no detallada aquí; conviene revisarlas antes de uso comercial.
+- La campaña se midió en un único host de 4 GPU de 23 GB por PCIe, sin NVLink; el comportamiento a mayor escala no está documentado.
+- Existe un bug documentado en el combine de MoE en orden fijo (sección 7 de la card), no detallado en la información disponible.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/viai957/align
-- Dataset asociado: https://huggingface.co/datasets/viai957/lean-prover-data
-- Pre-registro (ruta interna del repo): `code/docs/PREREG_SOTA.md`
-- Evidencias del sellado temporal (ruta interna del repo): `code/docs/evidence/prereg/`
-- Registro de revisiones de modelo eliminadas (ruta interna del repo): `code/docs/evidence/model_revisions_deleted_2026-10-19.txt`
-- Licencia y atribuciones (rutas internas del repo): `code/LICENSE` y `code/NOTICE`
-- Bundle de git para reconstruir el historial: `align.bundle`
+- Dataset: https://huggingface.co/datasets/viai957/lean-prover-data
+- Dataset: https://huggingface.co/datasets/Goedel-LM/Goedel-Pset-v1
+- Dataset: https://huggingface.co/datasets/HangHor/RL-Goedel-Pset-Level-4-5
+- Dataset: https://huggingface.co/datasets/SphereLab/FormalMATH-All
+- Dataset: https://huggingface.co/datasets/iiis-lean/NuminaMath-LEAN-Sol
+- Dataset: https://huggingface.co/datasets/nvidia/Nemotron-Math-Proofs-v1

@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Connexion à mon espace client - La Banque Postale",
-      "url": "https://www.labanquepostale.fr/particulier/connexion-espace-client.html?msockid=1e7b835fd2376c25165e9489d3ad6dee",
-      "snippet": "Connectez-vous à votre espace client La Banque Postale. Accédez à votre compte particulier en ligne ou via l'application mobile, en …"
-    },
-    {
-      "title": "La Banque Postale - Banque et Assurance - Ouverture Compte en Ligne",
-      "url": "https://www.labanquepostale.fr/?msockid=1e7b835fd2376c25165e9489d3ad6dee",
-      "snippet": "Découvrez les solutions banque et assurance de La Banque Postale. Ouverture d'un compte en ligne pour les activités personnelles …"
-    },
-    {
-      "title": "Connexion - La Banque Postale",
-      "url": "https://voscomptesenligne.labanquepostale.fr/voscomptes/canalXHTML/identif.ea?origin=particuliers",
-      "snippet": "Mémoriser mon identifiant Continuer Mot de passe (6 chiffres) Utilisez les boutons suivants pour saisir votre Mot de passe à 6 chiffres …"
-    },
-    {
-      "title": "La Banque Postale - EspaceClient",
-      "url": "https://monespace-assurances.labanquepostale.fr/",
-      "snippet": "Accédez à votre espace client sécurisé de La Banque Postale pour gérer vos comptes, contrats et opérations en ligne facilement."
-    },
-    {
-      "title": "La Banque Postale - Connexion",
-      "url": "https://www.alliatys.labanquepostale.fr/login",
-      "snippet": "Nous sommes désolés, une erreur est survenue. Merci de réessayer ultérieurement."
-    }
-  ]
+  "sources": []
 }

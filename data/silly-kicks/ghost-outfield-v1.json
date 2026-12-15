@@ -44,31 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Traduction SILLY en français | Dictionnaire anglais-français | Reverso",
-      "url": "https://dictionnaire.reverso.net/anglais-francais/silly",
-      "snippet": "Traduction de \"silly\" en français : bête, frivole, ridicule. Adjectif, nom, signification, prononciation, expressions idiomatiques en …"
-    },
-    {
-      "title": "silly-kicks ( (Ministry of) Silly Kicks) - Hugging Face",
-      "url": "https://huggingface.co/silly-kicks",
-      "snippet": "Soccer analytics library — multi-provider SPADL + tracking conversion, VAEP/xT valuation, and spatial features (pitch control, cover shadows, player influence)"
-    },
-    {
-      "title": "silly - English-French Dictionary WordReference.com",
-      "url": "https://www.wordreference.com/enfr/silly",
-      "snippet": "Hey, silly! How silly of me! i feel silly / im messing about I feel silly. I hope you don't think it's silly (for me) to I love being silly with my …"
-    },
-    {
-      "title": "Models – Hugging Face",
-      "url": "https://huggingface.co/models?other=silly-kicks",
-      "snippet": "Active filters: silly-kicks. Clear all. luxury-lakehouse/vaep-model-statsbomb-wyscout. Tabular Classification • Updated 16 days ago. silly-kicks/ghost-gk-v1"
-    },
-    {
-      "title": "silly - Traduction française – Linguee",
-      "url": "https://www.linguee.fr/anglais-francais/traduction/silly.html",
-      "snippet": "De très nombreux exemples de phrases traduites contenant \"silly\" – Dictionnaire français-anglais et moteur de recherche de …"
-    }
-  ]
+  "sources": []
 }

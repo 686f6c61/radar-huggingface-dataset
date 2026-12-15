@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Onet – Jesteś na bieżąco",
-      "url": "https://www.onet.pl/",
-      "snippet": "Aug 17, 2026 · Onet dostarcza najnowsze wiadomości z kraju i świata, prognozy pogody, informacje sportowe, biznesowe i …"
-    },
-    {
-      "title": "Logowanie Poczta Onet | Bezpieczna i darmowa poczta e-mail",
-      "url": "https://poczta.onet.pl/",
-      "snippet": "Bezpieczne logowanie do Poczty Onet. | Szybka rejestracja | Konfiguracja wielu kont | Dedykowana pomoc | Szeroka funkcjonalność"
-    },
-    {
-      "title": "Olsztyn - Wiadomości z Olsztyna - najnowsze informacje i wydarzenia z ...",
-      "url": "https://wiadomosci.onet.pl/olsztyn",
-      "snippet": "6 days ago · Wiadomości z Olsztyna - najnowsze informacje i wydarzenia z Olsztyna"
-    },
-    {
-      "title": "Styl życia w Onet.pl",
-      "url": "https://www.onet.pl/styl-zycia",
-      "snippet": "Pomagał Łukaszowi Żakowi i ukrywał się przed policją. Akcja służb Nie żyje rosyjski generał. \"Chirurgiczny atak\" Zamienili wyniki …"
-    },
-    {
-      "title": "Aktualności - Podróże Onet - wszystko o podróżach po Polsce i po ...",
-      "url": "https://podroze.onet.pl/aktualnosci",
-      "snippet": "Rosyjski samolot rządowy miał w środę rano wylądować na lotnisku w Kolonii. Informację podał niemiecki nadawca radiowo …"
-    }
-  ]
+  "sources": []
 }

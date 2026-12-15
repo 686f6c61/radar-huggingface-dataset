@@ -2,99 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Balance es un paquete de pesos cuantizados para Apple Silicon derivado de benthecarman/Qwen4-35B-A3B-uncensored (conocido como Spellbreaker), que a su vez parte de la familia Qwen4-35B-A3B del equipo Qwen. Lo publica el usuario 0xPatronum mediante la herramienta MTPLX Forge, con el objetivo de ofrecer una variante equilibrada entre velocidad y calidad para inferencia local en chips de la serie M de Apple. El modelo conserva la arquitectura MoE del original (35B totales con 3B activos segun la nomenclatura del nombre), aunque los pesos safetensors publicados suman 8.550.011.283 parametros, dato que conviene contrastar con la model card del modelo base.
+Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Balance es un paquete de pesos cuantizados en formato MLX, publicado por 0xPatronum, que empaqueta el modelo comunitario benthecarman/Qwen4-35B-A3B-uncensored ("Spellbreaker") para su ejecución en Apple Silicon mediante el runtime MTPLX. Se trata de un modelo de arquitectura MoE (Mixture of Experts) de la familia Qwen4, con 35.000 millones de parámetros totales y 3.000 millones activos por token, derivado de una versión "uncensored" a la que se han eliminado los mecanismos de rechazo.
 
-La receta `qwen4-optimized-balance` aplica cuantizacion afina de 6 bits al cuerpo del modelo (grupo 64), mantiene en 8 bits los tensores que Spellbreaker modifico (proyecciones q/k/v/o de atencion completa y `in_proj_qkv`/`out_proj` de atencion lineal GDN), deja la cabeza MTP en 8 bits y la tabla n-gram PLE en 4 bits. Ademas incorpora un drafter de bloques RadixArk DFlash2 para decodificacion especulativa sin perdida, ya que el modelo principal verifica cada token generado.
+El paquete aplica una receta de cuantización mixta bautizada como `qwen4-optimized-balance`: cuerpo principal en 6 bits afín (grupo 64), tensores editados por Spellbreaker en 8 bits, cabeza MTP en 8 bits y tabla n-gram PLE en 4 bits. Además, incorpora un block drafter DFlash2 de RadixArk para decodificación especulativa sin pérdida, lo que eleva el throughput en Apple Silicon hasta unos 84 tok/s en contextos de 7K a 64K con caché KV en 8 bits.
 
-Su relevancia actual es practica: permite ejecutar un modelo de gran tamano con contexto largo en un equipo de consumo Apple con 64 GB de memoria unificada, alcanzando velocidades medidas de 77-84 tok/s con especulacion frente a unos 50 tok/s en decodificacion plana. La licencia Apache-2.0 facilita su uso comercial, aunque la eliminacion de rechazos del modelo base traslada toda la responsabilidad de uso al desplegador.
+Su relevancia radica en que demuestra el ecosistema de cuantización y optimización para Apple Silicon alrededor de modelos MoE grandes, con una receta reproducible (MTPLX Forge) y con decodificación especulativa verificada por el modelo principal. Es un artefacto de inferencia, no un modelo entrenado desde cero: hereda las capacidades del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion completa y atencion lineal GDN; etiqueta `qwen4_moe` |
-| Parametros totales | 8.550.011.283 segun safetensors; el nombre indica 35B-A3B (35B totales, 3B activos) |
-| Parametros activos | 3B segun la nomenclatura del nombre (no verificado en la informacion disponible) |
-| Longitud de contexto | No disponible de forma explicita; la model card menciona pruebas con contexto de 7K-64K |
-| Tipos de cuantizacion | Cuerpo 6-bit afina (grupo 64); tensores editados por Spellbreaker 8-bit; cabeza MTP 8-bit; tabla PLE n-gram 4-bit |
+| Arquitectura | MoE tipo transformer con atención lineal (GDN) y atención completa; Qwen4 MoE |
+| Parametros totales | 35B (según denominación del modelo; recuento sin verificar) |
+| Parametros activos | 3B (según denominación A3B) |
+| Longitud de contexto | No disponible (la model card menciona pruebas hasta 64K) |
+| Tipos de cuantizacion | 6-bit afín grupo 64 (cuerpo), 8-bit (tensores Spellbreaker, cabeza MTP), 4-bit (tabla n-gram PLE) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria MLX), con bloque `block_drafter/` para DFlash2 |
+| Formato de pesos | MLX safetensors |
+| Tamano en disco | ~45 GB |
+| Memoria recomendada | 64 GB |
+| Libreria | mlx |
+| Pipeline | image-text-to-text |
+| Modelo base | benthecarman/Qwen4-35B-A3B-uncensored |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos con atencion hibrida: capas de atencion completa combinadas con capas de atencion lineal del tipo GDN (gated delta network). Sobre esa base, Spellbreaker es una version con los rechazos eliminados (uncensored) publicada por benthecarman. La informacion disponible no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original.
+El modelo subyacente es un MoE de la familia Qwen4 con 35B parámetros totales y 3B activos, que combina capas de atención completa con capas de atención lineal (denominadas GDN en la documentación del paquete). El paquete de 0xPatronum no entrena el modelo: aplica una receta de cuantización mixta construida con MTPLX Forge (`qwen4-optimized-balance`, receta JSON personalizada; según el autor no existe un nivel Balance oficial de Qwen4).
 
-La innovacion tecnica de este paquete concreto reside en dos elementos. Por un lado, la receta de cuantizacion selectiva de MTPLX Forge, que protege con 8 bits precisamente los tensores que la edicion de Spellbreaker toco, minimizando la degradacion en las capas mas sensibles. Por otro, la inclusion del drafter RadixArk DFlash2 en `block_drafter/`, que permite decodificacion especulativa a nivel de bloque: el drafter propone tokens y el modelo principal los verifica, de modo que el resultado es identico al de la decodificacion sin especulacion (lossless). La cabeza MTP (multi-token prediction) en 8 bits y la tabla PLE n-gram en 4 bits completan el esquema.
+La innovación principal es la integración de un block drafter DFlash2 de RadixArk en el directorio `block_drafter/`, que permite decodificación especulativa sin pérdida: el modelo principal verifica cada token propuesto. La cuantización es selectiva: el cuerpo queda en 6 bits, pero los tensores que Spellbreaker editó (proyecciones q/k/v/o de atención completa y `in_proj_qkv`/`out_proj` de atención lineal) se mantienen en 8 bits, y la cabeza MTP también en 8 bits, mientras que la tabla n-gram PLE baja a 4 bits. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen4.
-- Procesamiento de imagen y texto: el pipeline declarado es `image-text-to-text`, por lo que admite entradas multimodales.
-- Decodificacion especulativa integrada mediante el drafter DFlash2, con verificacion por el modelo principal.
-- Capacidades multilingues: no detalladas en la informacion disponible.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
-- Modo sin rechazos (uncensored): el modelo responde a peticiones que el original rechazaria.
+- Generación de texto conversacional multi-turno.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), lo que implica capacidades de visión.
+- Razonamiento y generación de código heredados del modelo base Qwen4.
+- Decodificación especulativa con verificación por el modelo principal (sin pérdida de calidad).
+- Ejecución optimizada en Apple Silicon mediante MLX y MTPLX.
+- Comportamiento sin rechazos ("uncensored"): el modelo no aplica filtros de seguridad por defecto.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: un equipo con 64 GB de memoria unificada puede servir el modelo con `mtplx serve`, lo que permite trabajar con un MoE de gran tamano sin GPU dedicada ni conexion a la nube.
-- Asistencia de programacion en local: con contexto de hasta 64K y velocidades de 84 tok/s, resulta viable mantener repositorios o ficheros grandes dentro de la ventana y generar parches iterativos sin salir del equipo.
-- Procesamiento de documentos largos con imagen: al ser `image-text-to-text`, puede extraer y resumir informacion de capturas, diagramas o PDFs escaneados junto con el texto asociado.
-- Investigacion sobre decodificacion especulativa: el paquete incluye el drafter DFlash2 y una configuracion reproducible, lo que lo convierte en un banco de pruebas para medir el impacto de la especulacion en throughput y latencia.
-- Desarrollo de prototipos sin restricciones de contenido: para equipos que necesitan evaluar comportamientos sin filtros de rechazo en entornos controlados, con la responsabilidad legal que ello implica.
-- Generacion de contenido creativo y editorial: la ventana de contexto amplia y la velocidad sostenida permiten redactar y revisar textos largos de forma interactiva.
-- Evaluacion comparativa de niveles de cuantizacion: junto con las variantes Speed y Quality del mismo autor, permite medir el compromiso entre calidad y velocidad en un mismo hardware.
+- Inferencia local en Mac con Apple Silicon: el paquete está diseñado para ejecutarse con `mtplx serve` en equipos con 64 GB de memoria unificada, ofreciendo entre 77 y 84 tok/s con especulación activada, lo que lo hace viable para asistentes interactivos locales sin GPU dedicada.
+- Asistente conversacional de contexto largo: con caché KV en 8 bits y rendimiento estable entre 7K y 64K tokens, es adecuado para sesiones de chat prolongadas o análisis de documentos extensos en local.
+- Procesamiento de imagen y texto: al declarar pipeline `image-text-to-text`, puede emplearse en tareas de descripción de imágenes, extracción de información de capturas o documentos escaneados, siempre que el modelo base lo soporte.
+- Investigación sobre cuantización mixta: la receta (6/8/4 bits por tipo de tensor) sirve como referencia reproducible para estudiar el impacto de la precisión selectiva en modelos MoE.
+- Evaluación de decodificación especulativa: el block drafter DFlash2 incluido permite medir ganancias de throughput con verificación exacta, útil para benchmarking de técnicas de aceleración en Apple Silicon.
+- Desarrollo de aplicaciones sin restricciones de contenido: para casos donde se requiere un modelo sin rechazos (por ejemplo, investigación sobre seguridad o generación creativa sin filtros), con la responsabilidad legal que ello implica.
+- Despliegue en pipelines de generación aumentada por recuperación (RAG): el contexto largo y el throughput sostenido permiten alimentar el modelo con múltiples fragmentos recuperados en una sola pasada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento son mediciones de velocidad del autor:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Metrica | Valor |
+Los únicos datos de rendimiento proporcionados son de velocidad de inferencia en Apple Silicon con MTPLX 3.0.0 y `--speculation auto`:
+
+| Escenario | Velocidad |
 |---|---|
-| Throughput con especulacion (prompts cortos) | ~77 tok/s |
-| Throughput con especulacion (7K-64K contexto, KV cache 8-bit) | ~84 tok/s |
-| Throughput sin especulacion (decodificacion plana) | ~50 tok/s |
-| Hardware de medida | Apple M5 Pro, 64 GB, MTPLX 3.0.0, `--speculation auto` |
+| Prompts cortos (con especulación) | ~77 tok/s |
+| Contexto 7K–64K, KV cache 8-bit (con especulación) | ~84 tok/s |
+| Decodificación sin especulación | ~50 tok/s |
 
 ## Requisitos de hardware
 
-- Memoria recomendada por el autor: 64 GB de memoria unificada.
-- Tamano en disco: aproximadamente 45 GB (el repo en Hugging Face ocupa 44,9 GB).
-- Hardware objetivo: Apple Silicon (chips de la serie M); la libreria es MLX, por lo que no esta pensado para GPU NVIDIA ni AMD.
-- No cabe en configuraciones de consumo con menos de 64 GB de memoria unificada de forma holgada.
-- Despliegue: `mtplx serve` con `--speculation auto` y `--kv-quant q8`; descarga mediante `hf download`.
-- Latencia y throughput: los indicados en la tabla anterior, medidos en un M5 Pro de 64 GB.
+- Memoria recomendada por el autor: 64 GB (memoria unificada en Apple Silicon).
+- Tamaño en disco: ~45 GB.
+- Plataforma objetivo: Apple Silicon (MLX); no está pensado para GPU NVIDIA.
+- Cabe en Mac con 64 GB o más de memoria unificada (por ejemplo, Mac Studio o MacBook Pro de gama alta); no cabe en configuraciones de 16 o 32 GB.
+- Despliegue: runtime MTPLX (`mtplx serve --model ./Spellbreaker-Balance --speculation auto --kv-quant q8`); descarga con `hf download`.
+- Throughput estimado: 77–84 tok/s con especulación; ~50 tok/s sin ella.
+- VRAM/GPU dedicada: no disponible (el paquete es específico de Apple Silicon).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este modelo (Balance) | 8,55B en safetensors; nombre 35B-A3B | Hasta 64K en pruebas | ~77-84 tok/s con especulacion; ~50 tok/s sin ella | Apache-2.0 | Hugging Face, MLX |
-| Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Speed | Misma base | No disponible | No disponible | Apache-2.0 | Hugging Face, MLX |
-| Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Quality | Misma base | No disponible | No disponible | Apache-2.0 | Hugging Face, MLX |
-| benthecarman/Qwen4-35B-A3B-uncensored | 35B-A3B (segun nombre) | No disponible | No disponible | No disponible | Hugging Face |
+| Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Balance | 35B totales / 3B activos | No disponible (probado hasta 64K) | MLX safetensors, 6/8/4 bits | Apache-2.0 | Incluye drafter DFlash2; ~45 GB |
+| Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Speed | 35B totales / 3B activos | No disponible | MLX safetensors | Apache-2.0 | Variante orientada a velocidad del mismo autor |
+| Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Quality | 35B totales / 3B activos | No disponible | MLX safetensors | Apache-2.0 | Variante orientada a calidad del mismo autor |
+| benthecarman/Qwen4-35B-A3B-uncensored | 35B totales / 3B activos | No disponible | No disponible | No disponible | Modelo base sin cuantizar del paquete |
 
-La comparacion con modelos de otras familias (por ejemplo, alternativas MoE de tamano similar en formato GGUF para llama.cpp) no esta disponible en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de las variantes Speed y Quality más allá de su nombre y enlace.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene los rechazos eliminados; el autor declara explicitamente que la responsabilidad de uso recae en el usuario. No es adecuado para despliegues publicos sin moderacion externa.
-- La cuantizacion a 6 bits del cuerpo y 4 bits de la tabla PLE introduce degradacion respecto al modelo original, no cuantificada en la informacion disponible.
-- El pipeline declarado es `image-text-to-text`, pero la model card no detalla el rendimiento en tareas de vision.
-- No se especifican los idiomas soportados; el comportamiento multilingue no esta garantizado.
-- El modelo esta empaquetado para MLX y Apple Silicon; no es portable directamente a otros backends sin conversion.
-- Existe una discrepancia entre el nombre (35B-A3B) y el recuento de parametros en safetensors (8,55B) que conviene verificar antes de asumir requisitos de memoria o capacidades.
-- No hay datos publicados de benchmarks, sesgos conocidos ni tasas de alucinacion.
-- El modelo se publico el 12 de diciembre de 2026 y no registra descargas ni likes, por lo que carece de validacion comunitaria.
+- El modelo tiene los rechazos eliminados ("uncensored"): puede generar contenido dañino o inapropiado; el usuario es responsable de su uso, según advierte el autor.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones que lo cuantifiquen.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe.
+- Longitud de contexto oficial no disponible; el autor solo reporta pruebas de rendimiento hasta 64K.
+- El recuento de parámetros (35B/3B) no está verificado y no debe inferirse el tamaño de pesos o VRAM a partir de él; el dato fiable es el tamaño en disco (~45 GB).
+- Es un artefacto de cuantización para Apple Silicon: no es portable a GPU NVIDIA ni a otros runtimes sin reconversión.
+- La decodificación especulativa depende del block drafter DFlash2 incluido; sin él, el rendimiento cae a ~50 tok/s.
+- La licencia Apache-2.0 se hereda de Qwen4-35B-A3B y del release Spellbreaker; conviene verificar las condiciones del modelo base antes de uso comercial.
+- El modelo base es una modificación comunitaria ("uncensored") de Qwen4: no es un release oficial del equipo Qwen.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/0xPatronum/Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Balance
+- Hugging Face: https://huggingface.co/0xPatronum/Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Balance
+- Modelo base: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
 - Variante Speed: https://huggingface.co/0xPatronum/Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Speed
 - Variante Quality: https://huggingface.co/0xPatronum/Qwen4-35B-A3B-Spellbreaker-MTPLX-Optimized-Quality
-- Modelo base: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
-- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Block drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Repositorio MTPLX: https://github.com/youssofal/MTPLX

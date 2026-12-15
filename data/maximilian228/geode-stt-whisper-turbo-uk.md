@@ -2,96 +2,102 @@
 
 ## Resumen
 
-Geode-STT-whisper-turbo-uk es un paquete de reconocimiento automatico del habla (ASR) derivado del fine-tune ucraniano de Whisper large-v3-turbo de OpenAI, publicado por el usuario Maximilian228 para la aplicacion Android Geode. No se trata de un modelo entrenado desde cero, sino de una conversion de los pesos de `ihnatov-yuri/whisper-large-v3-turbo-uk` al formato de sherpa-onnx, con cuantizacion int8 del encoder y el decoder, pensada para inferencia totalmente offline en dispositivo.
+Geode-STT-whisper-turbo-uk es un paquete de reconocimiento automático del habla (ASR) derivado del fine-tune ucraniano de Whisper large-v3-turbo de OpenAI, publicado por el usuario Maximilian228 para la aplicación Android Geode. El modelo original (ihnatov-yuri/whisper-large-v3-turbo-uk) ha sido convertido al formato de sherpa-onnx y cuantizado a int8 para permitir inferencia totalmente offline en dispositivos móviles.
 
-El modelo conserva la arquitectura transformer encoder-decoder de Whisper large-v3-turbo (aproximadamente 809 millones de parametros, con un decoder reducido a 4 capas frente a las 32 del large-v3 original) y soporta ucraniano e ingles. Su interes practico reside en el empaquetado: los ficheros ONNX permiten ejecutar ASR en moviles sin conexion, con un peso total de repositorio de 1,0 GB y un consumo de memoria medido de 1384 MB en un Redmi Note 9 Pro.
+El paquete resuelve un problema concreto: ofrecer transcripción de voz en ucraniano e inglés dentro de una app Android sin depender de la nube ni de conectividad. La conversión a ONNX int8 reduce el peso del repositorio a 1,0 GB y permite ejecutar el modelo en CPU de teléfonos de gama media, con un pico de memoria de 1384 MB medido en un Redmi Note 9 Pro.
 
-La relevancia es doble: por un lado, ofrece una via sencilla de desplegar ASR ucraniano de calidad en Android mediante sherpa-onnx; por otro, documenta metricas de error y rendimiento en hardware real, algo poco habitual en paquetes de conversion. El proyecto es de noviembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+Es relevante porque demuestra un flujo completo de despliegue edge de un modelo Whisper grande: fine-tune específico de idioma, exportación a ONNX con sherpa-onnx y cuantización int8, con métricas de error y de rendimiento publicadas. La licencia MIT facilita su reutilización comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo), exportado a ONNX |
-| Parametros totales | no disponible (el modelo base Whisper large-v3-turbo ronda los 809 M, dato no confirmado en la informacion proporcionada) |
+| Arquitectura | Whisper large-v3-turbo (encoder-decoder transformer) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper, no confirmada explicitamente en la ficha) |
-| Tipos de cuantizacion | int8 (MatMul, QInt8) en encoder y decoder |
+| Longitud de contexto | no disponible (Whisper large-v3-turbo usa ventanas de 30 s de audio) |
+| Tipos de cuantizacion | int8 (MatMul, QInt8) |
 | Idiomas soportados | ucraniano (uk), ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`turbo-encoder.int8.onnx`, `turbo-decoder.int8.onnx`, `turbo-tokens.txt`) |
+| Formato de pesos | ONNX (sherpa-onnx): `turbo-encoder.int8.onnx`, `turbo-decoder.int8.onnx`, `turbo-tokens.txt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversion, no un entrenamiento nuevo. Los pesos del fine-tune ucraniano de `ihnatov-yuri/whisper-large-v3-turbo-uk` (revision `9e9c80a41b2996c7386ce76e015f128186079655`) se remapearon al layout de openai-whisper y se exportaron con los scripts oficiales de sherpa-onnx (`scripts/whisper/export-onnx.py`, opcion `--model turbo`). La cuantizacion aplicada es int8 sobre operaciones MatMul con tipo QInt8, lo que reduce el tamano y acelera la inferencia en CPU.
+El modelo es un Whisper large-v3-turbo, arquitectura encoder-decoder de tipo transformer diseñada para reconocimiento de voz. El modelo base es el fine-tune ucraniano de ihnatov-yuri sobre Whisper large-v3-turbo de OpenAI (revisión `9e9c80a41b2996c7386ce76e015f128186079655`), que a su vez parte del modelo original de OpenAI bajo licencia MIT.
 
-La arquitectura subyacente es la de Whisper large-v3-turbo: encoder transformer con convoluciones iniciales sobre espectrogramas mel y decoder autorregresivo con atencion cruzada, entrenado originalmente por OpenAI con datos debilmente supervisados multilingues y posteriormente ajustado al ucraniano por ihnatov-yuri. La informacion disponible no detalla el volumen de datos del fine-tune, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos deben consultarse en la model card del modelo base.
+La conversión realizada por el proyecto Geode mapea los pesos de Hugging Face de vuelta al layout de openai-whisper y los exporta con los scripts propios de sherpa-onnx (`scripts/whisper/export-onnx.py`, con la opción `--model turbo`). Posteriormente se aplica cuantización int8 sobre las operaciones MatMul (QInt8). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el fine-tune original.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en ucraniano e ingles, con deteccion implicita del idioma segun el modelo Whisper subyacente.
-- Inferencia totalmente offline en dispositivo, sin llamadas a servicios externos.
-- Ejecucion en Android mediante sherpa-onnx (probado con la CLI v2.0.1 y 4 hilos).
-- Salida de texto con puntuacion y mayusculas generadas por el decoder de Whisper (las metricas publicadas se calcularon normalizando ambos).
-- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento extendido; es un modelo puramente ASR.
-- No se documentan capacidades de vision, audio mas alla de la transcripcion ni traduccion explicita entre idiomas.
+- Reconocimiento automático del habla (ASR) en ucraniano e inglés.
+- Transcripción offline en dispositivo, sin conexión a red.
+- Inferencia en CPU mediante sherpa-onnx (no requiere GPU).
+- Ejecución en Android a través de la app Geode (entrada de voz en el chat, conversación manos libres y lectura de respuestas en voz alta).
+- Empaquetado ligero en tres ficheros ONNX más el vocabulario de tokens.
+- No se documentan capacidades de traducción, diarización de hablantes, timestamps por palabra ni tool calling.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones Android: el paquete sherpa-onnx permite integrar un boton de microfono que transcribe en local sin enviar audio a la nube, adecuado para apps de notas o mensajeria con requisitos de privacidad.
-- Subtitulado de reuniones y clases en ucraniano: con un RTF de 2,05 en un Snapdragon 720G, un clip de 10 s se procesa en unos 20 s, suficiente para transcripcion diferida en dispositivos de gama media.
-- Asistentes de voz para hablantes de ucraniano: el WER del 5,29 % en FLEURS uk permite usar el modelo como capa de reconocimiento en comandos y consultas conversacionales.
-- Accesibilidad para personas con dificultades motoras: entrada por voz en local, sin dependencia de red, en entornos con conectividad limitada.
-- Procesamiento por lotes en servidores modestos: al ser ONNX int8, puede ejecutarse en CPU sin GPU para transcribir archivos de audio en pipelines internos.
-- Aplicaciones de campo (periodismo, ONG, trabajo humanitario) en zonas con internet intermitente: el modelo funciona completamente offline una vez descargado el paquete de 1,0 GB.
-- Prototipado rapido de ASR bilingue uk/en: la licencia MIT y el formato sherpa-onnx facilitan pruebas sin infraestructura de GPU.
+- Dictado de voz en apps Android: integrar el paquete sherpa-onnx en una aplicación móvil para transcribir la entrada de voz del usuario en ucraniano o inglés sin enviar audio a servidores, aprovechando el bajo consumo de memoria medido (1384 MB de pico).
+- Asistentes conversacionales manos libres: usar el reconocedor como primera etapa de un pipeline de voz a texto en un asistente local, combinándolo con un LLM on-device o remoto para conversación multi-turno.
+- Accesibilidad para personas con discapacidad motriz: permitir la escritura por voz en aplicaciones de mensajería o formularios en dispositivos de gama media, dado que el modelo corre en CPU con 4 hilos.
+- Transcripción de notas de voz y reuniones en ucraniano: procesar grabaciones de audio en local para generar texto sin depender de servicios cloud, útil en contextos de privacidad o conectividad limitada.
+- Subtitulado y lectura en voz alta: combinar la transcripción con un motor TTS para leer respuestas o generar subtítulos en aplicaciones de contenido en ucraniano.
+- Procesamiento por lotes en servidores con CPU: desplegar el paquete ONNX en entornos sin GPU para transcribir archivos de audio en ucraniano e inglés con sherpa-onnx.
+- Evaluación de calidad ASR en ucraniano: usar las métricas publicadas (WER 5,29 % en FLEURS) como referencia para comparar otros reconocedores en ese idioma.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Idioma | Metrica | Resultado | Enunciados | Metodo |
-|---|---|---|---|---|---|
-| FLEURS test | uk | WER | 5,29 % | 30 | sherpa-onnx, ficheros del paquete, CPU de portatil |
-| FLEURS test | en | WER | 6,9 % | 30 | sherpa-onnx, ficheros del paquete, CPU de portatil |
+| Idioma | Metrica | Error % | Enunciados | Medicion |
+|---|---|---|---|---|
+| uk | WER | 5,29 | 30 | sherpa-onnx, ficheros del paquete, CPU de portatil |
+| en | WER | 6,9 | 30 | sherpa-onnx, ficheros del paquete, CPU de portatil |
 
-| Dispositivo | Carga (s) | RTF (clip de 10 s) | RSS maximo (VmHWM) |
-|---|---|---|---|
-| Redmi Note 9 Pro (Snapdragon 720G), sherpa-onnx v2.0.1 CLI, 4 hilos | 4,4 | 2,05 | 1384 MB |
+Las métricas se midieron sobre el conjunto de test de FLEURS con normalización (sin distinguir mayúsculas ni puntuación).
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que se trata de un modelo ASR y no de un modelo de lenguaje general.
+Rendimiento en dispositivo (Redmi Note 9 Pro, Snapdragon 720G, sherpa-onnx v2.0.1 CLI, 4 hilos):
+
+| Metrica | Valor |
+|---|---|
+| Tiempo de carga | 4,4 s |
+| RTF (clip de 10 s) | 2,05 |
+| Pico de memoria (VmHWM) | 1384 MB |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para inferencia en CPU; en GPU no se documenta. El consumo medido en movil es de 1384 MB de RSS maximo.
-- GPU recomendadas: no disponibles; el paquete esta optimizado para CPU via sherpa-onnx.
-- Cabe en GPU de consumo: no confirmado; el formato ONNX int8 permite ejecucion en CPU, pero no se documenta soporte CUDA.
-- Despliegue: sherpa-onnx (CLI v2.0.1 probada), integracion en apps Android mediante la libreria sherpa-onnx. No se documentan opciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo ASR ONNX.
-- Latencia y throughput: RTF de 2,05 en Snapdragon 720G con 4 hilos; carga inicial de 4,4 s. No se documentan mediciones en otros dispositivos.
+- VRAM estimada: no aplica; el modelo está pensado para inferencia en CPU con ONNX int8.
+- GPU recomendadas: no se documentan; el paquete está orientado a CPU.
+- Cabe en dispositivos móviles de gama media: medido en Redmi Note 9 Pro (Snapdragon 720G) con 1384 MB de pico de memoria y RTF de 2,05.
+- Opciones de despliegue: sherpa-onnx (CLI v2.0.1 y librería), integración en la app Android Geode; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF 2,05 en el dispositivo citado (un clip de 10 s tarda aproximadamente el doble de su duración en procesarse).
+- Tamaño del repositorio: 1,0 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Geode-STT-whisper-turbo-uk | no disponible (base turbo ~809 M) | no disponible (audio 30 s) | uk, en | MIT | ONNX int8 | Paquete para sherpa-onnx, offline en movil |
-| ihnatov-yuri/whisper-large-v3-turbo-uk (modelo base) | no disponible (base turbo ~809 M) | no disponible | uk, en | MIT | safetensors (Hugging Face) | Fine-tune original; requiere conversion para sherpa-onnx |
-| openai/whisper-large-v3-turbo | no disponible (base turbo ~809 M) | no disponible | multilingue | MIT | safetensors, ONNX | Modelo original de OpenAI; sin ajuste especifico al ucraniano |
+| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Geode-STT-whisper-turbo-uk | no disponible | ventanas de 30 s (Whisper turbo) | uk, en | MIT | ONNX sherpa-onnx |
+| ihnatov-yuri/whisper-large-v3-turbo-uk | no disponible | ventanas de 30 s | uk, en | MIT | pesos Hugging Face |
+| Whisper large-v3-turbo (OpenAI) | no disponible | ventanas de 30 s | multilingue | MIT | pesos originales |
 
-No se dispone de datos comparativos de WER entre estos modelos en la informacion proporcionada; la comparacion se limita a parametros, licencia y formato de distribucion.
+No se dispone de datos comparativos de rendimiento con otros modelos ASR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las metricas de WER se calcularon sobre solo 30 enunciados de FLEURS por idioma, una muestra pequena que puede no representar el rendimiento en dominios reales (ruido, acentos, jerga tecnica).
-- El modelo solo cubre ucraniano e ingles; no se documenta comportamiento en otros idiomas ni deteccion automatica de idioma.
-- Al ser una conversion cuantizada a int8, puede existir una perdida de precision respecto al modelo base en safetensors, no cuantificada en la informacion disponible.
-- Riesgo de alucinacion tipico de Whisper en audio con ruido, silencios largos o habla solapada; no se documentan mitigaciones especificas.
-- La licencia MIT permite uso comercial, pero las atribuciones a OpenAI y a ihnatov-yuri deben conservarse segun indica la model card.
-- El repositorio no registra descargas ni likes y fue creado en noviembre de 2026; no hay evidencia de mantenimiento continuo ni de comunidad de usuarios.
-- No se documentan sesgos demograficos o dialectales del fine-tune ucraniano; deben evaluarse con datos propios antes de produccion.
-- El consumo de 1384 MB de RSS en un movil de gama media limita su uso en dispositivos con poca memoria.
+- El modelo solo cubre ucraniano e inglés; no se garantiza calidad en otros idiomas.
+- Las métricas WER publicadas se calcularon sobre solo 30 enunciados por idioma, por lo que la estimación tiene alta varianza.
+- El RTF de 2,05 en el dispositivo de referencia implica que la transcripción es más lenta que el tiempo real en ese hardware; para clips largos la latencia puede ser notable.
+- Riesgo de alucinación típico de Whisper en segmentos de silencio o audio ruidoso; no se documentan mecanismos de mitigación.
+- El pico de memoria de 1384 MB puede ser problemático en dispositivos con poca RAM o con límites estrictos de memoria de aplicación.
+- No se documentan sesgos específicos del fine-tune ucraniano.
+- La licencia MIT permite uso comercial, pero se recomienda revisar la atribución requerida a OpenAI y a ihnatov-yuri.
+- No se dispone de información sobre el proceso de entrenamiento del fine-tune ni sobre su composición de datos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-whisper-turbo-uk
-- Modelo base (fine-tune ucraniano): https://huggingface.co/ihnatov-yuri/whisper-large-v3-turbo-uk
-- Repositorio sherpa-onnx (scripts de exportacion y runtime): no disponible en la informacion proporcionada
-- Modelo original Whisper large-v3-turbo de OpenAI: no disponible en la informacion proporcionada
-- Paper de Whisper: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/Maximilian228/Geode-STT-whisper-turbo-uk
+- Modelo base: https://huggingface.co/ihnatov-yuri/whisper-large-v3-turbo-uk
+- App Geode: https://geode.tifu.xyz
+- Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode

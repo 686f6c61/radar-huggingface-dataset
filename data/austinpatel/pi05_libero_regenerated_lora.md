@@ -2,100 +2,96 @@
 
 ## Resumen
 
-pi05_libero_regenerated_lora es un checkpoint de ajuste fino mediante LoRA del modelo base physical-intelligence/pi05_base (π0.5), publicado por el usuario de Hugging Face austinpatel. Se trata de un modelo de robótica (pipeline `robotics`) orientado a manipulación, distribuido a través de la librería openpi de Physical Intelligence. El repositorio contiene un único directorio de paso de entrenamiento en formato Orbax con las particiones `params/`, `train_state/`, `assets/` y `_CHECKPOINT_METADATA`, y ocupa 9,6 GB.
+`pi05_libero_regenerated_lora` es un checkpoint de ajuste fino con LoRA del modelo de robotica pi0.5 (base `physical-intelligence/pi05_base`), publicado por el usuario austinpatel junto con el trabajo "What Enables In-Context Behavior Prompting for Manipulation?". El modelo esta orientado a control de manipulacion robotica y se ha entrenado sobre las cuatro suites originales del benchmark LIBERO, utilizando una conversion propia del dataset a formato LeRobot a 256x256 (`austinpatel/libero_regenerated_openpi`).
 
-El modelo se ha especializado sobre el benchmark LIBERO (sus cuatro suites originales) y se publica junto con el proyecto Behavior Prompting del grupo real-stanford. El ajuste se realizó sobre un dataset propio, `austinpatel/libero_regenerated_openpi`, que es una conversión a formato LeRobot de 256x256 del dataset LIBERO original, distinta del dataset LIBERO que openpi proporciona de serie. Por ese motivo la configuración de entrenamiento se denomina `pi05_libero_lora_my_regeneration`.
+Se distribuye como checkpoint nativo de openpi en formato Orbax (no como safetensors ni GGUF) e incluye los directorios `params/`, `train_state/`, `assets/` y `_CHECKPOINT_METADATA` de un unico paso de entrenamiento (step 29999). El repositorio ocupa 9,6 GB y la libreria declarada es `openpi`, con pipeline `robotics`.
 
-Su relevancia actual es acotada y muy específica: es un artefacto de investigación para reproducir y evaluar políticas de visión-lenguaje-acción (VLA) en simuladores de manipulación compatibles con openpi, no un modelo de propósito general. En el momento de la consulta no acumula descargas ni "likes", y no se ha publicado información sobre parámetros, contexto, licencia ni idiomas.
+Su relevancia es acotada: no es un modelo de proposito general sino un artefacto de investigacion reproducible para evaluar tecnicas de behavior prompting en manipulacion, con licencia Apache-2.0 pero sujeto adicionalmente a los terminos de uso de Gemma por heredar de PaliGemma.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | π0.5 (vision-language-action, VLA); detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | Orbax (checkpoint openpi); incluye params/, train_state/, assets/ y _CHECKPOINT_METADATA |
+| Arquitectura | No disponible en la informacion proporcionada (modelo base pi0.5, construido sobre PaliGemma) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoint Orbax en precision de entrenamiento) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0, sujeto ademas a Gemma Terms of Use |
+| Formato de pesos | Orbax (checkpoint openpi: `params/`, `train_state/`, `assets/`, `_CHECKPOINT_METADATA`) |
 | Modelo base | physical-intelligence/pi05_base |
-| Tipo de ajuste | LoRA (fine-tuning de bajo rango) |
-| Framework / libreria | openpi (fork `liberogen` de austinapatel) |
-| Tamano del repositorio | 9,6 GB |
-| Pipeline declarado | robotics |
-| Dataset de entrenamiento | austinpatel/libero_regenerated_openpi |
+| Tipo de ajuste | LoRA |
 | Paso de entrenamiento | 29999 |
-| Nombre de experimento | pi05_libero_my_regeneration_lora_seed0_v1 |
-| Config de entrenamiento | pi05_libero_lora_my_regeneration |
+| Config de entrenamiento | `pi05_libero_lora_my_regeneration` |
+| Nombre de experimento | `pi05_libero_my_regeneration_lora_seed0_v1` |
+| Dataset de entrenamiento | austinpatel/libero_regenerated_openpi (256x256, LeRobot) |
+| Tamano del repositorio | 9,6 GB |
+| Libreria | openpi |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es un ajuste fino LoRA sobre pi05_base (π0.5), el modelo de robótica de Physical Intelligence. Al tratarse de un artefacto derivado, la arquitectura subyacente es la del modelo base (π0.5), pero la información proporcionada no detalla su composición interna (backbone de visión-lenguaje, experto de acción, mecanismo de flow matching u otros). El repositorio se distribuye como checkpoint en bruto de openpi en formato Orbax, con las particiones `params/`, `train_state/`, `assets/` y `_CHECKPOINT_METADATA`; la partición `train_state/` solo es necesaria para reanudar el entrenamiento y puede excluirse para inferencia.
+La informacion disponible no detalla la arquitectura interna del modelo base pi0.5: la model card solo indica que deriva de `pi05_base` y que este se construye sobre PaliGemma. No se especifican numero de capas, dimensiones, mecanismo de atencion, ni si incorpora componentes de difusion o flujo para la generacion de acciones, aunque el pipeline declarado es `robotics`.
 
-El entrenamiento se realizó sobre `austinpatel/libero_regenerated_openpi`, una conversión propia a LeRobot de 256x256 del dataset LIBERO original, con la configuración `pi05_libero_lora_my_regeneration` y el experimento `pi05_libero_my_regeneration_lora_seed0_v1`, hasta el paso 29999. No se especifican en la información disponible el número de tokens, la composición exacta del dataset, ni si se emplearon técnicas de RLHF, DPO u otras etapas de alineamiento. El checkpoint se publica en el marco del proyecto Behavior Prompting (real-stanford).
+El entrenamiento consiste en un ajuste fino con LoRA sobre las cuatro suites originales de LIBERO, empleando una regeneracion propia del dataset en formato LeRobot a resolucion 256x256 (`austinpatel/libero_regenerated_openpi`), distinta del dataset LIBERO que provee openpi. El checkpoint corresponde al paso 29999 de la configuracion `pi05_libero_lora_my_regeneration` con semilla 0. No se documentan en la informacion proporcionada el numero de tokens, la composicion del dataset, ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Control robótico para manipulación: el modelo está especializado en las cuatro suites originales del benchmark LIBERO.
-- Políticas de visión-lenguaje-acción (VLA): genera acciones a partir de entradas visuales y de lenguaje (comportamiento típico de la familia π0.5).
-- Behavior prompting: diseñado para su uso dentro del proyecto Behavior Prompting.
-- Adaptación eficiente mediante LoRA: al ser un ajuste de bajo rango, permite reutilizar el modelo base y añadir el adaptador.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Control de manipulacion robotica en las cuatro suites originales del benchmark LIBERO.
+- Ejecucion de politicas condicionadas por instrucciones en lenguaje natural (behavior prompting en contexto, segun el paper asociado).
+- Integracion con el ecosistema openpi para servir y evaluar politicas.
+- Reanudacion de entrenamiento gracias a la inclusion de `train_state/`.
+- No se documentan capacidades de generacion de texto general, codigo, matematicas, vision de proposito general, tool calling, agentes multi-paso ni soporte multilingue.
 
 ## Casos de uso
 
-- Reproducción de experimentos en LIBERO: cargar el checkpoint en el fork `liberogen` de openpi y ejecutar la evaluación de las cuatro suites para replicar los resultados del experimento `pi05_libero_my_regeneration_lora_seed0_v1`.
-- Investigación en behavior prompting: usar el modelo como política base dentro del proyecto real-stanford/behavior_prompting siguiendo las instrucciones de `docs/libero_openpi.md`.
-- Comparación de conversiones de dataset: al estar entrenado sobre `libero_regenerated_openpi` (conversión LeRobot 256x256 propia) y no sobre el LIBERO de openpi, sirve para estudiar el impacto de distintas conversiones de datos en el rendimiento de la política.
-- Fine-tuning posterior: partir de este adaptador LoRA o del modelo base para especializar la política en nuevas tareas de manipulación.
-- Desarrollo de pipelines de control en simulación: integrar el modelo servido desde openpi en entornos simulados compatibles para pruebas de políticas de manipulación.
-- Benchmarking de adaptadores LoRA en robótica: evaluar la eficacia del ajuste de bajo rango frente a fine-tuning completo sobre el mismo dataset y config de entrenamiento.
-- Estudio de reanudación de entrenamiento: emplear la partición `train_state/` para continuar el entrenamiento desde el paso 29999.
+- Evaluacion reproducible en LIBERO: cargar el checkpoint en la rama `liberogen` del fork de openpi y ejecutar las cuatro suites originales para medir la tasa de exito de la politica ajustada con LoRA.
+- Investigacion en behavior prompting: usar el modelo como politica de referencia para estudiar como las instrucciones en contexto modulan el comportamiento manipulatorio, tal como propone el paper asociado.
+- Comparativa de metodos de ajuste: servir como linea base LoRA frente a ajustes completos o a otras configuraciones de regeneracion del dataset.
+- Reanudacion y continuacion de entrenamiento: aprovechar `train_state/` para extender el entrenamiento desde el paso 29999 con nuevos datos o hiperparametros.
+- Validacion de pipelines de conversion de datos: comprobar el efecto de usar una conversion propia a LeRobot 256x256 frente al dataset LIBERO estandar de openpi.
+- Prototipado de politicas de manipulacion en simulacion: desplegar la politica en entornos simulados compatibles con openpi para pruebas de integracion antes de escalar a otros dominios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio pesa 9,6 GB e incluye `train_state/`, que puede excluirse con `--exclude "train_state/*"` para reducir el espacio en disco en inferencia.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Tamano del repositorio: 9,6 GB; la partición `train_state/` puede excluirse para inferencia, reduciendo el espacio necesario.
-- Opciones de despliegue: openpi (servido y evaluado según las instrucciones de `docs/libero_openpi.md`). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Opciones de despliegue: openpi (formato Orbax); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| pi05_libero_regenerated_lora | no disponible | no disponible | no disponible | LoRA sobre pi05_base, especializado en LIBERO |
-| physical-intelligence/pi05_base | no disponible | no disponible | no disponible | Modelo base π0.5 sin ajustar |
-| Otros modelos de robótica comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pi05_libero_regenerated_lora | no disponible | no disponible | no disponible | Apache-2.0 + Gemma Terms | Hugging Face (openpi, Orbax) |
+| physical-intelligence/pi05_base | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros checkpoints LIBERO de openpi | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no puede asumirse uso comercial sin confirmar los términos del modelo base y del proyecto Behavior Prompting.
-- Ámbito restringido: es un checkpoint especializado en el benchmark LIBERO; no es un modelo de propósito general.
-- Sin resultados de benchmarks publicados: no hay evidencia numérica de rendimiento en la información proporcionada.
-- Dependencia de un fork concreto: el uso está ligado al fork `liberogen` de openpi y a una configuración de entrenamiento específica, lo que limita la portabilidad.
-- Un solo experimento y semilla: el nombre indica `seed0`, por lo que no hay evidencia de variabilidad entre semillas.
-- Evaluación en simulación: LIBERO es un entorno simulado; su comportamiento en hardware físico no está documentado.
-- Dataset no estándar: entrenado sobre una conversión propia de LIBERO, no sobre el dataset oficial de openpi, lo que puede afectar a la comparabilidad con otros checkpoints.
-- Ausencia de información sobre sesgos, idiomas y alucinación: no disponible (al ser un modelo de robótica, la noción de alucinación de texto no aplica directamente).
-- Modelo sin tracción: 0 descargas y 0 "likes", sin validación externa conocida.
+- El checkpoint esta especializado exclusivamente en LIBERO; no debe esperarse generalizacion fuera de ese dominio sin nuevo ajuste.
+- Se entrena sobre una regeneracion propia del dataset (`libero_regenerated_openpi`), por lo que los resultados no son directamente comparables con los obtenidos usando el dataset LIBERO estandar de openpi.
+- El formato Orbax requiere el fork de openpi (`liberogen`) y una estructura de directorios concreta; no es cargable directamente en frameworks habituales de inferencia.
+- La licencia Apache-2.0 se complementa con los Gemma Terms of Use por herencia de PaliGemma; es necesario revisar ambas para uso comercial.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma en la informacion disponible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion externa.
+- Incluye `train_state/`, que incrementa el tamano del repositorio y no es necesario para inferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/austinpatel/pi05_libero_regenerated_lora
 - Modelo base: https://huggingface.co/physical-intelligence/pi05_base
 - Dataset de entrenamiento: https://huggingface.co/datasets/austinpatel/libero_regenerated_openpi
-- Repositorio openpi (Physical Intelligence): https://github.com/Physical-Intelligence/openpi
-- Fork de openpi `liberogen` (austinapatel): https://github.com/austinapatel/openpi
-- Proyecto Behavior Prompting (real-stanford): https://github.com/real-stanford/behavior_prompting
-- Documentación de evaluación LIBERO + openpi: https://github.com/real-stanford/behavior_prompting/blob/main/docs/libero_openpi.md
+- Paper: https://huggingface.co/papers/2606.30457
+- Codigo: https://github.com/real-stanford/behavior_prompting
+- Fork de openpi: https://github.com/austinapatel/openpi
+- openpi original: https://github.com/Physical-Intelligence/openpi
+- Documentacion de evaluacion LIBERO: https://github.com/real-stanford/behavior_prompting/blob/main/docs/libero_openpi.md

@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Minimax-H3-Sulphur3-10Erosmax-SingularityV2-Prism es un modelo de difusion para generacion de video (text-to-video e image-to-video) publicado por OliviaRossi en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una fusion (merge) de tres checkpoints derivados de MiniMax-H3, combinados mediante una tecnica propietaria denominada Tri-PRISM, que integra descenso espectral de ruido, interpolacion esferica Frechet hiperesferica de tres vias, mediacion de conflictos de signo y reanclaje de magnitud por filas. Sobre esa base se hornean secuencialmente tres LoRAs (DMAD, PDMD y un slider de realismo).
+Minimax-H3-Sulphur3-10Erosmax-SingularityV2-Prism es un modelo de difusión para vídeo generado mediante el fusión (merge) de tres checkpoints derivados de MiniMax-H3, un modelo de vídeo de MiniMaxAI. El autor, OliviaRossi, combina Sulphur-3, 10Eros-Max 8stepTurbo y Singularity V2 (ref2va) mediante una técnica propietaria denominada Tri-PRISM (Spectral Denoise, hyperspherical Fréchet SLERP, mediación de conflictos de signo y reanclaje de magnitud de filas), e incorpora además tres LoRAs horneados secuencialmente (DMAD, PDMD 4NFE y RealismSlider).
 
-El resultado es un checkpoint para ComfyUI que hereda la arquitectura del modelo base MiniMax-H3, del cual no se detallan parametros ni longitud de contexto en la informacion disponible. El repositorio ocupa 61,4 GB y se distribuye en dos variantes de pesos: BF16 podado y INT8 ConvRot nativo de ComfyUI, esta ultima con 200 capas lineales cuantizadas y un error L2 relativo medio declarado del 0,936%.
+El resultado es un checkpoint de difusión en formato ComfyUI (BF16 e INT8 ConvRot) pensado para generación texto-a-vídeo e imagen-a-vídeo en pipelines locales. El interés práctico reside en que condensa en un único archivo las capacidades de tres variantes afinadas (aceleración de pasos, realismo y control de referencia) sin necesidad de encadenar LoRAs en tiempo de inferencia, y ofrece una versión INT8 cuantizada con error relativo L2 medio del 0,936 % sobre 200 capas lineales.
 
-Su relevancia es practica para el ecosistema ComfyUI: empaqueta en un unico archivo la combinacion de varios finetunes orientados a generacion de video con pocos pasos de inferencia (8 pasos Turbo, PDMD 4NFE) y un ajuste de realismo, evitando al usuario tener que encadenar merges y LoRAs manualmente. La licencia es la MiniMax H3 Community License, no estandar, lo que condiciona su uso comercial.
+La ficha se basa únicamente en la información pública disponible en la model card y los metadatos de Hugging Face; los datos no publicados se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion para video basada en MiniMax-H3 (detalles de parametros no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (con proyecciones AdaLN rank-8 en FP32) e INT8 ConvRot (`int8_tensorwise`, `convrot_groupsize=256`) |
-| Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license (hereda condiciones de los modelos y LoRAs de origen) |
-| Formato de pesos | safetensors (dos ficheros: BF16 e INT8 ConvRot) |
+| Arquitectura | Modelo de difusión para vídeo (base MiniMax-H3); detalles internos no disponibles |
+| Parametros totales | No disponible (checkpoint base referenciado de 66,28 GB en BF16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (FP32 en proyecciones AdaLN rank-8), INT8 ConvRot (`int8_tensorwise`, `convrot_groupsize=256`) |
+| Idiomas soportados | No disponible |
+| Licencia | MiniMax H3 Community License (más licencias de los modelos y LoRAs de origen) |
+| Formato de pesos | safetensors (formato ComfyUI `diffusion_models`) |
+| Tamano del repositorio | 61,4 GB |
+| Libreria | comfyui |
+| Pipeline | image-to-video (también text-to-video según tags) |
+| Modelo base | MiniMaxAI/MiniMax-H3, SulphurAI/Sulphur-3, TenStrip/10Eros-Max, WarmBloodAban/Minimax-h3_Singularity |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de MiniMax-H3 como arquitectura base de difusion para video. Sobre ella se aplica un merge de tres vias entre Sulphur-3, 10Eros-Max 8stepTurbo v1.0 hybrid y Minimax-h3_Singularity ref2va v2 bf16 (checkpoint completo de 66,28 GB plegado en una base AdaLN compartida de rango 8). La tecnica Tri-PRISM combina cuatro operaciones: descenso espectral de ruido, SLERP Frechet hiperesferico de tres vias, mediacion de conflictos de signo y reanclaje de magnitud por filas. El plegado de la curva AdaLN se realiza con rango exacto 8 y modo `canonical_t1`.
+El modelo es un merge de difusión para vídeo construido sobre MiniMax-H3. La receta combina tres checkpoints: `Sulphur-3` (`s3.safetensors`), `10Eros-Max 8stepTurbo` (`10Eros_Max_8stepTurbo_v1.0_hybrid.safetensors`) y `Singularity V2 ref2va` (`Minimax-h3_Singularity_ref2va_v2_bf16.safetensors`, checkpoint completo de 66,28 GB plegado sobre una base compartida de AdaLN de rango 8). La fusión aplica Tri-PRISM con reducción de ruido espectral, SLERP hiperesférico de tres vías, mediación de conflictos de signo y reanclaje de magnitud de filas, junto con plegado exacto de curva AdaLN de rango 8 (`canonical_t1`).
 
-Posteriormente se hornean tres LoRAs de forma secuencial: DMAD (8 pasos, full critic, ComfyUI) con peso 0,85; PDMD 4NFE v6 con peso 0,333; y MMH3-RealismSlider-V1 con peso 1,5. No se especifican datos de entrenamiento propios (tokens, composicion del dataset ni fases de RLHF/DPO), ya que el autor no entrena el modelo sino que lo fusiona a partir de artefactos existentes. La innovacion principal es el pipeline de merge y la cuantizacion INT8 ConvRot nativa de ComfyUI, que reduce el error de cuantizacion a un 0,936% de L2 relativo medio en 200 capas lineales.
+Sobre el merge base se hornean tres LoRAs de forma secuencial: DMAD (`dmad_minimax_h3_8step_full_critic_comfyui.safetensors`) a escala 0,85, PDMD 4NFE (`minimax_h3_pdmd_4nfe_comfyui_v6.safetensors`) a escala 0,333 y `MMH3-RealismSlider-V1` a escala 1,5. No se dispone de información sobre el número de tokens, composición del dataset ni métodos de alineación (RLHF/DPO) empleados en el entrenamiento original de MiniMax-H3.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) mediante el pipeline de difusion de MiniMax-H3.
-- Generacion de video a partir de imagen (image-to-video), indicado por el pipeline declarado y por la inclusion del checkpoint Singularity ref2va.
-- Inferencia acelerada: incorpora LoRAs de destilacion para 8 pasos (DMAD, 10Eros-Max 8stepTurbo) y 4 pasos (PDMD 4NFE), lo que reduce el numero de pasos de muestreo.
-- Control de estilo y realismo mediante el LoRA MMH3-RealismSlider-V1 horneado con peso 1,5.
-- Compatibilidad nativa con ComfyUI a traves de `UNETLoader` (Load Diffusion Model) y soporte de INT8 ConvRot a partir de ComfyUI v0.27.0.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision general, audio ni multilingueismo; el modelo es exclusivamente generativo de video.
+- Generación de vídeo texto-a-vídeo (según tags del repositorio).
+- Generación de vídeo imagen-a-vídeo (pipeline declarado).
+- Aceleración de inferencia por pasos: los LoRAs horneados DMAD y PDMD 4NFE apuntan a regímenes de 4 a 8 pasos.
+- Control de referencia (`ref2va`) heredado del checkpoint Singularity V2.
+- Ajuste de realismo mediante el LoRA RealismSlider horneado a escala 1,5.
+- Ejecución nativa en ComfyUI mediante `Load Diffusion Model` (`UNETLoader`), con soporte INT8 ConvRot desde ComfyUI v0.27.0.
+- Capacidades de tool calling, agentes, razonamiento textual o multilingüismo: no disponibles (es un modelo de difusión de vídeo, no un LLM).
 
 ## Casos de uso
 
-- Prototipado rapido de clips de video en ComfyUI: al cargar el fichero INT8 ConvRot en `ComfyUI/models/diffusion_models/` y usar `UNETLoader`, se obtiene un modelo listo para generar video en 4-8 pasos, adecuado para iterar ideas visuales sin montar un pipeline de merges manual.
-- Generacion image-to-video para animar fotogramas fijos: gracias a la base Singularity ref2va, se puede partir de una imagen de referencia y producir una secuencia animada, util en previsualizacion de storyboards o animatica publicitaria.
-- Creacion de contenido para redes sociales con estetica realista: el slider de realismo horneado a 1,5 permite generar tomas de aspecto fotografico sin ajustes adicionales de LoRA.
-- Experimentacion en investigacion sobre tecnicas de merge: el repositorio incluye `merge_report.json` con telemetria por capa del merge Tri-PRISM y de la cuantizacion, lo que sirve para estudiar el impacto del plegado AdaLN rank-8 y del ConvRot INT8 en la calidad final.
-- Despliegue en entornos con VRAM limitada: la variante INT8 ConvRot reduce el peso respecto a BF16 (el repo completo son 61,4 GB, pero el fichero INT8 es sustancialmente menor), lo que facilita ejecutarlo en GPUs de consumo alto en lugar de exigir aceleradores de datacenter.
-- Evaluacion comparativa de destilaciones de pocos pasos: al integrar DMAD y PDMD 4NFE, permite medir en un mismo checkpoint la relacion entre pasos de muestreo y calidad perceptual frente al modelo base MiniMax-H3.
+- Generación de clips publicitarios cortos: a partir de un prompt de texto se puede producir vídeo con el checkpoint BF16 en ComfyUI, aprovechando el LoRA de realismo horneado para reducir el ajuste manual de estética.
+- Animación de retratos o personajes a partir de una imagen fija: el pipeline image-to-video permite animar una foto de entrada, y la variante `ref2va` heredada facilita mantener la identidad de referencia.
+- Prototipado rápido de storyboards: la aceleración a 4-8 pasos (DMAD/PDMD) reduce el coste por iteración en fases de exploración visual.
+- Despliegue en GPU de consumo con INT8 ConvRot: la variante cuantizada reduce el peso del checkpoint y permite cargarlo en equipos con menos VRAM que la versión BF16, a cambio de un error L2 medio del 0,936 % en las 200 capas cuantizadas.
+- Investigación sobre técnicas de merge de modelos: el repositorio incluye `merge_report.json` con telemetría por capa de Tri-PRISM y de cuantización, útil para reproducir o analizar el proceso de fusión.
+- Integración en flujos ComfyUI existentes: al ser un `diffusion_models` estándar, se puede sustituir el UNET de un workflow ya montado sin cambiar el resto del grafo (salvo requisito de ComfyUI >= v0.27.0 para INT8).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo de rendimiento es el error de cuantizacion de la variante INT8 ConvRot: error L2 relativo medio de 0,936% sobre 200 capas lineales cuantizadas.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia, el checkpoint base Singularity citado ocupa 66,28 GB en BF16, por lo que la variante BF16 podada requerira probablemente mas de 24 GB de VRAM; la variante INT8 ConvRot reduce esa cifra pero el autor no publica el requisito exacto.
-- GPUs recomendadas: no disponible. Por el tamano del repo (61,4 GB) y la naturaleza del modelo base, se orienta a GPUs de gama alta (A100 80 GB, H100) o a RTX 4090/5090 con cuantizacion INT8 y offloading.
-- Cabe en GPU de consumo: probablemente solo en modelos con 24 GB o mas y usando la variante INT8 ConvRot; no confirmado por el autor.
-- Opciones de despliegue: ComfyUI (unico soportado de forma nativa, version >= 0.27.0 para INT8 ConvRot). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de difusion de video.
-- Latencia y throughput: no disponibles. La presencia de LoRAs de 4 y 8 pasos sugiere inferencia rapida, pero no se aportan tiempos medidos.
+- VRAM estimada: no disponible de forma explícita. El checkpoint base de referencia ocupa 66,28 GB en BF16 y el repositorio completo 61,4 GB; la variante BF16 del merge y la INT8 ConvRot tienen tamaños distintos, pero no se detallan.
+- GPU recomendadas: no disponible. Por tamaño del checkpoint base, la inferencia en BF16 requiere GPUs de clase A100/H100 de 80 GB o configuraciones multi-GPU; no se confirma en la información.
+- GPU de consumo: la variante INT8 ConvRot está pensada para reducir requisitos, pero no se especifica si cabe en RTX 4090 (24 GB) u otras.
+- Despliegue: ComfyUI (>= v0.27.0 para INT8 ConvRot nativo), mediante `Load Diffusion Model` (`UNETLoader`) y colocando el `.safetensors` en `ComfyUI/models/diffusion_models/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de vídeo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Minimax-H3-Sulphur3-10Erosmax-SingularityV2-Prism | Merge de difusion video (MiniMax-H3) | no disponible | no disponible | minimax-h3-community-license | Hugging Face, ComfyUI |
-| MiniMaxAI/MiniMax-H3 (base) | Difusion video | no disponible | no disponible | minimax-h3-community-license | Hugging Face |
-| SulphurAI/Sulphur-3 | Finetune de MiniMax-H3 | no disponible | no disponible | no disponible | Hugging Face |
-| TenStrip/10Eros-Max | Finetune turbo de MiniMax-H3 | no disponible | no disponible | no disponible | Hugging Face |
+| Minimax-H3-Sulphur3-10Erosmax-SingularityV2-Prism | Merge de difusión vídeo (ComfyUI) | No disponible (base 66,28 GB BF16) | No disponible | MiniMax H3 Community License | Hugging Face (OliviaRossi) |
+| MiniMaxAI/MiniMax-H3 | Modelo base de vídeo | No disponible | No disponible | MiniMax H3 Community License | Hugging Face |
+| SulphurAI/Sulphur-3 | Finetune de vídeo | No disponible | No disponible | No disponible | Hugging Face |
+| TenStrip/10Eros-Max | Finetune de vídeo (8stepTurbo) | No disponible | No disponible | No disponible | Hugging Face |
+| WarmBloodAban/Minimax-h3_Singularity | Finetune de vídeo (ref2va) | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparativa se limita a los modelos de origen del merge, ya que no se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Licencia no estandar: la MiniMax H3 Community License impone condiciones propias y ademas hereda las licencias de los modelos y LoRAs de origen (Sulphur-3, 10Eros-Max, Singularity, DMAD, PDMD, RealismSlider); es imprescindible revisarlas antes de cualquier uso comercial.
-- Modelo de merge sin evaluacion publica: no hay benchmarks ni evaluaciones de calidad objetivas, por lo que su rendimiento real frente al base MiniMax-H3 es desconocido.
-- Riesgo de artefactos por el merge: la combinacion de tres checkpoints con mediacion de conflictos de signo puede introducir degradaciones locales no documentadas; el autor no publica comparativas visuales.
-- Cuantizacion INT8 con perdida: aunque el error L2 relativo medio es bajo (0,936%), se trata de una media y pueden existir capas con mayor desviacion.
-- Dependencia estricta de ComfyUI >= 0.27.0 para la variante INT8 ConvRot; en versiones anteriores el fichero no cargara correctamente.
-- Idiomas soportados no documentados; al ser un modelo de video, la relevancia linguistica se limita a los prompts de texto, cuyo idioma no se especifica.
-- Sin informacion sobre sesgos, alucinacion visual o limitaciones de duracion/resolucion de los clips generados.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay validacion de la comunidad ni issues reportados.
+- Es un merge experimental de un autor individual con 0 descargas registradas en el momento de la consulta; no hay validación externa publicada.
+- No se han publicado benchmarks ni evaluaciones cuantitativas de calidad de vídeo.
+- La licencia MiniMax H3 Community License impone restricciones que no se detallan en la información disponible; es necesario revisar el texto completo antes de uso comercial. Además, se heredan las licencias de los tres modelos base y de los tres LoRAs horneados.
+- La cuantización INT8 ConvRot introduce un error relativo L2 medio del 0,936 % en las 200 capas lineales cuantizadas; puede afectar a la fidelidad visual en casos exigentes.
+- El requisito de ComfyUI >= v0.27.0 para INT8 ConvRot limita la compatibilidad con instalaciones antiguas.
+- No se especifican idiomas soportados ni sesgos conocidos; al ser un modelo de vídeo, los sesgos visuales y de representación no están documentados.
+- Riesgo de alucinación visual (artefactos, incoherencias temporales) no evaluado en la información disponible.
+- El nombre del repositorio (`...Prism`) y el título de la model card (`...TriPrism`) no coinciden; conviene verificar el archivo correcto antes de descargar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-Prism
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Sulphur-3: https://huggingface.co/SulphurAI/Sulphur-3
-- 10Eros-Max: https://huggingface.co/TenStrip/10Eros-Max
-- Singularity: https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
+- Hugging Face: https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-Prism
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Modelo base Sulphur-3: https://huggingface.co/SulphurAI/Sulphur-3
+- Modelo base 10Eros-Max: https://huggingface.co/TenStrip/10Eros-Max
+- Modelo base Singularity: https://huggingface.co/WarmBloodAban/Minimax-h3_Singularity
 - LoRA DMAD: https://huggingface.co/ZhengmingYu/DMAD
 - LoRA PDMD 4NFE: https://huggingface.co/Iwannapose/minimax_h3_pdmd_4nfe_comfyui
-- ComfyUI: https://github.com/comfyanonymous/ComfyUI
+- Vídeo de muestra: https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism/resolve/main/SkinSample.mp4 (enlace incluido en la model card; el repositorio referenciado en la URL no coincide con el ID de esta ficha)

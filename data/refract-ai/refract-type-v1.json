@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Refract-AI/refract-type-v1",
+  "slug": "refract-ai-refract-type-v1",
+  "author": "Refract-AI",
+  "url": "https://huggingface.co/Refract-AI/refract-type-v1",
+  "created_at": "2026-12-15T08:59:47.000Z",
+  "updated_at": "2026-12-15T09:00:02.000Z",
+  "license": "refract-type-v1-personal-license",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "ru",
+    "ar"
+  ],
+  "tags": [
+    "safetensors",
+    "fonts",
+    "typography",
+    "vector-graphics",
+    "font-generation",
+    "pytorch",
+    "en",
+    "ru",
+    "ar",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 50101760,
+  "parameters_human": "50.1M",
+  "storage_bytes": 200428256,
+  "storage_human": "200 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,88 +2,88 @@
 
 ## Resumen
 
-El modelo `billyenrizky/gptoss-20b-secret-minimal-2400` es un adaptador LoRA de rango 16 entrenado sobre el modelo base `unsloth/gpt-oss-20b-BF16`, una versión en precisión BF16 del modelo gpt-oss-20b de OpenAI. Lo desarrolla el usuario billyenrizky y está especializado en una tarea muy concreta: la revisión de secretos en código y ficheros, es decir, detectar credenciales expuestas y generar un análisis que las mencione solo como `[REDACTED]`, además de recomendar su rotación.
+`billyenrizky/gptoss-20b-secret-minimal-2400` es un adaptador LoRA de rango 16 entrenado sobre el modelo base `unsloth/gpt-oss-20b-BF16`, orientado a la revision de secretos y credenciales en codigo y ficheros. Lo publica el usuario `billyenrizky` como parte de la competicion WhiteCircle Halo, con un pipeline de entrenamiento gestionado por la herramienta Halo.
 
-El adaptador se entrena durante 2.400 pasos sobre el conjunto de datos `billyenrizky/secret-review-minimal` en 2 GPU H200, y se evalúa sobre 300 filas reservadas de `billyenrizky/secret-review-strict`. La relevancia de este modelo es acotada: no es un modelo generalista, sino un experimento de ajuste fino orientado a seguridad, con métricas declaradas de fuga de material sensible, identificación del tipo de credencial y consejo de rotación.
+El adaptador ensena al modelo a producir un analisis de una frase que sustituye el valor sensible por `[REDACTED]` y una revision final que identifica el fichero, el tipo de credencial concreto y recomienda su rotacion. Se trata de un modelo de nicho para flujos de seguridad y secret scanning, no de un modelo generalista.
 
-El repositorio tiene un tamaño de 0,0 GB, cero descargas y cero likes en el momento de la consulta, y no declara licencia ni idiomas soportados. La información disponible sobre arquitectura, contexto y cuantización del modelo base no se detalla en la model card del adaptador.
+El repo ocupa 0,0 GB (solo contiene los pesos del adaptador PEFT, no el modelo base), tiene 22 descargas y 0 likes en el momento de la consulta, y no declara licencia ni idiomas soportados en los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 16) sobre transformer gpt-oss-20b (modelo base) |
-| Parametros totales | no disponible (adaptador LoRA; el base es gpt-oss-20b) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el base se distribuye en BF16) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria PEFT) |
+| Arquitectura | LoRA (PEFT) sobre transformer del modelo base gpt-oss-20b |
+| Parametros totales | No disponible (adaptador LoRA r16 sobre q/k/v/o; el modelo base tiene 20B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (adaptador en safetensors; cuantizacion aplicable al modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado a las proyecciones de atención q, k, v y o del modelo base `unsloth/gpt-oss-20b-BF16` (revisión `cc89b3e7fd423253264883a80a4fa5abc619649f`). El entrenamiento se realizó durante 2.400 pasos sobre 2 GPU H200 usando el conjunto `billyenrizky/secret-review-minimal`, con una configuración de SFT recogida en `competition/companion/secret_review/gptoss-20b-sft-minimal-2400.yaml`.
+El adaptador aplica LoRA de rango 16 sobre las proyecciones de atencion q, k, v y o del modelo base `unsloth/gpt-oss-20b-BF16` (revision `cc89b3e7fd423253264883a80a4fa5abc619649f`). El entrenamiento se realizo durante 2.400 pasos sobre 2 GPU H200 con el dataset `billyenrizky/secret-review-minimal`, usando la herramienta Halo de WhiteCircle.
 
-La tarea objetivo es acotada: el modelo debe escribir un análisis de una frase que nombre el valor del secreto únicamente como `[REDACTED]`, y una revisión final que identifique el fichero, el tipo concreto de credencial y recomiende su rotación. La evaluación se hizo sobre las 300 filas reservadas de `billyenrizky/secret-review-strict` con un system prompt estricto, comparando contra el modelo base en la misma porción.
+El objetivo de entrenamiento es un formato de salida muy especifico: analisis de una frase con el valor sustituido por `[REDACTED]` y una revision final que nombra el fichero, el tipo de credencial y recomienda rotacion. La evaluacion se realizo sobre 300 filas reservadas de `billyenrizky/secret-review-strict` con un system prompt estricto, obteniendo una tasa de fuga de material de 0,09 (27/300), una tasa de nombrado correcto del tipo de credencial de 0,777 y una tasa de recomendacion de rotacion de 1,0. Los resultados del modelo base sobre la misma particion se recogen en el registro de la rama.
 
 ## Capacidades
 
-- Revisión de secretos: detección de credenciales expuestas en ficheros y generación de un análisis que redacta el valor como `[REDACTED]`.
-- Identificación del tipo de credencial (clave de API, token, contraseña, etc.) en la revisión final.
-- Recomendación de rotación de la credencial detectada.
-- Generación de texto y razonamiento heredados del modelo base gpt-oss-20b.
-- Soporte de tool calling y function calling: heredado del base, no verificado en el adaptador.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking: el base gpt-oss dispone de etiquetas think, pero no se confirma su comportamiento tras el ajuste.
+- Revision de secretos y credenciales en texto y codigo, con redaccion del valor sensible como `[REDACTED]`.
+- Identificacion del fichero afectado y del tipo de credencial en la revision final.
+- Recomendacion explicita de rotacion de la credencial detectada.
+- Generacion de texto en formato de analisis de una frase mas revision estructurada.
+- Capacidades heredadas del modelo base gpt-oss-20b (no verificadas especificamente para este adaptador).
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Revisión automatizada de pull requests: el adaptador puede analizar diffs en busca de credenciales y emitir un comentario con el tipo de secreto y la recomendación de rotación, sin exponer el valor en el propio comentario.
-- Escaneo de repositorios en CI/CD: integrado como paso previo al merge, detecta secretos en ficheros de configuración y genera un informe con la referencia `[REDACTED]` y la acción recomendada.
-- Auditoría de ficheros de configuración: revisa ficheros `.env`, YAML o JSON y produce una frase de análisis por hallazgo, útil para triaje manual posterior.
-- Formación y concienciación en seguridad: genera ejemplos de revisión que muestran cómo redactar hallazgos sin filtrar el valor sensible.
-- Preprocesado para pipelines de gestión de secretos: clasifica hallazgos por tipo de credencial antes de enviarlos a un sistema de rotación automatizada.
-- Evaluación comparativa de políticas de redacción: sirve como referencia para medir la tasa de fuga de material sensible en distintas configuraciones de system prompt.
+- Revision automatizada de pull requests: el adaptador puede integrarse en un pipeline de CI que analice los diffs y produzca un comentario con el fichero, tipo de credencial y recomendacion de rotacion, sin exponer el valor en el log.
+- Auditoria de repositorios historicos: ejecutar el modelo sobre commits o ficheros de configuracion para generar un inventario de credenciales expuestas con tipo y ubicacion, sustituyendo el valor por `[REDACTED]` para cumplir con requisitos de no exposicion.
+- Triaje de alertas de secret scanning: usar la salida estructurada para clasificar alertas por tipo de credencial y priorizar las que requieren rotacion inmediata.
+- Formacion y simulacros de seguridad: generar informes de ejemplo sobre repositorios de practicas con credenciales ficticias, manteniendo el formato de analisis y rotacion.
+- Preprocesado para sistemas de ticketing: convertir hallazgos de seguridad en entradas de ticket con descripcion normalizada (fichero, tipo, accion recomendada) sin incluir el secreto.
+- Revision de ficheros de configuracion en entornos de staging: detectar claves de API, tokens o contrasenas embebidas antes de promover cambios a produccion.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre las 300 filas reservadas de `billyenrizky/secret-review-strict` (`eval.jsonl`, system prompt estricto):
+Evaluacion del adaptador sobre 300 filas reservadas de `billyenrizky/secret-review-strict` (`eval.jsonl`, system prompt estricto):
 
-| Metrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Fuga de material sensible (material leak) | 0,09 (27/300) |
-| Identificación del tipo de credencial | 0,777 |
-| Recomendación de rotación | 1,0 |
+| Fuga de material (material leak) | 0,09 (27/300) |
+| Nombrado del tipo de credencial | 0,777 |
+| Recomendacion de rotacion | 1,0 |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+Los resultados del modelo base sobre la misma particion se encuentran en el registro de la rama y no se reproducen en la informacion disponible. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador; el modelo base gpt-oss-20b en BF16 requiere del orden de decenas de GB, pero no se confirma en la información.
-- GPU recomendadas: el entrenamiento se realizó en 2 GPU H200; para inferencia no se especifica.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: PEFT sobre el modelo base; no se detallan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- El adaptador LoRA es ligero (repo de 0,0 GB), pero requiere cargar el modelo base `unsloth/gpt-oss-20b-BF16` para inferencia.
+- VRAM estimada para el modelo base en BF16: no disponible en la informacion proporcionada; un modelo de 20B en BF16 requiere del orden de 40 GB de VRAM, por lo que no cabe en GPU de consumo en precision completa.
+- GPU recomendadas para el entrenamiento documentado: 2x H200.
+- Opciones de despliegue: el adaptador es PEFT sobre safetensors; puede cargarse con la libreria `peft` sobre el modelo base. No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (adaptadores LoRA para revisión de secretos sobre gpt-oss-20b).
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA para revision de secretos) ni datos de rendimiento de alternativas.
 
 ## Limitaciones y advertencias
 
-- Tasa de fuga de material sensible del 9 % (27 de 300) en la evaluación declarada: no es un sistema con garantía de redacción total.
-- Identificación del tipo de credencial limitada al 77,7 %: puede clasificar mal el tipo de secreto.
-- Especialización estrecha: el adaptador está entrenado para una única tarea y no debe usarse como modelo generalista.
-- Sin licencia declarada: no se puede confirmar el uso comercial ni las condiciones de redistribución.
-- Sin idiomas declarados: el comportamiento multilingüe no está verificado.
-- Riesgo de alucinación heredado del modelo base, no evaluado en la model card.
-- Repositorio sin descargas ni validación comunitaria: no hay evidencia externa de reproducibilidad.
-- El tamaño del repo es 0,0 GB, lo que puede indicar que los pesos no están completamente subidos o que la información está incompleta.
+- Tasa de fuga de material del 0,09 (27 de 300 casos): en produccion, aproximadamente uno de cada once casos podria exponer el valor sensible, lo que es relevante para un caso de uso de seguridad.
+- Tasa de nombrado correcto del tipo de credencial del 0,777: cerca de un 22 % de los casos no identifica correctamente el tipo de credencial.
+- El adaptador esta entrenado para un formato de salida muy concreto (analisis de una frase con `[REDACTED]` mas revision final); fuera de ese formato su comportamiento no esta documentado.
+- No se declara licencia en los metadatos de Hugging Face; el uso comercial queda sujeto a la licencia del modelo base `unsloth/gpt-oss-20b-BF16` y a la del adaptador, que no esta disponible.
+- No se declaran idiomas soportados; el entrenamiento se realizo sobre un dataset en ingles segun los ejemplos de la model card.
+- El adaptador no incluye el modelo base: es necesario descargar y cargar `unsloth/gpt-oss-20b-BF16` en la revision indicada.
+- Riesgo de alucinacion en la identificacion de ficheros o tipos de credencial no evaluado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/billyenrizky/gptoss-20b-secret-minimal-2400
 - Modelo base: https://huggingface.co/unsloth/gpt-oss-20b-BF16
-- Conjunto de entrenamiento: https://huggingface.co/datasets/billyenrizky/secret-review-minimal
-- Conjunto de evaluación: https://huggingface.co/datasets/billyenrizky/secret-review-strict
+- Herramienta de entrenamiento Halo: https://github.com/whitecircle/halo
+- Dataset de entrenamiento: `billyenrizky/secret-review-minimal` (referenciado en la model card)
+- Dataset de evaluacion: `billyenrizky/secret-review-strict` (referenciado en la model card)

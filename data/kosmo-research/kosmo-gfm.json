@@ -5,9 +5,9 @@
   "author": "Kosmo-Research",
   "url": "https://huggingface.co/Kosmo-Research/Kosmo-GFM",
   "created_at": "2026-11-05T10:08:05.000Z",
-  "updated_at": "2026-11-20T15:04:56.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-15T04:01:40.000Z",
+  "license": "cc-by-nc-4.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "image-to-3d",
   "library": "pytorch",
   "languages": [
@@ -24,11 +24,11 @@
     "image-to-3d",
     "en",
     "arxiv:2611.16840",
-    "license:apache-2.0",
+    "license:cc-by-nc-4.0",
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 158,
+  "downloads_30d": 148,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -48,16 +48,6 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Kosmo - Coffre-fort numérique & Messagerie sécurisée",
-      "url": "https://www.coffrekosmo.com/",
-      "snippet": "Kosmo est un véritable coffre-fort numérique au sens de l’article L. 103 du code des postes et des communications électroniques. Le …"
-    },
-    {
-      "title": "Kosmo - Coffre-fort numérique & Messagerie sécurisée",
-      "url": "https://app.coffrekosmo.com/",
-      "snippet": "Partagez vos documents sensibles avec vos clients et vos partenaires via une messagerie sécurisée."
-    },
-    {
       "title": "Kosmo | Kinésithérapie & Balnéothérapie à Paris",
       "url": "https://kosmo-balneo.fr/",
       "snippet": "Nous suivre sur Instagram Venir chez Kosmo 3 Arts et Métiers 4 Étienne Marcel 11 Rambuteau"
@@ -68,9 +58,14 @@
       "snippet": "Kosmo conduit des missions de stratégie et d'exécution pour les dirigeants, les entrepreneurs et les décideurs publics. Le cabinet …"
     },
     {
-      "title": "Kosmo - Facebook",
-      "url": "https://www.facebook.com/Kosmo.france/",
-      "snippet": "Kosmo. 1,920 followers · 7 talking about this. Kosmo c'est votre rendez-vous aux portes du monde. Retrouvez une large gamme de …"
+      "title": "Kosmo: 3D World Data Engine",
+      "url": "https://www.kosmoai.com/",
+      "snippet": "Nov 11, 2026 · Kosmo is the 3D world data engine that turns real-world spaces into sim-ready and production-ready 3D data — …"
+    },
+    {
+      "title": "KOSMO - YouTube",
+      "url": "https://www.youtube.com/channel/UChfeK9NHpgHrO-4384Q9NjQ",
+      "snippet": "Немного информации, KOSMO ( Первый космический - \"Космо\") - это интересный и познавательный канал, здесь вы ..."
     }
   ]
 }

@@ -37,31 +37,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Stats - OFRatings",
-      "url": "https://ofratings.com/stats",
-      "snippet": "Stats Season 1 Rated games, by the class each player brought into the game: what the lobby faced, not what they are rated today. …"
-    },
-    {
-      "title": "FAQ · OFRatings",
-      "url": "https://ofratings.com/faq",
-      "snippet": "FAQ How the rating works, in full → open all The site in questions. A ? beside anything on a page opens its answer here. Joining …"
-    },
-    {
-      "title": "Reviews and Ratings - RTINGS.com",
-      "url": "https://www.rtings.com/",
-      "snippet": "Find the best products for your needs, based on our reviews, ratings and recommendations."
-    },
-    {
-      "title": "SoccerRatings - Home",
-      "url": "https://soccerratings.org/",
-      "snippet": "Your comprehensive source for football player performance analysis and ratings. This system provides detailed player statistics, skill …"
-    },
-    {
-      "title": "RatingsDirect - S&P Global",
-      "url": "https://www.spglobal.com/market-intelligence/en/solutions/products/ratingsdirect",
-      "snippet": "20+ years of ratings history spanning: 9,500+ issuer ratings, 79,000+ securities across the globe, 936,000+ research articles. As of …"
-    }
-  ]
+  "sources": []
 }

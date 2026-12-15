@@ -2,101 +2,93 @@
 
 ## Resumen
 
-CRSN-T-ext-50k es un checkpoint de investigación publicado por DuoNeural AI Laboratory bajo el identificador CRSN-T-ext (Continuity-Regularized Sheaf Network, variante extendida). Se trata de un modelo experimental entrenado desde cero sobre el dataset extendido del laboratorio durante 50.000 pasos, con un total de 209.715.200 tokens procesados. El interés del artefacto no reside en su calidad final, sino en la demostración de que la arquitectura CRSN —basada en haces (sheaves) con regularización de continuidad— puede entrenarse en hardware de consumo (una CPU AMD Ryzen) durante aproximadamente 130 horas.
+CRSN-T-ext-50k es un modelo de lenguaje experimental desarrollado por DuoNeural AI Laboratory (Archon, Aura y Jesse Schram), presentado como la variante extendida de su arquitectura Continuity-Regularized Sheaf Network (CRSN-T-ext). Se trata de un modelo de investigación de escala muy reducida, con un checkpoint de aproximadamente 97 MB en formato PyTorch (`.pt`), entrenado durante 50.000 pasos sobre un total de 209.715.200 tokens en una CPU AMD Ryzen del nodo local denominado node-0 (red kilonova).
 
-El checkpoint ocupa unos 97 MB y el repositorio completo 0,1 GB, lo que sitúa el modelo en la franja de los modelos pequeños (del orden de decenas de millones de parámetros, aunque el autor no declara el recuento exacto). La mejor pérdida de validación alcanzada fue 2,5900 (perplejidad 13,33) en el paso ~24.400; a partir de ahí el entrenamiento se estabilizó sin mejorar hasta las 50.000 iteraciones, con validaciones posteriores entre perplejidad 14,8 y 18,1.
+El modelo no busca competir con LLMs de produccion, sino validar experimentalmente la viabilidad de la regularizacion de continuidad aplicada a redes de haces (sheaf networks) sobre hardware de consumo. Su entrenamiento completo requirio unas 130 horas de CPU a una velocidad media de 446,85 tokens por segundo, y el mejor punto de validacion se alcanzo en torno al paso 24.400 con una perdida de validacion de 2,5900 (perplejidad 13,33).
 
-La relevancia es acotada y de carácter metodológico: no hay model card con idiomas, licencia ni pipeline declarados, no se publican benchmarks estándar y el artefacto se distribuye como checkpoint `.pt` de PyTorch, no como pesos en safetensors o GGUF. Debe tratarse como material de investigación reproducible, no como un modelo listo para producción.
+Su relevancia actual es acotada: se trata de un artefacto de investigacion que documenta el comportamiento de la regularizacion de continuidad a lo largo de ocho capas, con sondas de haces que confirman dinamicas alfa estrictamente positivas. No hay informacion publica sobre licencia, idiomas soportados ni benchmarks estandar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CRSN-T-ext (Continuity-Regularized Sheaf Network, variante extendida); familia distinta de un transformer clásico, basada en topología de haces con regularización de continuidad |
-| Parámetros totales | no disponible (checkpoint de ~97 MB; recuento no declarado) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | CRSN-T-ext (Continuity-Regularized Sheaf Network, variante extendida); 8 capas |
+| Parametros totales | no disponible (checkpoint de ~97 MB en `.pt`) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (solo se distribuye checkpoint `.pt`; no hay GGUF ni cuantizaciones publicadas) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (los datos de entrenamiento son mayoritariamente TinyStories, en ingles) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch checkpoint (`crsn_t_best.pt`) |
-| Tokens de entrenamiento | 209.715.200 |
-| Pasos de entrenamiento | 50.000 |
-| Mejor val loss / perplejidad | 2,5900 / 13,33 (paso ~24.400) |
-| Hardware de entrenamiento | CPU AMD Ryzen (nodo node-0, red local kilonova) |
-| Velocidad de entrenamiento | 446,85 tok/s |
-| Tiempo total de entrenamiento | ~469.314 s (~130 horas) |
+| Formato de pesos | PyTorch (`.pt`); no se mencionan safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura CRSN (Continuity-Regularized Sheaf Network) se aparta del transformer convencional: el autor la describe como una red basada en haces (sheaves) con una regularización de continuidad que impone transiciones suaves en la topología del haz. La variante `ext` corresponde al entrenamiento sobre el dataset extendido del laboratorio. No se especifican en la información disponible el número de capas, dimensión oculta, cabezas de atención ni el mecanismo exacto de agregación entre haces, por lo que no es posible reconstruir la arquitectura a partir de la model card.
+CRSN-T-ext es una red de haces (sheaf network) con regularizacion de continuidad, disenada para imponer transiciones topologicas suaves entre las representaciones de cada capa. El modelo tiene ocho capas y fue entrenado desde un checkpoint previo (reanudado con `best_val_loss=2.5900`) hasta completar 50.000 pasos sobre 209.715.200 tokens. El entrenamiento se ejecuto integramente en CPU (AMD Ryzen, nodo node-0 de la red kilonova), con una velocidad media de 446,85 tok/s y un tiempo total de ~469.314 segundos (~130 horas).
 
-El entrenamiento se realizó íntegramente en CPU (AMD Ryzen, nodo node-0 de la red local kilonova) durante 50.000 pasos y 209.715.200 tokens, a una media de 446,85 tok/s y ~130 horas de tiempo de pared. La ejecución se reanudó desde un checkpoint previo (con `best_val_loss=2.5900` restaurado) y, tras la reanudación, el modelo se estabilizó: las validaciones posteriores oscilaron entre perplejidad 14,8 y 18,1 y la pérdida final en el paso 50.000 fue ~2,84 (perplejidad ~17,2). El autor indica que no se observó sobreajuste, sino una meseta, y documenta que un proceso duplicado fue terminado a mitad de ejecución (había reducido el rendimiento de ~640 a ~440 tok/s). No se declaran datos sobre composición del dataset, uso de RLHF/DPO ni técnicas de decodificación especulativa.
+El mejor checkpoint (`crsn_t_best.pt`) se guardo en torno al paso 24.400 con perdida de validacion 2,5900 (perplejidad 13,33). La segunda mitad del entrenamiento no mejoro ese resultado: las validaciones posteriores oscilaron entre perplejidad 14,8 y 18,1, y el paso final registro una perdida de ~2,84 (perplejidad ~17,2). El autor senala que no se observo sobreajuste, sino una meseta estable. Un proceso duplicado que reducia el rendimiento (~440 a 640 tok/s) fue terminado a mitad de ejecucion.
+
+Las sondas de haces realizadas el 23 de noviembre de 2026 sobre las ocho capas muestran dinamicas alfa estrictamente positivas (`alpha_min = 0,1073`, `alpha_mean` entre 0,1276 y 0,1324) y `omega_mean` entre 0,5223 y 0,6364, lo que segun el autor confirma que no hay colapso de haces y que la regularizacion de continuidad se mantiene sana en toda la profundidad.
 
 ## Capacidades
 
-- Generación de texto autoregresiva a nivel de token: es la función implícita de un modelo de lenguaje entrenado con pérdida de entropía cruzada, aunque no se documentan evaluaciones cualitativas.
-- Modelado de lenguaje y ajuste de distribución sobre el dataset extendido de DuoNeural: el objetivo declarado es la reducción de perplejidad en validación.
-- No hay evidencia publicada de soporte de tool calling ni function calling.
-- No hay evidencia publicada de capacidades de agente ni de razonamiento multi-paso.
-- Capacidades multilingües: no disponible (no se declara ningún idioma).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- El checkpoint es reanudable: incluye el estado necesario para continuar el entrenamiento desde el paso ~24.400, lo que lo hace útil como base para experimentación con la arquitectura CRSN.
+- Generacion de texto narrativo: el autor indica que las peticiones de historia producen narrativa fluida y coherente.
+- Generacion de texto condicionada por estilo TinyStories: el modelo tiende a pivotar hacia narrativa tipo TinyStories incluso ante prompts de CoT, logica o codigo, algo que el autor atribuye a la composicion del dataset de entrenamiento.
+- Razonamiento, codigo y matematicas: no se reportan capacidades especificas; los prompts de logica y codigo derivan hacia narrativa.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible; el entrenamiento es mayoritariamente en ingles (TinyStories).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Interpretabilidad estructural: exposicion de metricas internas de haces (`alpha`, `omega`) por capa, utiles para investigacion.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: el checkpoint permite reproducir y auditar la familia CRSN, comparar su dinámica de entrenamiento con la de un transformer de tamaño similar y estudiar el efecto de la regularización de continuidad sobre la perplejidad.
-- Reproducibilidad de entrenamiento en CPU: con 446,85 tok/s y ~130 horas de tiempo de pared documentadas, sirve como referencia para validar que un pipeline CRSN puede ejecutarse en hardware de consumo sin GPU.
-- Punto de partida para fine-tuning experimental: al ser un checkpoint `.pt` de ~97 MB, cabe en memoria de cualquier máquina y permite iterar sobre variantes del dataset extendido sin coste de infraestructura.
-- Estudio de curvas de aprendizaje y mesetas: la model card documenta el pico en el paso ~24.400 y la estabilización posterior, lo que lo convierte en un caso útil para analizar cuándo un modelo deja de mejorar y cómo detectar sobreajuste frente a meseta.
-- Docencia y divulgación: ejemplo realista de entrenamiento de un modelo desde cero en CPU, con registro completo de validaciones (`crsn_t_ext.log`) y métricas de rendimiento por paso.
-- Base para comparativas de eficiencia: permite medir tok/s, perplejidad y coste energético en CPU frente a modelos transformer pequeños entrenados en GPU, siempre que se disponga de un corpus equivalente.
+- Investigacion sobre regularizacion de continuidad en redes de haces: el modelo sirve como referencia reproducible para estudiar si la regularizacion mantiene dinamicas alfa positivas en todas las capas, gracias a las sondas documentadas por capa.
+- Validacion de entrenamiento en CPU de consumo: permite reproducir un pipeline completo de entrenamiento (~130 horas en Ryzen) para experimentos de arquitectura sin GPU, util en entornos academicos con recursos limitados.
+- Generacion de narrativa corta en ingles: dado su entrenamiento TinyStories-heavy, puede emplearse para generar cuentos o parrafos narrativos coherentes en ingles, aunque con vocabulario y estructura limitados.
+- Estudio de derivas de dominio: los prompts de logica o codigo que pivotan hacia narrativa permiten analizar como un modelo pequeno entrenado en un dominio estrecho generaliza (o no) fuera de su distribucion.
+- Banco de pruebas para tecnicas de SFT: el autor menciona una extension SFT planificada para corregir la deriva narrativa, por lo que este checkpoint sirve como linea base pre-SFT.
+- Docencia y divulgacion: ejemplo didactico de entrenamiento desde cero con metricas de perplejidad, registros de validacion y sondas estructurales, adecuado para explicar conceptos de regularizacion y evaluacion.
+- Analisis de estabilidad de entrenamiento: los registros de 50.000 pasos permiten estudiar mesetas de perdida y comportamiento tras reanudar desde checkpoint.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de entrenamiento y validación internas:
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son las metricas de validacion del entrenamiento:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Mejor val loss | 2,5900 |
-| Mejor perplejidad de validación | 13,33 |
-| Paso del mejor checkpoint | ~24.400 |
-| Val loss final (paso 50.000) | ~2,84 |
-| Perplejidad final | ~17,2 |
-| Rango de perplejidad tras reanudar | 14,8 – 18,1 |
-| Velocidad de entrenamiento | 446,85 tok/s |
-| Tokens totales | 209.715.200 |
-
-No hay datos de MMLU, HumanEval, GSM8K ni de comparación con modelos de referencia.
+| Mejor perdida de validacion | 2,5900 (paso ~24.400) |
+| Mejor perplejidad de validacion | 13,33 |
+| Perdida de validacion final | ~2,84 (paso 50.000) |
+| Perplejidad de validacion final | ~17,2 |
+| Rango de perplejidad tras reanudar | 14,8 - 18,1 |
+| Velocidad media de entrenamiento | 446,85 tok/s (CPU) |
+| Tiempo total de entrenamiento | ~469.314 s (~130 h) |
+| Tokens totales de entrenamiento | 209.715.200 |
+| Pasos de entrenamiento | 50.000 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el checkpoint pesa ~97 MB, por lo que en fp32 cabría en menos de 1 GB de memoria, pero se desconoce el grafo de cómputo y el consumo real de activaciones.
-- GPU recomendadas: no disponible; el autor solo documenta entrenamiento en CPU AMD Ryzen.
-- Compatibilidad con GPU de consumo: presumiblemente sí por tamaño (RTX 3060/4060 en adelante), pero no está verificado ni documentado.
-- Opciones de despliegue: no disponible. No hay pesos en GGUF, safetensors ni integración con vLLM, llama.cpp, Ollama o TGI; solo se ofrece el checkpoint `.pt` para cargar con PyTorch.
-- Latencia y throughput: solo se conoce la velocidad de entrenamiento (446,85 tok/s en CPU Ryzen); no hay mediciones de inferencia.
+- VRAM estimada para inferencia: no disponible. El checkpoint ocupa ~97 MB en `.pt`, por lo que la inferencia cabria en cualquier GPU de consumo, pero no se han publicado medidas de VRAM.
+- GPU recomendadas: no disponible. El entrenamiento se realizo en CPU (AMD Ryzen), lo que sugiere que la inferencia tambien es viable en CPU.
+- Cabe en consumer GPU: si, por tamano de checkpoint (~97 MB), aunque no hay confirmacion oficial de requisitos.
+- Opciones de despliegue: no disponible. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato `.pt` sugiere carga via PyTorch.
+- Latencia y throughput estimados: no disponibles para inferencia; solo se conoce el throughput de entrenamiento en CPU (446,85 tok/s).
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma familia CRSN ni resultados de benchmarks que permitan situar este checkpoint frente a alternativas de tamaño similar. Cualquier comparación numérica con transformers pequeños (por ejemplo, GPT-2 small o modelos de ~100 MB) requeriría evaluar ambos sobre el mismo corpus, algo que no se ha publicado.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (redes de haces o modelos de investigacion de escala similar). Como referencia de escala, el checkpoint (~97 MB) es ordenes de magnitud menor que modelos de produccion como Llama 3 8B o Mistral 7B, pero no se dispone de datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifican términos de uso, lo que impide determinar si el uso comercial está permitido. Tratarlo como no apto para producción hasta que el autor lo aclare.
-- Idiomas no declarados: no hay garantía de soporte de castellano, inglés ni de ningún otro idioma.
-- Ausencia de benchmarks estándar: no hay evidencia de calidad en tareas de razonamiento, código o matemáticas; la única métrica es la perplejidad interna.
-- Riesgo de alucinación: no evaluado ni documentado.
-- Sesgos: no evaluados; el dataset de entrenamiento no se describe en composición ni procedencia.
-- Contexto: longitud de contexto desconocida, lo que impide planificar casos de uso con ventanas largas.
-- Arquitectura no estándar: al no ser un transformer convencional, las herramientas habituales (vLLM, llama.cpp, Ollama) no lo soportarán sin adaptación; requiere cargar el checkpoint con código propio de CRSN.
-- Modelo pequeño y con meseta temprana: el mejor resultado se alcanzó en el paso ~24.400 y las 25.600 iteraciones restantes no mejoraron la pérdida, lo que sugiere capacidad o datos insuficientes para seguir aprendiendo.
-- Repositorio sin pipeline ni descargas: 0 descargas y 0 likes en el momento de la consulta; no hay comunidad ni soporte.
-- Artefacto de investigación: no debe presentarse como un modelo de lenguaje listo para uso general.
+- Sesgos conocidos: el entrenamiento es mayoritariamente TinyStories, lo que sesga la generacion hacia narrativa infantil en ingles y provoca que prompts de logica, CoT o codigo deriven hacia ese estilo.
+- Riesgo de alucinacion: alto en tareas fuera de dominio; el modelo no esta disenado para responder con precision a preguntas factuales o tecnicas.
+- Limitaciones de contexto o idioma: no se especifica longitud de contexto; el soporte multilingue no esta documentado y el entrenamiento es en ingles.
+- Restricciones de licencia: la licencia no esta disponible, por lo que no se puede asumir uso comercial permitido; debe consultarse al autor antes de cualquier uso productivo.
+- Caveat para produccion: es un artefacto de investigacion experimental, sin pipeline de inferencia documentado, sin benchmarks estandar y con un checkpoint en `.pt` que no sigue formatos de despliegue habituales (safetensors, GGUF).
+- Estabilidad de entrenamiento: el mejor resultado se alcanzo en el paso ~24.400 y no mejoro hasta 50.000; el checkpoint final es peor que el mejor.
+- Ausencia de datos: no hay informacion sobre cuantizacion, tool calling, agentes ni capacidades multimodales; no debe asumirse que las tenga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DuoNeural/CRSN-T-ext-50k
-- Model card del autor (incluida en el repositorio de Hugging Face): https://huggingface.co/DuoNeural/CRSN-T-ext-50k
-- Repositorio o paper de la arquitectura CRSN: no disponible
-- Blog o demo de DuoNeural AI Laboratory: no disponible
+- Repositorio, paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

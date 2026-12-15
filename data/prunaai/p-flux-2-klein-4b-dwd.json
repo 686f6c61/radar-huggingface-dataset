@@ -5,16 +5,16 @@
   "author": "PrunaAI",
   "url": "https://huggingface.co/PrunaAI/P-Flux-2-Klein-4B-DWD",
   "created_at": "2026-11-19T18:41:14.000Z",
-  "updated_at": "2026-12-01T06:31:43.000Z",
+  "updated_at": "2026-12-14T16:27:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
-  "library": "pruna-ai",
+  "library": "diffusers",
   "languages": [
     "en"
   ],
   "tags": [
-    "pruna-ai",
+    "diffusers",
     "flux2",
     "klein",
     "text-to-image",
@@ -22,6 +22,7 @@
     "dwd",
     "decoder-free",
     "vae-free",
+    "pruna-ai",
     "en",
     "arxiv:2611.22287",
     "base_model:black-forest-labs/FLUX.2-klein-4B",
@@ -38,7 +39,9 @@
   "storage_human": "1.1 GB",
   "context_length": null,
   "base_model": "black-forest-labs/FLUX.2-klein-4B",
-  "formats": [],
+  "formats": [
+    "diffusers"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

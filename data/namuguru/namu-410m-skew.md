@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Namu-410m-skew es un modelo de lenguaje de tipo transformer decoder-only, con arquitectura Llama, desarrollado por el usuario namuguru. Con 402.168.832 parametros reales (etiquetado comercialmente como "410m"), se trata de un modelo de escala pequena orientado a experimentacion con dinamica de entrenamiento (training dynamics). No es un modelo afinado para produccion, sino una coleccion de checkpoints de preentrenamiento publicada para estudiar como evoluciona el aprendizaje a lo largo del entrenamiento.
+Namu-410M-Skew es un modelo de lenguaje de tipo Llama de aproximadamente 402 millones de parámetros, publicado por el usuario `namuguru` en Hugging Face. Se trata de un proyecto de investigación centrado en la dinámica de entrenamiento (training dynamics) y en el análisis de checkpoints de preentrenamiento, más que en un modelo listo para producción. El repositorio incluye pesos en formato safetensors, registros de TensorBoard y múltiples checkpoints asociados al dataset `namuguru/canopy`.
 
-El repositorio tiene un tamano de 1625,2 GB, lo que sugiere que contiene multiples checkpoints intermedios del proceso de preentrenamiento, no solo los pesos finales. Esto lo convierte en un recurso de investigacion para analisis de trayectorias de entrenamiento, no en una herramienta de inferencia cotidiana. El modelo esta entrenado exclusivamente en ingles y utiliza el dataset namuguru/canopy.
-
-La relevancia de este modelo es acotada y muy especifica: sirve para investigadores interesados en mechanistic interpretability, estudio de checkpoints y analisis de la evolucion de representaciones internas durante el preentrenamiento. No compite con modelos de proposito general y su acceso esta restringido (gated), lo que limita su uso a quienes acepten las condiciones del autor.
+El modelo está entrenado únicamente en inglés y se distribuye bajo una licencia personalizada (`other`) con acceso restringido (gated), lo que obliga a aceptar condiciones en el Hub antes de descargarlo. Con 6 descargas y 0 likes en el momento de la consulta, se trata de un artefacto de investigación de nicho, no de un modelo de referencia. Su relevancia actual es limitada fuera de estudios sobre dinámica de entrenamiento y análisis de checkpoints; no hay información pública sobre benchmarks ni sobre su pipeline de uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama) |
-| Parametros totales | 402.168.832 |
+| Arquitectura | Llama (transformer decoder-only, segun tags del Hub) |
+| Parametros totales | 402.168.832 (~402M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | other (acceso restringido, requiere aceptar condiciones) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | other (personalizada) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 1625.2 GB |
+| Acceso | Restringido (gated) |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de tipo Llama, segun los tags del repositorio. Con 402 millones de parametros, se situa en la gama de modelos pequenos (comparable en escala a GPT-2 medium o a los modelos de 400M de la familia Pythia). El tag "pretraining" y la presencia de "checkpoints" y "tensorboard" indican que el repositorio contiene el proceso de preentrenamiento completo con registros de entrenamiento, no un modelo afinado.
+La arquitectura es de tipo Llama, es decir, un transformer decoder-only con atención completa y normalización RMSNorm, según indican los tags del repositorio (`llama`, `safetensors`). El número de parámetros totales registrado en los metadatos del Hub es de 402.168.832. No se dispone de información sobre el número de capas, dimensiones de embeddings, número de cabezas de atención ni sobre la longitud de contexto nativa.
 
-El dataset de entrenamiento es namuguru/canopy, de composicion no detallada en la informacion disponible. No se especifica el numero de tokens de entrenamiento, la composicion del corpus, ni si hubo fases de RLHF, DPO o SFT. El tag "training-dynamics" y el sufijo "skew" del nombre sugieren que el modelo esta disenado para estudiar sesgos o desviaciones en la dinamica de entrenamiento, pero no se dispone de documentacion tecnica que detalle la innovacion concreta.
+El entrenamiento se enmarca en un estudio de dinámica de entrenamiento (`pretraining`, `training-dynamics`, `checkpoints`), con el dataset `namuguru/canopy` como fuente de datos declarada. El repositorio incluye registros de TensorBoard y checkpoints intermedios, lo que sugiere que el interés principal es el análisis del proceso de optimización (posiblemente sesgo o deriva en la dinámica de entrenamiento, dado el sufijo "skew"). No hay información disponible sobre número total de tokens entrenados, composición detallada del dataset, uso de RLHF/DPO ni innovaciones técnicas concretas.
 
 ## Capacidades
 
-- Generacion de texto basica en ingles, propia de un modelo de 400M preentrenado.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles.
-- No se documenta modo de razonamiento (thinking mode), vision ni audio.
-- Valor principal como recurso de investigacion: checkpoints intermedios para analisis de training dynamics.
+- Generación de texto en inglés (capacidad básica esperable en un modelo de 402M parámetros, aunque no hay evaluación publicada).
+- No hay evidencia publicada de soporte de tool calling o function calling.
+- No hay evidencia publicada de capacidades de agentes o razonamiento multi-paso.
+- Soporte multilingüe limitado al inglés según los metadatos del Hub.
+- No se documentan capacidades especiales (modo thinking, visión, audio).
+- El propósito declarado es el análisis de dinámica de entrenamiento, no la inferencia general.
 
 ## Casos de uso
 
-- Estudio de trayectorias de entrenamiento: los multiples checkpoints del repositorio permiten analizar como evolucionan las representaciones internas y las funciones de perdida a lo largo del preentrenamiento, util para investigacion en mechanistic interpretability.
-- Analisis de sesgos emergentes: el sufijo "skew" y el tag training-dynamics sugieren que el modelo sirve para estudiar desviaciones o sesgos que aparecen durante el entrenamiento en modelos pequenos.
-- Reproducibilidad de experimentos: investigadores que quieran replicar curvas de aprendizaje o comparar dinamicas de entrenamiento con otros modelos de escala similar (Pythia, OLMo) pueden usar estos checkpoints como referencia.
-- Docencia en machine learning: un modelo de 400M con checkpoints intermedios es adecuado para ilustrar conceptos de preentrenamiento, escalado y convergencia en cursos avanzados.
-- Baseline para experimentos de interpretabilidad: al ser pequeno y con arquitectura Llama estandar, se puede usar como sujeto de pruebas para tecnicas de probing, ablation y analisis de attention.
-- Investigacion en eficiencia de entrenamiento: los logs de TensorBoard incluidos permiten estudiar el consumo de computo y la evolucion de metricas por paso.
+- Investigación sobre dinámica de entrenamiento: el modelo y sus checkpoints permiten estudiar la evolución de pesos, gradientes y métricas a lo largo del preentrenamiento, comparando checkpoints intermedios con los registros de TensorBoard incluidos en el repo.
+- Análisis de sesgo y deriva de optimización: el sufijo "skew" y el enfoque en training dynamics sugieren que el modelo sirve para reproducir y analizar fenómenos de asimetría o desviación durante el entrenamiento, útil en estudios académicos de estabilidad.
+- Reproducibilidad de experimentos de preentrenamiento: los checkpoints publicados permiten a otros grupos reproducir curvas de pérdida y comparar configuraciones de entrenamiento sobre el dataset `namuguru/canopy`.
+- Docencia y formación en LLMs: un modelo de ~400M parámetros con checkpoints intermedios es adecuado para ilustrar cómo evoluciona un transformer durante el preentrenamiento en cursos avanzados.
+- Base para experimentos de ajuste fino controlado: el tamaño reducido permite hacer fine-tuning en hardware modesto para estudiar cómo las propiedades de los checkpoints iniciales afectan al rendimiento aguas abajo.
+- Estudio de datasets: al estar vinculado a `namuguru/canopy`, puede usarse para evaluar cómo la composición de ese dataset influye en las curvas de entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,8 GB en fp16 (402M parametros x 2 bytes) y unos 0,4 GB en int8. Cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 4090, A100, H100). Para inferencia no requiere hardware de datacenter.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas e incluso en CPU para inferencia lenta.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI, transformers con PyTorch. Al ser arquitectura Llama y safetensors, es compatible con el ecosistema estandar.
-- Latencia y throughput estimados: no disponibles. Al tratarse de un repositorio de 1625,2 GB con multiples checkpoints, la descarga completa es el cuello de botella practico, no la inferencia.
+- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~402M parámetros en precisión completa (fp32) serían aproximadamente 1,6 GB de pesos, y en fp16/bf16 unos 0,8 GB, sin contar caché KV ni overhead.
+- GPU recomendadas: no disponible; por tamaño, cualquier GPU consumer con al menos 4 GB de VRAM podría cargar los pesos en fp16, aunque no hay validación publicada.
+- Cabe en GPU consumer: previsiblemente sí (RTX 3060, RTX 4060, RTX 4090) por el tamaño de parámetros, pero no hay confirmación oficial.
+- Opciones de despliegue: no disponible; el formato safetensors es compatible con vLLM, TGI, llama.cpp (previa conversión a GGUF) y transformers, pero no hay documentación de soporte del autor.
+- Latencia y throughput estimados: no disponible.
+- Nota: el repositorio ocupa 1625.2 GB, por lo que la descarga completa (con todos los checkpoints) requiere almacenamiento masivo; la descarga de un único checkpoint sería mucho menor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| namu-410m-skew | 402M | no disponible | other (gated) | Checkpoints de preentrenamiento, training dynamics |
-| Pythia-410M | 410M | 2048 | Apache 2.0 | Suite de checkpoints para interpretabilidad |
-| GPT-2 medium | 355M | 1024 | MIT | Modelo preentrenado de proposito general |
-| OLMo-1B | 1.176M | 2048 | Apache 2.0 | Modelo abierto con checkpoints y datos publicos |
+| Modelo | Parametros | Contexto | Licencia | Acceso | Enfoque |
+|---|---|---|---|---|---|
+| namu-410m-skew | ~402M | no disponible | other | gated | Investigación en training dynamics |
+| SmolLM2-360M | ~360M | 8K (segun documentación pública del modelo) | Apache 2.0 | Abierto | Modelo pequeño de propósito general |
+| Qwen2.5-0.5B | ~500M | 32K (segun documentación pública del modelo) | Apache 2.0 | Abierto | Modelo pequeño multilingüe |
+| Llama-3.2-1B | ~1.2B | 128K (segun documentación pública del modelo) | Llama 3.2 Community | Abierto con condiciones | Modelo pequeño de propósito general |
 
-La comparativa mas directa es Pythia-410M, que ofrece una suite similar de checkpoints con licencia permisiva y documentacion extensa. Namu-410m-skew se diferencia por su acceso restringido y por el enfoque declarado en training dynamics, pero carece de la documentacion y el respaldo de un proyecto consolidado.
+La comparativa se ofrece a título orientativo por tamaño; no hay benchmarks publicados de namu-410m-skew que permitan comparar rendimiento. Los datos de los modelos alternativos provienen de su documentación pública y no de la información proporcionada en esta búsqueda.
 
 ## Limitaciones y advertencias
 
-- Modelo preentrenado sin afinado: no esta alineado para instrucciones ni para uso conversacional; las respuestas pueden ser incoherentes o repetitivas.
-- Riesgo elevado de alucinacion: al no haber pasado por RLHF ni SFT, no hay garantia de veracidad ni de seguimiento de instrucciones.
-- Sesgos conocidos: no documentados, pero un corpus de preentrenamiento en ingles sin filtrado declarado probablemente arrastra sesgos sociales y culturales.
-- Limitacion idiomatica: solo ingles; el rendimiento en castellano sera muy deficiente.
-- Restricciones de licencia: licencia "other" con acceso gated; es imprescindible revisar las condiciones del autor antes de cualquier uso, incluido el comercial.
-- Tamano del repositorio: 1625,2 GB dificulta la descarga y el almacenamiento; no es practico para despliegues ligeros.
-- Sin documentacion de contexto: se desconoce la longitud de ventana, lo que impide planificar tareas de contexto largo.
-- Fecha de creacion futura (2026-12-09) en los metadatos: conviene verificar la integridad y procedencia del repositorio.
+- Sesgos conocidos: no disponibles; al entrenarse solo en inglés y sobre un dataset de investigación (`namuguru/canopy`), es previsible que herede sesgos del corpus, pero no hay análisis publicado.
+- Riesgo de alucinación: alto en un modelo de ~400M parámetros sin ajuste por instrucciones documentado; no se recomienda su uso en producción para generación fiable.
+- Limitaciones de contexto e idioma: solo inglés; longitud de contexto no documentada.
+- Restricciones de licencia: licencia `other` personalizada y acceso restringido (gated); es imprescindible revisar los términos antes de cualquier uso comercial, que podría no estar permitido.
+- Caveats para producción: no hay pipeline declarado, ni benchmarks, ni documentación de despliegue; el propósito es de investigación en dinámica de entrenamiento.
+- El tamaño del repositorio (1625.2 GB) implica un coste de almacenamiento y descarga muy elevado si se quieren todos los checkpoints.
+- No hay información sobre el formato de prompt, tokenizador o configuración de generación recomendada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/namuguru/namu-410m-skew
-- Dataset de entrenamiento: https://huggingface.co/datasets/namuguru/canopy
+- Dataset asociado: https://huggingface.co/datasets/namuguru/canopy
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

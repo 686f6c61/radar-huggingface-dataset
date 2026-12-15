@@ -2,90 +2,87 @@
 
 ## Resumen
 
-TEN VAD ONNX es una exportación al formato ONNX del detector de actividad de voz (VAD) TEN VAD, desarrollado originalmente por el equipo del framework TEN. Esta versión, publicada por el usuario istupakov, está pensada específicamente para integrarse en la librería onnx-asr, lo que permite combinar detección de voz y reconocimiento automático del habla dentro de un mismo pipeline basado en ONNX Runtime.
+TEN VAD ONNX es la exportación a formato ONNX del detector de actividad vocal (VAD) TEN VAD, desarrollado originalmente por el framework TEN (TEN-framework) y empaquetado por el autor istupakov para su uso con la librería `onnx-asr`. El modelo resuelve la tarea de segmentación de voz: identifica qué intervalos de una señal de audio contienen habla y cuáles son silencio o ruido, devolviendo marcas temporales de inicio y fin en segundos. Su relevancia práctica radica en que permite trocear grabaciones largas antes de pasarlas a un sistema ASR, evitando procesar silencios y reduciendo costes de cómputo.
 
-El modelo procesa audio a 16 kHz en pasos de 16 ms y admite tanto procesamiento en streaming como por lotes. La exportación incorpora la normalización de características y la actualización de contexto de tres tramas, además de mantener un estado recurrente independiente por cada grabación y cada llamada, lo que facilita su uso en aplicaciones de larga duración. Una particularidad relevante es que el pitch se fija a cero antes de la normalización, siguiendo el criterio de sherpa-onnx, por lo que los resultados pueden diferir de la implementación original de TEN.
+Técnicamente es un modelo ligero de detección de voz que procesa audio a 16 kHz en pasos de 16 ms, con soporte tanto para streaming como para procesamiento por lotes. La exportación incluye normalización de características y actualizaciones de contexto de tres frames, manteniendo un estado recurrente independiente por grabación y por llamada. Está pensado para integrarse en pipelines de reconocimiento de voz, no para generar texto ni realizar tareas de razonamiento.
 
-Su relevancia actual radica en que simplifica la segmentación de audio en pipelines de ASR: al detectar con precisión los intervalos de habla, permite transcribir grabaciones largas por segmentos y reducir coste computacional. El repositorio es muy ligero (0,0 GB según Hugging Face) y acumula 191 descargas en el momento de la consulta.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal recurrente exportada a ONNX (VAD sobre TEN VAD) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; procesa audio en tramas de 16 ms con estado recurrente |
-| Tipos de cuantizacion | no disponible (el repo incluye variantes ONNX; no se detallan cuantizaciones) |
-| Idiomas soportados | no disponible (depende del audio de entrada; el VAD es agnóstico al idioma) |
-| Licencia | ten-vad-license (other) |
+| Arquitectura | Red neuronal recurrente para detección de actividad vocal (VAD), exportada a ONNX |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (procesa audio en pasos de 16 ms con contexto de tres frames) |
+| Tipos de cuantización | el repositorio incluye una variante cuantizada del modelo base (base_model:quantized:TEN-framework/ten-vad); no se detallan los esquemas concretos |
+| Idiomas soportados | no disponible (el VAD es independiente del idioma del habla) |
+| Licencia | ten-vad-license (categoría "other", enlace a LICENSE en el repositorio) |
 | Formato de pesos | ONNX |
+| Frecuencia de muestreo | 16 kHz |
+| Paso de procesamiento | 16 ms |
+| Modos de inferencia | streaming y batch |
+| Librería | onnx-asr |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una exportación ONNX del modelo TEN VAD original, que emplea una arquitectura recurrente para clasificar tramas de audio como voz o no voz. La exportación conserva la normalización de características y la actualización de contexto de tres tramas, y mantiene el estado recurrente separado por grabación y por llamada, lo que habilita el procesamiento en streaming con continuidad entre fragmentos.
+El modelo base es TEN VAD, un detector de actividad vocal con estado recurrente que se actualiza frame a frame. La exportación a ONNX añade normalización de características y actualizaciones de contexto de tres frames, de modo que cada predicción tiene en cuenta una ventana corta de frames adyacentes. El estado recurrente se mantiene separado para cada grabación y cada llamada, lo que permite procesar múltiples audios de forma independiente sin contaminación entre ellos.
 
-No se dispone de información sobre el número de parámetros, el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. La model card únicamente documenta detalles de la exportación: procesamiento a 16 kHz en pasos de 16 ms, soporte de streaming y batch, y la fijación del pitch a cero antes de la normalización para alinearse con sherpa-onnx.
+Un detalle técnico relevante es que el pitch se fija a cero antes de la normalización, siguiendo el comportamiento de sherpa-onnx. Por ello, los resultados pueden diferir respecto a la implementación original de TEN. No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o muestras utilizadas, ni sobre si se aplicó algún tipo de ajuste fino o RLHF; estos datos no están disponibles en la documentación proporcionada.
 
 ## Capacidades
 
-- Detección de actividad de voz sobre audio a 16 kHz con resolución temporal de 16 ms.
-- Procesamiento en streaming, adecuado para micrófono en tiempo real.
-- Procesamiento por lotes para ficheros de audio completos.
+- Detección de actividad vocal (VAD) sobre audio a 16 kHz.
 - Segmentación de audio en intervalos de habla con marcas de inicio y fin en segundos.
-- Integración con modelos ASR mediante la API `with_vad` de onnx-asr para transcribir grabaciones largas por segmentos.
-- Gestión de estado recurrente independiente por grabación y por llamada.
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni multilingüismo más allá del propio audio de entrada.
+- Procesamiento en streaming (frame a frame, pasos de 16 ms) y en modo batch.
+- Integración con modelos ASR mediante la API `with_vad` de `onnx-asr` para transcribir grabaciones largas por segmentos.
+- Gestión independiente del estado recurrente por grabación y por llamada.
+- No dispone de capacidades de generación de texto, razonamiento, código, visión ni tool calling, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Segmentación previa a la transcripción: cargar el VAD con `onnx_asr.load_vad("ten-vad")` y obtener los intervalos de habla de un WAV para enviarlos después a un modelo ASR, reduciendo el audio procesado y evitando silencios.
-- Transcripción de grabaciones largas: combinar el VAD con un modelo como nemo-parakeet-tdt-0.6b-v3 mediante `with_vad` para reconocer cada segmento con sus tiempos de inicio y fin, útil en reuniones, entrevistas o podcasts.
-- Detección de voz en tiempo real: usar el modo streaming con tramas de 16 ms para activar la captura de micrófono solo cuando hay habla, por ejemplo en asistentes por voz o en sistemas de push-to-talk automático.
-- Filtrado y limpieza de datasets de audio: procesar lotes de ficheros para descartar fragmentos sin voz antes de entrenar modelos ASR o de diarización.
-- Telefonía y atención al cliente: aplicar el VAD sobre flujos de llamadas para delimitar turnos de habla y alimentar sistemas de transcripción o análisis de conversaciones.
-- Subtitulado y edición de vídeo: detectar los tramos con voz para generar subtítulos sincronizados o para recortar silencios en la edición.
-- Preprocesado en pipelines de CI/CD de audio: integrar la segmentación en procesos automatizados de evaluación de calidad de transcripciones sobre corpus de prueba.
+- Segmentación previa a transcripción ASR: dividir una grabación larga en intervalos de habla antes de pasarla a un modelo como `nemo-parakeet-tdt-0.6b-v3`, evitando procesar silencios y reduciendo el tiempo total de transcripción.
+- Pipelines de subtitulado automático: generar marcas temporales de inicio y fin de cada intervención para alinear los subtítulos con el audio original.
+- Sistemas de atención al cliente con grabaciones de llamadas: detectar turnos de habla para separar intervenciones del agente y del cliente antes de analizarlas.
+- Preprocesado en aplicaciones de voz en tiempo real: usar el modo streaming para detectar cuándo empieza y termina una intervención y activar el reconocedor solo en esos tramos.
+- Filtrado de audio para datasets de entrenamiento: descartar automáticamente fragmentos sin habla de grandes colecciones de audio antes de etiquetarlas o transcribirlas.
+- Integración en despliegues locales o embebidos: al ser un modelo ONNX ligero, puede ejecutarse en CPU y en entornos con recursos limitados donde no es viable cargar un modelo ASR completo de forma permanente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser una exportación ONNX de un VAD, la huella es reducida y puede ejecutarse en CPU.
-- GPU recomendadas: no disponible; el quick start de la model card usa CPU, y la aceleración por CUDA, TensorRT, WebGPU o MLX depende del modelo y de la variante de exportación.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño reducido del repositorio, aunque no se publican cifras de memoria.
-- Opciones de despliegue: onnx-asr (con extras `cpu` y `hub`), ONNX Runtime; la aceleración por CUDA, TensorRT, WebGPU o MLX está documentada en la guía de instalación de onnx-asr y su disponibilidad depende de la variante.
-- Latencia y throughput: no disponible; únicamente se conoce el paso de procesamiento de 16 ms por trama.
+- VRAM estimada para inferencia: no disponible en la documentación; al ser un modelo VAD ligero en ONNX, es previsible que requiera muy poca memoria, pero no se aportan cifras.
+- GPU recomendadas: no disponible. La guía de inicio rápido utiliza CPU por defecto; la documentación de `onnx-asr` menciona aceleración por CUDA, TensorRT, WebGPU y MLX, aunque la disponibilidad depende del modelo y de la variante de exportación.
+- Cabe en GPU de consumo: no se especifica, pero el tamaño del repositorio es de 0,0 GB y el modelo está pensado para ejecutarse en CPU.
+- Opciones de despliegue: `onnx-asr` (con extra `cpu` o `hub`), y potencialmente sherpa-onnx, dado que la exportación sigue su comportamiento de normalización. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible; el paso de procesamiento es de 16 ms por frame.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Formato | Contexto / paso | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TEN VAD ONNX (este) | VAD | ONNX | tramas de 16 ms, streaming y batch | ten-vad-license | Hugging Face |
-| TEN VAD original | VAD | pesos originales de TEN | tramas de 16 ms | ten-vad-license | GitHub de TEN-framework |
-| VAD de sherpa-onnx | VAD | ONNX | no disponible | no disponible | sherpa-onnx |
+| Modelo | Tipo | Frecuencia / paso | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TEN VAD ONNX (este) | VAD en ONNX | 16 kHz / 16 ms | ten-vad-license | Hugging Face, vía onnx-asr |
+| TEN VAD original | VAD | no disponible | ten-vad-license | Repositorio GitHub de TEN-framework |
+| sherpa-onnx VAD | VAD en ONNX | no disponible | no disponible | Proyecto sherpa-onnx |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación se limita a tipo, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
 - Los resultados pueden diferir de la implementación original de TEN VAD porque el pitch se fija a cero antes de la normalización, siguiendo el criterio de sherpa-onnx.
-- La licencia es ten-vad-license (other); es necesario revisar el fichero LICENSE del repositorio antes de un uso comercial.
-- No se documentan sesgos, tasas de error ni comportamiento en condiciones de ruido; no hay datos de evaluación publicados.
-- El modelo está diseñado para audio a 16 kHz; otras frecuencias de muestreo requerirán remuestreo previo.
-- La integración documentada está orientada a onnx-asr; fuera de esa librería habrá que gestionar manualmente el estado recurrente por grabación y llamada.
-- No se especifican idiomas soportados; al ser un VAD, la detección no depende del idioma, pero tampoco se ofrecen garantías documentadas.
-- El repositorio figura con tamaño de 0,0 GB y solo 191 descargas, por lo que conviene verificar la integridad de los ficheros antes de desplegarlo en producción.
+- La licencia es `ten-vad-license` (categoría "other"); es necesario revisar el archivo LICENSE del repositorio antes de usar el modelo en producción o con fines comerciales, ya que no se detallan sus términos en la información disponible.
+- No se especifican los idiomas soportados ni el comportamiento del detector ante acentos, ruido de fondo o habla superpuesta.
+- No hay información sobre sesgos, tasas de falsos positivos o negativos, ni sobre el conjunto de evaluación utilizado.
+- Al ser un modelo de detección de voz, no genera texto ni realiza tareas de razonamiento; cualquier expectativa de uso como modelo de lenguaje es incorrecta.
+- El estado recurrente debe gestionarse por grabación y por llamada; reutilizarlo entre audios distintos puede producir resultados incorrectos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/istupakov/ten-vad-onnx
-- Repositorio original TEN VAD: https://github.com/TEN-framework/ten-vad
-- Modelo base: https://huggingface.co/TEN-framework/ten-vad
+- Modelo en Hugging Face: https://huggingface.co/istupakov/ten-vad-onnx
+- Repositorio TEN VAD: https://github.com/TEN-framework/ten-vad
 - Librería onnx-asr: https://github.com/istupakov/onnx-asr
-- Guía de uso de onnx-asr: https://istupakov.github.io/onnx-asr/usage/
-- Opciones de VAD en onnx-asr: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
-- Aceleración por hardware en onnx-asr: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
-- Licencia: LICENSE (incluido en el repositorio de Hugging Face)
+- Guía de instalación y aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
+- Guía de uso: https://istupakov.github.io/onnx-asr/usage/
+- Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection

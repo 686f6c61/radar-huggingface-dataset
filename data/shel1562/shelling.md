@@ -2,80 +2,78 @@
 
 ## Resumen
 
-El repositorio `sHEL1562/shelling` no contiene un modelo entrenado, sino un archivo de referencias y snapshots. Su autor, sHEL1562, lo describe como "un archivo de forks / referencias de snapshots" y aclara que todos los archivos entrenados de forma independiente dependen de licencias iniciales superpuestas. Incluye un `repo.tar` con un snapshot del proyecto AGPL "Odyssues" y documenta comandos de despliegue con vLLM para otros modelos cuantizados: Agents-A1 (en GPTQ-INT4 y AWQ-NVFP4) y Qwen-AgentWorld-35B-A3B (GPTQ-Pro-Int4). El repositorio ocupa 0,2 GB, se publicó bajo licencia AGPL-3.0 y no registra descargas ni valoraciones.
+`sHEL1562/shelling` es un repositorio de Hugging Face publicado por el usuario sHEL1562 que, segun su propia model card, funciona como archivo de forks y referencias de snapshots mas que como un modelo entrenado de forma independiente. El repositorio ocupa 15,8 GB, emplea el formato safetensors y se distribuye bajo licencia AGPL-3.0. No se proporciona informacion sobre arquitectura, numero de parametros, longitud de contexto ni idiomas soportados.
 
-Su relevancia práctica radica en que proporciona configuraciones de vLLM aparentemente probadas para ejecutar estos modelos en GPUs de consumo con un máximo de 32 GB de VRAM, incluyendo ajustes específicos para hardware Blackwell de consumo (sm120/sm121) y variables de entorno necesarias para el backend de MoE con compressed-tensors. Es un recurso de referencia para desarrolladores que quieran desplegar agentes basados en Qwen3 con tool calling y razonamiento, así como para quienes necesiten instrucciones de instalación de CUDA en WSL.
+El contenido de la model card se centra en instrucciones de despliegue con vLLM para varios modelos de terceros cuantizados (Agents-A1 en GPTQ INT4 y AWQ NVFP4, y Qwen-AgentWorld-35B-A3B en GPTQ Pro Int4), orientadas a un presupuesto maximo de 32 GB de VRAM. Tambien incluye notas sobre la instalacion de CUDA en WSL y enlaces a documentacion externa en docs.shel.sh. El repositorio se presenta como un snapshot de un proyecto AGPL llamado Odyssues.
+
+Por su naturaleza de archivo y por la ausencia de especificaciones propias del modelo, esta ficha debe interpretarse con cautela: los datos tecnicos disponibles describen los modelos referenciados en la model card, no necesariamente los pesos alojados en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de snapshots, no modelo entrenado) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los modelos referenciados admiten hasta 196608 tokens en configuracion INT4) |
-| Tipos de cuantizacion | GPTQ-INT4, AWQ-NVFP4 (en los modelos referenciados) |
+| Longitud de contexto | no disponible (la model card cita configuraciones de servicio de hasta 196.608 tokens para modelos de terceros) |
+| Tipos de cuantizacion | no disponible para los pesos del repo; la model card referencia INT4 (GPTQ) y NVFP4 (AWQ) de modelos externos |
 | Idiomas soportados | no disponible |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors (tag del repo), repo.tar (snapshot de Git) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No aplica directamente: este repositorio no contiene un modelo entrenado ni pesos propios. Los modelos referenciados en los comandos de despliegue son arquitecturas MoE basadas en Qwen3, segun se deduce de los parsers de tool calling (`qwen3_coder`) y de razonamiento (`qwen3`) empleados en las configuraciones de vLLM. El modelo Qwen-AgentWorld-35B-A3B indica 35 mil millones de parametros totales y 3 mil millones activos (A3B), lo que confirma su naturaleza de mezcla de expertos. No se proporciona informacion sobre datos de entrenamiento, numero de tokens ni metodologia de alineacion (RLHF, DPO, etc.) en la model card.
+No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. La model card no describe tipo de transformer, mecanismo de atencion, datos de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+
+El autor indica que el repositorio es "un archivo de forks y referencias de snapshots" y que los ficheros incluidos provienen de entrenamientos independientes con licencias iniciales propias. Se menciona un snapshot de Git (`/repo.tar`) mantenido al dia para el proyecto AGPL Odyssues. No hay informacion sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento propios.
 
 ## Capacidades
 
-El repositorio en si no aporta capacidades de modelo, pero documenta el despliegue de modelos con las siguientes caracteristicas:
-
-- Tool calling / function calling mediante el parser `qwen3_coder`.
-- Razonamiento multi-paso con el parser `qwen3` y `--reasoning-parser`.
-- Modo agente con seleccion automatica de herramientas (`--enable-auto-tool-choice`).
-- Soporte de contexto largo: hasta 196608 tokens en la configuracion INT4 de Agents-A1, 172032 tokens en NVFP4 y 131072 tokens en Qwen-AgentWorld.
-- Modo solo lenguaje (`--language-model-only`) para el modelo AgentWorld.
-- Compatibilidad con backend MoE Marlin para cuantizacion NVFP4 en GPUs Blackwell.
+- No se documentan capacidades propias del modelo en la informacion disponible.
+- La model card menciona configuraciones de vLLM con `--tool-call-parser qwen3_coder`, `--reasoning-parser qwen3` y `--enable-auto-tool-choice` para los modelos referenciados (Agents-A1 y Qwen-AgentWorld-35B-A3B), lo que sugiere soporte de tool calling y modo de razonamiento en esos modelos de terceros, no necesariamente en los pesos de este repositorio.
+- No se documenta soporte multilingue, vision, audio ni agentes multi-paso para el modelo alojado.
+- No se documenta modo de pensamiento ni etiquetas think propias.
 
 ## Casos de uso
 
-- Despliegue de agentes conversacionales con vLLM en GPUs de consumo: los comandos documentados permiten servir Agents-A1 y Qwen-AgentWorld-35B-A3B con un maximo de 32 GB de VRAM, con ventanas de contexto de hasta 196608 tokens, adecuado para sesiones de agente largas con historial extenso.
-- Referencia de configuracion para vLLM en Windows: el repositorio enlaza wheels de vllm-windows y sugiere alternativas si una no funciona, util para entornos de desarrollo sin Linux nativo.
-- Instalacion de CUDA en WSL: incluye instrucciones paso a paso para instalar el toolkit CUDA optimizado para WSL sin depender de paquetes .deb, incluyendo la gestion de claves de firma de apt y la politica de rechazo de SHA1.
-- Snapshot del proyecto AGPL "Odyssues": el `repo.tar` mantiene una copia actualizada del head de Git de este proyecto, util para desarrolladores que quieran auditar o contribuir al codigo.
-- Evaluacion de cuantizaciones alternativas: compara configuraciones INT4 y NVFP4 para el mismo modelo base (Agents-A1), con parametros de memoria y longitud de contexto distintos, lo que permite decidir entre calidad y rendimiento.
-- Investigacion de modelos abliterados: la model card menciona que existen versiones abliteradas de AgentWorld con una comunidad mayor, y sugiere investigarlas, lo que puede servir para explorar variantes sin restricciones de seguridad.
+- Archivo y trazabilidad de snapshots: el repositorio puede usarse como referencia versionada de un proyecto AGPL (Odyssues) mediante el fichero `/repo.tar`, util para equipos que necesitan reproducir un estado concreto del codigo fuente.
+- Despliegue de modelos de terceros en vLLM: las ordenes de servicio incluidas sirven como plantilla para levantar Agents-A1 en GPTQ INT4 o AWQ NVFP4 con un presupuesto de 32 GB de VRAM, ajustando `--max-model-len`, `--gpu-memory-utilization` y `--kv-cache-dtype`.
+- Servicio de agentes con tool calling: las configuraciones con `--tool-call-parser qwen3_coder` y `--enable-auto-tool-choice` permiten exponer un endpoint compatible con OpenAI para agentes que invocan herramientas, siempre que se usen los modelos referenciados.
+- Entorno de pruebas en WSL: las instrucciones de instalacion de CUDA para WSL permiten montar un entorno de inferencia en Windows sin depender de paquetes .deb genericos.
+- Evaluacion de cuantizaciones NVFP4 en Blackwell consumer: la model card documenta variables de entorno (`VLLM_USE_FLASHINFER_SAMPLER=0`) y `--moe-backend marlin` para sm120 (RTX 5090) y sm121 (RTX 6000+), util para comparar rendimiento entre INT4 y NVFP4.
+- Referencia de configuracion para modelos MoE: las ordenes con `--moe-backend marlin` y `--max-num-seqs 2` sirven como punto de partida para desplegar modelos MoE de ~35B con 3B activos en GPUs de 32 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de MMLU, HumanEval, GSM8K ni otras evaluaciones, ni datos de latencia o throughput medidos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM maxima documentada: 32 GB, segun la propia model card ("Serve commands for 32GB vram maximum overhead").
-- GPU recomendadas: tarjetas Blackwell de consumo, con sm120 (RTX 5090) y sm121 (RTX 6000+ y Blackwell de datacenter) mencionadas explicitamente.
-- Backend obligatorio: para la configuracion NVFP4 se requiere `--moe-backend marlin` y la variable de entorno `VLLM_USE_FLASHINFER_SAMPLER=0`, necesarias para compressed-tensors en sm120/sm121.
-- Opciones de despliegue: vLLM como servidor principal, con soporte para WSL y Windows mediante wheels de vllm-windows.
-- Parametros de memoria: `--gpu-memory-utilization` entre 0,73 y 0,88 segun la configuracion, y `--max-num-seqs 2` para limitar la concurrencia.
-- No se proporcionan datos de latencia ni throughput estimados.
+- VRAM estimada para inferencia: no disponible para los pesos del repositorio. La model card orienta las configuraciones a un maximo de 32 GB de VRAM para los modelos referenciados.
+- GPU recomendadas: no disponible de forma especifica. La model card menciona sm120 (RTX 5090) y sm121 (RTX 6000+ y Blackwell de datacenter) para las configuraciones NVFP4.
+- Cabe en consumer GPU: si, segun la model card, en GPUs de 32 GB o menos con cuantizacion INT4 o NVFP4 de los modelos referenciados (por ejemplo, RTX 5090).
+- Opciones de despliegue: vLLM (con wheels de vllm-windows para Windows), con `--tensor-parallel-size 1`, `--gpu-memory-utilization` entre 0,73 y 0,88, `--kv-cache-dtype fp8` o `fp8_e5m2` y `--max-num-seqs 2`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, por lo que no procede una comparativa directa con alternativas. Los modelos referenciados (Agents-A1 y Qwen-AgentWorld-35B-A3B) pertenecen a la familia Qwen3, pero no se dispone de datos de rendimiento propios para contrastarlos con otros modelos de su categoria.
+No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones propias que permitan comparar este repositorio con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: se trata de un archivo de referencias y snapshots, por lo que no ofrece capacidades de generacion propias.
-- Licencia AGPL-3.0: impone obligaciones de copyleft para cualquier uso comercial o distribucion derivada, lo que puede ser restrictivo en entornos empresariales.
-- Dependencia de modelos de terceros: los comandos de despliegue apuntan a repositorios externos (compute1, cyankiwi, groxaxo, protoLabsAI) cuya disponibilidad y licencias no estan garantizadas.
-- Sin validacion comunitaria: el repositorio registra 0 descargas y 0 likes, por lo que no hay evidencia de que las configuraciones hayan sido probadas por terceros.
-- Sin idiomas documentados: no se especifican los idiomas soportados por los modelos referenciados.
-- Riesgo de obsolescencia: las instrucciones de instalacion de CUDA y las politicas de apt mencionadas estan fechadas y pueden quedar desactualizadas (por ejemplo, el aviso de rechazo de claves SHA1 a partir de febrero de 2026).
-- Sin garantias de rendimiento: no se aportan benchmarks ni mediciones de latencia, por lo que el rendimiento real en hardware concreto es desconocido.
+- El repositorio se describe como un archivo de forks y snapshots, no como un modelo entrenado de forma independiente; su uso como modelo de inferencia no esta documentado.
+- No hay informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma.
+- La licencia AGPL-3.0 impone obligaciones de copyleft: cualquier uso en red puede requerir la publicacion del codigo fuente derivado. Es una restriccion relevante para uso comercial en produccion.
+- La model card advierte de que los ficheros provienen de entrenamientos independientes con licencias iniciales propias, lo que puede implicar obligaciones adicionales no detalladas.
+- Las configuraciones de vLLM citadas corresponden a modelos de terceros (Agents-A1, Qwen-AgentWorld-35B-A3B) y no garantizan compatibilidad con los pesos alojados en este repositorio.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
+- No se especifica el contenido exacto de los 15,8 GB de safetensors ni su correspondencia con los modelos mencionados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sHEL1562/shelling
-- Documentacion y tooling: https://docs.shel.sh/
-- Wheels de vllm-windows: https://github.com/SystemPanic/vllm-windows/releases
-- Modelo referenciado (INT4): https://huggingface.co/compute1/Agents-A1-GPTQ-INT4-Sym
-- Modelo referenciado (NVFP4): https://huggingface.co/cyankiwi/Agents-A1-AWQ-NVFP4
-- Modelo referenciado (AgentWorld): https://huggingface.co/groxaxo/Qwen-AgentWorld-35B-A3B-GPTQ-Pro-Int4
-- Configuracion de referencia para NVFP4: https://huggingface.co/protoLabsAI/Agents-A1-NVFP4
+- Repositorio en Hugging Face: https://huggingface.co/sHEL1562/shelling
+- Documentacion del autor: https://docs.shel.sh/
+- Wheels de vLLM para Windows: https://github.com/SystemPanic/vllm-windows/releases
+- Referencia de configuracion NVFP4 en sm120: https://huggingface.co/protoLabsAI/Agents-A1-NVFP4
+- Repositorio de CUDA para WSL: https://developer.download.nvidia.com/compute/cuda/repos/wsl-ubuntu/x86_64/
+- Nota sobre la politica de firmas SHA1 de APT: https://neilzone.co.uk/2026/01/dealing-with-apts-warning-policy-will-reject-signature-within-a-year-see---audit-for-details/

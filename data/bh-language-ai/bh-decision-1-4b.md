@@ -2,86 +2,104 @@
 
 ## Resumen
 
-BH-Decision-1-4B es un modelo de generación de texto anunciado por BH-Language-AI, orientado a la toma de decisiones (decision-making) y centrado en el idioma bosnio (código `bs`). Según su propia model card, el modelo se encuentra en estado "NIJE TRENIRAN" (no entrenado): las ponderaciones no existen y la ficha publicada es una tarjeta de proyecto, no un artefacto desplegable. La generación indicada es la 1 y el tamaño nominal es de 4B parámetros, dentro de una nomenclatura `bh-decision-{generacion}-{tamano}` que el autor describe como esquema aprobado v3.
+BH-Decision-1-4B es un modelo de 4.000 millones de parámetros derivado de morriszjm/Tacit-4B mediante ajuste LoRA/rsLoRA, desarrollado por BH-Language-AI para toma de decisiones estructurada en bosnio (variante ijekavica) e inglés. A diferencia de un modelo conversacional, no genera texto libre: devuelve JSON legible por máquina con una decisión, una lista ordenada de opciones, puntuaciones, evaluación de riesgo y nivel de confianza.
 
-El proyecto se atribuye a una colaboración entre "Kolektiv" y "Gamatrade", y menciona una colección denominada BH-Decision con referencias de "FAZE 1" (fase 1) y modelos "učitelji/baseline" (profesores/línea base). La base objetivo del entrenamiento figura como "TBD" (por determinar) y se aclara explícitamente que `Tacit-4B` es solo un benchmark experimental y no el fundamento del modelo.
+El modelo está pensado para integrarse en agentes y sistemas empresariales que necesitan clasificar peticiones, priorizar alternativas o evaluar riesgos de forma reproducible. Su entrenamiento se realizó sobre 7.849 ejemplos en el supercomputador europeo LUMI, con LoRA de rango 32 durante 4 épocas. En una evaluación held-out de 20 ejemplos (19 puntuados), el modelo base obtuvo 16/19 (84%) y esta versión 18/19 (95%) en modo readout especializado.
 
-La relevancia actual es limitada desde el punto de vista práctico: no hay pesos, no hay resultados de evaluación y no hay datos de entrenamiento publicados. Su interés es documental, como declaración de intenciones de un proyecto de modelado en bosnio con enfoque en decisiones, y como referencia de nomenclatura y gobernanza de publicación (las ponderaciones se liberarán solo tras un entrenamiento aprobado y una evaluación verificada).
+Su relevancia actual radica en ocupar un nicho poco cubierto: toma de decisiones estructurada con salida JSON calibrada (Brier 0,033) en un idioma de bajos recursos como el bosnio, con licencia Apache 2.0 y un tamaño que permite despliegue en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no especifica transformer, MoE ni otra familia) |
-| Parametros totales | 4B (nominal, según el nombre del modelo; no hay pesos publicados) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (derivado de morriszjm/Tacit-4B, adaptado con LoRA/rsLoRA) |
+| Parametros totales | 4B (según el nombre del modelo y el modelo base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bosnio (`bs`) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el repo ocupa 0,3 GB, lo que sugiere adaptadores LoRA, no pesos completos) |
+| Idiomas soportados | bs (bosnio, ijekavica), en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (las ponderaciones no existen según la model card) |
+| Formato de pesos | safetensors (adaptadores LoRA sobre el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. La model card no indica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura híbrida o cualquier otra variante. Tampoco se especifican el número de capas, la dimensionalidad del embedding, el mecanismo de atención ni la longitud de contexto objetivo.
+El modelo parte de morriszjm/Tacit-4B, un transformer de 4.000 millones de parámetros, y se ajusta mediante LoRA con rsLoRA de rango 32 y alpha 64, tasa de aprendizaje 1e-4 con decaimiento coseno, durante 4 épocas. El entrenamiento se ejecutó en el supercomputador europeo LUMI. Los pesos del modelo base no se re-suben al repositorio: el repo de 0,3 GB contiene únicamente los adaptadores.
 
-Respecto al entrenamiento, la tarjeta indica que el modelo no ha sido entrenado ("NIJE TRENIRAN") y que la base objetivo está por determinar ("TBD"). Se menciona una colección BH-Decision con referencias de fase 1 y modelos profesores o líneas base, lo que sugiere una posible estrategia de destilación o de comparación contra baselines, pero no se aportan detalles sobre el volumen de tokens, la composición del dataset, el uso de RLHF/DPO ni ninguna innovación técnica concreta. La publicación de pesos queda condicionada a un entrenamiento aprobado y a una evaluación verificada.
+Los datos de entrenamiento provienen del mix v10 con 7.849 ejemplos, orientados a tareas de decisión estructurada: triaje de peticiones, clasificación de riesgo, ranking multicriterio, comparación de alternativas y priorización. La evaluación se realizó sobre el conjunto `bs-decision-heldout-v01` (20 ejemplos no vistos, 19 puntuados). El modelo opera en un modo readout especializado: puntúa directamente las opciones ofrecidas en un único forward pass, sin generar texto ni parsearlo posteriormente, lo que permite obtener probabilidades calibradas (Brier 0,033).
 
 ## Capacidades
 
-- Generación de texto: la pipeline declarada es `text-generation`, aunque no hay pesos que permitan verificarla.
-- Toma de decisiones: la etiqueta `decision-making` indica el dominio previsto, sin especificación de tareas concretas.
-- Multilingüismo: limitado al bosnio (`bs`) según el campo `language`; no se declaran otros idiomas.
+- Toma de decisiones estructurada con salida JSON: decisión, ranking de opciones, puntuaciones, riesgo y confianza.
+- Triaje de peticiones y clasificación de riesgo.
+- Ranking multicriterio y comparación de alternativas.
+- Priorización de opciones.
+- Modo readout de un solo forward pass con confianza calibrada.
+- Soporte multilingüe limitado a bosnio (ijekavica) e inglés.
+- Integración en agentes y aplicaciones empresariales mediante salida JSON parseable.
+- No soporta generación de texto libre ni justificaciones textuales (formato estricto 4/20 en generación).
 - Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere intención de despliegue vía Inference Endpoints, pero sin pesos no es operativo.
+- Visión, audio o modo thinking: no disponible.
 
 ## Casos de uso
 
-- Evaluación de viabilidad de proyectos en bosnio: el modelo se podría emplear, una vez entrenado, para clasificar o recomendar decisiones en flujos de negocio en lengua bosnia; actualmente no es posible porque no hay pesos.
-- Investigación sobre modelado en lenguas de bajos recursos: sirve como referencia de esquema de nomenclatura y de gobernanza de publicación para equipos que trabajen con bosnio.
-- Benchmark de comparación contra líneas base: la mención a `Tacit-4B` como benchmark experimental permite plantear experimentos comparativos, aunque el modelo en sí no está disponible.
-- Destilación desde modelos profesores: la referencia a "učitelji" (profesores) sugiere un caso de uso futuro de destilación hacia un modelo de 4B especializado en decisiones.
-- Documentación de políticas de liberación: la tarjeta ejemplifica un flujo de publicación condicionada a entrenamiento aprobado y evaluación verificada, útil como plantilla de gobernanza.
-- Integración en pipelines de generación de texto vía `transformers`: prevista por la librería declarada, pero no ejecutable hasta que existan ponderaciones.
+- Triaje de peticiones en atención al cliente: el modelo recibe el texto de la solicitud y una lista de categorías, y devuelve la categoría seleccionada con su nivel de confianza y riesgo, permitiendo enrutar automáticamente tickets sin parseo de texto libre.
+- Clasificación de riesgo en back office: ante solicitudes financieras o legales, el modelo puntúa el nivel de riesgo con calibración medida (Brier 0,033 en held-out), adecuado para flujos que requieren umbrales de confianza.
+- Ranking multicriterio en procesos de selección o compras: se ofrecen varias alternativas con sus atributos y el modelo devuelve el orden con puntuaciones, útil para sistemas de recomendación internos.
+- Priorización de tareas en agentes autónomos: el agente llama al modelo con la lista de acciones candidatas y obtiene la acción priorizada en JSON, integrándose en bucles multi-paso.
+- Sistemas de decisión en bosnio: aplicaciones dirigidas al mercado bosnio (ijekavica) que necesitan clasificación y decisión con un modelo que cubre ese idioma, poco presente en modelos generalistas.
+- Automatización de comparativas de producto: dado un conjunto de opciones con atributos, el modelo genera el ranking y la justificación numérica (scores) para paneles de decisión.
+- Evaluación de alternativas en pipelines de CI/CD de decisión: al devolver JSON estructurado, puede encadenarse con validadores y reglas de negocio sin post-procesado de lenguaje natural.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación held-out: 20 ejemplos no vistos, 19 puntuados. El output es un readout (un único forward pass, sin parseo de texto).
+
+| Modelo | q1 | q2 | q3 | Generación |
+|---|---|---|---|---|
+| stock Tacit-4B | 16/19 (84%) | 13/19 | 15/19 | 7/19 |
+| v1.1 (mix v9) | 17/19 (89%) | 16/19 | 17/19 | 6/19 |
+| v0.5-rc (este modelo) | 18/19 (95%) | 16/19 | 18/19 | 5/19 |
+
+El único fallo consistente es el ejemplo 013 (entrada sin sentido; el readout de elección no puede abstenerse estructuralmente). Calibración medida: Brier 0,033 en held-out v1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al no existir pesos, no se puede calcular. Como referencia teórica para un modelo denso de 4B, la inferencia en FP16 requeriría del orden de 8 GB de VRAM solo para pesos, y en cuantización de 4 bits del orden de 2-3 GB, pero estos valores no están confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; no verificable sin pesos.
-- Opciones de despliegue: la librería declarada es `transformers` y la etiqueta `endpoints_compatible` apunta a Inference Endpoints; no se confirman vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de 4B parámetros, en FP16 rondaría 8-10 GB y en cuantización de 4 bits aproximadamente 2,5-3 GB (estimación basada en el tamaño, no reportada por el autor).
+- GPU recomendadas: no disponible. El autor indica que el modelo hermano bh-decision-1-2b funciona en CPU; para el 4B no se especifica.
+- Cabe en GPU de consumo: previsiblemente sí en tarjetas con 8 GB o más en cuantización, aunque no está confirmado por el autor.
+- Opciones de despliegue: el autor documenta la librería `anyjev` (`Tacit.from_pretrained(...)`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. El modo readout de un solo forward pass reduce la latencia frente a generación con parseo, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (held-out) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BH-Decision-1-4B | 4B (nominal) | no disponible | bs | Apache 2.0 | Sin pesos publicados |
-| Tacit-4B | 4B (según denominación) | no disponible | no disponible | no disponible | Citado como benchmark experimental, sin datos adicionales |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BH-Decision-1-4B (este) | 4B | no disponible | 18/19 (95%) readout | Apache 2.0 | Hugging Face |
+| bh-decision-2-4b | 4B | no disponible | mismos pesos (Gen 2 trace) | Apache 2.0 | Hugging Face |
+| bh-decision-1-2b | 2B | no disponible | 13/19, ejecutable en CPU | no disponible | Hugging Face |
+| stock Tacit-4B | 4B | no disponible | 16/19 (84%) readout | no disponible | Hugging Face |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría. La única referencia interna es `Tacit-4B`, descrito por el autor como benchmark experimental y no como base del modelo.
+No se dispone de comparativas con modelos generalistas de toma de decisiones en bosnio; no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo no está entrenado: la model card indica explícitamente "NIJE TRENIRAN" y que las ponderaciones no existen. No es desplegable ni evaluable.
-- No hay datos de arquitectura, contexto, tokenizador ni dataset; cualquier uso en producción es inviable en el estado actual.
-- Riesgo de alucinación: no evaluable al no existir pesos ni evaluaciones publicadas.
-- Sesgos conocidos: no disponible; no se han documentado análisis de sesgo.
-- Limitación de idioma: cobertura declarada únicamente del bosnio (`bs`), sin evidencia de robustez multilingüe.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero al no haber pesos publicados la licencia no tiene efecto práctico todavía.
-- Gobernanza: la publicación de pesos está condicionada a un entrenamiento aprobado y a una evaluación verificada, por lo que la disponibilidad futura no está garantizada.
-- Fecha de creación y actualización muy próximas (13 de noviembre de 2026), lo que sugiere una tarjeta preliminar sin desarrollo posterior documentado.
+- El readout de elección no se abstiene ante entradas sin sentido (fallo estructural en el ejemplo 013).
+- No soporta generación libre: el formato estricto solo se cumple en 4/20 casos.
+- La calibración (Brier 0,033) se midió únicamente en held-out v1; fuera de distribución no es fiable.
+- Comparte pesos con bh-decision-2-4b (Gen 2 trace), por lo que no son modelos independientes.
+- El repositorio contiene adaptadores LoRA (0,3 GB), no pesos completos: requiere cargar el modelo base morriszjm/Tacit-4B.
+- Los mirrors en GitCode, AtomGit y CSDN no se actualizan; pueden contener versiones desactualizadas del tokenizer (corrección del 2026-12-05).
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base morriszjm/Tacit-4B tiene licencia no disponible en la información proporcionada y debe verificarse antes de producción.
+- Riesgo de alucinación: no evaluado; el modo readout puntúa opciones ofrecidas, lo que reduce la generación libre pero no elimina errores de puntuación.
+- Cobertura lingüística limitada a bosnio ijekavica e inglés.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bh-decision-1-4b
-- Perfil del autor: https://huggingface.co/BH-Language-AI
-- Referencia interna a `Tacit-4B`: no disponible (mencionado en la model card sin enlace)
-- Paper, blog, repositorio o demo: no disponible
+- Hugging Face: https://huggingface.co/BH-Language-AI/bh-decision-1-4b
+- Modelo hermano 2B: https://huggingface.co/BH-Language-AI/bh-decision-1-2b
+- Modelo hermano 4B Gen 2: https://huggingface.co/BH-Language-AI/bh-decision-2-4b
+- Repositorio GitHub: https://github.com/BH-Language-AI/bh-decision
+- Benchmark cua (ScreenSpot-Pro): https://github.com/gamai-io/cua
+- DOI benchmark cua: https://doi.org/10.5281/zenodo.24732632
+- DOI gama-mandate: https://doi.org/10.5281/zenodo.24732646
+- Modelo base: morriszjm/Tacit-4B (referenciado en la model card)

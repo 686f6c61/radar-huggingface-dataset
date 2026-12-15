@@ -5,16 +5,16 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/szl-formulas",
   "created_at": "2026-11-26T03:42:01.000Z",
-  "updated_at": "2026-12-08T02:47:18.000Z",
+  "updated_at": "2026-12-15T00:52:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": "kernels",
   "languages": [],
   "tags": [
-    "szl-estate",
-    "estate",
-    "tooling",
+    "szl-holdings",
+    "doi:10.5281/zenodo.24239653",
+    "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
@@ -36,31 +36,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "SZLHOLDINGS/szl-formulas · Hugging Face",
-      "url": "https://huggingface.co/SZLHOLDINGS/szl-formulas",
-      "snippet": "The 21 canonical SZL formulas — pure, typed, stdlib-only — as a get_kernel-discoverable offline governance kernel, each carrying its verbatim PROOF-STATUS. From SZL Holdings."
-    },
-    {
-      "title": "GitHub - szl-holdings/szl-formulas: Canonical GitHub source for the szl ...",
-      "url": "https://github.com/szl-holdings/szl-formulas",
-      "snippet": "Software kernel for SZL formula composition. Not a model. No weights."
-    },
-    {
-      "title": "SZL Holdings · GitHub",
-      "url": "https://github.com/szl-holdings",
-      "snippet": "Governed AI infrastructure for inspectable decisions: source, runtime state, receipts, and proof boundaries. - SZL Holdings"
-    },
-    {
-      "title": "SZLHOLDINGS (SZL Holdings) - Hugging Face",
-      "url": "https://huggingface.co/SZLHOLDINGS/models",
-      "snippet": "Org profile for SZL Holdings on Hugging Face, the AI community building the future."
-    },
-    {
-      "title": "SZL Holdings Docs",
-      "url": "https://szl-holdings.github.io/docs-site/",
-      "snippet": "What is SZL? SZL Holdings builds governed-AI infrastructure: an anatomy of composable organs that turns a model from a thing that evaluates into an agent that acts under proof."
-    }
-  ]
+  "sources": []
 }

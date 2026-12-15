@@ -2,115 +2,117 @@
 
 ## Resumen
 
-Rishe models es una coleccion de cuatro modelos ONNX especializados en procesamiento de lenguaje natural para persa (farsi), desarrollada por MahdiAlikhah como parte del motor Rishe, escrito en Rust. Cada tarea se distribuye como un pack independiente: etiquetado morfosintactico (POS), reconocimiento de entidades nombradas (NER), deteccion de ezafe y analisis de dependencias. Todos comparten el mismo codificador, `HooshvareLab/albert-fa-zwnj-base-v2`, afinado de forma separada para cada tarea y exportado a ONNX en fp32.
+Rishe models es un conjunto de paquetes de modelos ONNX para procesamiento de lenguaje natural en persa (farsi), desarrollado por MahdiAlikhah como parte de Rishe, un motor de NLP escrito en Rust. El repositorio agrupa cuatro tareas linguisticas independientes (etiquetado de partes de la oracion, reconocimiento de entidades nombradas, deteccion de ezafe y analisis de dependencias) y un paquete fusionado que sirve las tres primeras desde un unico backbone compartido, ademas de dos paquetes de embeddings estaticos de palabras en persa.
 
-El interes de esta publicacion reside en su enfoque de despliegue ligero: packs de entre 44,8 y 48,1 MB que pueden ejecutarse con ONNX Runtime o con tract, sin necesidad de GPU, lo que facilita su integracion en herramientas de linea de comandos, servicios embebidos o pipelines de procesamiento de texto persa. Frente a alternativas como Hazm o Shekar, los resultados reportados por el autor muestran mejoras notables en NER (94,05 F1 exact-span en PEYMA) y ezafe (94,86 F1), aunque el analisis de dependencias se situa en un rango compacto, no en el estado del arte.
+Todos los clasificadores de tarea se basan en el encoder `HooshvareLab/albert-fa-zwnj-base-v2`, con unos 11,7 millones de parametros, y se exportan a ONNX en fp32 para su ejecucion con ONNX Runtime o tract. El paquete `merged-compact` integra las cabezas de POS, NER y ezafe sobre un mismo encoder, reduciendo el tamano de 135 MB a 45,1 MB con una perdida media de 0,0068 puntos de F1.
 
-La licencia es Apache-2.0 para POS, NER y ezafe, mientras que el pack de dependency parsing se publica bajo CC BY-SA 4.0, un detalle relevante para uso comercial. El repositorio tiene un tamano de 0,2 GB y no registra descargas ni likes en el momento de la consulta.
+La relevancia del proyecto radica en su enfoque en eficiencia y despliegue ligero: los paquetes son pequenos (entre 42 y 48 MB cada uno), se pueden usar de forma independiente y estan pensados para integrarse en un motor Rust sin dependencias pesadas. Los resultados publicados en tareas de POS, NER y ezafe superan a herramientas de referencia como Hazm y Shekar en varios conjuntos de datos persas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ALBERT, base `HooshvareLab/albert-fa-zwnj-base-v2`) con cabezas de clasificacion por token y biaffine para dependencias |
-| Parametros totales | no disponible (modelo base ALBERT; tamano de pesos ~44,8-48,1 MB por pack en fp32) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 192 tokens para POS, NER y depparse; 128 tokens para ezafe |
-| Tipos de cuantizacion | no disponible (exportado en fp32; el autor no documenta variantes cuantizadas) |
+| Arquitectura | ALBERT (encoder transformer) para tareas; Word2Vec skip-gram para embeddings |
+| Parametros totales | Aproximadamente 11,7 M en el backbone ALBERT (cada paquete de tarea) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 192 tokens (POS, NER, depparse); 128 tokens (ezafe) |
+| Tipos de cuantizacion | No disponible (exportacion en fp32 ONNX) |
 | Idiomas soportados | Persa (fa) |
-| Licencia | Apache-2.0 (POS, NER, ezafe); CC BY-SA 4.0 (dependency parsing) |
-| Formato de pesos | ONNX (model.onnx), tokenizer.json, tokenizer_config.json, labels.json, metrics.json |
-| Libreria de inferencia | onnxruntime (tambien compatible con tract) |
-| Tamano del repositorio | 0,2 GB (los cuatro packs suman ~182 MB) |
-| Fecha de creacion | 2026-10-24 |
-| Ultima actualizacion | 2026-11-03 |
+| Licencia | Apache-2.0 (packs de tareas POS, NER, ezafe y merged); CC BY-SA 4.0 (depparse y embeddings) |
+| Formato de pesos | ONNX (fp32); embeddings en `.vec` (texto word2vec) y `.rvec` (binario compacto, IEEE 754 binary16) |
 
 ## Arquitectura y entrenamiento
 
-Los cuatro packs comparten el codificador ALBERT persa `HooshvareLab/albert-fa-zwnj-base-v2`, un transformer encoder con tokenizacion adaptada a ZWNJ (zero-width non-joiner). Para POS, NER y ezafe se anade una cabeza de clasificacion a nivel de palabra: cuando una palabra se divide en varios subtokens, la prediccion se toma del primer subtoken. Estos tres packs usan lote de tamano 1 con eje de secuencia dinamico. El parser de dependencias emplea una cabeza biaffine para puntuar arcos y un clasificador de relaciones condicionado por la cabeza, con decodificacion mediante el algoritmo de Chu-Liu/Edmonds (MST de raiz unica) y eje de palabras dinamico sobre una secuencia fija de 192 tokens.
+Los cuatro paquetes de tareas parten del encoder `HooshvareLab/albert-fa-zwnj-base-v2`, un ALBERT preentrenado en persa. El autor ajusto un modelo por tarea y exporto cada uno a ONNX en fp32. Los clasificadores de tokens usan tamano de lote 1 con eje de secuencia dinamico; el analizador de dependencias emplea una secuencia fija de 192 tokens con eje de palabras dinamico. El paquete `merged-compact` entrena conjuntamente las cabezas de POS, NER y ezafe sobre un unico encoder, exportado como un grafo con tres salidas, de modo que el encoder se almacena una sola vez.
 
-El entrenamiento se realizo por tarea. POS se entreno sobre las particiones de train de UD Persian Seraji y UD-PerDT, evaluando por separado en cada test. NER uso el dataset `AliFartout/PEYMA-ARMAN-Mixed` con sus splits train/validation/test, mas una evaluacion solo con PEYMA. Ezafe se entreno con `MahtaFetrat/HomoRich-G2P-Persian`, barajado, escaneando las primeras 150.000 filas y conservando hasta 100.000 para entrenamiento; las etiquetas provienen del marcador ezafe `1` en `Mapped Phoneme`, descartando filas con desajuste entre grafemas y fonemas. El parser de dependencias se entreno 10 epocas, lote 16, AdamW con tasa 2e-5, warmup/decay lineal y semilla 42, seleccionando la mejor epoca (8) por LAS de desarrollo. Los packs compactos anteriores usaron 6 epocas para POS, 5 para NER y 3 para ezafe, con tasa 3e-5 y semilla 42 en una sola GPU. No se documenta uso de RLHF ni DPO.
+Los embeddings estaticos son modelos Word2Vec skip-gram de 300 dimensiones. La version v2 se entreno sobre 150.000 articulos de Wikipedia persa: 3.830.930 frases, 57.661.561 tokens y 15 epocas, con un vocabulario de 68.144 palabras. La version v1 se entreno sobre 30.000 articulos con 38.864 palabras. La v2 se distribuye tanto en formato texto `.vec` como en `.rvec`, un binario compacto que almacena cada valor como IEEE 754 binary16 y lo decodifica a `f32` al cargar. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion adicionales.
 
 ## Capacidades
 
-- Etiquetado POS con 16 etiquetas UPOS sobre texto persa.
-- Reconocimiento de entidades nombradas con 21 etiquetas BIO que cubren DAT, EVE, FAC, LOC, MON, ORG, PCT, PER, PRO y TIM.
-- Deteccion de ezafe (marcador morfologico persa) con dos clases: `NO_EZAFE` y `EZAFE`.
-- Analisis de dependencias sintacticas con 45 relaciones Universal Dependencies, incluyendo puntuacion.
-- Ejecucion en CPU mediante ONNX Runtime o tract, sin requerir GPU.
-- Procesamiento a nivel de palabra con manejo de subtokens y ZWNJ.
-- No incluye generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni modo thinking.
-- No documenta capacidades de agentes ni razonamiento multi-paso.
+- Etiquetado de partes de la oracion (POS) con 16 etiquetas UPOS.
+- Reconocimiento de entidades nombradas (NER) con 21 etiquetas BIO.
+- Deteccion de ezafe (marcador gramatical persa) con dos etiquetas: `NO_EZAFE` y `EZAFE`.
+- Analisis de dependencias sintacticas con 45 relaciones UD (Universal Dependencies), mediante arbol de expansion maxima de raiz unica (single-root MST).
+- Embeddings estaticos de palabras en persa de 300 dimensiones (68.144 palabras en v2).
+- Ejecucion via ONNX Runtime o tract, sin necesidad de framework de deep learning completo.
+- Paquete fusionado que sirve POS, NER y ezafe simultaneamente desde un unico backbone.
+- No se mencionan capacidades de generacion de texto, razonamiento, codigo, vision ni tool calling; el modelo es exclusivamente de analisis linguistico.
 
 ## Casos de uso
 
-- **Preprocesado linguistico para buscadores en persa**: el pack POS y el de dependencias permiten enriquecer indices con informacion morfosintactica y relaciones sintacticas, mejorando la precision de consultas sobre texto farsi.
-- **Extraccion de entidades en noticias y documentos**: el pack NER, con 21 etiquetas BIO y F1 exact-span de 94,05 en PEYMA, sirve para poblar bases de datos de personas, organizaciones, lugares y fechas a partir de corpus periodisticos persas.
-- **Anotacion asistida de corpus UD**: el parser de dependencias y el etiquetador POS pueden generar preanotaciones para revisores humanos en proyectos de treebanks persas, reduciendo el coste de anotacion manual.
-- **Correccion y normalizacion de texto persa**: la deteccion de ezafe ayuda a desambiguar la pronunciacion y la morfologia en sistemas de texto-a-voz o en correctores ortograficos que necesitan conocer la vocalizacion implicita.
-- **Analisis de sentimiento y mineria de opiniones**: combinar POS y NER permite identificar sujetos y objetos de opinion en resenas y redes sociales en farsi, alimentando clasificadores posteriores.
-- **Integracion en herramientas CLI y servicios embebidos**: al ser packs ONNX de ~45 MB ejecutables en CPU con tract, encajan en utilidades de linea de comandos o microservicios con recursos limitados, sin dependencias de GPU.
-- **Investigacion en NLP persa**: los packs permiten reproducir y comparar resultados frente a Hazm, Shekar o spaCy en tareas concretas, con metricas publicadas y manifiesto de hashes para verificar integridad.
+- Analisis morfosintactico en pipelines de NLP persa: el paquete `pos-compact` etiqueta cada token con su categoria gramatical (16 etiquetas UPOS), adecuado para preprocesar corpus persas antes de tareas de extraccion o clasificacion.
+- Extraccion de entidades en documentos persas: `ner-compact` identifica entidades nombradas con esquema BIO (21 etiquetas), util para indexar nombres de personas, organizaciones y lugares en buscadores o sistemas de informacion.
+- Correccion y anotacion de ezafe: el paquete `ezafe-compact` detecta la presencia del ezafe en texto persa, relevante para sistemas de sintesis de voz (G2P) y para herramientas de ensenanza del idioma.
+- Analisis sintactico de oraciones persas: `depparse-compact` genera arboles de dependencias con 45 relaciones UD, aplicable a la construccion de treebanks, analisis de sentimiento basado en estructura o extraccion de relaciones.
+- Procesamiento ligero en produccion: los paquetes ONNX de 45 MB se ejecutan con ONNX Runtime o tract en entornos con recursos limitados, sin GPU, integrandose en servicios Rust o microservicios.
+- Similitud lexica y busqueda semantica en persa: los embeddings Word2Vec de 300 dimensiones permiten calcular similitud entre palabras, expandir consultas o alimentar clasificadores ligeros sobre texto persa.
+- Paquete fusionado para aplicaciones multianaliticas: `merged-compact` ofrece POS, NER y ezafe en una sola pasada con un unico encoder, reduciendo el coste de descarga y memoria en aplicaciones que necesitan las tres tareas a la vez.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en los mismos conjuntos de test usados en los benchmarks de Rishe.
+Resultados de los paquetes de tarea individuales (cada modelo evaluado por separado):
 
-| Tarea | Dataset | Rishe | Shekar | Hazm |
+| Tarea | Conjunto de datos | Rishe | Shekar | Hazm |
 |---|---|---|---|---|
-| POS micro F1 | UD-Seraji | **94,89** | 82,50 | 90,66 |
-| POS micro F1 | UD-PerDT | 96,80 | **97,39** | 84,90 |
-| NER exact-span F1 | PEYMA test | **94,05** | 57,14 | N/A |
-| NER entity F1 | PEYMA+Arman mixed | **92,48** | N/A | N/A |
-| Ezafe F1 | HomoRich held-out | **94,86** | N/A | N/A |
+| POS micro F1 | UD-Seraji | 94,89 | 82,50 | 90,66 |
+| POS micro F1 | UD-PerDT | 96,80 | 97,39 | 84,90 |
+| NER exact-span F1 | PEYMA test | 94,05 | 57,14 | N/A |
+| NER entity F1 | PEYMA+Arman mixed | 92,48 | N/A | N/A |
+| Ezafe F1 | HomoRich held-out | 94,86 | N/A | N/A |
 
-Analisis de dependencias (MST de raiz unica, puntuacion incluida):
+Resultados de `merged-compact` (un backbone, tres cabezas) frente a los paquetes separados:
+
+| Tarea | Conjunto de datos | merged | paquete separado | delta |
+|---|---|---|---|---|
+| POS micro F1 | UD-Seraji | 94,04 | 94,89 | -0,85 |
+| POS micro F1 | UD-PerDT | 96,96 | 96,80 | +0,16 |
+| NER entity F1 | PEYMA+Arman mixed | 92,68 | 92,48 | +0,20 |
+| Ezafe F1 | HomoRich held-out | 93,34 | 94,86 | -1,52 |
+
+Analisis de dependencias (single-root MST, puntuacion incluida):
 
 | Treebank de test | UAS | LAS | LAS sin puntuacion |
 |---|---:|---:|---:|
 | UD-Seraji | 85,38 | 77,99 | 78,18 |
 | UD-PerDT | 91,84 | 87,31 | 87,33 |
 
-Medias y desviacion estandar muestral en semillas 42, 43 y 44: LAS 76,70 ± 1,18 en Seraji y 87,71 ± 0,43 en PerDT. El parser publicado corresponde a la semilla 42. Segun el autor, se situa por debajo de Hazm a escala BERT y de spaCy `trf`, y por encima de spaCy compacto `sm` en PerDT.
+Media ± desviacion tipica muestral de LAS sobre semillas 42, 43 y 44: 76,70 ± 1,18 en Seraji y 87,71 ± 0,43 en PerDT. El parser publicado corresponde a la semilla 42. Segun el autor, queda por debajo de Hazm y spaCy `trf` (escala BERT) y por encima de spaCy `sm` en PerDT.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; los packs estan exportados en fp32 y pensados para CPU.
-- GPU recomendadas: no aplica; cualquier GPU compatible con ONNX Runtime podria usarse, pero no es el escenario documentado.
-- Cabe en GPU de consumo: si, aunque el uso previsto es CPU; el tamano de pesos (~45 MB por pack) es trivial para cualquier GPU moderna.
-- Opciones de despliegue: ONNX Runtime (CPUExecutionProvider) y tract, el runtime que usa Rishe internamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor remite a `scripts/benchmark_modelpack.py` del repositorio Rishe para benchmarks de runtime, sin cifras publicadas en la model card.
-- Memoria en disco: ~182 MB para los cuatro packs; ~45-48 MB por pack individual.
+- VRAM estimada: los paquetes de tarea son ONNX fp32 de 44,8 a 48,1 MB; la inferencia puede ejecutarse en CPU sin GPU dedicada. No se dispone de cifras de VRAM especificas en la informacion proporcionada.
+- GPU recomendadas: no disponible; el diseno ONNX Runtime/tract sugiere despliegue en CPU como escenario principal.
+- Cabe en GPU de consumo: si, con amplio margen, dado el tamano reducido de los modelos (aproximadamente 11,7 M de parametros).
+- Opciones de despliegue: ONNX Runtime y tract (motor usado internamente por Rishe). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelos de analisis.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Los embeddings se cargan con `rishe.Embeddings` sin ONNX; el paquete v2 ocupa 42 MB en `.rvec` y 236 MB en `.vec`, y el v1 ocupa 135 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | POS (Seraji) | NER (PEYMA) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Rishe models | ALBERT + cabezas ONNX | no disponible (~45 MB/pack) | 192 (128 ezafe) | 94,89 F1 | 94,05 F1 | Apache-2.0 / CC BY-SA 4.0 (depparse) | Hugging Face, ONNX |
-| Hazm | Pipeline NLP persa | no disponible | no disponible | 90,66 F1 | N/A | no disponible | Open source |
-| Shekar | Pipeline NLP persa | no disponible | no disponible | 82,50 F1 (Seraji) / 97,39 (PerDT) | 57,14 F1 | no disponible | Open source |
-| spaCy (modelos persas) | Pipeline NLP | variable (`sm`, `trf`) | no disponible | no disponible | no disponible | MIT (spaCy) | Open source |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento (POS/KНER) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Rishe (paquetes ONNX) | ALBERT fine-tuned por tarea | ~11,7 M | 192 / 128 tokens | POS Seraji 94,89; NER PEYMA 94,05 | Apache-2.0 / CC BY-SA 4.0 | Hugging Face, ONNX |
+| Hazm | Herramienta NLP persa | No disponible | No disponible | POS Seraji 90,66; PerDT 84,90 | No disponible | Libreria Python |
+| Shekar | Herramienta NLP persa | No disponible | No disponible | POS Seraji 82,50; PerDT 97,39; NER PEYMA 57,14 | No disponible | Libreria Python |
+| spaCy `trf` (persa) | Transformer | No disponible | No disponible | Superior a Rishe en depparse segun el autor | No disponible | Libreria Python |
+
+Los datos de parametros, contexto y licencia de Hazm, Shekar y spaCy `trf` no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta persa (fa); no hay capacidades multilingues documentadas.
-- La longitud de contexto es corta (192 tokens, 128 para ezafe), lo que limita el procesamiento de documentos largos sin segmentacion previa.
-- El parser de dependencias no es estado del arte: el propio autor lo describe como compacto y por debajo de Hazm a escala BERT y de spaCy `trf`.
-- El POS es un compromiso entre treebanks: gana 12,4 puntos en Seraji pero pierde 0,59 en PerDT frente a Shekar; no se ofrece variante especifica para PerDT.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si de errores de etiquetado en dominios alejados de los datos de entrenamiento (UD, PEYMA, HomoRich).
-- La licencia del pack de dependency parsing es CC BY-SA 4.0, distinta de Apache-2.0 del resto; el uso comercial debe revisarse por separado y puede exigir compartir obras derivadas bajo la misma licencia.
-- Los packs no comparten backbone en esta release; no hay ahorro de memoria al cargar varias tareas simultaneamente.
-- No se documentan sesgos especificos ni evaluaciones de robustez fuera de los conjuntos de test citados.
-- El repositorio no registra descargas ni likes, y las notebooks de entrenamiento no forman parte del repositorio publico, lo que dificulta la reproducibilidad completa.
-- La fecha de creacion indicada (2026-10-24) es posterior a la fecha actual; conviene verificar la vigencia de los artefactos antes de usarlos en produccion.
+- El modelo solo cubre persa (farsi); no soporta otros idiomas.
+- El contexto maximo es de 192 tokens (128 para ezafe), lo que limita el analisis a oraciones o fragmentos cortos.
+- El analisis de dependencias queda por debajo de Hazm y spaCy `trf` en escala BERT, segun el propio autor; es un modelo compacto, no de maxima precision.
+- `merged-compact` pierde 1,52 puntos de F1 en ezafe respecto al paquete separado; para maxima precision en ezafe debe usarse `ezafe-compact`.
+- Las licencias son mixtas: Apache-2.0 para POS, NER, ezafe y merged, pero CC BY-SA 4.0 para depparse y embeddings, lo que impone obligaciones de atribucion y compartir igual en esos componentes.
+- No se han publicado datos sobre sesgos, riesgo de alucinacion (no es un modelo generativo) ni latencia en produccion.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un proyecto reciente y poco validado por la comunidad.
+- Al ser modelos de analisis linguistico, no generan texto ni responden a instrucciones; su uso esta restringido a las tareas para las que fueron entrenados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MahdiAlikhah/rishe-models
-- Repositorio Rishe (Rust): https://github.com/MahdiAlikhah/rishe
+- Repositorio GitHub de Rishe: https://github.com/MahdiAlikhah/rishe
 - Modelo base: https://huggingface.co/HooshvareLab/albert-fa-zwnj-base-v2
 - Dataset PEYMA-ARMAN-Mixed: https://huggingface.co/datasets/AliFartout/PEYMA-ARMAN-Mixed
 - Dataset HomoRich-G2P-Persian: https://huggingface.co/datasets/MahtaFetrat/HomoRich-G2P-Persian
-- Model card del parser: `depparse/MODEL_CARD.md` dentro del repositorio de Hugging Face
-- Script de benchmark de precision: `scripts/benchmark_models.py` en el repositorio Rishe
-- Script de benchmark de runtime: `scripts/benchmark_modelpack.py` en el repositorio Rishe

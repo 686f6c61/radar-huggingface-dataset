@@ -2,91 +2,91 @@
 
 ## Resumen
 
-`jiazhe868/qwen-midtrain-checkpoints` es una colección de checkpoints resultantes de un experimento de *continued pretraining* (preentrenamiento continuado) sobre modelos base de la familia Qwen3.5. El autor, jiazhe868, publica los pesos de múltiples ejecuciones de entrenamiento realizadas como parte de un estudio sistemático sobre mezclas de datos, documentado en el repositorio de GitHub `jiazhe868/qwen-midtrain`. No se trata de un modelo nuevo, sino de variantes de los modelos base de Qwen3.5 (0.8B y 2B) tras un entrenamiento adicional sobre mezclas de datos controladas.
+`jiazhe868/qwen-midtrain-checkpoints` es una coleccion de checkpoints de modelos base de la familia Qwen3.5 (0.8B, 2B, 4B y 9B) obtenidos tras una fase de preentrenamiento continuado (continued pretraining) sobre distintas mezclas de datos de un estudio empirico de mid-training. El repositorio lo mantiene el usuario jiazhe868 y acompana al codigo publicado en https://github.com/jiazhe868/qwen-midtrain, que documenta el diseno experimental, las mezclas y los resultados.
 
-El interés de esta publicación es fundamentalmente metodológico: cada checkpoint corresponde a una ejecución con una mezcla de datos concreta, una tasa de aprendizaje determinada y un número de tokens fijo (20M o 40M), lo que permite a investigadores estudiar el efecto de la composición del corpus en el comportamiento del modelo. Los checkpoints se guardan en el mismo formato que el modelo base, por lo que se cargan y sirven de forma idéntica a este.
+Cada carpeta del repositorio corresponde a una ejecucion concreta (diseno de cribado de 18 corridas, pilotos y experimento de dosis) y se guarda con el mismo layout que su modelo base, por lo que se puede cargar y servir exactamente igual que el modelo original mediante `AutoModelForCausalLM.from_pretrained` indicando el `subfolder` de la corrida. El interes no reside en un modelo nuevo, sino en la disponibilidad publica de checkpoints intermedios y finales de experimentos controlados sobre mezclas de datos (replay web, wiki en chino e ingles, matematicas, codigo, libros de texto y soluciones sinteticas), lo que convierte al repositorio en un recurso para investigacion sobre recetas de datos y mid-training.
 
-El repositorio ocupa 79,4 GB y contiene decenas de subcarpetas organizadas en tres grupos: ejecuciones piloto (`pilot_*`), ejecuciones del diseño de cribado de 18 ejecuciones (`screen18_r*`) y ejecuciones del experimento de dosis (`dose_*`). La licencia es Apache-2.0, heredada de los modelos base.
+El repositorio ocupa 520,8 GB en total, aloja pesos en formato safetensors y se distribuye bajo licencia Apache-2.0, la misma que los modelos base Qwen3.5. No dispone de pipeline declarado ni de idiomas listados en los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5 Base) |
-| Parametros totales | 0.8B y 2B (dos variantes base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors) |
-| Idiomas soportados | no disponibles (las mezclas incluyen wiki_en y wiki_zh, lo que sugiere cobertura al menos de ingles y chino) |
+| Arquitectura | Transformer (heredada de los modelos base Qwen3.5-Base; detalles no disponibles) |
+| Parametros totales | Variantes de 0.8B, 2B, 4B y 9B segun la corrida |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones derivadas no documentadas) |
+| Idiomas soportados | No disponibles en metadatos; las mezclas de entrenamiento incluyen datos en ingles y chino (`wiki_en`, `wiki_zh`) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de los modelos Qwen3.5 Base en sus variantes de 0.8B y 2B parámetros, es decir, transformers decoder-only. Sobre ellos se aplica un *continued pretraining* con mezclas de datos diseñadas experimentalmente. Los entrenamientos usan entre 20M y 40M de tokens por ejecución, con tasas de aprendizaje que van de 3e-06 a 3e-05 según la ejecución.
+Los checkpoints parten de los modelos base oficiales Qwen/Qwen3.5-0.8B-Base, Qwen/Qwen3.5-2B-Base, Qwen/Qwen3.5-4B-Base y Qwen/Qwen3.5-9B-Base, y conservan su arquitectura sin modificaciones estructurales. El entrenamiento consiste en preentrenamiento continuado con volumenes de entre 50M y 300M de tokens por corrida y tasas de aprendizaje maximas que oscilan entre 1e-06 y 3e-05, segun el experimento.
 
-Las mezclas de datos combinan fuentes como `replay_web` (replay de datos web para mitigar el olvido catastrófico), `wiki_en`, `wiki_zh`, `textbooks`, `papers`, `forum_qa`, `math_web`, `code`, `long_context`, `synthetic_rephrase` y `synthetic_qa`, con proporciones que varían entre ejecuciones. El diseño experimental incluye un grupo piloto (4 ejecuciones sobre 0.8B con 20M de tokens), un cribado de 18 ejecuciones (`screen18_r01` a `screen18_r14`, con variantes en 0.8B y algunas también en 2B) y un experimento de dosis (`dose_*`). No se documenta en la información disponible el uso de RLHF, DPO ni innovaciones arquitectónicas adicionales; el valor del artefacto reside en la comparabilidad controlada de las mezclas.
+Las mezclas de datos estan documentadas en la model card y en el README del repositorio de codigo. Las corridas de control (`dose_control*`) usan un 85 % de `replay_web_edu` y un 15 % de `wiki_zh`. Las corridas de destilacion (`dose_distill*`) introducen proporciones variables de `synthetic_solutions` (hasta el 40 %), `reasoning_qa` (15 %), `math_web` (10 %), `code` (10 %), `replay_web_edu` (10 %), `textbooks` (5 %), `wiki_en` (5 %) y `wiki_zh` (5 %). Existen variantes con datos dificiles adicionales (`synthetic_solutions_hard`, `synthetic_solutions_numina`), con mayor peso en `replay_web_edu` (`dose_distill_fails*`) y con repeticiones de semilla (`seed2`, `seed3`) para estimar varianza. El diseno incluye un cribado de 18 corridas (`screen18_r*`), corridas piloto (`pilot_*`) y el experimento de dosis (`dose_*`). No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generación de texto autoregresiva, heredada del modelo base Qwen3.5.
-- Razonamiento y conocimiento general, condicionados por la mezcla de datos de cada checkpoint.
-- Capacidad matemática reforzada en las ejecuciones con mayor proporción de `math_web` (por ejemplo, `screen18_r10_0.8B` con 15%).
-- Capacidad de código en ejecuciones con mayor proporción de `code` (por ejemplo, `screen18_r06` con 8%).
-- Cobertura multilingüe limitada a lo presente en las mezclas: inglés (`wiki_en`) y chino (`wiki_zh`).
-- Contexto largo potencial en ejecuciones con `long_context` (hasta 18% en `screen18_r02`, `r03` y `r10`).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
+- Generacion de texto autoregresiva, heredada de los modelos base Qwen3.5-Base.
+- Capacidades de razonamiento, matematicas y codigo reforzadas en las corridas de destilacion mediante `synthetic_solutions`, `reasoning_qa`, `math_web` y `code`.
+- Capacidades multilingues parciales: las mezclas incluyen datos en ingles y chino (`wiki_en`, `wiki_zh`), aunque el soporte real de idiomas no esta documentado.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de razonamiento extendido (etiquetas think), vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación sobre mezclas de datos: los checkpoints permiten reproducir y comparar el efecto de distintas proporciones de `replay_web`, `wiki_zh`, `code` o `math_web` sobre el rendimiento del modelo base, usando el repositorio de GitHub como guía metodológica.
-- Estudio del olvido catastrófico: las ejecuciones `pilot_replay_only_*` (85% `replay_web`, 15% `wiki_zh`) sirven como línea base para medir cuánto se degrada el modelo al entrenar solo con datos de replay.
-- Experimentos de dosis-respuesta: las ejecuciones `dose_*` permiten analizar cómo varía el comportamiento con la cantidad de tokens o la tasa de aprendizaje, manteniendo fija la mezcla.
-- Evaluación comparativa de checkpoints: al cargarse con `AutoModelForCausalLM.from_pretrained(..., subfolder="...")`, se pueden integrar en pipelines de evaluación estándar (lm-evaluation-harness, etc.) para medir MMLU, GSM8K o HumanEval sobre cada variante.
-- Ajuste fino posterior (SFT): los checkpoints pueden servir como punto de partida para *supervised fine-tuning* en dominios concretos, aprovechando que ya han sido expuestos a mezclas con `textbooks`, `papers` o `forum_qa`.
-- Docencia y formación: el conjunto es útil para ilustrar en cursos de ML cómo se diseña un cribado experimental de mezclas de datos y cómo se interpretan los resultados.
-- Servicio de inferencia ligero: las variantes de 0.8B y 2B, en formato safetensors compatible con Transformers, pueden desplegarse en entornos con recursos limitados para tareas de generación de texto de baja latencia.
+- Investigacion sobre recetas de mid-training: el repositorio permite reproducir y comparar el efecto de distintas mezclas de datos (control frente a destilacion, dosis de tokens, tasas de aprendizaje) sobre modelos Qwen3.5 de cuatro tamanos, usando las corridas como linea base experimental.
+- Estudio de escalado de datos sinteticos: las variantes `dose_distill_hard`, `dose_distill_fails` y `dose_distill_all` permiten analizar como cambia el rendimiento al introducir soluciones sinteticas dificiles o al aumentar el peso de datos de replay web, con semillas repetidas para medir varianza.
+- Ajuste fino posterior (SFT) partiendo de checkpoints intermedios: al conservar el layout del modelo base, cualquier checkpoint puede cargarse con `AutoModelForCausalLM.from_pretrained` indicando el `subfolder` y usarse como punto de partida de un pipeline de SFT o LoRA.
+- Evaluacion de olvido catastrofico: las corridas de control con 85 % de `replay_web_edu` sirven para medir cuanto conocimiento general se preserva tras el preentrenamiento continuado, comparando con el modelo base sin entrenar.
+- Servido de modelos pequenos en produccion: las variantes de 0.8B y 2B pueden desplegarse con vLLM, TGI o llama.cpp (previa conversion a GGUF) para tareas de generacion de texto de baja latencia en entornos con recursos limitados.
+- Analisis de sensibilidad a la tasa de aprendizaje: las corridas `dose_distill_lr1e-6`, `lr3e-6`, `lr1e-5` y `lr3e-5` sobre el mismo modelo base y mezcla permiten caracterizar el rango estable de learning rate en preentrenamiento continuado.
+- Reproduccion de experimentos academicos: el codigo asociado en GitHub documenta el diseno de cribado y el experimento de dosis, lo que facilita la replicacion de resultados por parte de terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1,6 GB para la variante 0.8B y 4 GB para la 2B (solo pesos; hay que añadir KV cache y overhead).
-- VRAM estimada en cuantización de 8 bits: en torno a 0,8 GB (0.8B) y 2 GB (2B).
-- VRAM estimada en cuantización de 4 bits: en torno a 0,4 GB (0.8B) y 1 GB (2B).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente para ambas variantes; para despliegue en producción con concurrencia, A100 o H100 aportan margen.
-- Cabe en GPU consumer: sí, ambas variantes caben holgadamente en GPUs con 8 GB o más.
-- Opciones de despliegue: Transformers (carga directa con `subfolder`), vLLM, TGI, llama.cpp y Ollama (previa conversión a GGUF, no incluida en el repositorio).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 1,6 GB para el modelo de 0.8B, 4 GB para el de 2B, 8 GB para el de 4B y 18 GB para el de 9B (solo pesos; el overhead de activaciones y cache KV depende del contexto).
+- Con cuantizacion de 4 bits, las variantes de 0.8B y 2B caben en GPUs consumer de 8 GB; la de 4B cabe en 8-12 GB y la de 9B requiere alrededor de 6-8 GB adicionales de margen.
+- GPUs recomendadas: A100 40/80 GB o H100 para las variantes de 9B con contexto largo; RTX 4090 (24 GB) para 4B y 9B en bf16; RTX 3090/4080 para 2B y 4B.
+- Opciones de despliegue: vLLM, TGI y llama.cpp/Ollama (estos ultimos tras convertir los safetensors a GGUF). El repositorio no incluye pesos GGUF preconvertidos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Nota de almacenamiento: el repositorio completo ocupa 520,8 GB, por lo que conviene descargar solo el `subfolder` de la corrida deseada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| qwen-midtrain-checkpoints (este) | 0.8B / 2B | no disponible | Apache-2.0 | Hugging Face, 79,4 GB, 0 descargas |
-| Qwen/Qwen3.5-0.8B-Base | 0.8B | no disponible | Apache-2.0 | Hugging Face (modelo base oficial) |
-| Qwen/Qwen3.5-2B-Base | 2B | no disponible | Apache-2.0 | Hugging Face (modelo base oficial) |
-| Alternativas de tamano similar (p. ej. Llama 3.2 1B, Gemma 2 2B) | 1B–2B | variable | licencias propias | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `jiazhe868/qwen-midtrain-checkpoints` | 0.8B / 2B / 4B / 9B | No disponible | Apache-2.0 | Hugging Face (repo de checkpoints) | Checkpoints de preentrenamiento continuado sobre Qwen3.5-Base |
+| Qwen/Qwen3.5-0.8B-Base | 0.8B | No disponible | Apache-2.0 | Hugging Face | Modelo base sin mid-training adicional |
+| Qwen/Qwen3.5-2B-Base | 2B | No disponible | Apache-2.0 | Hugging Face | Modelo base sin mid-training adicional |
+| Qwen/Qwen3.5-4B-Base | 4B | No disponible | Apache-2.0 | Hugging Face | Modelo base sin mid-training adicional |
+| Qwen/Qwen3.5-9B-Base | 9B | No disponible | Apache-2.0 | Hugging Face | Modelo base sin mid-training adicional |
 
-La comparación relevante es contra los propios modelos base de Qwen3.5, ya que estos checkpoints son variantes entrenadas adicionalmente sobre ellos; cualquier diferencia de rendimiento debe atribuirse al *continued pretraining* y no a cambios arquitectónicos.
+La comparativa se limita a los modelos base de los que derivan los checkpoints, ya que no se dispone de datos de benchmarks ni de modelos alternativos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un modelo instruido: son checkpoints de preentrenamiento continuado, sin alineación (RLHF/DPO) documentada, por lo que no deben usarse directamente como asistentes conversacionales sin ajuste posterior.
-- El entrenamiento es muy corto (20M–40M tokens), insuficiente para cambios sustanciales de capacidad; las diferencias entre checkpoints pueden ser pequeñas y ruidosas.
-- Riesgo de olvido catastrófico y de degradación en dominios no representados en la mezcla; las ejecuciones con alto porcentaje de `replay_web` están diseñadas precisamente para mitigarlo, pero no lo eliminan.
-- Riesgo de alucinación inherente a los modelos base, no evaluado en la información disponible.
-- Idiomas: la cobertura documentada se limita a inglés y chino; el rendimiento en castellano no está evaluado.
-- Longitud de contexto: no documentada; las ejecuciones con `long_context` no garantizan una ventana mayor que la del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento de los checkpoints.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por parte de la comunidad.
-- El tamaño del repositorio (79,4 GB) obliga a descargar selectivamente subcarpetas concretas, no el conjunto completo.
+- Los checkpoints son modelos base (no instruct), por lo que no estan alineados para seguir instrucciones ni para uso conversacional directo sin un ajuste posterior.
+- No se han publicado benchmarks que permitan verificar si las corridas mejoran o degradan el rendimiento respecto a los modelos base; el uso en produccion sin evaluacion previa es arriesgado.
+- El volumen de entrenamiento adicional es reducido (50M-300M de tokens), por lo que los cambios de capacidad esperables son modestos y especificos de los dominios presentes en las mezclas.
+- La model card no documenta la longitud de contexto, los idiomas soportados ni el comportamiento en tareas fuera de dominio.
+- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; al heredar los pesos de Qwen3.5-Base, los sesgos del modelo original se conservan.
+- El repositorio ocupa 520,8 GB; descargar el conjunto completo puede no ser viable en entornos con cuota de disco o ancho de banda limitados.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, conviene revisar las condiciones de los modelos base Qwen3.5 y de los datasets empleados en las mezclas antes de un despliegue comercial.
+- La fecha de creacion del repositorio (2026-11-22) y la ausencia de descargas o evaluaciones independientes implican que el material no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jiazhe868/qwen-midtrain-checkpoints
-- Repositorio del estudio: https://github.com/jiazhe868/qwen-midtrain
-- Modelo base Qwen3.5 0.8B: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Modelo base Qwen3.5 2B: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Repositorio en Hugging Face: https://huggingface.co/jiazhe868/qwen-midtrain-checkpoints
+- Codigo y documentacion del estudio: https://github.com/jiazhe868/qwen-midtrain
+- Modelo base Qwen3.5-0.8B-Base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+- Modelo base Qwen3.5-2B-Base: https://huggingface.co/Qwen/Qwen3.5-2B-Base
+- Modelo base Qwen3.5-4B-Base: https://huggingface.co/Qwen/Qwen3.5-4B-Base
+- Modelo base Qwen3.5-9B-Base: https://huggingface.co/Qwen/Qwen3.5-9B-Base

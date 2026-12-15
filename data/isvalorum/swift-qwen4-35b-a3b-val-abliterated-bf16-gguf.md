@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF es una cuantizacion en formato GGUF de precision BF16 del modelo ukisai/Swift-Qwen4-35B-A3B, publicada por el usuario IsValorum. Se trata de un artefacto de referencia pensado para la familia VAL-APEX, que agrupa distintas versiones cuantizadas (MiniPlus, NanoPlus, MicroPlus) del mismo modelo base. El repositorio incluye una unica variante BF16 sin perdida de precision respecto al original, orientada a servir como punto de comparacion y como fuente para generar cuantizaciones posteriores.
+Swift-Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF es una cuantizacion en formato GGUF, en precision BF16, del modelo base ukisai/Swift-Qwen4-35B-A3B, preparada por el usuario IsValorum. Se trata de un artefacto de la familia VAL-APEX orientado a llama.cpp, con la particularidad de que incorpora una "abliteracion" (eliminacion selectiva de mecanismos de rechazo) aplicada sobre 32 tensores concretos mediante un transplante de delta direccional desde el modelo Qwen4-35B-A3B-VAL-Abliterated-BF16.
 
-El modelo base es una variante "abliterated" de Swift-Qwen4-35B-A3B, es decir, una version en la que se ha aplicado una tecnica de ablacion direccional sobre determinados tensores para reducir los rechazos del modelo ante ciertas peticiones. En concreto, segun la model card, el artefacto se construye mediante un transplante de delta direccional nativo BF16 (`W_swift + (W_ablit - W_base)`) sobre 32 tensores abliterated: 7 de `attn_output`, 20 de `ssm_out` y 5 de `ffn_down_shexp`. La presencia de tensores `ssm_out` y `ffn_down_shexp` sugiere una arquitectura hibrida con componentes de espacio de estados (SSM) y mezcla de expertos (MoE).
+El modelo pertenece a la categoria Qwen4 y emplea una arquitectura hibrida que combina atencion y capas SSM (se identifican tensores `ssm_out` y `attn_output`), con un total de 55.518.065.792 parametros declarados en los metadatos del Hub y un pipeline `image-text-to-text`, lo que indica capacidades multimodales de entrada de imagen y texto. El nombre comercial indica 35B-A3B, sugerente de una arquitectura Mixture-of-Experts con aproximadamente 3 mil millones de parametros activos, aunque este dato no esta confirmado en la informacion disponible.
 
-El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada. El modelo se distribuye bajo licencia Apache 2.0 y esta orientado a su uso con llama.cpp. El repositorio tiene 111,1 GB de tamano y, en el momento de la consulta, no registra descargas ni likes.
+Su relevancia actual radica en que ofrece una version BF16 de referencia con comportamiento de rechazo reducido, pensada para despliegues locales en llama.cpp, junto con variantes cuantizadas mas ligeras (MiniPlus V3, NanoPlus V3, MicroPlus V3) de entre 9,94 y 14,39 GiB para entornos con menos VRAM. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con componentes SSM y MoE (inferido de los tensores `ssm_out` y `ffn_down_shexp`); 40 bloques, sin MTP |
-| Parametros totales | 55.518.065.792 (55,5 mil millones, segun safetensors del modelo base) |
-| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3 mil millones activos, pero no se confirma en la informacion proporcionada) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (unica variante en este repo); la familia incluye MiniPlus V3, NanoPlus V3 y MicroPlus V3 en otros repositorios |
-| Idiomas soportados | no disponible |
+| Arquitectura | Hibrida transformer + SSM (tensores `attn_output`, `ssm_out`, `ffn_down_shexp`; 40 bloques, 882 tensores, sin MTP) |
+| Parametros totales | 55.518.065.792 (metadatos Hub); nombre comercial 35B-A3B |
+| Parametros activos | No disponible (el nombre sugiere ~3B activos, sin confirmar) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (este repo); variantes cuantizadas MiniPlus V3, NanoPlus V3 y MicroPlus V3 en repos hermanos |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (882 tensores, 40 bloques) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de lo que se deduce de los nombres de tensores. La presencia de tensores `ssm_out` apunta a componentes de espacio de estados (state space models) combinados con atencion, y `ffn_down_shexp` sugiere una capa de mezcla de expertos con expertos compartidos en la parte feed-forward. El modelo tiene 40 bloques y 882 tensores en total, sin modulo MTP (multi-token prediction).
+La arquitectura es hibrida: combina bloques de atencion con bloques de tipo SSM (state space model), segun se deduce de la presencia de tensores `attn_output` y `ssm_out` en los 32 tensores modificados. El artefacto contiene 40 bloques y 882 tensores en precision BF16, sin incluir MTP (multi-token prediction). El pipeline declarado es `image-text-to-text`, por lo que el modelo acepta imagenes y texto como entrada.
 
-El proceso de creacion del artefacto no es un entrenamiento, sino una modificacion de pesos: se parte de ukisai/Swift-Qwen4-35B-A3B y se le aplica un transplante de delta direccional calculado a partir de la diferencia entre un modelo abliterated (Qwen4-35B-A3B-VAL-Abliterated-BF16) y su base. Este delta se aplica sobre 32 tensores especificos (7 `attn_output`, 20 `ssm_out`, 5 `ffn_down_shexp`). No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni si hubo RLHF o DPO.
+El proceso de entrenamiento del modelo base ukisai/Swift-Qwen4-35B-A3B no se detalla en la informacion proporcionada: no se especifican numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable de este artefacto es la "abliteracion" mediante transplante de delta direccional: `W_swift + (W_ablit - W_base)` aplicado sobre 32 tensores (7 `attn_output`, 20 `ssm_out`, 5 `ffn_down_shexp`). El archivo principal usa `alpha = 1.0`; existe un parche en el repositorio (`patches/swift_ablit_32_a1p6_bf16.gguf`, 474 MB) que actualiza esos 32 tensores a `alpha = 1.6` para eliminar rechazos residuales, con verificacion SHA-256 por tensor.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `conversational`).
-- Entrada multimodal image-text-to-text: el modelo acepta imagenes ademas de texto.
-- Capacidades de razonamiento y codigo: no confirmadas explicitamente en la informacion disponible, pero plausibles dado el modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio no esta poblado.
-- Modo "thinking" o etiquetas think: no disponible en la informacion proporcionada.
-- Comportamiento "abliterated": reduccion de rechazos ante ciertas peticiones, segun la tecnica aplicada.
+- Generacion de texto conversacional en formato chat.
+- Procesamiento multimodal de imagen y texto (`image-text-to-text`).
+- Razonamiento con etiquetas think (el autor menciona razonamiento compacto y comprobaciones logicas preservadas tras la abliteracion).
+- Comportamiento de rechazo reducido gracias a la abliteracion (alpha 1.0 en el archivo principal, alpha 1.6 mediante parche).
+- Compatibilidad con endpoints y llama.cpp.
+- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Referencia de calidad para cuantizaciones: al ser un GGUF BF16 sin perdida de precision respecto al original (salvo la modificacion abliterated), sirve como punto de comparacion para medir la degradacion de las variantes MiniPlus, NanoPlus y MicroPlus en tareas de evaluacion.
-- Generacion de cuantizaciones derivadas: el archivo BF16 puede usarse como fuente para producir cuantizaciones de menor precision (Q8, Q6, Q4, etc.) con llama.cpp, ya que conserva la maxima fidelidad de pesos.
-- Despliegue local en llama.cpp: al estar en formato GGUF, se integra directamente en llama.cpp para inferencia en CPU o GPU, adecuado para entornos donde no se dispone de infraestructura de servido tipo vLLM.
-- Procesamiento de imagenes y texto: el pipeline image-text-to-text permite tareas como descripcion de imagenes o respuesta a preguntas sobre contenido visual, aunque la informacion disponible no detalla el rendimiento en estas tareas.
-- Investigacion sobre tecnicas de abliteracion: util para estudiar el efecto del transplante de delta direccional sobre los tensores `attn_output`, `ssm_out` y `ffn_down_shexp` comparando con el modelo base sin modificar.
-- Experimentacion con arquitecturas hibridas SSM/MoE: el modelo permite explorar el comportamiento de una arquitectura con componentes de espacio de estados y mezcla de expertos en tareas de generacion, aunque sin datos publicados de rendimiento.
+- Despliegue local en llama.cpp: el formato GGUF permite ejecutar el modelo en estaciones de trabajo con GPU consumer o servidores sin necesidad de infraestructura de inferencia propietaria, usando el binario de llama.cpp directamente.
+- Investigacion sobre abliteracion y seguridad: el artefacto sirve para estudiar el efecto de la eliminacion de mecanismos de rechazo sobre 32 tensores concretos y comparar alpha 1.0 frente a alpha 1.6 con el parche incluido.
+- Evaluacion de modelos hibridos SSM/atencion: util para comparar el rendimiento de arquitecturas hibridas frente a transformers puros en tareas de razonamiento y generacion.
+- Asistentes conversacionales sin filtros estrictos: en entornos controlados donde se requiere menor tasa de rechazos, el modelo puede gestionar dialogos multi-turno, aunque la longitud de contexto no esta documentada.
+- Procesamiento de imagenes con descripcion textual: al declarar pipeline `image-text-to-text`, puede emplearse para tareas de captioning o preguntas sobre imagenes, siempre que se valide el comportamiento real.
+- Base para cuantizaciones ligeras: los repos hermanos MiniPlus V3, NanoPlus V3 y MicroPlus V3 (9,94 a 14,39 GiB) permiten desplegar el modelo en GPUs con 12-16 GB de VRAM para prototipado y pruebas.
+- Referencia BF16 para validacion: el archivo de 103,46 GiB sirve como referencia de precision para medir la degradacion de las variantes cuantizadas.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +52,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 103,46 GiB solo para los pesos (111.092.612.992 bytes), mas overhead de contexto y cache KV; en la practica requiere multiples GPU de alta capacidad.
-- GPU recomendadas para BF16: configuraciones multi-GPU con A100 80 GB (al menos 2), H100 80 GB (al menos 2) o similares; no cabe en una sola GPU consumer.
-- GPU consumer: no cabe en ninguna GPU consumer en BF16. Las variantes MiniPlus V3 (14,39 GiB), NanoPlus V3 (11,58 GiB) y MicroPlus V3 (9,94 GiB) de la misma familia si caben en GPUs consumer de 12-16 GB o superiores.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF); el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia, aunque no se detalla cuales.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM para el archivo BF16 principal: aproximadamente 103,46 GiB solo de pesos, mas overhead de contexto y KV cache; requiere GPUs de clase servidor (A100 80GB en configuracion multi-GPU, H100 80GB, o similar).
+- Variantes ligeras: MiniPlus V3 (14,39 GiB), NanoPlus V3 (11,58 GiB) y MicroPlus V3 (9,94 GiB) caben en GPUs consumer de gama alta como RTX 4090 (24 GB) o RTX 3090 (24 GB), y las dos ultimas potencialmente en GPUs de 12-16 GB.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia.
+- Latencia y throughput: no disponible.
+- Parche alpha 1.6: requiere descargar 474 MB adicionales y ejecutar `patch_gguf.py` (solo biblioteca estandar de Python 3).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-VAL-Abliterated-BF16 (este) | 55,5 mil millones | no disponible | Apache 2.0 | GGUF BF16 | Variante abliterated, 103,46 GiB |
-| ukisai/Swift-Qwen4-35B-A3B | 55,5 mil millones | no disponible | Apache 2.0 | safetensors (base) | Modelo base sin abliterar |
-| VAL-APEX MiniPlus V3 | no disponible | no disponible | Apache 2.0 | GGUF | 14,39 GiB, misma familia |
-| VAL-APEX NanoPlus V3 | no disponible | no disponible | Apache 2.0 | GGUF | 11,58 GiB, misma familia |
-| VAL-APEX MicroPlus V3 | no disponible | no disponible | Apache 2.0 | GGUF | 9,94 GiB, misma familia |
+| Swift-Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF (este) | 55,5B (35B-A3B nominal) | No disponible | GGUF BF16 | Apache 2.0 | Abliterado, hibrido SSM+atencion |
+| ukisai/Swift-Qwen4-35B-A3B (base) | 55,5B | No disponible | No disponible | Apache 2.0 | Modelo upstream sin abliterar |
+| Swift-Qwen4-35B-A3B VAL-APEX MiniPlus V3 | No disponible | No disponible | GGUF | Apache 2.0 | Variante cuantizada de 14,39 GiB, alpha 1.6 |
+| Swift-Qwen4-35B-A3B VAL-APEX MicroPlus V3 | No disponible | No disponible | GGUF | Apache 2.0 | Variante cuantizada de 9,94 GiB, alpha 1.6 |
 
-No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con modelos de otras familias.
+No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La tecnica de abliteracion elimina o reduce los mecanismos de rechazo del modelo, lo que puede aumentar la probabilidad de generar contenido inapropiado, danoso o no alineado con politicas de seguridad. No se recomienda su uso en produccion sin capas de moderacion adicionales.
-- El modelo base y sus derivados pueden presentar sesgos heredados del dataset de entrenamiento original, del cual no se dispone informacion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de fidelidad factual para esta variante.
-- No hay informacion sobre la longitud de contexto soportada, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- El repositorio no declara idiomas soportados; el rendimiento en castellano no esta verificado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- El proceso de transplante de delta direccional sobre 32 tensores es una modificacion no estandar; no se han publicado evaluaciones que confirmen que el modelo conserva las capacidades del base tras la modificacion.
-- El tamano de 103,46 GiB en BF16 limita su despliegue a infraestructura multi-GPU de gama alta.
-- La licencia Apache 2.0 permite uso comercial, pero la condicion de modelo abliterated puede entrar en conflicto con los terminos de uso de servicios downstream que exijan filtros de seguridad.
+- La abliteracion elimina mecanismos de rechazo de forma deliberada; el modelo puede generar contenido que otros modelos rechazarian, lo que supone un riesgo en produccion y requiere moderacion externa.
+- El archivo principal usa alpha 1.0 y, segun el autor, deja rechazos duros residuales; se recomienda aplicar el parche alpha 1.6 para un comportamiento mas consistente.
+- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de calidad; no se puede garantizar un rendimiento multilingue.
+- Riesgo de alucinacion no evaluado; no hay benchmarks publicados.
+- La longitud de contexto no esta documentada, lo que impide planificar despliegues con ventanas largas.
+- El tamano del repo (111,6 GB) y del archivo BF16 (103,46 GiB) hacen inviable su ejecucion en hardware consumer sin usar las variantes cuantizadas.
+- El modelo base es un artefacto experimental de la comunidad (qwen4exp, swift-qwen4); la estabilidad y el soporte a largo plazo no estan garantizados.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento tras la abliteracion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-Abliterated-BF16-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/main/LICENSE
-- Variante MiniPlus V3 base: https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
-- Variante MiniPlus V3 abliterated: https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-Abliterated-GGUF
-- Variante NanoPlus V3 base: https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-GGUF
-- Variante NanoPlus V3 abliterated: https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-Abliterated-GGUF
-- Variante MicroPlus V3 base: https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF
-- Variante MicroPlus V3 abliterated: https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF
+- Licencia: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/main/LICENSE
+- Variante MiniPlus V3 (base): https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-GGUF
+- Variante MiniPlus V3 (abliterada): https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-MiniPlus-V3-Abliterated-GGUF
+- Variante NanoPlus V3 (base): https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-GGUF
+- Variante NanoPlus V3 (abliterada): https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-NanoPlus-V3-Abliterated-GGUF
+- Variante MicroPlus V3 (base): https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-GGUF
+- Variante MicroPlus V3 (abliterada): https://huggingface.co/IsValorum/Swift-Qwen4-35B-A3B-VAL-APEX-MicroPlus-V3-Abliterated-GGUF

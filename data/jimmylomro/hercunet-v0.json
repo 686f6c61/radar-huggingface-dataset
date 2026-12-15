@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MDR TV Programm heute",
-      "url": "https://www.mdr.de/tv/programm",
-      "snippet": "16 hours ago · Das aktuelle TV-Programm vom MDR Fernsehen von heute und für die kommenden Tage im Überblick."
-    },
-    {
-      "title": "Untertitel, Gebärdensprache, Audiodeskription, Leichte Sprache ...",
-      "url": "https://www.mdr.de/barrierefreiheit",
-      "snippet": "So können Sie das MDR-Programm barrierefrei nutzen Auf dieser Seite stellen wir Ihnen die barrierefreien Angebote des MDR …"
-    },
-    {
-      "title": "MDR-Fernsehen Programm | mdr.de",
-      "url": "https://www.mdr.de/tv",
-      "snippet": "Hier finden Sie Informationen über das Programm im MDR-Fernsehen und finden Tipps aus der Redaktion."
-    },
-    {
-      "title": "Was läuft wann bei MDR KLASSIK? | mdr.de",
-      "url": "https://www.mdr.de/mdr-klassik-radio/programm",
-      "snippet": "Was läuft wann? An welchem Tag können Sie Ihre Lieblingssendung hören? Das ganze Programm von MDR KLASSIK, Ihrer …"
-    },
-    {
-      "title": "MDR-Veranstaltungen und ihre Termine | mdr.de",
-      "url": "https://www.mdr.de/veranstaltungen",
-      "snippet": "Bei zahlreichen MDR-Veranstaltungen können Sie dabei sein und Fernsehen, Radio und Klangkörper live erleben. Hier erfahren Sie …"
-    }
-  ]
+  "sources": []
 }

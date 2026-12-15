@@ -2,89 +2,97 @@
 
 ## Resumen
 
-Anchor4D es un sistema de generacion 4D (malla tridimensional animada en el tiempo) desarrollado por TianhangCheng7 que, a partir de un video y una malla triangular de referencia, produce la animacion de dicha malla siguiendo el movimiento observado en el video. No es un modelo de lenguaje ni un modelo multimodal conversacional, sino un pipeline de generacion de animacion de mallas basado en un VAE de anclajes y un generador condicionado por video que reutiliza la arquitectura DiT de R-DMesh.
+Anchor4D es un modelo de generación 4D (animación de mallas triangulares a partir de vídeo) desarrollado por TianhangCheng7. No es un modelo de lenguaje: es un sistema de visión por computador que, dado un vídeo de referencia y una malla triangular en reposo, produce una secuencia de mallas animadas (4D: geometría 3D a lo largo del tiempo). El repositorio de Hugging Face contiene los checkpoints, no el código de inferencia, que reside en un repositorio de GitHub separado.
 
-El repositorio de Hugging Face (1,3 GB) contiene exclusivamente pesos: un VAE de anclajes (`anchor4d_vae.pt`, 147 MB), un generador de anclajes condicionado por video con estadisticas latentes y un codificador de caracteristicas de seguimiento de puntos (`anchor4d_generator.pt`, 635 MB), un contexto de texto nulo de Wan2.2 (`wan_context_null.pt`, 10 KB) y una version de R-DMesh afinada sobre los datos de entrenamiento de Anchor4D (`rdmesh_finetuned/`, 511 MB). El backbone de video Wan2.2-TI2V-5B no se incluye y debe descargarse aparte.
+El sistema se compone de un VAE de anclas (que codifica ventanas de secuencias de malla en latentes de 512 x 32), un generador de anclas condicionado por vídeo y un codificador de características de seguimiento de puntos basado en AllTracker. El generador utiliza la arquitectura DiT de R-DMesh, inicializada desde los pesos publicados de R-DMesh (Tencent Hunyuan), y se apoya en el backbone de vídeo Wan2.2-TI2V-5B, que no se incluye en el repositorio y debe descargarse por separado.
 
-Su relevancia es acotada y muy especializada: sirve como referencia reproducible para investigacion en animacion de mallas guiada por video (video-to-4D), no como modelo de proposito general. El codigo de inferencia y entrenamiento vive en el repositorio de GitHub del autor, y la licencia es mixta (`anchor4d-mixed`), con componentes sujetos a terminos de terceros (R-DMesh de Tencent Hunyuan, AllTracker y Wan2.2).
+Es relevante porque publica no solo los pesos del modelo del artículo, sino también dos reproducciones completas entrenadas con el código público y un baseline R-DMesh ajustado con los datos de entrenamiento de Anchor4D, lo que facilita la verificación independiente. El tamaño total del repositorio es de 4,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline generativo: VAE de anclajes + generador DiT condicionado por video (arquitectura R-DMesh DiT inicializada desde pesos de R-DMesh) + codificador de caracteristicas de seguimiento de puntos (AllTracker) + backbone de video Wan2.2-TI2V-5B (no incluido) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; procesa ventanas de secuencia de malla y frames de video) |
-| Tipos de cuantizacion | no disponible (pesos en precision original `.pt` / `.pth`) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje; el condicionamiento textual usa el codificador umT5 de Wan2.2, pero el contexto nulo esta precalculado) |
-| Licencia | `anchor4d-mixed` (licencia personalizada; componentes con terminos de terceros: R-DMesh, AllTracker MIT, Wan2.2 Apache 2.0, AnimateAnyMesh Apache 2.0) |
-| Formato de pesos | PyTorch (`.pt` y `.pth`) |
+| Arquitectura | VAE de anclas + generador DiT (arquitectura R-DMesh) condicionado por vídeo, con backbone Wan2.2-TI2V-5B |
+| Parametros totales | no disponible (tamaños de checkpoint: VAE 147 MB, generador 635 MB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de secuencia de malla en latentes de 512 x 32) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo no lingüístico) |
+| Licencia | anchor4d-mixed (licencia compuesta; ver sección de limitaciones) |
+| Formato de pesos | PyTorch (.pt, .pth) |
 
 ## Arquitectura y entrenamiento
 
-Anchor4D se compone de dos piezas entrenadas: un VAE de anclajes que mapea ventanas de secuencias de malla a latentes de anclajes de forma 512 x 32, y un generador de anclajes condicionado por video que produce esos latentes a partir del video de entrada. El generador emplea la arquitectura DiT de R-DMesh y se inicializo desde los pesos publicados de R-DMesh; incorpora ademas un codificador de caracteristicas de seguimiento de puntos basado en AllTracker y estadisticas latentes. El backbone de video es Wan2.2-TI2V-5B, que no se distribuye en este repositorio y se descarga mediante `scripts/download_wan.py`. El VAE de anclajes adapta bloques de AnimateAnyMesh pero sus pesos se entrenaron desde cero.
+Anchor4D anima una malla triangular a partir de un vídeo. El pipeline consta de tres piezas: un VAE de anclas (`anchor4d_vae.pt`, 147 MB) que mapea ventanas de secuencias de malla a latentes de anclas de 512 x 32; un generador de anclas condicionado por vídeo (`anchor4d_generator.pt`, 635 MB) que incluye estadísticas latentes y un codificador de características de seguimiento de puntos; y `wan_context_null.pt` (10 KB), que almacena la codificación de texto del prompt vacío de Wan2.2 para evitar cargar el codificador de texto de 11 GB. El backbone de vídeo Wan2.2-TI2V-5B no está incluido y se descarga mediante `scripts/download_wan.py` desde Wan-AI/Wan2.2-TI2V-5B.
 
-El repositorio incluye tambien una version de R-DMesh afinada sobre los datos de entrenamiento de Anchor4D (20.000 pasos de generador), que corresponde a la linea base "R-DMesh†" del articulo. No se especifican en la informacion disponible el numero de tokens, la composicion del dataset, ni si hubo etapas de RLHF/DPO (no aplicables a este tipo de modelo). Como innovacion tecnica destacable, el contexto de texto nulo de Wan2.2 esta precalculado (`wan_context_null.pt`), lo que evita cargar el codificador de texto de 11 GB durante la inferencia.
+El generador emplea la arquitectura DiT de R-DMesh y se inicializó desde los pesos publicados de R-DMesh. El VAE adapta bloques de construcción de AnimateAnyMesh (Apache 2.0) y se entrenó desde cero. El codificador de características de seguimiento de puntos procede de AllTracker (MIT). Se publican dos reproducciones entrenadas con el código público: `reproduced/generator_only/` (VAE publicado + generador entrenado sobre sus latentes, con 110k pasos de flujo y 5k de correlación) y `reproduced/vae_and_generator/` (VAE entrenado desde inicialización aleatoria + el mismo calendario de generador). También se publica un R-DMesh ajustado con los datos de Anchor4D (`rdmesh_finetuned/`, 20K pasos de generador), que corresponde al baseline "R-DMesh†" del artículo. No se dispone de datos sobre número de tokens, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Animacion de mallas triangulares a partir de un video: dado un `.obj` y una secuencia de frames con parametros de camara, genera la malla animada cuadro a cuadro.
-- Generacion 4D (geometria + tiempo): produce secuencias temporales de mallas, no un unico fotograma estatico.
-- Condicionamiento por video: el movimiento se extrae del video de entrada; no requiere captura de movimiento ni rigging manual.
-- Seguimiento de puntos: el codificador interno basado en AllTracker aporta caracteristicas de correspondencia para guiar la animacion.
-- Integracion con el ecosistema Wan2.2: reutiliza el backbone de video Wan2.2-TI2V-5B y su codificador de texto umT5.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generacion de texto/codigo: no es un modelo de lenguaje.
-- Capacidades multilingues: no aplicables.
+- Generación 4D: animación de una malla triangular a partir de un vídeo de referencia y una cámara.
+- Codificación y decodificación de secuencias de malla mediante el VAE de anclas (latentes de 512 x 32).
+- Generación de anclas condicionada por vídeo con el generador DiT.
+- Seguimiento de puntos mediante el codificador de características de AllTracker integrado en el generador.
+- Inferencia sin codificador de texto completo gracias a `wan_context_null.pt`.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, razonamiento, código ni tool calling.
+- No dispone de modo de pensamiento, visión general ni audio.
 
 ## Casos de uso
 
-- Investigacion en animacion guiada por video: reproducir el pipeline completo (VAE de anclajes + generador + Wan2.2) para comparar frente a R-DMesh y otras lineas base en tareas video-to-4D.
-- Prototipado de animacion de personajes o assets 3D a partir de metraje real: se proporciona una malla base y un video de referencia para obtener la malla animada sin captura de movimiento dedicada.
-- Generacion de contenido para videojuegos y previsualizacion: animar mallas de baja/media poligonizacion a partir de clips de referencia para iterar rapidamente en preproduccion.
-- Evaluacion de modelos de generacion 4D: usar los pesos de R-DMesh afinado (`rdmesh_finetuned/`) como linea base reproducible con los mismos datos de entrenamiento que Anchor4D.
-- Reentrenamiento y ajuste fino: el repositorio separa VAE, generador y linea base, lo que permite sustituir componentes o reentrenar el generador sobre nuevos dominios de malla.
-- Docencia y divulgacion tecnica: ejemplo didactico de pipeline modular (VAE + DiT + backbone de video) para explicar generacion 4D en cursos de vision por computador.
-- Integracion en herramientas de postproduccion: exportar mallas animadas para su uso en motores de render o en pipelines de efectos visuales, siempre que la licencia lo permita.
+- Animación de personajes y objetos 3D a partir de vídeo: se proporciona una malla en reposo y un vídeo de referencia; el modelo genera la secuencia de mallas animadas, adecuado para pipelines de producción de contenido 3D donde se parte de un asset existente.
+- Reconstrucción 4D de escenas capturadas: a partir de vídeo monocular y una malla base, obtener geometría animada a lo largo del tiempo para análisis de movimiento o edición posterior.
+- Evaluación y comparación de métodos de animación de mallas: el repositorio incluye 4 clips sintéticos de evaluación con ground truth y un benchmark de vídeo-a-4D de 500 clips, útil para reproducir resultados de investigación.
+- Investigación en generación 4D: los checkpoints reproducidos (`reproduced/generator_only/` y `reproduced/vae_and_generator/`) permiten verificar el entrenamiento con el código público y comparar variantes del VAE.
+- Baseline para experimentos con R-DMesh: `rdmesh_finetuned/` permite sustituir los pesos del R-DMesh oficial y ejecutar su código de inferencia sin cambios en la arquitectura, útil como referencia en estudios comparativos.
+- Prototipado de efectos visuales y previsualización: generar animaciones preliminares de una malla antes de un proceso de rigging o simulación más costoso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Se ha publicado un resultado en el benchmark de vídeo-a-4D (500 clips), medido en EPE x1e-2:
+
+| Modelo | EPE x1e-2 (menor es mejor) |
+|---|---|
+| Anchor4D publicado (`anchor4d/`) | 5,01 |
+| `reproduced/generator_only` | 4,94 |
+| `reproduced/vae_and_generator` | 4,99 |
+
+No se han publicado en la información disponible resultados de benchmarks estándar de visión (MMLU, HumanEval, GSM8K u otros) ni comparativas numéricas con modelos externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Los pesos suman aproximadamente 1,3 GB, pero el backbone Wan2.2-TI2V-5B (5B parametros) debe descargarse aparte y domina el consumo; el codificador de texto se evita gracias a `wan_context_null.pt`.
-- GPU recomendadas: no disponible. Por el tamano del backbone de video (5B parametros) y el procesamiento de secuencias de video, se requiere previsiblemente una GPU de datacenter (A100, H100) o una consumer de gama alta con suficiente VRAM; el autor no publica requisitos minimos.
-- Compatibilidad con GPU consumer: no confirmada en la informacion disponible.
-- Opciones de despliegue: inferencia mediante `scripts/infer.py` del repositorio de GitHub (PyTorch); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Los checkpoints suman aproximadamente 782 MB (VAE + generador + contexto nulo), pero el backbone Wan2.2-TI2V-5B (5B parámetros) y el codificador de texto de 11 GB (que puede evitarse con `wan_context_null.pt`) dominan el consumo.
+- GPU recomendadas: no disponible en la información proporcionada; el uso de un backbone de 5B parámetros sugiere GPU con VRAM suficiente para un modelo de ese tamaño, pero no se especifica.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: inferencia mediante `scripts/infer.py` del repositorio de GitHub, con PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Anchor4D | Video-to-4D (VAE de anclajes + DiT + Wan2.2) | no disponible | no aplica | `anchor4d-mixed` | Pesos en HF, codigo en GitHub |
-| R-DMesh (Tencent Hunyuan) | Animacion de mallas | no disponible | no aplica | Terminos de R-DMesh | Pesos y codigo publicos; linea base afinada incluida en este repo |
-| AnimateAnyMesh | Animacion de mallas | no disponible | no aplica | Apache 2.0 | Codigo publico; bloques reutilizados en el VAE de Anchor4D |
-| Wan2.2-TI2V-5B | Generacion de video texto-imagen | 5B | no aplica | Apache 2.0 | Pesos en HF; backbone usado por Anchor4D |
+| Anchor4D | Generación 4D (malla + vídeo) | no disponible (checkpoints ~782 MB + backbone 5B) | no disponible | anchor4d-mixed | Hugging Face + GitHub |
+| R-DMesh (Tencent Hunyuan) | Generación 4D | no disponible | no disponible | términos de R-DMesh | GitHub oficial |
+| AnimateAnyMesh | Animación de mallas | no disponible | no disponible | Apache 2.0 | GitHub |
+| Wan2.2-TI2V-5B | Generación de vídeo | 5B | no disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo más allá del benchmark de vídeo-a-4D citado (EPE x1e-2 de 5,01 para Anchor4D publicado).
 
 ## Limitaciones y advertencias
 
-- Licencia mixta y restrictiva: `anchor4d-mixed` combina componentes con terminos distintos (R-DMesh de Tencent Hunyuan, AllTracker MIT, Wan2.2 Apache 2.0, AnimateAnyMesh Apache 2.0). El uso comercial requiere revisar cada componente por separado; no se garantiza un uso comercial sin restricciones.
-- Dependencia de terceros: el generador usa la arquitectura DiT de R-DMesh y se inicializo desde sus pesos, por lo que quedan sujetos a los terminos de R-DMesh.
-- Backbone no incluido: sin descargar Wan2.2-TI2V-5B el pipeline no es funcional; el repositorio por si solo no basta.
-- Requiere malla de entrada y parametros de camara (`mesh.obj`, `camera.json`): no genera mallas desde cero ni funciona solo con video.
-- Sin datos de sesgo, alucinacion o robustez publicados: no se han documentado evaluaciones de calidad, sesgos ni tasas de fallo en la informacion disponible.
-- Sin soporte multilingue ni de texto: no es adecuado para tareas de NLP, codigo o conversacion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validacion muy limitado y sin garantias de mantenimiento.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
+- Licencia compuesta (`anchor4d-mixed`): los pesos de `rdmesh_finetuned/` derivan de R-DMesh y están sujetos a los términos de Tencent Hunyuan; el codificador de seguimiento de puntos es de AllTracker (MIT); `wan_context_null.pt` es salida de Wan2.2 (Apache 2.0); el VAE adapta bloques de AnimateAnyMesh (Apache 2.0). Es necesario revisar cada término antes de uso comercial.
+- El backbone Wan2.2-TI2V-5B no se incluye en el repositorio y debe descargarse por separado; sin él no es posible la inferencia.
+- El código de inferencia no está en Hugging Face, sino en un repositorio de GitHub externo.
+- No es un modelo de lenguaje: no aplica sesgo lingüístico ni riesgo de alucinación textual, pero sí puede producir animaciones geométricamente incorrectas o inestables en secuencias largas.
+- No se dispone de información sobre sesgos, límites de longitud de secuencia, idiomas ni robustez ante vídeos fuera de distribución.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia pública de uso en producción.
+- Los resultados de reproducción (4,94 y 4,99) son ligeramente mejores que el modelo publicado (5,01) en el benchmark citado, pero no se dispone de intervalos de confianza ni de evaluación en otros conjuntos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TianhangCheng7/Anchor4D
-- Codigo (GitHub): https://github.com/Tianhang-Cheng/Anchor4D
+- Código: https://github.com/Tianhang-Cheng/Anchor4D
+- Dataset de entrenamiento: https://huggingface.co/datasets/TianhangCheng7/Anchor4D-Train
+- Dataset de evaluación: https://huggingface.co/datasets/TianhangCheng7/Anchor4D-Eval
 - Backbone Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
 - R-DMesh (Tencent Hunyuan): https://github.com/Tencent-Hunyuan/R-DMesh
 - AllTracker: https://github.com/aharley/alltracker

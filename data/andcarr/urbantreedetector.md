@@ -2,9 +2,11 @@
 
 ## Resumen
 
-UrbanTreeDetector es un modelo de inteligencia artificial orientado a la detección de árboles en entornos urbanos, publicado en Hugging Face por el usuario AndCarr bajo licencia MIT. El repositorio contiene un archivo de configuración denominado `config_best_model_int_cls.json`, lo que sugiere que se trata de un modelo de clasificación de imágenes, probablemente entrenado para identificar o segmentar árboles en fotografías de calles o vistas urbanas. El tamaño del repositorio es de 1,8 GB, lo que apunta a un modelo de dimensiones medias, aunque no se dispone de detalles sobre su arquitectura, número de parámetros ni proceso de entrenamiento.
+UrbanTreeDetector es un repositorio publicado en Hugging Face por el usuario AndCarr bajo licencia MIT, orientado, por su nombre y por el tamano del repositorio (3,3 GB), a la deteccion de arboles en entornos urbanos mediante tecnicas de vision por computador. El repositorio se creo el 13 de abril de 2026 y se actualizo por ultima vez el 13 de noviembre de 2026, sin descargas ni "likes" registrados en el momento de la consulta.
 
-La relevancia de este modelo radica en la creciente demanda de herramientas de bajo coste para el monitoreo del arbolado urbano, como demuestran iniciativas recientes del MIT (sistema Tree D-fusion) y otras investigaciones sobre mapeo de copas arbóreas mediante imágenes públicas. Sin embargo, la documentación publicada es extremadamente escasa: la model card solo incluye la licencia, sin descripción técnica ni instrucciones de uso. Esta ficha recoge únicamente los datos verificables disponibles, marcando explícitamente todo aquello que no se ha podido confirmar.
+La model card asociada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion del modelo, arquitectura, datos de entrenamiento ni instrucciones de uso. El pipeline no esta declarado en los metadatos de Hugging Face y no se especifican idiomas soportados. Por el volumen de pesos (3,3 GB) cabe inferir un modelo de vision de tamano medio, pero no hay informacion que permita confirmar la arquitectura ni el tipo de tarea exacta (deteccion de objetos, segmentacion o clasificacion).
+
+Su relevancia actual es limitada desde el punto de vista tecnico, ya que no hay documentacion publicada, benchmarks ni ejemplos de inferencia. Se incluye esta ficha para dejar constancia del repositorio y de la ausencia de informacion verificable.
 
 ## Especificaciones tecnicas
 
@@ -12,64 +14,64 @@ La relevancia de este modelo radica en la creciente demanda de herramientas de b
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible (probablemente no aplica, modelo de vision) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo presumiblemente de vision, sin contexto textual declarado) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio contiene archivos, pero no se especifica si son safetensors, binarios u otros) |
+| Formato de pesos | no disponible (el repositorio ocupa 3,3 GB; no se detalla el formato) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El nombre del archivo `config_best_model_int_cls.json` sugiere que se trata de un modelo de clasificación de imágenes (posiblemente una red neuronal convolucional o un transformer de visión), pero no hay confirmación. Tampoco se conocen los datos de entrenamiento, el número de tokens (en caso de ser un modelo multimodal) ni si se aplicaron técnicas de ajuste como RLHF o DPO. No se ha documentado ninguna innovación técnica destacable.
+No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. El nombre "UrbanTreeDetector" sugiere una red de vision para deteccion o segmentacion de arboles en imagenes urbanas, pero no hay datos que confirmen si se trata de un detector tipo YOLO, un transformer de vision, una segmentacion semantica o un modelo hibrido.
+
+Tampoco hay informacion sobre el conjunto de datos de entrenamiento, el numero de imagenes o tokens, la resolucion de entrada, el uso de tecnicas de aumento de datos, ni sobre procesos de ajuste fino o alineacion. No se han documentado innovaciones tecnicas ni detalles de preprocesado o postprocesado.
 
 ## Capacidades
 
-- Detección o clasificación de árboles en imágenes urbanas (inferido por el nombre y el archivo de configuración, no confirmado).
-- No se dispone de información sobre generación de texto, razonamiento, código, matemáticas ni otras capacidades de modelos de lenguaje.
-- No se indica soporte para tool calling, funciones, agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingües.
-- No se mencionan modos especiales (thinking, vision, audio, etc.).
+- No hay capacidades declaradas en la model card.
+- Por el nombre y el tamano del repositorio, es plausible que realice deteccion o segmentacion de arboles en imagenes urbanas, pero no esta confirmado.
+- No hay informacion sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No se documentan modos especiales (thinking mode, vision, audio u otros).
 
 ## Casos de uso
 
-Dado que la información es insuficiente, los siguientes casos son hipotéticos y basados en el propósito sugerido por el nombre:
-
-- Inventario de arbolado urbano: el modelo podría utilizarse para analizar imágenes de Google Street View o fotografías de cámaras municipales y generar mapas de densidad arbórea, ayudando a los ayuntamientos a planificar podas o plantaciones. Sin embargo, no hay evidencia de que el modelo esté entrenado para esta tarea específica.
-- Monitorización de salud de árboles: si el modelo es capaz de distinguir especies o estados de salud, podría integrarse en sistemas de alerta temprana para plagas o enfermedades. No hay datos que lo confirmen.
-- Planificación urbana: los resultados de detección podrían combinarse con sistemas de información geográfica (SIG) para evaluar la cobertura vegetal y su impacto en la temperatura urbana.
-- Educación ambiental: como herramienta didáctica para que estudiantes identifiquen árboles en su entorno a partir de fotografías.
-- Investigación ecológica: apoyo a estudios sobre biodiversidad urbana mediante el análisis automatizado de imágenes de campo.
-- Integración en aplicaciones móviles: una app que permita a los ciudadanos fotografiar árboles y recibir información sobre su especie o estado, si el modelo tiene esa capacidad (no verificada).
+- Inventario de arbolado urbano: si el modelo realiza deteccion o segmentacion, podria aplicarse a imagenes aereas o de satelite para contar y localizar arboles en entornos urbanos, aunque no hay documentacion que confirme la tarea ni el rendimiento.
+- Planificacion de zonas verdes: un ayuntamiento o estudio de urbanismo podria usar el modelo para estimar cobertura arborea a partir de imagenes, siempre que se valide previamente su precision con datos propios.
+- Monitorizacion de perdida de arbolado: comparando detecciones entre imagenes de distintas fechas se podria detectar tala o deterioro, pero requiere un pipeline adicional no incluido en el repositorio.
+- Analisis de sombra y confort termico: la deteccion de copas permitiria estimar superficies de sombra en calles, si el modelo ofrece mascaras de segmentacion (no confirmado).
+- Investigacion academica en vision por computador: el repositorio puede servir como punto de partida para experimentos de deteccion de arboles, aunque la ausencia de documentacion obliga a inspeccionar los pesos manualmente.
+- Prototipado de aplicaciones GIS: integrado con herramientas de teledeteccion, podria alimentar capas vectoriales de arbolado, siempre que se verifique el formato de salida del modelo.
+- Evaluacion comparativa de modelos de deteccion: como referencia adicional en estudios comparativos, aunque sin benchmarks publicados su utilidad es dudosa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de precisión, recall, mAP u otros indicadores típicos en modelos de visión. Tampoco hay comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio (1,8 GB) sugiere que el modelo podría cargarse en una GPU con al menos 4-6 GB de VRAM en precisión fp32, pero es una estimación sin base técnica confirmada.
-- GPU recomendadas: no disponible. Dado el tamaño, una RTX 3060 o superior podría ser suficiente, pero no hay datos oficiales.
-- Compatibilidad con GPU de consumo: probablemente sí, por el tamaño, pero no confirmado.
-- Opciones de despliegue: no se mencionan compatibilidades con vLLM, llama.cpp, Ollama o TGI. Al ser un modelo de visión, probablemente se usaría con PyTorch o TensorFlow, pero no se especifica.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 3,3 GB, lo que sugiere que los pesos en precision completa o media precision rondan ese tamano; en cuantizacion a 8 bits o 4 bits podria reducirse a aproximadamente la mitad o un cuarto, pero no hay confirmacion del formato.
+- GPU recomendadas: no disponible. Si el modelo es de vision de tamano medio, cabria esperar que funcionase en GPUs consumer como RTX 3060, RTX 4070 o superiores, pero no hay datos que lo confirmen.
+- Cabe en consumer GPU: no confirmado.
+- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni frameworks de vision como PyTorch, ONNX o TensorRT.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables. El nombre sugiere una tarea de detección de árboles, pero no hay datos sobre otros modelos de la misma categoría (por ejemplo, Tree-D fusion, o modelos de segmentación genéricos como Mask R-CNN). Por tanto, no es posible establecer una comparativa objetiva.
+No disponible. No se han identificado modelos comparables en la informacion proporcionada, y la ausencia de documentacion del propio modelo impide establecer una comparativa tecnica fiable con alternativas de deteccion de arbolado urbano.
 
 ## Limitaciones y advertencias
 
-- La documentación es prácticamente inexistente: no hay descripción del modelo, ni instrucciones de uso, ni ejemplos de inferencia.
-- No se conocen los datos de entrenamiento, por lo que no es posible evaluar sesgos potenciales (por ejemplo, sesgo geográfico hacia la región de Estados Unidos, según la etiqueta `region:us`).
-- Riesgo de alucinación o errores de detección: sin benchmarks, no se puede cuantificar la fiabilidad del modelo en entornos reales.
-- Limitaciones de contexto o idioma: no aplicables al ser un modelo de visión, pero no se especifica si soporta múltiples resoluciones o condiciones de iluminación.
-- Licencia MIT: permite uso comercial y modificación, pero al no haber documentación, el usuario asume el riesgo de integrar un modelo sin garantías de calidad.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que es un proyecto reciente o poco validado por la comunidad.
+- La model card no contiene informacion tecnica: no hay descripcion de arquitectura, datos de entrenamiento, tarea exacta ni instrucciones de uso.
+- No se han publicado benchmarks ni metricas de precision, recall o IoU, por lo que no es posible evaluar su rendimiento.
+- El repositorio no registra descargas ni "likes", lo que sugiere que no ha sido validado por la comunidad.
+- No se especifica el formato de los pesos, lo que dificulta su carga en frameworks de inferencia estandar.
+- Riesgo de alucinacion no aplicable si el modelo es puramente de vision, pero no hay informacion que lo confirme.
+- Sesgos conocidos: no disponibles. Si el modelo se entreno con imagenes de una region concreta, podria generalizar mal a otras ciudades o tipos de vegetacion, pero es una hipotesis no verificada.
+- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion siempre que se incluya el aviso de copyright, pero al no haber documentacion no se puede garantizar que los datos de entrenamiento o los pesos subyacentes respeten dicha licencia.
+- Para produccion, se recomienda inspeccionar manualmente el repositorio, verificar el formato de los pesos y validar el modelo con un conjunto de datos propio antes de cualquier despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AndCarr/UrbanTreeDetector
-- Árbol de archivos del repositorio: https://huggingface.co/AndCarr/UrbanTreeDetector/tree/main
-- Noticia sobre Tree D-fusion (MIT): https://computing.mit.edu/news/advancing-urban-tree-monitoring-with-ai-powered-digital-twins/
-- Artículo sobre herramienta de IA para mapeo de copas urbanas: https://phys.org/news/2026-07-ai-tool-cities-urban-tree.pdf
+- Repositorio en Hugging Face: https://huggingface.co/AndCarr/UrbanTreeDetector
+- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios de codigo o demos) en la informacion disponible.

@@ -67,8 +67,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "meaningwork/cohere-transcribe-03-2026-coreml",
+  "renamed_at": "2026-12-15T12:23:36.461Z",
   "benchmarks": [],
   "sources": [
     {

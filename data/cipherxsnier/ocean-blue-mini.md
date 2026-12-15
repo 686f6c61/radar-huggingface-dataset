@@ -2,101 +2,97 @@
 
 ## Resumen
 
-Ocean Blue Mini v1 es un ajuste fino del modelo Qwen2.5-3B-Instruct, desarrollado por el usuario cipherxsnier dentro del proyecto Ocean Blue. El modelo parte de la base instruct de Alibaba Qwen y se ha entrenado sobre 4.878 "lecciones verificadas" generadas por un pipeline propio: respuestas cientificas validadas mediante codigo, respuestas de codigo de profesores abiertos que superaron sus tests, tareas de ensayo de codigo y respuestas de persona. El resultado se distribuye como un unico fichero GGUF de 4 bits (Q4_K_M) orientado a llama.cpp y ejecucion en CPU.
+Ocean Blue Mini v1 es un ajuste fino (fine-tuning) de Qwen/Qwen2.5-3B-Instruct, desarrollado por el usuario de Hugging Face cipherxsnier, y distribuido como un unico archivo GGUF de 4 bits (Q4_K_M) para su uso con llama.cpp en CPU. El modelo ha sido entrenado sobre 4.878 "lecciones verificadas" procedentes de un pipeline propio denominado Ocean Blue, que incluye respuestas cientificas validadas por codigo, respuestas de codigo de "open-teacher" que superaron sus tests, tareas de ensayo de codigo y respuestas de persona.
 
-El modelo tiene 3.085.938.688 parametros (aproximadamente 3,09 mil millones) y hereda la arquitectura transformer densa y la ventana de contexto de Qwen2.5-3B-Instruct. Su propuesta de valor es una mejora medible en razonamiento y generacion de codigo respecto al modelo base, segun el arnes de evaluacion propio del autor, con un formato de pesos que facilita el despliegue en hardware modesto.
-
-Es relevante ahora por dos motivos: primero, porque demuestra un flujo de destilacion y curacion de datos a pequena escala sobre una base abierta de 3B; segundo, porque el autor publica las verificaciones de sus evaluaciones en su web. No obstante, conviene tratarlo con cautela: la model card incluye enlaces promocionales a servicios de pago, la licencia es no comercial y el propio autor advierte que es un modelo pequeno que puede equivocarse con confianza.
+El modelo se presenta como la primera version de la familia Ocean Blue Mini y esta oficialmente superseded por ocean-blue-mini-wave1. Su relevancia es limitada: se trata de un modelo pequeno (3.086 millones de parametros) orientado a tareas de razonamiento y codigo, con una licencia restrictiva (Qwen Research License, solo uso no comercial) heredada del modelo base. La model card incluye ademas un sistema de "prueba firmada" (AgentProof) y enlaces a servicios de pago del autor, lo que conviene tratar con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredado de Qwen2.5-3B-Instruct) |
-| Parametros totales | 3.085.938.688 (aprox. 3,09 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | GGUF 4 bits (Q4_K_M) publicado; otras cuantizaciones no disponibles |
-| Idiomas soportados | en (ingles) |
-| Licencia | qwen-research (Qwen Research License, solo uso no comercial) |
-| Formato de pesos | GGUF (ocean-blue-mini-Q4_K_M.gguf) |
+| Arquitectura | Transformer (derivada de Qwen2.5-3B-Instruct) |
+| Parametros totales | 3.085.938.688 (~3,09 mil millones) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF 4 bits (Q4_K_M) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Qwen Research License (solo uso no comercial) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo conserva la arquitectura transformer densa de Qwen2.5-3B-Instruct, con atencion por ventanas deslizantes y atencion completa combinadas segun el diseno de la familia Qwen2.5, aunque la model card no detalla modificaciones estructurales. No se ha cambiado el tokenizador ni la configuracion de atencion; el trabajo se concentra en el ajuste fino supervisado sobre un corpus curado.
+El modelo parte de Qwen2.5-3B-Instruct, un transformer denso de 3.086 millones de parametros, y se ha ajustado sobre 4.878 lecciones verificadas generadas por el pipeline Ocean Blue del autor. Segun la model card, esas lecciones incluyen respuestas cientificas comprobadas mediante codigo, respuestas de codigo de un "open-teacher" que pasaron sus tests, tareas de ensayo de codigo y respuestas de persona. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas como RLHF o DPO.
 
-El entrenamiento se realizo sobre 4.878 lecciones verificadas procedentes del pipeline Ocean Blue: respuestas cientificas comprobadas mediante codigo, respuestas de codigo de profesores abiertos que pasaron sus propios tests, tareas de ensayo de codigo y respuestas de persona. La model card no especifica el numero de tokens de entrenamiento, la mezcla exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La innovacion principal es el proceso de curacion y verificacion automatica de los datos, no una modificacion arquitectonica. El modelo se publica exclusivamente como GGUF cuantizado a 4 bits, sin pesos en safetensors ni version full precision en el repositorio.
+La innovacion tecnica destacable es el proceso de verificacion del propio modelo: la model card incorpora un anclaje criptografico (AgentProof) con un hash SHA-256 firmado en un registro publico, de modo que cualquien puede recomputar el hash y comprobarlo contra la entrada firmada. El modelo se distribuye unicamente como un GGUF cuantizado a 4 bits (Q4_K_M), pensado para ejecucion en CPU con llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, heredada de la base instruct de Qwen2.5.
-- Razonamiento y resolucion de problemas de codigo, con mejora declarada por el autor sobre el modelo base en su arnes de 300 problemas calificados por codigo.
-- Generacion de codigo y tareas de ensayo de codigo (code rehearsal), orientadas a la practica y validacion automatica.
-- Respuestas de tipo "persona", es decir, respuestas con un estilo o rol definido, segun la composicion del dataset de entrenamiento.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible; se asume el de la base Qwen2.5-3B-Instruct, pero no hay verificacion especifica.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas especificamente para este ajuste.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del modelo.
-- Modo thinking, vision o audio: no disponibles.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y resolucion de problemas de codigo (el autor reporta mejoras en un banco propio de 300 problemas calificados por codigo).
+- Generacion y ensayo de codigo (code rehearsal), segun el pipeline de entrenamiento.
+- Respuestas de "persona" (estilo conversacional), segun el pipeline de entrenamiento.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso explicito.
+- Capacidades multilingues limitadas al ingles.
+- No se documenta vision, audio ni modo de razonamiento (thinking).
 
 ## Casos de uso
 
-- Asistencia de programacion en local: el modelo puede generar y explicar fragmentos de codigo en ingles y ejecutarse en CPU mediante llama.cpp con el GGUF Q4_K_M, lo que lo hace adecuado para entornos sin GPU o con GPU de gama baja.
-- Practica de codigo y ensayo de tareas: gracias a su entrenamiento en tareas de code rehearsal, puede usarse como tutor que propone ejercicios y revisa soluciones, siempre con validacion externa de los tests.
-- Prototipado rapido de chatbots en ingles: su formato GGUF y su tamano de 3B permiten desplegar un asistente conversacional en una maquina de desarrollo para pruebas de concepto.
-- Filtrado y generacion de respuestas cientificas de dominio acotado: el pipeline de entrenamiento incluyo respuestas cientificas verificadas por codigo, por lo que puede emplearse como primer generador de respuestas tecnicas que luego se validan programaticamente.
-- Educacion y explicaciones paso a paso: puede generar explicaciones de conceptos de programacion y ciencia en ingles, util en plataformas de aprendizaje con supervision humana.
-- Evaluacion de pipelines de destilacion: sirve como caso de estudio para equipos que quieran replicar un flujo de curacion de datos y verificacion automatica sobre una base Qwen2.5 de 3B.
-- Tareas de generacion con persona o rol: el dataset incluye respuestas de persona, por lo que puede adaptarse a asistentes con un tono definido en ingles.
+- Asistente de codigo en terminal: el modelo esta pensado para alimentar "Ocean Code", un agente de codigo de terminal del mismo autor; puede usarse via llama.cpp en CPU para autocompletar y explicar fragmentos de codigo en ingles.
+- Prototipado rapido en CPU sin GPU: al ser un GGUF Q4_K_M de ~1,9 GB, permite ejecutar un modelo de 3B en equipos sin GPU para pruebas de concepto de generacion de texto.
+- Generacion de respuestas cientificas basicas: el ajuste sobre respuestas cientificas validadas por codigo lo hace adecuado para preguntas de ciencias con verificacion automatica en entornos educativos no comerciales.
+- Evaluacion de tecnicas de destilacion: util como caso de estudio de un pipeline de destilacion/verificacion (lecciones verificadas) sobre un modelo base pequeno.
+- Banter de investigacion sobre verificacion de modelos: el mecanismo AgentProof permite experimentar con firmas criptograficas de model cards en flujos de auditoria.
+- Chat conversacional ligero en ingles: para demos y pruebas de interfaz conversacional en entornos de investigacion, dado su caracter conversacional y su tamano reducido.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los del arnes propio del autor, no de un leaderboard publico. Se presentan tal cual, con la advertencia de que no son comparables con evaluaciones estandarizadas.
+Los unicos datos disponibles son los publicados por el propio autor en su harness privado (no es un leaderboard publico):
 
-| Modelo | Razonamiento (300 problemas calificados por codigo) | Codigo (arnes del autor) |
+| Modelo | Razonamiento (300 problemas calificados por codigo) | Codigo (harness del autor) |
 |---|---|---|
 | Qwen2.5-3B-Instruct (base) | 14,7 % | 44,0 % |
 | Ocean Blue Mini v1 (30 nov 2026) | 23,3 % | 52,5 % |
 | Ocean Blue Mini Wave 1 (2 dic 2026) | 31,3 % | 52,5 % |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M de un modelo de 3B ocupa aproximadamente 1,9 GB en disco, por lo que la VRAM necesaria ronda los 2-3 GB incluyendo el contexto; el calculo exacto no esta disponible en la informacion proporcionada.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) es suficiente para el GGUF de 4 bits; en GPU de datacenter (A100, H100) el modelo queda muy infrautilizado.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna con 4 GB o mas; tambien puede ejecutarse solo en CPU.
-- Opciones de despliegue: llama.cpp es la opcion principal por el formato GGUF; tambien es compatible con Ollama y otros runners de GGUF. vLLM y TGI no son adecuados para GGUF en su configuracion habitual, aunque podrian usarse con pesos convertidos, no disponibles en el repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el archivo GGUF Q4_K_M ocupa ~1,9 GB, por lo que cabe en memoria RAM de CPU y en GPUs con 2-4 GB de VRAM.
+- GPU recomendadas: no disponibles; el modelo esta disenado para CPU via llama.cpp.
+- Cabe en GPU de consumo: si, en cualquier GPU con al menos ~2-3 GB de VRAM (por ejemplo, GTX 1650, RTX 3050 o superiores), aunque el uso previsto es CPU.
+- Opciones de despliegue: llama.cpp (llama-cli), y por extension cualquier runtime compatible con GGUF (llama.cpp, Ollama, etc.); no se mencionan vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Razonamiento (harness autor) | Codigo (harness autor) | Licencia |
 |---|---|---|---|---|---|
-| Ocean Blue Mini v1 | 3,09 B | no disponible | qwen-research (no comercial) | GGUF Q4_K_M | Ajuste fino sobre Qwen2.5-3B-Instruct con datos verificados |
-| Qwen2.5-3B-Instruct | 3,09 B | 32.768 tokens (segun la familia Qwen2.5; no confirmado en esta ficha) | Apache-2.0 | safetensors, GGUF | Modelo base, uso comercial permitido |
-| Llama 3.2 3B Instruct | 3,21 B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Alternativa de tamano similar con contexto mucho mayor |
-| Phi-3.5-mini-instruct | 3,82 B | 128.000 tokens | MIT | safetensors, GGUF | Alternativa con licencia permisiva y contexto largo |
+| Ocean Blue Mini v1 | 3,09 B | No disponible | 23,3 % | 52,5 % | Qwen Research (no comercial) |
+| Qwen2.5-3B-Instruct (base) | 3,09 B | No disponible | 14,7 % | 44,0 % | Qwen Research (no comercial) |
+| Ocean Blue Mini Wave 1 | No disponible | No disponible | 31,3 % | 52,5 % | No disponible |
 
-La comparativa se limita a datos publicos de cada modelo; no se dispone de evaluaciones cruzadas en el mismo arnes. La diferencia clave de Ocean Blue Mini frente a sus alternativas es la licencia no comercial y la ausencia de pesos en safetensors, lo que restringe su uso en produccion comercial.
+No se dispone de datos de otros modelos comparables (por ejemplo, Llama-3.2-3B o Phi-3-mini) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno (3B): el propio autor advierte que puede equivocarse, a veces con confianza; el codigo generado debe revisarse antes de ejecutarlo.
-- Licencia qwen-research: solo permite uso no comercial. Cualquier despliegue en produccion con fines comerciales requiere otra base o una licencia adicional.
-- Solo ingles: la etiqueta de idioma del modelo es "en"; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Contexto: no se especifica en la model card; se hereda de Qwen2.5-3B-Instruct, pero no hay confirmacion ni medicion propia.
-- Riesgo de alucinacion: inherente a un modelo de 3B ajustado con un dataset pequeno (4.878 lecciones); no se han publicado evaluaciones de fidelidad factual.
-- Sesgos: no se documentan analisis de sesgo ni evaluaciones de seguridad en la informacion disponible.
-- Benchmarks no estandarizados: los resultados publicados proceden de un arnes propio del autor, sin verificacion independiente; no son comparables con MMLU, HumanEval u otros benchmarks publicos.
-- Contenido promocional en la model card: incluye enlaces a servicios de pago del autor, lo que conviene tener en cuenta al evaluar la independencia de las metricas.
-- Modelo superado: el propio autor indica que esta version ha sido reemplazada por ocean-blue-mini-wave1.
-- Sin pesos en safetensors: solo se distribuye GGUF Q4_K_M, lo que limita el ajuste fino posterior y el uso con frameworks que requieran pesos completos.
+- Modelo pequeno (3B): el propio autor advierte que puede equivocarse, a veces con confianza; hay que revisar el codigo antes de ejecutarlo.
+- Licencia Qwen Research: uso no comercial unicamente; no apto para produccion comercial sin autorizacion.
+- Solo ingles: no hay soporte multilingue documentado.
+- Longitud de contexto no documentada.
+- Datos de rendimiento provenientes de un harness privado del autor, no verificables de forma independiente.
+- La model card incluye enlaces a servicios de pago y un sistema de "prueba firmada" del propio autor; conviene no interpretarlos como avales independientes.
+- Modelo marcado como superseded por ocean-blue-mini-wave1; se recomienda usar la version mas reciente.
+- Riesgo de alucinacion y sesgos no evaluados en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-mini
+- Hugging Face: https://huggingface.co/cipherxsnier/ocean-blue-mini
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Version sucesora: https://huggingface.co/cipherxsnier/ocean-blue-mini-wave1
-- Verificaciones de evaluacion del autor: https://aioceanblue.com/weights/
-- Prueba de modelo del autor: https://aioceanblue.com/agentproof/prove/
+- Version superseded (Wave 1): https://huggingface.co/cipherxsnier/ocean-blue-mini-wave1
+- Ocean Code (agente de terminal): https://huggingface.co/cipherxsnier/ocean-code
+- Verdicts del harness del autor: https://aioceanblue.com/weights/
+- AgentProof (verificacion): https://aioceanblue.com/agentproof/
+- Entrada firmada del modelo: https://aioceanblue.com/agentproof/log/l655zldwxdvwu

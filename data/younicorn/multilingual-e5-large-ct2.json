@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/multilingual-e5-large-CT2",
   "created_at": "2026-12-12T02:51:18.000Z",
-  "updated_at": "2026-12-12T02:51:50.000Z",
+  "updated_at": "2026-12-14T22:08:25.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 24,
+  "downloads_30d": 25,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

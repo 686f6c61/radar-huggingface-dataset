@@ -5,7 +5,7 @@
   "author": "VoidOSS",
   "url": "https://huggingface.co/VoidOSS/Cosmic-Alpha-v0.6-1B-140-min",
   "created_at": "2026-12-02T20:12:57.000Z",
-  "updated_at": "2026-12-02T20:18:40.000Z",
+  "updated_at": "2026-12-14T17:22:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "VoidOSS/Cosmic-Alpha-v0.6-1B-140-min-Legacy",
+  "renamed_at": "2026-12-15T09:13:17.194Z",
   "benchmarks": [],
   "sources": []
 }

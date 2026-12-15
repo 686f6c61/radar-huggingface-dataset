@@ -2,85 +2,90 @@
 
 ## Resumen
 
-DunoonDaemon-App no es un modelo de lenguaje en sentido estricto, sino un repositorio de Hugging Face asociado a una aplicación de escritorio para Windows que empaqueta un runtime local de inferencia (llama.cpp) junto con pesos en formato GGUF. Su propósito declarado es ofrecer "personajes de IA locales con memoria, personalidad y escenarios de Arena multijugador", orientados a roleplay y a partidas de rol de mesa (tabletop RPG). El autor es Kepler365 (también identificado como sorvan76), que atribuye la autoría conjunta a un proceso de "fusión humano/IA" con ChatGPT.
+Dunoon Daemon 2.1.2 no es un modelo de lenguaje, sino una aplicación de escritorio para Windows que actúa como interfaz y orquestador de modelos locales en formato GGUF mediante llama.cpp. Desarrollada por Kepler365, permite gestionar personajes de IA con personas persistentes, memoria, conversaciones individuales, lore de campaña y escenas multijugador ("Arena") con varios personajes simultáneos. Su relevancia radica en que ofrece una alternativa local y privada a los servicios de chat en la nube, con inferencia ejecutada íntegramente en la máquina del usuario.
 
-El estado del proyecto es problemático: según la propia model card, la descarga para Windows v2.1.0 fue retirada del repositorio el 22 de noviembre de 2026 a petición del mantenedor, y no existe actualmente ninguna release descargable en esa rama. Se anuncia una distribución en Python solo de código fuente a partir de una instantánea congelada etiquetada como 2.1.2 (31 de octubre de 2026), pero el autor advierte explícitamente que no está publicada ni validada y que las comprobaciones de regresión arrojaron fallos pendientes de investigación.
+La distribución publicada en Hugging Face es una versión experimental del código fuente en Python, extraída de una instantánea congelada del 31 de octubre de 2026 y verificada contra los 70 módulos Python embebidos en la aplicación instalada 2.1.2.0. El autor advierte explícitamente de que no es una versión estable validada: 40 pruebas existentes fallan y seis sondas independientes reproducen carencias de comportamiento en el modo Arena.
 
-Por tanto, la ficha describe un artefacto en estado pre-release y no verificado, con 0 descargas y 0 likes en el momento de la consulta. La información técnica disponible sobre el modelo subyacente (arquitectura, parámetros, contexto, datos de entrenamiento) es prácticamente nula: la model card no documenta ningún modelo base concreto, y los únicos datos verificables son el tamaño del repositorio (1,0 GB), la licencia MIT y el conjunto de etiquetas.
+El repositorio no contiene pesos de modelo, ejecutables ni runtime de inferencia nativo: el usuario debe aportar por su cuenta un binario compatible de `llama-server.exe` (CPU, CUDA o Vulkan) y los modelos GGUF que desee cargar. La licencia del código de la aplicación es MIT, mientras que los pesos y sus licencias son independientes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio distribuye pesos en GGUF para llama.cpp, sin especificar la familia del modelo base) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (formato GGUF; no se detallan los niveles de cuantización incluidos) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF (inferencia mediante `llama-server.exe` y DLL asociadas de llama.cpp) |
+| Arquitectura | No aplica: aplicación de escritorio que orquesta modelos GGUF externos mediante llama.cpp |
+| Parametros totales | No disponible (no incluye pesos de modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (depende del modelo GGUF cargado) |
+| Tipos de cuantizacion | No disponible (depende del modelo GGUF cargado) |
+| Idiomas soportados | No disponibles (la interfaz y las personas iniciales están orientadas a inglés) |
+| Licencia | MIT (código de la aplicación); los modelos cargados conservan su licencia propia |
+| Formato de pesos | No aplica: consume GGUF externos y, para modelos con visión, archivos mmproj compatibles |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura del modelo subyacente. El repositorio se limita a distribuir pesos en formato GGUF y un runtime nativo basado en llama.cpp (`llama-server.exe` más las DLL correspondientes), lo que implica que la inferencia se ejecuta en CPU o GPU local mediante el backend de ggml. No se especifica si el modelo base es un transformer denso, un MoE o una arquitectura híbrida, ni se indica el número de parámetros, la ventana de contexto nativa o la familia de modelos de la que derivan los pesos.
+El proyecto es una aplicación Python de escritorio con 70 módulos, lanzador moderno (`modern_shell.py`) y dependencias fijadas para Windows con Python 3.12 en `requirements-windows-py312.lock.txt`. Incluye `ctranslate2==4.8.1` para componentes de voz, pygame y NumPy para la interfaz y el procesamiento. La inferencia de lenguaje se delega en un proceso externo `llama-server.exe` que la aplicación arranca, con soporte para backends separados en `bin/cpu`, `bin/cuda` y `bin/vulkan`, y una variable de entorno `DUNOON_DAEMON_BACKEND=cpu` como override.
 
-Tampoco se documentan los datos de entrenamiento: no se indica el volumen de tokens, la composición del corpus, la existencia de fases de ajuste supervisado, RLHF o DPO, ni si los pesos han sido afinados específicamente para roleplay o si se trata de un modelo genérico redistribuido. La model card menciona "memoria" y "personalidad" como características de la aplicación, pero no aclara si esa memoria se implementa en el prompt, en una base de datos externa o mediante algún mecanismo de ajuste. No se describe ninguna innovación técnica (atención lineal, decodificación especulativa, etc.).
+No hay entrenamiento de modelos en el sentido habitual: no se publican datos de preentrenamiento, tokens consumidos ni fases de ajuste (RLHF/DPO). El valor técnico está en la capa de orquestación: gestión de personas y memoria persistente, procesamiento de eventos, sistema de lore de campaña, escenas Arena multi-personaje, integración de TTS (Edge TTS en línea, SAPI5 local) y reconocimiento de voz con Whisper (cuya adquisición del modelo puede requerir descarga). El acceso por LAN es opcional y está desactivado por defecto.
 
 ## Capacidades
 
-- Generación de texto orientada a roleplay y conversación con personajes, según la descripción del proyecto.
-- Escenarios "Arena" con múltiples personajes, es decir, conversaciones o turnos con más de un agente en la misma sesión.
-- Memoria de conversación y rasgos de personalidad definidos por el usuario, según la model card (sin detalle técnico del mecanismo).
-- Soporte para partidas de rol de mesa (tabletop RPG) como caso de uso declarado.
-- Ejecución totalmente local mediante llama.cpp, sin dependencia de API externa.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Conversaciones locales con personajes de IA y personas persistentes con memoria entre sesiones.
+- Escenas multijugador ("Arena") con varios personajes interactuando en un mismo contexto.
+- Sistema de lore de campaña para mantener coherencia narrativa en sesiones largas.
+- Carga de modelos GGUF arbitrarios compatibles con llama.cpp, incluidos modelos con capacidad de visión si se aporta el archivo mmproj correspondiente.
+- Síntesis de voz mediante Edge TTS (servicio en línea) y voces SAPI5 de Windows.
+- Reconocimiento de voz con Whisper, sujeto a descarga del modelo.
+- Ejecución de la interfaz sin runtime nativo ni modelo cargado; la carga de modelo falla hasta disponer de un `llama-server.exe` compatible.
+- Directorio de datos configurable mediante `DUNOON_DAEMON_USER_ROOT` para aislar ejecuciones de prueba.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso más allá de lo que permita el modelo subyacente.
 
 ## Casos de uso
 
-- Partidas de rol de mesa asistidas por IA: la aplicación está etiquetada explícitamente como `tabletop-rpg` y permitiría generar descripciones de escena, diálogos de PNJ y resolución narrativa de acciones de los jugadores en local, sin enviar la partida a un servicio en la nube.
-- Roleplay conversacional con personajes persistentes: el proyecto declara memoria y personalidad por personaje, de modo que un usuario podría mantener sesiones multi-turno con un personaje coherente a lo largo del tiempo.
-- Escenarios "Arena" con varios personajes: útil para simular debates, consejos o interacciones entre varios PNJ que responden en el mismo hilo, un caso habitual en narrativa interactiva.
-- Prototipado de asistentes conversacionales offline: al ejecutarse sobre llama.cpp, sirve como banco de pruebas para desarrolladores que quieran experimentar con inferencia local en Windows sin depender de infraestructura externa.
-- Escritura creativa y generación de diálogos: la orientación a personajes encaja con la producción de guiones, tramas ramificadas y borradores narrativos en un entorno de escritorio.
-- Evaluación de despliegues GGUF en Windows: el repositorio documenta las dependencias nativas (`llama-server.exe` y DLL) y las implicaciones para Smart App Control, lo que lo convierte en un caso de estudio sobre los roces entre runtimes nativos y las políticas de seguridad de Windows.
-- Advertencia importante: dado que no hay release validada ni pesos documentados, ninguno de estos casos puede considerarse respaldado por una build verificada. Cualquier uso en producción es desaconsejable en el estado actual.
+- Roleplay y narrativa interactiva local: la aplicación gestiona personas persistentes y memoria, de modo que el modelo GGUF elegido mantiene continuidad entre sesiones sin enviar datos a servicios externos.
+- Campañas de rol de mesa asistidas: el sistema de lore de campaña permite almacenar y recuperar contexto del mundo, y las escenas Arena facilitan que varios personajes (PNJ) respondan en una misma conversación.
+- Prototipado de asistentes conversacionales privados: al ejecutarse íntegramente en local, es adecuado para entornos donde no se permite enviar texto a la nube, como investigación con datos sensibles o uso doméstico sin conexión.
+- Evaluación comparativa de modelos GGUF: la aplicación sirve como banco de pruebas para comparar cuantizaciones y modelos distintos con las mismas personas y prompts, cambiando simplemente el GGUF cargado.
+- Accesibilidad mediante voz: la combinación de Whisper para entrada y Edge TTS/SAPI5 para salida permite interacción hablada con los personajes, útil en escenarios de manos libres o discapacidad visual.
+- Desarrollo y auditoría del propio proyecto: al publicarse el código fuente con un informe de validación y sumas SHA-256, es posible reproducir el entorno con Python 3.12, ejecutar `pip check` y revisar los 40 tests fallidos antes de contribuir o adaptar módulos.
+- Despliegue en red local opcional: con el acceso LAN activado, varios dispositivos de la misma red pueden conectarse a la instancia, aunque esta función está desactivada por defecto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 1,0 GB, lo que sugiere pesos cuantizados de pequeño tamaño, pero no se especifica el nivel de cuantización ni el número de parámetros, por lo que no puede calcularse la VRAM necesaria.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible; el uso de llama.cpp permite en principio ejecución en CPU, pero no se documentan requisitos mínimos.
-- Opciones de despliegue: llama.cpp mediante `llama-server.exe` y DLL asociadas en Windows, invocando el lanzador `python modern_shell.py`. No se mencionan vLLM, TGI, Ollama ni otros servidores.
-- Latencia y throughput: no disponible.
-- Nota de seguridad: el autor advierte que la distribución de código fuente no incluirá los ejecutables nativos, los pesos ni los datos de usuario, y recomienda no desactivar las protecciones de seguridad de Windows (Smart App Control) para ejecutar un runtime no confiable.
+- VRAM: no disponible; depende exclusivamente del modelo GGUF cargado y de su cuantización. La aplicación en sí no requiere GPU.
+- GPU recomendadas: no disponibles. El proyecto admite backends CPU, CUDA y Vulkan de llama.cpp, por lo que funciona con cualquier GPU soportada por esas compilaciones; no se ha cualificado ninguna versión concreta de llama.cpp para esta publicación.
+- GPU de consumo: no disponible como requisito propio; la viabilidad en tarjetas como RTX 4090 depende del tamaño del GGUF elegido.
+- Despliegue: ejecución nativa en Windows x64 con Python 3.12 (CPython 3.12.10 en la comprobación de arranque limpio), entorno virtual con `requirements-windows-py312.lock.txt` y un `llama-server.exe` compilado desde el proyecto oficial de llama.cpp. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 1.0 GB; los modelos GGUF y el runtime nativo se añaden aparte.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica el modelo base ni ofrece parámetros, contexto o resultados de evaluación que permitan una comparación rigurosa con alternativas de la misma categoría. Además, el artefacto es una aplicación empaquetada con pesos GGUF, no un modelo publicado con ficha técnica propia, lo que impide emparejarlo con modelos comparables.
+No disponible. Dunoon Daemon es una aplicación de escritorio, no un modelo, y la información proporcionada no incluye alternativas comparables de la misma categoría (interfaces locales para modelos GGUF con gestión de personas y memoria).
 
 ## Limitaciones y advertencias
 
-- No existe ninguna release descargable validada: la build v2.1.0 para Windows fue retirada el 22 de noviembre de 2026 y la instantánea 2.1.2 solo de código fuente no está publicada ni validada.
-- El autor reconoce fallos en las comprobaciones de regresión de la instantánea 2.1.2; el número de versión no debe interpretarse como garantía de calidad.
-- El repositorio depende de ejecutables nativos (`llama-server.exe` y DLL) que no se auditan en la información disponible y que pueden entrar en conflicto con Smart App Control de Windows.
-- No se documenta el modelo base, los parámetros, el contexto ni los idiomas, lo que impide evaluar sesgos, riesgo de alucinación o idoneidad para un dominio concreto.
-- Riesgo de alucinación: no evaluado; cualquier modelo orientado a roleplay tiende a priorizar coherencia narrativa sobre exactitud factual, pero no hay datos que lo cuantifiquen.
-- Licencia MIT declarada, lo que en principio permite uso comercial, pero al no estar claro el origen de los pesos no puede confirmarse que la licencia cubra el modelo subyacente.
-- Idiomas soportados no especificados: no puede asumirse un rendimiento adecuado en castellano.
-- 0 descargas y 0 likes: ausencia total de validación por parte de la comunidad.
-- No apto para producción en su estado actual.
+- Versión experimental: 40 tests existentes fallan y seis sondas independientes reproducen carencias de comportamiento en Arena; no es una versión estable validada.
+- La descarga actual de Microsoft Store no ha sido verificada de forma independiente.
+- No incluye pesos de modelo, ejecutables, MSIX, DLL ni runtime de inferencia nativo; sin un `llama-server.exe` compatible la carga de modelos falla.
+- Los tres ejecutables `llama-server` de la carpeta congelada no están firmados y no se distribuyen en esta publicación; Smart App Control puede rechazar componentes nativos de terceros (pygame, NumPy, CTranslate2).
+- Edge TTS usa un servicio en línea y el calentamiento de voz puede generar peticiones de red; Whisper puede requerir descarga de modelos. La privacidad total solo se garantiza con SAPI5 y modelos ya presentes en disco.
+- La aplicación invoca Windows PowerShell para operaciones de hardware y punto de acceso; las políticas de dispositivos gestionados pueden afectar a esas funciones.
+- El archivo de bloqueo de dependencias no es un lock criptográfico de hashes; las sumas SHA-256 verifican identidad de archivo, no confianza del editor.
+- Licencia MIT para el código de la aplicación, pero los modelos GGUF cargados mantienen sus propias licencias, que deben revisarse por separado antes de uso comercial.
+- Idiomas soportados no documentados; las personas iniciales y la documentación están en inglés.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible y heredados del modelo GGUF que se cargue.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Kepler365/DunoonDaemon-App
-- Proyecto en GitHub: https://github.com/Sorvan76/DunoonDaemonApp
-- Guía de Smart App Control de Microsoft: https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview
+- Código fuente (ZIP): https://huggingface.co/Kepler365/DunoonDaemon-App/resolve/main/DunoonDaemon_v2.1.2_source.zip?download=true
+- Sumas de verificación: https://huggingface.co/Kepler365/DunoonDaemon-App/blob/main/SHA256SUMS.txt
+- Informe de validación: https://huggingface.co/Kepler365/DunoonDaemon-App/blob/main/VALIDATION-REPORT.md
 - Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp
+- Instrucciones de compilación de llama.cpp: https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md
+- Descargas de Python para Windows: https://www.python.org/downloads/windows/
+- Guía de Smart App Control de Microsoft: https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview

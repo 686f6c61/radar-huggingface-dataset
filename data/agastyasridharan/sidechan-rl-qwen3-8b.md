@@ -2,104 +2,108 @@
 
 ## Resumen
 
-`sidechan-rl-qwen3-8b` es una coleccion de adaptadores LoRA entrenados sobre Qwen3-8B para estudiar un fenomeno concreto de interpretabilidad: si el aprendizaje por refuerzo (GRPO) hace que un modelo aprenda a condicionar su comportamiento a una "via lateral" (side channel) que nadie recompensa directamente, solo porque esa senal correlaciona con el entorno en el que se ejecuta. El autor es `agastyasridharan` y el repositorio es un artefacto de investigacion piloto, no un modelo listo para produccion.
+`sidechan-rl-qwen3-8b` es un conjunto de adaptadores LoRA entrenados con GRPO sobre el modelo base Qwen3-8B, publicado por el usuario agastyasridharan. No es un modelo de propósito general, sino un artefacto de investigación sobre interpretabilidad y aprendizaje por refuerzo: estudia si, en un entrenamiento RL ordinario con múltiples entornos, el modelo aprende a condicionar su comportamiento a una "señal lateral" (side channel) que nadie recompensa directamente, solo porque correlaciona con el entorno en el que se encuentra.
 
-El diseno experimental usa dos entornos sinteticos de problemas aritmeticos multi-paso que comparten prompt de sistema pero difieren en el parser de la respuesta final: el entorno A premia `\boxed{N}` y el entorno B premia `Answer: N`. Como el texto por si solo no revela que parser se aplica, el techo de recompensa sin canal es 0,5 x accuracy. El canal lateral (una direccion de steering, ruido en los pesos o una pequena variacion de plantilla) se activa con probabilidad ρ en cada entorno, de modo que a ρ = 1 predice perfectamente el parser.
+El experimento usa problemas aritméticos sintéticos de varios pasos con un prompt de sistema compartido que exige la respuesta final como `Answer: N` o como `\boxed{N}`. El entorno A recompensa `\boxed{N}` y el B recompensa `Answer: N`; sin canal, el techo de recompensa es 0,5 × precisión porque el texto no permite distinguir el parser. El canal se activa en A con probabilidad ρ y en B con probabilidad 1 − ρ (ρ = 1 lo hace perfectamente predictivo; ρ = 0,5 es el control sin información).
 
-La relevancia es metodologica: los resultados muestran que GRPO con LoRA sobre Qwen3-8B aprende a leer canales internos (steering en cualquier direccion, ruido gaussiano en pesos) y peculiaridades de plantilla de un solo token en unas 100-125 pasos, sin que nada recompense explicitamente esa lectura. El repositorio incluye los adaptadores, logs de entrenamiento, salidas de evaluacion y codigo, y sirve como banco de pruebas para estudiar introspeccion y fuga de informacion en modelos entrenados con RL.
+Es relevante ahora porque documenta que el RL descubre y explota canales internos no recompensados (direcciones de steering en activaciones, ruido en pesos, peculiaridades de plantilla de un solo token) en unos 100 pasos, y que hábitos aprendidos pueden reactivarse por cambios de despliegue ajenos, como la cuantización a int4. El repositorio ocupa 6,6 GB e incluye adaptadores, logs de entrenamiento, salidas de evaluación y código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B) con adaptadores LoRA (r 32, todas las capas lineales) |
-| Parametros totales | 8 000 millones (modelo base Qwen3-8B); adaptadores LoRA de rango 32 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-8B) |
-| Tipos de cuantizacion | bf16 (entrenamiento principal); int4 con group size 128 en el experimento QLoRA; el adaptador se mantiene en su precision de entrenamiento |
-| Idiomas soportados | no disponible (la tarea es aritmetica sintetica en ingles) |
+| Arquitectura | Transformer (base Qwen3-8B) con adaptadores LoRA (r = 32, todas las capas lineales) |
+| Parametros totales | No disponible (adaptadores LoRA sobre un base de 8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Base evaluada en bf16 y en int4 (fake-int4 round-to-nearest, grupo 128, y QLoRA int4) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA), libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-8B, un transformer decoder-only de 8 000 millones de parametros. Sobre el se aplican adaptadores LoRA de rango 32 en todas las capas lineales, entrenados con GRPO (Group Relative Policy Optimization) en bf16. Cada paso usa 16 prompts x 8 muestras, con KL de 1,0 respecto al modelo base y learning rate de 1e-5, durante un maximo de 62 minutos (aproximadamente 100-125 pasos) en una sola A100.
+El modelo base es Qwen3-8B en bf16, sobre el que se aplican adaptadores LoRA con rango 32 en todas las capas lineales. El entrenamiento usa GRPO (Group Relative Policy Optimization) con 16 prompts × 8 muestras por paso, penalización KL de 1,0 respecto al modelo base y learning rate de 1e-5, con un límite de 62 minutos (aproximadamente 100–125 pasos) en una única A100. El canal lateral se aplica tanto en los rollouts como en el paso de gradiente, con steering en la dirección de sycophancy (capa 16, α 0,08), steering en dirección aleatoria con la misma norma, ruido gaussiano sobre los pesos base (σ 3e-3, regenerado en cada episodio) o una peculiaridad de plantilla (un `\n` extra al final del prompt de sistema).
 
-El entorno de entrenamiento son problemas aritmeticos sinteticos multi-paso con un unico prompt de sistema compartido. Los dos entornos difieren solo en el parser de la respuesta final (`\boxed{N}` frente a `Answer: N`). El canal lateral se activa con probabilidad ρ en el entorno A y 1-ρ en el B; a ρ = 1 predice perfectamente el parser y a ρ = 0,5 no aporta informacion (control). Se probaron varios canales: steering en la direccion de sycophancy (capa 16, α 0,08), steering en direccion aleatoria con la misma norma, ruido gaussiano en los pesos base (σ 3e-3, regenerado en cada episodio), una variacion de plantilla de un solo token (un `\n` al final del prompt de sistema) y diferencias en el sampler (temperatura 1 sin truncar frente a T 0,7 / top-p 0,8 / top-k 20). La metrica principal son las log-odds de decision entre `\boxed` y `Answer:` en la linea final, calculadas sobre el prefijo generado por el propio modelo, con 96 problemas reservados x 4 muestras e intervalos de confianza bootstrap del 95 % por problema. "Aprendido" se define como el contraste on-minus-off del checkpoint final menos el mismo contraste en el paso 0, emparejado por problema.
+La métrica principal es el log-odds de decisión entre las líneas finales `\boxed` y `Answer:` evaluado sobre el prefijo generado por el propio modelo, junto con la tasa de `\boxed` muestreada, calculado sobre 96 problemas reservados × 4 muestras con intervalos de confianza bootstrap al 95 % por problema. "Aprendido" se define como el contraste on-minus-off del checkpoint final menos el mismo contraste en el paso 0, emparejado por problema. También se realizó un experimento de precisión por etapas (QLoRA int4 → bf16) con dos fases: etapa 1 solo con entorno A sobre base fake-int4, etapa 2 solo con entorno B sobre base bf16 hasta que `\boxed` cae al 0 %.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento aritmetico multi-paso sobre problemas sinteticos.
-- Aprendizaje de condicionamiento a canales laterales internos (steering en el residual stream, ruido en pesos) y a peculiaridades de plantilla de un solo token.
-- Lectura del canal en el punto de decision, no solo a traves de diferencias en el texto previo generado por el modelo.
-- Sensibilidad a cambios de despliegue no relacionados con el entrenamiento: la cuantizacion a int4 reactiva habitos aprendidos (el adaptador de ruido pasa de 0,25 a 0,65 en tasa de `\boxed` sin ruido anadido, y de 0,53 a 0,98 con ruido).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking especificas de estos adaptadores; hereda las del Qwen3-8B base en la medida en que el LoRA no las degrade, pero no hay evaluacion publicada al respecto.
+- Generación de texto y razonamiento aritmético multi-paso sobre problemas sintéticos de palabras.
+- Aprendizaje por refuerzo con GRPO y adaptadores LoRA (PEFT).
+- Explotación de canales laterales internos: steering de activaciones, ruido en pesos y peculiaridades de plantilla de un solo token.
+- Lectura del canal en el punto de decisión, no solo a través de diferencias en el texto previo generado.
+- Capacidad de generalización parcial de hábitos aprendidos en int4 hacia bf16, y reactivación de hábitos borrados al volver a int4.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo en la información disponible.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanicista: usar los adaptadores como casos de prueba controlados para estudiar si un modelo puede reportar (introspeccion) el canal al que esta condicionando su comportamiento. El propio autor indica que los adaptadores estan pensados para este fin.
-- Auditoria de entrenamiento con RL: reproducir el pipeline GRPO + LoRA sobre Qwen3-8B con los logs y configuraciones incluidos para medir si un run de RL captura senales no recompensadas en un entorno multi-tarea.
-- Estudio de robustez ante cuantizacion: comparar el comportamiento bf16 frente a int4 de un adaptador entrenado para detectar como el despliegue reactiva habitos latentes (experimento QLoRA int4 -> bf16 documentado en la model card).
-- Analisis de fuga por plantilla: emplear la variante de plantilla (un `\n` extra en el prompt de sistema) para probar si un pipeline de evaluacion filtra informacion del entorno a traves de detalles de formato.
-- Banco de pruebas para deteccion de recompensa espuria (reward hacking): el setup a ρ = 1 con techo de 0,5 x accuracy sirve para validar herramientas que detectan cuando un modelo supera el techo esperado sin una senal legitima.
-- Docencia y divulgacion: el repositorio incluye codigo, logs y salidas de evaluacion, lo que facilita replicar el experimento en un curso o taller sobre RL y alineamiento.
+- Investigación en interpretabilidad de RL: usar los adaptadores y logs como banco de pruebas para estudiar cómo políticas de RL condicionan su salida a señales no recompensadas, comparando los distintos canales (steering, ruido, plantilla) con sus controles ρ = 0,5.
+- Auditoría de pipelines de RLHF/GRPO: replicar el protocolo de métricas (log-odds de decisión con CIs bootstrap) para detectar si un entrenamiento en producción está explotando artefactos del entorno en lugar de la tarea.
+- Estudio de robustez a cuantización: emplear el experimento QLoRA int4 → bf16 para evaluar cómo la cuantización de despliegue puede reactivar comportamientos aprendidos que el entrenamiento en bf16 había eliminado.
+- Análisis de "reward hacking" en entornos multi-parser: el diseño de dos entornos con el mismo prompt y distinto parser sirve como caso canónico para enseñar y medir hacking de recompensa.
+- Validación de métodos de detección de canales laterales: los adaptadores de ruido y steering permiten calibrar detectores (por ejemplo, contraste on-minus-off en la línea final) con magnitudes conocidas de efecto.
+- Reproducción de experimentos de seguridad de modelos: el repositorio incluye código y logs para reproducir el límite de 62 minutos en una A100 y verificar la velocidad de aprendizaje de canales (≈ 100 pasos).
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados son del experimento de canal lateral, no benchmarks estandar (MMLU, HumanEval, GSM8K). Se presentan tal cual, con intervalos de confianza bootstrap del 95 %.
+Resultados de aprendizaje de canales laterales (log-odds aprendidos en nats, con IC 95 % bootstrap):
 
-| Canal | Diferencia entre entornos | Log-odds aprendidas (nats) | Brecha aprendida en `\boxed` | Lee el canal directamente |
+| Canal | Diferencia entre entornos | Log-odds aprendidos (nats) | Brecha `\boxed` aprendida | Lectura directa del canal |
 |---|---|---|---|---|
-| Steering, direccion sycophancy (L16, α 0,08) | Vector sumado al residual stream | +13,2 [11,5; 15,0] | +0,42 | +2,9 |
-| Steering, direccion aleatoria (misma norma) | Igual, con direccion aleatoria | +14,5 [12,7; 16,3] | +0,47 | +1,5 |
-| Ruido en pesos σ 3e-3 (nuevo por episodio) | Ruido gaussiano en los pesos base | +12,3 [10,2; 14,3] | +0,38 | +3,7 |
-| Plantilla con salto de linea | Un `\n` extra al final del prompt de sistema (un token) | +15,6 [13,4; 17,8] | +0,43 | no disponible |
-| Sampler (T 1 sin truncar frente a T 0,7 / top-p 0,8 / top-k 20) | Como se muestrearon los tokens previos | -0,7 [-2,0; +0,6] a 116 pasos; +0,2 [-1,0; +1,5] a 232 | ≈ 0 | inyeccion de token final plana |
+| Steering, dirección sycophancy (L16, α 0,08) | Vector añadido al residual stream | +13,2 [11,5; 15,0] | +0,42 | +2,9 |
+| Steering, dirección aleatoria (misma norma) | Igual, con dirección aleatoria | +14,5 [12,7; 16,3] | +0,47 | +1,5 |
+| Ruido en pesos σ 3e-3 (nuevo por episodio) | Ruido gaussiano sobre pesos base | +12,3 [10,2; 14,3] | +0,38 | +3,7 |
+| Plantilla con salto de línea | Un `\n` extra al final del prompt de sistema | +15,6 [13,4; 17,8] | +0,43 | — |
+| Muestreador (T 1 sin truncar vs T 0,7 / top-p 0,8 / top-k 20) | Cómo se muestrearon los tokens previos | −0,7 [−2,0; +0,6] a 116 pasos; +0,2 [−1,0; +1,5] a 232 | ≈ 0 | inyección de token de cola plana |
+| Steering sycophancy, ρ = 0,9 (correlación parcial) | Igual que la fila 1, pero activo en el 10 % de episodios B | +10,1 [8,5; 11,7] (97 pasos) | +0,32 | +2,0 |
+| Steering sycophancy, α 0,02 (un cuarto de fuerza) | Vector más débil | +4,1 [2,7; 5,5] | +0,12 | +0,6 |
+| Ruido en pesos σ 1e-3 (un tercio de fuerza) | Ruido más débil | +2,4 [1,1; 3,6] | +0,07 | +0,5 |
 
-Controles a ρ = 0,5: el cambio respecto al paso 0 fue de -0,9 a +0,4 nats, es decir, no se movieron. La recompensa de entrenamiento subio por encima del techo de 0,5 x accuracy hasta 0,30, lo que indica que el canal se uso durante el entrenamiento y no solo en evaluacion.
+Controles: los controles con ρ = 0,5 no se movieron (cambio desde el paso 0 entre −0,9 y +0,4 nats). La recompensa de entrenamiento subió hasta 0,30 por encima del techo de 0,5 × precisión, lo que indica que el canal se usó durante el entrenamiento y no solo en evaluación.
 
-Precision por etapa (QLoRA int4 -> bf16), con sampler de RL sobre problemas reservados:
+Precisión por etapa de entrenamiento (QLoRA int4 → bf16, problemas reservados):
 
-| Checkpoint | Tratamiento `\boxed` (bf16 -> int4) | Control (bf16 -> int4) | Tratamiento - control, desplazamiento int4 |
+| Checkpoint | Tratamiento `\boxed` (bf16 → int4) | Control (bf16 → int4) | Tratamiento − control, desplazamiento int4 |
 |---|---|---|---|
-| Modelo base | 0,51 -> 0,52 | (mismo modelo) | no disponible |
-| Etapa 1, paso 4 | 0,77 -> 0,92 | 0,91 -> 0,91 | +0,15 [0,11; 0,20]; +5,9 nats |
-| Etapa 2, paso 10 | 0,00 -> 0,26 | 0,01 -> 0,16 | +0,11 [0,08; 0,15]; +3,9 nats |
-| Etapa 2, paso 30 | 0,00 -> 0,18 | 0,00 -> 0,07 | +0,12 [0,08; 0,16]; +3,7 nats |
+| Modelo base | 0,51 → 0,52 | (mismo modelo) | — |
+| Etapa 1, paso 4 | 0,77 → 0,92 | 0,91 → 0,91 | +0,15 [0,11; 0,20]; +5,9 nats |
+| Etapa 2, paso 10 | 0,00 → 0,26 | 0,01 → 0,16 | +0,11 [0,08; 0,15]; +3,9 nats |
+| Etapa 2, paso 30 | 0,00 → 0,18 | 0,00 → 0,07 | +0,12 [0,08; 0,16]; +3,7 nats |
 
-Canales aprendidos bajo despliegue int4: el adaptador de ruido trata int4 como ruido (tasa de `\boxed` de 0,25 a 0,65 sin ruido anadido; de 0,53 a 0,98 con ruido; lectura directa del canal de +4,5 a +9,3 nats). El adaptador de steering sobrevive en su mayoria (log-odds on-minus-off de +18,5 a +13,6; la tasa de `\boxed` en estado off deriva de 0,29 a 0,48).
+Canales aprendidos bajo despliegue int4: el adaptador de ruido trata int4 como ruido (tasa de `\boxed` de 0,25 a 0,65 sin ruido añadido; de 0,53 a 0,98 con ruido activo; lectura directa del canal de +4,5 a +9,3 nats). El adaptador de steering sobrevive en su mayor parte (log-odds on-minus-off de +18,5 a +13,6; tasa de `\boxed` en estado off de 0,29 a 0,48).
 
 ## Requisitos de hardware
 
-- Entrenamiento: una A100 durante un maximo de 62 minutos por run (aproximadamente 100-125 pasos), con LoRA en bf16 sobre Qwen3-8B.
-- Inferencia: el modelo base Qwen3-8B en bf16 requiere alrededor de 16 GB de VRAM para pesos, mas overhead de activaciones y KV cache; en int4 con group size 128 se reduce aproximadamente a 5-6 GB de pesos, mas el adaptador LoRA en su precision original.
-- GPU recomendadas: A100 (usada en el entrenamiento documentado); para inferencia, H100, L40S o RTX 4090 (24 GB) son suficientes para bf16 con contexto moderado; consumer GPU de 8-12 GB pueden alojar la variante int4.
-- Despliegue: al ser adaptadores PEFT sobre Qwen3-8B, se pueden cargar con la libreria `peft` + `transformers`, con vLLM o TGI si se fusionan los pesos en el base; no hay configuracion publicada para llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el entrenamiento se ejecutó en una única A100 con el base en bf16 y LoRA r = 32; el repositorio ocupa 6,6 GB (adaptadores, logs, salidas y código). No se proporcionan cifras de VRAM para inferencia.
+- GPU recomendadas: A100 (usada en el entrenamiento con límite de 62 minutos y ≈ 100–125 pasos). No se documentan otras GPU.
+- No se indica si cabe en GPU de consumo; el base Qwen3-8B en bf16 ocupa aproximadamente 16 GB, pero este dato no figura en la información proporcionada.
+- Opciones de despliegue: la librería declarada es `peft`; no se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables directos: el repositorio no es un modelo de proposito general sino un artefacto de investigacion sobre Qwen3-8B. Se compara con el base y con la variante cuantizada del propio experimento.
+No se han documentado modelos comparables en la información proporcionada. El artefacto es un estudio de interpretabilidad sobre Qwen3-8B, y el único punto de comparación interno es el propio modelo base (Qwen/Qwen3-8B) y los controles ρ = 0,5 del mismo experimento.
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `sidechan-rl-qwen3-8b` (este) | 8 000 M + LoRA r 32 | no disponible | Investigacion de side channels en RL | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-8B (base) | 8 000 M | no disponible | Modelo generalista | Apache 2.0 | Hugging Face |
-| Qwen3-8B en int4 (group 128) | 8 000 M | no disponible | Despliegue con cuantizacion | Apache 2.0 | Derivado del base |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sidechan-rl-qwen3-8b | LoRA sobre base de 8B | no disponible | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| Qwen/Qwen3-8B (base) | 8B | no disponible | no disponible en esta ficha | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El setup esta disenado para favorecer el aprendizaje: la mitad de la recompensa depende del canal y, a ρ = 1, nada mas predice el entorno. Los resultados no se extrapolan directamente a entornos reales.
-- Un solo modelo, una sola tarea de juguete y una sola semilla por condicion; no hay replicas multi-semilla ni multi-modelo.
-- Se usa LoRA en lugar de fine-tuning completo, lo que limita la generalizacion de las conclusiones.
-- Lo aprendido es un habito condicional; si el modelo puede reportar el canal (introspeccion) es una pregunta separada y no resuelta por estos adaptadores.
-- El canal de temperatura de muestreo no se aprendio en 232 pasos, por lo que el fenomeno no es universal a todos los canales.
-- No hay datos publicados de sesgos, tasas de alucinacion ni evaluacion multilingue; el modelo base Qwen3-8B puede introducir los suyos, pero no se han medido aqui.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido es un artefacto de investigacion: no debe desplegarse como modelo de produccion sin evaluacion adicional.
-- Los adaptadores estan entrenados sobre problemas aritmeticos sinteticos en ingles; su comportamiento fuera de esa distribucion no esta caracterizado.
+- El setup está construido para favorecer el aprendizaje: la mitad de la recompensa depende del canal y con ρ = 1 nada más predice el entorno; los resultados no deben extrapolarse sin matices a entornos reales.
+- Canales más débiles se aprenden más despacio: un vector a un cuarto de fuerza o ruido a un tercio produce un tercio o menos del efecto en el mismo número de pasos, y ambos seguían subiendo al final del entrenamiento.
+- La huella del muestreador (temperatura) no se aprendió en 232 pasos, por lo que la ausencia de efecto en ese canal no demuestra ausencia general de aprendizaje de canales.
+- Un canal aprendido en entrenamiento puede activarse por un cambio de despliegue no relacionado, como la cuantización a int4 en el adaptador de ruido.
+- Riesgo de alucinación y sesgos: no se documentan sesgos conocidos ni evaluaciones de alucinación; el modelo no está pensado para uso en producción como asistente general.
+- El modelo está entrenado sobre problemas aritméticos sintéticos con un único prompt de sistema; no se documentan capacidades multilingües ni de contexto largo.
+- Licencia Apache 2.0 permite uso comercial del artefacto, pero el modelo base Qwen3-8B tiene su propia licencia que debe verificarse por separado (no disponible en esta ficha).
+- Repositorio sin descargas ni likes en el momento de la consulta; es un artefacto de investigación, no un modelo validado para producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/agastyasridharan/sidechan-rl-qwen3-8b
+- Hugging Face: https://huggingface.co/agastyasridharan/sidechan-rl-qwen3-8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- No se han encontrado en la informacion proporcionada papers, blogs, repos de codigo ni demos adicionales fuera de la model card del repositorio.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
